@@ -34,6 +34,7 @@ Da cancellare a fine onda (Task 14).
   comune; `AvaloniaConfirmationDialog` (`Views/Startup/ConfirmationWindow.cs`) e `PhoneConfirmationDialog` le mostrano;
   `FakeConfirmationDialog` e i test che cercano "Sì"/"No" si aggiornano. Le parole dei verbi le propone Claude e le
   rivede l'autore. Animazione di comparsa del foglio rimandata.
+  **Fatto il 2026-11-29 (9c2e3b2e)**, parole approvate. Task 7: brief in `.superpowers/sdd/2026-11-24-telefono-onda-4/brief-task7.md` (git-ignored), da dare ad agy.
 - **Da provare sul Galaxy, da Fedora** (nessun test headless lo vede):
   - Task 4 Step 3 (sopra); Task 5 Step 3: la Home nella barra, un tocco su una riga apre la pagina, indietro la chiude;
     "Non conservare attività" → l'app riaperta ridisegna la cornice (`RebuildShell` mette una cornice **nuova dentro la
