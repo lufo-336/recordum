@@ -24,7 +24,8 @@ public static class PhoneShellServices
         services.AddSingleton<IHabitBuilderLauncher>(sp => sp.GetRequiredService<PhoneNavigator>());
         services.AddSingleton<ISettingsWindowLauncher>(sp => sp.GetRequiredService<PhoneNavigator>());
 
-        services.AddSingleton<IConfirmationDialog, NullConfirmationDialog>();
+        services.AddSingleton<IConfirmationDialog>(sp => new PhoneConfirmationDialog(() =>
+            sp.GetRequiredService<PhoneNavigator>().Shell?.Sheet));
         services.AddSingleton<IBackupDialogLauncher, NullBackupDialogLauncher>();
         services.AddSingleton<IBackupSaveFileDialog, NullBackupSaveFileDialog>();
         services.AddSingleton<IOpenFileDialog, NullOpenFileDialog>();

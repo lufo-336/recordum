@@ -32,6 +32,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     public NavigationPage Search { get; }
     public NavigationPage Statistics { get; }
     public NavigationPage Settings { get; }
+    public SheetHost Sheet => SheetLayer;
 
     /// <summary>La cornice prende la Home e la barra del timer, non <c>MainWindowViewModel</c>: quello apre e ripristina
     /// le schede del computer (<c>Workspace</c>), che sul telefono resterebbero nascoste e mai liberate.</summary>
@@ -89,6 +90,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         };
         Tabs.SelectedIndex = 0;
         NavigationHost.Page = Tabs;
+        SheetLayer.PropertyChanged += OnSheetVisibilityChanged;
 
         // Popped per ogni pagina tolta (anche da PopToPage); PageRemoved per RemovePage; PoppedToRoot riallinea.
         Today.Popped += (_, e) => Release(e.Page);
@@ -193,7 +195,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 
     public bool HandleBack()
     {
-        // Task 6: foglio aperto -> chiudilo
+        if (Sheet.IsOpen) { Sheet.Close(null); return true; }
         if (Tabs.SelectedPage is NavigationPage nav)
         {
             // Mentre una pagina entra o esce l'indietro si assorbe: niente Pop concorrenti, niente MoveTaskToBack a metà.
@@ -260,9 +262,19 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     }
 
     // Sonda 1, regola 3: con targetSdk 36 AdjustResize non ridimensiona più la vista, la cornice si alza da sola sopra
-    // la tastiera. Task 6: con un foglio aperto il margine lo mette il foglio, non la cornice.
+    // la tastiera; con un foglio aperto il margine lo mette il foglio, quindi quello della cornice resta 0.
     private void OnInputPaneStateChanged(object? sender, InputPaneStateEventArgs e) =>
-        Margin = new Thickness(0, 0, 0, KeyboardInset(Bounds.Height, e.NewState, e.EndRect));
+        UpdateKeyboardMargin(e.NewState, e.EndRect);
+
+    // Un foglio che si apre (o si chiude) con la tastiera già aperta: la cornice scende (o risale) subito, senza
+    // aspettare il prossimo evento della tastiera, altrimenti foglio e cornice si alzano due volte.
+    private void OnSheetVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty && _inputPane is { } pane) UpdateKeyboardMargin(pane.State, pane.OccludedRect);
+    }
+
+    private void UpdateKeyboardMargin(InputPaneState state, Rect occluded) =>
+        Margin = new Thickness(0, 0, 0, Sheet.IsOpen ? 0 : KeyboardInset(Bounds.Height, state, occluded));
 
     /// <summary>Quanto della vista copre la tastiera: altezza − cima della tastiera quando è aperta, altrimenti 0.</summary>
     public static double KeyboardInset(double viewHeight, InputPaneState state, Rect occluded) =>
@@ -283,6 +295,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        if (Sheet.IsOpen) Sheet.Close(null);
         _home.PropertyChanged -= OnHomePropertyChanged;
         _home.SelectedRowClicked -= OnRowOpened;
         _home.HabitActivationRequested -= OnRowOpened;

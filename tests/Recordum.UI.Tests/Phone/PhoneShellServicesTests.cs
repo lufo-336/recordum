@@ -59,4 +59,12 @@ public class PhoneShellServicesTests
         desktop.Remove(typeof(IApplicationLifetime));
         desktop.Except(phone).Should().BeEmpty();
     }
+
+    [AvaloniaFact]
+    public async Task The_confirmation_is_the_phone_sheet_and_says_no_without_a_shell()
+    {
+        var dialog = BuildPhone().GetRequiredService<IConfirmationDialog>();
+        dialog.Should().BeOfType<PhoneConfirmationDialog>();
+        (await dialog.ConfirmAsync("t", "m")).Should().BeFalse("prima della cornice non c'è un foglio: mai una conferma silenziosa");
+    }
 }

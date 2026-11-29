@@ -422,4 +422,66 @@ public class PhoneShellTests
         }
         finally { s.Window.Close(); }
     }
+
+    [AvaloniaFact]
+    public async Task Back_with_a_sheet_open_over_a_pushed_page_closes_only_the_sheet()
+    {
+        // Review Focus 3 del piano.
+        var db = NewDb();
+        var id = await CreateHabitAsync(db, "Leggere");
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var shown = s.Shell.Sheet.ShowAsync(new TextBlock { Text = "foglio" });
+            PrivateDbHost.Pump();
+
+            s.Shell.HandleBack().Should().BeTrue();
+            PrivateDbHost.Pump();
+
+            shown.IsCompleted.Should().BeTrue("indietro chiude il foglio");
+            (await shown).Should().BeNull();
+            s.Shell.Sheet.IsOpen.Should().BeFalse();
+            s.Shell.Today.StackDepth.Should().Be(2, "la pagina spinta resta");
+        }
+        finally { s.Window.Close(); }
+    }
+
+
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task Phone_confirm_png(string theme)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var db = NewDb();
+        await CreateHabitAsync(db, "Leggere");
+        var s = await ShowAsync(db);
+        try
+        {
+            var shell = s.Shell;
+            var asked = new PhoneConfirmationDialog(() => shell.Sheet)
+                .ConfirmAsync("Eliminare definitivamente?", "«Lettura» e il suo contenuto verranno rimossi e non potranno essere recuperati.");
+            for (var i = 0; i < 30; i++) { await Task.Delay(10); PrivateDbHost.Pump(); }
+
+            var buttons = s.Window.GetVisualDescendants().OfType<Button>()
+                .Where(b => Equals(b.Content, Strings.Dialog_Yes) || Equals(b.Content, Strings.Dialog_No)).ToList();
+            buttons.Should().HaveCount(2);
+            buttons.Should().OnlyContain(b => b.Bounds.Width >= 300, "i pulsanti sono larghi quanto il foglio, vicini al pollice");
+            buttons[0].Bounds.Width.Should().BeApproximately(buttons[1].Bounds.Width, 0.5);
+            buttons[0].Content.Should().Be(Strings.Dialog_Yes, "il distruttivo sta sopra");
+            ScreenshotProbeTests.Capture(s.Window, $"phone-confirm-{theme}");
+
+            shell.Sheet.Close(null);
+            (await asked).Should().BeFalse();
+        }
+        finally
+        {
+            s.Window.Close();
+            app.RequestedThemeVariant = before;
+        }
+    }
 }
