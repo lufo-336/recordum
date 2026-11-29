@@ -27,7 +27,13 @@ Da cancellare a fine onda (Task 14).
 - **Task 6 a codice** (2026-11-29): `cc5c5d01`, `9099133a`, review Argon corretta. `SheetHost` (solo controlli,
   `ShowAsync(Control)`), `PhoneConfirmationDialog` con "Sì"/"No" (le parole della conferma del computer:
   `IConfirmationDialog` non passa un'etichetta; "Elimina definitivamente"/"Annulla" del mockup = cambiare l'interfaccia e
-  i chiamanti, **da decidere con l'autore**). Animazione di comparsa del foglio rimandata.
+  i chiamanti). **Decisione dell'autore del 2026-11-29: "Elimina definitivamente"/"Annulla", cioè il verbo dell'azione
+  sul pulsante distruttivo e "Annulla" sotto**, su telefono e computer. Da fare (prima o dentro il Task 7): un
+  parametro `confirmLabel` in `IConfirmationDialog.ConfirmAsync` (o un overload), un verbo per ciascuno degli 11
+  chiamanti in `src/Recordum.Presentation` (`grep ConfirmAsync(`), stringhe nuove in inglese e italiano, una "Annulla"
+  comune; `AvaloniaConfirmationDialog` (`Views/Startup/ConfirmationWindow.cs`) e `PhoneConfirmationDialog` le mostrano;
+  `FakeConfirmationDialog` e i test che cercano "Sì"/"No" si aggiornano. Le parole dei verbi le propone Claude e le
+  rivede l'autore. Animazione di comparsa del foglio rimandata.
 - **Da provare sul Galaxy, da Fedora** (nessun test headless lo vede):
   - Task 4 Step 3 (sopra); Task 5 Step 3: la Home nella barra, un tocco su una riga apre la pagina, indietro la chiude;
     "Non conservare attività" → l'app riaperta ridisegna la cornice (`RebuildShell` mette una cornice **nuova dentro la
