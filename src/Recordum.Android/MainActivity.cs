@@ -21,12 +21,12 @@ public class MainActivity : AvaloniaMainActivity
 
     protected override void OnCreate(global::Android.OS.Bundle? savedInstanceState)
     {
+        base.OnCreate(savedInstanceState);
+
         if (Interlocked.Increment(ref _creations) > 1)
         {
-            // Task 5: PhoneStartupHost.RebuildShell()
+            (global::Avalonia.Application.Current as global::Recordum.UI.App)?.PhoneHost?.RebuildShell();
         }
-
-        base.OnCreate(savedInstanceState);
     }
 
     // Indietro non gestito alla radice: AvaloniaActivity chiama Finish() e chiuderebbe l'activity (sonda 1).

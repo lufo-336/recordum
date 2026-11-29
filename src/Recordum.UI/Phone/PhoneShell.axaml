@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels"
+             x:Class="Recordum.UI.Phone.PhoneShell"
+             x:DataType="vm:MainWindowViewModel"
+             FontFamily="{DynamicResource Font.Default}"
+             Background="{DynamicResource Brush.Background}">
+  <PageNavigationHost x:Name="NavigationHost"/>
+</UserControl>

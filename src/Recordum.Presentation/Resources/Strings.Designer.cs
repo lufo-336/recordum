@@ -996,6 +996,14 @@ public static class Strings
     public static string Sync_Items_Kind_RepairedPeriod => Get("Sync.Items.Kind.RepairedPeriod");
     public static string Sync_Items_RepairedPeriod_Detail => Get("Sync.Items.RepairedPeriod.Detail");
     public static string Sync_Items_Accept => Get("Sync.Items.Accept");
+    public static string Startup_CopyDetails => Get("Startup.CopyDetails");
+    public static string Phone_Tab_Today => Get("Phone.Tab.Today");
+    public static string Phone_Tab_Search => Get("Phone.Tab.Search");
+    public static string Phone_Tab_Statistics => Get("Phone.Tab.Statistics");
+    public static string Phone_Tab_Settings => Get("Phone.Tab.Settings");
+    public static string Phone_ComingSoon => Get("Phone.ComingSoon");
+    public static string Phone_Search_ComingSoon => Get("Phone.Search.ComingSoon");
+    public static string Phone_Statistics_ComingSoon => Get("Phone.Statistics.ComingSoon");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,19 +8,24 @@ using Recordum.Core.Abstractions.Security;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Startup;
+using Recordum.Presentation.ViewModels.Workspace;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Diagnostics;
-using Recordum.UI.Views;
 using Recordum.UI.Views.Startup;
 
 namespace Recordum.UI.Phone;
 
-/// <summary>L'ospite d'avvio della testa telefono: versione minima per l'onda 4a (al Task 5 arriva PhoneShell).</summary>
+/// <summary>L'ospite d'avvio della testa telefono: mostra l'attesa, lo sblocco, l'errore fatale e
+/// ospita <see cref="PhoneShell"/> nella vista principale.</summary>
+#pragma warning disable CA1001 // _shell segue il ciclo di vita dell'activity (RebuildShell) e App non è IDisposable
 public sealed class PhoneStartupHost : IStartupHost
+#pragma warning restore CA1001
 {
     private readonly ContentControl _root;
     private WaitingView? _waitingView;
+    private IServiceProvider? _services;
     private MainWindowViewModel? _mainViewModel;
+    private PhoneShell? _shell;
 
     /// <param name="attach">Riceve la radice: l'app la assegna a <c>ISingleViewApplicationLifetime.MainView</c>
     /// (un'interfaccia che i test non possono implementare).</param>
@@ -29,6 +35,8 @@ public sealed class PhoneStartupHost : IStartupHost
         _root = new ContentControl();
         attach(_root);
     }
+
+    public PhoneShell? Shell => _shell;
 
     public void ShowWaiting(string status)
     {
@@ -41,7 +49,13 @@ public sealed class PhoneStartupHost : IStartupHost
     public async Task<IDbKeyProvider?> UnlockAsync(UnlockViewModel viewModel)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
-        _root.Content = new UnlockView { DataContext = viewModel };
+        _root.Content = new PageNavigationHost
+        {
+            Page = new ContentPage
+            {
+                Content = new UnlockView { DataContext = viewModel },
+            },
+        };
         // Sul telefono non c'e' il pulsante chiudi sulla vista di sblocco: Result non si annulla.
         return await viewModel.Result.ConfigureAwait(true);
     }
@@ -84,11 +98,31 @@ public sealed class PhoneStartupHost : IStartupHost
         logBlock[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("Brush.TextMuted");
         logBlock[!TextBlock.FontSizeProperty] = new DynamicResourceExtension("FontSize.Small");
 
+        var details = string.IsNullOrEmpty(logPath) ? message : $"{message}{Environment.NewLine}{logPath}";
+        var copyButton = new Button
+        {
+            Content = Strings.Startup_CopyDetails,
+        };
+        copyButton.Click += async (_, _) =>
+        {
+            try
+            {
+                if (TopLevel.GetTopLevel(_root)?.Clipboard is { } clipboard)
+                    await clipboard.SetTextAsync(details).ConfigureAwait(true);
+            }
+#pragma warning disable CA1031 // un guasto degli appunti non deve far cadere la schermata d'errore fatale
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                CrashLogger.Log("PhoneStartupHost.CopyDetails", ex);
+            }
+        };
+
         var panel = new StackPanel
         {
             Margin = new Thickness(24),
             Spacing = 16,
-            Children = { brand, title, messageBlock, logBlock },
+            Children = { brand, title, messageBlock, logBlock, copyButton },
         };
 
         var scroll = new ScrollViewer { Content = panel };
@@ -97,18 +131,31 @@ public sealed class PhoneStartupHost : IStartupHost
         _root.Content = scroll;
     }
 
-    // Task 5: qui la PhoneShell
     public void ShowMain(IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);
+        _services = services;
         _mainViewModel = services.GetRequiredService<MainWindowViewModel>();
-        var container = new Border
-        {
-            Child = new HomeView { DataContext = _mainViewModel.Home },
-        };
-        container[!Border.BackgroundProperty] = new DynamicResourceExtension("Brush.Background");
-        _root.Content = container;
+        BuildShell();
         _ = InitializeMainAsync();
+    }
+
+    /// <summary>Ricostruisce <see cref="PhoneShell"/> dagli stessi servizi e ViewModel, senza ripetere
+    /// l'inizializzazione: la chiama <c>MainActivity.OnCreate</c> dalla seconda activity (sonda 1: la cornice
+    /// vecchia riattaccata non disegna).</summary>
+    public void RebuildShell()
+    {
+        if (_services is null || _mainViewModel is null) return;
+        BuildShell();
+    }
+
+    private void BuildShell()
+    {
+        if (_services is null || _mainViewModel is null) return;
+        _shell?.Dispose();
+        _shell = new PhoneShell(_mainViewModel, _services.GetRequiredService<ISubjectScreenFactory>());
+        _root.Content = _shell;
+        _services.GetRequiredService<PhoneNavigator>().Shell = _shell;
     }
 
     private async Task InitializeMainAsync()

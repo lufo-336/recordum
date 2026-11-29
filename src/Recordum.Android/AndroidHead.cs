@@ -34,8 +34,7 @@ public sealed class AndroidHead : IAppHead
 
     public void AddShellServices(IServiceCollection services)
     {
-        // Task 5: AddRecordumPhoneShell
-        services.AddRecordumDesktopShell();
+        services.AddRecordumPhoneShell();
         services.AddSingleton<IApplicationLifetime, AndroidApplicationLifetime>();
     }
 

@@ -2853,4 +2853,28 @@ Dettagli: {0}</value>
   <data name="Sync.Items.Accept" xml:space="preserve">
     <value>Va bene così</value>
   </data>
+  <data name="Startup.CopyDetails" xml:space="preserve">
+    <value>Copia i dettagli</value>
+  </data>
+  <data name="Phone.Tab.Today" xml:space="preserve">
+    <value>Oggi</value>
+  </data>
+  <data name="Phone.Tab.Search" xml:space="preserve">
+    <value>Cerca</value>
+  </data>
+  <data name="Phone.Tab.Statistics" xml:space="preserve">
+    <value>Statistiche</value>
+  </data>
+  <data name="Phone.Tab.Settings" xml:space="preserve">
+    <value>Impostazioni</value>
+  </data>
+  <data name="Phone.ComingSoon" xml:space="preserve">
+    <value>In arrivo</value>
+  </data>
+  <data name="Phone.Search.ComingSoon" xml:space="preserve">
+    <value>La ricerca in tutto arriva presto. Per ora c'è la lente in Oggi.</value>
+  </data>
+  <data name="Phone.Statistics.ComingSoon" xml:space="preserve">
+    <value>I grafici si costruiscono al computer. Qui si potranno guardare.</value>
+  </data>
 </root>

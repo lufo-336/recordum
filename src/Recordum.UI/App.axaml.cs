@@ -14,6 +14,10 @@ public partial class App : Application
     /// i test headless costruiscono <c>App</c> senza testa.</summary>
     public IAppHead? Head { get; init; }
 
+    /// <summary>L'ospite d'avvio della testa telefono, conservato per ricostruire la cornice
+    /// quando Android ricrea l'activity nello stesso processo.</summary>
+    public PhoneStartupHost? PhoneHost { get; private set; }
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -48,7 +52,8 @@ public partial class App : Application
                     // Sul telefono non c'e' Exit (il processo lo uccide Android; il lock e' un file con lock del
                     // sistema, si rilascia con il processo) e OnFrameworkInitializationCompleted gira una volta per
                     // processo (sonda 1). MainView va assegnato prima di base.OnFrameworkInitializationCompleted().
-                    _ = new AppStartup(head, new PhoneStartupHost(root => single.MainView = root)).RunAsync();
+                    PhoneHost = new PhoneStartupHost(root => single.MainView = root);
+                    _ = new AppStartup(head, PhoneHost).RunAsync();
                     break;
             }
         }

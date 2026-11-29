@@ -2867,4 +2867,28 @@ Details: {0}</value>
   <data name="Sync.Items.Accept" xml:space="preserve">
     <value>That's fine</value>
   </data>
+  <data name="Startup.CopyDetails" xml:space="preserve">
+    <value>Copy details</value>
+  </data>
+  <data name="Phone.Tab.Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Phone.Tab.Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="Phone.Tab.Statistics" xml:space="preserve">
+    <value>Statistics</value>
+  </data>
+  <data name="Phone.Tab.Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Phone.ComingSoon" xml:space="preserve">
+    <value>Coming soon</value>
+  </data>
+  <data name="Phone.Search.ComingSoon" xml:space="preserve">
+    <value>Search across everything is on its way. For now, use the lens on Today.</value>
+  </data>
+  <data name="Phone.Statistics.ComingSoon" xml:space="preserve">
+    <value>Charts are built on the computer. You'll be able to view them here.</value>
+  </data>
 </root>
