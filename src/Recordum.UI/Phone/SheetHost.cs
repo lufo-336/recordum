@@ -5,11 +5,13 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 
 namespace Recordum.UI.Phone;
 
 /// <summary>Strato del foglio dal basso sulla cornice del telefono: copre la cornice con uno sfondo semitrasparente
-/// e ospita un contenuto (controllo o ViewModel) sopra l'area sicura e sopra la tastiera.</summary>
+/// e ospita un controllo sopra l'area sicura e sopra la tastiera. Solo controlli: un ViewModel vorrebbe un template, e
+/// oggi nessuno lo passa.</summary>
 public sealed class SheetHost : Panel
 {
     private readonly Border _scrim;
@@ -18,6 +20,7 @@ public sealed class SheetHost : Panel
     private TaskCompletionSource<object?>? _pending;
     private TopLevel? _top;
     private IInputPane? _inputPane;
+    private IInsetsManager? _insets;
 
     public SheetHost()
     {
@@ -77,18 +80,25 @@ public sealed class SheetHost : Panel
 
     /// <summary>Apre il foglio con <paramref name="content"/> e ne attende la chiusura; se un foglio è già aperto lo
     /// chiude prima con <c>null</c>.</summary>
-    public Task<object?> ShowAsync(object content)
+    public Task<object?> ShowAsync(Control content)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (_pending is not null) Close(null);
+        // Uno strato staccato (cornice buttata da RebuildShell) non lo chiuderebbe nessuno: l'attesa resterebbe appesa.
+        if (_top is null) return Task.FromResult<object?>(null);
 
         UpdateScrimBrush();
-        _pending = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tcs = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending = tcs;
         _contentHost.Content = content;
-        IsVisible = true;
-        IsHitTestVisible = true;
-        UpdateBottomMargin();
-        return _pending.Task;
+        // Un gestore sincrono può aver già chiuso il foglio: allora lo strato resta nascosto.
+        if (ReferenceEquals(_pending, tcs))
+        {
+            IsVisible = true;
+            IsHitTestVisible = true;
+            UpdateBottomMargin();
+        }
+        return tcs.Task;
     }
 
     /// <summary>Chiude il foglio se aperto e risolve il task con <paramref name="result"/>. Idempotente.</summary>
@@ -97,6 +107,9 @@ public sealed class SheetHost : Panel
         if (_pending is null) return;
         var tcs = _pending;
         _pending = null;
+        // Il fuoco dentro il foglio chiuderebbe la tastiera solo dopo: si toglie prima, così si chiude con lui.
+        if (_top?.FocusManager?.GetFocusedElement() is Visual focused && _sheet.IsVisualAncestorOf(focused))
+            _top.Focus();
         _contentHost.Content = null;
         IsVisible = false;
         IsHitTestVisible = false;
@@ -115,6 +128,9 @@ public sealed class SheetHost : Panel
         if (_top is null) return;
         _inputPane = _top.InputPane;
         if (_inputPane is not null) _inputPane.StateChanged += OnInputPaneStateChanged;
+        // Rotazione o secondo evento d'avvio (il primo arriva in pixel): il bordo sicuro si rilegge.
+        _insets = _top.InsetsManager;
+        if (_insets is not null) _insets.SafeAreaChanged += OnSafeAreaChanged;
         UpdateScrimBrush();
         UpdateBottomMargin();
     }
@@ -134,8 +150,15 @@ public sealed class SheetHost : Panel
     private void DetachTopLevel()
     {
         if (_inputPane is not null) _inputPane.StateChanged -= OnInputPaneStateChanged;
+        if (_insets is not null) _insets.SafeAreaChanged -= OnSafeAreaChanged;
         _top = null;
         _inputPane = null;
+        _insets = null;
+    }
+
+    private void OnSafeAreaChanged(object? sender, SafeAreaChangedArgs e)
+    {
+        if (IsOpen) UpdateBottomMargin();
     }
 
     private void OnInputPaneStateChanged(object? sender, InputPaneStateEventArgs e) =>
@@ -150,7 +173,10 @@ public sealed class SheetHost : Panel
         var safe = top?.InsetsManager?.SafeAreaPadding.Bottom ?? 0;
         var open = state == InputPaneState.Open && occluded is { Height: > 0 };
         double? keyboardTop = open ? occluded!.Value.Y : null;
-        var margin = new Thickness(0, 0, 0, BottomInset(viewHeight ?? Bounds.Height, keyboardTop, safe));
+        // Lo strato nascosto non viene misurato (Bounds vecchie o 0): l'altezza si legge dalla finestra, nelle stesse
+        // coordinate di OccludedRect.
+        var height = viewHeight ?? top?.ClientSize.Height ?? Bounds.Height;
+        var margin = new Thickness(0, 0, 0, BottomInset(height, keyboardTop, safe));
         if (_sheet.Margin != margin) _sheet.Margin = margin;
     }
 

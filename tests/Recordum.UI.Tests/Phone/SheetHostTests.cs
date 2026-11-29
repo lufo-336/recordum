@@ -156,4 +156,15 @@ public class SheetHostTests
     [InlineData(800, 820.0, 48, 48)]    // tastiera "aperta" fuori dalla vista: vale il bordo sicuro
     public void Bottom_inset_follows_the_keyboard_then_the_safe_area(double view, double? keyboardTop, double safe, double expected) =>
         SheetHost.BottomInset(view, keyboardTop, safe).Should().Be(expected);
+
+    [AvaloniaFact]
+    public async Task A_sheet_on_a_detached_layer_resolves_null_at_once()
+    {
+        // Cornice buttata da RebuildShell: nessuno chiuderebbe il foglio, l'attesa resterebbe appesa.
+        var host = new SheetHost();
+        var shown = host.ShowAsync(new TextBlock());
+        shown.IsCompleted.Should().BeTrue();
+        (await shown).Should().BeNull();
+        host.IsOpen.Should().BeFalse();
+    }
 }

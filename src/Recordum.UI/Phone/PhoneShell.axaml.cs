@@ -266,15 +266,22 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private void OnInputPaneStateChanged(object? sender, InputPaneStateEventArgs e) =>
         UpdateKeyboardMargin(e.NewState, e.EndRect);
 
-    // Un foglio che si apre (o si chiude) con la tastiera già aperta: la cornice scende (o risale) subito, senza
-    // aspettare il prossimo evento della tastiera, altrimenti foglio e cornice si alzano due volte.
+    // Un foglio che si apre con la tastiera già aperta: le pagine scendono subito, altrimenti foglio e pagine si alzano
+    // due volte. Alla chiusura non si risale qui: la tastiera del foglio si sta chiudendo (il fuoco è stato tolto) e il
+    // suo evento rimette il margine giusto; risalire adesso farebbe saltare le pagine a metà schermo.
     private void OnSheetVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == IsVisibleProperty && _inputPane is { } pane) UpdateKeyboardMargin(pane.State, pane.OccludedRect);
+        if (e.Property == IsVisibleProperty && Sheet.IsOpen) NavigationHost.Margin = default;
     }
 
-    private void UpdateKeyboardMargin(InputPaneState state, Rect occluded) =>
-        Margin = new Thickness(0, 0, 0, Sheet.IsOpen ? 0 : KeyboardInset(Bounds.Height, state, occluded));
+    // Il margine va sulle pagine, non sulla cornice: la cornice (e il foglio sopra) restano a tutta vista, e l'altezza si
+    // legge dalla finestra, nelle stesse coordinate di OccludedRect. Sulla cornice stessa ridurrebbe le sue Bounds e il
+    // calcolo dopo darebbe 0 con la tastiera ancora aperta (review Argon del Task 6).
+    private void UpdateKeyboardMargin(InputPaneState state, Rect occluded)
+    {
+        var height = _top?.ClientSize.Height ?? Bounds.Height;
+        NavigationHost.Margin = new Thickness(0, 0, 0, Sheet.IsOpen ? 0 : KeyboardInset(height, state, occluded));
+    }
 
     /// <summary>Quanto della vista copre la tastiera: altezza − cima della tastiera quando è aperta, altrimenti 0.</summary>
     public static double KeyboardInset(double viewHeight, InputPaneState state, Rect occluded) =>
