@@ -12,11 +12,14 @@ public sealed class PhoneHabitPage : ContentPage, IDisposable
 
     public SubjectScreen Subject { get; }
 
-    public PhoneHabitPage(SubjectScreen subject, string title)
+    public Guid HabitNodeId { get; }
+
+    public PhoneHabitPage(SubjectScreen subject, string title, Guid habitNodeId)
     {
         ArgumentNullException.ThrowIfNull(subject);
         ArgumentNullException.ThrowIfNull(title);
         Subject = subject;
+        HabitNodeId = habitNodeId;
         Header = title;
         Content = new HabitScreenView { DataContext = subject.Screen };
     }

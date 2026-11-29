@@ -99,7 +99,7 @@ public class PhoneStartupHostTests
             var second = host.Shell!;
             second.Should().NotBeSameAs(first);
             second.Tabs.SelectedPage.Should().BeSameAs(second.Today);
-            ((MainWindowViewModel)second.DataContext!).Home.Should().BeSameAs(((MainWindowViewModel)first.DataContext!).Home);
+            second.DataContext.Should().BeOfType<HomeViewModel>().And.BeSameAs(first.DataContext);
             window.GetVisualDescendants().OfType<PhoneShell>().Should().ContainSingle().Which.Should().BeSameAs(second);
             db.Provider.GetRequiredService<PhoneNavigator>().Shell.Should().BeSameAs(second);
         }

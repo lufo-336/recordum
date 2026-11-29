@@ -10,6 +10,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels;
+using Recordum.Presentation.ViewModels.Timer;
 using Recordum.Presentation.ViewModels.Workspace;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Phone;
@@ -40,18 +41,19 @@ public class PhoneShellTests
         }
     }
 
-    private sealed record Shown(Window Window, PhoneShell Shell, MainWindowViewModel Main, TrackingFactory Factory);
+    private sealed record Shown(Window Window, PhoneShell Shell, HomeViewModel Home, TrackingFactory Factory);
 
     private static async Task<Shown> ShowAsync(PrivateDbHost db)
     {
-        var main = db.Provider.GetRequiredService<MainWindowViewModel>();
+        var home = db.Provider.GetRequiredService<HomeViewModel>();
+        var timer = db.Provider.GetRequiredService<TimerStatusBarViewModel>();
         var factory = new TrackingFactory(db.Provider.GetRequiredService<ISubjectScreenFactory>());
-        var shell = new PhoneShell(main, factory);
+        var shell = new PhoneShell(home, timer, factory);
         var window = new Window { Width = 360, Height = 780, Content = shell };
         window.Show();
-        await main.InitializeAsync();
+        await home.LoadCommand.ExecuteAsync(null);
         PrivateDbHost.Pump();
-        return new Shown(window, shell, main, factory);
+        return new Shown(window, shell, home, factory);
     }
 
     private static PrivateDbHost NewDb() => new("phoneshell", s => s.AddRecordumPhoneShell());
@@ -65,11 +67,15 @@ public class PhoneShellTests
         });
     }
 
-    private static async Task ActivateAsync(Shown s, Guid id)
+    /// <summary>Il tocco vero su una riga: HomeView esegue SelectRowCommand (prima volta seleziona, poi SelectedRowClicked).</summary>
+    private static async Task TapAsync(Shown s, Guid id)
     {
-        await s.Main.Home.LoadCommand.ExecuteAsync(null);
-        s.Main.Home.SelectedRow = s.Main.Home.Rows.Single(r => r.HabitNodeId == id);
-        s.Main.Home.ActivateSelected();
+        s.Home.SelectRowCommand.Execute(s.Home.Rows.Single(r => r.HabitNodeId == id));
+        await WaitForPageAsync(s);
+    }
+
+    private static async Task WaitForPageAsync(Shown s)
+    {
         // Fino a schermata caricata: chi poi agisce sulla pagina non la trova a metà (spinta in corso, Node ancora null).
         for (var i = 0; i < 200 && !(s.Shell.Today.CurrentPage is PhoneHabitPage { Subject.Screen.HasNode: true } && !s.Shell.Today.IsNavigating); i++)
         {
@@ -102,7 +108,7 @@ public class PhoneShellTests
         var s = await ShowAsync(db);
         try
         {
-            await ActivateAsync(s, id);
+            await TapAsync(s, id);
 
             s.Shell.Today.StackDepth.Should().Be(2);
             var page = s.Shell.Today.CurrentPage.Should().BeOfType<PhoneHabitPage>().Subject;
@@ -120,7 +126,7 @@ public class PhoneShellTests
         var s = await ShowAsync(db);
         try
         {
-            await ActivateAsync(s, id);
+            await TapAsync(s, id);
             var scope = s.Factory.Scopes.Should().ContainSingle().Subject;
 
             s.Shell.HandleBack().Should().BeTrue();
@@ -169,7 +175,7 @@ public class PhoneShellTests
         var s = await ShowAsync(db);
         try
         {
-            await ActivateAsync(s, id);
+            await TapAsync(s, id);
             s.Shell.Dispose();
             s.Factory.Scopes.Should().ContainSingle().Which.Disposed.Should().BeTrue();
         }
@@ -200,5 +206,84 @@ public class PhoneShellTests
             s.Window.Close();
             app.RequestedThemeVariant = before;
         }
+    }
+
+    [Theory]
+    [InlineData(800, true, 497, 303, 303)]   // S21: vista 800, tastiera aperta dalla 497 in giù
+    [InlineData(800, false, 497, 303, 0)]    // chiusa
+    [InlineData(800, true, 800, 0, 0)]       // aperta ma senza area coperta (tastiera fisica)
+    public void Keyboard_inset_is_the_covered_height_only_while_open(double view, bool open, double top, double height, double expected)
+    {
+        var state = open ? Avalonia.Controls.Platform.InputPaneState.Open : Avalonia.Controls.Platform.InputPaneState.Closed;
+        PhoneShell.KeyboardInset(view, state, new Rect(0, top, 360, height)).Should().Be(expected);
+    }
+
+    private static async Task BackAsync(Shown s)
+    {
+        s.Shell.HandleBack().Should().BeTrue();
+        for (var i = 0; i < 100 && (s.Shell.Today.StackDepth > 1 || s.Shell.Today.IsNavigating); i++) { await Task.Delay(10); PrivateDbHost.Pump(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Tapping_the_selected_row_again_after_back_reopens_it()
+    {
+        var db = NewDb();
+        var id = await CreateHabitAsync(db, "Leggere");
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            await BackAsync(s);
+
+            await TapAsync(s, id);   // la riga è rimasta scelta: è SelectedRowClicked ad aprire
+
+            s.Shell.Today.StackDepth.Should().Be(2);
+            s.Factory.Scopes.Should().HaveCount(2);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task The_home_restoring_its_selection_does_not_open_a_page()
+    {
+        // GIO-11: dopo un filtro o una ricarica la Home rimette la selezione da sola; non è un tocco dell'utente.
+        var db = NewDb();
+        var id = await CreateHabitAsync(db, "Leggere");
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            await BackAsync(s);
+            var before = s.Home.SelectedRow;
+
+            s.Home.DaysBack += 1;
+            for (var i = 0; i < 20; i++) { await Task.Delay(10); PrivateDbHost.Pump(); }
+
+            s.Home.SelectedRow.Should().NotBeSameAs(before, "la Home ha rifatto le righe e rimesso la selezione");
+            s.Shell.Today.StackDepth.Should().Be(1);
+            s.Factory.Scopes.Should().ContainSingle();
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Back_while_a_page_is_entering_is_absorbed_and_the_late_load_is_harmless()
+    {
+        // Review Argon 2: indietro a metà spinta non fa un Pop concorrente né manda l'app in secondo piano.
+        var db = NewDb();
+        var id = await CreateHabitAsync(db, "Leggere");
+        var s = await ShowAsync(db);
+        try
+        {
+            s.Home.SelectRowCommand.Execute(s.Home.Rows.Single(r => r.HabitNodeId == id));
+            s.Shell.Today.IsNavigating.Should().BeTrue("la spinta è ancora in corso");
+            s.Shell.HandleBack().Should().BeTrue();
+            await WaitForPageAsync(s);
+            await BackAsync(s);
+
+            s.Shell.Today.StackDepth.Should().Be(1);
+            s.Factory.Scopes.Should().ContainSingle().Which.Disposed.Should().BeTrue();
+        }
+        finally { s.Window.Close(); }
     }
 }

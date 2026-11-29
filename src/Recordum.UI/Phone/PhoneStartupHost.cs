@@ -8,6 +8,7 @@ using Recordum.Core.Abstractions.Security;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Startup;
+using Recordum.Presentation.ViewModels.Timer;
 using Recordum.Presentation.ViewModels.Workspace;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Diagnostics;
@@ -24,7 +25,8 @@ public sealed class PhoneStartupHost : IStartupHost
     private readonly ContentControl _root;
     private WaitingView? _waitingView;
     private IServiceProvider? _services;
-    private MainWindowViewModel? _mainViewModel;
+    private HomeViewModel? _home;
+    private TimerStatusBarViewModel? _timer;
     private PhoneShell? _shell;
 
     /// <param name="attach">Riceve la radice: l'app la assegna a <c>ISingleViewApplicationLifetime.MainView</c>
@@ -135,35 +137,36 @@ public sealed class PhoneStartupHost : IStartupHost
     {
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
-        _mainViewModel = services.GetRequiredService<MainWindowViewModel>();
+        // Una volta per processo: la Home e il timer sopravvivono alle activity ricreate (RebuildShell).
+        _home = services.GetRequiredService<HomeViewModel>();
+        _timer = services.GetRequiredService<TimerStatusBarViewModel>();
         BuildShell();
         _ = InitializeMainAsync();
     }
 
     /// <summary>Ricostruisce <see cref="PhoneShell"/> dagli stessi servizi e ViewModel, senza ripetere
     /// l'inizializzazione: la chiama <c>MainActivity.OnCreate</c> dalla seconda activity (sonda 1: la cornice
-    /// vecchia riattaccata non disegna).</summary>
-    public void RebuildShell()
-    {
-        if (_services is null || _mainViewModel is null) return;
-        BuildShell();
-    }
+    /// vecchia riattaccata non disegna). Prima della Home non fa niente.</summary>
+    public void RebuildShell() => BuildShell();
 
     private void BuildShell()
     {
-        if (_services is null || _mainViewModel is null) return;
-        _shell?.Dispose();
-        _shell = new PhoneShell(_mainViewModel, _services.GetRequiredService<ISubjectScreenFactory>());
+        if (_services is null || _home is null || _timer is null) return;
+        var old = _shell;
+        _shell = new PhoneShell(_home, _timer, _services.GetRequiredService<ISubjectScreenFactory>());
         _root.Content = _shell;
         _services.GetRequiredService<PhoneNavigator>().Shell = _shell;
+        // Dopo lo stacco: le pagine aperte della cornice vecchia perdono lo scope quando non sono più a schermo.
+        old?.Dispose();
     }
 
     private async Task InitializeMainAsync()
     {
-        if (_mainViewModel is not { } vm) return;
+        if (_home is null || _timer is null) return;
         try
         {
-            await vm.InitializeAsync().ConfigureAwait(true);
+            await _home.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await _timer.LoadAsync().ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // un guasto transitorio all'avvio della Home non deve sfuggire da una fire-and-forget
         catch (Exception ex)
