@@ -58,14 +58,30 @@ public class PhoneShellTests
 
     private static PrivateDbHost NewDb() => new("phoneshell", s => s.AddRecordumPhoneShell());
 
-    private static async Task<Guid> CreateHabitAsync(PrivateDbHost db, string name)
+    private static async Task<Guid> CreateHabitAsync(PrivateDbHost db, string name, Guid? parent = null)
     {
         using var scope = db.Provider.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
         {
-            NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = name, Color = "#2563EB",
+            NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = name, Color = "#2563EB", ParentId = parent,
         });
     }
+
+    private static async Task<Guid> CreateGroupAsync(PrivateDbHost db, string name)
+    {
+        using var scope = db.Provider.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+        {
+            NodeType = NodeType.Group, Name = name, Color = "#808080",
+        });
+    }
+
+    private static async Task PumpAsync(int times = 30)
+    {
+        for (var i = 0; i < times; i++) { await Task.Delay(10); PrivateDbHost.Pump(); }
+    }
+
+    private static PhoneHabitPage Top(Shown s) => s.Shell.Today.CurrentPage.Should().BeOfType<PhoneHabitPage>().Subject;
 
     /// <summary>Il tocco vero su una riga: HomeView esegue SelectRowCommand (prima volta seleziona, poi SelectedRowClicked).</summary>
     private static async Task TapAsync(Shown s, Guid id)
@@ -283,6 +299,126 @@ public class PhoneShellTests
 
             s.Shell.Today.StackDepth.Should().Be(1);
             s.Factory.Scopes.Should().ContainSingle().Which.Disposed.Should().BeTrue();
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task A_group_opens_on_today_even_with_the_home_on_another_day()
+    {
+        // Come sul computer: un gruppo resta su oggi, come la sua Panoramica (review Argon, secondo giro, 1).
+        var db = NewDb();
+        var group = await CreateGroupAsync(db, "Mattina");
+        await CreateHabitAsync(db, "Meditare", group);
+        var s = await ShowAsync(db);
+        try
+        {
+            s.Home.PreviousDayCommand.Execute(null);
+            await PumpAsync();
+            await TapAsync(s, group);
+
+            var screen = Top(s).Subject.Screen;
+            screen.SelectedDay.Should().Be(screen.CurrentDay);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task A_habit_opened_from_another_day_lands_on_that_day()
+    {
+        var db = NewDb();
+        var id = await CreateHabitAsync(db, "Leggere");
+        var s = await ShowAsync(db);
+        try
+        {
+            s.Home.PreviousDayCommand.Execute(null);
+            await PumpAsync();
+            var yesterday = s.Home.SelectedDay;
+            await TapAsync(s, id);
+
+            Top(s).Subject.Screen.SelectedDay.Should().Be(yesterday);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Tapping_a_child_in_the_group_overview_opens_the_child()
+    {
+        var db = NewDb();
+        var group = await CreateGroupAsync(db, "Mattina");
+        var child = await CreateHabitAsync(db, "Meditare", group);
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, group);
+            Top(s).Subject.Screen.Panoramica.SelectRowCommand.Execute(s.Home.Rows.Single(r => r.HabitNodeId == child));
+            for (var i = 0; i < 200 && !(s.Shell.Today.StackDepth == 3 && !s.Shell.Today.IsNavigating && Top(s).Subject.Screen.HasNode); i++)
+                await PumpAsync(1);
+
+            s.Shell.Today.StackDepth.Should().Be(3);
+            Top(s).HabitNodeId.Should().Be(child);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task A_selection_change_while_a_page_is_open_does_not_push_another()
+    {
+        // Frecce sulla tastiera o una selezione multipla ridotta a una riga: la Home non è a schermo, non si apre niente.
+        var db = NewDb();
+        var a = await CreateHabitAsync(db, "Leggere");
+        var b = await CreateHabitAsync(db, "Correre");
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, a);
+            s.Home.SelectedRow = s.Home.Rows.Single(r => r.HabitNodeId == b);
+            await PumpAsync();
+
+            s.Shell.Today.StackDepth.Should().Be(2);
+            Top(s).HabitNodeId.Should().Be(a);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Opening_the_habit_already_on_top_from_another_tab_goes_back_to_it()
+    {
+        var db = NewDb();
+        var id = await CreateHabitAsync(db, "Leggere");
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var page = Top(s);
+            s.Shell.Tabs.SelectedIndex = 3;
+            PrivateDbHost.Pump();
+
+            (await s.Shell.PushHabitAsync(id, "Leggere", null)).Should().BeSameAs(page);
+
+            s.Shell.Tabs.SelectedPage.Should().BeSameAs(s.Shell.Today);
+            s.Shell.Today.StackDepth.Should().Be(2);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Pop_to_root_disposes_every_pushed_scope()
+    {
+        var db = NewDb();
+        var group = await CreateGroupAsync(db, "Mattina");
+        var child = await CreateHabitAsync(db, "Meditare", group);
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, group);
+            (await s.Shell.PushHabitAsync(child, "Meditare", null)).Should().NotBeNull();
+            s.Factory.Scopes.Should().HaveCount(2);
+
+            await s.Shell.Today.PopToRootAsync();
+            await PumpAsync();
+
+            s.Factory.Scopes.Should().OnlyContain(x => x.Disposed);
         }
         finally { s.Window.Close(); }
     }

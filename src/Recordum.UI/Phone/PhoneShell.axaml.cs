@@ -98,15 +98,26 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         home.PropertyChanged += OnHomePropertyChanged;
         home.SelectedRowClicked += OnRowOpened;
         home.HabitActivationRequested += OnRowOpened;
+        home.GroupCreated += OnGroupCreated;
     }
 
     // Sul telefono toccare una riga la apre (prima volta: cambia SelectedRow; riga già scelta: SelectedRowClicked).
-    // Quando la Home rimette da sola la selezione dopo un ricaricamento non è l'utente: non si apre niente.
+    // Quando la Home rimette da sola la selezione dopo un ricaricamento non è l'utente; e una selezione che cambia
+    // mentre la Home non è a schermo (frecce, selezione multipla ridotta a una riga) non apre niente.
     private void OnHomePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(HomeViewModel.SelectedRow) || _home.IsRestoringSelection) return;
+        if (e.PropertyName != nameof(HomeViewModel.SelectedRow) || _home.IsRestoringSelection || !HomeIsOnScreen) return;
         if (_home.SelectedRow is { } row) OnRowOpened(this, row.HabitNodeId);
     }
+
+    private bool HomeIsOnScreen =>
+        ReferenceEquals(Tabs.SelectedPage, Today) && Today.StackDepth == 1 && !Today.IsNavigating;
+
+    // Un gruppo nuovo si apre su Configura, come sul computer (decisione 7 di F2b): è lì che si rinomina. GroupCreated
+    // arriva subito dopo il SelectedRow che ha avviato l'apertura: OnRowOpened lo legge a spinta finita.
+    private void OnGroupCreated(object? sender, Guid id) => _configureOnOpen = id;
+
+    private Guid? _configureOnOpen;
 
     private async void OnRowOpened(object? sender, Guid id)
     {
@@ -116,9 +127,18 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             if (row is null) return;
             // Letto prima di ogni await: vale solo mentre la Home alza l'evento (registrazione rapida che chiede il valore).
             var recording = _home.RecordRequestedFor == id;
-            var page = await PushHabitAsync(id, row.Name, row.RecordDay ?? _home.SelectedDay).ConfigureAwait(true);
-            if (recording && page?.Subject.Screen.QuickAdd is AbstinenceQuickAddViewModel abstinence)
+            // Come sul computer (MainWindowViewModel.LandOnHomeDayAsync): un gruppo resta su oggi; un'abitudine va sul
+            // giorno della Home solo se la Home è su un altro giorno (RecordDay), altrimenti sul proprio oggi, che col
+            // suo reset può essere diverso da quello dell'app.
+            var page = await PushHabitAsync(id, row.Name, row.IsGroup ? null : row.RecordDay).ConfigureAwait(true);
+            if (page is null) return;
+            if (recording && page.Subject.Screen.QuickAdd is AbstinenceQuickAddViewModel abstinence)
                 abstinence.RequestLapsePrompt();
+            if (_configureOnOpen == id)
+            {
+                _configureOnOpen = null;
+                await page.Subject.Screen.OpenConfiguraForSubjectAsync().ConfigureAwait(true);
+            }
         }
 #pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
         catch (Exception ex)
@@ -128,20 +148,29 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         }
     }
 
-    /// <summary>Spinge la pagina dell'abitudine su Oggi e la carica sul giorno dato; null se nel frattempo la pagina è
+    /// <summary>Spinge la pagina dell'abitudine su Oggi e la carica; con <paramref name="day"/> la porta su quel giorno.
+    /// Se la stessa abitudine è già in cima la riusa. Null se una navigazione è in corso, o se nel frattempo la pagina è
     /// stata tolta (indietro durante il caricamento) o la cornice buttata (activity ricreata).</summary>
-    public async Task<PhoneHabitPage?> PushHabitAsync(Guid habitNodeId, string title, DateOnly day)
+    public async Task<PhoneHabitPage?> PushHabitAsync(Guid habitNodeId, string title, DateOnly? day)
     {
         ArgumentNullException.ThrowIfNull(title);
         if (_disposed) return null;
-        // Un secondo tocco mentre la stessa pagina è già in cima non ne spinge un'altra.
-        if (Today.CurrentPage is PhoneHabitPage current && current.HabitNodeId == habitNodeId) return null;
 
         if (!ReferenceEquals(Tabs.SelectedPage, Today))
             Tabs.SelectedIndex = 0;
+        // Due tocchi rapidi su righe diverse: la seconda spinta non parte mentre la prima anima.
+        if (Today.IsNavigating) return null;
+
+        if (Today.CurrentPage is PhoneHabitPage current && current.HabitNodeId == habitNodeId)
+        {
+            if (day is { } d && current.Subject.Screen.SelectedDay != d)
+                await current.Subject.Screen.SelectDayAsync(d).ConfigureAwait(true);
+            return IsAlive(current) ? current : null;
+        }
 
         var subject = _screens.Create();
         var page = new PhoneHabitPage(subject, title, habitNodeId);
+        page.ChildSelected += OnRowOpened;
         _pushedPages.Add(page);
         try
         {
@@ -149,8 +178,8 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             if (!IsAlive(page)) return null;
             await subject.Screen.LoadAsync(habitNodeId).ConfigureAwait(true);
             if (!IsAlive(page)) return null;
-            if (subject.Screen.SelectedDay != day)
-                await subject.Screen.SelectDayAsync(day).ConfigureAwait(true);
+            if (day is { } d && subject.Screen.SelectedDay != d)
+                await subject.Screen.SelectDayAsync(d).ConfigureAwait(true);
             return IsAlive(page) ? page : null;
         }
         catch
@@ -199,7 +228,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 
     private void Release(Page? page)
     {
-        if (page is PhoneHabitPage habit && _pushedPages.Remove(habit)) habit.Dispose();
+        if (page is not PhoneHabitPage habit || !_pushedPages.Remove(habit)) return;
+        habit.ChildSelected -= OnRowOpened;
+        habit.Dispose();
     }
 
     private void ReleaseMissing()
@@ -255,9 +286,11 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         _home.PropertyChanged -= OnHomePropertyChanged;
         _home.SelectedRowClicked -= OnRowOpened;
         _home.HabitActivationRequested -= OnRowOpened;
+        _home.GroupCreated -= OnGroupCreated;
         // HomeView si abbona alla Home quando riceve il DataContext: senza, la cornice vecchia resta viva quanto la Home.
         _homeView.DataContext = null;
         _timerBar.DataContext = null;
+        DataContext = null;
         DetachTopLevel();
         foreach (var page in _pushedPages)
             page.Dispose();

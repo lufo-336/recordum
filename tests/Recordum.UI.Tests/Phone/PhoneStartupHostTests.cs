@@ -92,6 +92,7 @@ public class PhoneStartupHostTests
             PrivateDbHost.Pump();
             var first = host.Shell.Should().NotBeNull().And.Subject.As<PhoneShell>();
             first.Tabs.SelectedIndex = 3;
+            var home = first.DataContext;
 
             host.RebuildShell();
             PrivateDbHost.Pump();
@@ -99,7 +100,8 @@ public class PhoneStartupHostTests
             var second = host.Shell!;
             second.Should().NotBeSameAs(first);
             second.Tabs.SelectedPage.Should().BeSameAs(second.Today);
-            second.DataContext.Should().BeOfType<HomeViewModel>().And.BeSameAs(first.DataContext);
+            second.DataContext.Should().BeOfType<HomeViewModel>().And.BeSameAs(home);
+            first.DataContext.Should().BeNull("la cornice vecchia non tiene viva la Home");
             window.GetVisualDescendants().OfType<PhoneShell>().Should().ContainSingle().Which.Should().BeSameAs(second);
             db.Provider.GetRequiredService<PhoneNavigator>().Shell.Should().BeSameAs(second);
         }

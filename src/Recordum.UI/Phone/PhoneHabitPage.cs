@@ -22,12 +22,19 @@ public sealed class PhoneHabitPage : ContentPage, IDisposable
         HabitNodeId = habitNodeId;
         Header = title;
         Content = new HabitScreenView { DataContext = subject.Screen };
+        subject.Screen.Panoramica.ChildSelected += OnChildSelected;
     }
+
+    /// <summary>Un tocco su una figlia nella Panoramica di un gruppo: la cornice apre la figlia.</summary>
+    public event EventHandler<Guid>? ChildSelected;
+
+    private void OnChildSelected(object? sender, Guid id) => ChildSelected?.Invoke(this, id);
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        Subject.Screen.Panoramica.ChildSelected -= OnChildSelected;
         Subject.Scope.Dispose();
     }
 }
