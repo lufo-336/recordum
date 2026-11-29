@@ -6,16 +6,17 @@
              x:Class="Recordum.UI.Views.HabitScreen.Head.ActionCommandView"
              x:DataType="qa:ActionQuickAddViewModel">
   <!-- Azione: un interruttore sul giorno scelto. Spuntato = il giorno ha una registrazione; un clic la toglie. -->
-  <StackPanel HorizontalAlignment="Right">
-    <ToggleButton x:Name="RecordButton" Classes="record" IsChecked="{CompiledBinding IsDone, Mode=OneWay}"
+  <StackPanel HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment}">
+    <ToggleButton x:Name="RecordButton" Classes="record" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  IsChecked="{CompiledBinding IsDone, Mode=OneWay}"
                   Command="{CompiledBinding ToggleCommand}">
       <StackPanel Orientation="Horizontal" Spacing="6">
         <Path Classes="record-glyph" Data="{StaticResource Icon.Check}"/>
         <Panel>
           <TextBlock Text="{x:Static res:Strings.Head_Action_DoneToday}"
-                     IsVisible="{CompiledBinding $parent[head:HabitHeadView].((vm:HabitScreenViewModel)DataContext).IsSelectedDayToday}"/>
+                     IsVisible="{CompiledBinding $parent[head:HabitCommandScope].((vm:HabitScreenViewModel)DataContext).IsSelectedDayToday}"/>
           <TextBlock Text="{x:Static res:Strings.Head_Action_Done}"
-                     IsVisible="{CompiledBinding !$parent[head:HabitHeadView].((vm:HabitScreenViewModel)DataContext).IsSelectedDayToday}"/>
+                     IsVisible="{CompiledBinding !$parent[head:HabitCommandScope].((vm:HabitScreenViewModel)DataContext).IsSelectedDayToday}"/>
         </Panel>
       </StackPanel>
     </ToggleButton>

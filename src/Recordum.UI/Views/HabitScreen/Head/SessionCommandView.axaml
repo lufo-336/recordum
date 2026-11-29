@@ -2,12 +2,13 @@
              xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen"
              xmlns:hs="using:Recordum.UI.Views.HabitScreen"
+             xmlns:head="using:Recordum.UI.Views.HabitScreen.Head"
              x:Class="Recordum.UI.Views.HabitScreen.Head.SessionCommandView"
              x:DataType="vm:TimerControlViewModel">
   <!-- Sessione: il cronometro; da fermo anche "+ a mano", che apre sotto le celle del quick-add. -->
-  <StackPanel HorizontalAlignment="Right">
+  <StackPanel HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment}">
     <hs:TimerControlView x:Name="Timer" HorizontalAlignment="Right"/>
-    <StackPanel x:Name="ManualRow" HorizontalAlignment="Right" IsVisible="{CompiledBinding !IsActive}">
+    <StackPanel x:Name="ManualRow" HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment}" IsVisible="{CompiledBinding !IsActive}">
       <ToggleButton x:Name="ManualButton" Classes="outline" HorizontalAlignment="Right" Margin="0,4,0,0" Padding="10,3"
                     Content="{x:Static res:Strings.Head_Session_Manual}"/>
       <Border x:Name="ManualHost" IsVisible="{Binding #ManualButton.IsChecked}"/>

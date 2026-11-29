@@ -1,0 +1,154 @@
+<head:HabitCommandScope xmlns="https://github.com/avaloniaui"
+                        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                        xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen"
+                        xmlns:res="using:Recordum.Presentation.Resources"
+                        xmlns:conv="using:Recordum.UI.Converters"
+                        xmlns:head="using:Recordum.UI.Views.HabitScreen.Head"
+                        xmlns:group="using:Recordum.UI.Views.HabitScreen.Group"
+                        x:Class="Recordum.UI.Phone.PhoneHabitView"
+                        x:DataType="vm:HabitScreenViewModel"
+                        CommandAlignment="Stretch"
+                        Background="{DynamicResource Brush.Background}">
+  <head:HabitCommandScope.Resources>
+    <conv:HabitTextBrushConverter x:Key="HabitText"/>
+  </head:HabitCommandScope.Resources>
+  <head:HabitCommandScope.Styles>
+    <Style Selector="Border#SegmentBar RadioButton.segment">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="Padding" Value="4,6"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Label}"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Border#SegmentBar RadioButton.segment:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.SurfaceElevated}"/>
+    </Style>
+    <Style Selector="Border#SegmentBar RadioButton.segment:checked">
+      <Setter Property="Background" Value="{DynamicResource Brush.SurfaceElevated}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+  </head:HabitCommandScope.Styles>
+
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top">
+      <Border Height="3"
+              Background="{CompiledBinding Node.Color, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+
+      <StackPanel Margin="16,12,16,6" IsVisible="{CompiledBinding !IsGroupNode}">
+        <StackPanel x:Name="NameBlock">
+          <StackPanel Orientation="Horizontal">
+            <Path x:Name="IconPath" Width="20" Height="20" Margin="0,0,8,0" Stretch="Uniform" VerticalAlignment="Center"
+                  StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
+                  Data="{CompiledBinding Node.Icon, Converter={x:Static conv:IconKeyToGeometryConverter.Instance}}"
+                  IsVisible="{Binding #IconPath.Data, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Stroke="{Binding #HabitName.Foreground}"/>
+            <TextBlock x:Name="HabitName" Text="{CompiledBinding Name}" FontSize="{DynamicResource FontSize.Title}"
+                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+              <TextBlock.Foreground>
+                <MultiBinding Converter="{StaticResource HabitText}">
+                  <Binding Path="Node.Color"/>
+                  <Binding Path="ActualThemeVariant" RelativeSource="{RelativeSource Self}"/>
+                </MultiBinding>
+              </TextBlock.Foreground>
+            </TextBlock>
+          </StackPanel>
+          <WrapPanel Orientation="Horizontal" Margin="0,2,0,0">
+            <TextBlock x:Name="ScheduleText" Text="{CompiledBinding ScheduleLabel}" FontSize="{DynamicResource FontSize.Small}"
+                       Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,8,0"
+                       IsVisible="{CompiledBinding ScheduleLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock x:Name="UsualHour" FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"
+                       Text="{CompiledBinding Figures.UsualHour, StringFormat={x:Static res:Strings.Head_UsualHour}}"
+                       IsVisible="{CompiledBinding Figures.UsualHour, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+          </WrapPanel>
+        </StackPanel>
+
+        <head:FiguresView x:Name="FiguresHost" Margin="0,12,0,0"
+                          Items="{CompiledBinding Figures.Items}"
+                          HabitColor="{CompiledBinding Node.Color}"/>
+      </StackPanel>
+
+      <group:GroupHeadView x:Name="GroupHead" IsVisible="{CompiledBinding IsGroupNode}" ShowColumnButtons="False"/>
+
+      <Border x:Name="SegmentBar" Margin="16,8" Padding="3" CornerRadius="10"
+              Background="{DynamicResource Brush.Surface}">
+        <UniformGrid Rows="1">
+          <RadioButton x:Name="SegmentPanoramica" Classes="segment"
+                       Content="{x:Static res:Strings.HabitScreen_Column_Panoramica}"
+                       IsVisible="{CompiledBinding IsGroupNode}"/>
+          <RadioButton x:Name="SegmentDiario" Classes="segment"
+                       Content="{x:Static res:Strings.HabitScreen_Column_Diary}"
+                       IsVisible="{CompiledBinding IsJournal}"/>
+          <RadioButton x:Name="SegmentCronologia" Classes="segment"
+                       Content="{x:Static res:Strings.HabitScreen_Column_Cronologia}"
+                       IsVisible="{CompiledBinding !IsGroupNode}"/>
+          <RadioButton x:Name="SegmentNote" Classes="segment"
+                       Content="{x:Static res:Strings.HabitScreen_Tab_Notes}"
+                       IsVisible="{CompiledBinding IsNoteColumnAvailable}"/>
+          <RadioButton x:Name="SegmentConfigura" Classes="segment"
+                       Content="{x:Static res:Strings.HabitScreen_Configure}"/>
+        </UniformGrid>
+      </Border>
+    </StackPanel>
+
+    <Border DockPanel.Dock="Bottom" x:Name="CommandBar"
+            Background="{DynamicResource Brush.Surface}"
+            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0"
+            Padding="16,10,16,12"
+            IsVisible="{CompiledBinding !IsGroupNode}">
+      <StackPanel Spacing="4">
+        <Border x:Name="CommandHost" HorizontalAlignment="Stretch"/>
+        <Button x:Name="RecordButton" Classes="record" HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="44"
+                Click="OnRecordClick">
+          <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Path Classes="record-glyph" Data="{StaticResource Icon.Plus}"/>
+            <TextBlock Text="{x:Static res:Strings.Phone_Habit_Record}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
+          <Button x:Name="UndoButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
+                  Content="{x:Static res:Strings.Head_Undo}" Command="{CompiledBinding UndoLastCommand}"
+                  IsVisible="{CompiledBinding CanUndoLast}"/>
+          <Button x:Name="OtherDayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
+                  Content="{x:Static res:Strings.Head_OtherDay}">
+            <Button.Flyout>
+              <Flyout Placement="TopEdgeAlignedRight">
+                <Calendar x:Name="OtherDayCalendar" SelectionMode="SingleDate"/>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+        <Grid x:Name="OtherDayLine" ColumnDefinitions="*,Auto" IsVisible="{CompiledBinding !IsSelectedDayToday}">
+          <TextBlock x:Name="SelectedDayText" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Small}"
+                     Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis"
+                     Text="{CompiledBinding SelectedDayLabel, StringFormat={x:Static res:Strings.Head_RecordingFor}}"/>
+          <Button Grid.Column="1" x:Name="BackToTodayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
+                  Content="{x:Static res:Strings.Head_BackToToday}" Command="{CompiledBinding BackToTodayCommand}"/>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <Border x:Name="SectionHost"/>
+  </DockPanel>
+</head:HabitCommandScope>

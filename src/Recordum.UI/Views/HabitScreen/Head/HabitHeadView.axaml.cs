@@ -9,7 +9,7 @@ namespace Recordum.UI.Views.HabitScreen.Head;
 
 /// <summary>La testa della schermata. Ricostruisce il comando quando cambiano il caso, il quick-add o il contenuto del
 /// diario; sotto i 640 px il comando va sotto il nome, sotto i 420 i numeri vanno su due colonne.</summary>
-public partial class HabitHeadView : UserControl
+public partial class HabitHeadView : HabitCommandScope
 {
     private const double StackBelow = 640;
     private const double TwoFiguresBelow = 420;

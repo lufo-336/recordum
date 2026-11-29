@@ -1,13 +1,13 @@
 using Avalonia.Controls;
 using Recordum.Presentation.ViewModels.Workspace;
-using Recordum.UI.Views.HabitScreen;
 
 namespace Recordum.UI.Phone;
 
 /// <summary>Pagina dell'abitudine spinta su Oggi: possiede lo scope DI della schermata
-/// finché rimane nella pila di navigazione (al Task 7 diventa la pagina a sezioni).</summary>
+/// finché rimane nella pila di navigazione.</summary>
 public sealed class PhoneHabitPage : ContentPage, IDisposable
 {
+    private readonly PhoneHabitView _view;
     private bool _disposed;
 
     public SubjectScreen Subject { get; }
@@ -20,8 +20,10 @@ public sealed class PhoneHabitPage : ContentPage, IDisposable
         ArgumentNullException.ThrowIfNull(title);
         Subject = subject;
         HabitNodeId = habitNodeId;
-        Header = title;
-        Content = new HabitScreenView { DataContext = subject.Screen };
+        // Il nome sta già nella testa della pagina (colore dell'abitudine): la barra in alto mostra solo ←.
+        _ = title;
+        _view = new PhoneHabitView { DataContext = subject.Screen };
+        Content = _view;
         subject.Screen.Panoramica.ChildSelected += OnChildSelected;
     }
 
@@ -35,6 +37,7 @@ public sealed class PhoneHabitPage : ContentPage, IDisposable
         if (_disposed) return;
         _disposed = true;
         Subject.Screen.Panoramica.ChildSelected -= OnChildSelected;
+        _view.Detach();
         Subject.Scope.Dispose();
     }
 }

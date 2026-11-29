@@ -226,4 +226,23 @@ public class HabitHeadViewTests
         o.Vm.IsNoteOpen.Should().BeTrue();
         o.Window.Close();
     }
+
+    [AvaloniaFact]
+    public async Task Action_command_stays_right_aligned_at_1000px()
+    {
+        var o = await OpenAsync(HabitCase.Action, width: 1000);
+        try
+        {
+            var head = Head(o);
+            var host = Named<Border>(head, "CommandHost");
+            var actionView = host.Child.Should().BeOfType<ActionCommandView>().Subject;
+            var btn = Named<ToggleButton>(actionView, "RecordButton");
+
+            var btnRight = btn.TranslatePoint(new Point(btn.Bounds.Width, 0), head)!.Value.X;
+            var hostRight = host.TranslatePoint(new Point(host.Bounds.Width, 0), head)!.Value.X;
+            Math.Abs(btnRight - hostRight).Should().BeLessThanOrEqualTo(1.0);
+            btn.Bounds.Width.Should().BeLessThan(head.Bounds.Width / 2);
+        }
+        finally { o.Window.Close(); }
+    }
 }

@@ -60,7 +60,7 @@
 
     <head:FiguresView x:Name="Figures" Margin="0,12,0,0" Items="{CompiledBinding GroupFigures.Items}" HabitColor="{CompiledBinding Node.Color}"/>
 
-    <WrapPanel x:Name="ColumnButtons" Orientation="Horizontal" Margin="0,10,0,0" IsVisible="{CompiledBinding ShowChipBar}">
+    <WrapPanel x:Name="ColumnButtons" Orientation="Horizontal" Margin="0,10,0,0">
       <ToggleButton x:Name="ChipPanoramica" Classes="column" IsChecked="{CompiledBinding IsPanoramicaOpen, Mode=TwoWay}">
         <StackPanel Orientation="Horizontal">
           <Path Classes="column-glyph" Data="{StaticResource Icon.LayoutList}"/>

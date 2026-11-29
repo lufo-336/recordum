@@ -378,6 +378,11 @@ comando del tipo, come oggi in alto a destra) che apre nel `SheetHost` la vista 
 oggi (quick-add misurato, a serie, oggi di stato e astinenza); "per un altro giorno" sotto. Rinomina, archivia e il resto
 nel ⋯. Il foglio vero per tipo, rifinito, è dell'onda 5.
 
+- [x] Fatto 2026-11-30 (agy Hydrogen + Claude): Step 1, 2, 4 — `PhoneHabitView`, `HabitCommandScope`
+  (antenato comune dei comandi, `CommandAlignment`), `GroupHeadView.ShowColumnButtons`, nome solo nella testa (barra senza
+  titolo); review Argon (1 ALTA, 2 MEDIA) corretta — verifica: `PhoneHabitPageTests` 36/36, `HabitHeadViewTests`,
+  `GroupScreenTests`, `PhoneShellTests`, `HabitScreenScreenshotTests` verdi, rosso provato su `HabitCommandScope` e sui
+  chip del gruppo. Da fare: Step 3 sul telefono; comandi di contatore e sessione ancora non a tutta larghezza (onda 5).
 - [ ] **Step 1: test rossi:** per ciascun tipo della fixture "manifesto" (azione, contatore, contatore a serie, astinenza,
   diario, stato): la pagina a 360 px mostra una sola sezione, il comando in basso, nessun controllo tagliato (larghezza
   effettiva ≤ 360); toccando il comando si apre il foglio con la vista di registrazione del tipo. PNG

@@ -128,7 +128,10 @@ public class PhoneShellTests
 
             s.Shell.Today.StackDepth.Should().Be(2);
             var page = s.Shell.Today.CurrentPage.Should().BeOfType<PhoneHabitPage>().Subject;
-            page.Header.Should().Be("Leggere");
+            page.Header.Should().BeNull();
+            var view = page.Content.Should().BeOfType<PhoneHabitView>().Subject;
+            view.GetVisualDescendants().OfType<TextBlock>()
+                .Single(t => t.Name == "HabitName" && t.IsEffectivelyVisible).Text.Should().Be("Leggere");
             page.Subject.Screen.Node!.Id.Should().Be(id);
         }
         finally { s.Window.Close(); }

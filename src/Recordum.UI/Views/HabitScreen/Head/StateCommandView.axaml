@@ -25,7 +25,7 @@
       <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
     </Style>
   </UserControl.Styles>
-  <StackPanel HorizontalAlignment="Right">
+  <StackPanel HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment}">
     <ItemsControl x:Name="Steps" ItemsSource="{CompiledBinding Steps}" IsVisible="{CompiledBinding HasSteps}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate>
@@ -50,7 +50,7 @@
     <qav:MeasuredQuickAddView x:Name="Cells" IsVisible="{CompiledBinding !HasSteps}"/>
     <TextBlock x:Name="LastValue" HorizontalAlignment="Right" FontSize="{DynamicResource FontSize.Small}" Margin="0,4,0,0"
                Foreground="{DynamicResource Brush.TextMuted}"
-               Text="{CompiledBinding $parent[head:HabitHeadView].((vm:HabitScreenViewModel)DataContext).TodayStrip.((tvm:StateTodayContent)Content).LastValueLabel, StringFormat={x:Static res:Strings.Today_State_LastValue}}"
+               Text="{CompiledBinding $parent[head:HabitCommandScope].((vm:HabitScreenViewModel)DataContext).TodayStrip.((tvm:StateTodayContent)Content).LastValueLabel, StringFormat={x:Static res:Strings.Today_State_LastValue}}"
                IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     <TextBlock x:Name="Error" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" MaxWidth="280"
                Text="{CompiledBinding ErrorMessage}"

@@ -6,15 +6,15 @@
              x:Class="Recordum.UI.Views.HabitScreen.Head.CounterTapCommandView"
              x:DataType="qa:CounterTapQuickAddViewModel">
   <!-- Contatore a tocco: − toglie l'ultima del giorno scelto, +1 registra; "5/8" solo con l'obiettivo giornaliero. -->
-  <StackPanel HorizontalAlignment="Right">
+  <StackPanel HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment}">
     <StackPanel Orientation="Horizontal" Spacing="6">
       <TextBlock x:Name="Progress" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="SemiBold" FontFeatures="+tnum"
                  Foreground="{DynamicResource Brush.HabitText}"
-                 IsVisible="{CompiledBinding $parent[head:HabitHeadView].((vm:HabitScreenViewModel)DataContext).Figures.DailyTarget, Converter={x:Static ObjectConverters.IsNotNull}}">
+                 IsVisible="{CompiledBinding $parent[head:HabitCommandScope].((vm:HabitScreenViewModel)DataContext).Figures.DailyTarget, Converter={x:Static ObjectConverters.IsNotNull}}">
         <TextBlock.Text>
           <MultiBinding StringFormat="{x:Static res:Strings.Head_Counter_Progress}">
             <Binding Path="DayCount"/>
-            <Binding Path="$parent[head:HabitHeadView].((vm:HabitScreenViewModel)DataContext).Figures.DailyTarget"/>
+            <Binding Path="$parent[head:HabitCommandScope].((vm:HabitScreenViewModel)DataContext).Figures.DailyTarget"/>
           </MultiBinding>
         </TextBlock.Text>
       </TextBlock>
@@ -22,12 +22,12 @@
       <TextBlock x:Name="DayCountText" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="SemiBold" FontFeatures="+tnum"
                  Foreground="{DynamicResource Brush.HabitText}"
                  Text="{CompiledBinding DayCount}"
-                 IsVisible="{CompiledBinding $parent[head:HabitHeadView].((vm:HabitScreenViewModel)DataContext).Figures.DailyTarget, Converter={x:Static ObjectConverters.IsNull}}"/>
+                 IsVisible="{CompiledBinding $parent[head:HabitCommandScope].((vm:HabitScreenViewModel)DataContext).Figures.DailyTarget, Converter={x:Static ObjectConverters.IsNull}}"/>
       <Button x:Name="MinusButton" Padding="12,6" Command="{CompiledBinding UndoLastCommand}"
               AutomationProperties.Name="{x:Static res:Strings.HabitScreen_QuickAdd_UndoLast}">
         <Path Classes="record-glyph" Data="{StaticResource Icon.Minus}"/>
       </Button>
-      <Button x:Name="RecordButton" Classes="record" Content="+1" Command="{CompiledBinding TapCommand}"/>
+      <Button x:Name="RecordButton" Classes="record" Content="+1" HorizontalContentAlignment="Center" Command="{CompiledBinding TapCommand}"/>
     </StackPanel>
     <TextBlock x:Name="Error" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" MaxWidth="280"
                Text="{CompiledBinding ErrorMessage}"

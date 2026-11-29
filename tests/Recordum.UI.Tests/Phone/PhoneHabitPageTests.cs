@@ -1,0 +1,535 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Enums;
+using Recordum.Core.Models;
+using Recordum.Presentation.Resources;
+using Recordum.Presentation.ViewModels;
+using Recordum.Presentation.ViewModels.HabitScreen;
+using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
+using Recordum.Presentation.ViewModels.Timer;
+using Recordum.Presentation.ViewModels.Workspace;
+using Recordum.UI.Bootstrap;
+using Recordum.UI.Phone;
+using Recordum.UI.Tests.Fixtures;
+using Recordum.UI.Views.HabitEditor;
+using Recordum.UI.Views.HabitScreen.Group;
+using Recordum.UI.Views.HabitScreen.Head;
+using Recordum.UI.Views.HabitScreen.Notes;
+using Xunit;
+
+namespace Recordum.UI.Tests.Phone;
+
+/// <summary>La pagina dell'abitudine a sezioni sul telefono (Task 7 dell'onda 4).</summary>
+public class PhoneHabitPageTests
+{
+    private sealed class TrackingScope(IDisposable inner) : IDisposable
+    {
+        public bool Disposed { get; private set; }
+        public void Dispose() { Disposed = true; inner.Dispose(); }
+    }
+
+    private sealed class TrackingFactory(ISubjectScreenFactory inner) : ISubjectScreenFactory
+    {
+        public List<TrackingScope> Scopes { get; } = [];
+        public SubjectScreen Create()
+        {
+            var real = inner.Create();
+            var scope = new TrackingScope(real.Scope);
+            Scopes.Add(scope);
+            return real with { Scope = scope };
+        }
+    }
+
+    private sealed record Shown(Window Window, PhoneShell Shell, HomeViewModel Home, TrackingFactory Factory);
+
+    private static async Task<Shown> ShowAsync(PrivateDbHost db)
+    {
+        var home = db.Provider.GetRequiredService<HomeViewModel>();
+        var timer = db.Provider.GetRequiredService<TimerStatusBarViewModel>();
+        var factory = new TrackingFactory(db.Provider.GetRequiredService<ISubjectScreenFactory>());
+        var shell = new PhoneShell(home, timer, factory);
+        var window = new Window { Width = 360, Height = 780, Content = shell };
+        window.Show();
+        await home.LoadCommand.ExecuteAsync(null);
+        PrivateDbHost.Pump();
+        return new Shown(window, shell, home, factory);
+    }
+
+    private static PrivateDbHost NewDb() => new("phonehabit", s => s.AddRecordumPhoneShell());
+
+    private static async Task PumpAsync(int times = 30)
+    {
+        for (var i = 0; i < times; i++) { await Task.Delay(10); PrivateDbHost.Pump(); }
+    }
+
+    private static async Task WaitForPageAsync(Shown s)
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            if (s.Shell.Today.CurrentPage is PhoneHabitPage { Subject.Screen.HasNode: true } page
+                && !s.Shell.Today.IsNavigating
+                && (page.Subject.Screen.IsGroupNode || page.Subject.Screen.Case is not null)
+                && page.Content is PhoneHabitView view
+                && Named<Border>(view, "SectionHost").Child is not null)
+            {
+                break;
+            }
+            await Task.Delay(10);
+            PrivateDbHost.Pump();
+        }
+    }
+
+    private static async Task TapAsync(Shown s, Guid id)
+    {
+        s.Home.SelectRowCommand.Execute(s.Home.Rows.Single(r => r.HabitNodeId == id));
+        await WaitForPageAsync(s);
+        await PumpAsync();
+    }
+
+    private static async Task<Guid> SeedCaseAsync(PrivateDbHost db, HabitCase c)
+    {
+        using var scope = db.Provider.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IAppSettingService>().SetAsync("daily_reset_time", "00:00");
+        return await HabitCaseSeeds.SeedAsync(scope.ServiceProvider, c);
+    }
+
+    private static PhoneHabitPage Top(Shown s) => s.Shell.Today.CurrentPage.Should().BeOfType<PhoneHabitPage>().Subject;
+
+    private static T Named<T>(Visual root, string name) where T : Control =>
+        root.GetVisualDescendants().OfType<T>().Single(x => x.Name == name);
+
+    private static void AssertPageLayout(PhoneHabitPage page, PhoneHabitView view)
+    {
+        var vm = page.Subject.Screen;
+        Named<Border>(view, "SectionHost").Child.Should().NotBeNull();
+
+        RadioButton[] segments =
+        [
+            Named<RadioButton>(view, "SegmentPanoramica"),
+            Named<RadioButton>(view, "SegmentDiario"),
+            Named<RadioButton>(view, "SegmentCronologia"),
+            Named<RadioButton>(view, "SegmentNote"),
+            Named<RadioButton>(view, "SegmentConfigura"),
+        ];
+        segments.Count(r => r.IsChecked == true).Should().Be(1);
+        segments.Single(r => r.IsChecked == true).IsVisible.Should().BeTrue();
+
+        bool[] flags = [vm.IsPanoramicaOpen, vm.IsDiarioOpen, vm.IsCronologiaOpen, vm.IsNoteOpen, vm.IsConfiguraOpen];
+        flags.Count(f => f).Should().Be(1);
+
+        var commandBar = Named<Border>(view, "CommandBar");
+        commandBar.IsEffectivelyVisible.Should().BeTrue();
+        var bottom = commandBar.TranslatePoint(new Point(0, commandBar.Bounds.Height), page)!.Value.Y;
+        Math.Abs(page.Bounds.Height - bottom).Should().BeLessThanOrEqualTo(1.0);
+
+        foreach (var v in page.GetVisualDescendants().OfType<Visual>())
+        {
+            if (!v.IsEffectivelyVisible || v.Bounds.Width <= 0 || v.Bounds.Height <= 0) continue;
+            if (v.TranslatePoint(new Point(0, 0), page) is not { } p0) continue;
+            if (v.TranslatePoint(new Point(v.Bounds.Width, v.Bounds.Height), page) is not { } p1) continue;
+            var left = Math.Min(p0.X, p1.X);
+            var right = Math.Max(p0.X, p1.X);
+            left.Should().BeGreaterThanOrEqualTo(-0.5, $"{v.GetType().Name} ({(v as Control)?.Name})");
+            right.Should().BeLessThanOrEqualTo(360.5, $"{v.GetType().Name} ({(v as Control)?.Name})");
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(HabitCase.Action)]
+    [InlineData(HabitCase.CounterTap)]
+    [InlineData(HabitCase.Measured)]
+    [InlineData(HabitCase.Series)]
+    [InlineData(HabitCase.Session)]
+    [InlineData(HabitCase.State)]
+    [InlineData(HabitCase.Abstinence)]
+    [InlineData(HabitCase.Journal)]
+    public async Task Page_shows_one_section_and_the_command_at_the_bottom(HabitCase c)
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedCaseAsync(db, c);
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var page = Top(s);
+            var view = page.Content.Should().BeOfType<PhoneHabitView>().Subject;
+            AssertPageLayout(page, view);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Choosing_a_section_closes_the_others()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedCaseAsync(db, HabitCase.Measured);
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var page = Top(s);
+            var vm = page.Subject.Screen;
+            var view = page.Content.Should().BeOfType<PhoneHabitView>().Subject;
+            var allClosed = 0;
+            vm.AllColumnsClosed += (_, _) => allClosed++;
+
+            Named<RadioButton>(view, "SegmentNote").IsChecked = true;
+            await PumpAsync();
+            vm.IsNoteOpen.Should().BeTrue();
+            vm.IsPanoramicaOpen.Should().BeFalse();
+            vm.IsDiarioOpen.Should().BeFalse();
+            vm.IsCronologiaOpen.Should().BeFalse();
+            vm.IsConfiguraOpen.Should().BeFalse();
+            vm.IsDettaglioOpen.Should().BeFalse();
+            Named<Border>(view, "SectionHost").Child.Should().BeOfType<NotesColumnView>();
+
+            Named<RadioButton>(view, "SegmentConfigura").IsChecked = true;
+            await PumpAsync();
+            vm.IsConfiguraOpen.Should().BeTrue();
+            vm.IsPanoramicaOpen.Should().BeFalse();
+            vm.IsDiarioOpen.Should().BeFalse();
+            vm.IsCronologiaOpen.Should().BeFalse();
+            vm.IsNoteOpen.Should().BeFalse();
+            vm.IsDettaglioOpen.Should().BeFalse();
+            Named<Border>(view, "SectionHost").Child.Should().BeOfType<EditorPane>();
+
+            vm.IsNoteOpen = true;
+            await PumpAsync();
+            vm.IsNoteOpen.Should().BeTrue();
+            vm.IsConfiguraOpen.Should().BeFalse();
+            Named<Border>(view, "SectionHost").Child.Should().BeOfType<NotesColumnView>();
+
+            allClosed.Should().Be(0);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(HabitCase.Measured)]
+    [InlineData(HabitCase.Series)]
+    [InlineData(HabitCase.State)]
+    public async Task Record_button_opens_the_sheet_with_the_type_view(HabitCase c)
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedCaseAsync(db, c);
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var page = Top(s);
+            var view = page.Content.Should().BeOfType<PhoneHabitView>().Subject;
+
+            var recordButton = Named<Button>(view, "RecordButton");
+            recordButton.IsEffectivelyVisible.Should().BeTrue();
+            recordButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await PumpAsync();
+
+            s.Shell.Sheet.IsOpen.Should().BeTrue();
+            var sheetScope = s.Shell.Sheet.GetVisualDescendants().OfType<HabitCommandScope>().Should().ContainSingle().Subject;
+            sheetScope.DataContext.Should().BeSameAs(page.Subject.Screen);
+            var expected = HeadCommandTemplate.Build(page.Subject.Screen);
+            expected.Should().NotBeNull();
+            sheetScope.Content.Should().NotBeNull();
+            sheetScope.Content!.GetType().Should().Be(expected!.GetType());
+
+            if (c == HabitCase.State)
+            {
+                var lastValue = Named<TextBlock>(sheetScope, "LastValue");
+                lastValue.IsEffectivelyVisible.Should().BeTrue();
+                lastValue.Text.Should().NotBeNullOrWhiteSpace();
+            }
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Action_command_records_with_one_tap()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        Guid id;
+        using (var scope = db.Provider.CreateScope())
+        {
+            id = await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+            {
+                NodeType = NodeType.Habit,
+                HabitType = HabitType.Action,
+                Name = "Meditare",
+                Color = "#2563EB",
+            });
+        }
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var page = Top(s);
+            var view = page.Content.Should().BeOfType<PhoneHabitView>().Subject;
+            var quickAdd = page.Subject.Screen.QuickAdd.Should().BeOfType<ActionQuickAddViewModel>().Subject;
+            quickAdd.IsDone.Should().BeFalse();
+
+            var commandHost = Named<Border>(view, "CommandHost");
+            var actionView = commandHost.Child.Should().BeOfType<ActionCommandView>().Subject;
+            var visibleLabels = actionView.GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => (t.Text == Strings.Head_Action_DoneToday || t.Text == Strings.Head_Action_Done) && t.IsEffectivelyVisible)
+                .Select(t => t.Text)
+                .ToList();
+            visibleLabels.Should().ContainSingle().Which.Should().Be(Strings.Head_Action_DoneToday);
+
+            var toggle = actionView.GetVisualDescendants().OfType<ToggleButton>().Single(b => b.Name == "RecordButton");
+            toggle.Command!.Execute(toggle.CommandParameter);
+            for (var i = 0; i < 100 && !quickAdd.IsDone; i++) await PumpAsync(1);
+
+            s.Shell.Sheet.IsOpen.Should().BeFalse();
+            quickAdd.IsDone.Should().BeTrue();
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(HabitCase.Action, "light")]
+    [InlineData(HabitCase.Action, "dark")]
+    [InlineData(HabitCase.CounterTap, "light")]
+    [InlineData(HabitCase.CounterTap, "dark")]
+    [InlineData(HabitCase.Measured, "light")]
+    [InlineData(HabitCase.Measured, "dark")]
+    [InlineData(HabitCase.Series, "light")]
+    [InlineData(HabitCase.Series, "dark")]
+    [InlineData(HabitCase.Session, "light")]
+    [InlineData(HabitCase.Session, "dark")]
+    [InlineData(HabitCase.State, "light")]
+    [InlineData(HabitCase.State, "dark")]
+    [InlineData(HabitCase.Abstinence, "light")]
+    [InlineData(HabitCase.Abstinence, "dark")]
+    [InlineData(HabitCase.Journal, "light")]
+    [InlineData(HabitCase.Journal, "dark")]
+    public async Task Phone_habit_png(HabitCase c, string theme)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var db = NewDb();
+        var id = await SeedCaseAsync(db, c);
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var page = Top(s);
+            var view = page.Content.Should().BeOfType<PhoneHabitView>().Subject;
+            AssertPageLayout(page, view);
+            ScreenshotProbeTests.Capture(s.Window, $"phone-habit-{c.ToString().ToLowerInvariant()}-{theme}");
+        }
+        finally
+        {
+            s.Window.Close();
+            app.RequestedThemeVariant = before;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(HabitCase.Action)]
+    [InlineData(HabitCase.Journal)]
+    public async Task Command_button_stretches_to_full_width_of_command_host(HabitCase c)
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedCaseAsync(db, c);
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var view = Top(s).Content.Should().BeOfType<PhoneHabitView>().Subject;
+            var host = Named<Border>(view, "CommandHost");
+            Button btn = c == HabitCase.Action
+                ? Named<ToggleButton>(host.Child.Should().BeOfType<ActionCommandView>().Subject, "RecordButton")
+                : Named<Button>(host.Child.Should().BeOfType<JournalCommandView>().Subject, "PrimaryButton");
+
+            Math.Abs(btn.Bounds.Width - host.Bounds.Width).Should().BeLessThanOrEqualTo(1.0);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Group_hides_column_buttons_and_keeps_active_section_open()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        Guid groupId;
+        using (var scope = db.Provider.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IAppSettingService>().SetAsync("daily_reset_time", "00:00");
+            groupId = await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+            {
+                NodeType = NodeType.Group, Name = "Mattina", Color = "#808080",
+            });
+        }
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, groupId);
+            var page = Top(s);
+            var vm = page.Subject.Screen;
+            var view = page.Content.Should().BeOfType<PhoneHabitView>().Subject;
+
+            var groupHead = view.GetVisualDescendants().OfType<GroupHeadView>().Single();
+            var columnButtons = Named<Panel>(groupHead, "ColumnButtons");
+            columnButtons.IsVisible.Should().BeFalse();
+            columnButtons.IsEffectivelyVisible.Should().BeFalse();
+
+            vm.IsPanoramicaOpen.Should().BeTrue();
+            Named<Border>(view, "SectionHost").Child.Should().BeOfType<PanoramicaColumnView>();
+
+            vm.IsPanoramicaOpen = false;
+            await PumpAsync();
+
+            vm.IsPanoramicaOpen.Should().BeTrue();
+            Named<Border>(view, "SectionHost").Child.Should().BeOfType<PanoramicaColumnView>();
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task New_group_created_from_home_opens_on_configura()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var s = await ShowAsync(db);
+        try
+        {
+            await s.Home.CreateGroupCommand.ExecuteAsync(null);
+            for (var i = 0; i < 200; i++)
+            {
+                if (s.Shell.Today.CurrentPage is PhoneHabitPage { Subject.Screen: { HasNode: true, IsConfiguraOpen: true } } p
+                    && !s.Shell.Today.IsNavigating
+                    && p.Content is PhoneHabitView v
+                    && Named<Border>(v, "SectionHost").Child is EditorPane)
+                {
+                    break;
+                }
+                await Task.Delay(10);
+                PrivateDbHost.Pump();
+            }
+            await PumpAsync();
+
+            var page = Top(s);
+            var vm = page.Subject.Screen;
+            var view = page.Content.Should().BeOfType<PhoneHabitView>().Subject;
+
+            vm.IsConfiguraOpen.Should().BeTrue();
+            vm.IsPanoramicaOpen.Should().BeFalse();
+            vm.IsDiarioOpen.Should().BeFalse();
+            vm.IsCronologiaOpen.Should().BeFalse();
+            vm.IsNoteOpen.Should().BeFalse();
+            vm.IsDettaglioOpen.Should().BeFalse();
+            Named<Border>(view, "SectionHost").Child.Should().BeOfType<EditorPane>();
+            Named<RadioButton>(view, "SegmentConfigura").IsChecked.Should().BeTrue();
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Saved_columns_open_first_in_order_with_single_section_build()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedCaseAsync(db, HabitCase.Measured);
+        using (var scope = db.Provider.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IHabitUiPrefsService>()
+                .UpdateAsync(id, p => p with { OpenColumns = ["Note", "Configura"] });
+        }
+        var s = await ShowAsync(db);
+        try
+        {
+            var assignments = new List<Type>();
+            s.Shell.Today.PropertyChanged += (_, e) =>
+            {
+                if (e.Property.Name == nameof(NavigationPage.CurrentPage)
+                    && e.NewValue is PhoneHabitPage { Content: PhoneHabitView v })
+                {
+                    v.FindControl<Border>("SectionHost")!.PropertyChanged += (_, args) =>
+                    {
+                        if (args.Property.Name == nameof(Border.Child) && args.NewValue is not null)
+                            assignments.Add(args.NewValue.GetType());
+                    };
+                }
+            };
+
+            await TapAsync(s, id);
+            var page = Top(s);
+            var vm = page.Subject.Screen;
+            var view = page.Content.Should().BeOfType<PhoneHabitView>().Subject;
+
+            vm.IsNoteOpen.Should().BeTrue();
+            vm.IsConfiguraOpen.Should().BeFalse();
+            Named<Border>(view, "SectionHost").Child.Should().BeOfType<NotesColumnView>();
+            Named<RadioButton>(view, "SegmentNote").IsChecked.Should().BeTrue();
+            assignments.Should().ContainSingle().Which.Should().Be(typeof(NotesColumnView));
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Popping_page_closes_open_sheet_and_ignores_second_record_tap()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedCaseAsync(db, HabitCase.Measured);
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var view = Top(s).Content.Should().BeOfType<PhoneHabitView>().Subject;
+            var recordButton = Named<Button>(view, "RecordButton");
+
+            recordButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await PumpAsync();
+            s.Shell.Sheet.IsOpen.Should().BeTrue();
+
+            recordButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await PumpAsync();
+            s.Shell.Sheet.GetVisualDescendants().OfType<HabitCommandScope>().Should().ContainSingle();
+
+            await s.Shell.Today.PopAsync();
+            await PumpAsync();
+
+            s.Shell.Sheet.IsOpen.Should().BeFalse();
+            s.Shell.Sheet.GetVisualDescendants().OfType<HabitCommandScope>().Should().BeEmpty();
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Section_is_not_applicable_without_node()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        using var scope = db.Provider.CreateScope();
+        var vm = scope.ServiceProvider.GetRequiredService<HabitScreenViewModel>();
+        var view = new PhoneHabitView { DataContext = vm };
+        var window = new Window { Width = 360, Height = 780, Content = view };
+        window.Show();
+        PrivateDbHost.Pump();
+        try
+        {
+            vm.HasNode.Should().BeFalse();
+            Named<RadioButton>(view, "SegmentCronologia").IsChecked = true;
+            PrivateDbHost.Pump();
+
+            vm.IsCronologiaOpen.Should().BeFalse();
+            Named<Border>(view, "SectionHost").Child.Should().BeNull();
+        }
+        finally { window.Close(); }
+    }
+}

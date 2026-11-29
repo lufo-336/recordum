@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<head:HabitCommandScope xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen"
                           xmlns:res="using:Recordum.Presentation.Resources"
@@ -8,12 +8,12 @@
              x:DataType="vm:HabitScreenViewModel">
   <!-- La testa della schermata (spec direzione visiva §6.1): nome nel colore, un solo comando che registra, i numeri, i
        pulsanti delle colonne. Sostituisce la riga del nome, la fascia "Oggi" e la barra dei chip (UX-7, UX-8). -->
-  <UserControl.Resources>
+  <head:HabitCommandScope.Resources>
     <conv:HabitTextBrushConverter x:Key="HabitText"/>
-  </UserControl.Resources>
-  <UserControl.Styles>
+  </head:HabitCommandScope.Resources>
+  <head:HabitCommandScope.Styles>
     <StyleInclude Source="/Views/HabitScreen/Head/ColumnButtonStyles.axaml"/>
-  </UserControl.Styles>
+  </head:HabitCommandScope.Styles>
 
   <StackPanel Margin="16,12,16,6">
     <Grid x:Name="TopGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
@@ -103,4 +103,4 @@
       </ToggleButton>
     </WrapPanel>
   </StackPanel>
-</UserControl>
+</head:HabitCommandScope>
