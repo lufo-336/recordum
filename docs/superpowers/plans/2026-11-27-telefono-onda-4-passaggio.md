@@ -1,4 +1,4 @@
-# Passaggio — onda 4 del telefono, da riprendere al Task 5
+# Passaggio — onda 4 del telefono, da riprendere al Task 7 (o dalle prove sul Galaxy)
 
 Scritta da: Claude (Fedora), 2026-11-27. Serve a riprendere da un'altra macchina (VM Windows), dove la memoria di
 Claude e il registro git-ignored `.superpowers/sdd/2026-11-24-telefono-onda-4/progress.md` non arrivano.
@@ -19,18 +19,33 @@ Da cancellare a fine onda (Task 14).
   "Backup ora", non disinstalla mai); `adb logcat -s Recordum` per la riga `startup … home=`; 5 avvii a freddo
   (`am force-stop` + `am start -W -n io.github.lufo336.recordum/io.github.lufo336.recordum.MainActivity`), mediana nel
   §16 della spec.
-- **Prossimo: Task 5** (la cornice: `TabbedPage` in basso, `PhoneNavigator`, `HandleBack`, `RebuildShell`). Su Windows
-  si fanno Step 1, 2 e 4 (codice in `Recordum.UI` e test headless); lo Step 3 (prova sul telefono, "Non conservare
-  attività") va fatto da Fedora.
+- **Task 5 a codice** (2026-11-29, Windows): `d8eff1f9`, `b7b907ad`, `a15e2489`, due review Argon corrette. La cornice
+  prende `HomeViewModel` + `TimerStatusBarViewModel`, **non** `MainWindowViewModel` (quello apriva schede del computer
+  nascoste, mai liberate). Il tocco su una riga apre la pagina (`SelectedRow` non durante `IsRestoringSelection` e solo
+  con la Home a schermo, `SelectedRowClicked`, `HabitActivationRequested`); un gruppo resta su oggi; un tocco su una figlia
+  nella Panoramica apre la figlia; un gruppo nuovo apre Configura.
+- **Task 6 a codice** (2026-11-29): `cc5c5d01`, `9099133a`, review Argon corretta. `SheetHost` (solo controlli,
+  `ShowAsync(Control)`), `PhoneConfirmationDialog` con "Sì"/"No" (le parole della conferma del computer:
+  `IConfirmationDialog` non passa un'etichetta; "Elimina definitivamente"/"Annulla" del mockup = cambiare l'interfaccia e
+  i chiamanti, **da decidere con l'autore**). Animazione di comparsa del foglio rimandata.
+- **Da provare sul Galaxy, da Fedora** (nessun test headless lo vede):
+  - Task 4 Step 3 (sopra); Task 5 Step 3: la Home nella barra, un tocco su una riga apre la pagina, indietro la chiude;
+    "Non conservare attività" → l'app riaperta ridisegna la cornice (`RebuildShell` mette una cornice **nuova dentro la
+    stessa radice** `ContentControl`: la sonda aveva provato una cornice nuova, non questo caso esatto; se lo schermo resta
+    vuoto, `RebuildShell` deve rifare anche la radice e ripassare da `attach`);
+  - Task 6 Step 3: un foglio con un `TextBox` numerico sta sopra la tastiera; chiudendolo la tastiera si chiude e le
+    pagine non saltano; con la tastiera aperta da un campo di una pagina, le pagine si alzano (il margine ora sta su
+    `NavigationHost`, l'altezza da `TopLevel.ClientSize`); ruotare con un foglio aperto.
+- **Prossimo senza telefono: Task 7** (la pagina dell'abitudine a sezioni): `PhoneHabitPage` oggi ospita la
+  `HabitScreenView` del computer.
+- Suite UI intera su questa VM Windows: 2 rossi in `HabitBuilderViewTests` già sul commit di partenza `e1ea15a9`
+  (cultura italiana della macchina: "Ore" invece di "Hours"); in CI (inglese) verdi.
 
 ## Cosa è provvisorio e il Task 5 sostituisce
 
-- `src/Recordum.UI/Phone/PhoneStartupHost.cs`: ctor `PhoneStartupHost(Action<Control> attach)` (App gli passa
-  `root => single.MainView = root`); oggi mostra attesa → `UnlockView` → vista d'errore costruita in codice → una
-  `HomeView` nuda. `ISingleViewApplicationLifetime` non è implementabile da codice utente: per questo l'`Action`, e i
-  test lo usano così (`tests/Recordum.UI.Tests/Phone/PhoneStartupHostTests.cs`).
-- `src/Recordum.Android/AndroidHead.cs` `AddShellServices`: oggi `AddRecordumDesktopShell()` + `AndroidApplicationLifetime`;
-  diventa `AddRecordumPhoneShell()`.
+- Fatto al Task 5: `PhoneStartupHost` mostra `PhoneShell`; `AndroidHead.AddShellServices` usa `AddRecordumPhoneShell()`.
+  Segnaposto Null ancora registrati dal telefono per backup e file (`NullBackupDialogLauncher`, `NullBackupSaveFileDialog`,
+  `NullOpenFileDialog`, `NullFolderPicker`, `NullFolderOpener`): li sostituisce il Task 9.
 
 ## Decisioni dell'autore (non riaprirle)
 
@@ -65,4 +80,8 @@ L'autore vuole usare agy il più possibile: Hydrogen (`gemini-4-hydrogen-high`) 
 (`gemini-4-argon-high`) fa la review; `agy_run.py --role write|review --prompt-file … --timeout 2400s` in background.
 Nel brief: vietare la shell (un comando negato annulla la sessione), nominare gli strumenti, "leggi SOLO dentro il
 repository" (niente memoria di Claude), mai dargli `.resx` né `*.Designer.cs` (le stringhe le aggiunge Claude via
-shell). Sulla VM Windows va verificato prima che agy e la skill `antigravity` ci siano.
+shell). Sulla VM Windows agy e la skill ci sono (2026-11-29): Hydrogen ha scritto il Task 5 in 262 s e il Task 6 in
+146 s; i brief stanno in `.superpowers/sdd/2026-11-24-telefono-onda-4/brief-task{5,6}.md`. Su Windows lanciare
+`agy_run.py` con `PYTHONIOENCODING=utf-8` (altrimenti la stampa del resoconto cade su un "≤"). Hydrogen scrive comunque
+la nota di passaggio nella memoria di Claude, anche se il brief lo vieta. I test che lui non deve toccare sono un buon
+argine: le API di Avalonia sbagliate le ha corrette il compilatore, i difetti di disegno le review Argon.
