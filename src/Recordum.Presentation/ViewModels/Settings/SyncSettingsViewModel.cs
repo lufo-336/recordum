@@ -301,7 +301,7 @@ public sealed partial class SyncSettingsViewModel(
         NotifyConnectionCommandsCanExecuteChanged();
         try
         {
-            if (!await confirm.ConfirmAsync(Strings.Sync_Disconnect_Label, Strings.Sync_Disconnect_Hint).ConfigureAwait(true))
+            if (!await confirm.ConfirmAsync(Strings.Sync_Disconnect_Label, Strings.Sync_Disconnect_Hint, Strings.Confirm_Disconnect).ConfigureAwait(true))
                 return;
             ErrorMessage = null;
             await sync.DisconnectAsync(CancellationToken.None).ConfigureAwait(true);
@@ -326,7 +326,7 @@ public sealed partial class SyncSettingsViewModel(
         NotifyConnectionCommandsCanExecuteChanged();
         try
         {
-            if (!await confirm.ConfirmAsync(Strings.Sync_Join_Confirm_Title, Strings.Sync_Join_Confirm_Message).ConfigureAwait(true))
+            if (!await confirm.ConfirmAsync(Strings.Sync_Join_Confirm_Title, Strings.Sync_Join_Confirm_Message, Strings.Confirm_UseTheirData).ConfigureAwait(true))
                 return;
             ErrorMessage = null;
             await sync.JoinAsync(SyncJoinChoice.StartFromOthers, CancellationToken.None).ConfigureAwait(true);

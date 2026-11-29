@@ -78,7 +78,7 @@ public sealed partial class AbstinencePeriodRowViewModel : ObservableObject, IDi
     private async Task DeleteAsync()
     {
         var ok = await _confirm.ConfirmAsync(
-            Strings.Abstinence_DeleteConfirm_Title, Strings.Abstinence_DeleteConfirm_Message).ConfigureAwait(true);
+            Strings.Abstinence_DeleteConfirm_Title, Strings.Abstinence_DeleteConfirm_Message, Strings.Confirm_Delete).ConfigureAwait(true);
         if (!ok) return;
         Clock.Stop();
         await _abstinence.DeletePeriodAsync(_period.Id).ConfigureAwait(true);

@@ -2891,4 +2891,28 @@ Details: {0}</value>
   <data name="Phone.Statistics.ComingSoon" xml:space="preserve">
     <value>Charts are built on the computer. You'll be able to view them here.</value>
   </data>
+  <data name="Dialog.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Confirm.Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Confirm.Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="Confirm.Uncheck" xml:space="preserve">
+    <value>Remove check</value>
+  </data>
+  <data name="Confirm.Forget" xml:space="preserve">
+    <value>Forget</value>
+  </data>
+  <data name="Confirm.Disconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="Confirm.UseTheirData" xml:space="preserve">
+    <value>Use their data</value>
+  </data>
+  <data name="Phone.Habit.Record" xml:space="preserve">
+    <value>Record</value>
+  </data>
 </root>

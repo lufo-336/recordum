@@ -1,7 +1,8 @@
 namespace Recordum.Presentation.Services;
 
-/// <summary>Yes/No confirmation prompt. Abstracted so delete flows stay unit-testable.</summary>
+/// <summary>Confirmation prompt. Abstracted so destructive flows stay unit-testable.</summary>
 public interface IConfirmationDialog
 {
-    Task<bool> ConfirmAsync(string title, string message);
+    /// <summary><paramref name="confirmLabel"/> is the action verb on the confirming button; the other button always says Cancel.</summary>
+    Task<bool> ConfirmAsync(string title, string message, string confirmLabel);
 }

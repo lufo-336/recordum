@@ -22,9 +22,10 @@ public sealed class AvaloniaConfirmationDialog(Func<Window?> ownerResolver) : IC
     /// non una API pubblica che l'app reale non userebbe mai).</summary>
     internal event Action<ConfirmationWindow>? DialogCreatedForTests;
 
-    public Task<bool> ConfirmAsync(string title, string message)
+    public Task<bool> ConfirmAsync(string title, string message, string confirmLabel)
     {
-        var dialog = new ConfirmationWindow(title, message);
+        ArgumentNullException.ThrowIfNull(confirmLabel);
+        var dialog = new ConfirmationWindow(title, message, confirmLabel);
         var owner = ownerResolver();
         DialogCreatedForTests?.Invoke(dialog);
 

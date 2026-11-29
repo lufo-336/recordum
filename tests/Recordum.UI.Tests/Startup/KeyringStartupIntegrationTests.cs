@@ -33,7 +33,7 @@ public class KeyringStartupIntegrationTests
 
     private sealed class YesDialog : IConfirmationDialog
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) => Task.FromResult(true);
     }
 
     private static RecordumOptions Options(string dir) => RecordumOptions.Resolve([RecordumOptions.DataDirectoryArgument, dir], _ => null);

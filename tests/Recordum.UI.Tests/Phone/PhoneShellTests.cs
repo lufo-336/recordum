@@ -464,15 +464,15 @@ public class PhoneShellTests
         {
             var shell = s.Shell;
             var asked = new PhoneConfirmationDialog(() => shell.Sheet)
-                .ConfirmAsync("Eliminare definitivamente?", "«Lettura» e il suo contenuto verranno rimossi e non potranno essere recuperati.");
+                .ConfirmAsync("Eliminare definitivamente?", "«Lettura» e il suo contenuto verranno rimossi e non potranno essere recuperati.", Strings.Confirm_Delete);
             for (var i = 0; i < 30; i++) { await Task.Delay(10); PrivateDbHost.Pump(); }
 
             var buttons = s.Window.GetVisualDescendants().OfType<Button>()
-                .Where(b => Equals(b.Content, Strings.Dialog_Yes) || Equals(b.Content, Strings.Dialog_No)).ToList();
+                .Where(b => Equals(b.Content, Strings.Confirm_Delete) || Equals(b.Content, Strings.Dialog_Cancel)).ToList();
             buttons.Should().HaveCount(2);
             buttons.Should().OnlyContain(b => b.Bounds.Width >= 300, "i pulsanti sono larghi quanto il foglio, vicini al pollice");
             buttons[0].Bounds.Width.Should().BeApproximately(buttons[1].Bounds.Width, 0.5);
-            buttons[0].Content.Should().Be(Strings.Dialog_Yes, "il distruttivo sta sopra");
+            buttons[0].Content.Should().Be(Strings.Confirm_Delete, "il distruttivo sta sopra");
             ScreenshotProbeTests.Capture(s.Window, $"phone-confirm-{theme}");
 
             shell.Sheet.Close(null);

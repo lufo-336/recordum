@@ -359,7 +359,8 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         {
             var ok = await _confirm.ConfirmAsync(
                 Strings.Diario_Editor_DiscardEdit_Title,
-                Format(Strings.Diario_Editor_DiscardEdit_Message, open.TimeDisplay)).ConfigureAwait(true);
+                Format(Strings.Diario_Editor_DiscardEdit_Message, open.TimeDisplay),
+                Strings.Confirm_Discard).ConfigureAwait(true);
             if (!ok) return false;
         }
         CancelEdit();
@@ -631,7 +632,8 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         {
             var ok = await _confirm.ConfirmAsync(
                 Strings.Diario_Editor_DiscardEdit_Title,
-                Format(Strings.Diario_Editor_DiscardEdit_Message, open.TimeDisplay)).ConfigureAwait(true);
+                Format(Strings.Diario_Editor_DiscardEdit_Message, open.TimeDisplay),
+                Strings.Confirm_Discard).ConfigureAwait(true);
             if (!ok) return;
         }
         CancelEdit();
@@ -783,7 +785,8 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         if (row is null) return;
         var ok = await _confirm.ConfirmAsync(
             Strings.Diario_QuickEntry_DeleteConfirm_Title,
-            Strings.Diario_QuickEntry_DeleteConfirm_Message).ConfigureAwait(true);
+            Strings.Diario_QuickEntry_DeleteConfirm_Message,
+            Strings.Confirm_Delete).ConfigureAwait(true);
         if (!ok) return;
         await _diary.DeleteEntryAsync(row.Id, ct).ConfigureAwait(true);
         Entries.Remove(row);

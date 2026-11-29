@@ -658,6 +658,14 @@ public static class Strings
     // Generic Yes/No confirmation dialog (Avalonia shell, F1 Task 5)
     public static string Dialog_Yes => Get("Dialog.Yes");
     public static string Dialog_No => Get("Dialog.No");
+    public static string Phone_Habit_Record => Get("Phone.Habit.Record");
+    public static string Dialog_Cancel => Get("Dialog.Cancel");
+    public static string Confirm_Delete => Get("Confirm.Delete");
+    public static string Confirm_Discard => Get("Confirm.Discard");
+    public static string Confirm_Uncheck => Get("Confirm.Uncheck");
+    public static string Confirm_Forget => Get("Confirm.Forget");
+    public static string Confirm_Disconnect => Get("Confirm.Disconnect");
+    public static string Confirm_UseTheirData => Get("Confirm.UseTheirData");
     public static string Dialog_Ok => Get("Dialog.Ok");
     public static string Dialog_NotLocalFile => Get("Dialog.NotLocalFile");
     public static string Error_Recoverable_Title => Get("Error.Recoverable.Title");

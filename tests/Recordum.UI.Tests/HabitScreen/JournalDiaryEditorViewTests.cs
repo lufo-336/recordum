@@ -58,7 +58,7 @@ public sealed class JournalDiaryEditorViewTests(ITestOutputHelper output) : IDis
     {
         public bool Yes { get; set; }
         public int Asked { get; set; }
-        public Task<bool> ConfirmAsync(string title, string message) { Asked++; return Task.FromResult(Yes); }
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) { Asked++; return Task.FromResult(Yes); }
     }
 
     private static readonly DateOnly Today = new(2026, 3, 15);

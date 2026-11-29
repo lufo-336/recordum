@@ -30,7 +30,7 @@ public class HabitScreenScreenshotTests(ITestOutputHelper output)
 
     private sealed class Yes : Recordum.Presentation.Services.IConfirmationDialog
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) => Task.FromResult(true);
     }
 
     private static readonly Guid Mood5 = Guid.Parse("00000002-0000-0000-0000-000000000007");

@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using FluentAssertions;
+using Recordum.Presentation.Resources;
 using Recordum.UI.Services;
 using Recordum.UI.Views.Startup;
 using Xunit;
@@ -26,7 +27,7 @@ public class AvaloniaConfirmationDialogTests
         ConfirmationWindow? dialog = null;
         sut.DialogCreatedForTests += w => dialog = w;
 
-        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?");
+        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?", Strings.Confirm_Delete);
         Dispatcher.UIThread.RunJobs();
 
         Click(dialog!, dialog!.YesButton);
@@ -43,7 +44,7 @@ public class AvaloniaConfirmationDialogTests
         ConfirmationWindow? dialog = null;
         sut.DialogCreatedForTests += w => dialog = w;
 
-        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?");
+        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?", Strings.Confirm_Delete);
         Dispatcher.UIThread.RunJobs();
 
         Click(dialog!, dialog!.NoButton);
@@ -61,7 +62,7 @@ public class AvaloniaConfirmationDialogTests
         ConfirmationWindow? dialog = null;
         sut.DialogCreatedForTests += w => dialog = w;
 
-        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?");
+        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?", Strings.Confirm_Delete);
         Dispatcher.UIThread.RunJobs();
 
         Click(dialog!, dialog!.YesButton);
@@ -76,7 +77,7 @@ public class AvaloniaConfirmationDialogTests
         ConfirmationWindow? dialog = null;
         sut.DialogCreatedForTests += w => dialog = w;
 
-        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?");
+        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?", Strings.Confirm_Delete);
         Dispatcher.UIThread.RunJobs();
 
         Click(dialog!, dialog!.NoButton);
@@ -93,7 +94,7 @@ public class AvaloniaConfirmationDialogTests
         ConfirmationWindow? dialog = null;
         sut.DialogCreatedForTests += w => dialog = w;
 
-        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?");
+        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?", Strings.Confirm_Delete);
         Dispatcher.UIThread.RunJobs();
 
         dialog!.Close(); // Chiudi senza premere alcun bottone
@@ -111,7 +112,7 @@ public class AvaloniaConfirmationDialogTests
         ConfirmationWindow? dialog = null;
         sut.DialogCreatedForTests += w => dialog = w;
 
-        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?");
+        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?", Strings.Confirm_Delete);
         Dispatcher.UIThread.RunJobs();
 
         dialog!.Close(); // Chiudi senza premere alcun bottone
@@ -140,6 +141,22 @@ public class AvaloniaConfirmationDialogTests
             // different thread owns it" — un errore di CLEANUP del test, non un fallimento
             // dell'asserzione, ma xunit lo conta come rosso lo stesso). Chiuderla qui evita il
             // problema per qualunque Window costruita e mai mostrata in questo progetto di test.
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Buttons_show_the_action_verb_and_cancel()
+    {
+        var window = new ConfirmationWindow("t", "m", Strings.Confirm_Delete);
+        window.Show();
+        try
+        {
+            window.YesButton.Content.Should().Be(Strings.Confirm_Delete);
+            window.NoButton.Content.Should().Be(Strings.Dialog_Cancel);
+        }
+        finally
+        {
             window.Close();
         }
     }

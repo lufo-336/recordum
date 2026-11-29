@@ -339,7 +339,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
     {
         if (vm is null) return;
         var ok = await _confirm.ConfirmAsync(
-            Strings.Notes_Attachments_DeleteConfirm_Title, Strings.Notes_Attachments_DeleteConfirm_Message).ConfigureAwait(true);
+            Strings.Notes_Attachments_DeleteConfirm_Title, Strings.Notes_Attachments_DeleteConfirm_Message, Strings.Confirm_Delete).ConfigureAwait(true);
         if (!ok) return;
         await _attachments.DeleteAsync(vm.Id, ct).ConfigureAwait(true);
         Attachments.Remove(vm);

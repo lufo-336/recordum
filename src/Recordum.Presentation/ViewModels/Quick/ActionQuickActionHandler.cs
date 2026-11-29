@@ -46,7 +46,7 @@ public sealed class ActionQuickActionHandler(
 #pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
         var message = string.Format(CultureInfo.CurrentCulture, Strings.Home_Uncheck_Message, label);
 #pragma warning restore CA1863
-        var ok = await confirm.ConfirmAsync(Strings.Home_Uncheck_Title, message).ConfigureAwait(true);
+        var ok = await confirm.ConfirmAsync(Strings.Home_Uncheck_Title, message, Strings.Confirm_Uncheck).ConfigureAwait(true);
         if (ok)
         {
             var latestId = existing.OrderByDescending(c => c.CompletedAtMs).First().Id;

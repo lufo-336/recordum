@@ -3,6 +3,7 @@ using FluentAssertions;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Time;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.Quick;
 using Xunit;
@@ -129,6 +130,7 @@ public class ActionQuickActionHandlerTests
         confirm.Calls.Should().Be(1);
         confirm.LastTitle.Should().Be("Togliere la spunta?");
         confirm.LastMessage.Should().Be("La registrazione di oggi viene cancellata.");
+        confirm.LastConfirmLabel.Should().Be(Strings.Confirm_Uncheck);
         cs.DeleteCalls.Should().Equal(latest.Id);
         cs.Store.Keys.Should().BeEquivalentTo([older.Id, other.Id]);
         cs.RecordCalls.Should().Be(0);

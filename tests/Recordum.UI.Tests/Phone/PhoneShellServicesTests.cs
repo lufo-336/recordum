@@ -3,6 +3,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
@@ -65,6 +66,6 @@ public class PhoneShellServicesTests
     {
         var dialog = BuildPhone().GetRequiredService<IConfirmationDialog>();
         dialog.Should().BeOfType<PhoneConfirmationDialog>();
-        (await dialog.ConfirmAsync("t", "m")).Should().BeFalse("prima della cornice non c'è un foglio: mai una conferma silenziosa");
+        (await dialog.ConfirmAsync("t", "m", Strings.Confirm_Delete)).Should().BeFalse("prima della cornice non c'è un foglio: mai una conferma silenziosa");
     }
 }

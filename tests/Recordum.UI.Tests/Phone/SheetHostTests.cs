@@ -124,19 +124,19 @@ public class SheetHostTests
         {
             var dialog = new PhoneConfirmationDialog(() => host);
 
-            var yes = dialog.ConfirmAsync("Eliminare definitivamente?", "«Lettura» verrà rimossa.");
+            var yes = dialog.ConfirmAsync("Eliminare definitivamente?", "«Lettura» verrà rimossa.", Strings.Confirm_Delete);
             Pump();
             window.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)
                 .Should().Contain(["Eliminare definitivamente?", "«Lettura» verrà rimossa."]);
-            Click(ButtonWith(window, Strings.Dialog_Yes));
+            Click(ButtonWith(window, Strings.Confirm_Delete));
             (await yes).Should().BeTrue();
 
-            var no = dialog.ConfirmAsync("t", "m");
+            var no = dialog.ConfirmAsync("t", "m", Strings.Confirm_Delete);
             Pump();
-            Click(ButtonWith(window, Strings.Dialog_No));
+            Click(ButtonWith(window, Strings.Dialog_Cancel));
             (await no).Should().BeFalse();
 
-            var dismissed = dialog.ConfirmAsync("t", "m");
+            var dismissed = dialog.ConfirmAsync("t", "m", Strings.Confirm_Delete);
             Pump();
             host.Close(null);   // indietro o tocco sullo sfondo
             (await dismissed).Should().BeFalse();
@@ -147,7 +147,29 @@ public class SheetHostTests
     [AvaloniaFact]
     public async Task Confirm_without_a_sheet_host_is_false()
     {
-        (await new PhoneConfirmationDialog(() => null).ConfirmAsync("t", "m")).Should().BeFalse();
+        (await new PhoneConfirmationDialog(() => null).ConfirmAsync("t", "m", Strings.Confirm_Delete)).Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task Confirm_sheet_shows_the_action_verb_and_cancel()
+    {
+        using var _ = TestCulture.Pin();
+        var (window, host) = Show();
+        try
+        {
+            var dialog = new PhoneConfirmationDialog(() => host);
+            var asked = dialog.ConfirmAsync("t", "m", Strings.Confirm_Discard);
+            Pump();
+
+            var discard = ButtonWith(window, Strings.Confirm_Discard);
+            var cancel = ButtonWith(window, Strings.Dialog_Cancel);
+            discard.TranslatePoint(new Point(0, 0), window)!.Value.Y
+                .Should().BeLessThan(cancel.TranslatePoint(new Point(0, 0), window)!.Value.Y);
+
+            host.Close(null);
+            await asked;
+        }
+        finally { window.Close(); }
     }
 
     [Theory]

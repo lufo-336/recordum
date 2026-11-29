@@ -148,7 +148,7 @@ public sealed partial class CompletionRowViewModel : ObservableObject
     private async Task DeleteAsync(CancellationToken ct)
     {
         if (_confirm is not null
-            && !await _confirm.ConfirmAsync(Strings.Abstinence_DeleteConfirm_Title, Strings.Records_DeleteConfirm_Message).ConfigureAwait(true))
+            && !await _confirm.ConfirmAsync(Strings.Abstinence_DeleteConfirm_Title, Strings.Records_DeleteConfirm_Message, Strings.Confirm_Delete).ConfigureAwait(true))
             return;
         if (_deleteOverride is not null)
             await _deleteOverride(Id, ct).ConfigureAwait(true);

@@ -19,10 +19,11 @@ public sealed class PhoneConfirmationDialog : IConfirmationDialog
         _host = host;
     }
 
-    public async Task<bool> ConfirmAsync(string title, string message)
+    public async Task<bool> ConfirmAsync(string title, string message, string confirmLabel)
     {
         ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(confirmLabel);
 
         var sheet = _host();
         if (sheet is null) return false;
@@ -45,7 +46,7 @@ public sealed class PhoneConfirmationDialog : IConfirmationDialog
 
         var yesButton = new Button
         {
-            Content = Strings.Dialog_Yes,
+            Content = confirmLabel,
             Classes = { "primary" },
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center,
@@ -56,7 +57,7 @@ public sealed class PhoneConfirmationDialog : IConfirmationDialog
 
         var noButton = new Button
         {
-            Content = Strings.Dialog_No,
+            Content = Strings.Dialog_Cancel,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,

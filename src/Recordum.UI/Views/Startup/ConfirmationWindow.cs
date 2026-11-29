@@ -15,8 +15,9 @@ public sealed class ConfirmationWindow : RecordumWindow
     public Button YesButton { get; }
     public Button NoButton { get; }
 
-    /// <param name="okOnly">Un avviso, non una domanda: un solo pulsante "OK" e niente "No".</param>
-    public ConfirmationWindow(string title, string message, bool okOnly = false)
+    /// <param name="confirmLabel">Il verbo dell'azione sul pulsante di conferma.</param>
+    /// <param name="okOnly">Un avviso, non una domanda: un solo pulsante "OK" e niente "Annulla".</param>
+    public ConfirmationWindow(string title, string message, string? confirmLabel = null, bool okOnly = false)
     {
         Title = title;
         Width = 380;
@@ -24,8 +25,8 @@ public sealed class ConfirmationWindow : RecordumWindow
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        YesButton = new Button { Content = okOnly ? Strings.Dialog_Ok : Strings.Dialog_Yes, Classes = { "primary" }, MinWidth = 72 };
-        NoButton = new Button { Content = Strings.Dialog_No, MinWidth = 72, IsVisible = !okOnly };
+        YesButton = new Button { Content = okOnly ? Strings.Dialog_Ok : (confirmLabel ?? Strings.Dialog_Ok), Classes = { "primary" }, MinWidth = 72 };
+        NoButton = new Button { Content = Strings.Dialog_Cancel, MinWidth = 72, IsVisible = !okOnly };
 
         Content = new StackPanel
         {

@@ -31,7 +31,7 @@ public class CronologiaColumnTests
 
     private sealed class Yes : Recordum.Presentation.Services.IConfirmationDialog
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) => Task.FromResult(true);
     }
     private const string Color = "#2F8FB0";
     private static readonly DateTimeOffset Now = new(2026, 10, 28, 10, 0, 0, TimeSpan.Zero);

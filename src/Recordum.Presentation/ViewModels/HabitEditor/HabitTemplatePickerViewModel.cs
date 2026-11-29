@@ -310,7 +310,7 @@ public sealed partial class HabitTemplatePickerViewModel(
 #pragma warning disable CA1863 // CompositeFormat caching not worth it for a once-per-click UI string
         var message = string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.HabitTemplatePicker_DeleteConfirm_Message, option.Name);
 #pragma warning restore CA1863
-        if (!await confirm.ConfirmAsync(Strings.HabitTemplatePicker_DeleteConfirm_Title, message)) return;
+        if (!await confirm.ConfirmAsync(Strings.HabitTemplatePicker_DeleteConfirm_Title, message, Strings.Confirm_Delete)) return;
         await _templates.DeleteAsync(id);
         await LoadAsync(ParentForBuilder);
     }

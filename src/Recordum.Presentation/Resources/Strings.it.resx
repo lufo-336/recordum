@@ -2877,4 +2877,28 @@ Dettagli: {0}</value>
   <data name="Phone.Statistics.ComingSoon" xml:space="preserve">
     <value>I grafici si costruiscono al computer. Qui si potranno guardare.</value>
   </data>
+  <data name="Dialog.Cancel" xml:space="preserve">
+    <value>Annulla</value>
+  </data>
+  <data name="Confirm.Delete" xml:space="preserve">
+    <value>Elimina</value>
+  </data>
+  <data name="Confirm.Discard" xml:space="preserve">
+    <value>Scarta</value>
+  </data>
+  <data name="Confirm.Uncheck" xml:space="preserve">
+    <value>Togli la spunta</value>
+  </data>
+  <data name="Confirm.Forget" xml:space="preserve">
+    <value>Dimentica</value>
+  </data>
+  <data name="Confirm.Disconnect" xml:space="preserve">
+    <value>Scollega</value>
+  </data>
+  <data name="Confirm.UseTheirData" xml:space="preserve">
+    <value>Usa i loro dati</value>
+  </data>
+  <data name="Phone.Habit.Record" xml:space="preserve">
+    <value>Registra</value>
+  </data>
 </root>

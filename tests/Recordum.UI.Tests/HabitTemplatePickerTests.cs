@@ -52,7 +52,7 @@ public class HabitTemplatePickerTests(ITestOutputHelper output)
     {
         public bool Yes { get; set; } = true;
         public int Calls { get; private set; }
-        public Task<bool> ConfirmAsync(string title, string message) { Calls++; return Task.FromResult(Yes); }
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) { Calls++; return Task.FromResult(Yes); }
     }
 
     /// <summary>Il servizio dei template di ogni scope, registrato: prova che ogni apertura ha il suo e che lo

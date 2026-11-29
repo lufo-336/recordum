@@ -102,7 +102,7 @@ public sealed partial class DataAndBackupPageViewModel : ObservableObject
     private async Task ForgetDeviceKeyAsync()
     {
         if (!IsDeviceKeyRemembered) return;   // ExecuteAsync non consulta CanExecute
-        if (!await _confirm.ConfirmAsync(Strings.Settings_DeviceKey_Forget, Strings.Settings_DeviceKey_ForgetConfirm).ConfigureAwait(true)) return;
+        if (!await _confirm.ConfirmAsync(Strings.Settings_DeviceKey_Forget, Strings.Settings_DeviceKey_ForgetConfirm, Strings.Confirm_Forget).ConfigureAwait(true)) return;
         try
         {
             await Task.Run(() => _secrets.Delete(SecretKind.DbKey)).ConfigureAwait(true);

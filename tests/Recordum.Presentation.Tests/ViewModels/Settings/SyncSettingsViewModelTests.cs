@@ -265,6 +265,7 @@ public sealed class SyncSettingsViewModelTests : IDisposable
         confirm.Calls.Should().Be(1);
         confirm.LastTitle.Should().Be(Strings.Sync_Join_Confirm_Title);
         confirm.LastMessage.Should().Be(Strings.Sync_Join_Confirm_Message);
+        confirm.LastConfirmLabel.Should().Be(Strings.Confirm_UseTheirData);
         sync.JoinChoices.Should().BeEmpty();
         vm.JoinState.Should().Be(SyncJoinState.NeedsChoice);
 

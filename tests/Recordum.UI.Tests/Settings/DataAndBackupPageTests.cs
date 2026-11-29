@@ -33,7 +33,7 @@ public class DataAndBackupPageTests
 
     private sealed class YesDialog(bool answer) : IConfirmationDialog
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(answer);
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) => Task.FromResult(answer);
     }
 
     private sealed class FixedFolder(string? path) : IFolderPicker
