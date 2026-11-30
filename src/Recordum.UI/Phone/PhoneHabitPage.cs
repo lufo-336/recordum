@@ -10,6 +10,8 @@ public sealed class PhoneHabitPage : ContentPage, IDisposable
     private readonly PhoneHabitView _view;
     private bool _disposed;
 
+    internal bool IsDisposed => _disposed;
+
     public SubjectScreen Subject { get; }
 
     public Guid HabitNodeId { get; }

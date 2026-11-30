@@ -51,7 +51,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="VerticalContentAlignment" Value="Top"/>
       <Setter Property="Padding" Value="10,8"/>
-      <Setter Property="Margin" Value="0,0,8,0"/>
+      <Setter Property="Margin" Value="0,0,8,8"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
     </Style>
@@ -75,21 +75,28 @@
 
   <DockPanel LastChildFill="True">
     <!-- In fondo: Annulla (testo) · perche' e' spento · Salva come modello (contorno, "Salvato ✓") · Crea abitudine (inchiostro). -->
-    <Border DockPanel.Dock="Bottom" Padding="16,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Border}">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
-        <Button x:Name="CancelButton" Grid.Column="0" Classes="ghost" Content="{x:Static res:Strings.HabitBuilder_Cancel}" Padding="14,6"
-                VerticalAlignment="Center"/>
-        <TextBlock x:Name="LaunchBlockedText" Grid.Column="1" Classes="caption" Text="{CompiledBinding LaunchBlockedReason}"
-                   TextAlignment="Right" VerticalAlignment="Center" Margin="12,0"
-                   IsVisible="{CompiledBinding LaunchBlocked}"/>
-        <TextBlock Grid.Column="2" Text="{x:Static res:Strings.HabitBuilder_TemplateSaved}" VerticalAlignment="Center"
-                   Margin="0,0,8,0" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Success}"
-                   IsVisible="{CompiledBinding TemplateSaved}"/>
-        <Button x:Name="SaveAsTemplateButton" Grid.Column="3" Content="{x:Static res:Strings.HabitBuilder_SaveAsTemplate}"
-                Padding="14,6" VerticalAlignment="Center" Command="{CompiledBinding SaveAsTemplateCommand}"/>
-        <Button x:Name="LaunchButton" Grid.Column="4" Classes="primary" Content="{x:Static res:Strings.HabitBuilder_Launch}"
-                Padding="18,6" Margin="8,0,0,0" VerticalAlignment="Center" Command="{CompiledBinding LaunchCommand}"/>
-      </Grid>
+    <Border x:Name="ActionBar" DockPanel.Dock="Bottom" Padding="16,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Border}">
+      <Panel>
+        <Grid x:Name="ActionGrid" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+          <Button x:Name="CancelButton" Grid.Column="0" Classes="ghost" Content="{x:Static res:Strings.HabitBuilder_Cancel}" Padding="14,6"
+                  VerticalAlignment="Center"/>
+          <TextBlock x:Name="LaunchBlockedText" Grid.Column="1" Classes="caption" Text="{CompiledBinding LaunchBlockedReason}"
+                     TextAlignment="Right" VerticalAlignment="Center" Margin="12,0"
+                     IsVisible="{CompiledBinding LaunchBlocked}"/>
+          <TextBlock x:Name="TemplateSavedText" Grid.Column="2" Text="{x:Static res:Strings.HabitBuilder_TemplateSaved}" VerticalAlignment="Center"
+                     Margin="0,0,8,0" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Success}"
+                     IsVisible="{CompiledBinding TemplateSaved}"/>
+          <Button x:Name="SaveAsTemplateButton" Grid.Column="3" Content="{x:Static res:Strings.HabitBuilder_SaveAsTemplate}"
+                  Padding="14,6" VerticalAlignment="Center" Command="{CompiledBinding SaveAsTemplateCommand}"/>
+          <Button x:Name="LaunchButton" Grid.Column="4" Classes="primary" Content="{x:Static res:Strings.HabitBuilder_Launch}"
+                  Padding="18,6" Margin="8,0,0,0" VerticalAlignment="Center" Command="{CompiledBinding LaunchCommand}"/>
+        </Grid>
+        <StackPanel x:Name="NarrowActionStack" IsVisible="False" Spacing="8">
+          <StackPanel x:Name="NarrowStatusHost" IsVisible="{CompiledBinding LaunchBlocked}"/>
+          <StackPanel x:Name="NarrowTemplateRow" Orientation="Horizontal" Spacing="8"/>
+          <Grid x:Name="NarrowPrimaryRow" ColumnDefinitions="*,Auto"/>
+        </StackPanel>
+      </Panel>
     </Border>
 
     <Grid x:Name="LayoutGrid" ColumnDefinitions="*,360">
@@ -129,8 +136,8 @@
             <TextBlock Classes="caption" Text="{x:Static res:Strings.HabitBuilder_Tiles_Hint}"/>
 
             <!-- Le quattro tessere: spente (con il perche') quando CanAddField lo vieta. -->
-            <Grid ColumnDefinitions="*,*,*,*" Margin="0,0,-8,0">
-              <Button x:Name="AddQuantityButton" Grid.Column="0" Classes="tile" IsEnabled="{CompiledBinding QuantityTile.IsEnabled}"
+            <UniformGrid x:Name="TilesGrid" Columns="4" Margin="0,0,-8,-8">
+              <Button x:Name="AddQuantityButton" Classes="tile" IsEnabled="{CompiledBinding QuantityTile.IsEnabled}"
                       Command="{CompiledBinding AddFieldCommand}" CommandParameter="{x:Static core:FieldNature.Quantity}">
                 <StackPanel Spacing="4">
                   <Grid ColumnDefinitions="Auto,*,Auto">
@@ -141,7 +148,7 @@
                   <TextBlock x:Name="QuantityHint" Classes="caption" Text="{CompiledBinding QuantityTile.Hint}"/>
                 </StackPanel>
               </Button>
-              <Button x:Name="AddTimeButton" Grid.Column="1" Classes="tile" IsEnabled="{CompiledBinding TimeTile.IsEnabled}"
+              <Button x:Name="AddTimeButton" Classes="tile" IsEnabled="{CompiledBinding TimeTile.IsEnabled}"
                       Command="{CompiledBinding AddFieldCommand}" CommandParameter="{x:Static core:FieldNature.Time}">
                 <StackPanel Spacing="4">
                   <Grid ColumnDefinitions="Auto,*,Auto">
@@ -152,7 +159,7 @@
                   <TextBlock x:Name="TimeHint" Classes="caption" Text="{CompiledBinding TimeTile.Hint}"/>
                 </StackPanel>
               </Button>
-              <Button x:Name="AddScaleButton" Grid.Column="2" Classes="tile" IsEnabled="{CompiledBinding ScaleTile.IsEnabled}"
+              <Button x:Name="AddScaleButton" Classes="tile" IsEnabled="{CompiledBinding ScaleTile.IsEnabled}"
                       Command="{CompiledBinding AddFieldCommand}" CommandParameter="{x:Static core:FieldNature.Scale}">
                 <StackPanel Spacing="4">
                   <Grid ColumnDefinitions="Auto,*,Auto">
@@ -163,7 +170,7 @@
                   <TextBlock x:Name="ScaleHint" Classes="caption" Text="{CompiledBinding ScaleTile.Hint}"/>
                 </StackPanel>
               </Button>
-              <Button x:Name="AddTextButton" Grid.Column="3" Classes="tile" IsEnabled="{CompiledBinding TextTile.IsEnabled}"
+              <Button x:Name="AddTextButton" Classes="tile" IsEnabled="{CompiledBinding TextTile.IsEnabled}"
                       Command="{CompiledBinding AddFieldCommand}" CommandParameter="{x:Static core:FieldNature.Text}">
                 <StackPanel Spacing="4">
                   <Grid ColumnDefinitions="Auto,*,Auto">
@@ -174,7 +181,7 @@
                   <TextBlock x:Name="TextHint" Classes="caption" Text="{CompiledBinding TextTile.Hint}"/>
                 </StackPanel>
               </Button>
-            </Grid>
+            </UniformGrid>
 
             <!-- I campi: nome e, secondo la natura, l'unita' (Quantita'), la scala (Scala) o l'unita' di tempo (Tempo), ognuno con
                  la sua etichetta (UX-12). Il selettore della natura sbagliata e' invisibile, non rimosso: la scelta resta sul campo. -->
@@ -182,21 +189,25 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:FieldBlockViewModel">
                   <Border Classes="card" Margin="0,3" Padding="10,8">
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" RowDefinitions="Auto,Auto">
-                      <Border Grid.Row="1" Grid.Column="0" Padding="6,2" Margin="0,0,10,0" CornerRadius="4" VerticalAlignment="Center"
+                    <Grid x:Name="FieldGrid" ColumnDefinitions="Auto,*,Auto,Auto,Auto" RowDefinitions="Auto,Auto"
+                          Loaded="OnFieldGridLoaded">
+                      <Border x:Name="FieldNatureBadge" Grid.Row="1" Grid.Column="0" Padding="6,2" Margin="0,0,10,0" CornerRadius="4" VerticalAlignment="Center"
                               Background="{DynamicResource Brush.Surface}">
                         <TextBlock Text="{CompiledBinding Nature, Converter={x:Static hb:HabitBuilderView.NatureLabel}}"
                                    FontSize="{StaticResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"/>
                       </Border>
-                      <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.HabitBuilder_Name}"/>
-                      <TextBox Grid.Row="1" Grid.Column="1" VerticalAlignment="Center"
+                      <TextBlock x:Name="FieldNameCaption" Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.HabitBuilder_Name}"/>
+                      <TextBox x:Name="FieldNameBox" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center"
                                AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Name}"
                                Text="{CompiledBinding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
 
-                      <TextBlock Grid.Column="2" Classes="caption" Margin="8,0,0,2"
+                      <TextBlock x:Name="FieldPickerCaption" Grid.Column="2" Classes="caption" Margin="8,0,0,2"
+                                 IsVisible="{CompiledBinding Nature, Converter={x:Static hb:HabitBuilderView.HasPicker}}"
                                  Text="{CompiledBinding Nature, Converter={x:Static hb:HabitBuilderView.PickerCaption}}"/>
-                      <Panel Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center">
-                        <ComboBox x:Name="UnitPicker" MinWidth="130" ToolTip.Tip="{x:Static res:Strings.HabitBuilder_UnitPickerPrompt}"
+                      <Panel x:Name="FieldPickerPanel" Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center"
+                             IsVisible="{CompiledBinding Nature, Converter={x:Static hb:HabitBuilderView.HasPicker}}">
+                        <ComboBox x:Name="UnitPicker" MinWidth="130" HorizontalAlignment="Stretch"
+                                  ToolTip.Tip="{x:Static res:Strings.HabitBuilder_UnitPickerPrompt}"
                                   AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Field_Unit}"
                                   IsVisible="{CompiledBinding Nature, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:FieldNature.Quantity}}"
                                   ItemsSource="{CompiledBinding $parent[ItemsControl].((vm:HabitBuilderViewModel)DataContext).AvailableUnits}"
@@ -208,7 +219,8 @@
                             </DataTemplate>
                           </ComboBox.ItemTemplate>
                         </ComboBox>
-                        <ComboBox x:Name="ScalePicker" MinWidth="130" ToolTip.Tip="{x:Static res:Strings.HabitBuilder_ScalePickerPrompt}"
+                        <ComboBox x:Name="ScalePicker" MinWidth="130" HorizontalAlignment="Stretch"
+                                  ToolTip.Tip="{x:Static res:Strings.HabitBuilder_ScalePickerPrompt}"
                                   AutomationProperties.Name="{x:Static res:Strings.Editor_Field_Scale}"
                                   IsVisible="{CompiledBinding Nature, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:FieldNature.Scale}}"
                                   ItemsSource="{CompiledBinding $parent[ItemsControl].((vm:HabitBuilderViewModel)DataContext).AvailableScales}"
@@ -220,7 +232,8 @@
                             </DataTemplate>
                           </ComboBox.ItemTemplate>
                         </ComboBox>
-                        <ComboBox x:Name="TimeUnitPicker" MinWidth="130" ToolTip.Tip="{x:Static res:Strings.HabitBuilder_UnitPickerPrompt}"
+                        <ComboBox x:Name="TimeUnitPicker" MinWidth="130" HorizontalAlignment="Stretch"
+                                  ToolTip.Tip="{x:Static res:Strings.HabitBuilder_UnitPickerPrompt}"
                                   AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Field_Unit}"
                                   IsVisible="{CompiledBinding Nature, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:FieldNature.Time}}"
                                   ItemsSource="{CompiledBinding $parent[ItemsControl].((vm:HabitBuilderViewModel)DataContext).AvailableTimeUnits}"
@@ -235,7 +248,7 @@
                       </Panel>
 
                       <!-- Quantity senza unita' che vuole comunque le frazioni (il peso corporeo). -->
-                      <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0"
+                      <StackPanel x:Name="FieldQuantityExtras" Grid.Row="1" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0"
                                   IsVisible="{CompiledBinding Nature, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:FieldNature.Quantity}}">
                         <CheckBox x:Name="DecimalsCheck" Content="{x:Static res:Strings.HabitBuilder_Field_Decimals}"
                                   IsChecked="{CompiledBinding AllowsDecimals, Mode=TwoWay}"
@@ -257,7 +270,7 @@
                               StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"/>
                       </Button>
 
-                      <Button Grid.Row="1" Grid.Column="4" Classes="icononly" Margin="8,0,0,0"
+                      <Button x:Name="RemoveFieldButton" Grid.Row="1" Grid.Column="4" Classes="icononly" Margin="8,0,0,0"
                               AutomationProperties.Name="{x:Static res:Strings.HabitScreen_QuickAdd_RemoveSeries}"
                               ToolTip.Tip="{x:Static res:Strings.HabitScreen_QuickAdd_RemoveSeries}"
                               Command="{CompiledBinding $parent[ItemsControl].((vm:HabitBuilderViewModel)DataContext).RemoveFieldCommand}"
@@ -533,7 +546,7 @@
       <!-- 4. Come appare in Home: l'anteprima viva, colonna fissa a destra larga quanto una riga Home reale. -->
       <Border x:Name="PreviewHost" Grid.Column="1" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Brush.Border}"
               Background="{DynamicResource Brush.Surface}">
-        <hb:BuilderPreviewPane DataContext="{CompiledBinding Preview}"/>
+        <hb:BuilderPreviewPane x:Name="PreviewPane" DataContext="{CompiledBinding Preview}"/>
       </Border>
     </Grid>
   </DockPanel>

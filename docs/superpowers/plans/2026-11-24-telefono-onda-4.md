@@ -420,7 +420,11 @@ della categoria.
   Aspetto e Dati e backup aprono `AppearancePage`/`DataAndBackupPage`, il resto "In arrivo"; `SettingsCategoryId.Security`
   e il parametro `security`; review Argon (3 MEDIA) corretta — verifica: `PhoneSettingsPagesTests` 16/16,
   `SettingsWindowViewModelTests` 2/2, pagine Impostazioni del computer verdi, rosso provato sul fuso dell'ultimo backup.
-  Da fare: selettore dei modelli e creatore (8b).
+- [x] Fatto 2026-11-30 (agy Hydrogen + Claude), selettore e creatore (8b): `HabitTemplatePickerView` estratta dalla
+  finestra (riusata da finestra e `PhoneTemplatePickerPage`, dettaglio fisso in basso sul telefono); `PhoneCreatorPage`
+  ospita `HabitBuilderView` (stretto: solo la riga d'anteprima, in cima); + della Home → selettore → creatore per
+  sostituzione; review Argon (3 MEDIA) corretta — verifica: `PhoneCreationPagesTests` 17/17, test del selettore e del
+  creatore del computer verdi (i 2 rossi noti di `HabitBuilderViewTests` su questa VM restano), rosso provato su `RowOnly`.
 - [ ] **Step 1: test rossi:** `SettingsWindowViewModelTests.Security_category_is_absent_by_default` e
   `Security_category_is_present_when_the_head_provides_it` (il parametro muto); `PhonePagesTests`: dal + della Home si
   arriva al selettore, "Usa questo modello" crea **una** abitudine e torna alla Home; il creatore crea e torna; dalle

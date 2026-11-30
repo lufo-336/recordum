@@ -26,15 +26,12 @@ public sealed class PhoneNavigator :
         return Task.CompletedTask;
     }
 
-    // Pagine al Task 8.
     public Task<Guid?> PickAsync(Guid? parentId = null, CancellationToken ct = default) =>
-        Task.FromResult<Guid?>(null);
+        Shell?.PickTemplateAsync(parentId, ct) ?? Task.FromResult<Guid?>(null);
 
-    // Pagine al Task 8.
     public Task<Guid?> LaunchAsync(Guid? parentId = null, CancellationToken ct = default) =>
-        Task.FromResult<Guid?>(null);
+        Shell?.CreateHabitAsync(parentId, templateId: null, ct) ?? Task.FromResult<Guid?>(null);
 
-    // Pagine al Task 8.
     public Task<Guid?> LaunchFromTemplateAsync(Guid templateId, Guid? parentId = null, CancellationToken ct = default) =>
-        Task.FromResult<Guid?>(null);
+        Shell?.CreateHabitAsync(parentId, templateId, ct) ?? Task.FromResult<Guid?>(null);
 }

@@ -189,7 +189,7 @@ public class BuilderScreenshotTests(ITestOutputHelper output)
     [AvaloniaTheory]
     [InlineData("Light")]
     [InlineData("Dark")]
-    public async Task The_narrow_creator_puts_the_preview_under_the_blocks(string variant)
+    public async Task The_narrow_creator_puts_the_preview_above_the_blocks(string variant)
     {
         using var culture = TestCulture.Pin();
         var (scope, vm, view, w) = await OpenFramedAsync(variant, 600, 1000);
@@ -202,8 +202,9 @@ public class BuilderScreenshotTests(ITestOutputHelper output)
 
             var host = BuilderBlocksTests.Named<Border>(view, "PreviewHost");
             host.IsEffectivelyVisible.Should().BeTrue();
-            BuilderBlocksTests.Top(host, view).Should().BeGreaterThan(
-                BuilderBlocksTests.Top(BuilderBlocksTests.Named<StackPanel>(view, "AdvancedBlock"), view), "l'anteprima scende sotto i blocchi");
+            // Telefono onda 4, Task 8b: stretto, l'anteprima della riga sta in cima (mockup della cornice, schermo 3b).
+            BuilderBlocksTests.Top(host, view).Should().BeLessThan(
+                BuilderBlocksTests.Top(BuilderBlocksTests.Named<StackPanel>(view, "AdvancedBlock"), view), "l'anteprima sale sopra i blocchi");
             var overflow = view.GetVisualDescendants().OfType<Control>()
                 .Where(c => c.IsEffectivelyVisible && c.Bounds.Width > 0)
                 .Select(c => (c, right: c.TranslatePoint(new Avalonia.Point(c.Bounds.Width, 0), view)!.Value.X))
@@ -211,7 +212,9 @@ public class BuilderScreenshotTests(ITestOutputHelper output)
                 .Select(x => $"{x.c.GetType().Name}#{x.c.Name} → {x.right:F0}")
                 .ToList();
             overflow.Should().BeEmpty("a 600 px nessun controllo esce dal bordo destro");
-            host.Parent.Should().BeSameAs(BuilderBlocksTests.Named<StackPanel>(view, "BlocksStack"), "a 600 px l'anteprima sta in fondo ai blocchi");
+            var blocks = BuilderBlocksTests.Named<StackPanel>(view, "BlocksStack");
+            host.Parent.Should().BeSameAs(blocks, "a 600 px l'anteprima sta fra i blocchi");
+            blocks.Children.IndexOf(host).Should().Be(0, "a 600 px l'anteprima è il primo blocco");
             // GIO-25: il titolo di una tessera sta nella sua colonna ("Testo libero" finiva sotto il "+").
             foreach (var tile in new[] { "AddQuantityButton", "AddTimeButton", "AddScaleButton", "AddTextButton" })
             {

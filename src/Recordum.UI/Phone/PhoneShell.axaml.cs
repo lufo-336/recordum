@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels;
@@ -23,7 +24,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private readonly ISubjectScreenFactory _screens;
     private readonly IServiceScopeFactory? _scopes;
     private readonly List<PhoneHabitPage> _pushedPages = [];
+    private readonly List<Page> _pushedCreationPages = [];
     private readonly List<PhoneSettingsCategoryPage> _pushedSettingsPages = [];
+    private readonly List<TaskCompletionSource> _todayIdleWaiters = [];
     private readonly HomeView _homeView;
     private readonly TimerStatusBarView _timerBar;
     private readonly PhoneSettingsPage? _settingsRoot;
@@ -106,6 +109,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         SheetLayer.PropertyChanged += OnSheetVisibilityChanged;
 
         // Popped per ogni pagina tolta (anche da PopToPage); PageRemoved per RemovePage; PoppedToRoot riallinea.
+        Today.PropertyChanged += OnTodayPropertyChanged;
         Today.Popped += (_, e) => Release(e.Page);
         Today.PageRemoved += (_, e) => Release(e.Page);
         Today.PoppedToRoot += (_, _) => ReleaseMissing();
@@ -125,7 +129,24 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     // mentre la Home non è a schermo (frecce, selezione multipla ridotta a una riga) non apre niente.
     private void OnHomePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(HomeViewModel.SelectedRow) || _home.IsRestoringSelection || !HomeIsOnScreen) return;
+        if (e.PropertyName != nameof(HomeViewModel.SelectedRow) || _home.IsRestoringSelection)
+            return;
+
+        if (_home.OpenNewHabitCommand.IsRunning)
+        {
+            if (_home.SelectedRow is { IsGroup: true } group)
+            {
+                if (HomeIsOnScreen)
+                {
+                    _configureOnOpen = group.HabitNodeId;
+                    OnRowOpened(this, group.HabitNodeId);
+                }
+                _home.SelectedRow = null;
+            }
+            return;
+        }
+
+        if (!HomeIsOnScreen) return;
         if (_home.SelectedRow is { } row) OnRowOpened(this, row.HabitNodeId);
     }
 
@@ -209,6 +230,114 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     }
 
     private bool IsAlive(PhoneHabitPage page) => !_disposed && _pushedPages.Contains(page);
+
+    /// <summary>Spinge il selettore dei modelli su Oggi e attende la scelta; se chiede il creatore ("Da zero" o
+    /// "Personalizza…") sostituisce la pagina del selettore col creatore e ne restituisce l'esito.</summary>
+    public async Task<Guid?> PickTemplateAsync(Guid? parentId, CancellationToken ct)
+    {
+        if (_disposed || _scopes is null || ct.IsCancellationRequested || _pushedCreationPages.Count > 0) return null;
+
+        if (!ReferenceEquals(Tabs.SelectedPage, Today))
+            Tabs.SelectedIndex = 0;
+        if (Today.IsNavigating) return null;
+
+        var picker = new PhoneTemplatePickerPage(_scopes, parentId);
+        _pushedCreationPages.Add(picker);
+        try
+        {
+            await Today.PushAsync(picker).ConfigureAwait(true);
+        }
+        catch
+        {
+            if (_pushedCreationPages.Remove(picker)) picker.Dispose();
+            throw;
+        }
+
+        PickerOutcome outcome;
+        using (ct.Register(() => Dispatcher.UIThread.Post(() => picker.Dispose())))
+        {
+            outcome = await picker.Completion.ConfigureAwait(true);
+        }
+
+        await RemoveOrPopAsync(picker).ConfigureAwait(true);
+
+        return outcome.Kind switch
+        {
+            PickerOutcomeKind.Created => outcome.CreatedHabitNodeId,
+            PickerOutcomeKind.OpenBuilder => await PushCreatorCoreAsync(outcome.ParentForBuilder, templateId: null, ct).ConfigureAwait(true),
+            PickerOutcomeKind.CustomizeTemplate => await PushCreatorCoreAsync(outcome.ParentForBuilder, outcome.TemplateId, ct).ConfigureAwait(true),
+            _ => null,
+        };
+    }
+
+    /// <summary>Spinge il creatore di abitudini su Oggi (vuoto o precompilato da <paramref name="templateId"/>)
+    /// e restituisce l'id creato o <see langword="null"/> se annullato.</summary>
+    public Task<Guid?> CreateHabitAsync(Guid? parentId, Guid? templateId, CancellationToken ct) =>
+        PushCreatorCoreAsync(parentId, templateId, ct);
+
+    private async Task<Guid?> PushCreatorCoreAsync(Guid? parentId, Guid? templateId, CancellationToken ct)
+    {
+        if (_disposed || _scopes is null || ct.IsCancellationRequested || _pushedCreationPages.Count > 0) return null;
+
+        if (!ReferenceEquals(Tabs.SelectedPage, Today))
+            Tabs.SelectedIndex = 0;
+        if (Today.IsNavigating) return null;
+
+        var creator = new PhoneCreatorPage(_scopes, parentId, templateId);
+        _pushedCreationPages.Add(creator);
+        try
+        {
+            await Today.PushAsync(creator).ConfigureAwait(true);
+        }
+        catch
+        {
+            if (_pushedCreationPages.Remove(creator)) creator.Dispose();
+            throw;
+        }
+
+        Guid? result;
+        using (ct.Register(() => Dispatcher.UIThread.Post(() => creator.Dispose())))
+        {
+            result = await creator.Completion.ConfigureAwait(true);
+        }
+
+        await RemoveOrPopAsync(creator).ConfigureAwait(true);
+        return result;
+    }
+
+    private async Task RemoveOrPopAsync(Page page)
+    {
+        await WaitForTodayIdleAsync().ConfigureAwait(true);
+        if (_disposed) return;
+        if (ReferenceEquals(Today.CurrentPage, page))
+            await Today.PopAsync().ConfigureAwait(true);
+        else if (Today.NavigationStack.Contains(page))
+            Today.RemovePage(page);
+        Release(page);
+    }
+
+    private Task WaitForTodayIdleAsync()
+    {
+        if (_disposed || !Today.IsNavigating) return Task.CompletedTask;
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _todayIdleWaiters.Add(tcs);
+        return tcs.Task;
+    }
+
+    private void OnTodayPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property.Name == nameof(NavigationPage.IsNavigating) && !Today.IsNavigating)
+            CompleteTodayIdleWaiters();
+    }
+
+    private void CompleteTodayIdleWaiters()
+    {
+        if (_todayIdleWaiters.Count == 0) return;
+        var waiters = _todayIdleWaiters.ToArray();
+        _todayIdleWaiters.Clear();
+        foreach (var w in waiters)
+            w.TrySetResult();
+    }
 
     internal static bool IsOpenableSettingsCategory(SettingsCategoryId id) =>
         id is SettingsCategoryId.Appearance or SettingsCategoryId.Backup;
@@ -310,14 +439,23 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 
     private void Release(Page? page)
     {
-        if (page is not PhoneHabitPage habit || !_pushedPages.Remove(habit)) return;
-        habit.ChildSelected -= OnRowOpened;
-        habit.Dispose();
+        if (page is PhoneHabitPage habit && _pushedPages.Remove(habit))
+        {
+            habit.ChildSelected -= OnRowOpened;
+            habit.Dispose();
+            if (_pushedPages.Count == 0 && _home.SelectedRow is { IsGroup: true } selected && selected.HabitNodeId == habit.HabitNodeId)
+                _home.SelectedRow = null;
+            return;
+        }
+        if (page is (PhoneTemplatePickerPage or PhoneCreatorPage) && _pushedCreationPages.Remove(page))
+            ((IDisposable)page).Dispose();
     }
 
     private void ReleaseMissing()
     {
         foreach (var page in _pushedPages.Where(p => !Today.NavigationStack.Contains(p)).ToList())
+            Release(page);
+        foreach (var page in _pushedCreationPages.Where(p => !Today.NavigationStack.Contains(p)).ToList())
             Release(page);
     }
 
@@ -407,6 +545,8 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         _home.HabitActivationRequested -= OnRowOpened;
         _home.GroupCreated -= OnGroupCreated;
         Tabs.PropertyChanged -= OnTabsPropertyChanged;
+        Today.PropertyChanged -= OnTodayPropertyChanged;
+        CompleteTodayIdleWaiters();
         if (_settingsRoot is not null)
             _settingsRoot.CategoryRequested -= OnSettingsCategoryRequested;
         // HomeView si abbona alla Home quando riceve il DataContext: senza, la cornice vecchia resta viva quanto la Home.
@@ -418,6 +558,13 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             page.Dispose();
         _pushedPages.Clear();
         foreach (var page in Today.NavigationStack.OfType<PhoneHabitPage>())
+            page.Dispose();
+        foreach (var page in _pushedCreationPages)
+            ((IDisposable)page).Dispose();
+        _pushedCreationPages.Clear();
+        foreach (var page in Today.NavigationStack.OfType<PhoneTemplatePickerPage>())
+            page.Dispose();
+        foreach (var page in Today.NavigationStack.OfType<PhoneCreatorPage>())
             page.Dispose();
         foreach (var page in _pushedSettingsPages)
             page.Dispose();
