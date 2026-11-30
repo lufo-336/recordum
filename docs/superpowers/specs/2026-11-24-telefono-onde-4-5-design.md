@@ -472,6 +472,7 @@ cornice ripete la sonda 1 dentro il repo come **cancello**: se fallisce, il task
 | Data | Build | Avvio (mediana di 5) | Riquadro impronta | APK | Note |
 |---|---|---|---|---|---|
 | 2026-11-10 | sonda | ≈ 6 s | — | 20,8 MiB | sul thread UI, passphrase, senza modello compilato |
+| 2026-11-30 | `6283cbee` Release firmata (Task 10) | primo fotogramma 1,20 s; prima dello sblocco 0,59 s; dallo sblocco alla Home 3,15 s | ≈ 1–3 s (umano) | — | Galaxy S21, apertura con l'impronta. `home=` meno il tempo del riquadro ≈ 3,7 s; il tratto più lungo è `container`→`core-init` (≈ 2,3 s): bersaglio del Task 13 |
 
 ## 17. Rischi
 

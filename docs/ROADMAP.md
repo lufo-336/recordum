@@ -11,8 +11,9 @@
   la direzione visiva fino all'onda 2b, l'**onda 3a** (creatore e selettore dei modelli) e l'**onda "Giornata"**.
 - **Branch di lavoro**: `unisci` (a codice completo, attende prova a mano e PR) e **`telefono-onda4`** (da `unisci`,
   decisione dell'autore del 2026-11-24): spec e piano dell'onda 4 scritti, **sonde fatte** il 2026-11-24
-  (`docs/design/2026-11-24-telefono-sonde.md`); **Task 1–6 a codice** al 2026-11-29 (CI verde su linux, windows e
-  android), con le prove sul Galaxy dei Task 4, 5 e 6 ancora da fare (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
+  (`docs/design/2026-11-24-telefono-sonde.md`); **Task 1–8 e 10 a codice** al 2026-11-30 (il 10 anticipato prima del 9: sblocco con impronta e
+  blocco schermo, provato sul Galaxy); CI: un rosso su linux in `AppStartupTests` (Task 10) da sistemare; prove sul
+  Galaxy dei Task 5–8 ancora da fare (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
 - **Il percorso è stato ridisegnato il 2026-11-10**
   (`docs/superpowers/specs/2026-11-10-v1-ux-review-and-path-design.md`, con le decisioni dell'autore al §6):
   la giornata prima delle schermate; **un APK Android nella v1.0** (l'autore userà l'app soprattutto dal telefono, il

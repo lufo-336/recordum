@@ -92,3 +92,32 @@ shell). Sulla VM Windows agy e la skill ci sono (2026-11-29): Hydrogen ha scritt
 `agy_run.py` con `PYTHONIOENCODING=utf-8` (altrimenti la stampa del resoconto cade su un "≤"). Hydrogen scrive comunque
 la nota di passaggio nella memoria di Claude, anche se il brief lo vieta. I test che lui non deve toccare sono un buon
 argine: le API di Avalonia sbagliate le ha corrette il compilatore, i difetti di disegno le review Argon.
+
+## Sessione del 2026-11-30 (VM Windows, Claude + agy)
+
+- **Fatti e pushati**: Task 7 (`6427190d`), Task 8a Impostazioni (`122b95e1`), Task 8b selettore e creatore (`97440425`),
+  Task 10 portachiavi Android (`bd938bff`, anticipato prima del 9 su richiesta dell'autore). Ognuno: Hydrogen scrive da un
+  brief, Argon rivede, Hydrogen corregge, Claude compila, prova il rosso, guarda i PNG. Brief e review in
+  `.superpowers/sdd/2026-11-24-telefono-onda-4/` (git-ignored; quelli dell'8a sono andati persi col worktree).
+- **Script Windows del telefono**: `scripts/android/{create-signing-key,install-phone,check-manifest}.ps1` (password DPAPI,
+  `-GeneratePassword`, `-NoBackupPrompt`, `-Reinstall`). La chiave di firma della VM è in `%LOCALAPPDATA%\Recordum\signing`;
+  sul telefono c'è l'APK firmato con questa chiave. **`install-phone.sh` ha lo stesso difetto corretto nel .ps1**:
+  `dotnet publish` rifiuta `--no-incremental` (MSB1001): sostituire con `dotnet clean -c Release` prima della publish.
+- **Memoria della VM** (13,7 GB visibili): la publish Android (illink) con un agy accanto supera il limite e Claude Code
+  chiude i processi in background. Prima: `dotnet build-server shutdown`, e lanciare con
+  `UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0`, da sola.
+- **Galaxy**: Task 10 provato a metà: primo avvio con passphrase e casella "Apri col blocco schermo" spuntata, poi 5 avvii
+  aperti con l'impronta (misure nella spec §16: dallo sblocco alla Home 3,15 s, `container`→`core-init` ≈ 2,3 s).
+  Restano dello Step 3 del Task 10: annullare il riquadro → passphrase → Riprova; impronta aggiunta → riga gialla.
+  Restano le prove a mano dei Task 5, 6, 7 (una registrazione vera da una pagina), 8 (il + della Home, le Impostazioni).
+- **CI rossa su linux** (run 46336098179): `AppStartupTests.Declined_unlock_passes_the_declined_mode_as_proposed_mode_to_UnlockViewModel(ScreenLock)`
+  — la casella dice "Apri con l'impronta" invece di "Apri col blocco schermo": su linux `stored.Declined` arriva null, quindi
+  `declinedMode` non passa. Il codice di `AppStartup`/`UnlockViewModel` sembra giusto: indagare perché il rifiuto del
+  `DecliningSecretStore` non arriva (su Windows il test è saltato: lo sblocco è DPAPI). Non mergiare prima.
+- **Decisioni dell'autore**: Impostazioni del telefono = elenco dalle categorie del ViewModel (niente dizionario
+  condiviso); sblocco: l'utente sceglie il modo, PIN del telefono/impronta invece di una passphrase lunga ogni volta
+  (niente PIN proprio dell'app: debole a un attacco offline).
+- **Aperti di disegno**: comandi di contatore e sessione non a tutta larghezza; il foglio non si chiude da solo dopo una
+  registrazione; titolo della categoria ripetuto nelle pagine Impostazioni; "Backup" invece di "Dati e backup" nell'elenco.
+- **Prossimo**: sistemare il rosso di CI; Task 10 Step 3 (resto); Task 9 (file, ripristino, backup); Task 11 (Sicurezza,
+  dove si sceglie fra i quattro modi).
