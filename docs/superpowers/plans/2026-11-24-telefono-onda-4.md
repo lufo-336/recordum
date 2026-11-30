@@ -475,7 +475,7 @@ public sealed record BackupSaveTarget(string Path, Func<CancellationToken, Task>
   `theme` assente; `sync.folder` del computer non arriva (il telefono non si ritrova collegato alla cartella del
   computer); una chiave di `TravellingSettingKeys` arriva dal backup. Rosso provato contro il `RestoreService` di oggi.
 - [ ] **Step 2:** implementare; contratto di salvataggio; implementazioni Android.
-- [ ] **Step 3:** verdi (Data, Presentation, UI). Sul telefono: "Backup ora" su Drive col selettore, poi
+- [x] **Step 3:** verdi (Data, Presentation, UI). Sul telefono: "Backup ora" su Drive col selettore, poi
   **il ripristino del `.recbak` del computer** → la Home dei dati veri, Compatta. Da qui il telefono ha dati veri: ogni
   installazione passa da `install-phone.sh` e da un "Backup ora".
 - [ ] **Step 4:** commit `feat(phone): ripristino e backup col selettore di Android; il ripristino tiene le chiavi locali`.

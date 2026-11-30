@@ -142,3 +142,26 @@ argine: le API di Avalonia sbagliate le ha corrette il compilatore, i difetti di
 - **Noto, non del Task 9**: 5 test del creatore (sessioni) falliscono su una macchina in italiano ("Lavoro" invece di
   "Work"): manca `TestCulture.Pin()`; in CI passano.
 - **Prossimo dopo il 9**: Task 11 (Sicurezza, i quattro modi d'apertura).
+
+## Sessione del 2026-11-30 sera (Fedora, Claude + agy)
+
+- **Chiave di firma del dogfooding: ora è quella di Fedora** (`~/.local/share/recordum-signing/`, password casuale nel
+  portachiavi, `secret-tool lookup service recordum-signing`). Il PC Windows (non la VM: quella non si usa più) non era
+  a portata: su richiesta dell'autore l'app è stata disinstallata e reinstallata con la chiave nuova (dati del telefono
+  persi, erano di prova). **Per installare dal PC Windows**: copiare lì il `.jks` di Fedora e salvarne la password in
+  `recordum-dogfood.pass.dpapi`, altrimenti `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+- `install-phone.sh` era rotto come lo era il `.ps1` (`dotnet publish --no-incremental`): ora `dotnet clean` prima
+  (`f6cd8f22`).
+- **Step 3 del Task 9 fatto, con dati demo** (decisione dell'autore: i dati veri arrivano col dogfooding della v1.0).
+  Backup del computer da `--data-dir ~/recordum-demo-telefono --seed-demo` su Drive (`~/gdrive`, rclone), ripristino dal
+  telefono col selettore → Home coi dati, Compatta; "Backup ora" dal telefono su Drive; freccia in alto ok.
+- **Due difetti trovati e corretti** (`b1f2f49e`, provati sul Galaxy): il backup del telefono usciva
+  `….recbak.recbak` (il selettore di Avalonia su Android aggiunge `DefaultExtension`); dopo il ripristino l'app
+  spariva (KillProcess): ora `RestartActivity` in un processo `:restart` la riapre da sola (scelta dell'autore), e in
+  quel processo `App` parte senza testa per non prendere il lock dei dati.
+- **Proposta dell'autore** (per il Task 14 o prima): al primo avvio di un'installazione pulita offrire "Ripristina un
+  backup" accanto a "Crea la passphrase" (oggi il ripristino sta solo in Impostazioni › Dati e backup).
+- **Da chiarire**: salvando il backup dal computer in una cartella nuova di Drive (`provatelefono1`) il file è finito
+  nella radice; forse la cartella non era stata aperta nel selettore, forse un difetto del dialog del computer.
+- Il cavo USB del Galaxy cade spesso su Fedora (tre volte in un'ora): cambiare cavo o porta.
+- **Prossimo**: Task 11 (Sicurezza, i quattro modi d'apertura).
