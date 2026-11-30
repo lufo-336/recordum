@@ -2924,4 +2924,46 @@ Details: {0}</value>
   <data name="Settings.Category.Security" xml:space="preserve">
     <value>Security</value>
   </data>
+  <data name="Biometric.Title" xml:space="preserve">
+    <value>Unlock Recordum</value>
+  </data>
+  <data name="Biometric.Subtitle" xml:space="preserve">
+    <value>Use your fingerprint to open your data</value>
+  </data>
+  <data name="Biometric.UsePassphrase" xml:space="preserve">
+    <value>Use the passphrase</value>
+  </data>
+  <data name="Biometric.Subtitle.ScreenLock" xml:space="preserve">
+    <value>Use your phone's fingerprint or PIN</value>
+  </data>
+  <data name="Unlock.Declined.Cancelled" xml:space="preserve">
+    <value>Unlock cancelled: type the passphrase, or try again.</value>
+  </data>
+  <data name="Unlock.Declined.KeyInvalidated" xml:space="preserve">
+    <value>A new fingerprint was added to the phone, so the saved key no longer opens Recordum. Type the passphrase once to turn the fingerprint back on.</value>
+  </data>
+  <data name="Unlock.Declined.KeyInvalidated.ScreenLock" xml:space="preserve">
+    <value>The phone's screen lock changed, so the saved key no longer opens Recordum. Type the passphrase once to turn it back on.</value>
+  </data>
+  <data name="Unlock.Declined.TooManyAttempts" xml:space="preserve">
+    <value>Too many attempts: the phone has paused the fingerprint for a while. Type the passphrase.</value>
+  </data>
+  <data name="Unlock.Declined.Unavailable" xml:space="preserve">
+    <value>The phone's keystore is not available right now. Type the passphrase.</value>
+  </data>
+  <data name="Unlock.Biometric.Enable" xml:space="preserve">
+    <value>Open with my fingerprint</value>
+  </data>
+  <data name="Unlock.ScreenLock.Enable" xml:space="preserve">
+    <value>Open with the phone's screen lock (fingerprint or PIN)</value>
+  </data>
+  <data name="Unlock.Biometric.ReEnable" xml:space="preserve">
+    <value>Turn the fingerprint back on</value>
+  </data>
+  <data name="Unlock.Biometric.Fallback" xml:space="preserve">
+    <value>The passphrase always works, if the phone can't unlock.</value>
+  </data>
+  <data name="Unlock.RetryBiometric" xml:space="preserve">
+    <value>Try again</value>
+  </data>
 </root>

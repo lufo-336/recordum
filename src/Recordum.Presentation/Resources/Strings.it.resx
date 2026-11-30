@@ -2910,4 +2910,46 @@ Dettagli: {0}</value>
   <data name="Settings.Category.Security" xml:space="preserve">
     <value>Sicurezza</value>
   </data>
+  <data name="Biometric.Title" xml:space="preserve">
+    <value>Sblocca Recordum</value>
+  </data>
+  <data name="Biometric.Subtitle" xml:space="preserve">
+    <value>Usa l'impronta per aprire i tuoi dati</value>
+  </data>
+  <data name="Biometric.UsePassphrase" xml:space="preserve">
+    <value>Usa la passphrase</value>
+  </data>
+  <data name="Biometric.Subtitle.ScreenLock" xml:space="preserve">
+    <value>Usa l'impronta o il PIN del telefono</value>
+  </data>
+  <data name="Unlock.Declined.Cancelled" xml:space="preserve">
+    <value>Sblocco annullato: scrivi la passphrase, o riprova.</value>
+  </data>
+  <data name="Unlock.Declined.KeyInvalidated" xml:space="preserve">
+    <value>Sul telefono è stata aggiunta un'impronta, quindi la chiave salvata non apre più Recordum. Scrivi la passphrase una volta per riattivare l'impronta.</value>
+  </data>
+  <data name="Unlock.Declined.KeyInvalidated.ScreenLock" xml:space="preserve">
+    <value>Il blocco schermo del telefono è cambiato, quindi la chiave salvata non apre più Recordum. Scrivi la passphrase una volta per riattivarlo.</value>
+  </data>
+  <data name="Unlock.Declined.TooManyAttempts" xml:space="preserve">
+    <value>Troppi tentativi: il telefono ha sospeso l'impronta per un po'. Scrivi la passphrase.</value>
+  </data>
+  <data name="Unlock.Declined.Unavailable" xml:space="preserve">
+    <value>Il portachiavi del telefono ora non è disponibile. Scrivi la passphrase.</value>
+  </data>
+  <data name="Unlock.Biometric.Enable" xml:space="preserve">
+    <value>Apri con l'impronta</value>
+  </data>
+  <data name="Unlock.ScreenLock.Enable" xml:space="preserve">
+    <value>Apri col blocco schermo del telefono (impronta o PIN)</value>
+  </data>
+  <data name="Unlock.Biometric.ReEnable" xml:space="preserve">
+    <value>Riattiva l'impronta</value>
+  </data>
+  <data name="Unlock.Biometric.Fallback" xml:space="preserve">
+    <value>La passphrase funziona sempre, se il telefono non riesce a sbloccare.</value>
+  </data>
+  <data name="Unlock.RetryBiometric" xml:space="preserve">
+    <value>Riprova</value>
+  </data>
 </root>
