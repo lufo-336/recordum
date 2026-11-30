@@ -13,6 +13,11 @@ public class RecordumAndroidApplication : AvaloniaAndroidApplication<App>
     {
     }
 
+    // Il processo ":restart" di RestartActivity crea anch'esso l'Application: senza testa App non avvia la sequenza
+    // d'avvio, così quel processo non prende il lock dei dati mentre l'app riparte.
     protected override AppBuilder CreateAppBuilder() =>
-        AppBuilder.Configure(() => new App { Head = new AndroidHead() }).UseAndroid();
+        AppBuilder.Configure(() => new App { Head = IsRestartProcess() ? null : new AndroidHead() }).UseAndroid();
+
+    private static bool IsRestartProcess() =>
+        global::Android.App.Application.ProcessName?.EndsWith(":restart", StringComparison.Ordinal) == true;
 }

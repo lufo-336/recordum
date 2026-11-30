@@ -26,9 +26,11 @@ public sealed class PhoneBackupSaveFileDialog : IBackupSaveFileDialog
     public async Task<BackupSaveTarget?> PromptAsync(string defaultFileName, string filter)
     {
         var ext = Path.GetExtension(defaultFileName);
+        // Misurato sul Galaxy: il selettore su Android aggiunge DefaultExtension a SuggestedFileName (altrimenti esce .recbak.recbak).
+        var suggestedName = string.IsNullOrEmpty(ext) ? defaultFileName : Path.GetFileNameWithoutExtension(defaultFileName);
         var file = await _pickSave(new FilePickerSaveOptions
         {
-            SuggestedFileName = defaultFileName,
+            SuggestedFileName = suggestedName,
             DefaultExtension = ext is { Length: > 1 } ? ext[1..] : "recbak",
             FileTypeChoices = AvaloniaFileDialogs.ParseFilter(filter),
         }).ConfigureAwait(false);

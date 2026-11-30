@@ -39,6 +39,25 @@ public sealed class PhoneFileDialogsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_suggested_name_has_no_extension_because_android_appends_the_default_one()
+    {
+        // Misurato sul Galaxy il 2026-11-30: il selettore di Avalonia su Android aggiunge DefaultExtension al nome
+        // suggerito, e il backup su Drive si chiamava "recordum-20261130-1533.recbak.recbak".
+        FilePickerSaveOptionsSnapshot? seen = null;
+        var dialog = new PhoneBackupSaveFileDialog(o =>
+        {
+            seen = new(o.SuggestedFileName, o.DefaultExtension);
+            return Task.FromResult<IPickedDocument?>(null);
+        }, _temp);
+
+        await dialog.PromptAsync("recordum-20261130-1533.recbak", "Recordum backup (*.recbak)|*.recbak");
+
+        seen.Should().Be(new FilePickerSaveOptionsSnapshot("recordum-20261130-1533", "recbak"));
+    }
+
+    private sealed record FilePickerSaveOptionsSnapshot(string? SuggestedFileName, string? DefaultExtension);
+
+    [Fact]
     public async Task Discard_deletes_the_temp_copy_and_is_idempotent()
     {
         var doc = new FakeDocument("b.recbak");
