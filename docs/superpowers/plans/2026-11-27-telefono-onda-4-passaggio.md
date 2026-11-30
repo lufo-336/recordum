@@ -218,3 +218,14 @@ argine: le API di Avalonia sbagliate le ha corrette il compilatore, i difetti di
      `IsLocked` e dare il fuoco al campo del velo.
   3. `SecurityPage`: `RadioButton` OneWay; se `SetModeAsync` fallisce la UI resta sul modo fallito (il ViewModel non
      notifica). Riaffermare la selezione forzando la notifica, o gestire `IsChecked` dal comando.
+
+## Sessione del 2026-11-30 tarda notte (Fedora): correzioni del Task 11
+
+Decisioni dell'autore (non riaprirle):
+- **Abbassare la protezione chiede conferma**: passare a un modo d'apertura più debole (Passphrase ogni volta > Impronta >
+  Blocco schermo > Senza chiedere) o allungare "Blocca di nuovo" chiede l'impronta/PIN (`ConfirmUserAsync`) se il modo
+  corrente è Impronta/Blocco schermo, la passphrase (foglio) se è Passphrase ogni volta. Alzare resta libero.
+- **Il ripasso resta nascosto con "Passphrase ogni volta"** (aggiunta di Claude confermata).
+- **Sotto API 33 la riga "Nascondi nelle app recenti" non compare**; **attesa crescente dopo 5 passphrase sbagliate** sul
+  velo e sul foglio di conferma (in memoria, non persistita).
+Piano: test rossi di Claude, codice ad agy (brief `brief-task11-fix.md`), poi review e Galaxy.
