@@ -1,0 +1,76 @@
+<ContentPage xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="using:Recordum.UI.Converters"
+             xmlns:phone="using:Recordum.UI.Phone"
+             x:Class="Recordum.UI.Phone.PhoneSettingsPage"
+             x:DataType="phone:PhoneSettingsPage"
+             FontFamily="{DynamicResource Font.Default}"
+             Background="{DynamicResource Brush.Background}">
+  <ContentPage.Styles>
+    <Style Selector="Button.settingsrow">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="MinHeight" Value="56"/>
+      <Setter Property="Padding" Value="16,10"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.settingsrow:pointerover /template/ ContentPresenter, Button.settingsrow:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.settingsrow.canopen">
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.settingsrow.canopen:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+    </Style>
+    <Style Selector="Button.settingsrow.canopen:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Selection}"/>
+    </Style>
+  </ContentPage.Styles>
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <ItemsControl x:Name="RowsList" ItemsSource="{CompiledBinding Rows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="phone:PhoneSettingsRow">
+          <StackPanel>
+            <Button Classes="settingsrow"
+                    Classes.canopen="{CompiledBinding CanOpen}"
+                    Opacity="{CompiledBinding RowOpacity}"
+                    phone:PhoneSettingsPage.RowName="{CompiledBinding RowName}"
+                    Click="OnRowClick">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                <Path Grid.Column="0" Width="20" Height="20" Stretch="Uniform" VerticalAlignment="Center"
+                      Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
+                      StrokeLineCap="Round" StrokeJoin="Round"
+                      Data="{CompiledBinding IconKey, Converter={x:Static conv:IconKeyToGeometryConverter.Instance}}"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Text="{CompiledBinding Name}"
+                             FontWeight="SemiBold"
+                             FontSize="{StaticResource FontSize.Body}"
+                             TextTrimming="CharacterEllipsis"
+                             Foreground="{DynamicResource Brush.Text}"/>
+                  <TextBlock x:Name="StatusText"
+                             Text="{CompiledBinding Status}"
+                             FontSize="{StaticResource FontSize.Small}"
+                             TextTrimming="CharacterEllipsis"
+                             Foreground="{DynamicResource Brush.TextMuted}"/>
+                </StackPanel>
+                <Path x:Name="ChevronIcon" Grid.Column="2" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+                      Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
+                      StrokeLineCap="Round" StrokeJoin="Round"
+                      Data="{StaticResource Icon.ChevronRight}"
+                      IsVisible="{CompiledBinding CanOpen}"/>
+              </Grid>
+            </Button>
+            <Border Height="1" Background="{DynamicResource Brush.Border}" IsVisible="{CompiledBinding ShowSeparator}"/>
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ScrollViewer>
+</ContentPage>

@@ -2907,4 +2907,7 @@ Dettagli: {0}</value>
   <data name="Phone.Settings.NoBackup" xml:space="preserve">
     <value>Nessun backup ancora</value>
   </data>
+  <data name="Settings.Category.Security" xml:space="preserve">
+    <value>Sicurezza</value>
+  </data>
 </root>

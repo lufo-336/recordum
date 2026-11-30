@@ -2921,4 +2921,7 @@ Details: {0}</value>
   <data name="Phone.Settings.NoBackup" xml:space="preserve">
     <value>No backup yet</value>
   </data>
+  <data name="Settings.Category.Security" xml:space="preserve">
+    <value>Security</value>
+  </data>
 </root>

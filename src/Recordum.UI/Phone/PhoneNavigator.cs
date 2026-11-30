@@ -19,10 +19,10 @@ public sealed class PhoneNavigator :
 
     public Task ShowAsync(SettingsCategoryId? initialCategory = null)
     {
-        // La categoria iniziale arriva al Task 8 insieme alla pagina delle Impostazioni.
-        _ = initialCategory;
-        if (Shell is { } shell)
-            shell.Tabs.SelectedIndex = 3;
+        if (Shell is not { } shell) return Task.CompletedTask;
+        if (initialCategory is { } category && PhoneShell.IsOpenableSettingsCategory(category))
+            return shell.PushSettingsCategoryAsync(category);
+        shell.Tabs.SelectedIndex = 3;
         return Task.CompletedTask;
     }
 

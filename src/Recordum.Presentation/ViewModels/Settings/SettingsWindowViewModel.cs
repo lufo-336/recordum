@@ -18,7 +18,9 @@ public sealed partial class SettingsWindowViewModel : ObservableObject
         SettingsViewModel appearance,
         GeneralSettingsViewModel general,
         BackupSettingsViewModel backup,
-        DiagnosticInfoViewModel diagnostics)
+        DiagnosticInfoViewModel diagnostics,
+        // TODO(Task 11): sostituire object? con SecuritySettingsViewModel quando arriva il ViewModel della sicurezza.
+        object? security = null)
     {
         Categories = new ObservableCollection<SettingsCategory>
         {
@@ -30,6 +32,11 @@ public sealed partial class SettingsWindowViewModel : ObservableObject
             new(SettingsCategoryId.Plugins,     Strings.Settings_Category_Plugins,     "Icon.Puzzle",            false, new ComingSoonContent(Strings.Settings_ComingSoon_Plugins)),
             new(SettingsCategoryId.Ai,          Strings.Settings_Category_Ai,          "Icon.Sparkles",          false, new ComingSoonContent(Strings.Settings_ComingSoon_Ai)),
         };
+
+        if (security is not null)
+        {
+            Categories.Insert(5, new(SettingsCategoryId.Security, Strings.Settings_Category_Security, "Icon.ShieldCheck", true, security));
+        }
     }
 
     /// <summary>Selects the requested category (launcher deep-link); disabled or null requests

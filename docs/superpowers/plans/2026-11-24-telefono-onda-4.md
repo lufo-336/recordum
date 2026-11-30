@@ -410,6 +410,12 @@ l'elenco delle categorie di `SettingsWindowViewModel.Categories`, ognuna con la 
 le categorie "in arrivo" attenuate; Sincronizzazione "In arrivo" sul telefono (spec §10.6); un tocco spinge la pagina
 della categoria.
 
+- [x] Fatto 2026-11-30 (agy Hydrogen + Claude), **solo le Impostazioni** (8a): decisione dell'autore, niente dizionario
+  condiviso (la finestra Avalonia ha tre pagine, non le categorie): l'elenco viene da `SettingsWindowViewModel.Categories`,
+  Aspetto e Dati e backup aprono `AppearancePage`/`DataAndBackupPage`, il resto "In arrivo"; `SettingsCategoryId.Security`
+  e il parametro `security`; review Argon (3 MEDIA) corretta — verifica: `PhoneSettingsPagesTests` 16/16,
+  `SettingsWindowViewModelTests` 2/2, pagine Impostazioni del computer verdi, rosso provato sul fuso dell'ultimo backup.
+  Da fare: selettore dei modelli e creatore (8b).
 - [ ] **Step 1: test rossi:** `SettingsWindowViewModelTests.Security_category_is_absent_by_default` e
   `Security_category_is_present_when_the_head_provides_it` (il parametro muto); `PhonePagesTests`: dal + della Home si
   arriva al selettore, "Usa questo modello" crea **una** abitudine e torna alla Home; il creatore crea e torna; dalle

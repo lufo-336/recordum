@@ -251,6 +251,7 @@ public static class Strings
     public static string Settings_Category_Sync => Get("Settings.Category.Sync");
     public static string Settings_Category_Plugins => Get("Settings.Category.Plugins");
     public static string Settings_Category_Ai => Get("Settings.Category.Ai");
+    public static string Settings_Category_Security => Get("Settings.Category.Security");
     public static string Settings_ComingSoon => Get("Settings.ComingSoon");
     public static string Settings_ComingSoon_Sync => Get("Settings.ComingSoon.Sync");
     public static string Settings_ComingSoon_Plugins => Get("Settings.ComingSoon.Plugins");

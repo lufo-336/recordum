@@ -153,7 +153,11 @@ public sealed class PhoneStartupHost : IStartupHost
     {
         if (_services is null || _home is null || _timer is null) return;
         var old = _shell;
-        _shell = new PhoneShell(_home, _timer, _services.GetRequiredService<ISubjectScreenFactory>());
+        _shell = new PhoneShell(
+            _home,
+            _timer,
+            _services.GetRequiredService<ISubjectScreenFactory>(),
+            _services.GetRequiredService<IServiceScopeFactory>());
         _root.Content = _shell;
         _services.GetRequiredService<PhoneNavigator>().Shell = _shell;
         // Dopo lo stacco: le pagine aperte della cornice vecchia perdono lo scope quando non sono più a schermo.
