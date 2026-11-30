@@ -130,7 +130,7 @@ public class ActionQuickActionHandlerTests
         confirm.Calls.Should().Be(1);
         confirm.LastTitle.Should().Be("Togliere la spunta?");
         confirm.LastMessage.Should().Be("La registrazione di oggi viene cancellata.");
-        confirm.LastConfirmLabel.Should().Be(Strings.Confirm_Uncheck);
+        confirm.LastConfirmLabel.Should().Be(InCulture("it-IT", () => Strings.Confirm_Uncheck));
         cs.DeleteCalls.Should().Equal(latest.Id);
         cs.Store.Keys.Should().BeEquivalentTo([older.Id, other.Id]);
         cs.RecordCalls.Should().Be(0);
