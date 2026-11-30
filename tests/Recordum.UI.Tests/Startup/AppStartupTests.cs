@@ -209,9 +209,6 @@ public class AppStartupTests
     [InlineData(null)]
     public async Task Declined_unlock_passes_the_declined_mode_as_proposed_mode_to_UnlockViewModel(DeviceUnlockMode? declinedMode)
     {
-        // Su Windows il database si apre con DPAPI (DbUnlockService), senza la pagina della passphrase: il caso esiste
-        // solo dove lo sblocco passa dal portachiavi (Linux in CI, Android sul telefono).
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Su Windows lo sblocco è DPAPI: nessuna pagina della passphrase.");
         using var _ = TestCulture.Pin();
         var dir = NewDir();
         CrashLogger.ResetForTests();
@@ -237,13 +234,22 @@ public class AppStartupTests
                 RememberChoice.LeaveAsIs,
                 TestContext.Current.CancellationToken);
             created.Outcome.Should().Be(UnlockOutcome.Unlocked);
+            // La creazione scrive il salt e un file vuoto: senza le migrazioni lo stato resterebbe NeedsCreation e il
+            // portachiavi non verrebbe mai interpellato (il rifiuto non arriverebbe e il test proverebbe solo il default).
+            await using (var init = AppComposition.BuildServices(options, created.Provider!, new NullSecretStore(),
+                             new FakeAppHead { Options = options }))
+            {
+                await AppComposition.InitializeAsync(init);
+            }
             SqliteConnection.ClearAllPools();
+            setup.DetectState().Should().Be(DbUnlockState.NeedsPassphrase);
 
             var sp = await startup.RunAsync();
 
             sp.Should().NotBeNull();
             host.CapturedUnlockViewModel.Should().NotBeNull();
-            host.CapturedUnlockViewModel!.RememberLabel.Should().Be(expectedLabel);
+            host.CapturedUnlockViewModel!.DeclinedMessage.Should().Be(Strings.Unlock_Declined_Cancelled);
+            host.CapturedUnlockViewModel.RememberLabel.Should().Be(expectedLabel);
         }
         finally
         {
