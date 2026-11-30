@@ -8,6 +8,8 @@ namespace Recordum.UI.Services;
 /// come un annullamento; un percorso non locale e' un avviso, non un'eccezione.</summary>
 public sealed class AvaloniaFolderPicker(Func<Window?> ownerResolver) : IFolderPicker
 {
+    public bool IsAvailable => true;
+
     public async Task<string?> PickFolderAsync(string? initialFolder)
     {
         if (ownerResolver() is not { } owner) return null;

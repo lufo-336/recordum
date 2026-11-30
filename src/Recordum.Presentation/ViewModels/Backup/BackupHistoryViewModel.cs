@@ -9,6 +9,8 @@ namespace Recordum.Presentation.ViewModels.Backup;
 
 public sealed partial class BackupHistoryViewModel(IBackupLogService log, IFolderOpener folderOpener) : ObservableObject
 {
+    public bool CanOpenFolder => folderOpener.IsAvailable;
+
     public ObservableCollection<BackupHistoryRowViewModel> Rows { get; } = [];
 
     public async Task LoadAsync(CancellationToken ct = default)

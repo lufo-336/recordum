@@ -12,51 +12,53 @@
                  TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_DataAndBackup}"/>
 
       <!-- Backup automatico -->
-      <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.Backup_Settings_Title}"/>
-      <CheckBox Name="EnabledBox"
-                IsChecked="{CompiledBinding Settings.IsEnabled, Mode=TwoWay}">
-        <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Backup_Settings_Enabled}"/>
-      </CheckBox>
-      <TextBlock Text="{x:Static res:Strings.Backup_Settings_Frequency}"/>
-      <TextBox Name="FrequencyBox" Text="{CompiledBinding Settings.FrequencyDays, Mode=TwoWay}"
-               AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Frequency}"/>
-      <TextBlock Text="{x:Static res:Strings.Backup_Settings_Retention}"/>
-      <TextBox Name="RetentionBox" Text="{CompiledBinding Settings.RetentionCount, Mode=TwoWay}"
-               AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Retention}"/>
-      <TextBlock Text="{x:Static res:Strings.Backup_Settings_Folder}"/>
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <TextBox Name="FolderBox" Text="{CompiledBinding Settings.Folder, Mode=TwoWay}"
-                 PlaceholderText="{CompiledBinding Settings.DefaultFolder}"
-                 AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Folder}">
-          <!-- Il placeholder e' la cartella di default, che su Windows e' lunga: lo ScrollViewer del TextBox gli da'
-               larghezza infinita, quindi lo si tiene alla larghezza visibile e lo si tronca. -->
-          <TextBox.Styles>
-            <Style Selector="TextBox#FolderBox /template/ TextBlock#PART_Placeholder">
-              <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-              <Setter Property="MaxWidth" Value="{Binding $parent[ScrollViewer].Bounds.Width}"/>
-            </Style>
-          </TextBox.Styles>
-        </TextBox>
-        <Button Name="BrowseFolderButton" Grid.Column="1" Content="{x:Static res:Strings.Backup_Settings_Browse}"
-                AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Browse}"
-                Command="{CompiledBinding Settings.BrowseFolderCommand}"/>
-      </Grid>
-      <TextBlock Text="{x:Static res:Strings.Backup_Create_Passphrase}"/>
-      <TextBox Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Settings.NewPassphrase, Mode=TwoWay}"
-               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
-      <TextBlock Text="{x:Static res:Strings.Backup_Create_Confirm}"/>
-      <TextBox Name="ConfirmBox" PasswordChar="●" Text="{CompiledBinding Settings.ConfirmPassphrase, Mode=TwoWay}"
-               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
-      <TextBlock Name="OffWarning" TextWrapping="Wrap" IsVisible="{CompiledBinding AutoBackupOffWarning}"
-                 Foreground="{DynamicResource Brush.Danger}" Text="{CompiledBinding AutoBackupOffText}"/>
-      <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
-        <Button Name="TestButton" Margin="0,0,8,4" Content="{x:Static res:Strings.Backup_Settings_Test}"
-                Command="{CompiledBinding Settings.TestCommand}"/>
-        <Button Name="SaveButton" Classes="primary" Margin="0,0,0,4" Content="{x:Static res:Strings.Backup_Settings_Save}"
-                Command="{CompiledBinding Settings.SaveCommand}"/>
-      </WrapPanel>
-      <TextBlock Name="TestResult" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextMuted}"
-                 Text="{CompiledBinding Settings.TestResultMessage}"/>
+      <StackPanel Name="AutoBackupPanel" Spacing="6" IsVisible="{CompiledBinding Settings.CanPickFolder}">
+        <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.Backup_Settings_Title}"/>
+        <CheckBox Name="EnabledBox"
+                  IsChecked="{CompiledBinding Settings.IsEnabled, Mode=TwoWay}">
+          <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Backup_Settings_Enabled}"/>
+        </CheckBox>
+        <TextBlock Text="{x:Static res:Strings.Backup_Settings_Frequency}"/>
+        <TextBox Name="FrequencyBox" Text="{CompiledBinding Settings.FrequencyDays, Mode=TwoWay}"
+                 AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Frequency}"/>
+        <TextBlock Text="{x:Static res:Strings.Backup_Settings_Retention}"/>
+        <TextBox Name="RetentionBox" Text="{CompiledBinding Settings.RetentionCount, Mode=TwoWay}"
+                 AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Retention}"/>
+        <TextBlock Text="{x:Static res:Strings.Backup_Settings_Folder}"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBox Name="FolderBox" Text="{CompiledBinding Settings.Folder, Mode=TwoWay}"
+                   PlaceholderText="{CompiledBinding Settings.DefaultFolder}"
+                   AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Folder}">
+            <!-- Il placeholder e' la cartella di default, che su Windows e' lunga: lo ScrollViewer del TextBox gli da'
+                 larghezza infinita, quindi lo si tiene alla larghezza visibile e lo si tronca. -->
+            <TextBox.Styles>
+              <Style Selector="TextBox#FolderBox /template/ TextBlock#PART_Placeholder">
+                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                <Setter Property="MaxWidth" Value="{Binding $parent[ScrollViewer].Bounds.Width}"/>
+              </Style>
+            </TextBox.Styles>
+          </TextBox>
+          <Button Name="BrowseFolderButton" Grid.Column="1" Content="{x:Static res:Strings.Backup_Settings_Browse}"
+                  AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Browse}"
+                  Command="{CompiledBinding Settings.BrowseFolderCommand}"/>
+        </Grid>
+        <TextBlock Text="{x:Static res:Strings.Backup_Create_Passphrase}"/>
+        <TextBox Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Settings.NewPassphrase, Mode=TwoWay}"
+                 AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
+        <TextBlock Text="{x:Static res:Strings.Backup_Create_Confirm}"/>
+        <TextBox Name="ConfirmBox" PasswordChar="●" Text="{CompiledBinding Settings.ConfirmPassphrase, Mode=TwoWay}"
+                 AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
+        <TextBlock Name="OffWarning" TextWrapping="Wrap" IsVisible="{CompiledBinding AutoBackupOffWarning}"
+                   Foreground="{DynamicResource Brush.Danger}" Text="{CompiledBinding AutoBackupOffText}"/>
+        <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
+          <Button Name="TestButton" Margin="0,0,8,4" Content="{x:Static res:Strings.Backup_Settings_Test}"
+                  Command="{CompiledBinding Settings.TestCommand}"/>
+          <Button Name="SaveButton" Classes="primary" Margin="0,0,0,4" Content="{x:Static res:Strings.Backup_Settings_Save}"
+                  Command="{CompiledBinding Settings.SaveCommand}"/>
+        </WrapPanel>
+        <TextBlock Name="TestResult" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextMuted}"
+                   Text="{CompiledBinding Settings.TestResultMessage}"/>
+      </StackPanel>
 
       <!-- Backup ora / Ripristina -->
       <WrapPanel Orientation="Horizontal" Margin="0,16,0,0">
@@ -84,6 +86,7 @@
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                 <Button Name="OpenFolderButton" Content="{x:Static res:Strings.Backup_History_OpenFolder}"
                         AutomationProperties.Name="{x:Static res:Strings.Backup_History_OpenFolder}"
+                        IsVisible="{CompiledBinding $parent[ItemsControl].((vm:DataAndBackupPageViewModel)DataContext).History.CanOpenFolder}"
                         Command="{CompiledBinding $parent[ItemsControl].((vm:DataAndBackupPageViewModel)DataContext).History.OpenFolderCommand}"
                         CommandParameter="{CompiledBinding}"/>
                 <Button Name="DeleteBackupButton" Content="{x:Static res:Strings.Backup_History_Delete}"

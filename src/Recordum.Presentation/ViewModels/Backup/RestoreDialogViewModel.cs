@@ -12,7 +12,9 @@ namespace Recordum.Presentation.ViewModels.Backup;
 // ISyncService? resta opzionale perché la shell WPF congelata (ServiceRegistrar) risolve RestoreDialogViewModel senza unione.
 public sealed partial class RestoreDialogViewModel(IRestoreService restore, IOpenFileDialog openDialog, ISyncService? sync = null) : ObservableObject
 {
-    [ObservableProperty] private string _sourcePath = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SourceFileName))]
+    private string _sourcePath = string.Empty;
     [ObservableProperty] private string _passphrase = string.Empty;
     [ObservableProperty] private BackupManifest? _manifest;
     [ObservableProperty] private bool _isPreviewLoaded;
@@ -21,6 +23,8 @@ public sealed partial class RestoreDialogViewModel(IRestoreService restore, IOpe
     [ObservableProperty] private string? _errorMessage;
     public ObservableCollection<string> Warnings { get; } = [];
     public ObservableCollection<string> UnavailablePlugins { get; } = [];
+
+    public string SourceFileName => string.IsNullOrWhiteSpace(SourcePath) ? string.Empty : Path.GetFileName(SourcePath);
 
     partial void OnSourcePathChanged(string value) { ResetPreview(); }
     partial void OnPassphraseChanged(string value) { ResetPreview(); }

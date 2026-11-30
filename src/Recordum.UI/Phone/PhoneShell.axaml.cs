@@ -26,7 +26,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private readonly List<PhoneHabitPage> _pushedPages = [];
     private readonly List<Page> _pushedCreationPages = [];
     private readonly List<PhoneSettingsCategoryPage> _pushedSettingsPages = [];
+    private readonly List<Page> _pushedBackupPages = [];
     private readonly List<TaskCompletionSource> _todayIdleWaiters = [];
+    private readonly List<TaskCompletionSource> _settingsIdleWaiters = [];
     private readonly HomeView _homeView;
     private readonly TimerStatusBarView _timerBar;
     private readonly PhoneSettingsPage? _settingsRoot;
@@ -114,6 +116,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         Today.PageRemoved += (_, e) => Release(e.Page);
         Today.PoppedToRoot += (_, _) => ReleaseMissing();
 
+        Settings.PropertyChanged += OnSettingsPropertyChanged;
         Settings.Popped += (_, e) => ReleaseSettings(e.Page);
         Settings.PageRemoved += (_, e) => ReleaseSettings(e.Page);
         Settings.PoppedToRoot += (_, _) => ReleaseMissingSettings();
@@ -402,6 +405,73 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 
     private bool IsSettingsPageAlive(PhoneSettingsCategoryPage page) => !_disposed && _pushedSettingsPages.Contains(page);
 
+    /// <summary>Spinge la pagina "Backup ora" sulla pila Impostazioni.</summary>
+    public Task<PhoneBackupPage?> PushBackupPageAsync() =>
+        PushBackupCoreAsync(scopes => new PhoneBackupPage(scopes));
+
+    /// <summary>Spinge la pagina "Ripristina…" sulla pila Impostazioni.</summary>
+    public Task<PhoneRestorePage?> PushRestorePageAsync() =>
+        PushBackupCoreAsync(scopes => new PhoneRestorePage(scopes));
+
+    private async Task<TPage?> PushBackupCoreAsync<TPage>(Func<IServiceScopeFactory, TPage> createPage)
+        where TPage : Page, IDisposable
+    {
+        if (_disposed || _scopes is null || _pushedBackupPages.Count > 0) return null;
+
+        if (!ReferenceEquals(Tabs.SelectedPage, Settings))
+            Tabs.SelectedIndex = 3;
+        if (Settings.IsNavigating) return null;
+
+        var page = createPage(_scopes);
+        _pushedBackupPages.Add(page);
+        try
+        {
+            await Settings.PushAsync(page).ConfigureAwait(true);
+            return IsBackupPageAlive(page) ? page : null;
+        }
+        catch
+        {
+            if (_pushedBackupPages.Remove(page)) page.Dispose();
+            throw;
+        }
+    }
+
+    internal async Task PopBackupPageAsync(Page page)
+    {
+        await WaitForSettingsIdleAsync().ConfigureAwait(true);
+        if (_disposed) return;
+        if (ReferenceEquals(Settings.CurrentPage, page))
+            await Settings.PopAsync().ConfigureAwait(true);
+        else if (Settings.NavigationStack.Contains(page))
+            Settings.RemovePage(page);
+        ReleaseSettings(page);
+    }
+
+    private bool IsBackupPageAlive(Page page) => !_disposed && _pushedBackupPages.Contains(page);
+
+    private Task WaitForSettingsIdleAsync()
+    {
+        if (_disposed || !Settings.IsNavigating) return Task.CompletedTask;
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _settingsIdleWaiters.Add(tcs);
+        return tcs.Task;
+    }
+
+    private void OnSettingsPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property.Name == nameof(NavigationPage.IsNavigating) && !Settings.IsNavigating)
+            CompleteSettingsIdleWaiters();
+    }
+
+    private void CompleteSettingsIdleWaiters()
+    {
+        if (_settingsIdleWaiters.Count == 0) return;
+        var waiters = _settingsIdleWaiters.ToArray();
+        _settingsIdleWaiters.Clear();
+        foreach (var w in waiters)
+            w.TrySetResult();
+    }
+
     public bool HandleBack()
     {
         if (Sheet.IsOpen) { Sheet.Close(null); return true; }
@@ -409,6 +479,8 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         {
             // Mentre una pagina entra o esce l'indietro si assorbe: niente Pop concorrenti, niente MoveTaskToBack a metà.
             if (nav.IsNavigating) return true;
+            if (nav.CurrentPage is PhoneBackupPage { IsRunning: true } or PhoneRestorePage { IsRunning: true })
+                return true;
             if (nav.StackDepth > 1)
             {
                 _ = PopAndLogAsync(nav);
@@ -463,6 +535,8 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     {
         if (page is PhoneSettingsCategoryPage category && _pushedSettingsPages.Remove(category))
             category.Dispose();
+        else if (page is (PhoneBackupPage or PhoneRestorePage) && _pushedBackupPages.Remove(page))
+            ((IDisposable)page).Dispose();
         if (!_disposed && _settingsRoot is not null && Settings.StackDepth == 1)
             _ = _settingsRoot.RefreshStatusAsync();
     }
@@ -473,6 +547,11 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         {
             if (_pushedSettingsPages.Remove(page))
                 page.Dispose();
+        }
+        foreach (var page in _pushedBackupPages.Where(p => !Settings.NavigationStack.Contains(p)).ToList())
+        {
+            if (_pushedBackupPages.Remove(page))
+                ((IDisposable)page).Dispose();
         }
         if (!_disposed && _settingsRoot is not null && Settings.StackDepth == 1)
             _ = _settingsRoot.RefreshStatusAsync();
@@ -546,7 +625,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         _home.GroupCreated -= OnGroupCreated;
         Tabs.PropertyChanged -= OnTabsPropertyChanged;
         Today.PropertyChanged -= OnTodayPropertyChanged;
+        Settings.PropertyChanged -= OnSettingsPropertyChanged;
         CompleteTodayIdleWaiters();
+        CompleteSettingsIdleWaiters();
         if (_settingsRoot is not null)
             _settingsRoot.CategoryRequested -= OnSettingsCategoryRequested;
         // HomeView si abbona alla Home quando riceve il DataContext: senza, la cornice vecchia resta viva quanto la Home.
@@ -569,7 +650,14 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         foreach (var page in _pushedSettingsPages)
             page.Dispose();
         _pushedSettingsPages.Clear();
+        foreach (var page in _pushedBackupPages)
+            ((IDisposable)page).Dispose();
+        _pushedBackupPages.Clear();
         foreach (var page in Settings.NavigationStack.OfType<PhoneSettingsCategoryPage>())
+            page.Dispose();
+        foreach (var page in Settings.NavigationStack.OfType<PhoneBackupPage>())
+            page.Dispose();
+        foreach (var page in Settings.NavigationStack.OfType<PhoneRestorePage>())
             page.Dispose();
     }
 }

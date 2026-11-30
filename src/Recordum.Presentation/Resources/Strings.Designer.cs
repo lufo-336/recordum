@@ -660,6 +660,10 @@ public static class Strings
     public static string Dialog_Yes => Get("Dialog.Yes");
     public static string Dialog_No => Get("Dialog.No");
     public static string Phone_Habit_Record => Get("Phone.Habit.Record");
+    public static string Phone_Backup_ChooseDestination => Get("Phone.Backup.ChooseDestination");
+    public static string Phone_Backup_NoDestination => Get("Phone.Backup.NoDestination");
+    public static string Phone_Restore_ChooseFile => Get("Phone.Restore.ChooseFile");
+    public static string Phone_Restore_NoFile => Get("Phone.Restore.NoFile");
     public static string Phone_Settings_LastBackup => Get("Phone.Settings.LastBackup");
     public static string Phone_Settings_NoBackup => Get("Phone.Settings.NoBackup");
     public static string Dialog_Cancel => Get("Dialog.Cancel");

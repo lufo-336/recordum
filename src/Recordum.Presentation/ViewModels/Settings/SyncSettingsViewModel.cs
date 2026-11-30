@@ -196,8 +196,8 @@ public sealed partial class SyncSettingsViewModel(
         if (_isPlainBusy || string.IsNullOrEmpty(PlainPassphrase)) return;
         var inPath = await openDialog.PromptAsync("Recordum Sync (*.rcsync)|*.rcsync").ConfigureAwait(true);
         if (string.IsNullOrWhiteSpace(inPath)) return;
-        var outPath = await saveDialog.PromptAsync("recordum-sync.zip", "ZIP (*.zip)|*.zip").ConfigureAwait(true);
-        if (string.IsNullOrWhiteSpace(outPath)) return;
+        var target = await saveDialog.PromptAsync("recordum-sync.zip", "ZIP (*.zip)|*.zip").ConfigureAwait(true);
+        if (target is null) return;
 
         _isPlainBusy = true;
         NotifyPlainCommandsCanExecuteChanged();
@@ -212,13 +212,15 @@ public sealed partial class SyncSettingsViewModel(
             await using (var rcsync = File.OpenRead(inPath))
             await using (var zip = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 await sync.ExportPlainAsync(rcsync, zip, PlainPassphrase, ct).ConfigureAwait(true);
-            File.Move(tempPath, outPath, overwrite: true);
+            File.Move(tempPath, target.Path, overwrite: true);
+            await target.CommitAsync(ct).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // errore mostrato nella pagina senza far cadere la finestra
         catch (Exception ex) { ErrorMessage = ex.Message; }
 #pragma warning restore CA1031
         finally
         {
+            target.Discard();
             if (tempPath is not null) SecureWipe.DeleteFile(tempPath);
             PlainPassphrase = string.Empty;   // la frase non resta in memoria ne' nel campo dopo l'uso
             _isPlainBusy = false;
@@ -232,8 +234,8 @@ public sealed partial class SyncSettingsViewModel(
         if (_isPlainBusy || string.IsNullOrEmpty(PlainPassphrase)) return;
         var inPath = await openDialog.PromptAsync("ZIP (*.zip)|*.zip").ConfigureAwait(true);
         if (string.IsNullOrWhiteSpace(inPath)) return;
-        var outPath = await saveDialog.PromptAsync("recordum-sync.rcsync", "Recordum Sync (*.rcsync)|*.rcsync").ConfigureAwait(true);
-        if (string.IsNullOrWhiteSpace(outPath)) return;
+        var target = await saveDialog.PromptAsync("recordum-sync.rcsync", "Recordum Sync (*.rcsync)|*.rcsync").ConfigureAwait(true);
+        if (target is null) return;
 
         _isPlainBusy = true;
         NotifyPlainCommandsCanExecuteChanged();
@@ -242,20 +244,22 @@ public sealed partial class SyncSettingsViewModel(
         try
         {
             // Temporaneo cifrato accanto alla destinazione (rinomina atomica sullo stesso volume, nome .tmp fuori da *.rcsync).
-            var fullOut = Path.GetFullPath(outPath);
+            var fullOut = Path.GetFullPath(target.Path);
             var outDir = Path.GetDirectoryName(fullOut)!;
             Directory.CreateDirectory(outDir);
             tempPath = Path.Combine(outDir, $".{Path.GetFileName(fullOut)}.{Guid.NewGuid():N}.tmp");
             await using (var zip = File.OpenRead(inPath))
             await using (var rcsync = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 await sync.ReencryptAsync(zip, rcsync, PlainPassphrase, ct).ConfigureAwait(true);
-            File.Move(tempPath, outPath, overwrite: true);
+            File.Move(tempPath, target.Path, overwrite: true);
+            await target.CommitAsync(ct).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // errore mostrato nella pagina senza far cadere la finestra
         catch (Exception ex) { ErrorMessage = ex.Message; }
 #pragma warning restore CA1031
         finally
         {
+            target.Discard();
             if (tempPath is not null)
             {
                 try { if (File.Exists(tempPath)) File.Delete(tempPath); }

@@ -23,6 +23,8 @@ public sealed partial class BackupSettingsViewModel(
     /// <summary>La cartella che lo scheduler usa quando quella dell'utente e' vuota: la pagina la mostra come suggerimento.</summary>
     public string DefaultFolder => paths.BackupsDirectory;
 
+    public bool CanPickFolder => folderPicker.IsAvailable;
+
     [ObservableProperty] private bool _isEnabled;
     [ObservableProperty] private int _frequencyDays = 7;
     [ObservableProperty] private int _retentionCount = 8;

@@ -15,7 +15,8 @@ public class BackupDialogTests
 {
     private sealed class FixedSave(string path) : IBackupSaveFileDialog
     {
-        public Task<string?> PromptAsync(string defaultFileName, string filter) => Task.FromResult<string?>(path);
+        public Task<BackupSaveTarget?> PromptAsync(string defaultFileName, string filter) =>
+            Task.FromResult<BackupSaveTarget?>(BackupSaveTarget.Local(path));
     }
 
     private sealed class FixedOpen(string path) : IOpenFileDialog

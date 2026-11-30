@@ -2952,4 +2952,16 @@ Dettagli: {0}</value>
   <data name="Unlock.RetryBiometric" xml:space="preserve">
     <value>Riprova</value>
   </data>
+  <data name="Phone.Backup.ChooseDestination" xml:space="preserve">
+    <value>Scegli dove salvarlo…</value>
+  </data>
+  <data name="Phone.Backup.NoDestination" xml:space="preserve">
+    <value>Nessun posto scelto</value>
+  </data>
+  <data name="Phone.Restore.ChooseFile" xml:space="preserve">
+    <value>Scegli il file di backup…</value>
+  </data>
+  <data name="Phone.Restore.NoFile" xml:space="preserve">
+    <value>Nessun file scelto</value>
+  </data>
 </root>

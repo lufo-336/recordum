@@ -38,11 +38,13 @@ public class DataAndBackupPageTests
 
     private sealed class FixedFolder(string? path) : IFolderPicker
     {
+        public bool IsAvailable => true;
         public Task<string?> PickFolderAsync(string? initialFolder) => Task.FromResult(path);
     }
 
     private sealed class RecordingOpener : IFolderOpener
     {
+        public bool IsAvailable => true;
         public readonly List<string> Opened = [];
         public Task OpenAsync(string folder) { Opened.Add(folder); return Task.CompletedTask; }
     }
