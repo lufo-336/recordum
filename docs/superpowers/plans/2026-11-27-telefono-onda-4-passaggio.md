@@ -165,3 +165,21 @@ argine: le API di Avalonia sbagliate le ha corrette il compilatore, i difetti di
   nella radice; forse la cartella non era stata aperta nel selettore, forse un difetto del dialog del computer.
 - Il cavo USB del Galaxy cade spesso su Fedora (tre volte in un'ora): cambiare cavo o porta.
 - **Prossimo**: Task 11 (Sicurezza, i quattro modi d'apertura).
+
+## Sessione del 2026-11-30 notte (Fedora): Task 11 a metà
+
+- CI di b1f2f49e verde (linux, android, windows).
+- "Blocca di nuovo" = velo sopra la cornice, DB aperto (spec §8.4): nessuna domanda all'autore.
+- Test rossi scritti da Claude (Presentation: `AccessPolicyTests`, `SecurityPreferencesTests`,
+  `SecuritySettingsViewModelTests`, `PassphraseReminderViewModelTests`, `AppLockViewModelTests`, `Fixtures/SecurityDoubles.cs`;
+  Data: `PassphraseCheckTests`; UI: `Phone/SecurityPageTests`), verificati rossi (tipi mancanti). Stringhe EN/IT (34) e
+  accessor messi. Adattati `SettingsWindowViewModelTests` e `PhoneSettingsPagesTests` (Sicurezza apribile).
+- Brief: `.superpowers/sdd/2026-11-24-telefono-onda-4/brief-task11.md` (git-ignored). agy (Hydrogen) ha scritto tutto in
+  6 min **senza lanciare build né test**. Claude ha tolto il suo `NullDeviceKeyAccess` (TryAdd nel telefono: rompeva
+  `DeviceKeyAccessRegistrationTests` e nascondeva una registrazione mancante).
+- Il codice NON è committato: è nell'albero di lavoro di Fedora (`git status`). Aggiunta di Claude: il ripasso non compare
+  con "Passphrase ogni volta" (da confermare con l'autore).
+- **Prossimo**: i comandi della sezione "Verifica" del brief (build soluzione, test delle classi, eseguibile UI con
+  `-class`, build Android), guardare i PNG `phone-security-*`, `phone-lock-*`, `phone-reminder-*`, review Argon, leggere il
+  diff di `MainActivity.cs`, `PhoneShell.axaml.cs`, `PhoneStartupHost.cs`; poi Galaxy (blocco dopo 1 min, recenti coperte,
+  ripasso acceso a mano), commit `feat(phone): Sicurezza, blocca di nuovo, app recenti, ripasso della passphrase`.
