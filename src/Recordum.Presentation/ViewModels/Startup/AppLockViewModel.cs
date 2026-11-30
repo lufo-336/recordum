@@ -13,20 +13,21 @@ public sealed partial class AppLockViewModel(
     IDeviceKeyAccess keys,
     IPassphraseCheck check,
     SecurityPreferences prefs,
-    IClock clock) : ObservableObject
+    IClock clock,
+    PassphraseAttempts attempts) : ObservableObject
 {
     private readonly IDeviceKeyAccess _keys = keys ?? throw new ArgumentNullException(nameof(keys));
     private readonly IPassphraseCheck _check = check ?? throw new ArgumentNullException(nameof(check));
     private readonly SecurityPreferences _prefs = prefs ?? throw new ArgumentNullException(nameof(prefs));
     private readonly IClock _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+    private readonly PassphraseAttempts _attempts = attempts ?? throw new ArgumentNullException(nameof(attempts));
 
     private bool _armed;
     private bool _paused;
     private DateTimeOffset? _pausedAt;
     private int _resumeSeq;
     private bool _confirmingDevice;
-    private int _failedAttempts;
-    private DateTimeOffset? _retryAfter;
+    private bool _pausedDuringPrompt;
 
     [ObservableProperty]
     private bool _isLocked;
@@ -52,9 +53,13 @@ public sealed partial class AppLockViewModel(
 
     public void OnPaused()
     {
-        if (!_armed || _confirmingDevice || _keys.IsConfirmingUser) return;
+        if (!_armed || _confirmingDevice) return;
         _paused = true;
-        _pausedAt ??= _clock.UtcNow;
+        if (_pausedAt is not null) return;
+        _pausedAt = _clock.UtcNow;
+        // Un riquadro di sistema chiesto da Impostazioni mette in pausa l'activity: non è un'uscita, ma neanche un
+        // lasciapassare (l'utente può andarsene col riquadro aperto). Gli si concede al più un minuto.
+        _pausedDuringPrompt = _keys.IsConfirmingUser;
     }
 
     public async Task OnResumedAsync()
@@ -65,6 +70,7 @@ public sealed partial class AppLockViewModel(
         if (IsLocked)
         {
             _pausedAt = null;
+            _pausedDuringPrompt = false;
             return;
         }
 
@@ -72,11 +78,15 @@ public sealed partial class AppLockViewModel(
         var mode = await _keys.GetModeAsync();
         if (_paused || seq != _resumeSeq) return;
         if (_pausedAt is not { } pausedAt) return;
+        var duringPrompt = _pausedDuringPrompt;
         _pausedAt = null;
+        _pausedDuringPrompt = false;
         if (IsLocked) return;
 
         if (mode == DeviceUnlockMode.Remembered) return;
-        if (!AccessPolicy.ShouldRelock(pausedAt, _clock.UtcNow, _prefs.RelockMinutes)) return;
+        var timeout = _prefs.RelockMinutes;
+        if (duringPrompt && timeout >= 0) timeout = Math.Max(timeout, 1);
+        if (!AccessPolicy.ShouldRelock(pausedAt, _clock.UtcNow, timeout)) return;
 
         IsLocked = true;
         CanUseDevice = mode is DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock;
@@ -116,10 +126,10 @@ public sealed partial class AppLockViewModel(
         if (IsBusy || !IsLocked) return;
         var candidate = Passphrase;
         Passphrase = "";
-        var now = _clock.UtcNow;
-        if (_retryAfter is { } retryAfter && now < retryAfter)
+        var wait = _attempts.RemainingWait();
+        if (wait > TimeSpan.Zero)
         {
-            ErrorMessage = FormatTooManyAttempts(retryAfter - now);
+            ErrorMessage = FormatTooManyAttempts(wait);
             return;
         }
 
@@ -133,18 +143,8 @@ public sealed partial class AppLockViewModel(
             }
             else
             {
-                _failedAttempts++;
-                var delay = AccessPolicy.PassphraseRetryDelay(_failedAttempts);
-                if (delay > TimeSpan.Zero)
-                {
-                    _retryAfter = _clock.UtcNow + delay;
-                    ErrorMessage = FormatTooManyAttempts(delay);
-                }
-                else
-                {
-                    _retryAfter = null;
-                    ErrorMessage = Strings.Unlock_WrongPassphrase;
-                }
+                var delay = _attempts.RecordFailure();
+                ErrorMessage = delay > TimeSpan.Zero ? FormatTooManyAttempts(delay) : Strings.Unlock_WrongPassphrase;
             }
         }
         finally
@@ -156,8 +156,7 @@ public sealed partial class AppLockViewModel(
 
     private void Unlock()
     {
-        _failedAttempts = 0;
-        _retryAfter = null;
+        _attempts.RecordSuccess();
         IsLocked = false;
         ErrorMessage = null;
         Passphrase = "";

@@ -37,7 +37,7 @@ public sealed class AppLockViewModelTests : IDisposable
             DeviceUnlockMode.Biometric, DeviceUnlockMode.ScreenLock, DeviceUnlockMode.Remembered, DeviceUnlockMode.PassphraseEachTime)
         { Mode = mode };
         var check = new FakePassphraseCheck(Right);
-        var vm = new AppLockViewModel(keys, check, prefs, clock);
+        var vm = new AppLockViewModel(keys, check, prefs, clock, new PassphraseAttempts(clock));
         if (arm) vm.Arm();
         return new Sut(vm, keys, check, clock);
     }
@@ -358,5 +358,40 @@ public sealed class AppLockViewModelTests : IDisposable
         await AwayAsync(s, TimeSpan.FromMinutes(2));
         await WrongAsync(s, 1);
         s.Vm.ErrorMessage.Should().Be("Wrong passphrase. Try again.");
+    }
+
+    [Fact]
+    public async Task Leaving_with_a_prompt_from_elsewhere_still_open_locks_on_return()
+    {
+        // Revisione di sicurezza: il riquadro chiesto da Impostazioni è aperto, l'utente va alla Home del telefono e
+        // torna ore dopo. Il riquadro gode al massimo di un minuto di grazia, poi conta come un'uscita.
+        var s = await CreateAsync(DeviceUnlockMode.ScreenLock, relockMinutes: 0);
+        s.Keys.PendingConfirm = new TaskCompletionSource<bool>();
+
+        var confirming = s.Keys.ConfirmUserAsync();
+        s.Vm.OnPaused();
+        s.Clock.Advance(TimeSpan.FromHours(2));
+        s.Keys.PendingConfirm.SetResult(false);    // il sistema chiude il riquadro andando in secondo piano
+        await confirming;
+        s.Keys.PendingConfirm = null;
+        await s.Vm.OnResumedAsync();
+
+        s.Vm.IsLocked.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_long_prompt_from_elsewhere_uses_the_longer_of_one_minute_and_the_timeout()
+    {
+        var s = await CreateAsync(DeviceUnlockMode.ScreenLock, relockMinutes: 5);
+        s.Keys.PendingConfirm = new TaskCompletionSource<bool>();
+
+        var confirming = s.Keys.ConfirmUserAsync();
+        s.Vm.OnPaused();
+        s.Clock.Advance(TimeSpan.FromMinutes(3));
+        s.Keys.PendingConfirm.SetResult(true);
+        await confirming;
+        await s.Vm.OnResumedAsync();
+
+        s.Vm.IsLocked.Should().BeFalse("3 minuti stanno sotto i 5 scelti");
     }
 }

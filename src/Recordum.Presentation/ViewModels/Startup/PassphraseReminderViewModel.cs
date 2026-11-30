@@ -12,12 +12,14 @@ public sealed partial class PassphraseReminderViewModel(
     IPassphraseCheck check,
     SecurityPreferences prefs,
     IDeviceKeyAccess keys,
-    IClock clock) : ObservableObject
+    IClock clock,
+    PassphraseAttempts attempts) : ObservableObject
 {
     private readonly IPassphraseCheck _check = check ?? throw new ArgumentNullException(nameof(check));
     private readonly SecurityPreferences _prefs = prefs ?? throw new ArgumentNullException(nameof(prefs));
     private readonly IDeviceKeyAccess _keys = keys ?? throw new ArgumentNullException(nameof(keys));
     private readonly IClock _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+    private readonly PassphraseAttempts _attempts = attempts ?? throw new ArgumentNullException(nameof(attempts));
 
     [ObservableProperty]
     private string _passphrase = "";
@@ -58,6 +60,14 @@ public sealed partial class PassphraseReminderViewModel(
 
         var candidate = Passphrase;
         Passphrase = "";
+        var wait = _attempts.RemainingWait();
+        if (wait > TimeSpan.Zero)
+        {
+            IsWrong = true;
+            Message = AppLockViewModel.FormatTooManyAttempts(wait);
+            return;
+        }
+
         IsBusy = true;
         IsWrong = false;
         Message = null;
@@ -65,6 +75,7 @@ public sealed partial class PassphraseReminderViewModel(
         {
             if (await _check.MatchesAsync(candidate))
             {
+                _attempts.RecordSuccess();
                 await _prefs.MarkReminderCheckedAsync();
                 IsConfirmed = true;
                 Message = Strings.Reminder_Right;
@@ -72,7 +83,8 @@ public sealed partial class PassphraseReminderViewModel(
             else
             {
                 IsWrong = true;
-                Message = Strings.Reminder_Wrong;
+                var delay = _attempts.RecordFailure();
+                Message = delay > TimeSpan.Zero ? AppLockViewModel.FormatTooManyAttempts(delay) : Strings.Reminder_Wrong;
             }
         }
         finally

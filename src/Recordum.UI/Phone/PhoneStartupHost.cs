@@ -217,6 +217,9 @@ public sealed class PhoneStartupHost : IStartupHost
         if (_reminderHost is not null) _reminderHost.IsEnabled = !locked;
         if (locked)
         {
+            // Un foglio aperto sotto il velo (la conferma della passphrase di Sicurezza, col testo dentro) si chiude
+            // come annullato: niente deve concludersi a velo alzato.
+            if (_shell is { Sheet.IsOpen: true }) _shell.Sheet.Close(null);
             var overlay = _lockOverlay;
             Dispatcher.UIThread.Post(() =>
             {

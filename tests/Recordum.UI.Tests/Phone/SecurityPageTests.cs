@@ -683,4 +683,46 @@ public class SecurityPageTests
             s.Window.Close();
         }
     }
+
+    [AvaloniaFact]
+    public async Task The_veil_cancels_an_open_passphrase_sheet()
+    {
+        // Review Sonnet (BASSA): il foglio della conferma restava aperto sotto il velo, col testo dentro, e un
+        // controllo già partito poteva abbassare il modo a velo alzato.
+        using var _ = TestCulture.Pin();
+        var keys = new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.PassphraseEachTime };
+        var db = NewDb(keys);
+        await db.Provider.GetRequiredService<IAppSettingService>().SetAsync("inactivity_timeout_minutes", "1");
+        var fake = new FakeSingleView();
+        var host = new PhoneStartupHost(root => fake.MainView = root);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowMain(db.Provider);
+            await host.MainReady;
+            PrivateDbHost.Pump();
+            var page = await OpenSecurityAsync(new Shown(window, host.Shell!, db));
+            var vm = (SecuritySettingsViewModel)page.DataContext!;
+            Tap(window, Named<RadioButton>(page, "Opening_Remembered"));
+            await UntilAsync(() => host.Shell!.Sheet.IsOpen);
+            vm.ConfirmPassphrase = "half typed";
+
+            host.NotifyPaused();
+            db.Clock.Now = db.Clock.Now.AddMinutes(2);
+            await host.NotifyResumedAsync();
+            await UntilAsync(() => !vm.Opening.SelectCommand.IsRunning);
+            PrivateDbHost.Pump();
+
+            db.Provider.GetRequiredService<AppLockViewModel>().IsLocked.Should().BeTrue();
+            host.Shell!.Sheet.IsOpen.Should().BeFalse();
+            vm.IsConfirmingPassphrase.Should().BeFalse();
+            vm.ConfirmPassphrase.Should().BeEmpty();
+            keys.Mode.Should().Be(DeviceUnlockMode.PassphraseEachTime);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }

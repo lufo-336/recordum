@@ -42,9 +42,12 @@ public sealed class FakeDeviceKeyAccess(params DeviceUnlockMode[] supported) : I
         return Task.CompletedTask;
     }
 
+    public Exception? ThrowOnConfirm { get; set; }
+
     public async Task<bool> ConfirmUserAsync(CancellationToken ct = default)
     {
         ConfirmCalls++;
+        if (ThrowOnConfirm is { } boom) throw boom;
         if (PendingConfirm is not { } pending)
             return ConfirmAnswers.Count > 0 && ConfirmAnswers.Dequeue();
         IsConfirmingUser = true;

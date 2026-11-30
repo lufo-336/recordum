@@ -40,7 +40,7 @@ public sealed class PassphraseReminderViewModelTests : IDisposable
         await prefs.InitializeAsync();
         var keys = new FakeDeviceKeyAccess(DeviceUnlockMode.Biometric, DeviceUnlockMode.PassphraseEachTime) { Mode = mode };
         var check = new FakePassphraseCheck(Right);
-        return new Sut(new PassphraseReminderViewModel(check, prefs, keys, clock), check, prefs, keys, clock, settings);
+        return new Sut(new PassphraseReminderViewModel(check, prefs, keys, clock, new PassphraseAttempts(clock)), check, prefs, keys, clock, settings);
     }
 
     [Theory]
@@ -146,5 +146,23 @@ public sealed class PassphraseReminderViewModelTests : IDisposable
         await s.Vm.CheckCommand.ExecuteAsync(null);
 
         s.Vm.Message.Should().Be("Non è questa. Riprova.");
+    }
+
+    [Fact]
+    public async Task Five_wrong_passphrases_make_the_reminder_wait_too()
+    {
+        // Revisione di sicurezza: il ripasso è un'altra porta per provare passphrase, con lo stesso limite del velo.
+        var s = await CreateAsync(14, 20);
+        for (var i = 0; i < 5; i++)
+        {
+            s.Vm.Passphrase = "wrong wrong wrong";
+            await s.Vm.CheckCommand.ExecuteAsync(null);
+        }
+        s.Vm.Message.Should().Be("Too many wrong attempts. Try again in 30 s.");
+
+        s.Vm.Passphrase = Right;
+        await s.Vm.CheckCommand.ExecuteAsync(null);
+        s.Check.Asked.Should().HaveCount(5);
+        s.Vm.IsConfirmed.Should().BeFalse();
     }
 }

@@ -51,6 +51,7 @@ public static class PhoneShellServices
 
         services.AddSingleton<SecurityPreferences>();
         services.AddSingleton<IPassphraseCheck, PassphraseCheck>();
+        services.AddSingleton<PassphraseAttempts>();
         services.AddSingleton<AppLockViewModel>();
         services.AddTransient<PassphraseReminderViewModel>();
         services.AddTransient<SecuritySettingsViewModel>();

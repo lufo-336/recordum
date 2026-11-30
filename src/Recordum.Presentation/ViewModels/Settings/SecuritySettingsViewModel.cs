@@ -1,7 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
@@ -15,11 +14,9 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
     private readonly IDeviceKeyAccess _keys;
     private readonly SecurityPreferences _prefs;
     private readonly IPassphraseCheck _check;
-    private readonly IClock _clock;
+    private readonly PassphraseAttempts _attempts;
     private bool _initializing;
     private TaskCompletionSource<bool>? _confirmTcs;
-    private int _confirmFailedAttempts;
-    private DateTimeOffset? _confirmRetryAfter;
 
     [ObservableProperty]
     private SecurityChoiceList _opening;
@@ -63,17 +60,17 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
         IDeviceKeyAccess keys,
         SecurityPreferences prefs,
         IPassphraseCheck check,
-        IClock clock)
+        PassphraseAttempts attempts)
     {
         ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(prefs);
         ArgumentNullException.ThrowIfNull(check);
-        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(attempts);
 
         _keys = keys;
         _prefs = prefs;
         _check = check;
-        _clock = clock;
+        _attempts = attempts;
         _opening = new SecurityChoiceList(Strings.Security_Group_Opening, null, [], SelectOpeningAsync);
         _relock = new SecurityChoiceList(Strings.Security_Relock, Strings.Security_Relock_Hint, [], SelectRelockAsync);
         _reminder = new SecurityChoiceList(Strings.Security_Reminder, null, [], SelectReminderAsync);
@@ -180,12 +177,25 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
     private async Task<bool> ConfirmLoweringAsync()
     {
         if (_confirmTcs is not null) return false;
-        return CurrentMode switch
+        switch (CurrentMode)
         {
-            DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock => await _keys.ConfirmUserAsync(),
-            DeviceUnlockMode.PassphraseEachTime => await ConfirmWithPassphraseAsync(),
-            _ => true,
-        };
+            case DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock:
+                try
+                {
+                    return await _keys.ConfirmUserAsync();
+                }
+#pragma warning disable CA1031 // un guasto del portachiavi nel riquadro vale come conferma mancata: niente si abbassa
+                catch (Exception)
+#pragma warning restore CA1031
+                {
+                    ErrorMessage = Strings.Security_ModeChangeFailed;
+                    return false;
+                }
+            case DeviceUnlockMode.PassphraseEachTime:
+                return await ConfirmWithPassphraseAsync();
+            default:
+                return true;
+        }
     }
 
     private Task<bool> ConfirmWithPassphraseAsync()
@@ -207,10 +217,10 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
         var candidate = ConfirmPassphrase;
         ConfirmPassphrase = string.Empty;
         if (IsConfirmingBusy || !IsConfirmingPassphrase || _confirmTcs is not { } tcs) return;
-        var now = _clock.UtcNow;
-        if (_confirmRetryAfter is { } retryAfter && now < retryAfter)
+        var wait = _attempts.RemainingWait();
+        if (wait > TimeSpan.Zero)
         {
-            ConfirmErrorMessage = AppLockViewModel.FormatTooManyAttempts(retryAfter - now);
+            ConfirmErrorMessage = AppLockViewModel.FormatTooManyAttempts(wait);
             return;
         }
 
@@ -223,8 +233,7 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
 
             if (matches)
             {
-                _confirmFailedAttempts = 0;
-                _confirmRetryAfter = null;
+                _attempts.RecordSuccess();
                 ConfirmErrorMessage = null;
                 IsConfirmingPassphrase = false;
                 _confirmTcs = null;
@@ -232,18 +241,10 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
             }
             else
             {
-                _confirmFailedAttempts++;
-                var delay = AccessPolicy.PassphraseRetryDelay(_confirmFailedAttempts);
-                if (delay > TimeSpan.Zero)
-                {
-                    _confirmRetryAfter = _clock.UtcNow + delay;
-                    ConfirmErrorMessage = AppLockViewModel.FormatTooManyAttempts(delay);
-                }
-                else
-                {
-                    _confirmRetryAfter = null;
-                    ConfirmErrorMessage = Strings.Unlock_WrongPassphrase;
-                }
+                var delay = _attempts.RecordFailure();
+                ConfirmErrorMessage = delay > TimeSpan.Zero
+                    ? AppLockViewModel.FormatTooManyAttempts(delay)
+                    : Strings.Unlock_WrongPassphrase;
             }
         }
         finally

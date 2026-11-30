@@ -30,15 +30,16 @@ public sealed class SecuritySettingsViewModelTests : IDisposable
         FakePassphraseCheck Check, FakeClock Clock);
 
     private static async Task<Sut> CreateSutAsync(
-        DeviceUnlockMode mode, DeviceUnlockMode[]? supported = null, FakeAppSettingService? settings = null)
+        DeviceUnlockMode mode, DeviceUnlockMode[]? supported = null, FakeAppSettingService? settings = null,
+        FakeClock? sharedClock = null, PassphraseAttempts? attempts = null)
     {
         var keys = new FakeDeviceKeyAccess(supported ?? AllModes) { Mode = mode };
         settings ??= new FakeAppSettingService();
-        var clock = new FakeClock(Now);
+        var clock = sharedClock ?? new FakeClock(Now);
         var prefs = new SecurityPreferences(settings, clock);
         await prefs.InitializeAsync();
         var check = new FakePassphraseCheck(Right);
-        var vm = new SecuritySettingsViewModel(keys, prefs, check, clock);
+        var vm = new SecuritySettingsViewModel(keys, prefs, check, attempts ?? new PassphraseAttempts(clock));
         await vm.InitializeAsync();
         return new Sut(vm, keys, settings, prefs, check, clock);
     }
@@ -441,7 +442,7 @@ public sealed class SecuritySettingsViewModelTests : IDisposable
         var clock = new FakeClock(Now);
         var prefs = new SecurityPreferences(new FakeAppSettingService(), clock);
         await prefs.InitializeAsync();
-        var vm = new SecuritySettingsViewModel(keys, prefs, new FakePassphraseCheck(Right), clock);
+        var vm = new SecuritySettingsViewModel(keys, prefs, new FakePassphraseCheck(Right), new PassphraseAttempts(clock));
         await vm.InitializeAsync();
 
         vm.ShowsHideInRecents.Should().Be(can);
@@ -460,5 +461,46 @@ public sealed class SecuritySettingsViewModelTests : IDisposable
         s.Vm.ConfirmErrorMessage.Should().Be("Passphrase errata. Riprova.");
         Strings.Security_Confirm_Title.Should().Be("Conferma che sei tu");
         s.Vm.CancelConfirmCommand.Execute(null);
+    }
+
+    [Fact]
+    public async Task The_wait_survives_reopening_the_page()
+    {
+        // Revisione di sicurezza: il ViewModel è transient; chiudere e riaprire Sicurezza non deve azzerare il conto.
+        var clock = new FakeClock(Now);
+        var attempts = new PassphraseAttempts(clock);
+        var first = await CreateSutAsync(DeviceUnlockMode.PassphraseEachTime, sharedClock: clock, attempts: attempts);
+        _ = first.Vm.Opening.SelectCommand.ExecuteAsync(OpeningOf(first.Vm, DeviceUnlockMode.Remembered));
+        for (var i = 0; i < 5; i++)
+        {
+            first.Vm.ConfirmPassphrase = "wrong wrong wrong";
+            await first.Vm.ConfirmPassphraseCommand.ExecuteAsync(null);
+        }
+        first.Vm.CancelConfirmCommand.Execute(null);
+
+        var second = await CreateSutAsync(DeviceUnlockMode.PassphraseEachTime, sharedClock: clock, attempts: attempts);
+        _ = second.Vm.Opening.SelectCommand.ExecuteAsync(OpeningOf(second.Vm, DeviceUnlockMode.Remembered));
+        second.Vm.ConfirmPassphrase = Right;
+        await second.Vm.ConfirmPassphraseCommand.ExecuteAsync(null);
+
+        second.Check.Asked.Should().BeEmpty();
+        second.Vm.ConfirmErrorMessage.Should().Be("Too many wrong attempts. Try again in 30 s.");
+        second.Vm.CancelConfirmCommand.Execute(null);
+    }
+
+    [Fact]
+    public async Task A_failing_device_prompt_keeps_the_old_mode_and_says_so()
+    {
+        // Review Sonnet (BASSA): un guasto del Keystore nel riquadro usciva dal comando senza riaffermare la scelta.
+        var s = await CreateSutAsync(DeviceUnlockMode.ScreenLock);
+        s.Keys.ThrowOnConfirm = new InvalidOperationException("keystore");
+        var raised = IsSelectedRaised(s.Vm.Opening);
+
+        await s.Vm.Opening.SelectCommand.ExecuteAsync(OpeningOf(s.Vm, DeviceUnlockMode.Remembered));
+
+        s.Keys.SetCalls.Should().BeEmpty();
+        s.Vm.CurrentMode.Should().Be(DeviceUnlockMode.ScreenLock);
+        s.Vm.ErrorMessage.Should().Be("Couldn't change how Recordum opens. Nothing was changed; try again.");
+        raised.Should().Contain((int)DeviceUnlockMode.ScreenLock);
     }
 }

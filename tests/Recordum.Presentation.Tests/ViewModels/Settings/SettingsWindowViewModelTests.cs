@@ -58,7 +58,7 @@ public class SettingsWindowViewModelTests
             new FakeDeviceKeyAccess(DeviceUnlockMode.PassphraseEachTime),
             new SecurityPreferences(new FakeAppSettingService(), new FakeClock()),
             new FakePassphraseCheck("unused"),
-            new FakeClock());
+            new PassphraseAttempts(new FakeClock()));
         var vm = BuildVm(security);
 
         vm.Categories.Select(c => c.Id).Should().Equal(
