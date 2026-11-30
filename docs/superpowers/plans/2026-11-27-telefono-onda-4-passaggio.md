@@ -135,7 +135,7 @@ argine: le API di Avalonia sbagliate le ha corrette il compilatore, i difetti di
   `d22d32c7` (SecureWipe sulle copie), `be94393b` (review Argon 6 punti + Neon 8 punti, tutti veri, corretti; la
   consegna ora gira dentro `BackupService` prima dello storico). Test toccati verdi; brief e review in
   `.superpowers/sdd/2026-11-24-telefono-onda-4/` (`brief-task9*.md`, `review-task9-*.md`).
-- **Da fare per chiudere il Task 9**: CI del push; rosso della freccia in alto (`SetIsBackButtonEnabled`) non ancora
+- **Da fare per chiudere il Task 9**: CI di `d8189b8f` (la run di `1c2d0a47` era rossa su linux solo per `KeyringStartupIntegrationTests`, che usava una chiave locale come segnaposto del ripristino: corretto alla cieca, gira solo su Linux con libsecret); rosso della freccia in alto (`SetIsBackButtonEnabled`) non ancora
   provato a mano; **Step 3 sul Galaxy**: publish/installa con `install-phone.ps1` (da sola, niente agy accanto),
   "Backup ora" su Drive col selettore, poi ripristino del `.recbak` del computer → Home dei dati veri, Compatta. Da lì
   ogni installazione è preceduta da un "Backup ora".
