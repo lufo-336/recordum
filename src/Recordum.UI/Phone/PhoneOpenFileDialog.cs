@@ -1,4 +1,5 @@
 using Avalonia.Platform.Storage;
+using Recordum.Data.Backup;
 using Recordum.Presentation.Services;
 using Recordum.UI.Services;
 
@@ -81,14 +82,8 @@ public sealed class PhoneOpenFileDialog(
 
         foreach (var folder in snapshot)
         {
-            try
-            {
-                if (Directory.Exists(folder))
-                    Directory.Delete(folder, recursive: true);
-            }
-#pragma warning disable CA1031 // la pulizia delle copie temporanee precedenti e' best-effort
-            catch (Exception) { }
-#pragma warning restore CA1031
+            // Le copie possono essere in chiaro (lo zip dell'unione esportato): si sovrascrivono prima di sparire.
+            SecureWipe.DeleteDirectory(folder);
         }
     }
 

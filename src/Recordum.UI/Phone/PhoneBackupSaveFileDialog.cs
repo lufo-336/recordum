@@ -1,4 +1,5 @@
 using Avalonia.Platform.Storage;
+using Recordum.Data.Backup;
 using Recordum.Presentation.Services;
 using Recordum.UI.Services;
 
@@ -70,16 +71,8 @@ public sealed class PhoneBackupSaveFileDialog(
         return new BackupSaveTarget(tempPath, display, CommitAsync, Discard);
     }
 
-    private static void DeleteQuietly(string path)
-    {
-        try
-        {
-            if (File.Exists(path)) File.Delete(path);
-        }
-#pragma warning disable CA1031 // la pulizia della copia temporanea non deve rilanciare errori
-        catch (Exception) { }
-#pragma warning restore CA1031
-    }
+    // Lo stesso selettore salva anche l'esportazione in chiaro dell'unione: la copia si sovrascrive prima di sparire.
+    private static void DeleteQuietly(string path) => SecureWipe.DeleteFile(path);
 
     private static void DisposeQuietly(IPickedDocument file)
     {
