@@ -46,9 +46,11 @@ fi
 export DOTNET_ROOT="$HOME/.dotnet" PATH="$HOME/.dotnet:$HOME/.dotnet/tools:$PATH"
 command -v dotnet >/dev/null 2>&1 || { echo "dotnet non trovato né in \$HOME/.dotnet né nel PATH." >&2; exit 1; }
 
-# --no-incremental: una build incrementale dopo una modifica del solo manifest ha prodotto un APK che muore all'avvio (UnsatisfiedLinkError su n_onCreate, sonda).
+# Pulizia prima della publish (dotnet publish non accetta --no-incremental): una build incrementale dopo una modifica
+# del solo manifest ha prodotto un APK che muore all'avvio (UnsatisfiedLinkError su n_onCreate, sonda).
+dotnet clean "$repo/src/Recordum.Android/Recordum.Android.csproj" -c Release -v q
 RECORDUM_SIGN_PASS="$sign_pass" dotnet publish "$repo/src/Recordum.Android/Recordum.Android.csproj" \
-    -c Release --no-incremental \
+    -c Release \
     -p:AndroidKeyStore=true \
     -p:AndroidSigningKeyStore="$keystore" \
     -p:AndroidSigningKeyAlias=recordum \
