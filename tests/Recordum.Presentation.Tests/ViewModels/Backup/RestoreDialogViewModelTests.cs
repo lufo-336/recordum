@@ -116,4 +116,50 @@ public class RestoreDialogViewModelTests
         public Task ExportPlainAsync(Stream rcsync, Stream zipOut, string passphrase, CancellationToken ct) => throw new NotSupportedException();
         public Task ReencryptAsync(Stream zipIn, Stream rcsyncOut, string passphrase, CancellationToken ct) => throw new NotSupportedException();
     }
+
+    private sealed class BlockingRestoreService(TaskCompletionSource entered, TaskCompletionSource gate) : IRestoreService
+    {
+        public Task<RestorePreview> PreviewAsync(string sourcePath, string passphrase, CancellationToken ct = default) =>
+            Task.FromResult(new RestorePreview(
+                new BackupManifest("2.7", "3.10.0", DateTime.UtcNow, BackupKind.Manual, 1,
+                    new BackupCounts(1, 2, 0, 0),
+                    Array.Empty<PluginManifestSnapshot>(),
+                    new PermissionState(new Dictionary<string, IReadOnlyList<string>>())),
+                []));
+
+        public async Task<RestoreResult> RestoreAsync(string sourcePath, string passphrase, RestoreOptions options, CancellationToken ct = default)
+        {
+            entered.TrySetResult();
+            await gate.Task.WaitAsync(ct);
+            return new RestoreResult([]);
+        }
+    }
+
+    [Fact]
+    public async Task BrowseCommand_is_disabled_and_ignored_while_restore_is_running()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dlg = new FakeOpenFileDialog { Result = "other.recbak" };
+        var vm = new RestoreDialogViewModel(new BlockingRestoreService(entered, gate), dlg)
+        {
+            SourcePath = "first.recbak",
+            Passphrase = "a-passphrase-long",
+        };
+        await vm.PreviewCommand.ExecuteAsync(null);
+
+        vm.BrowseCommand.CanExecute(null).Should().BeTrue();
+        var run = vm.RunCommand.ExecuteAsync(null);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        vm.IsRunning.Should().BeTrue();
+        vm.BrowseCommand.CanExecute(null).Should().BeFalse();
+        await vm.BrowseCommand.ExecuteAsync(null);
+        dlg.LastFilter.Should().BeNull("ExecuteAsync non consulta CanExecute: serve la guardia nel metodo");
+        vm.SourcePath.Should().Be("first.recbak");
+
+        gate.SetResult();
+        await run;
+        vm.BrowseCommand.CanExecute(null).Should().BeTrue();
+    }
 }

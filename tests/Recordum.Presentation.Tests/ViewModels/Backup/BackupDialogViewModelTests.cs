@@ -169,4 +169,90 @@ public class BackupDialogViewModelTests
 
         first.Log.Should().Equal("discard");
     }
+    [Fact]
+    public async Task After_a_failed_run_a_document_must_be_chosen_again()
+    {
+        // Review Task 9: lo scarto chiude il documento scelto; un secondo "Crea" non può riusarlo, quindi si sceglie di nuovo.
+        var backup = new FakeBackupService();
+        var target = new DeferredTarget { CommitThrows = new IOException("drive offline") };
+        var vm = ReadyVm(backup, new FakeBackupSaveFileDialog { Target = target.Target });
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        vm.Destination.Should().BeEmpty();
+        vm.RunCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task After_a_failed_run_a_local_path_stays_for_a_retry()
+    {
+        // Il parametro muto: sul computer il percorso resta e un secondo "Crea" riscrive lì.
+        var backup = new FakeBackupService { Throws = new InvalidOperationException("boom") };
+        var vm = ReadyVm(backup, new FakeBackupSaveFileDialog { Result = "C:/tmp/x.recbak" });
+
+        await vm.RunCommand.ExecuteAsync(null);
+        backup.Throws = null;
+        await vm.RunCommand.ExecuteAsync(null);
+
+        vm.Destination.Should().Be("C:/tmp/x.recbak");
+        backup.Calls.Select(c => c.Path).Should().Equal("C:/tmp/x.recbak", "C:/tmp/x.recbak");
+        vm.SuccessPath.Should().Be("C:/tmp/x.recbak");
+    }
+
+    [Fact]
+    public void Closing_the_page_without_running_discards_the_chosen_copy()
+    {
+        var target = new DeferredTarget();
+        var vm = new BackupDialogViewModel(new FakeBackupService(), new FakeBackupSaveFileDialog { Target = target.Target }, new FakeClock());
+        vm.BrowseCommand.Execute(null);
+
+        ((IDisposable)vm).Dispose();
+
+        target.Log.Should().Equal("discard");
+    }
+
+    private sealed class BlockingBackupService(TaskCompletionSource entered, TaskCompletionSource gate) : IBackupService
+    {
+        public async Task<BackupResult> CreateAsync(string destinationPath, string passphrase, BackupOptions options, CancellationToken ct = default)
+        {
+            entered.TrySetResult();
+            await gate.Task.WaitAsync(ct);
+            return new BackupResult(
+                Guid.NewGuid(),
+                destinationPath,
+                1,
+                new BackupManifest("2.7", "3.10.0", DateTime.UtcNow, options.Kind, 1,
+                    new BackupCounts(0, 0, 0, 0),
+                    Array.Empty<PluginManifestSnapshot>(),
+                    new PermissionState(new Dictionary<string, IReadOnlyList<string>>())));
+        }
+    }
+
+    [Fact]
+    public async Task BrowseCommand_is_disabled_and_ignored_while_backup_is_running()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dlg = new FakeBackupSaveFileDialog { Result = "C:/tmp/other.recbak" };
+        var vm = new BackupDialogViewModel(new BlockingBackupService(entered, gate), dlg, new FakeClock())
+        {
+            Destination = "C:/tmp/first.recbak",
+            Passphrase = "passphrase-1234567890",
+            ConfirmPassphrase = "passphrase-1234567890",
+        };
+
+        vm.BrowseCommand.CanExecute(null).Should().BeTrue();
+        var run = vm.RunCommand.ExecuteAsync(null);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        vm.IsRunning.Should().BeTrue();
+        vm.BrowseCommand.CanExecute(null).Should().BeFalse();
+        await vm.BrowseCommand.ExecuteAsync(null);
+        dlg.LastSuggestedName.Should().BeNull("ExecuteAsync non consulta CanExecute: serve la guardia nel metodo");
+        vm.Destination.Should().Be("C:/tmp/first.recbak");
+
+        gate.SetResult();
+        await run;
+        vm.BrowseCommand.CanExecute(null).Should().BeTrue();
+    }
 }

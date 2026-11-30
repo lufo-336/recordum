@@ -40,12 +40,15 @@ public sealed partial class RestoreDialogViewModel(IRestoreService restore, IOpe
         RunCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanBrowse))]
     private async Task BrowseAsync()
     {
+        if (IsRunning) return;   // ExecuteAsync non consulta CanExecute
         var p = await openDialog.PromptAsync(Strings.Backup_FileFilter);
-        if (!string.IsNullOrWhiteSpace(p)) SourcePath = p;
+        if (!IsRunning && !string.IsNullOrWhiteSpace(p)) SourcePath = p;
     }
+
+    private bool CanBrowse() => !IsRunning;
 
     [RelayCommand(CanExecute = nameof(CanPreview))]
     private async Task PreviewAsync()
@@ -82,7 +85,9 @@ public sealed partial class RestoreDialogViewModel(IRestoreService restore, IOpe
     {
         if (IsRunning) return;   // ExecuteAsync non consulta CanExecute
         IsRunning = true;
+        PreviewCommand.NotifyCanExecuteChanged();
         RunCommand.NotifyCanExecuteChanged();
+        BrowseCommand.NotifyCanExecuteChanged();
         ErrorMessage = null;
         try
         {
@@ -92,7 +97,13 @@ public sealed partial class RestoreDialogViewModel(IRestoreService restore, IOpe
             IsCompleted = true;
         }
         catch (RestoreException ex) { ErrorMessage = Readable(ex.Code); }
-        finally { IsRunning = false; RunCommand.NotifyCanExecuteChanged(); }
+        finally
+        {
+            IsRunning = false;
+            PreviewCommand.NotifyCanExecuteChanged();
+            RunCommand.NotifyCanExecuteChanged();
+            BrowseCommand.NotifyCanExecuteChanged();
+        }
     }
 
     private static string Readable(string code) => code switch

@@ -57,6 +57,31 @@ public class BackupServiceTests
     }
 
     [Fact]
+    public async Task A_failed_delivery_fails_the_backup_and_leaves_no_history_row()
+    {
+        // Review Task 9 (Argon, Neon): la riga dello storico si scrive solo dopo che il file e' arrivato dove l'utente l'ha
+        // scelto. Drive offline durante la consegna = backup fallito, nessun "Ultimo backup" falso.
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            var dest = Path.Combine(fixture.Options.TempDirectory, "recordum-save-2.recbak");
+            var delivered = false;
+            var act = () => fixture.NewBackupService().CreateAsync(dest, Pass,
+                new BackupOptions(BackupKind.Manual, "x.recbak", _ => throw new IOException("drive offline")), default);
+
+            await act.Should().ThrowAsync<IOException>();
+            (await fixture.LogService.ListAsync(10)).Should().BeEmpty();
+            File.Exists(dest).Should().BeFalse("la copia di un backup fallito non resta");
+
+            await fixture.NewBackupService().CreateAsync(dest, Pass,
+                new BackupOptions(BackupKind.Manual, "x.recbak", _ => { delivered = true; return Task.CompletedTask; }), default);
+            delivered.Should().BeTrue();
+            (await fixture.LogService.ListAsync(10)).Should().ContainSingle().Which.Path.Should().Be("x.recbak");
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
+
+    [Fact]
     public async Task The_database_inside_a_new_recbak_is_plaintext()
     {
         // VACUUM INTO alone keeps the machine's key: such a backup would restore only where it was made (D9 probe, trap 2).

@@ -10,7 +10,7 @@ namespace Recordum.Presentation.ViewModels.Backup;
 
 public enum PassphraseStrength { None, Weak, Ok, Strong }
 
-public sealed partial class BackupDialogViewModel(IBackupService backup, IBackupSaveFileDialog saveDialog, IClock clock) : ObservableObject
+public sealed partial class BackupDialogViewModel(IBackupService backup, IBackupSaveFileDialog saveDialog, IClock clock) : ObservableObject, IDisposable
 {
     private BackupSaveTarget? _target;
     private bool _settingFromTarget;
@@ -51,11 +51,17 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
         RunCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanBrowse))]
     private async Task BrowseAsync()
     {
+        if (IsRunning) return;   // ExecuteAsync non consulta CanExecute
         var target = await saveDialog.PromptAsync($"recordum-{clock.UtcNow.UtcDateTime:yyyyMMdd-HHmm}.recbak", Strings.Backup_FileFilter);
         if (target is null) return;
+        if (IsRunning)
+        {
+            target.Discard();
+            return;
+        }
         _target?.Discard();
         _target = target;
         _settingFromTarget = true;
@@ -63,24 +69,27 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
         finally { _settingFromTarget = false; }
     }
 
+    private bool CanBrowse() => !IsRunning;
+
     [RelayCommand(CanExecute = nameof(CanRun))]
     private async Task RunAsync()
     {
         if (IsRunning) return;   // ExecuteAsync non consulta CanExecute: un secondo clic non lancia un secondo backup
+        var target = _target;
         IsRunning = true;
         RunCommand.NotifyCanExecuteChanged();
+        BrowseCommand.NotifyCanExecuteChanged();
         SuccessPath = null;
         ErrorMessage = null;
         try
         {
-            var path = _target?.Path ?? Destination;
-            var loggedPath = _target is { } t && !string.Equals(t.DisplayLocation, t.Path, StringComparison.Ordinal)
-                ? t.DisplayLocation
+            var path = target?.Path ?? Destination;
+            var loggedPath = target is not null && !string.Equals(target.DisplayLocation, target.Path, StringComparison.Ordinal)
+                ? target.DisplayLocation
                 : null;
-            var result = await backup.CreateAsync(path, Passphrase, new BackupOptions(BackupKind.Manual, loggedPath));
-            if (_target is not null)
-                await _target.CommitAsync(CancellationToken.None);
-            SuccessPath = _target?.DisplayLocation ?? result.Path;
+            var result = await backup.CreateAsync(path, Passphrase,
+                new BackupOptions(BackupKind.Manual, loggedPath, target is null ? null : target.CommitAsync));
+            SuccessPath = target?.DisplayLocation ?? result.Path;
         }
 #pragma warning disable CA1863 // CompositeFormat caching not worth it for a once-per-dialog UI string
         catch (BackupException ex)
@@ -92,9 +101,16 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
 #pragma warning restore CA1863
         finally
         {
-            _target?.Discard();
+            if (target is not null)
+            {
+                target.Discard();
+                _target = null;
+                if (SuccessPath is null && !string.Equals(target.Path, target.DisplayLocation, StringComparison.Ordinal))
+                    Destination = string.Empty;
+            }
             IsRunning = false;
             RunCommand.NotifyCanExecuteChanged();
+            BrowseCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -103,4 +119,10 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
         && !string.IsNullOrWhiteSpace(Destination)
         && Passphrase.Length >= 12
         && Passphrase == ConfirmPassphrase;
+
+    public void Dispose()
+    {
+        _target?.Discard();
+        _target = null;
+    }
 }

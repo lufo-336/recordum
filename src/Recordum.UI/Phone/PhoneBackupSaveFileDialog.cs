@@ -7,16 +7,21 @@ namespace Recordum.UI.Phone;
 
 /// <summary>Selettore di salvataggio per il telefono: un percorso locale si scrive sul posto, un documento
 /// (<c>content://</c>) passa da una copia temporanea in <paramref name="tempDirectory"/> e si consegna al commit.</summary>
-public sealed class PhoneBackupSaveFileDialog(
-    Func<FilePickerSaveOptions, Task<IPickedDocument?>> pickSave,
-    string tempDirectory) : IBackupSaveFileDialog
+public sealed class PhoneBackupSaveFileDialog : IBackupSaveFileDialog
 {
-    private readonly Func<FilePickerSaveOptions, Task<IPickedDocument?>> _pickSave =
-        pickSave ?? throw new ArgumentNullException(nameof(pickSave));
-    private readonly string _tempDirectory =
-        !string.IsNullOrWhiteSpace(tempDirectory)
+    private readonly Func<FilePickerSaveOptions, Task<IPickedDocument?>> _pickSave;
+    private readonly string _tempDirectory;
+
+    public PhoneBackupSaveFileDialog(
+        Func<FilePickerSaveOptions, Task<IPickedDocument?>> pickSave,
+        string tempDirectory)
+    {
+        _pickSave = pickSave ?? throw new ArgumentNullException(nameof(pickSave));
+        _tempDirectory = !string.IsNullOrWhiteSpace(tempDirectory)
             ? tempDirectory
             : throw new ArgumentException("Temp directory is required.", nameof(tempDirectory));
+        SweepOrphans(_tempDirectory);
+    }
 
     public async Task<BackupSaveTarget?> PromptAsync(string defaultFileName, string filter)
     {
@@ -48,27 +53,37 @@ public sealed class PhoneBackupSaveFileDialog(
 
         async Task CommitAsync(CancellationToken ct)
         {
-            try
+            await using (var src = new FileStream(tempPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            await using (var dst = await file.OpenWriteAsync().ConfigureAwait(false))
             {
-                await using (var src = new FileStream(tempPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                await using (var dst = await file.OpenWriteAsync().ConfigureAwait(false))
-                {
-                    await src.CopyToAsync(dst, ct).ConfigureAwait(false);
-                    await dst.FlushAsync(ct).ConfigureAwait(false);
-                }
+                await src.CopyToAsync(dst, ct).ConfigureAwait(false);
+                await dst.FlushAsync(ct).ConfigureAwait(false);
             }
-            finally
-            {
-                DeleteQuietly(tempPath);
-                DisposeFile();
-            }
+            // Solo a consegna riuscita: se lancia, il ViewModel chiama Discard nello stesso finally.
+            DeleteQuietly(tempPath);
+            DisposeFile();
         }
 
-        // Solo la copia: il documento resta aperto per un secondo "Esegui" dopo un errore (il ViewModel tiene il
-        // bersaglio); si chiude con la consegna.
-        void Discard() => DeleteQuietly(tempPath);
+        void Discard()
+        {
+            DeleteQuietly(tempPath);
+            DisposeFile();
+        }
 
         return new BackupSaveTarget(tempPath, display, CommitAsync, Discard);
+    }
+
+    private static void SweepOrphans(string tempDirectory)
+    {
+        try
+        {
+            if (!Directory.Exists(tempDirectory)) return;
+            foreach (var file in Directory.EnumerateFiles(tempDirectory, "recordum-save-*"))
+                SecureWipe.DeleteFile(file);
+        }
+#pragma warning disable CA1031 // pulizia best-effort di copie orfane da processi terminati
+        catch (Exception) { }
+#pragma warning restore CA1031
     }
 
     // Lo stesso selettore salva anche l'esportazione in chiaro dell'unione: la copia si sovrascrive prima di sparire.

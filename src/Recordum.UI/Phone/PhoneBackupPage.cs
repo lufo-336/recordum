@@ -34,6 +34,7 @@ public sealed class PhoneBackupPage : ContentPage, IDisposable
         {
             _vm = _scope.ServiceProvider.GetRequiredService<BackupDialogViewModel>();
             _vm.PropertyChanged += OnVmPropertyChanged;
+            NavigationPage.SetIsBackButtonEnabled(this, !_vm.IsRunning);
             Content = new PhoneBackupView { DataContext = _vm };
         }
         catch
@@ -45,6 +46,8 @@ public sealed class PhoneBackupPage : ContentPage, IDisposable
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(BackupDialogViewModel.IsRunning))
+            NavigationPage.SetIsBackButtonEnabled(this, !_vm.IsRunning);
         if (e.PropertyName is nameof(BackupDialogViewModel.SuccessPath) or nameof(BackupDialogViewModel.IsRunning)
             && _vm is { SuccessPath: not null, IsRunning: false })
         {

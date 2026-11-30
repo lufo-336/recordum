@@ -34,6 +34,7 @@ public sealed class PhoneRestorePage : ContentPage, IDisposable
         {
             _vm = _scope.ServiceProvider.GetRequiredService<RestoreDialogViewModel>();
             _vm.PropertyChanged += OnVmPropertyChanged;
+            NavigationPage.SetIsBackButtonEnabled(this, !_vm.IsRunning);
             Content = new PhoneRestoreView { DataContext = _vm };
         }
         catch
@@ -45,6 +46,8 @@ public sealed class PhoneRestorePage : ContentPage, IDisposable
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(RestoreDialogViewModel.IsRunning))
+            NavigationPage.SetIsBackButtonEnabled(this, !_vm.IsRunning);
         if (e.PropertyName is nameof(RestoreDialogViewModel.IsCompleted) or nameof(RestoreDialogViewModel.IsRunning)
             && _vm is { IsCompleted: true, IsRunning: false })
         {

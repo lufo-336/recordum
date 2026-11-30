@@ -8,17 +8,22 @@ namespace Recordum.UI.Phone;
 /// <summary>Selettore di apertura per il telefono: un percorso locale si usa direttamente, un documento
 /// (<c>content://</c>) viene copiato in una sottocartella di <paramref name="tempDirectory"/> e pulito alla
 /// richiesta successiva o al <see cref="Dispose"/>.</summary>
-public sealed class PhoneOpenFileDialog(
-    Func<FilePickerOpenOptions, Task<IReadOnlyList<IPickedDocument>>> pickOpen,
-    string tempDirectory) : IOpenFileDialog, IDisposable
+public sealed class PhoneOpenFileDialog : IOpenFileDialog, IDisposable
 {
-    private readonly Func<FilePickerOpenOptions, Task<IReadOnlyList<IPickedDocument>>> _pickOpen =
-        pickOpen ?? throw new ArgumentNullException(nameof(pickOpen));
-    private readonly string _tempDirectory =
-        !string.IsNullOrWhiteSpace(tempDirectory)
+    private readonly Func<FilePickerOpenOptions, Task<IReadOnlyList<IPickedDocument>>> _pickOpen;
+    private readonly string _tempDirectory;
+    private readonly List<string> _tempFolders = [];
+
+    public PhoneOpenFileDialog(
+        Func<FilePickerOpenOptions, Task<IReadOnlyList<IPickedDocument>>> pickOpen,
+        string tempDirectory)
+    {
+        _pickOpen = pickOpen ?? throw new ArgumentNullException(nameof(pickOpen));
+        _tempDirectory = !string.IsNullOrWhiteSpace(tempDirectory)
             ? tempDirectory
             : throw new ArgumentException("Temp directory is required.", nameof(tempDirectory));
-    private readonly List<string> _tempFolders = [];
+        SweepOrphans(_tempDirectory);
+    }
 
     public async Task<string?> PromptAsync(string filter) =>
         (await PickAsync(filter, multiple: false).ConfigureAwait(false)).FirstOrDefault();
@@ -28,8 +33,6 @@ public sealed class PhoneOpenFileDialog(
 
     private async Task<List<string>> PickAsync(string filter, bool multiple)
     {
-        CleanupTempFolders();
-
         var files = await _pickOpen(new FilePickerOpenOptions
         {
             AllowMultiple = multiple,
@@ -37,10 +40,13 @@ public sealed class PhoneOpenFileDialog(
         }).ConfigureAwait(false);
         if (files is null || files.Count == 0) return [];
 
+        CleanupTempFolders();
+
         var paths = new List<string>(files.Count);
-        foreach (var file in files)
+        var createdFolders = new List<string>();
+        try
         {
-            try
+            foreach (var file in files)
             {
                 if (file.LocalPath is { } localPath)
                 {
@@ -50,7 +56,7 @@ public sealed class PhoneOpenFileDialog(
 
                 var folder = Path.Combine(_tempDirectory, $"recordum-open-{Guid.NewGuid():N}");
                 Directory.CreateDirectory(folder);
-                lock (_tempFolders) _tempFolders.Add(folder);
+                createdFolders.Add(folder);
 
                 var destPath = Path.Combine(folder, SanitizeFileName(file.Name));
                 await using (var src = await file.OpenReadAsync().ConfigureAwait(false))
@@ -60,15 +66,36 @@ public sealed class PhoneOpenFileDialog(
                 }
                 paths.Add(destPath);
             }
-            finally
-            {
-                DisposeQuietly(file);
-            }
+            lock (_tempFolders) _tempFolders.AddRange(createdFolders);
+            return paths;
         }
-        return paths;
+        catch
+        {
+            foreach (var folder in createdFolders)
+                SecureWipe.DeleteDirectory(folder);
+            throw;
+        }
+        finally
+        {
+            foreach (var file in files)
+                DisposeQuietly(file);
+        }
     }
 
     public void Dispose() => CleanupTempFolders();
+
+    private static void SweepOrphans(string tempDirectory)
+    {
+        try
+        {
+            if (!Directory.Exists(tempDirectory)) return;
+            foreach (var dir in Directory.EnumerateDirectories(tempDirectory, "recordum-open-*"))
+                SecureWipe.DeleteDirectory(dir);
+        }
+#pragma warning disable CA1031 // pulizia best-effort di cartelle orfane da processi terminati
+        catch (Exception) { }
+#pragma warning restore CA1031
+    }
 
     private void CleanupTempFolders()
     {

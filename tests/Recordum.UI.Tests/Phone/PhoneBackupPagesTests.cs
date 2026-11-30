@@ -5,6 +5,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Backup;
 using Recordum.Core.Models;
@@ -82,6 +83,13 @@ public class PhoneBackupPagesTests
         await UntilAsync(() => s.Shell.Settings.CurrentPage is PhoneBackupPage && !s.Shell.Settings.IsNavigating);
         PrivateDbHost.Pump();
         return (PhoneBackupPage)s.Shell.Settings.CurrentPage!;
+    }
+
+    private static async Task<PhoneRestorePage> WaitForRestorePageAsync(Shown s)
+    {
+        await UntilAsync(() => s.Shell.Settings.CurrentPage is PhoneRestorePage && !s.Shell.Settings.IsNavigating);
+        PrivateDbHost.Pump();
+        return (PhoneRestorePage)s.Shell.Settings.CurrentPage!;
     }
 
     private static T Named<T>(Visual root, string name) where T : Control =>
@@ -224,6 +232,7 @@ public class PhoneBackupPagesTests
 
             var backupNowTask = dataVm.BackupNowCommand.ExecuteAsync(null);
             var page = await WaitForBackupPageAsync(s);
+            NavigationPage.GetIsBackButtonEnabled(page).Should().BeTrue();
             page.ViewModel.Destination = Path.Combine(Path.GetTempPath(), "running.recbak");
             page.ViewModel.Passphrase = "passphrase-1234567890";
             page.ViewModel.ConfirmPassphrase = "passphrase-1234567890";
@@ -231,6 +240,7 @@ public class PhoneBackupPagesTests
             var runTask = page.ViewModel.RunCommand.ExecuteAsync(null);
             await backup.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             page.ViewModel.IsRunning.Should().BeTrue();
+            NavigationPage.GetIsBackButtonEnabled(page).Should().BeFalse();
 
             s.Shell.HandleBack().Should().BeTrue();
             for (var i = 0; i < 10; i++)
@@ -245,6 +255,7 @@ public class PhoneBackupPagesTests
 
             backup.Gate.SetResult();
             await runTask;
+            NavigationPage.GetIsBackButtonEnabled(page).Should().BeTrue();
             await backupNowTask.WaitAsync(TimeSpan.FromSeconds(5));
             await UntilAsync(() => s.Shell.Settings.StackDepth == 2 && !s.Shell.Settings.IsNavigating);
             page.IsDisposed.Should().BeTrue();
@@ -255,6 +266,100 @@ public class PhoneBackupPagesTests
             s.Shell.Dispose();
             s.Window.Close();
         }
+    }
+
+    private sealed class BlockingRestoreService : IRestoreService
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<RestorePreview> PreviewAsync(string sourcePath, string passphrase, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public async Task<RestoreResult> RestoreAsync(string sourcePath, string passphrase, RestoreOptions options, CancellationToken ct = default)
+        {
+            Entered.TrySetResult();
+            await Gate.Task.WaitAsync(ct);
+            return new RestoreResult([]);
+        }
+    }
+
+    private sealed class CountingLifetime : IApplicationLifetime
+    {
+        public int Shutdowns { get; private set; }
+        public void Shutdown() => Shutdowns++;
+    }
+
+    [AvaloniaFact]
+    public async Task Restore_blocks_back_and_back_button_while_running_and_launcher_shuts_down_after()
+    {
+        using var _ = TestCulture.Pin();
+        var restore = new BlockingRestoreService();
+        var lifetime = new CountingLifetime();
+        var db = NewDb(services =>
+        {
+            services.AddSingleton<IRestoreService>(restore);
+            services.AddSingleton<IApplicationLifetime>(lifetime);
+        });
+        var s = await ShowAsync(db);
+        try
+        {
+            var launcher = db.Provider.GetRequiredService<IBackupDialogLauncher>();
+            var showTask = launcher.ShowRestoreAsync();
+            var page = await WaitForRestorePageAsync(s);
+            NavigationPage.GetIsBackButtonEnabled(page).Should().BeTrue();
+
+            page.ViewModel.SourcePath = "x.recbak";
+            page.ViewModel.Passphrase = "passphrase-1234567890";
+            page.ViewModel.IsPreviewLoaded = true;
+
+            var runTask = page.ViewModel.RunCommand.ExecuteAsync(null);
+            await restore.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            page.ViewModel.IsRunning.Should().BeTrue();
+            NavigationPage.GetIsBackButtonEnabled(page).Should().BeFalse();
+
+            s.Shell.HandleBack().Should().BeTrue();
+            for (var i = 0; i < 10; i++)
+            {
+                await Task.Delay(10);
+                PrivateDbHost.Pump();
+            }
+
+            s.Shell.Settings.StackDepth.Should().Be(2, "mentre il ripristino gira la pagina non si toglie");
+            s.Shell.Settings.CurrentPage.Should().BeSameAs(page);
+            page.IsDisposed.Should().BeFalse();
+            showTask.IsCompleted.Should().BeFalse();
+            lifetime.Shutdowns.Should().Be(0);
+
+            restore.Gate.SetResult();
+            await runTask;
+            (await showTask.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+            NavigationPage.GetIsBackButtonEnabled(page).Should().BeTrue();
+            lifetime.Shutdowns.Should().Be(1);
+        }
+        finally
+        {
+            restore.Gate.TrySetResult();
+            s.Shell.Dispose();
+            s.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Dialogs_and_launcher_without_a_shell_cancel_without_throwing()
+    {
+        var db = NewDb();
+        db.Provider.GetRequiredService<PhoneNavigator>().Shell.Should().BeNull();
+
+        var save = db.Provider.GetRequiredService<IBackupSaveFileDialog>();
+        var open = db.Provider.GetRequiredService<IOpenFileDialog>();
+        var launcher = db.Provider.GetRequiredService<IBackupDialogLauncher>();
+
+        (await save.PromptAsync("a.recbak", "*.recbak")).Should().BeNull();
+        (await open.PromptAsync("*.recbak")).Should().BeNull();
+        (await open.PromptMultipleAsync("*.recbak")).Should().BeEmpty();
+        await launcher.Invoking(l => l.ShowBackupAsync()).Should().NotThrowAsync();
+        (await launcher.ShowRestoreAsync()).Should().BeFalse();
     }
 
     [AvaloniaTheory]

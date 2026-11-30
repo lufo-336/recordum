@@ -73,7 +73,14 @@ public sealed class BackupService(
             await using (var dst = File.Create(destinationPath))
                 await cipher.EncryptAsync(src, dst, passphrase, ct).ConfigureAwait(false);
 
-            // 6. Log row
+            // 6. Consegna (telefono: copia nel documento scelto) PRIMA dello storico: una consegna fallita non deve
+            //    lasciare una riga che dice "fatto" senza il file. La dimensione si legge prima: la consegna puo'
+            //    cancellare la copia.
+            var sizeBytes = new FileInfo(destinationPath).Length;
+            if (options.DeliverAsync is { } deliver)
+                await deliver(ct).ConfigureAwait(false);
+
+            // 7. Log row
             var id = Guid.NewGuid();
             var row = new BackupLog
             {
@@ -81,13 +88,13 @@ public sealed class BackupService(
                 CreatedAt = clock.UtcNow.UtcDateTime,
                 Kind = options.Kind.ToString(),
                 Path = options.LoggedPath ?? destinationPath,
-                SizeBytes = new FileInfo(destinationPath).Length,
+                SizeBytes = sizeBytes,
                 SchemaVersion = manifest.SchemaVersion,
                 AppVersion = manifest.AppVersion,
             };
             await log.RecordAsync(row, ct).ConfigureAwait(false);
 
-            // 7. Retention for Auto
+            // 8. Retention for Auto
             if (options.Kind == BackupKind.Auto)
                 await ApplyRetentionAsync(ct).ConfigureAwait(false);
 
