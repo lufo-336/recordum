@@ -199,3 +199,13 @@ argine: le API di Avalonia sbagliate le ha corrette il compilatore, i difetti di
 - **Da fare**: leggere la review e correggere; Step 3 sul Galaxy (Backup ora, `install-phone.sh`, blocco dopo 1 minuto,
   recenti coperte, screenshot possibile, ripasso acceso a mano: i tocchi li fa l'autore, Claude guarda i log); chiedere
   all'autore se va bene che il ripasso non compaia con "Passphrase ogni volta" (aggiunta di Claude, non nel piano).
+- **Revisione di sicurezza automatica su dbeb874c (4 punti, da trattare alla ripresa, prima della prova sul Galaxy):**
+  1. *Vero, da correggere*: `PhoneStartupHost.InitializeMainAsync` arma il velo solo se Home e timer si caricano; un
+     guasto lì lascia il velo spento (fail-open). Armare e caricare `SecurityPreferences` in un blocco a parte, prima.
+  2. *Vero, da decidere con l'autore*: cambiare il modo d'apertura verso uno più debole (Senza chiedere, o via da
+     Passphrase ogni volta) e allungare "Blocca di nuovo" non chiede conferma. La spec §8.1 già prevede "può chiedere una
+     volta l'impronta o la passphrase": proposta `ConfirmUserAsync` / `PassphraseCheck` prima di abbassare.
+  3. *Scelta già fatta*: sotto API 33 le recenti non si coprono; `FLAG_SECURE` bloccherebbe gli screenshot che l'autore
+     usa (spec §8.4). Eventuale: nascondere la riga sotto la 33.
+  4. *Basso*: nessun limite ai tentativi di passphrase sul velo; ogni tentativo costa ~1 s di Argon2id e la passphrase è
+     ≥12 caratteri. Eventuale: attesa crescente dopo qualche errore.
