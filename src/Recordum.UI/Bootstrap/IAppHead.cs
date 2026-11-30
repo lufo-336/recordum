@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Presentation.Bootstrap;
+using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Startup;
 
@@ -27,6 +28,10 @@ public interface IAppHead
     /// <summary>Vero se la chiave del database e del backup automatico usa DPAPI di Windows (computer: su Windows; telefono: falso).</summary>
     bool UsesWindowsDpapi { get; }
 
+    /// <summary>Vero se la pagina Dati e backup mostra la riga "Chiave del dispositivo" (computer: fuori da Windows;
+    /// telefono: falso, la gestione della chiave sta in Impostazioni › Sicurezza).</summary>
+    bool ShowsDeviceKeyInBackupPage { get; }
+
     /// <summary>Densità predefinita delle righe della Home (computer: Larga; telefono: Compatta).</summary>
     HomeRows DefaultHomeRows { get; }
 
@@ -41,4 +46,16 @@ public interface IAppHead
 
     /// <summary>Scrive una riga diagnostica nel log della testa (computer: file in logs/; telefono: log + logcat).</summary>
     void Report(string line);
+
+    /// <summary>Modo d'apertura proposto quando manca una chiave ricordata (telefono: Biometric, ScreenLock o null
+    /// senza blocco sicuro; computer: null).</summary>
+    DeviceUnlockMode? ProposedUnlockMode { get; }
+
+    /// <summary>Stato iniziale della casella "Ricorda" quando è attiva (computer: vero; telefono: vero solo con
+    /// un modo protetto proposto, falso senza blocco sicuro).</summary>
+    bool DefaultRememberOnDevice { get; }
+
+    /// <summary>Il modo a cui si riferiva l'ultimo rifiuto su <paramref name="secrets"/> (distingue impronta e
+    /// blocco schermo su <see cref="SecretDeclineReason.KeyInvalidated"/>; null su computer).</summary>
+    DeviceUnlockMode? DeclinedUnlockMode(ISecretStore secrets);
 }

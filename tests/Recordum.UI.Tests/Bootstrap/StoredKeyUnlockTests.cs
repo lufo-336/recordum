@@ -124,4 +124,21 @@ public class StoredKeyUnlockTests
         await StoredKeyUnlock.RunAsync(quick, DbUnlockState.NeedsPassphrase, TimeSpan.FromSeconds(30), RememberUnavailableReason.NoKeyring);
         quick.Token.IsCancellationRequested.Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData(SecretDeclineReason.Cancelled)]
+    [InlineData(SecretDeclineReason.KeyInvalidated)]
+    [InlineData(SecretDeclineReason.TooManyAttempts)]
+    [InlineData(SecretDeclineReason.Unavailable)]
+    public async Task A_declined_attempt_carries_the_reason_to_the_result(SecretDeclineReason reason)
+    {
+        var service = new Service(() => Task.FromResult(new StoredKeyResult(StoredKeyOutcome.Declined, null, reason)), () => true);
+
+        var result = await StoredKeyUnlock.RunAsync(service, DbUnlockState.NeedsPassphrase, TimeSpan.FromSeconds(30), RememberUnavailableReason.NoKeyring);
+
+        result.Provider.Should().BeNull();
+        result.CanRemember.Should().BeTrue();
+        result.Rejected.Should().BeFalse();
+        result.Declined.Should().Be(reason);
+    }
 }

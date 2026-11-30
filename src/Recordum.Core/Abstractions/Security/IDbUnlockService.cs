@@ -65,10 +65,13 @@ public enum StoredKeyOutcome
     StoredKeyRejected,
     /// <summary>Il portachiavi non risponde o non c'è: si chiede la passphrase.</summary>
     StoreUnavailable,
+    /// <summary>Il portachiavi ha rifiutato (annullato, troppi tentativi, chiave invalidata, sensore assente).</summary>
+    Declined,
 }
 
-/// <summary><paramref name="Provider"/> è valorizzato solo con <see cref="StoredKeyOutcome.Unlocked"/>.</summary>
-public sealed record StoredKeyResult(StoredKeyOutcome Outcome, IDbKeyProvider? Provider);
+/// <summary><paramref name="Provider"/> è valorizzato solo con <see cref="StoredKeyOutcome.Unlocked"/>;
+/// <paramref name="Declined"/> solo con <see cref="StoredKeyOutcome.Declined"/>.</summary>
+public sealed record StoredKeyResult(StoredKeyOutcome Outcome, IDbKeyProvider? Provider, SecretDeclineReason? Declined = null);
 
 /// <summary>Lo sblocco del database prima che l'app si avvii. Vive in Core (non in Presentation)
 /// perché l'implementazione sta in Data, che non può referenziare Presentation, e il risultato porta

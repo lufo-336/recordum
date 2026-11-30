@@ -546,6 +546,12 @@ public interface IDeviceKeyAccess   // Presentation. Desktop: Remembered/Passphr
   `Unlock_Biometric_Fallback`; su desktop resta "Ricorda su questo dispositivo"; null → nessuna casella.
 - Dopo `Cancelled`: un pulsante "Riprova" (`Unlock_RetryBiometric`) nella pagina della passphrase.
 
+- [x] Fatto 2026-11-30 (agy Hydrogen + Claude, anticipato prima del Task 9 su richiesta dell'autore): Step 1, 2 —
+  `AndroidKeystoreSecretStore` (bio/lock RSA-OAEP, plain AES-GCM), `BiometricGate`, `IDeviceKeyAccess` per le due teste,
+  `Declined` fino a `UnlockViewModel`; review di sicurezza Argon (1 ALTA: Dati e backup leggeva la chiave e apriva il
+  riquadro; 3 MEDIA) corretta: sul telefono Dati e backup non mostra la chiave (`IAppHead.ShowsDeviceKeyInBackupPage`).
+  Verifica: soluzione e testa Android compilano; test di sblocco Data/Presentation/UI verdi; rosso provato sulla pagina
+  Dati e backup. Il test del modo rifiutato in `AppStartupTests` gira solo fuori da Windows (DPAPI). Da fare: Step 3 sul telefono.
 - [ ] **Step 1: test rossi:** `DbUnlockServiceDeclinedTests`: un `ISecretStore` finto che lancia con ciascuna ragione →
   `StoredKeyOutcome.Declined` con la stessa ragione, nessun tentativo d'apertura; `KeyInvalidated` non cancella il salt.
   `UnlockViewModelDeclinedTests`: per ogni ragione il testo atteso (cultura fissata), anche `KeyInvalidated` col blocco

@@ -149,7 +149,19 @@ public sealed class AppStartup : IAsyncDisposable
                 }
                 else
                 {
-                    var viewModel = new UnlockViewModel(unlock, state, stored.CanRemember, stored.Rejected, stored.Reason);
+                    var declinedMode = stored.Declined is not null ? _head.DeclinedUnlockMode(secrets) : null;
+                    var proposed = declinedMode ?? _head.ProposedUnlockMode;
+                    var viewModel = new UnlockViewModel(
+                        unlock,
+                        state,
+                        stored.CanRemember,
+                        stored.Rejected,
+                        stored.Reason,
+                        declined: stored.Declined,
+                        declinedMode: declinedMode,
+                        proposedMode: proposed,
+                        rememberOnDeviceDefault: _head.DefaultRememberOnDevice,
+                        retryStoredKeyAsync: () => Task.Run(() => unlock.TryUnlockWithStoredKeyAsync()));
                     keyProvider = await UnlockOnUiAsync(viewModel).ConfigureAwait(false);
                     if (keyProvider is null) return null;   // sblocco annullato: l'host ha già spento l'app
                 }

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
+using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Startup;
 using Recordum.UI.Bootstrap;
@@ -18,13 +19,20 @@ public sealed class FakeAppHead : IAppHead
         OperatingSystem.IsLinux() ? RememberUnavailableReason.NoKeyring : RememberUnavailableReason.NotSupported;
     public TimeSpan StoredKeyCap { get; init; } = StoredKeyUnlock.DefaultCap;
     public bool UsesWindowsDpapi { get; init; } = OperatingSystem.IsWindows();
+    private bool? _showsDeviceKeyInBackupPage;
+    public bool ShowsDeviceKeyInBackupPage
+    {
+        get => _showsDeviceKeyInBackupPage ?? !UsesWindowsDpapi;
+        init => _showsDeviceKeyInBackupPage = value;
+    }
     public HomeRows DefaultHomeRows { get; init; } = HomeRows.Comfortable;
     public bool RunsSync { get; init; } = true;
     public int ShellServicesCalls { get; private set; }
     public List<string> Reported { get; } = [];
 
     public RecordumOptions ResolveOptions() => Options ?? throw new InvalidOperationException("FakeAppHead senza Options");
-    public ISecretStore CreateSecretStore(RecordumOptions options) => new NullSecretStore();
+    public Func<RecordumOptions, ISecretStore>? SecretStoreFactory { get; init; }
+    public ISecretStore CreateSecretStore(RecordumOptions options) => SecretStoreFactory?.Invoke(options) ?? new NullSecretStore();
 
     public void AddShellServices(IServiceCollection services)
     {
@@ -34,4 +42,8 @@ public sealed class FakeAppHead : IAppHead
 
     public TimeSpan ElapsedSinceProcessStart() => TimeSpan.Zero;
     public void Report(string line) => Reported.Add(line);
+    public DeviceUnlockMode? ProposedUnlockMode { get; init; }
+    public bool DefaultRememberOnDevice { get; init; } = true;
+    public DeviceUnlockMode? DeclinedMode { get; init; }
+    public DeviceUnlockMode? DeclinedUnlockMode(ISecretStore secrets) => DeclinedMode;
 }

@@ -1,0 +1,39 @@
+namespace Recordum.Presentation.Services;
+
+/// <summary>Come si custodisce e si sblocca la chiave del database sul dispositivo (spec §8.1, T10).</summary>
+public enum DeviceUnlockMode
+{
+    /// <summary>Solo biometria forte (Keystore RSA-OAEP): si invalida se si aggiunge un'impronta.</summary>
+    Biometric,
+
+    /// <summary>Impronta o credenziale del dispositivo (PIN/sequenza/password), non invalidata da nuove impronte.</summary>
+    ScreenLock,
+
+    /// <summary>Chiave ricordata senza richiesta interattiva (libsecret su Linux, Keystore senza auth su Android).</summary>
+    Remembered,
+
+    /// <summary>Nessuna chiave salvata: passphrase ogni volta.</summary>
+    PassphraseEachTime,
+}
+
+/// <summary>Accesso alla configurazione del portachiavi di sblocco del dispositivo (Desktop: libsecret o vuoto su
+/// Windows DPAPI; Android: Keystore con impronta, blocco schermo, senza chiedere, passphrase).</summary>
+public interface IDeviceKeyAccess
+{
+    /// <summary>Modi effettivamente supportati da questo dispositivo/testa in questo momento.</summary>
+    IReadOnlyList<DeviceUnlockMode> SupportedModes { get; }
+
+    /// <summary>Il modo predefinito proposto al primo avvio o dopo un'invalidazione; <c>null</c> se il dispositivo
+    /// non offre un modo protetto.</summary>
+    DeviceUnlockMode? ProposedMode { get; }
+
+    /// <summary>Legge il modo attualmente attivo (fuori dal thread UI).</summary>
+    Task<DeviceUnlockMode> GetModeAsync(CancellationToken ct = default);
+
+    /// <summary>Riscrive o rimuove la chiave del database nel portachiavi secondo <paramref name="mode"/>.</summary>
+    Task SetModeAsync(DeviceUnlockMode mode, CancellationToken ct = default);
+
+    /// <summary>Chiede una conferma interattiva all'utente (impronta o blocco schermo) per sbloccare la schermata di
+    /// blocco; restituisce <c>false</c> se annullato o se il modo richiede la passphrase.</summary>
+    Task<bool> ConfirmUserAsync(CancellationToken ct = default);
+}

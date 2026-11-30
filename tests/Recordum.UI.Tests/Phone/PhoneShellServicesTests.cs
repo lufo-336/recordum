@@ -52,12 +52,13 @@ public class PhoneShellServicesTests
     public void Every_host_abstraction_registered_by_the_desktop_head_is_also_registered_by_the_phone_head()
     {
         // La guardia che nessuna astrazione della shell resta senza implementazione sul telefono: un servizio mancante
-        // compila e muore all'avvio (CLAUDE.md §4). IApplicationLifetime lo registra la testa Android stessa.
+        // compila e muore all'avvio (CLAUDE.md §4). IApplicationLifetime e IDeviceKeyAccess li registra la testa Android stessa.
         var desktop = new ServiceCollection().AddRecordumAvaloniaCommon().AddRecordumDesktopShell()
             .Select(d => d.ServiceType).ToHashSet();
         var phone = new ServiceCollection().AddRecordumPhoneShell().Select(d => d.ServiceType).ToHashSet();
 
         desktop.Remove(typeof(IApplicationLifetime));
+        desktop.Remove(typeof(IDeviceKeyAccess));
         desktop.Except(phone).Should().BeEmpty();
     }
 
