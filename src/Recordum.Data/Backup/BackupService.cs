@@ -80,7 +80,7 @@ public sealed class BackupService(
                 Id = id,
                 CreatedAt = clock.UtcNow.UtcDateTime,
                 Kind = options.Kind.ToString(),
-                Path = destinationPath,
+                Path = options.LoggedPath ?? destinationPath,
                 SizeBytes = new FileInfo(destinationPath).Length,
                 SchemaVersion = manifest.SchemaVersion,
                 AppVersion = manifest.AppVersion,

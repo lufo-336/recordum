@@ -39,6 +39,24 @@ public class BackupServiceTests
     }
 
     [Fact]
+    public async Task A_logged_path_replaces_the_written_path_in_the_history()
+    {
+        // Sul telefono il backup si scrive in una copia temporanea e poi si consegna al documento scelto (spec §9.3):
+        // lo storico deve dire dove sta il file, non la copia che non c'è più.
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            var dest = Path.Combine(fixture.Options.TempDirectory, "recordum-save-1.recbak");
+            await fixture.NewBackupService().CreateAsync(dest, Pass,
+                new BackupOptions(BackupKind.Manual, LoggedPath: "recordum-20260304-0506.recbak"), default);
+
+            (await fixture.LogService.ListAsync(10)).Should().ContainSingle()
+                .Which.Path.Should().Be("recordum-20260304-0506.recbak");
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
+
+    [Fact]
     public async Task The_database_inside_a_new_recbak_is_plaintext()
     {
         // VACUUM INTO alone keeps the machine's key: such a backup would restore only where it was made (D9 probe, trap 2).
