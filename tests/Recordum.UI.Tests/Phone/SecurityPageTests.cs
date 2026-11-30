@@ -36,7 +36,10 @@ public class SecurityPageTests
         public DeviceUnlockMode? ProposedMode => null;
         public Task<DeviceUnlockMode> GetModeAsync(CancellationToken ct = default) => Task.FromResult(Mode);
         public Task SetModeAsync(DeviceUnlockMode mode, CancellationToken ct = default) { Mode = mode; return Task.CompletedTask; }
-        public Task<bool> ConfirmUserAsync(CancellationToken ct = default) => Task.FromResult(false);
+        public bool ConfirmAnswer { get; set; }
+        public bool CanHideInRecents { get; set; } = true;
+        public bool IsConfirmingUser => false;
+        public Task<bool> ConfirmUserAsync(CancellationToken ct = default) => Task.FromResult(ConfirmAnswer);
     }
 
     private sealed class FakeCheck : IPassphraseCheck
@@ -449,6 +452,207 @@ public class SecurityPageTests
         finally
         {
             window.Close();
+        }
+    }
+    // ---- Correzioni del Task 11: revisione di sicurezza e review Argon, decisioni dell'autore (2026-11-30) ----
+
+    [AvaloniaFact]
+    public async Task The_lock_is_armed_before_the_home_finishes_loading()
+    {
+        // Revisione di sicurezza, punto 1: il velo si armava solo dopo Home e timer; un guasto lì lo lasciava spento.
+        using var _ = TestCulture.Pin();
+        var db = NewDb(new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.PassphraseEachTime });
+        var fake = new FakeSingleView();
+        var host = new PhoneStartupHost(root => fake.MainView = root);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowMain(db.Provider);
+            host.NotifyPaused();                    // la Home non ha ancora finito di caricare
+            db.Clock.Now = db.Clock.Now.AddMinutes(30);
+            await host.NotifyResumedAsync();
+
+            db.Provider.GetRequiredService<AppLockViewModel>().IsLocked.Should().BeTrue();
+            await host.MainReady;
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task The_veil_takes_the_focus_and_disables_what_is_under_it()
+    {
+        // Review Argon (MEDIA 2): sotto il velo la cornice teneva il fuoco e riceveva tastiera e Tab.
+        using var _ = TestCulture.Pin();
+        var db = NewDb(new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.PassphraseEachTime });
+        await db.Provider.GetRequiredService<IAppSettingService>().SetAsync("inactivity_timeout_minutes", "1");
+        var fake = new FakeSingleView();
+        var host = new PhoneStartupHost(root => fake.MainView = root);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowMain(db.Provider);
+            await host.MainReady;
+            PrivateDbHost.Pump();
+            host.Shell!.IsEffectivelyEnabled.Should().BeTrue();
+
+            host.NotifyPaused();
+            db.Clock.Now = db.Clock.Now.AddMinutes(2);
+            await host.NotifyResumedAsync();
+            PrivateDbHost.Pump();
+
+            host.Shell!.IsEffectivelyEnabled.Should().BeFalse("sotto il velo niente riceve tocchi né tasti");
+            var overlay = window.GetVisualDescendants().OfType<LockOverlay>().Single();
+            var box = Named<TextBox>(overlay, "LockPassphraseBox");
+            window.FocusManager!.GetFocusedElement().Should().BeSameAs(box, "il fuoco va al campo del velo");
+
+            var vm = db.Provider.GetRequiredService<AppLockViewModel>();
+            vm.Passphrase = "correct horse battery staple";
+            await vm.UnlockWithPassphraseCommand.ExecuteAsync(null);
+            PrivateDbHost.Pump();
+            host.Shell!.IsEffectivelyEnabled.Should().BeTrue();
+
+            // Anche dopo una cornice ricostruita col velo su.
+            host.NotifyPaused();
+            db.Clock.Now = db.Clock.Now.AddMinutes(2);
+            await host.NotifyResumedAsync();
+            host.RebuildShell();
+            PrivateDbHost.Pump();
+            host.Shell!.IsEffectivelyEnabled.Should().BeFalse();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_refused_lowering_leaves_the_old_radio_checked()
+    {
+        // Review Argon (MEDIA 3) + decisione dell'autore: Senza chiedere è più debole del blocco schermo, il riquadro
+        // viene annullato e la pagina deve tornare sul modo di prima.
+        using var _ = TestCulture.Pin();
+        var keys = new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.ScreenLock, ConfirmAnswer = false };
+        var s = await ShowAsync(NewDb(keys));
+        try
+        {
+            var page = await OpenSecurityAsync(s);
+            var screenLock = Named<RadioButton>(page, "Opening_ScreenLock");
+            var remembered = Named<RadioButton>(page, "Opening_Remembered");
+            screenLock.IsChecked.Should().BeTrue();
+
+            Tap(s.Window, remembered);
+            await UntilAsync(() => !((SecuritySettingsViewModel)page.DataContext!).Opening.SelectCommand.IsRunning);
+            PrivateDbHost.Pump();
+
+            keys.Mode.Should().Be(DeviceUnlockMode.ScreenLock);
+            screenLock.IsChecked.Should().BeTrue();
+            remembered.IsChecked.Should().BeFalse();
+        }
+        finally
+        {
+            s.Window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_recents_row_follows_what_the_phone_can_do(bool can)
+    {
+        using var _ = TestCulture.Pin();
+        var s = await ShowAsync(NewDb(new FakeKeys(AuthorPhone) { CanHideInRecents = can }));
+        try
+        {
+            var page = await OpenSecurityAsync(s);
+
+            Named<Control>(page, "HideInRecentsRow").IsEffectivelyVisible.Should().Be(can);
+            Named<ToggleSwitch>(page, "HideInRecentsToggle").IsEffectivelyVisible.Should().Be(can);
+        }
+        finally
+        {
+            s.Window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task Lowering_from_passphrase_every_time_opens_a_passphrase_sheet(string theme)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var keys = new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.PassphraseEachTime };
+        var s = await ShowAsync(NewDb(keys));
+        try
+        {
+            var page = await OpenSecurityAsync(s);
+
+            Tap(s.Window, Named<RadioButton>(page, "Opening_ScreenLock"));
+            await UntilAsync(() => s.Shell.Sheet.IsOpen);
+            PrivateDbHost.Pump();
+
+            var box = Named<TextBox>(s.Shell.Sheet, "ConfirmPassphraseBox");
+            var submit = Named<Button>(s.Shell.Sheet, "ConfirmPassphraseButton");
+            var cancel = Named<Button>(s.Shell.Sheet, "ConfirmCancelButton");
+            AssertInside(s.Window, box);
+            AssertInside(s.Window, submit);
+            AssertInside(s.Window, cancel);
+            s.Shell.Sheet.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)
+                .Should().Contain("Conferma che sei tu");
+            ScreenshotProbeTests.Capture(s.Window, $"phone-security-confirm-{theme}");
+
+            box.Text = "non è questa davvero";
+            Tap(s.Window, submit);
+            await UntilAsync(() => Named<TextBlock>(s.Shell.Sheet, "ConfirmErrorText").IsEffectivelyVisible);
+            s.Shell.Sheet.IsOpen.Should().BeTrue("sbagliata, il foglio resta");
+            keys.Mode.Should().Be(DeviceUnlockMode.PassphraseEachTime);
+
+            Named<TextBox>(s.Shell.Sheet, "ConfirmPassphraseBox").Text = "correct horse battery staple";
+            Tap(s.Window, Named<Button>(s.Shell.Sheet, "ConfirmPassphraseButton"));
+            await UntilAsync(() => !s.Shell.Sheet.IsOpen);
+
+            keys.Mode.Should().Be(DeviceUnlockMode.ScreenLock);
+            Named<RadioButton>(page, "Opening_ScreenLock").IsChecked.Should().BeTrue();
+        }
+        finally
+        {
+            s.Window.Close();
+            app.RequestedThemeVariant = before;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Closing_the_passphrase_sheet_cancels_the_change()
+    {
+        using var _ = TestCulture.Pin();
+        var keys = new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.PassphraseEachTime };
+        var s = await ShowAsync(NewDb(keys));
+        try
+        {
+            var page = await OpenSecurityAsync(s);
+            var vm = (SecuritySettingsViewModel)page.DataContext!;
+
+            Tap(s.Window, Named<RadioButton>(page, "Opening_Remembered"));
+            await UntilAsync(() => s.Shell.Sheet.IsOpen);
+
+            s.Shell.HandleBack().Should().BeTrue("Indietro chiude il foglio");
+            await UntilAsync(() => !vm.IsConfirmingPassphrase && !vm.Opening.SelectCommand.IsRunning);
+            PrivateDbHost.Pump();
+
+            keys.Mode.Should().Be(DeviceUnlockMode.PassphraseEachTime);
+            Named<RadioButton>(page, "Opening_PassphraseEachTime").IsChecked.Should().BeTrue();
+            Named<RadioButton>(page, "Opening_Remembered").IsChecked.Should().BeFalse();
+        }
+        finally
+        {
+            s.Window.Close();
         }
     }
 }

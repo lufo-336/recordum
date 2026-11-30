@@ -20,11 +20,19 @@ public sealed class FakeDeviceKeyAccess(params DeviceUnlockMode[] supported) : I
 
     public Exception? ThrowOnSet { get; set; }
 
+    /// <summary>Se valorizzata, <see cref="GetModeAsync"/> aspetta questa attività (lettura del portachiavi lenta).</summary>
+    public TaskCompletionSource<DeviceUnlockMode>? PendingGetMode { get; set; }
+
+    public bool CanHideInRecents { get; set; } = true;
+
+    public bool IsConfirmingUser { get; private set; }
+
     public IReadOnlyList<DeviceUnlockMode> SupportedModes { get; } = supported;
 
     public DeviceUnlockMode? ProposedMode => null;
 
-    public Task<DeviceUnlockMode> GetModeAsync(CancellationToken ct = default) => Task.FromResult(Mode);
+    public Task<DeviceUnlockMode> GetModeAsync(CancellationToken ct = default) =>
+        PendingGetMode is { } pending ? pending.Task : Task.FromResult(Mode);
 
     public Task SetModeAsync(DeviceUnlockMode mode, CancellationToken ct = default)
     {
@@ -34,11 +42,20 @@ public sealed class FakeDeviceKeyAccess(params DeviceUnlockMode[] supported) : I
         return Task.CompletedTask;
     }
 
-    public Task<bool> ConfirmUserAsync(CancellationToken ct = default)
+    public async Task<bool> ConfirmUserAsync(CancellationToken ct = default)
     {
         ConfirmCalls++;
-        if (PendingConfirm is { } pending) return pending.Task;
-        return Task.FromResult(ConfirmAnswers.Count > 0 && ConfirmAnswers.Dequeue());
+        if (PendingConfirm is not { } pending)
+            return ConfirmAnswers.Count > 0 && ConfirmAnswers.Dequeue();
+        IsConfirmingUser = true;
+        try
+        {
+            return await pending.Task;
+        }
+        finally
+        {
+            IsConfirmingUser = false;
+        }
     }
 }
 
@@ -49,9 +66,13 @@ public sealed class FakePassphraseCheck(string right) : IPassphraseCheck
 
     public List<string> Asked { get; } = [];
 
-    public Task<bool> MatchesAsync(string passphrase, CancellationToken ct = default)
+    /// <summary>Se valorizzata, <see cref="MatchesAsync"/> aspetta questa attività (Argon2id in corso) e poi confronta.</summary>
+    public TaskCompletionSource? Pending { get; set; }
+
+    public async Task<bool> MatchesAsync(string passphrase, CancellationToken ct = default)
     {
         Asked.Add(passphrase);
-        return Task.FromResult(passphrase == Right);
+        if (Pending is { } pending) await pending.Task;
+        return passphrase == Right;
     }
 }

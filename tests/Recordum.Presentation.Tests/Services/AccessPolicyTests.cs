@@ -46,4 +46,43 @@ public class AccessPolicyTests
         // L'accensione scrive lastCheck: null vuol dire "acceso e mai contato", non "in ritardo da sempre".
         AccessPolicy.IsReminderDue(null, Paused, 14).Should().BeFalse();
     }
+    // Correzioni del Task 11 (decisione dell'autore, 2026-11-30): abbassare la protezione chiede conferma.
+    // Ordine dal più chiuso: Passphrase ogni volta > Impronta > Blocco schermo (impronta o PIN) > Senza chiedere.
+    [Theory]
+    [InlineData(DeviceUnlockMode.PassphraseEachTime, DeviceUnlockMode.Biometric, true)]
+    [InlineData(DeviceUnlockMode.PassphraseEachTime, DeviceUnlockMode.Remembered, true)]
+    [InlineData(DeviceUnlockMode.Biometric, DeviceUnlockMode.ScreenLock, true)]
+    [InlineData(DeviceUnlockMode.Biometric, DeviceUnlockMode.Remembered, true)]
+    [InlineData(DeviceUnlockMode.ScreenLock, DeviceUnlockMode.Remembered, true)]
+    [InlineData(DeviceUnlockMode.ScreenLock, DeviceUnlockMode.Biometric, false)]
+    [InlineData(DeviceUnlockMode.Remembered, DeviceUnlockMode.PassphraseEachTime, false)]
+    [InlineData(DeviceUnlockMode.Biometric, DeviceUnlockMode.PassphraseEachTime, false)]
+    [InlineData(DeviceUnlockMode.ScreenLock, DeviceUnlockMode.ScreenLock, false)]
+    public void IsWeakerMode_follows_the_order(DeviceUnlockMode from, DeviceUnlockMode to, bool expected) =>
+        AccessPolicy.IsWeakerMode(from, to).Should().Be(expected);
+
+    [Theory]
+    [InlineData(0, 1, true)]
+    [InlineData(5, 30, true)]
+    [InlineData(30, -1, true)]          // "solo alla chiusura" è il più lungo
+    [InlineData(0, -1, true)]
+    [InlineData(5, 5, false)]
+    [InlineData(30, 5, false)]
+    [InlineData(-1, 30, false)]
+    [InlineData(-1, 0, false)]
+    public void IsLongerRelock_treats_only_on_close_as_the_longest(int from, int to, bool expected) =>
+        AccessPolicy.IsLongerRelock(from, to).Should().Be(expected);
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(4, 0)]                  // quattro errori di battitura non costano niente
+    [InlineData(5, 30)]
+    [InlineData(6, 60)]
+    [InlineData(7, 120)]
+    [InlineData(9, 480)]
+    [InlineData(10, 900)]               // tetto: 15 minuti
+    [InlineData(40, 900)]
+    public void PassphraseRetryDelay_grows_after_five_failures(int failures, int expectedSeconds) =>
+        AccessPolicy.PassphraseRetryDelay(failures).Should().Be(TimeSpan.FromSeconds(expectedSeconds));
 }

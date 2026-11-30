@@ -3066,4 +3066,16 @@ Dettagli: {0}</value>
   <data name="Lock.Unlock" xml:space="preserve">
     <value>Sblocca</value>
   </data>
+  <data name="Lock.TooManyAttempts" xml:space="preserve">
+    <value>Troppi tentativi sbagliati. Riprova fra {0} s.</value>
+  </data>
+  <data name="Security.Confirm.Title" xml:space="preserve">
+    <value>Conferma che sei tu</value>
+  </data>
+  <data name="Security.Confirm.Message" xml:space="preserve">
+    <value>Stai abbassando la protezione. Scrivi la passphrase per continuare.</value>
+  </data>
+  <data name="Security.Confirm.Submit" xml:space="preserve">
+    <value>Conferma</value>
+  </data>
 </root>

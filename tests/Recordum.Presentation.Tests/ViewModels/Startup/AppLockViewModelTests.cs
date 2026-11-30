@@ -213,4 +213,150 @@ public sealed class AppLockViewModelTests : IDisposable
         s.Vm.IsLocked.Should().BeTrue();
         s.Keys.ConfirmCalls.Should().Be(0);
     }
+    // ---- Correzioni del Task 11: review Argon (corse pausa/ripresa) e attesa dopo gli errori ----
+
+    [Fact]
+    public async Task A_passphrase_that_finishes_in_the_background_still_counts_the_time_away()
+    {
+        // Argon2id dura ~1 s: l'utente invia la passphrase e spegne lo schermo prima che finisca. Sbloccata in secondo
+        // piano, al rientro dopo ore deve ritrovare il velo.
+        var s = await CreateAsync(DeviceUnlockMode.PassphraseEachTime, relockMinutes: 5);
+        await AwayAsync(s, TimeSpan.FromMinutes(10));
+        s.Vm.IsLocked.Should().BeTrue();
+
+        s.Check.Pending = new TaskCompletionSource();
+        s.Vm.Passphrase = Right;
+        var unlocking = s.Vm.UnlockWithPassphraseCommand.ExecuteAsync(null);
+        s.Vm.OnPaused();                         // schermo spento mentre Argon2id lavora
+        s.Check.Pending.SetResult();
+        await unlocking;
+        s.Vm.IsLocked.Should().BeFalse("la passphrase era giusta");
+
+        s.Clock.Advance(TimeSpan.FromHours(3));
+        await s.Vm.OnResumedAsync();
+
+        s.Vm.IsLocked.Should().BeTrue("tre ore fuori, il velo torna");
+    }
+
+    [Fact]
+    public async Task A_pause_during_the_mode_read_does_not_lock_a_paused_activity()
+    {
+        // Review Argon, scenario 2: OnPaused mentre OnResumedAsync aspetta GetModeAsync. Non si apre il riquadro con
+        // l'activity in pausa; si decide al rientro vero, contando dalla prima uscita.
+        var s = await CreateAsync(DeviceUnlockMode.Biometric, relockMinutes: 5);
+        s.Keys.PendingGetMode = new TaskCompletionSource<DeviceUnlockMode>();
+        s.Vm.OnPaused();
+        s.Clock.Advance(TimeSpan.FromMinutes(6));
+        var resumed = s.Vm.OnResumedAsync();     // 6 min: oltre il tempo, ma la lettura del modo è lenta
+        s.Vm.OnPaused();                         // di nuovo fuori prima che la lettura finisca
+        s.Keys.PendingGetMode.SetResult(DeviceUnlockMode.Biometric);
+        await resumed;
+
+        s.Vm.IsLocked.Should().BeFalse("l'activity è in pausa: niente velo né riquadro adesso");
+        s.Keys.ConfirmCalls.Should().Be(0);
+
+        s.Keys.PendingGetMode = null;
+        s.Clock.Advance(TimeSpan.FromSeconds(10));
+        s.Keys.PendingConfirm = new TaskCompletionSource<bool>();
+        var back = s.Vm.OnResumedAsync();
+
+        s.Vm.IsLocked.Should().BeTrue("si conta dalla prima uscita (6 min 10 s), non dalla seconda (10 s)");
+        s.Keys.ConfirmCalls.Should().Be(1);
+        s.Keys.PendingConfirm.SetResult(true);
+        await back;
+    }
+
+    [Fact]
+    public async Task A_prompt_opened_elsewhere_does_not_count_as_leaving()
+    {
+        // Impostazioni › Sicurezza chiede l'impronta per abbassare la protezione: il riquadro di sistema mette in pausa
+        // l'activity. Con "Subito" il velo non deve chiudersi sopra la pagina appena confermata.
+        var s = await CreateAsync(DeviceUnlockMode.ScreenLock, relockMinutes: 0);
+        s.Keys.PendingConfirm = new TaskCompletionSource<bool>();
+
+        var confirming = s.Keys.ConfirmUserAsync();
+        s.Vm.OnPaused();
+        s.Clock.Advance(TimeSpan.FromSeconds(8));
+        s.Keys.PendingConfirm.SetResult(true);
+        await confirming;
+        await s.Vm.OnResumedAsync();
+
+        s.Vm.IsLocked.Should().BeFalse();
+    }
+
+    private static async Task WrongAsync(Sut s, int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            s.Vm.Passphrase = "wrong wrong wrong";
+            await s.Vm.UnlockWithPassphraseCommand.ExecuteAsync(null);
+        }
+    }
+
+    [Fact]
+    public async Task Four_wrong_passphrases_cost_nothing_the_fifth_makes_it_wait()
+    {
+        var s = await CreateAsync(DeviceUnlockMode.PassphraseEachTime, relockMinutes: 1);
+        await AwayAsync(s, TimeSpan.FromMinutes(2));
+
+        await WrongAsync(s, 4);
+        s.Vm.ErrorMessage.Should().Be("Wrong passphrase. Try again.");
+
+        await WrongAsync(s, 1);
+        s.Vm.ErrorMessage.Should().Be("Too many wrong attempts. Try again in 30 s.");
+        s.Check.Asked.Should().HaveCount(5);
+
+        // Durante l'attesa la passphrase, anche giusta, non arriva al controllo (niente Argon2id, niente sblocco).
+        s.Clock.Advance(TimeSpan.FromSeconds(10));
+        s.Vm.Passphrase = Right;
+        await s.Vm.UnlockWithPassphraseCommand.ExecuteAsync(null);
+        s.Vm.IsLocked.Should().BeTrue();
+        s.Check.Asked.Should().HaveCount(5);
+        s.Vm.ErrorMessage.Should().Be("Too many wrong attempts. Try again in 20 s.");
+        s.Vm.Passphrase.Should().BeEmpty();
+
+        s.Clock.Advance(TimeSpan.FromSeconds(20));
+        s.Vm.Passphrase = Right;
+        await s.Vm.UnlockWithPassphraseCommand.ExecuteAsync(null);
+        s.Vm.IsLocked.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task The_wait_doubles_and_a_success_resets_the_count()
+    {
+        var s = await CreateAsync(DeviceUnlockMode.PassphraseEachTime, relockMinutes: 1);
+        await AwayAsync(s, TimeSpan.FromMinutes(2));
+        await WrongAsync(s, 5);
+        s.Clock.Advance(TimeSpan.FromSeconds(30));
+
+        await WrongAsync(s, 1);
+        s.Vm.ErrorMessage.Should().Be("Too many wrong attempts. Try again in 60 s.");
+
+        s.Clock.Advance(TimeSpan.FromSeconds(60));
+        s.Vm.Passphrase = Right;
+        await s.Vm.UnlockWithPassphraseCommand.ExecuteAsync(null);
+        s.Vm.IsLocked.Should().BeFalse();
+
+        await AwayAsync(s, TimeSpan.FromMinutes(2));
+        await WrongAsync(s, 1);
+        s.Vm.ErrorMessage.Should().Be("Wrong passphrase. Try again.", "lo sblocco riuscito azzera il conto");
+    }
+
+    [Fact]
+    public async Task An_unlock_with_the_fingerprint_also_resets_the_count()
+    {
+        var s = await CreateAsync(DeviceUnlockMode.Biometric, relockMinutes: 1);
+        s.Keys.ConfirmAnswers.Enqueue(false);
+        await AwayAsync(s, TimeSpan.FromMinutes(2));
+        await WrongAsync(s, 4);
+
+        s.Keys.ConfirmAnswers.Enqueue(true);
+        await s.Vm.UnlockWithDeviceCommand.ExecuteAsync(null);
+        s.Vm.IsLocked.Should().BeFalse();
+
+        s.Keys.ConfirmAnswers.Enqueue(false);
+        await AwayAsync(s, TimeSpan.FromMinutes(2));
+        await WrongAsync(s, 1);
+        s.Vm.ErrorMessage.Should().Be("Wrong passphrase. Try again.");
+    }
 }

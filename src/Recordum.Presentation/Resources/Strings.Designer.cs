@@ -1053,6 +1053,10 @@ public static class Strings
     public static string Security_Relock_OnClose_Hint => Get("Security.Relock.OnClose.Hint");
     public static string Security_HideInRecents => Get("Security.HideInRecents");
     public static string Security_HideInRecents_Hint => Get("Security.HideInRecents.Hint");
+    public static string Lock_TooManyAttempts => Get("Lock.TooManyAttempts");
+    public static string Security_Confirm_Title => Get("Security.Confirm.Title");
+    public static string Security_Confirm_Message => Get("Security.Confirm.Message");
+    public static string Security_Confirm_Submit => Get("Security.Confirm.Submit");
     public static string Security_Reminder => Get("Security.Reminder");
     public static string Security_Reminder_Never => Get("Security.Reminder.Never");
     public static string Security_Reminder_Weekly => Get("Security.Reminder.Weekly");

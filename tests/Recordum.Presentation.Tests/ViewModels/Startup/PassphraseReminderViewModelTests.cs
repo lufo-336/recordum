@@ -112,11 +112,13 @@ public sealed class PassphraseReminderViewModelTests : IDisposable
         var s = await CreateAsync(14, 20);
         var closed = 0;
         s.Vm.Closed += (_, _) => closed++;
+        s.Vm.Passphrase = "half typed"; // review Argon (BASSA): quello che si è scritto non resta in memoria
 
         await s.Vm.NotNowCommand.ExecuteAsync(null);
 
         closed.Should().Be(1);
         s.Prefs.ReminderLastUtc.Should().Be(s.Clock.UtcNow);
+        s.Vm.Passphrase.Should().BeEmpty();
     }
 
     [Fact]

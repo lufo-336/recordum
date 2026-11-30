@@ -23,16 +23,31 @@ public sealed class SecuritySettingsViewModelTests : IDisposable
     private static readonly DeviceUnlockMode[] AllModes =
         [DeviceUnlockMode.Biometric, DeviceUnlockMode.ScreenLock, DeviceUnlockMode.Remembered, DeviceUnlockMode.PassphraseEachTime];
 
-    private static async Task<(SecuritySettingsViewModel Vm, FakeDeviceKeyAccess Keys, FakeAppSettingService Settings, SecurityPreferences Prefs)> CreateAsync(
+    private const string Right = "correct horse battery staple";
+
+    private sealed record Sut(
+        SecuritySettingsViewModel Vm, FakeDeviceKeyAccess Keys, FakeAppSettingService Settings, SecurityPreferences Prefs,
+        FakePassphraseCheck Check, FakeClock Clock);
+
+    private static async Task<Sut> CreateSutAsync(
         DeviceUnlockMode mode, DeviceUnlockMode[]? supported = null, FakeAppSettingService? settings = null)
     {
         var keys = new FakeDeviceKeyAccess(supported ?? AllModes) { Mode = mode };
         settings ??= new FakeAppSettingService();
-        var prefs = new SecurityPreferences(settings, new FakeClock(Now));
+        var clock = new FakeClock(Now);
+        var prefs = new SecurityPreferences(settings, clock);
         await prefs.InitializeAsync();
-        var vm = new SecuritySettingsViewModel(keys, prefs);
+        var check = new FakePassphraseCheck(Right);
+        var vm = new SecuritySettingsViewModel(keys, prefs, check, clock);
         await vm.InitializeAsync();
-        return (vm, keys, settings, prefs);
+        return new Sut(vm, keys, settings, prefs, check, clock);
+    }
+
+    private static async Task<(SecuritySettingsViewModel Vm, FakeDeviceKeyAccess Keys, FakeAppSettingService Settings, SecurityPreferences Prefs)> CreateAsync(
+        DeviceUnlockMode mode, DeviceUnlockMode[]? supported = null, FakeAppSettingService? settings = null)
+    {
+        var s = await CreateSutAsync(mode, supported, settings);
+        return (s.Vm, s.Keys, s.Settings, s.Prefs);
     }
 
     [Fact]
@@ -81,6 +96,7 @@ public sealed class SecuritySettingsViewModelTests : IDisposable
     {
         var (vm, keys, _, _) = await CreateAsync(DeviceUnlockMode.ScreenLock);
         keys.ThrowOnSet = new InvalidOperationException("keystore");
+        keys.ConfirmAnswers.Enqueue(true); // Senza chiedere è più debole: prima la conferma
 
         await vm.Opening.SelectCommand.ExecuteAsync(vm.Opening.Choices.Single(c => c.Value == (int)DeviceUnlockMode.Remembered));
 
@@ -104,7 +120,8 @@ public sealed class SecuritySettingsViewModelTests : IDisposable
     [Fact]
     public async Task The_relock_row_follows_a_mode_change()
     {
-        var (vm, _, _, _) = await CreateAsync(DeviceUnlockMode.ScreenLock);
+        var (vm, keys, _, _) = await CreateAsync(DeviceUnlockMode.ScreenLock);
+        keys.ConfirmAnswers.Enqueue(true);
         var raised = new List<string?>();
         vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
@@ -218,5 +235,230 @@ public sealed class SecuritySettingsViewModelTests : IDisposable
         vm.Relock.Choices.Select(c => c.Title).Should().Equal(
             "Subito", "Dopo 1 minuto", "Dopo 5 minuti", "Dopo 30 minuti", "Solo quando l'app si chiude");
         vm.Reminder.Choices.Select(c => c.Title).Should().Equal("Mai", "Ogni settimana", "Ogni 2 settimane", "Ogni mese");
+    }
+    // ---- Correzioni del Task 11 (decisioni dell'autore, 2026-11-30) ----
+
+    private static SecurityChoice OpeningOf(SecuritySettingsViewModel vm, DeviceUnlockMode mode) =>
+        vm.Opening.Choices.Single(c => c.Value == (int)mode);
+
+    private static List<int> IsSelectedRaised(SecurityChoiceList list)
+    {
+        var raised = new List<int>();
+        foreach (var c in list.Choices)
+            c.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SecurityChoice.IsSelected)) raised.Add(c.Value);
+            };
+        return raised;
+    }
+
+    [Fact]
+    public async Task Raising_the_protection_does_not_ask()
+    {
+        var s = await CreateSutAsync(DeviceUnlockMode.ScreenLock);
+
+        await s.Vm.Opening.SelectCommand.ExecuteAsync(OpeningOf(s.Vm, DeviceUnlockMode.Biometric));
+
+        s.Keys.ConfirmCalls.Should().Be(0);
+        s.Vm.IsConfirmingPassphrase.Should().BeFalse();
+        s.Keys.SetCalls.Should().Equal(DeviceUnlockMode.Biometric);
+    }
+
+    [Fact]
+    public async Task Lowering_from_screen_lock_asks_the_device_and_a_refusal_changes_nothing()
+    {
+        var s = await CreateSutAsync(DeviceUnlockMode.ScreenLock);
+        var raised = IsSelectedRaised(s.Vm.Opening);
+        var made = 0;
+        s.Vm.Opening.ChoiceMade += (_, _) => made++;
+        s.Keys.ConfirmAnswers.Enqueue(false);
+
+        await s.Vm.Opening.SelectCommand.ExecuteAsync(OpeningOf(s.Vm, DeviceUnlockMode.Remembered));
+
+        s.Keys.ConfirmCalls.Should().Be(1);
+        s.Keys.SetCalls.Should().BeEmpty();
+        s.Vm.CurrentMode.Should().Be(DeviceUnlockMode.ScreenLock);
+        s.Vm.ErrorMessage.Should().BeNull("annullare il riquadro non è un guasto");
+        s.Vm.Opening.Choices.Where(c => c.IsSelected).Select(c => c.Value).Should().Equal((int)DeviceUnlockMode.ScreenLock);
+        made.Should().Be(0);
+        // Review Argon (MEDIA 3): il RadioButton toccato si è già acceso da solo; il ViewModel deve riaffermare la
+        // selezione anche se i suoi valori non cambiano, o la pagina resta sul modo rifiutato.
+        raised.Should().Contain((int)DeviceUnlockMode.ScreenLock).And.Contain((int)DeviceUnlockMode.Remembered);
+    }
+
+    [Fact]
+    public async Task Lowering_from_fingerprint_with_the_device_confirmed_rewrites_the_keychain()
+    {
+        var s = await CreateSutAsync(DeviceUnlockMode.Biometric);
+        s.Keys.ConfirmAnswers.Enqueue(true);
+
+        await s.Vm.Opening.SelectCommand.ExecuteAsync(OpeningOf(s.Vm, DeviceUnlockMode.ScreenLock));
+
+        s.Keys.ConfirmCalls.Should().Be(1);
+        s.Keys.SetCalls.Should().Equal(DeviceUnlockMode.ScreenLock);
+        s.Vm.CurrentMode.Should().Be(DeviceUnlockMode.ScreenLock);
+    }
+
+    [Fact]
+    public async Task A_failed_change_reasserts_the_selection_for_the_page()
+    {
+        var s = await CreateSutAsync(DeviceUnlockMode.ScreenLock);
+        s.Keys.ThrowOnSet = new InvalidOperationException("keystore");
+        var raised = IsSelectedRaised(s.Vm.Opening);
+
+        await s.Vm.Opening.SelectCommand.ExecuteAsync(OpeningOf(s.Vm, DeviceUnlockMode.PassphraseEachTime));
+
+        s.Vm.ErrorMessage.Should().NotBeNullOrEmpty();
+        raised.Should().Contain((int)DeviceUnlockMode.ScreenLock).And.Contain((int)DeviceUnlockMode.PassphraseEachTime);
+    }
+
+    [Fact]
+    public async Task Lowering_from_passphrase_every_time_asks_the_passphrase_not_the_device()
+    {
+        var s = await CreateSutAsync(DeviceUnlockMode.PassphraseEachTime);
+
+        var selecting = s.Vm.Opening.SelectCommand.ExecuteAsync(OpeningOf(s.Vm, DeviceUnlockMode.Biometric));
+
+        selecting.IsCompleted.Should().BeFalse("aspetta la passphrase");
+        s.Vm.IsConfirmingPassphrase.Should().BeTrue();
+        s.Keys.ConfirmCalls.Should().Be(0);
+
+        s.Vm.ConfirmPassphrase = "not it at all";
+        await s.Vm.ConfirmPassphraseCommand.ExecuteAsync(null);
+        s.Vm.IsConfirmingPassphrase.Should().BeTrue("sbagliata: il foglio resta");
+        s.Vm.ConfirmErrorMessage.Should().Be("Wrong passphrase. Try again.");
+        s.Vm.ConfirmPassphrase.Should().BeEmpty();
+        selecting.IsCompleted.Should().BeFalse();
+
+        s.Vm.ConfirmPassphrase = Right;
+        await s.Vm.ConfirmPassphraseCommand.ExecuteAsync(null);
+        await selecting;
+
+        s.Vm.IsConfirmingPassphrase.Should().BeFalse();
+        s.Vm.ConfirmErrorMessage.Should().BeNull();
+        s.Vm.ConfirmPassphrase.Should().BeEmpty();
+        s.Keys.SetCalls.Should().Equal(DeviceUnlockMode.Biometric);
+        s.Vm.CurrentMode.Should().Be(DeviceUnlockMode.Biometric);
+        s.Check.Asked.Should().Equal("not it at all", Right);
+    }
+
+    [Fact]
+    public async Task Cancelling_the_passphrase_changes_nothing()
+    {
+        var s = await CreateSutAsync(DeviceUnlockMode.PassphraseEachTime);
+        var raised = IsSelectedRaised(s.Vm.Opening);
+
+        var selecting = s.Vm.Opening.SelectCommand.ExecuteAsync(OpeningOf(s.Vm, DeviceUnlockMode.Remembered));
+        s.Vm.ConfirmPassphrase = "half typed";
+        s.Vm.CancelConfirmCommand.Execute(null);
+        await selecting;
+
+        s.Vm.IsConfirmingPassphrase.Should().BeFalse();
+        s.Vm.ConfirmPassphrase.Should().BeEmpty();
+        s.Keys.SetCalls.Should().BeEmpty();
+        s.Vm.CurrentMode.Should().Be(DeviceUnlockMode.PassphraseEachTime);
+        raised.Should().Contain((int)DeviceUnlockMode.PassphraseEachTime);
+    }
+
+    [Fact]
+    public async Task Five_wrong_passphrases_on_the_sheet_make_it_wait()
+    {
+        var s = await CreateSutAsync(DeviceUnlockMode.PassphraseEachTime);
+        var selecting = s.Vm.Opening.SelectCommand.ExecuteAsync(OpeningOf(s.Vm, DeviceUnlockMode.Remembered));
+
+        for (var i = 0; i < 5; i++)
+        {
+            s.Vm.ConfirmPassphrase = "wrong wrong wrong";
+            await s.Vm.ConfirmPassphraseCommand.ExecuteAsync(null);
+        }
+        s.Vm.ConfirmErrorMessage.Should().Be("Too many wrong attempts. Try again in 30 s.");
+
+        s.Vm.ConfirmPassphrase = Right;
+        await s.Vm.ConfirmPassphraseCommand.ExecuteAsync(null);
+        s.Check.Asked.Should().HaveCount(5, "durante l'attesa non si controlla");
+        s.Vm.IsConfirmingPassphrase.Should().BeTrue();
+
+        s.Clock.Advance(TimeSpan.FromSeconds(30));
+        s.Vm.ConfirmPassphrase = Right;
+        await s.Vm.ConfirmPassphraseCommand.ExecuteAsync(null);
+        await selecting;
+        s.Keys.SetCalls.Should().Equal(DeviceUnlockMode.Remembered);
+    }
+
+    [Fact]
+    public async Task A_longer_relock_asks_and_a_refusal_keeps_the_old_one()
+    {
+        var s = await CreateSutAsync(DeviceUnlockMode.ScreenLock);
+        var raised = IsSelectedRaised(s.Vm.Relock);
+        s.Keys.ConfirmAnswers.Enqueue(false);
+
+        await s.Vm.Relock.SelectCommand.ExecuteAsync(s.Vm.Relock.Choices.Single(c => c.Value == -1));
+
+        s.Keys.ConfirmCalls.Should().Be(1);
+        s.Prefs.RelockMinutes.Should().Be(5);
+        s.Settings.SetCount.Should().Be(0);
+        s.Vm.RelockSummary.Should().Be("After 5 minutes");
+        raised.Should().Contain(5);
+    }
+
+    [Fact]
+    public async Task A_longer_relock_confirmed_is_saved_and_a_shorter_one_does_not_ask()
+    {
+        var s = await CreateSutAsync(DeviceUnlockMode.Biometric);
+        s.Keys.ConfirmAnswers.Enqueue(true);
+
+        await s.Vm.Relock.SelectCommand.ExecuteAsync(s.Vm.Relock.Choices.Single(c => c.Value == 30));
+        s.Prefs.RelockMinutes.Should().Be(30);
+
+        await s.Vm.Relock.SelectCommand.ExecuteAsync(s.Vm.Relock.Choices.Single(c => c.Value == 0));
+        s.Prefs.RelockMinutes.Should().Be(0);
+        s.Keys.ConfirmCalls.Should().Be(1, "accorciare alza la protezione");
+    }
+
+    [Fact]
+    public async Task A_longer_relock_with_passphrase_every_time_asks_the_passphrase()
+    {
+        var s = await CreateSutAsync(DeviceUnlockMode.PassphraseEachTime);
+
+        var selecting = s.Vm.Relock.SelectCommand.ExecuteAsync(s.Vm.Relock.Choices.Single(c => c.Value == 30));
+        s.Vm.IsConfirmingPassphrase.Should().BeTrue();
+        s.Vm.ConfirmPassphrase = Right;
+        await s.Vm.ConfirmPassphraseCommand.ExecuteAsync(null);
+        await selecting;
+
+        s.Prefs.RelockMinutes.Should().Be(30);
+        s.Keys.ConfirmCalls.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_recents_row_shows_only_where_the_phone_can_hide_the_preview(bool can)
+    {
+        // Sotto Android 13 (API 33) l'anteprima nelle recenti non si copre senza FLAG_SECURE, che bloccherebbe gli
+        // screenshot (spec §8.4): la riga non promette quello che non sa fare.
+        var keys = new FakeDeviceKeyAccess(AllModes) { Mode = DeviceUnlockMode.ScreenLock, CanHideInRecents = can };
+        var clock = new FakeClock(Now);
+        var prefs = new SecurityPreferences(new FakeAppSettingService(), clock);
+        await prefs.InitializeAsync();
+        var vm = new SecuritySettingsViewModel(keys, prefs, new FakePassphraseCheck(Right), clock);
+        await vm.InitializeAsync();
+
+        vm.ShowsHideInRecents.Should().Be(can);
+    }
+
+    [Fact]
+    public async Task Italian_confirm_texts()
+    {
+        Strings.Culture = CultureInfo.GetCultureInfo("it-IT");
+        var s = await CreateSutAsync(DeviceUnlockMode.PassphraseEachTime);
+        _ = s.Vm.Opening.SelectCommand.ExecuteAsync(OpeningOf(s.Vm, DeviceUnlockMode.Remembered));
+
+        s.Vm.ConfirmPassphrase = "sbagliata davvero";
+        await s.Vm.ConfirmPassphraseCommand.ExecuteAsync(null);
+
+        s.Vm.ConfirmErrorMessage.Should().Be("Passphrase errata. Riprova.");
+        Strings.Security_Confirm_Title.Should().Be("Conferma che sei tu");
+        s.Vm.CancelConfirmCommand.Execute(null);
     }
 }
