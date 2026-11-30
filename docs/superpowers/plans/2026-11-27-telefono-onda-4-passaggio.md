@@ -121,3 +121,24 @@ argine: le API di Avalonia sbagliate le ha corrette il compilatore, i difetti di
   registrazione; titolo della categoria ripetuto nelle pagine Impostazioni; "Backup" invece di "Dati e backup" nell'elenco.
 - **Prossimo**: sistemare il rosso di CI; Task 10 Step 3 (resto); Task 9 (file, ripristino, backup); Task 11 (Sicurezza,
   dove si sceglie fra i quattro modi).
+
+## Sessione del 2026-11-30 pomeriggio (VM Windows, Claude + agy)
+
+- **CI linux sistemata** (`9701a73c`): il test `Declined_unlock_…` creava solo salt e file vuoto (stato `NeedsCreation`,
+  portachiavi mai chiamato); ora inizializza il database; gira anche su Windows. CI verde su tutti e tre i job.
+- **Task 10, Step 3**: provato sul Galaxy "annulla il riquadro → passphrase con *sblocco annullato* → Riprova → Home".
+  Resta "impronta aggiunta → riga gialla", rimandata dall'autore alla checklist di chiusura (Task 14): va **aggiunta**
+  un'impronta (toglierne una non invalida la chiave; le due di prova si possono togliere e rimettere).
+- **Task 9 a codice**: `89f85af8` (ripristino tiene le chiavi locali, Neon high scrittore, 242 s; le funzioni dell'unione
+  vanno registrate sulla connessione in chiaro), `1c2d0a47` (contratto `BackupSaveTarget`, selettori del telefono via
+  `IPickedDocument` sullo StorageProvider di Avalonia, pagine Backup/Ripristina, `IsAvailable` su cartelle; Hydrogen),
+  `d22d32c7` (SecureWipe sulle copie), `be94393b` (review Argon 6 punti + Neon 8 punti, tutti veri, corretti; la
+  consegna ora gira dentro `BackupService` prima dello storico). Test toccati verdi; brief e review in
+  `.superpowers/sdd/2026-11-24-telefono-onda-4/` (`brief-task9*.md`, `review-task9-*.md`).
+- **Da fare per chiudere il Task 9**: CI del push; rosso della freccia in alto (`SetIsBackButtonEnabled`) non ancora
+  provato a mano; **Step 3 sul Galaxy**: publish/installa con `install-phone.ps1` (da sola, niente agy accanto),
+  "Backup ora" su Drive col selettore, poi ripristino del `.recbak` del computer → Home dei dati veri, Compatta. Da lì
+  ogni installazione è preceduta da un "Backup ora".
+- **Noto, non del Task 9**: 5 test del creatore (sessioni) falliscono su una macchina in italiano ("Lavoro" invece di
+  "Work"): manca `TestCulture.Pin()`; in CI passano.
+- **Prossimo dopo il 9**: Task 11 (Sicurezza, i quattro modi d'apertura).
