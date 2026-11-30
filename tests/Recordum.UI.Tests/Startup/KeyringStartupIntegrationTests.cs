@@ -36,6 +36,10 @@ public class KeyringStartupIntegrationTests
         public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) => Task.FromResult(true);
     }
 
+    // Il ripristino porta solo le impostazioni che viaggiano (spec telefono §8.4): una chiave locale resterebbe quella di
+    // prima del ripristino e il segnaposto non direbbe niente.
+    private const string TravellingMarker = "monthly_summary_day";
+
     private static RecordumOptions Options(string dir) => RecordumOptions.Resolve([RecordumOptions.DataDirectoryArgument, dir], _ => null);
 
     /// <summary>Un avvio: chiave ricordata, altrimenti "la finestra" (la passphrase data) con la scelta <paramref name="remember"/>.</summary>
@@ -143,7 +147,7 @@ public class KeyringStartupIntegrationTests
             second.UnlockWindowShown.Should().BeFalse();
             var sp = second.Services;
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            await sp.GetRequiredService<IAppSettingService>().SetAsync("test.marker", "before-backup");
+            await sp.GetRequiredService<IAppSettingService>().SetAsync(TravellingMarker, "3");
 
             var launcher = (AvaloniaBackupDialogLauncher)sp.GetRequiredService<IBackupDialogLauncher>();
             Avalonia.Controls.Window? shown = null;
@@ -163,7 +167,7 @@ public class KeyringStartupIntegrationTests
             page.History.Rows.Should().ContainSingle();
 
             // dato cambiato dopo il backup: il restore deve riportare quello salvato
-            await sp.GetRequiredService<IAppSettingService>().SetAsync("test.marker", "after-backup");
+            await sp.GetRequiredService<IAppSettingService>().SetAsync(TravellingMarker, "5");
 
             // Impostazioni -> "Ripristina..."
             var restore = page.RestoreCommand.ExecuteAsync(null);
@@ -181,7 +185,7 @@ public class KeyringStartupIntegrationTests
             try
             {
                 fourth.UnlockWindowShown.Should().BeFalse("la chiave ricordata apre ancora il database ripristinato");
-                (await fourth.Services.GetRequiredService<IAppSettingService>().GetAsync("test.marker")).Should().Be("before-backup");
+                (await fourth.Services.GetRequiredService<IAppSettingService>().GetAsync(TravellingMarker)).Should().Be("3");
             }
             finally { await StopAsync(fourth); }
         }
