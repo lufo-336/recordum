@@ -6,8 +6,9 @@
 #
 # -Reinstall: se l'app sul telefono è firmata con un'altra chiave (per esempio quella di Fedora), la disinstalla e la
 # reinstalla. DISINSTALLARE CANCELLA TUTTI I DATI DELL'APP SUL TELEFONO: solo finché non ci sono dati da tenere.
+# -NoBackupPrompt: salta la domanda sul «Backup ora» (solo finché sul telefono non ci sono dati veri).
 [CmdletBinding()]
-param([switch]$Reinstall)
+param([switch]$Reinstall, [switch]$NoBackupPrompt)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -44,7 +45,7 @@ if ($connected.Count -gt 1) {
 $serial = $connected[0]
 
 # Regola del dogfooding: un backup manuale prima di ogni installazione sul telefono.
-$answer = Read-Host 'Hai fatto «Backup ora» sul telefono (o non ci sono dati da tenere)? [s/N]'
+$answer = if ($NoBackupPrompt) { 's' } else { Read-Host 'Hai fatto «Backup ora» sul telefono (o non ci sono dati da tenere)? [s/N]' }
 if ($answer -notin @('s', 'S', 'si', 'sì')) { Write-Error 'Interrotto: prima fai «Backup ora» sul telefono.'; exit 1 }
 
 if (-not (Test-Path -LiteralPath $keystore)) {
@@ -63,7 +64,7 @@ finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
 
 $publishArgs = @(
     'publish', (Join-Path $repo 'src\Recordum.Android\Recordum.Android.csproj'),
-    '-c', 'Release', '--no-incremental',
+    '-c', 'Release',
     '-p:AndroidKeyStore=true',
     "-p:AndroidSigningKeyStore=$keystore",
     '-p:AndroidSigningKeyAlias=recordum',
@@ -72,8 +73,10 @@ $publishArgs = @(
 )
 if ($sdkDir) { $publishArgs += "-p:AndroidSdkDirectory=$sdkDir" }
 
-# --no-incremental: una build incrementale dopo una modifica del solo manifest ha prodotto un APK che muore all'avvio
-# (UnsatisfiedLinkError su n_onCreate, sonda).
+# Pulizia prima della publish (dotnet publish non accetta --no-incremental): una build incrementale dopo una modifica
+# del solo manifest ha prodotto un APK che muore all'avvio (UnsatisfiedLinkError su n_onCreate, sonda).
+& dotnet clean (Join-Path $repo 'src\Recordum.Android\Recordum.Android.csproj') -c Release -v q
+if ($LASTEXITCODE -ne 0) { Remove-Item Env:RECORDUM_SIGN_PASS -ErrorAction SilentlyContinue; exit $LASTEXITCODE }
 try {
     & dotnet @publishArgs
     $rc = $LASTEXITCODE

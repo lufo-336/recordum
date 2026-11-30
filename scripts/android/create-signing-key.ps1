@@ -2,11 +2,15 @@
 # La password si salva cifrata con DPAPI (legata all'utente Windows) accanto al keystore, al posto di secret-tool.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\android\create-signing-key.ps1
+#   powershell -ExecutionPolicy Bypass -File scripts\android\create-signing-key.ps1 -GeneratePassword
+#
+# -GeneratePassword: password casuale di 32 caratteri, salvata solo cifrata (DPAPI). Per rileggerla, da questo utente:
+#   [Net.NetworkCredential]::new('', (Get-Content <cartella>\recordum-dogfood.pass.dpapi | ConvertTo-SecureString)).Password
 #
 # Cartella: %LOCALAPPDATA%\Recordum\signing (o $env:RECORDUM_SIGNING_DIR). Per usare la stessa chiave su un'altra
 # macchina basta copiare il .jks e ricordare la password: il file .dpapi vale solo per questo utente su questo PC.
 [CmdletBinding()]
-param()
+param([switch]$GeneratePassword)
 
 $ErrorActionPreference = 'Stop'
 
@@ -32,8 +36,18 @@ function ConvertTo-PlainText([Security.SecureString]$secure) {
     try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
 }
 
-$secure1 = Read-Host -AsSecureString 'Password del keystore (minimo 12 caratteri)'
-$secure2 = Read-Host -AsSecureString 'Ripeti la password'
+if ($GeneratePassword) {
+    $bytes = New-Object byte[] 24
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $generated = [Convert]::ToBase64String($bytes).Replace('+', 'A').Replace('/', 'B')
+    $secure1 = ConvertTo-SecureString $generated -AsPlainText -Force
+    $secure2 = ConvertTo-SecureString $generated -AsPlainText -Force
+    Remove-Variable generated, bytes
+}
+else {
+    $secure1 = Read-Host -AsSecureString 'Password del keystore (minimo 12 caratteri)'
+    $secure2 = Read-Host -AsSecureString 'Ripeti la password'
+}
 $pass1 = ConvertTo-PlainText $secure1
 $pass2 = ConvertTo-PlainText $secure2
 if ($pass1.Length -lt 12) { Write-Error 'Interrotto: la password deve avere almeno 12 caratteri.'; exit 1 }
