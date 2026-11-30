@@ -2915,4 +2915,13 @@ Details: {0}</value>
   <data name="Phone.Habit.Record" xml:space="preserve">
     <value>Record</value>
   </data>
+  <data name="Phone.Settings.LastBackup" xml:space="preserve">
+    <value>Last backup {0}</value>
+  </data>
+  <data name="Phone.Settings.NoBackup" xml:space="preserve">
+    <value>No backup yet</value>
+  </data>
+  <data name="Settings.Category.Security" xml:space="preserve">
+    <value>Security</value>
+  </data>
 </root>

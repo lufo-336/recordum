@@ -251,6 +251,7 @@ public static class Strings
     public static string Settings_Category_Sync => Get("Settings.Category.Sync");
     public static string Settings_Category_Plugins => Get("Settings.Category.Plugins");
     public static string Settings_Category_Ai => Get("Settings.Category.Ai");
+    public static string Settings_Category_Security => Get("Settings.Category.Security");
     public static string Settings_ComingSoon => Get("Settings.ComingSoon");
     public static string Settings_ComingSoon_Sync => Get("Settings.ComingSoon.Sync");
     public static string Settings_ComingSoon_Plugins => Get("Settings.ComingSoon.Plugins");
@@ -659,6 +660,8 @@ public static class Strings
     public static string Dialog_Yes => Get("Dialog.Yes");
     public static string Dialog_No => Get("Dialog.No");
     public static string Phone_Habit_Record => Get("Phone.Habit.Record");
+    public static string Phone_Settings_LastBackup => Get("Phone.Settings.LastBackup");
+    public static string Phone_Settings_NoBackup => Get("Phone.Settings.NoBackup");
     public static string Dialog_Cancel => Get("Dialog.Cancel");
     public static string Confirm_Delete => Get("Confirm.Delete");
     public static string Confirm_Discard => Get("Confirm.Discard");

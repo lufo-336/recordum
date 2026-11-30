@@ -2,9 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Interactivity;
+using Microsoft.Extensions.DependencyInjection;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
+using Recordum.Presentation.ViewModels.Settings;
 using Recordum.Presentation.ViewModels.Timer;
 using Recordum.Presentation.ViewModels.Workspace;
 using Recordum.UI.Diagnostics;
@@ -19,9 +21,12 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 {
     private readonly HomeViewModel _home;
     private readonly ISubjectScreenFactory _screens;
+    private readonly IServiceScopeFactory? _scopes;
     private readonly List<PhoneHabitPage> _pushedPages = [];
+    private readonly List<PhoneSettingsCategoryPage> _pushedSettingsPages = [];
     private readonly HomeView _homeView;
     private readonly TimerStatusBarView _timerBar;
+    private readonly PhoneSettingsPage? _settingsRoot;
     // Il TopLevel va tenuto da parte: allo stacco GetTopLevel(this) può essere già null.
     private TopLevel? _top;
     private IInputPane? _inputPane;
@@ -36,13 +41,15 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 
     /// <summary>La cornice prende la Home e la barra del timer, non <c>MainWindowViewModel</c>: quello apre e ripristina
     /// le schede del computer (<c>Workspace</c>), che sul telefono resterebbero nascoste e mai liberate.</summary>
-    public PhoneShell(HomeViewModel home, TimerStatusBarViewModel timer, ISubjectScreenFactory screens)
+    public PhoneShell(HomeViewModel home, TimerStatusBarViewModel timer, ISubjectScreenFactory screens,
+        IServiceScopeFactory? scopes = null)
     {
         ArgumentNullException.ThrowIfNull(home);
         ArgumentNullException.ThrowIfNull(timer);
         ArgumentNullException.ThrowIfNull(screens);
         _home = home;
         _screens = screens;
+        _scopes = scopes;
 
         InitializeComponent();
         DataContext = home;
@@ -77,10 +84,15 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             Header = Strings.Phone_Tab_Statistics,
             Content = new ComingSoonPage(Strings.Phone_Tab_Statistics, Strings.Phone_Statistics_ComingSoon),
         };
+        if (scopes is not null)
+        {
+            _settingsRoot = new PhoneSettingsPage(scopes);
+            _settingsRoot.CategoryRequested += OnSettingsCategoryRequested;
+        }
         Settings = new NavigationPage
         {
             Header = Strings.Phone_Tab_Settings,
-            Content = new ComingSoonPage(Strings.Phone_Tab_Settings, null),
+            Content = (Page?)_settingsRoot ?? new ComingSoonPage(Strings.Phone_Tab_Settings, null),
         };
 
         Tabs = new TabbedPage
@@ -89,6 +101,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             Pages = new System.Collections.ObjectModel.ObservableCollection<Page> { Today, Search, Statistics, Settings },
         };
         Tabs.SelectedIndex = 0;
+        Tabs.PropertyChanged += OnTabsPropertyChanged;
         NavigationHost.Page = Tabs;
         SheetLayer.PropertyChanged += OnSheetVisibilityChanged;
 
@@ -96,6 +109,10 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         Today.Popped += (_, e) => Release(e.Page);
         Today.PageRemoved += (_, e) => Release(e.Page);
         Today.PoppedToRoot += (_, _) => ReleaseMissing();
+
+        Settings.Popped += (_, e) => ReleaseSettings(e.Page);
+        Settings.PageRemoved += (_, e) => ReleaseSettings(e.Page);
+        Settings.PoppedToRoot += (_, _) => ReleaseMissingSettings();
 
         home.PropertyChanged += OnHomePropertyChanged;
         home.SelectedRowClicked += OnRowOpened;
@@ -193,6 +210,69 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 
     private bool IsAlive(PhoneHabitPage page) => !_disposed && _pushedPages.Contains(page);
 
+    internal static bool IsOpenableSettingsCategory(SettingsCategoryId id) =>
+        id is SettingsCategoryId.Appearance or SettingsCategoryId.Backup;
+
+    private async void OnSettingsCategoryRequested(object? sender, SettingsCategoryId id)
+    {
+        try
+        {
+            await PushSettingsCategoryAsync(id).ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneShell.OpenSettingsCategory", ex);
+        }
+    }
+
+    private void OnTabsPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property.Name == nameof(TabbedPage.SelectedPage)
+            && ReferenceEquals(Tabs.SelectedPage, Settings)
+            && _settingsRoot is not null
+            && Settings.StackDepth == 1)
+        {
+            _ = _settingsRoot.RefreshStatusAsync();
+        }
+    }
+
+    /// <summary>Seleziona la scheda Impostazioni e, se <paramref name="id"/> è apribile sul telefono,
+    /// spinge la sua pagina (una sola: se è già in cima non fa niente; se ce n'è un'altra la toglie prima).</summary>
+    public async Task<PhoneSettingsCategoryPage?> PushSettingsCategoryAsync(SettingsCategoryId id)
+    {
+        if (_disposed || _scopes is null || !IsOpenableSettingsCategory(id)) return null;
+
+        if (!ReferenceEquals(Tabs.SelectedPage, Settings))
+            Tabs.SelectedIndex = 3;
+        if (Settings.IsNavigating) return null;
+
+        if (Settings.CurrentPage is PhoneSettingsCategoryPage current && current.CategoryId == id)
+            return IsSettingsPageAlive(current) ? current : null;
+
+        if (Settings.StackDepth > 1)
+        {
+            await Settings.PopToRootAsync().ConfigureAwait(true);
+            if (_disposed || Settings.IsNavigating) return null;
+        }
+
+        var page = new PhoneSettingsCategoryPage(_scopes, id);
+        _pushedSettingsPages.Add(page);
+        try
+        {
+            await Settings.PushAsync(page).ConfigureAwait(true);
+            return IsSettingsPageAlive(page) ? page : null;
+        }
+        catch
+        {
+            if (_pushedSettingsPages.Remove(page)) page.Dispose();
+            throw;
+        }
+    }
+
+    private bool IsSettingsPageAlive(PhoneSettingsCategoryPage page) => !_disposed && _pushedSettingsPages.Contains(page);
+
     public bool HandleBack()
     {
         if (Sheet.IsOpen) { Sheet.Close(null); return true; }
@@ -239,6 +319,25 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     {
         foreach (var page in _pushedPages.Where(p => !Today.NavigationStack.Contains(p)).ToList())
             Release(page);
+    }
+
+    private void ReleaseSettings(Page? page)
+    {
+        if (page is PhoneSettingsCategoryPage category && _pushedSettingsPages.Remove(category))
+            category.Dispose();
+        if (!_disposed && _settingsRoot is not null && Settings.StackDepth == 1)
+            _ = _settingsRoot.RefreshStatusAsync();
+    }
+
+    private void ReleaseMissingSettings()
+    {
+        foreach (var page in _pushedSettingsPages.Where(p => !Settings.NavigationStack.Contains(p)).ToList())
+        {
+            if (_pushedSettingsPages.Remove(page))
+                page.Dispose();
+        }
+        if (!_disposed && _settingsRoot is not null && Settings.StackDepth == 1)
+            _ = _settingsRoot.RefreshStatusAsync();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -307,6 +406,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         _home.SelectedRowClicked -= OnRowOpened;
         _home.HabitActivationRequested -= OnRowOpened;
         _home.GroupCreated -= OnGroupCreated;
+        Tabs.PropertyChanged -= OnTabsPropertyChanged;
+        if (_settingsRoot is not null)
+            _settingsRoot.CategoryRequested -= OnSettingsCategoryRequested;
         // HomeView si abbona alla Home quando riceve il DataContext: senza, la cornice vecchia resta viva quanto la Home.
         _homeView.DataContext = null;
         _timerBar.DataContext = null;
@@ -316,6 +418,11 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             page.Dispose();
         _pushedPages.Clear();
         foreach (var page in Today.NavigationStack.OfType<PhoneHabitPage>())
+            page.Dispose();
+        foreach (var page in _pushedSettingsPages)
+            page.Dispose();
+        _pushedSettingsPages.Clear();
+        foreach (var page in Settings.NavigationStack.OfType<PhoneSettingsCategoryPage>())
             page.Dispose();
     }
 }

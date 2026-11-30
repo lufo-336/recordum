@@ -21,6 +21,7 @@
     <Style Selector="TextBlock.hint">
       <Setter Property="FontSize" Value="{StaticResource FontSize.Small}"/>
       <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="ctl|RowPreview">
       <Setter Property="Margin" Value="0,2,0,0"/>
@@ -34,14 +35,14 @@
                  Text="{x:Static res:Strings.Settings_Category_Appearance}"/>
 
       <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.Settings_Theme}"/>
-      <StackPanel x:Name="ThemeSegments" Orientation="Horizontal" Spacing="4" Margin="0,0,0,16">
+      <WrapPanel x:Name="ThemeSegments" Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" Margin="0,0,0,16">
         <RadioButton x:Name="ThemeSystem" Classes="segment" GroupName="theme" Content="{x:Static res:Strings.Settings_Theme_System}"
                      IsChecked="{CompiledBinding ThemeMode, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:ThemeMode.System}}"/>
         <RadioButton x:Name="ThemeLight" Classes="segment" GroupName="theme" Content="{x:Static res:Strings.Settings_Theme_Light}"
                      IsChecked="{CompiledBinding ThemeMode, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:ThemeMode.Light}}"/>
         <RadioButton x:Name="ThemeDark" Classes="segment" GroupName="theme" Content="{x:Static res:Strings.Settings_Theme_Dark}"
                      IsChecked="{CompiledBinding ThemeMode, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:ThemeMode.Dark}}"/>
-      </StackPanel>
+      </WrapPanel>
 
       <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.Settings_Appearance_HomeRows}"/>
       <RadioButton x:Name="RowsCompact" Classes="homerows" GroupName="homerows"

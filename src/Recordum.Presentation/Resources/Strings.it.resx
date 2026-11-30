@@ -2901,4 +2901,13 @@ Dettagli: {0}</value>
   <data name="Phone.Habit.Record" xml:space="preserve">
     <value>Registra</value>
   </data>
+  <data name="Phone.Settings.LastBackup" xml:space="preserve">
+    <value>Ultimo backup {0}</value>
+  </data>
+  <data name="Phone.Settings.NoBackup" xml:space="preserve">
+    <value>Nessun backup ancora</value>
+  </data>
+  <data name="Settings.Category.Security" xml:space="preserve">
+    <value>Sicurezza</value>
+  </data>
 </root>

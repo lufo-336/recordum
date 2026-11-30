@@ -9,12 +9,14 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="24" Spacing="6">
       <TextBlock Classes="h1" FontFamily="{DynamicResource Font.Serif}" FontSize="22" Margin="0,0,0,8"
-                 Text="{x:Static res:Strings.Settings_DataAndBackup}"/>
+                 TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_DataAndBackup}"/>
 
       <!-- Backup automatico -->
       <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.Backup_Settings_Title}"/>
-      <CheckBox Name="EnabledBox" Content="{x:Static res:Strings.Backup_Settings_Enabled}"
-                IsChecked="{CompiledBinding Settings.IsEnabled, Mode=TwoWay}"/>
+      <CheckBox Name="EnabledBox"
+                IsChecked="{CompiledBinding Settings.IsEnabled, Mode=TwoWay}">
+        <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Backup_Settings_Enabled}"/>
+      </CheckBox>
       <TextBlock Text="{x:Static res:Strings.Backup_Settings_Frequency}"/>
       <TextBox Name="FrequencyBox" Text="{CompiledBinding Settings.FrequencyDays, Mode=TwoWay}"
                AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Frequency}"/>
@@ -47,12 +49,12 @@
                AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
       <TextBlock Name="OffWarning" TextWrapping="Wrap" IsVisible="{CompiledBinding AutoBackupOffWarning}"
                  Foreground="{DynamicResource Brush.Danger}" Text="{CompiledBinding AutoBackupOffText}"/>
-      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-        <Button Name="TestButton" Content="{x:Static res:Strings.Backup_Settings_Test}"
+      <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
+        <Button Name="TestButton" Margin="0,0,8,4" Content="{x:Static res:Strings.Backup_Settings_Test}"
                 Command="{CompiledBinding Settings.TestCommand}"/>
-        <Button Name="SaveButton" Classes="primary" Content="{x:Static res:Strings.Backup_Settings_Save}"
+        <Button Name="SaveButton" Classes="primary" Margin="0,0,0,4" Content="{x:Static res:Strings.Backup_Settings_Save}"
                 Command="{CompiledBinding Settings.SaveCommand}"/>
-      </StackPanel>
+      </WrapPanel>
       <TextBlock Name="TestResult" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextMuted}"
                  Text="{CompiledBinding Settings.TestResultMessage}"/>
 
@@ -96,12 +98,18 @@
       <!-- Foto: come si conservano quelle scelte per le voci del diario (D10) -->
       <StackPanel Name="PhotosPanel" Spacing="4" Margin="0,16,0,0">
         <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.Settings_Photos_Title}"/>
-        <RadioButton Name="PhotoModeResizeAndClean" GroupName="PhotoMode" Content="{x:Static res:Strings.Settings_Photos_Mode_ResizeAndClean}"
-                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.ResizeAndClean}}"/>
-        <RadioButton Name="PhotoModeCleanOnly" GroupName="PhotoMode" Content="{x:Static res:Strings.Settings_Photos_Mode_CleanOnly}"
-                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.CleanOnly}}"/>
-        <RadioButton Name="PhotoModeKeepOriginal" GroupName="PhotoMode" Content="{x:Static res:Strings.Settings_Photos_Mode_KeepOriginal}"
-                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.KeepOriginal}}"/>
+        <RadioButton Name="PhotoModeResizeAndClean" GroupName="PhotoMode"
+                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.ResizeAndClean}}">
+          <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_Photos_Mode_ResizeAndClean}"/>
+        </RadioButton>
+        <RadioButton Name="PhotoModeCleanOnly" GroupName="PhotoMode"
+                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.CleanOnly}}">
+          <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_Photos_Mode_CleanOnly}"/>
+        </RadioButton>
+        <RadioButton Name="PhotoModeKeepOriginal" GroupName="PhotoMode"
+                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.KeepOriginal}}">
+          <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_Photos_Mode_KeepOriginal}"/>
+        </RadioButton>
         <TextBlock Name="PhotoGpsWarning" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
                    IsVisible="{CompiledBinding Photos.ShowsGpsWarning}" Text="{x:Static res:Strings.Settings_Photos_GpsWarning}"/>
         <TextBlock Name="PhotoError" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
