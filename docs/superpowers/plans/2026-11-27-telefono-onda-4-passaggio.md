@@ -237,3 +237,10 @@ Piano: test rossi di Claude, codice ad agy (brief `brief-task11-fix.md`), poi re
   `CanHideInRecents`, `IsConfirmingUser`.
 - **Resta**: review Argon delle correzioni (`review-task11-fix-report.md`), poi Step 3 sul Galaxy (blocco dopo 1 min,
   recenti coperte, ripasso acceso a mano, abbassare da Blocco schermo → riquadro del PIN, 5 passphrase sbagliate sul velo).
+- **Review delle correzioni**: i Gemini di agy sono **a quota esaurita fino al ~2026-12-03** (Argon, Neon, Hydrogen); review
+  fatta col pool Claude (`--pool claude`, Sonnet 193 s): 0 ALTA, 1 MEDIA, 3 BASSA, tutte vere, e due coincidono con la
+  revisione di sicurezza automatica. Corrette in e7ad7efe con un test rosso ciascuna: `PassphraseAttempts` singleton (un
+  solo conto degli errori per velo, foglio e ripasso), pausa durante un riquadro di Impostazioni registrata con al più 1
+  minuto di grazia, guasto del riquadro = conferma mancata, il velo chiude il foglio aperto sotto. Verdi: Presentation
+  123/123, UI `SecurityPageTests` 23/23, `PhoneStartupHostTests` 5/5, `PhoneSettingsPagesTests` 16/16, Android.
+- **Prossimo**: CI di e7ad7efe, poi Step 3 del Task 11 sul Galaxy (elenco sopra), poi Task 12.
