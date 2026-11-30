@@ -11,8 +11,13 @@ public class DataAndBackupPageViewModelTests
     private sealed class FakeSecrets(bool dbKeyPresent) : ISecretStore
     {
         public bool DbKeyPresent { get; private set; } = dbKeyPresent;
+        public int DbKeyReads { get; private set; }
         public bool IsAvailable => true;
-        public string? TryRead(SecretKind kind) => kind == SecretKind.DbKey && DbKeyPresent ? "k" : null;
+        public string? TryRead(SecretKind kind)
+        {
+            if (kind == SecretKind.DbKey) DbKeyReads++;
+            return kind == SecretKind.DbKey && DbKeyPresent ? "k" : null;
+        }
         public void Write(SecretKind kind, string value) { }
         public void Delete(SecretKind kind) { if (kind == SecretKind.DbKey) DbKeyPresent = false; }
     }
@@ -36,15 +41,15 @@ public class DataAndBackupPageViewModelTests
     [Fact]
     public async Task ShowDeviceKey_is_what_the_composition_says_in_both_directions()
     {
-        (await LoadedAsync(showDeviceKey: true)).ShowDeviceKey.Should().BeTrue();
-        (await LoadedAsync(showDeviceKey: false)).ShowDeviceKey.Should().BeFalse();
-    }
+        var shown = Build(showDeviceKey: true);
+        await shown.Page.LoadAsync();
+        shown.Page.ShowDeviceKey.Should().BeTrue();
+        shown.Secrets.DbKeyReads.Should().Be(1);
 
-    private static async Task<DataAndBackupPageViewModel> LoadedAsync(bool showDeviceKey)
-    {
-        var b = Build(showDeviceKey: showDeviceKey);
-        await b.Page.LoadAsync();
-        return b.Page;
+        var hidden = Build(showDeviceKey: false);
+        await hidden.Page.LoadAsync();
+        hidden.Page.ShowDeviceKey.Should().BeFalse();
+        hidden.Secrets.DbKeyReads.Should().Be(0);
     }
 
     [Fact]

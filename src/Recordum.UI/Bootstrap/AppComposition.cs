@@ -34,6 +34,7 @@ public static class AppComposition
         var services = new ServiceCollection();
         services.AddRecordumCore(options);
         services.AddRecordumAvaloniaCommon();
+        services.AddSingleton(head);
         head.AddShellServices(services);
         AddHeadDependentServices(services, head);
         // Dopo le registrazioni di testa/core, cosi' la chiave decisa dallo sblocco vince su qualunque default.
@@ -50,7 +51,7 @@ public static class AppComposition
     }
 
     /// <summary>Registrazioni che dipendono da una scelta della testa: densità predefinita della Home e visibilità
-    /// della riga chiave dispositivo nelle impostazioni (su Windows lo sblocco è DPAPI, non c'è portachiavi).</summary>
+    /// della riga chiave dispositivo nella pagina Dati e backup.</summary>
     public static void AddHeadDependentServices(IServiceCollection services, IAppHead head)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -65,7 +66,7 @@ public static class AppComposition
             sp.GetRequiredService<ISecretStore>(),
             sp.GetRequiredService<IConfirmationDialog>(),
             sp.GetRequiredService<PhotoImportSettingsViewModel>(),
-            showDeviceKey: !head.UsesWindowsDpapi));
+            showDeviceKey: head.ShowsDeviceKeyInBackupPage));
     }
 
     /// <summary>Dove vive la passphrase dell'auto-backup: DPAPI su Windows (come WPF), il portachiavi altrove.</summary>

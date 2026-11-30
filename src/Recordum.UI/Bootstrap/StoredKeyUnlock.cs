@@ -14,7 +14,13 @@ public static class StoredKeyUnlock
     /// <param name="CanRemember">Il portachiavi c'e' (falso anche se non ha risposto in tempo).</param>
     /// <param name="Rejected">La chiave ricordata non apriva piu' i dati ed e' stata cancellata.</param>
     /// <param name="Reason">Perche' <paramref name="CanRemember"/> e' falso, quando lo e'.</param>
-    public sealed record Result(IDbKeyProvider? Provider, bool CanRemember, bool Rejected, RememberUnavailableReason Reason);
+    /// <param name="Declined">Perché il portachiavi ha rifiutato lo sblocco (impronta/blocco schermo).</param>
+    public sealed record Result(
+        IDbKeyProvider? Provider,
+        bool CanRemember,
+        bool Rejected,
+        RememberUnavailableReason Reason,
+        SecretDeclineReason? Declined = null);
 
     /// <param name="missing">Motivo esposto quando il portachiavi non è disponibile (deciso dalla testa).</param>
     public static async Task<Result> RunAsync(IDbUnlockService service, DbUnlockState state, TimeSpan cap, RememberUnavailableReason missing)
@@ -26,7 +32,12 @@ public static class StoredKeyUnlock
                 ? await service.TryUnlockWithStoredKeyAsync(abandoned.Token).ConfigureAwait(false)
                 : new StoredKeyResult(StoredKeyOutcome.NoStoredKey, null);
             // Dopo il tentativo: la sonda e' gia' stata fatta e messa in cache. Prima di lui, sarebbe una seconda attesa.
-            return new Result(attempt.Provider, service.CanRememberOnDevice, attempt.Outcome == StoredKeyOutcome.StoredKeyRejected, missing);
+            return new Result(
+                attempt.Provider,
+                service.CanRememberOnDevice,
+                attempt.Outcome == StoredKeyOutcome.StoredKeyRejected,
+                missing,
+                attempt.Outcome == StoredKeyOutcome.Declined ? attempt.Declined : null);
         });
         using var delayCts = new CancellationTokenSource();
         var winner = await Task.WhenAny(work, Task.Delay(cap, delayCts.Token)).ConfigureAwait(false);

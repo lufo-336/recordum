@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Presentation.Bootstrap;
+using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Startup;
 using Recordum.UI.Bootstrap;
@@ -31,6 +32,8 @@ public sealed class DesktopHead(IReadOnlyList<string> args) : IAppHead
 
     public bool UsesWindowsDpapi => OperatingSystem.IsWindows();
 
+    public bool ShowsDeviceKeyInBackupPage => !UsesWindowsDpapi;
+
     public HomeRows DefaultHomeRows => HomeRows.Comfortable;
 
     public bool RunsSync => true;
@@ -41,4 +44,10 @@ public sealed class DesktopHead(IReadOnlyList<string> args) : IAppHead
     public TimeSpan ElapsedSinceProcessStart() => Stopwatch.GetElapsedTime(_start);
 
     public void Report(string line) => CrashLogger.Info(line);
+
+    public DeviceUnlockMode? ProposedUnlockMode => null;
+
+    public bool DefaultRememberOnDevice => true;
+
+    public DeviceUnlockMode? DeclinedUnlockMode(ISecretStore secrets) => null;
 }

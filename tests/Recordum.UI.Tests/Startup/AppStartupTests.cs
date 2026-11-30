@@ -7,6 +7,7 @@ using Recordum.Core.Abstractions.Security;
 using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Startup;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Diagnostics;
@@ -203,17 +204,69 @@ public class AppStartupTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(DeviceUnlockMode.ScreenLock)]
+    [InlineData(null)]
+    public async Task Declined_unlock_passes_the_declined_mode_as_proposed_mode_to_UnlockViewModel(DeviceUnlockMode? declinedMode)
+    {
+        // Su Windows il database si apre con DPAPI (DbUnlockService), senza la pagina della passphrase: il caso esiste
+        // solo dove lo sblocco passa dal portachiavi (Linux in CI, Android sul telefono).
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Su Windows lo sblocco è DPAPI: nessuna pagina della passphrase.");
+        using var _ = TestCulture.Pin();
+        var dir = NewDir();
+        CrashLogger.ResetForTests();
+        var options = ResolveTempOptions(dir);
+        var expectedLabel = declinedMode == DeviceUnlockMode.ScreenLock
+            ? Strings.Unlock_ScreenLock_Enable
+            : Strings.Unlock_Biometric_Enable;
+        var head = new FakeAppHead
+        {
+            Options = options,
+            SecretStoreFactory = _ => new DecliningSecretStore(SecretDeclineReason.Cancelled),
+            ProposedUnlockMode = DeviceUnlockMode.Biometric,
+            DeclinedMode = declinedMode,
+        };
+        var host = new FakeStartupHost(options);
+        var startup = new AppStartup(head, host);
+        try
+        {
+            var setup = AppComposition.CreateUnlockService(options, new NullSecretStore());
+            var created = await setup.UnlockAsync(
+                DbUnlockState.NeedsCreation,
+                "correct horse battery",
+                RememberChoice.LeaveAsIs,
+                TestContext.Current.CancellationToken);
+            created.Outcome.Should().Be(UnlockOutcome.Unlocked);
+            SqliteConnection.ClearAllPools();
+
+            var sp = await startup.RunAsync();
+
+            sp.Should().NotBeNull();
+            host.CapturedUnlockViewModel.Should().NotBeNull();
+            host.CapturedUnlockViewModel!.RememberLabel.Should().Be(expectedLabel);
+        }
+        finally
+        {
+            await startup.DisposeAsync();
+            SqliteConnection.ClearAllPools();
+            CrashLogger.ResetForTests();
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
     private sealed class FakeStartupHost(RecordumOptions options) : IStartupHost
     {
         public List<string> Calls { get; } = [];
         public string? FatalMessage { get; private set; }
         public string? FatalLogPath { get; private set; }
+        public UnlockViewModel? CapturedUnlockViewModel { get; private set; }
 
         public void ShowWaiting(string status) => Calls.Add($"waiting:{status}");
 
         public async Task<IDbKeyProvider?> UnlockAsync(UnlockViewModel viewModel)
         {
             Calls.Add("unlock");
+            CapturedUnlockViewModel = viewModel;
             var unlock = AppComposition.CreateUnlockService(options, new NullSecretStore());
             var state = unlock.DetectState();
             var result = await unlock.UnlockAsync(state, "correct horse battery", RememberChoice.LeaveAsIs);
@@ -246,5 +299,16 @@ public class AppStartupTests
     private sealed class FailingStep : IStartupStep
     {
         public Task RunAsync(CancellationToken ct = default) => throw new InvalidOperationException("boom");
+    }
+
+    private sealed class DecliningSecretStore(SecretDeclineReason reason) : ISecretStore
+    {
+        public bool IsAvailable => true;
+        public string? TryRead(SecretKind kind) =>
+            kind == SecretKind.DbKey
+                ? throw new SecretStoreUnavailableException("declined", reason)
+                : null;
+        public void Write(SecretKind kind, string value) { }
+        public void Delete(SecretKind kind) { }
     }
 }

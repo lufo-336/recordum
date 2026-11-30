@@ -285,6 +285,11 @@ public sealed partial class DbUnlockService : IDbUnlockService
         {
             encoded = _secrets.TryRead(SecretKind.DbKey);
         }
+        catch (SecretStoreUnavailableException ex) when (ex.Declined is { } reason)
+        {
+            LogSecretStoreFailed(ex, "read");
+            return new StoredKeyResult(StoredKeyOutcome.Declined, null, reason);
+        }
         catch (SecretStoreUnavailableException ex)
         {
             LogSecretStoreFailed(ex, "read");

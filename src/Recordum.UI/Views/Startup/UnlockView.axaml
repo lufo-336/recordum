@@ -25,6 +25,19 @@
                TextWrapping="Wrap"
                Foreground="{DynamicResource Brush.Danger}"
                FontSize="{DynamicResource FontSize.Small}"/>
+    <Border Name="DeclinedBanner"
+            IsVisible="{Binding ShowDeclined}"
+            Background="{DynamicResource Brush.WarningSurface}"
+            BorderBrush="{DynamicResource Brush.Warning}"
+            BorderThickness="1"
+            CornerRadius="6"
+            Padding="10,8">
+      <TextBlock Name="DeclinedText"
+                 Text="{Binding DeclinedMessage}"
+                 TextWrapping="Wrap"
+                 Foreground="{DynamicResource Brush.Warning}"
+                 FontSize="{DynamicResource FontSize.Small}"/>
+    </Border>
     <TextBlock Text="{x:Static res:Strings.Unlock_PassphraseLabel}"
                Foreground="{DynamicResource Brush.TextMuted}"
                FontSize="{DynamicResource FontSize.Small}"/>
@@ -35,11 +48,20 @@
                  FontSize="{DynamicResource FontSize.Small}"/>
       <TextBox Name="ConfirmBox" PasswordChar="•" Text="{Binding Confirmation, Mode=TwoWay}"/>
     </StackPanel>
-    <CheckBox Name="RememberBox" Content="{Binding RememberLabel}"
-              AutomationProperties.Name="{x:Static res:Strings.Unlock_RememberOnDevice}"
+    <CheckBox Name="RememberBox"
+              AutomationProperties.Name="{Binding RememberLabel}"
               IsVisible="{Binding ShowRemember}"
               IsEnabled="{Binding CanRemember}"
-              IsChecked="{Binding RememberOnDevice, Mode=TwoWay}"/>
+              IsChecked="{Binding RememberOnDevice, Mode=TwoWay}">
+      <TextBlock TextWrapping="Wrap" Text="{Binding RememberLabel}"/>
+    </CheckBox>
+    <TextBlock Name="BiometricFallbackText"
+               Text="{Binding BiometricFallbackHint}"
+               IsVisible="{Binding BiometricFallbackHint, Converter={x:Static ObjectConverters.IsNotNull}}"
+               TextWrapping="Wrap"
+               Margin="24,0,0,0"
+               Foreground="{DynamicResource Brush.TextMuted}"
+               FontSize="{DynamicResource FontSize.Small}"/>
     <TextBlock Name="RememberUnavailableText" Text="{Binding RememberUnavailableHint}"
                IsVisible="{Binding ShowRememberUnavailable}"
                TextWrapping="Wrap"
@@ -50,12 +72,20 @@
                TextWrapping="Wrap"
                Foreground="{DynamicResource Brush.Danger}"
                FontSize="{DynamicResource FontSize.Small}"/>
-    <Button Name="SubmitButton" Classes="primary"
-            HorizontalAlignment="Right" Padding="16,8"
-            IsEnabled="{Binding !IsBusy}"
-            IsDefault="True"
-            Command="{Binding SubmitCommand}"
-            Content="{x:Static res:Strings.Unlock_Submit}"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Name="RetryBiometricButton"
+              Padding="16,8"
+              IsVisible="{Binding ShowRetryBiometric}"
+              IsEnabled="{Binding !IsBusy}"
+              Command="{Binding RetryBiometricCommand}"
+              Content="{x:Static res:Strings.Unlock_RetryBiometric}"/>
+      <Button Name="SubmitButton" Classes="primary"
+              Padding="16,8"
+              IsEnabled="{Binding !IsBusy}"
+              IsDefault="True"
+              Command="{Binding SubmitCommand}"
+              Content="{x:Static res:Strings.Unlock_Submit}"/>
+    </StackPanel>
     <!-- Alla creazione l'avvertenza e' gia' nel Hint sopra: dirla due volte e' rumore. Agli avvii dopo, e' l'unica. -->
     <TextBlock Name="LostPassphraseText" Text="{x:Static res:Strings.Unlock_LostPassphrase}" TextWrapping="Wrap" Margin="0,4,0,0"
                IsVisible="{Binding !RequiresConfirmation}"
