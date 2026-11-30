@@ -209,3 +209,12 @@ argine: le API di Avalonia sbagliate le ha corrette il compilatore, i difetti di
      usa (spec §8.4). Eventuale: nascondere la riga sotto la 33.
   4. *Basso*: nessun limite ai tentativi di passphrase sul velo; ogni tentativo costa ~1 s di Argon2id e la passphrase è
      ≥12 caratteri. Eventuale: attesa crescente dopo qualche errore.
+- **Review Argon del Task 11 letta** (ALTA 0, MEDIA 3, BASSA 1; rapporto in
+  `.superpowers/sdd/2026-11-24-telefono-onda-4/review-task11-report.md`, git-ignored). Le tre MEDIA sembrano vere, da
+  correggere con un test rosso ciascuna:
+  1. `AppLockViewModel`: corse fra pausa/ripresa e le attese (passphrase giusta che finisce mentre l'app è in secondo
+     piano → sbloccata senza pausa ricordata; `OnPaused` durante `GetModeAsync` in `OnResumedAsync`).
+  2. Velo su: la cornice sotto resta abilitata e col fuoco (tastiera, Tab). Disabilitare cornice e ripasso mentre
+     `IsLocked` e dare il fuoco al campo del velo.
+  3. `SecurityPage`: `RadioButton` OneWay; se `SetModeAsync` fallisce la UI resta sul modo fallito (il ViewModel non
+     notifica). Riaffermare la selezione forzando la notifica, o gestire `IsChecked` dal comando.
