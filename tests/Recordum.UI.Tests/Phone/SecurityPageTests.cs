@@ -1,0 +1,454 @@
+// TestCulture.Pin() fissa it-IT: le etichette attese sono in italiano.
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Recordum.Core.Abstractions.Security;
+using Recordum.Core.Abstractions.Services;
+using Recordum.Presentation.Services;
+using Recordum.Presentation.ViewModels;
+using Recordum.Presentation.ViewModels.Settings;
+using Recordum.Presentation.ViewModels.Startup;
+using Recordum.Presentation.ViewModels.Timer;
+using Recordum.Presentation.ViewModels.Workspace;
+using Recordum.UI.Bootstrap;
+using Recordum.UI.Phone;
+using Recordum.UI.Tests.Fixtures;
+using Recordum.UI.Views.Settings;
+using Xunit;
+
+namespace Recordum.UI.Tests.Phone;
+
+/// <summary>Impostazioni › Sicurezza sul telefono (schermi 2a e 2b), il velo di "Blocca di nuovo" e il ripasso della
+/// passphrase (piano onda 4, Task 11).</summary>
+public class SecurityPageTests
+{
+    private sealed class FakeKeys(params DeviceUnlockMode[] supported) : IDeviceKeyAccess
+    {
+        public DeviceUnlockMode Mode { get; set; } = DeviceUnlockMode.ScreenLock;
+        public IReadOnlyList<DeviceUnlockMode> SupportedModes { get; } = supported;
+        public DeviceUnlockMode? ProposedMode => null;
+        public Task<DeviceUnlockMode> GetModeAsync(CancellationToken ct = default) => Task.FromResult(Mode);
+        public Task SetModeAsync(DeviceUnlockMode mode, CancellationToken ct = default) { Mode = mode; return Task.CompletedTask; }
+        public Task<bool> ConfirmUserAsync(CancellationToken ct = default) => Task.FromResult(false);
+    }
+
+    private sealed class FakeCheck : IPassphraseCheck
+    {
+        public Task<bool> MatchesAsync(string passphrase, CancellationToken ct = default) =>
+            Task.FromResult(passphrase == "correct horse battery staple");
+    }
+
+    private sealed record Shown(Window Window, PhoneShell Shell, PrivateDbHost Db);
+
+    private static readonly DeviceUnlockMode[] AuthorPhone =
+        [DeviceUnlockMode.ScreenLock, DeviceUnlockMode.Remembered, DeviceUnlockMode.PassphraseEachTime];
+
+    private static PrivateDbHost NewDb(FakeKeys keys) => new("phonesecurity", s =>
+    {
+        s.AddRecordumPhoneShell();
+        s.AddSingleton<IDeviceKeyAccess>(keys);
+        s.AddSingleton<IPassphraseCheck, FakeCheck>();
+    });
+
+    private static async Task<Shown> ShowAsync(PrivateDbHost db)
+    {
+        var home = db.Provider.GetRequiredService<HomeViewModel>();
+        var shell = new PhoneShell(home, db.Provider.GetRequiredService<TimerStatusBarViewModel>(),
+            db.Provider.GetRequiredService<ISubjectScreenFactory>(), db.Provider.GetRequiredService<IServiceScopeFactory>());
+        db.Provider.GetRequiredService<PhoneNavigator>().Shell = shell;
+        var window = new Window { Width = 360, Height = 780, Content = shell };
+        window.Show();
+        await home.LoadCommand.ExecuteAsync(null);
+        PrivateDbHost.Pump();
+        return new Shown(window, shell, db);
+    }
+
+    private static async Task UntilAsync(Func<bool> done)
+    {
+        for (var i = 0; i < 200 && !done(); i++)
+        {
+            await Task.Delay(10);
+            PrivateDbHost.Pump();
+        }
+        done().Should().BeTrue("la condizione doveva avverarsi entro il tempo");
+    }
+
+    private static T Named<T>(Visual root, string name) where T : Control =>
+        root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    private static void Tap(Window window, Control control)
+    {
+        var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
+        PrivateDbHost.Pump();
+    }
+
+    private static async Task<SecurityPage> OpenSecurityAsync(Shown s)
+    {
+        var page = await s.Shell.PushSettingsCategoryAsync(SettingsCategoryId.Security);
+        page.Should().NotBeNull("Sicurezza si apre sul telefono");
+        await page!.LoadingTask;
+        await UntilAsync(() => !s.Shell.Settings.IsNavigating);
+        PrivateDbHost.Pump();
+        return page.GetVisualDescendants().OfType<SecurityPage>().Should().ContainSingle().Subject;
+    }
+
+    private static void AssertInside(Window window, Control c)
+    {
+        c.IsEffectivelyVisible.Should().BeTrue(c.Name);
+        c.Bounds.Width.Should().BeGreaterThan(0, c.Name);
+        var origin = c.TranslatePoint(default, window)!.Value;
+        origin.X.Should().BeGreaterThanOrEqualTo(-0.5, c.Name);
+        (origin.X + c.Bounds.Width).Should().BeLessThanOrEqualTo(360.5, c.Name);
+    }
+
+    [AvaloniaFact]
+    public void Phone_settings_have_Security_and_the_computer_does_not()
+    {
+        // Spec §8.6: l'onda 4 non tocca le Impostazioni del computer.
+        var phoneDb = NewDb(new FakeKeys(AuthorPhone));
+        using (var scope = phoneDb.Provider.CreateScope())
+            scope.ServiceProvider.GetRequiredService<SettingsWindowViewModel>().Categories
+                .Should().Contain(c => c.Id == SettingsCategoryId.Security && c.IsEnabled);
+
+        var desktopDb = new PrivateDbHost("desktopsecurity");
+        using (var scope = desktopDb.Provider.CreateScope())
+            scope.ServiceProvider.GetRequiredService<SettingsWindowViewModel>().Categories
+                .Should().NotContain(c => c.Id == SettingsCategoryId.Security);
+
+        PhoneShell.IsOpenableSettingsCategory(SettingsCategoryId.Security).Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public void Phone_shell_registers_the_security_services()
+    {
+        var db = NewDb(new FakeKeys(AuthorPhone));
+
+        db.Provider.GetRequiredService<SecurityPreferences>()
+            .Should().BeSameAs(db.Provider.GetRequiredService<SecurityPreferences>(), "una sola per processo, come HomeRowsPreference");
+        db.Provider.GetRequiredService<AppLockViewModel>()
+            .Should().BeSameAs(db.Provider.GetRequiredService<AppLockViewModel>(), "il velo sopravvive alle activity ricreate");
+        db.Provider.GetRequiredService<PassphraseReminderViewModel>().Should().NotBeNull();
+        new ServiceCollection().AddRecordumPhoneShell()
+            .Should().Contain(d => d.ServiceType == typeof(IPassphraseCheck));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task Security_page_png(string theme)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var s = await ShowAsync(NewDb(new FakeKeys(AuthorPhone)));
+        try
+        {
+            var page = await OpenSecurityAsync(s);
+
+            // Apertura: un'opzione per modo del telefono, quella attiva scelta.
+            var options = page.GetVisualDescendants().OfType<RadioButton>()
+                .Where(r => r.Name is not null && r.Name.StartsWith("Opening_", StringComparison.Ordinal)).ToList();
+            options.Select(o => o.Name).Should().Equal("Opening_ScreenLock", "Opening_Remembered", "Opening_PassphraseEachTime");
+            options.Single(o => o.IsChecked == true).Name.Should().Be("Opening_ScreenLock");
+
+            // Le quattro righe di "Mentre la usi".
+            var relock = Named<Button>(page, "RelockRow");
+            var recents = Named<ToggleSwitch>(page, "HideInRecentsToggle");
+            var reminder = Named<Button>(page, "ReminderRow");
+            var change = Named<Control>(page, "ChangePassphraseRow");
+            foreach (var c in new Control[] { relock, recents, reminder, change })
+                AssertInside(s.Window, c);
+            relock.Bounds.Width.Should().BeGreaterThanOrEqualTo(300, "le righe vanno da bordo a bordo");
+            relock.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Should().Contain("Dopo 5 minuti");
+            recents.IsChecked.Should().BeTrue();
+            reminder.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Should().Contain("Mai");
+            change.IsEnabled.Should().BeFalse("Cambia passphrase arriva dopo");
+            change.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Should().Contain("In arrivo");
+
+            // Le righe in ordine verticale: Blocca di nuovo, recenti, ripasso, cambia.
+            double Top(Control c) => c.TranslatePoint(default, s.Window)!.Value.Y;
+            new[] { Top(relock), Top(recents), Top(reminder), Top(change) }.Should().BeInAscendingOrder();
+            Top(options[^1]).Should().BeLessThan(Top(relock), "Apertura sta sopra Mentre la usi");
+
+            ScreenshotProbeTests.Capture(s.Window, $"phone-security-{theme}");
+        }
+        finally
+        {
+            s.Shell.Dispose();
+            s.Window.Close();
+            app.RequestedThemeVariant = before;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Without_asking_hides_the_relock_row()
+    {
+        using var _ = TestCulture.Pin();
+        var s = await ShowAsync(NewDb(new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.Remembered }));
+        try
+        {
+            var page = await OpenSecurityAsync(s);
+
+            Named<Button>(page, "RelockRow").IsEffectivelyVisible.Should().BeFalse();
+            Named<Button>(page, "ReminderRow").IsEffectivelyVisible.Should().BeTrue();
+        }
+        finally
+        {
+            s.Shell.Dispose();
+            s.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Relock_row_opens_a_page_of_choices_and_a_choice_comes_back()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb(new FakeKeys(AuthorPhone));
+        var s = await ShowAsync(db);
+        try
+        {
+            var page = await OpenSecurityAsync(s);
+            var depth = s.Shell.Settings.StackDepth;
+
+            Tap(s.Window, Named<Button>(page, "RelockRow"));
+            await UntilAsync(() => s.Shell.Settings.StackDepth == depth + 1 && !s.Shell.Settings.IsNavigating);
+
+            var choices = s.Shell.Settings.CurrentPage!.GetVisualDescendants().OfType<RadioButton>().ToList();
+            choices.Select(c => c.Content as string ?? c.GetVisualDescendants().OfType<TextBlock>().First().Text)
+                .Should().Equal("Subito", "Dopo 1 minuto", "Dopo 5 minuti", "Dopo 30 minuti", "Solo quando l'app si chiude");
+            ScreenshotProbeTests.Capture(s.Window, "phone-security-relock-light");
+
+            Tap(s.Window, choices[1]);
+            await UntilAsync(() => s.Shell.Settings.StackDepth == depth && !s.Shell.Settings.IsNavigating);
+
+            (await db.Provider.GetRequiredService<IAppSettingService>().GetAsync("inactivity_timeout_minutes")).Should().Be("1");
+            Named<Button>(page, "RelockRow").GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)
+                .Should().Contain("Dopo 1 minuto");
+        }
+        finally
+        {
+            s.Shell.Dispose();
+            s.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Back_from_a_choice_page_returns_to_Security()
+    {
+        using var _ = TestCulture.Pin();
+        var s = await ShowAsync(NewDb(new FakeKeys(AuthorPhone)));
+        try
+        {
+            var page = await OpenSecurityAsync(s);
+            var depth = s.Shell.Settings.StackDepth;
+            Tap(s.Window, Named<Button>(page, "ReminderRow"));
+            await UntilAsync(() => s.Shell.Settings.StackDepth == depth + 1 && !s.Shell.Settings.IsNavigating);
+
+            s.Shell.HandleBack().Should().BeTrue();
+            await UntilAsync(() => s.Shell.Settings.StackDepth == depth && !s.Shell.Settings.IsNavigating);
+
+            s.Shell.Settings.CurrentPage.Should().BeOfType<PhoneSettingsCategoryPage>();
+        }
+        finally
+        {
+            s.Shell.Dispose();
+            s.Window.Close();
+        }
+    }
+
+    private sealed class FakeSingleView
+    {
+        public Control? MainView { get; set; }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task Coming_back_after_the_timeout_covers_everything_with_the_lock(string theme)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var db = NewDb(new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.PassphraseEachTime });
+        await db.Provider.GetRequiredService<IAppSettingService>().SetAsync("inactivity_timeout_minutes", "1");
+        var fake = new FakeSingleView();
+        var host = new PhoneStartupHost(root => fake.MainView = root);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowMain(db.Provider);
+            await host.MainReady;
+            PrivateDbHost.Pump();
+            window.GetVisualDescendants().OfType<LockOverlay>().Should().ContainSingle()
+                .Which.IsEffectivelyVisible.Should().BeFalse("appena aperta l'app non è bloccata");
+
+            host.NotifyPaused();
+            db.Clock.Now = db.Clock.Now.AddMinutes(2);
+            await host.NotifyResumedAsync();
+            PrivateDbHost.Pump();
+
+            var overlay = window.GetVisualDescendants().OfType<LockOverlay>().Should().ContainSingle().Subject;
+            overlay.IsEffectivelyVisible.Should().BeTrue();
+            overlay.Bounds.Width.Should().BeApproximately(360, 0.5);
+            overlay.Bounds.Height.Should().BeApproximately(780, 0.5);
+            Named<TextBox>(overlay, "LockPassphraseBox").IsEffectivelyVisible.Should().BeTrue();
+            overlay.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Should().Contain("Recordum è bloccato");
+            ScreenshotProbeTests.Capture(window, $"phone-lock-{theme}");
+
+            // Il velo sta sopra la cornice: il tasto Indietro non naviga la cornice sotto.
+            host.Shell!.HandleBack().Should().BeFalse("bloccata, Indietro manda l'app in secondo piano");
+
+            var vm = db.Provider.GetRequiredService<AppLockViewModel>();
+            vm.Passphrase = "correct horse battery staple";
+            await vm.UnlockWithPassphraseCommand.ExecuteAsync(null);
+            PrivateDbHost.Pump();
+            overlay.IsEffectivelyVisible.Should().BeFalse();
+        }
+        finally
+        {
+            window.Close();
+            app.RequestedThemeVariant = before;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task The_lock_survives_a_rebuilt_shell()
+    {
+        // Review Focus 1: activity ricreata mentre il velo è su (rotazione, tema di sistema).
+        using var _ = TestCulture.Pin();
+        var db = NewDb(new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.PassphraseEachTime });
+        await db.Provider.GetRequiredService<IAppSettingService>().SetAsync("inactivity_timeout_minutes", "0");
+        var fake = new FakeSingleView();
+        var host = new PhoneStartupHost(root => fake.MainView = root);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowMain(db.Provider);
+            await host.MainReady;
+            host.NotifyPaused();
+            await host.NotifyResumedAsync();
+
+            host.RebuildShell();
+            PrivateDbHost.Pump();
+
+            window.GetVisualDescendants().OfType<LockOverlay>().Should().ContainSingle()
+                .Which.IsEffectivelyVisible.Should().BeTrue();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task A_due_reminder_shows_after_the_home(string theme)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var db = NewDb(new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.ScreenLock });
+        var settings = db.Provider.GetRequiredService<IAppSettingService>();
+        await settings.SetAsync("security.passphrase_reminder_days", "7");
+        await settings.SetAsync("security.passphrase_reminder_last_utc",
+            db.Clock.Now.AddDays(-8).ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        var fake = new FakeSingleView();
+        var host = new PhoneStartupHost(root => fake.MainView = root);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowMain(db.Provider);
+            await host.MainReady;
+            PrivateDbHost.Pump();
+
+            var reminder = window.GetVisualDescendants().OfType<PassphraseReminderPage>().Should().ContainSingle().Subject;
+            reminder.IsEffectivelyVisible.Should().BeTrue();
+            reminder.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)
+                .Should().Contain("Ti ricordi la passphrase?");
+            AssertInside(window, Named<Button>(reminder, "CheckButton"));
+            AssertInside(window, Named<Button>(reminder, "NotNowButton"));
+            ScreenshotProbeTests.Capture(window, $"phone-reminder-{theme}");
+
+            Tap(window, Named<Button>(reminder, "NotNowButton"));
+            await UntilAsync(() => !window.GetVisualDescendants().OfType<PassphraseReminderPage>().Any(p => p.IsEffectivelyVisible));
+            (await settings.GetAsync("security.passphrase_reminder_last_utc")).Should().Be(
+                db.Clock.Now.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        finally
+        {
+            window.Close();
+            app.RequestedThemeVariant = before;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Hide_in_recents_reaches_the_activity_at_start_and_on_change()
+    {
+        var db = NewDb(new FakeKeys(AuthorPhone));
+        await db.Provider.GetRequiredService<IAppSettingService>().SetAsync("security.hide_in_recents", "false");
+        var fake = new FakeSingleView();
+        var host = new PhoneStartupHost(root => fake.MainView = root);
+        host.HideInRecents.Should().BeTrue("prima di aprire i dati vale la predefinita: coperte");
+        var seen = new List<bool>();
+        host.HideInRecentsChanged += (_, _) => seen.Add(host.HideInRecents);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowMain(db.Provider);
+            await host.MainReady;
+            host.HideInRecents.Should().BeFalse("il valore salvato arriva dopo lo sblocco");
+
+            await db.Provider.GetRequiredService<SecurityPreferences>().SetHideInRecentsAsync(true);
+
+            host.HideInRecents.Should().BeTrue();
+            seen.Should().Equal(false, true);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task No_reminder_when_it_is_off()
+    {
+        // Il parametro muto: spento (predefinito) non mostra niente anche con un ultimo controllo lontano.
+        using var _ = TestCulture.Pin();
+        var db = NewDb(new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.ScreenLock });
+        await db.Provider.GetRequiredService<IAppSettingService>().SetAsync("security.passphrase_reminder_last_utc",
+            db.Clock.Now.AddDays(-400).ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        var fake = new FakeSingleView();
+        var host = new PhoneStartupHost(root => fake.MainView = root);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowMain(db.Provider);
+            await host.MainReady;
+            PrivateDbHost.Pump();
+
+            window.GetVisualDescendants().OfType<PassphraseReminderPage>().Where(p => p.IsEffectivelyVisible).Should().BeEmpty();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+}

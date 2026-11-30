@@ -183,3 +183,19 @@ argine: le API di Avalonia sbagliate le ha corrette il compilatore, i difetti di
   `-class`, build Android), guardare i PNG `phone-security-*`, `phone-lock-*`, `phone-reminder-*`, review Argon, leggere il
   diff di `MainActivity.cs`, `PhoneShell.axaml.cs`, `PhoneStartupHost.cs`; poi Galaxy (blocco dopo 1 min, recenti coperte,
   ripasso acceso a mano), commit `feat(phone): Sicurezza, blocca di nuovo, app recenti, ripasso della passphrase`.
+
+### Aggiornamento, stessa notte: Task 11 verificato e committato
+
+- Build della soluzione e della testa Android pulite. Verdi: Presentation 73/73 (classi nuove + `SettingsWindowViewModelTests`),
+  `PassphraseCheckTests` 8/8, UI `SecurityPageTests` 14/14, `PhoneStartupHostTests` 5/5, `PhoneSettingsPagesTests` 16/16,
+  `DeviceKeyAccessRegistrationTests` 4/4. PNG guardati (`phone-security-*`, `phone-security-relock-light`, `phone-lock-*`,
+  `phone-reminder-*`): conformi ai mockup 2a/2b/1d.
+- Correzioni di Claude al codice di agy: via `NullDeviceKeyAccess`; due `using` in `PhoneShell.axaml.cs`; in `MainActivity`
+  l'iscrizione a `HideInRecentsChanged` anche da `OnResume` (`SubscribeRecents`). I test UI attesi in italiano
+  (`TestCulture.Pin()` fissa it-IT).
+- **Review Argon lanciata ma non letta** (`.superpowers/sdd/2026-11-24-telefono-onda-4/review-task11.md`, rapporto in
+  `/tmp/agy-review-report.md` se c'è ancora, altrimenti rilanciarla con `agy_run.py --role review --prompt-file` su
+  `git diff <commit del Task 11>^..`).
+- **Da fare**: leggere la review e correggere; Step 3 sul Galaxy (Backup ora, `install-phone.sh`, blocco dopo 1 minuto,
+  recenti coperte, screenshot possibile, ripasso acceso a mano: i tocchi li fa l'autore, Claude guarda i log); chiedere
+  all'autore se va bene che il ripasso non compaia con "Passphrase ogni volta" (aggiunta di Claude, non nel piano).

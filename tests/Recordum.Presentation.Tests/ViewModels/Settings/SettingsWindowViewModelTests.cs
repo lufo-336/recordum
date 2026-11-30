@@ -11,7 +11,7 @@ namespace Recordum.Presentation.Tests.ViewModels.Settings;
 
 public class SettingsWindowViewModelTests
 {
-    private static SettingsWindowViewModel BuildVm(object? security = null)
+    private static SettingsWindowViewModel BuildVm(SecuritySettingsViewModel? security = null)
     {
         var settings = new FakeAppSettingService();
         var theme = new FakeThemeService();
@@ -54,7 +54,9 @@ public class SettingsWindowViewModelTests
     [Fact]
     public void Security_category_is_present_when_the_head_provides_it()
     {
-        var security = new object();
+        var security = new SecuritySettingsViewModel(
+            new FakeDeviceKeyAccess(DeviceUnlockMode.PassphraseEachTime),
+            new SecurityPreferences(new FakeAppSettingService(), new FakeClock()));
         var vm = BuildVm(security);
 
         vm.Categories.Select(c => c.Id).Should().Equal(

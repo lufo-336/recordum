@@ -16,6 +16,7 @@ namespace Recordum.UI.Phone;
 public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
 {
     private readonly IServiceScope _scope;
+    private SecurityPage? _securityPage;
     private bool _disposed;
 
     public SettingsCategoryId CategoryId { get; }
@@ -33,6 +34,7 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
         {
             SettingsCategoryId.Appearance => Strings.Settings_Category_Appearance,
             SettingsCategoryId.Backup => Strings.Settings_Category_Backup,
+            SettingsCategoryId.Security => Strings.Settings_Category_Security,
             _ => id.ToString(),
         };
         _scope = scopes.CreateScope();
@@ -58,6 +60,15 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
                     if (_disposed) return;
                     view = new DataAndBackupPage { DataContext = backup };
                     break;
+                case SettingsCategoryId.Security:
+                    var security = _scope.ServiceProvider.GetRequiredService<SecuritySettingsViewModel>();
+                    await security.InitializeAsync().ConfigureAwait(true);
+                    if (_disposed) return;
+                    var securityPage = new SecurityPage { DataContext = security };
+                    securityPage.ChoiceRequested += OnSecurityChoiceRequested;
+                    _securityPage = securityPage;
+                    view = securityPage;
+                    break;
                 default:
                     return;
             }
@@ -78,10 +89,32 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
         }
     }
 
+    private async void OnSecurityChoiceRequested(object? sender, SecurityChoiceList list)
+    {
+        try
+        {
+            if (_disposed) return;
+            var shell = _scope.ServiceProvider.GetRequiredService<PhoneNavigator>().Shell;
+            if (shell is not null)
+                await shell.PushSecurityChoicesAsync(list).ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneSettingsCategoryPage.OpenSecurityChoices", ex);
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        if (_securityPage is not null)
+        {
+            _securityPage.ChoiceRequested -= OnSecurityChoiceRequested;
+            _securityPage = null;
+        }
         _scope.Dispose();
     }
 }

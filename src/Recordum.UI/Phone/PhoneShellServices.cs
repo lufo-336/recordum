@@ -1,11 +1,15 @@
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using Recordum.Core.Abstractions.Security;
+using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Backup;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
+using Recordum.Presentation.ViewModels.Settings;
+using Recordum.Presentation.ViewModels.Startup;
 using Recordum.UI.Phone;
 using Recordum.UI.Services.Null;
 
@@ -44,6 +48,12 @@ public static class PhoneShellServices
             sp.GetRequiredService<RecordumOptions>().TempDirectory));
         services.AddSingleton<IFolderPicker, NullFolderPicker>();
         services.AddSingleton<IFolderOpener, NullFolderOpener>();
+
+        services.AddSingleton<SecurityPreferences>();
+        services.AddSingleton<IPassphraseCheck, PassphraseCheck>();
+        services.AddSingleton<AppLockViewModel>();
+        services.AddTransient<PassphraseReminderViewModel>();
+        services.AddTransient<SecuritySettingsViewModel>();
 
         return services;
     }

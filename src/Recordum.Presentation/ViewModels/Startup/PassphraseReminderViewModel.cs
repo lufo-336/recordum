@@ -1,0 +1,105 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Recordum.Core.Abstractions;
+using Recordum.Core.Abstractions.Security;
+using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
+
+namespace Recordum.Presentation.ViewModels.Startup;
+
+/// <summary>Ripasso periodico della passphrase dopo lo sblocco (schermo 1d, spec §8.4).</summary>
+public sealed partial class PassphraseReminderViewModel(
+    IPassphraseCheck check,
+    SecurityPreferences prefs,
+    IDeviceKeyAccess keys,
+    IClock clock) : ObservableObject
+{
+    private readonly IPassphraseCheck _check = check ?? throw new ArgumentNullException(nameof(check));
+    private readonly SecurityPreferences _prefs = prefs ?? throw new ArgumentNullException(nameof(prefs));
+    private readonly IDeviceKeyAccess _keys = keys ?? throw new ArgumentNullException(nameof(keys));
+    private readonly IClock _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+
+    [ObservableProperty]
+    private string _passphrase = "";
+
+    [ObservableProperty]
+    private string? _message;
+
+    [ObservableProperty]
+    private bool _isWrong;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckCommand))]
+    private bool _isConfirmed;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckCommand))]
+    [NotifyCanExecuteChangedFor(nameof(NotNowCommand))]
+    private bool _isBusy;
+
+    public event EventHandler? Closed;
+
+    public async Task<bool> IsDueAsync()
+    {
+        if (!AccessPolicy.IsReminderDue(_prefs.ReminderLastUtc, _clock.UtcNow, _prefs.ReminderDays))
+            return false;
+
+        var mode = await _keys.GetModeAsync();
+        return mode != DeviceUnlockMode.PassphraseEachTime;
+    }
+
+    private bool CanCheck() => !IsBusy && !IsConfirmed;
+
+    [RelayCommand(CanExecute = nameof(CanCheck))]
+    private async Task CheckAsync()
+    {
+        if (IsBusy || IsConfirmed) return;
+        if (string.IsNullOrWhiteSpace(Passphrase)) return;
+
+        var candidate = Passphrase;
+        Passphrase = "";
+        IsBusy = true;
+        IsWrong = false;
+        Message = null;
+        try
+        {
+            if (await _check.MatchesAsync(candidate))
+            {
+                await _prefs.MarkReminderCheckedAsync();
+                IsConfirmed = true;
+                Message = Strings.Reminder_Right;
+            }
+            else
+            {
+                IsWrong = true;
+                Message = Strings.Reminder_Wrong;
+            }
+        }
+        finally
+        {
+            Passphrase = "";
+            IsBusy = false;
+        }
+    }
+
+    private bool CanNotNow() => !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanNotNow))]
+    private async Task NotNowAsync()
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            await _prefs.MarkReminderCheckedAsync();
+            Closed?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void Done() => Closed?.Invoke(this, EventArgs.Empty);
+}

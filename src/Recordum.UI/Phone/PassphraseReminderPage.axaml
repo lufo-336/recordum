@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:startup="using:Recordum.Presentation.ViewModels.Startup"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PassphraseReminderPage"
+             x:DataType="startup:PassphraseReminderViewModel"
+             FontFamily="{DynamicResource Font.Default}"
+             Background="{DynamicResource Brush.Background}">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.feedback">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+    </Style>
+    <Style Selector="TextBlock.feedback.wrong">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}"/>
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="24,44,24,24" Spacing="14">
+      <Path Width="36" Height="36" Stretch="Uniform" HorizontalAlignment="Center"
+            Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
+            StrokeLineCap="Round" StrokeJoin="Round"
+            Data="{StaticResource Icon.ShieldCheck}"
+            Margin="0,0,0,4"/>
+
+      <TextBlock Text="{x:Static res:Strings.Reminder_Title}"
+                 FontSize="18"
+                 FontWeight="SemiBold"
+                 HorizontalAlignment="Center"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap"
+                 Foreground="{DynamicResource Brush.Text}"/>
+
+      <TextBlock Text="{x:Static res:Strings.Reminder_Body}"
+                 FontSize="{DynamicResource FontSize.Body}"
+                 HorizontalAlignment="Center"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap"
+                 Foreground="{DynamicResource Brush.TextMuted}"
+                 Margin="0,0,0,4"/>
+
+      <TextBox Name="ReminderPassphraseBox"
+               PasswordChar="•"
+               IsVisible="{CompiledBinding !IsConfirmed}"
+               Text="{CompiledBinding Passphrase, Mode=TwoWay}">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{CompiledBinding CheckCommand}"/>
+        </TextBox.KeyBindings>
+      </TextBox>
+
+      <TextBlock Name="ReminderMessageText"
+                 Classes="feedback"
+                 Classes.wrong="{CompiledBinding IsWrong}"
+                 IsVisible="{CompiledBinding Message, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 TextWrapping="Wrap"
+                 TextAlignment="Center"
+                 FontSize="{StaticResource FontSize.Small}"
+                 Text="{CompiledBinding Message}"/>
+
+      <Button Name="CheckButton"
+              Classes="primary"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              Padding="16,10"
+              IsVisible="{CompiledBinding !IsConfirmed}"
+              IsEnabled="{CompiledBinding !IsBusy}"
+              Command="{CompiledBinding CheckCommand}"
+              Content="{x:Static res:Strings.Reminder_Check}"/>
+
+      <Button Name="NotNowButton"
+              Classes="ghost"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              Padding="16,10"
+              IsVisible="{CompiledBinding !IsConfirmed}"
+              IsEnabled="{CompiledBinding !IsBusy}"
+              Command="{CompiledBinding NotNowCommand}"
+              Content="{x:Static res:Strings.Reminder_NotNow}"/>
+
+      <Button Name="DoneButton"
+              Classes="primary"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              Padding="16,10"
+              IsVisible="{CompiledBinding IsConfirmed}"
+              Command="{CompiledBinding DoneCommand}"
+              Content="{x:Static res:Strings.Dialog_Ok}"/>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

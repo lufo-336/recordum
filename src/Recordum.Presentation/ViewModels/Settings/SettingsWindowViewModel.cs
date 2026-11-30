@@ -19,8 +19,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject
         GeneralSettingsViewModel general,
         BackupSettingsViewModel backup,
         DiagnosticInfoViewModel diagnostics,
-        // TODO(Task 11): sostituire object? con SecuritySettingsViewModel quando arriva il ViewModel della sicurezza.
-        object? security = null)
+        SecuritySettingsViewModel? security = null)
     {
         Categories = new ObservableCollection<SettingsCategory>
         {

@@ -2978,4 +2978,106 @@ Details: {0}</value>
   <data name="Phone.Restore.NoFile" xml:space="preserve">
     <value>No file chosen yet</value>
   </data>
+  <data name="Security.Group.Opening" xml:space="preserve">
+    <value>Opening</value>
+  </data>
+  <data name="Security.Mode.Biometric" xml:space="preserve">
+    <value>With fingerprint</value>
+  </data>
+  <data name="Security.Mode.Biometric.Hint" xml:space="preserve">
+    <value>Only the fingerprint, not the PIN. Your passphrase stays as the fallback.</value>
+  </data>
+  <data name="Security.Mode.ScreenLock" xml:space="preserve">
+    <value>With screen lock</value>
+  </data>
+  <data name="Security.Mode.ScreenLock.Hint" xml:space="preserve">
+    <value>Fingerprint or the phone's PIN, as when you unlock it. Your passphrase stays as the fallback.</value>
+  </data>
+  <data name="Security.Mode.Remembered" xml:space="preserve">
+    <value>Without asking</value>
+  </data>
+  <data name="Security.Mode.Remembered.Hint" xml:space="preserve">
+    <value>The phone's screen lock is enough. Your data stays encrypted on disk.</value>
+  </data>
+  <data name="Security.Mode.Passphrase" xml:space="preserve">
+    <value>Passphrase every time</value>
+  </data>
+  <data name="Security.Mode.Passphrase.Hint" xml:space="preserve">
+    <value>The most locked down. About a second longer to open.</value>
+  </data>
+  <data name="Security.ModeChangeFailed" xml:space="preserve">
+    <value>Couldn't change how Recordum opens. Nothing was changed; try again.</value>
+  </data>
+  <data name="Security.Group.WhileUsing" xml:space="preserve">
+    <value>While you use it</value>
+  </data>
+  <data name="Security.Relock" xml:space="preserve">
+    <value>Lock again</value>
+  </data>
+  <data name="Security.Relock.Hint" xml:space="preserve">
+    <value>When you come back after leaving, it asks again.</value>
+  </data>
+  <data name="Security.Relock.Immediately" xml:space="preserve">
+    <value>Immediately</value>
+  </data>
+  <data name="Security.Relock.OneMinute" xml:space="preserve">
+    <value>After 1 minute</value>
+  </data>
+  <data name="Security.Relock.Minutes" xml:space="preserve">
+    <value>After {0} minutes</value>
+  </data>
+  <data name="Security.Relock.OnClose" xml:space="preserve">
+    <value>Only when the app closes</value>
+  </data>
+  <data name="Security.Relock.OnClose.Hint" xml:space="preserve">
+    <value>While Android keeps it open, it stays unlocked.</value>
+  </data>
+  <data name="Security.HideInRecents" xml:space="preserve">
+    <value>Hide in recent apps</value>
+  </data>
+  <data name="Security.HideInRecents.Hint" xml:space="preserve">
+    <value>The preview stays covered</value>
+  </data>
+  <data name="Security.Reminder" xml:space="preserve">
+    <value>Practice your passphrase</value>
+  </data>
+  <data name="Security.Reminder.Never" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="Security.Reminder.Weekly" xml:space="preserve">
+    <value>Every week</value>
+  </data>
+  <data name="Security.Reminder.TwoWeeks" xml:space="preserve">
+    <value>Every 2 weeks</value>
+  </data>
+  <data name="Security.Reminder.Monthly" xml:space="preserve">
+    <value>Every month</value>
+  </data>
+  <data name="Security.ChangePassphrase" xml:space="preserve">
+    <value>Change passphrase</value>
+  </data>
+  <data name="Reminder.Title" xml:space="preserve">
+    <value>Do you remember your passphrase?</value>
+  </data>
+  <data name="Reminder.Body" xml:space="preserve">
+    <value>With your fingerprint you never type it, and it's easy to forget. If one day the fingerprint isn't enough, without the passphrase your data is lost.</value>
+  </data>
+  <data name="Reminder.Check" xml:space="preserve">
+    <value>Check</value>
+  </data>
+  <data name="Reminder.NotNow" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="Reminder.Right" xml:space="preserve">
+    <value>That's the one.</value>
+  </data>
+  <data name="Reminder.Wrong" xml:space="preserve">
+    <value>That's not it. Try again.</value>
+  </data>
+  <data name="Lock.Title" xml:space="preserve">
+    <value>Recordum is locked</value>
+  </data>
+  <data name="Lock.Unlock" xml:space="preserve">
+    <value>Unlock</value>
+  </data>
 </root>

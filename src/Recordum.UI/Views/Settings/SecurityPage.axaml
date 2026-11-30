@@ -1,0 +1,175 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Recordum.Presentation.ViewModels.Settings"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:local="using:Recordum.UI.Views.Settings"
+             x:Class="Recordum.UI.Views.Settings.SecurityPage"
+             x:DataType="settings:SecuritySettingsViewModel"
+             FontFamily="{DynamicResource Font.Default}">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.group">
+      <Setter Property="FontSize" Value="{StaticResource FontSize.Small}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="{StaticResource FontSize.Small}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="RadioButton.opening">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.settingsrow">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="MinHeight" Value="56"/>
+      <Setter Property="Padding" Value="16,10"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.settingsrow:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.settingsrow:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Selection}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.settingsrow:disabled">
+      <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+    <Style Selector="Button.settingsrow:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="0" Margin="0,16,0,24">
+    <StackPanel Margin="16,0,16,16" Spacing="8">
+      <TextBlock Classes="group" Text="{x:Static res:Strings.Security_Group_Opening}"/>
+
+      <ItemsControl ItemsSource="{CompiledBinding Opening.Choices}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="settings:SecurityChoice">
+            <RadioButton Classes="opening"
+                         GroupName="Opening"
+                         local:SecurityPage.OpeningModeValue="{CompiledBinding Value}"
+                         IsChecked="{CompiledBinding IsSelected, Mode=OneWay}"
+                         Command="{CompiledBinding $parent[ItemsControl].((settings:SecuritySettingsViewModel)DataContext).Opening.SelectCommand}"
+                         CommandParameter="{CompiledBinding}">
+              <StackPanel Spacing="2">
+                <TextBlock FontWeight="SemiBold"
+                           FontSize="{StaticResource FontSize.Body}"
+                           Foreground="{DynamicResource Brush.Text}"
+                           TextWrapping="Wrap"
+                           Text="{CompiledBinding Title}"/>
+                <TextBlock Classes="hint"
+                           IsVisible="{CompiledBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Text="{CompiledBinding Hint}"/>
+              </StackPanel>
+            </RadioButton>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <TextBlock Name="OpeningErrorText"
+                 IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 Foreground="{DynamicResource Brush.Danger}"
+                 FontSize="{StaticResource FontSize.Small}"
+                 TextWrapping="Wrap"
+                 Text="{CompiledBinding ErrorMessage}"/>
+    </StackPanel>
+
+    <Border Height="1" Background="{DynamicResource Brush.Border}" Margin="0,0,0,16"/>
+
+    <TextBlock Classes="group"
+               Margin="16,0,16,4"
+               Text="{x:Static res:Strings.Security_Group_WhileUsing}"/>
+
+    <Button Name="RelockRow"
+            Classes="settingsrow"
+            IsVisible="{CompiledBinding ShowsRelock}"
+            Click="OnRelockClick">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+          <TextBlock FontWeight="SemiBold"
+                     FontSize="{StaticResource FontSize.Body}"
+                     Foreground="{DynamicResource Brush.Text}"
+                     TextWrapping="Wrap"
+                     Text="{x:Static res:Strings.Security_Relock}"/>
+          <TextBlock Classes="hint" Text="{CompiledBinding RelockSummary}"/>
+        </StackPanel>
+        <Path Grid.Column="1" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+              Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
+              StrokeLineCap="Round" StrokeJoin="Round"
+              Data="{StaticResource Icon.ChevronRight}"/>
+      </Grid>
+    </Button>
+    <Border Height="1" Background="{DynamicResource Brush.Border}" IsVisible="{CompiledBinding ShowsRelock}"/>
+
+    <Border Padding="16,10" MinHeight="56">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+          <TextBlock FontWeight="SemiBold"
+                     FontSize="{StaticResource FontSize.Body}"
+                     Foreground="{DynamicResource Brush.Text}"
+                     TextWrapping="Wrap"
+                     Text="{x:Static res:Strings.Security_HideInRecents}"/>
+          <TextBlock Classes="hint" Text="{x:Static res:Strings.Security_HideInRecents_Hint}"/>
+        </StackPanel>
+        <ToggleSwitch Name="HideInRecentsToggle"
+                      Grid.Column="1"
+                      VerticalAlignment="Center"
+                      MinWidth="0"
+                      Padding="0"
+                      OnContent=""
+                      OffContent=""
+                      AutomationProperties.Name="{x:Static res:Strings.Security_HideInRecents}"
+                      IsChecked="{CompiledBinding HideInRecents, Mode=TwoWay}"/>
+      </Grid>
+    </Border>
+    <Border Height="1" Background="{DynamicResource Brush.Border}"/>
+
+    <Button Name="ReminderRow"
+            Classes="settingsrow"
+            Click="OnReminderClick">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+          <TextBlock FontWeight="SemiBold"
+                     FontSize="{StaticResource FontSize.Body}"
+                     Foreground="{DynamicResource Brush.Text}"
+                     TextWrapping="Wrap"
+                     Text="{x:Static res:Strings.Security_Reminder}"/>
+          <TextBlock Classes="hint" Text="{CompiledBinding ReminderSummary}"/>
+        </StackPanel>
+        <Path Grid.Column="1" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+              Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
+              StrokeLineCap="Round" StrokeJoin="Round"
+              Data="{StaticResource Icon.ChevronRight}"/>
+      </Grid>
+    </Button>
+    <Border Height="1" Background="{DynamicResource Brush.Border}"/>
+
+    <Button Name="ChangePassphraseRow"
+            Classes="settingsrow"
+            IsEnabled="{CompiledBinding CanChangePassphrase}"
+            Opacity="0.5">
+      <StackPanel VerticalAlignment="Center" Spacing="2">
+        <TextBlock FontWeight="SemiBold"
+                   FontSize="{StaticResource FontSize.Body}"
+                   Foreground="{DynamicResource Brush.Text}"
+                   TextWrapping="Wrap"
+                   Text="{x:Static res:Strings.Security_ChangePassphrase}"/>
+        <TextBlock Classes="hint" Text="{x:Static res:Strings.Settings_ComingSoon}"/>
+      </StackPanel>
+    </Button>
+  </StackPanel>
+</UserControl>

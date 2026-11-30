@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Recordum.Presentation.ViewModels.Settings"
+             x:Class="Recordum.UI.Views.Settings.SecurityChoicesView"
+             x:DataType="settings:SecurityChoiceList"
+             FontFamily="{DynamicResource Font.Default}">
+  <UserControl.Styles>
+    <Style Selector="RadioButton.choice">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="{StaticResource FontSize.Small}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Margin="20,16" Spacing="8">
+    <TextBlock Text="{CompiledBinding Intro}"
+               IsVisible="{CompiledBinding Intro, Converter={x:Static ObjectConverters.IsNotNull}}"
+               TextWrapping="Wrap"
+               Foreground="{DynamicResource Brush.TextMuted}"
+               FontSize="{StaticResource FontSize.Small}"
+               Margin="0,0,0,6"/>
+
+    <ItemsControl ItemsSource="{CompiledBinding Choices}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="settings:SecurityChoice">
+          <RadioButton Classes="choice"
+                       GroupName="SecurityChoice"
+                       IsChecked="{CompiledBinding IsSelected, Mode=OneWay}"
+                       Command="{CompiledBinding $parent[ItemsControl].((settings:SecurityChoiceList)DataContext).SelectCommand}"
+                       CommandParameter="{CompiledBinding}">
+            <StackPanel Spacing="2">
+              <TextBlock FontWeight="SemiBold"
+                         FontSize="{StaticResource FontSize.Body}"
+                         Foreground="{DynamicResource Brush.Text}"
+                         TextWrapping="Wrap"
+                         Text="{CompiledBinding Title}"/>
+              <TextBlock Classes="hint"
+                         IsVisible="{CompiledBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}"
+                         Text="{CompiledBinding Hint}"/>
+            </StackPanel>
+          </RadioButton>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

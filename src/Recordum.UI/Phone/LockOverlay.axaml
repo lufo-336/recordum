@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:startup="using:Recordum.Presentation.ViewModels.Startup"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.LockOverlay"
+             x:DataType="startup:AppLockViewModel"
+             FontFamily="{DynamicResource Font.Default}"
+             Background="{DynamicResource Brush.Background}"
+             IsVisible="{CompiledBinding IsLocked}">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="28,44,28,24" Spacing="12">
+      <TextBlock Text="{x:Static res:Strings.AppTitle}"
+                 HorizontalAlignment="Center"
+                 Margin="0,0,0,4"
+                 FontFamily="{DynamicResource Font.Serif}"
+                 FontSize="28"
+                 FontWeight="SemiBold"
+                 Foreground="{DynamicResource Brush.Text}"/>
+      <TextBlock Text="{x:Static res:Strings.Lock_Title}"
+                 HorizontalAlignment="Center"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap"
+                 FontSize="{DynamicResource FontSize.Heading}"
+                 FontWeight="SemiBold"
+                 Foreground="{DynamicResource Brush.Text}"
+                 Margin="0,0,0,8"/>
+
+      <Button Name="LockDeviceButton"
+              Classes="primary"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              Padding="16,10"
+              IsVisible="{CompiledBinding CanUseDevice}"
+              IsEnabled="{CompiledBinding !IsBusy}"
+              Command="{CompiledBinding UnlockWithDeviceCommand}"
+              Content="{x:Static res:Strings.Lock_Unlock}"/>
+
+      <TextBlock Text="{x:Static res:Strings.Unlock_PassphraseLabel}"
+                 Foreground="{DynamicResource Brush.TextMuted}"
+                 FontSize="{DynamicResource FontSize.Small}"
+                 Margin="0,8,0,0"/>
+      <TextBox Name="LockPassphraseBox"
+               PasswordChar="•"
+               Text="{CompiledBinding Passphrase, Mode=TwoWay}">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{CompiledBinding UnlockWithPassphraseCommand}"/>
+        </TextBox.KeyBindings>
+      </TextBox>
+
+      <TextBlock Name="LockErrorText"
+                 Text="{CompiledBinding ErrorMessage}"
+                 IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 TextWrapping="Wrap"
+                 Foreground="{DynamicResource Brush.Danger}"
+                 FontSize="{DynamicResource FontSize.Small}"/>
+
+      <Button Name="LockSubmitButton"
+              Classes.primary="{CompiledBinding !CanUseDevice}"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              Padding="16,10"
+              IsEnabled="{CompiledBinding !IsBusy}"
+              Command="{CompiledBinding UnlockWithPassphraseCommand}"
+              Content="{x:Static res:Strings.Unlock_Submit}"/>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

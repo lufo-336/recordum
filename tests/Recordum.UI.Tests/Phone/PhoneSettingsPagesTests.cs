@@ -136,7 +136,7 @@ public class PhoneSettingsPagesTests
                 var status = button.GetVisualDescendants().OfType<TextBlock>()
                     .Single(t => t.Name == "StatusText");
 
-                if (category.Id is SettingsCategoryId.Appearance or SettingsCategoryId.Backup)
+                if (category.Id is SettingsCategoryId.Appearance or SettingsCategoryId.Backup or SettingsCategoryId.Security)
                 {
                     button.Opacity.Should().Be(1.0);
                     chevron.IsVisible.Should().BeTrue();

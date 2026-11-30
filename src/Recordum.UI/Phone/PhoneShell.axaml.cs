@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -10,8 +11,10 @@ using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
 using Recordum.Presentation.ViewModels.Settings;
 using Recordum.Presentation.ViewModels.Timer;
 using Recordum.Presentation.ViewModels.Workspace;
+using Recordum.UI.Controls;
 using Recordum.UI.Diagnostics;
 using Recordum.UI.Views;
+using Recordum.UI.Views.Settings;
 using Recordum.UI.Views.Timer;
 
 namespace Recordum.UI.Phone;
@@ -27,6 +30,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private readonly List<Page> _pushedCreationPages = [];
     private readonly List<PhoneSettingsCategoryPage> _pushedSettingsPages = [];
     private readonly List<Page> _pushedBackupPages = [];
+    private readonly List<(Page Page, SecurityChoiceList List, EventHandler Handler)> _pushedChoicePages = [];
     private readonly List<TaskCompletionSource> _todayIdleWaiters = [];
     private readonly List<TaskCompletionSource> _settingsIdleWaiters = [];
     private readonly HomeView _homeView;
@@ -342,8 +346,10 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             w.TrySetResult();
     }
 
+    internal Func<bool?>? BackOverride { get; set; }
+
     internal static bool IsOpenableSettingsCategory(SettingsCategoryId id) =>
-        id is SettingsCategoryId.Appearance or SettingsCategoryId.Backup;
+        id is SettingsCategoryId.Appearance or SettingsCategoryId.Backup or SettingsCategoryId.Security;
 
     private async void OnSettingsCategoryRequested(object? sender, SettingsCategoryId id)
     {
@@ -447,6 +453,65 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         ReleaseSettings(page);
     }
 
+    /// <summary>Spinge una pagina di scelta singola di Sicurezza sulla pila Impostazioni e la toglie alla scelta.</summary>
+    public async Task<Page?> PushSecurityChoicesAsync(SecurityChoiceList list)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        if (_disposed || _pushedChoicePages.Count > 0) return null;
+
+        if (!ReferenceEquals(Tabs.SelectedPage, Settings))
+            Tabs.SelectedIndex = 3;
+        if (Settings.IsNavigating) return null;
+
+        var page = new ContentPage
+        {
+            Header = list.Title,
+            Content = new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Content = new SecurityChoicesView { DataContext = list },
+            },
+        };
+        page.SetResourceReference(BackgroundProperty, "Brush.Background");
+
+        EventHandler handler = (_, _) => _ = PopChoicePageAsync(page);
+        list.ChoiceMade += handler;
+        var entry = (page, list, handler);
+        _pushedChoicePages.Add(entry);
+        try
+        {
+            await Settings.PushAsync(page).ConfigureAwait(true);
+            return !_disposed && _pushedChoicePages.Contains(entry) ? page : null;
+        }
+        catch
+        {
+            if (_pushedChoicePages.Remove(entry))
+                list.ChoiceMade -= handler;
+            throw;
+        }
+    }
+
+    private async Task PopChoicePageAsync(Page page)
+    {
+        try
+        {
+            await WaitForSettingsIdleAsync().ConfigureAwait(true);
+            if (_disposed) return;
+            if (ReferenceEquals(Settings.CurrentPage, page))
+                await Settings.PopAsync().ConfigureAwait(true);
+            else if (Settings.NavigationStack.Contains(page))
+                Settings.RemovePage(page);
+            ReleaseSettings(page);
+        }
+#pragma warning disable CA1031 // pop dopo una scelta: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneShell.PopChoicePage", ex);
+        }
+    }
+
     private bool IsBackupPageAlive(Page page) => !_disposed && _pushedBackupPages.Contains(page);
 
     private Task WaitForSettingsIdleAsync()
@@ -474,6 +539,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 
     public bool HandleBack()
     {
+        if (BackOverride?.Invoke() is { } handled) return handled;
         if (Sheet.IsOpen) { Sheet.Close(null); return true; }
         if (Tabs.SelectedPage is NavigationPage nav)
         {
@@ -537,6 +603,16 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             category.Dispose();
         else if (page is (PhoneBackupPage or PhoneRestorePage) && _pushedBackupPages.Remove(page))
             ((IDisposable)page).Dispose();
+        else if (page is not null)
+        {
+            var idx = _pushedChoicePages.FindIndex(e => ReferenceEquals(e.Page, page));
+            if (idx >= 0)
+            {
+                var entry = _pushedChoicePages[idx];
+                _pushedChoicePages.RemoveAt(idx);
+                entry.List.ChoiceMade -= entry.Handler;
+            }
+        }
         if (!_disposed && _settingsRoot is not null && Settings.StackDepth == 1)
             _ = _settingsRoot.RefreshStatusAsync();
     }
@@ -552,6 +628,11 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         {
             if (_pushedBackupPages.Remove(page))
                 ((IDisposable)page).Dispose();
+        }
+        foreach (var entry in _pushedChoicePages.Where(e => !Settings.NavigationStack.Contains(e.Page)).ToList())
+        {
+            if (_pushedChoicePages.Remove(entry))
+                entry.List.ChoiceMade -= entry.Handler;
         }
         if (!_disposed && _settingsRoot is not null && Settings.StackDepth == 1)
             _ = _settingsRoot.RefreshStatusAsync();
@@ -653,6 +734,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         foreach (var page in _pushedBackupPages)
             ((IDisposable)page).Dispose();
         _pushedBackupPages.Clear();
+        foreach (var entry in _pushedChoicePages)
+            entry.List.ChoiceMade -= entry.Handler;
+        _pushedChoicePages.Clear();
         foreach (var page in Settings.NavigationStack.OfType<PhoneSettingsCategoryPage>())
             page.Dispose();
         foreach (var page in Settings.NavigationStack.OfType<PhoneBackupPage>())

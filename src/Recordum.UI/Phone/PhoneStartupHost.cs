@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Startup;
 using Recordum.Presentation.ViewModels.Timer;
@@ -23,10 +24,16 @@ public sealed class PhoneStartupHost : IStartupHost
 #pragma warning restore CA1001
 {
     private readonly ContentControl _root;
+    private readonly TaskCompletionSource _mainReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private WaitingView? _waitingView;
     private IServiceProvider? _services;
     private HomeViewModel? _home;
     private TimerStatusBarViewModel? _timer;
+    private AppLockViewModel? _lock;
+    private SecurityPreferences? _prefs;
+    private ContentControl? _reminderHost;
+    private PassphraseReminderViewModel? _activeReminder;
+    private bool _lastNotifiedHideInRecents = true;
     private PhoneShell? _shell;
 
     /// <param name="attach">Riceve la radice: l'app la assegna a <c>ISingleViewApplicationLifetime.MainView</c>
@@ -39,6 +46,16 @@ public sealed class PhoneStartupHost : IStartupHost
     }
 
     public PhoneShell? Shell => _shell;
+
+    public Task MainReady => _mainReady.Task;
+
+    public bool HideInRecents { get; private set; } = true;
+
+    public event EventHandler? HideInRecentsChanged;
+
+    public void NotifyPaused() => _lock?.OnPaused();
+
+    public Task NotifyResumedAsync() => _lock?.OnResumedAsync() ?? Task.CompletedTask;
 
     public void ShowWaiting(string status)
     {
@@ -137,9 +154,11 @@ public sealed class PhoneStartupHost : IStartupHost
     {
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
-        // Una volta per processo: la Home e il timer sopravvivono alle activity ricreate (RebuildShell).
+        // Una volta per processo: Home, timer e velo sopravvivono alle activity ricreate (RebuildShell).
         _home = services.GetRequiredService<HomeViewModel>();
         _timer = services.GetRequiredService<TimerStatusBarViewModel>();
+        _lock = services.GetRequiredService<AppLockViewModel>();
+        _prefs = services.GetRequiredService<SecurityPreferences>();
         BuildShell();
         _ = InitializeMainAsync();
     }
@@ -153,30 +172,124 @@ public sealed class PhoneStartupHost : IStartupHost
     {
         if (_services is null || _home is null || _timer is null) return;
         var old = _shell;
+        if (old is not null) old.BackOverride = null;
+
         _shell = new PhoneShell(
             _home,
             _timer,
             _services.GetRequiredService<ISubjectScreenFactory>(),
             _services.GetRequiredService<IServiceScopeFactory>());
-        _root.Content = _shell;
+        _shell.BackOverride = HandleShellBack;
+
+        _reminderHost = new ContentControl
+        {
+            IsVisible = _activeReminder is not null,
+            Content = _activeReminder is not null ? new PassphraseReminderPage { DataContext = _activeReminder } : null,
+        };
+        var lockOverlay = new LockOverlay { DataContext = _lock };
+
+        _root.Content = new Grid
+        {
+            Children = { _shell, _reminderHost, lockOverlay },
+        };
         _services.GetRequiredService<PhoneNavigator>().Shell = _shell;
         // Dopo lo stacco: le pagine aperte della cornice vecchia perdono lo scope quando non sono più a schermo.
         old?.Dispose();
     }
 
+    private bool? HandleShellBack()
+    {
+        if (_lock is { IsLocked: true }) return false;
+        if (_activeReminder is not null) return true;
+        return null;
+    }
+
     private async Task InitializeMainAsync()
     {
-        if (_home is null || _timer is null) return;
+        if (_home is null || _timer is null || _services is null)
+        {
+            _mainReady.TrySetResult();
+            return;
+        }
         try
         {
             await _home.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
             await _timer.LoadAsync().ConfigureAwait(true);
+
+            _prefs ??= _services.GetRequiredService<SecurityPreferences>();
+            await _prefs.InitializeAsync().ConfigureAwait(true);
+            UpdateHideInRecents(forceNotify: true);
+            _prefs.Changed += OnPreferencesChanged;
+
+            _lock ??= _services.GetRequiredService<AppLockViewModel>();
+            _lock.Arm();
+            _lock.Unlocked += OnLockUnlocked;
+
+            await ShowReminderIfDueAsync().ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // un guasto transitorio all'avvio della Home non deve sfuggire da una fire-and-forget
         catch (Exception ex)
 #pragma warning restore CA1031
         {
             CrashLogger.Log("PhoneStartupHost.ShowMain", ex);
+        }
+        finally
+        {
+            _mainReady.TrySetResult();
+        }
+    }
+
+    private void OnPreferencesChanged(object? sender, EventArgs e) => UpdateHideInRecents(forceNotify: false);
+
+    private void UpdateHideInRecents(bool forceNotify)
+    {
+        if (_prefs is null) return;
+        var value = _prefs.HideInRecents;
+        if (!forceNotify && value == _lastNotifiedHideInRecents) return;
+        HideInRecents = value;
+        _lastNotifiedHideInRecents = value;
+        HideInRecentsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async void OnLockUnlocked(object? sender, EventArgs e)
+    {
+        try
+        {
+            await ShowReminderIfDueAsync().ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // gestore async void: un guasto nel controllo del ripasso non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneStartupHost.Unlocked", ex);
+        }
+    }
+
+    private async Task ShowReminderIfDueAsync()
+    {
+        if (_services is null || _activeReminder is not null) return;
+        var vm = _services.GetRequiredService<PassphraseReminderViewModel>();
+        if (!await vm.IsDueAsync().ConfigureAwait(true)) return;
+        if (_activeReminder is not null) return;
+
+        _activeReminder = vm;
+        vm.Closed += OnReminderClosed;
+        if (_reminderHost is not null)
+        {
+            _reminderHost.Content = new PassphraseReminderPage { DataContext = vm };
+            _reminderHost.IsVisible = true;
+        }
+    }
+
+    private void OnReminderClosed(object? sender, EventArgs e)
+    {
+        if (sender is PassphraseReminderViewModel vm)
+            vm.Closed -= OnReminderClosed;
+        _activeReminder = null;
+        if (_reminderHost is not null)
+        {
+            _reminderHost.Content = null;
+            _reminderHost.IsVisible = false;
         }
     }
 }
