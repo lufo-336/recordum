@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Recordum.Presentation.ViewModels.Settings"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Views.Settings.SecurityConfirmSheet"
+             x:DataType="settings:SecuritySettingsViewModel"
+             FontFamily="{DynamicResource Font.Default}">
+  <StackPanel Spacing="10">
+    <TextBlock Text="{x:Static res:Strings.Security_Confirm_Title}"
+               FontSize="17"
+               FontWeight="SemiBold"
+               TextWrapping="Wrap"
+               Foreground="{DynamicResource Brush.Text}"/>
+
+    <TextBlock Text="{x:Static res:Strings.Security_Confirm_Message}"
+               TextWrapping="Wrap"
+               Foreground="{DynamicResource Brush.TextMuted}"/>
+
+    <TextBlock Text="{x:Static res:Strings.Unlock_PassphraseLabel}"
+               FontSize="{StaticResource FontSize.Small}"
+               Foreground="{DynamicResource Brush.TextMuted}"/>
+
+    <TextBox Name="ConfirmPassphraseBox"
+             PasswordChar="•"
+             Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}">
+      <TextBox.KeyBindings>
+        <KeyBinding Gesture="Enter" Command="{CompiledBinding ConfirmPassphraseCommand}"/>
+      </TextBox.KeyBindings>
+    </TextBox>
+
+    <TextBlock Name="ConfirmErrorText"
+               Text="{CompiledBinding ConfirmErrorMessage}"
+               IsVisible="{CompiledBinding ConfirmErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+               TextWrapping="Wrap"
+               Foreground="{DynamicResource Brush.Danger}"
+               FontSize="{StaticResource FontSize.Small}"/>
+
+    <Button Name="ConfirmPassphraseButton"
+            Classes="primary"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center"
+            MinHeight="44"
+            Command="{CompiledBinding ConfirmPassphraseCommand}"
+            Content="{x:Static res:Strings.Security_Confirm_Submit}"/>
+
+    <Button Name="ConfirmCancelButton"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center"
+            MinHeight="44"
+            Command="{CompiledBinding CancelConfirmCommand}"
+            Content="{x:Static res:Strings.Dialog_Cancel}"/>
+  </StackPanel>
+</UserControl>

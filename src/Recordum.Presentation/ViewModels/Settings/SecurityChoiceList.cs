@@ -43,6 +43,12 @@ public sealed partial class SecurityChoiceList : ObservableObject
     internal void Mark(int value)
     {
         foreach (var c in Choices)
-            c.IsSelected = c.Value == value;
+        {
+            var selected = c.Value == value;
+            if (c.IsSelected == selected)
+                c.Reassert();
+            else
+                c.IsSelected = selected;
+        }
     }
 }

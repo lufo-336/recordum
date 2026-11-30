@@ -115,7 +115,10 @@
     </Button>
     <Border Height="1" Background="{DynamicResource Brush.Border}" IsVisible="{CompiledBinding ShowsRelock}"/>
 
-    <Border Padding="16,10" MinHeight="56">
+    <Border Name="HideInRecentsRow"
+            Padding="16,10"
+            MinHeight="56"
+            IsVisible="{CompiledBinding ShowsHideInRecents}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
         <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
           <TextBlock FontWeight="SemiBold"
@@ -136,7 +139,7 @@
                       IsChecked="{CompiledBinding HideInRecents, Mode=TwoWay}"/>
       </Grid>
     </Border>
-    <Border Height="1" Background="{DynamicResource Brush.Border}"/>
+    <Border Height="1" Background="{DynamicResource Brush.Border}" IsVisible="{CompiledBinding ShowsHideInRecents}"/>
 
     <Button Name="ReminderRow"
             Classes="settingsrow"

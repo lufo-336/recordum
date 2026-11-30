@@ -11,4 +11,8 @@ public sealed partial class SecurityChoice : ObservableObject
 
     [ObservableProperty]
     private bool _isSelected;
+
+    /// <summary>Rilancia la notifica di selezione: un <c>RadioButton</c> in <c>OneWay</c> si accende da solo al tocco e
+    /// resta acceso se il valore del ViewModel non è cambiato dopo un rifiuto o un guasto.</summary>
+    internal void Reassert() => OnPropertyChanged(nameof(IsSelected));
 }

@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Presentation.Resources;
@@ -35,6 +37,7 @@ public sealed class PhoneStartupHost : IStartupHost
     private PassphraseReminderViewModel? _activeReminder;
     private bool _lastNotifiedHideInRecents = true;
     private PhoneShell? _shell;
+    private LockOverlay? _lockOverlay;
 
     /// <param name="attach">Riceve la radice: l'app la assegna a <c>ISingleViewApplicationLifetime.MainView</c>
     /// (un'interfaccia che i test non possono implementare).</param>
@@ -158,6 +161,9 @@ public sealed class PhoneStartupHost : IStartupHost
         _home = services.GetRequiredService<HomeViewModel>();
         _timer = services.GetRequiredService<TimerStatusBarViewModel>();
         _lock = services.GetRequiredService<AppLockViewModel>();
+        _lock.Arm();
+        _lock.Unlocked += OnLockUnlocked;
+        _lock.PropertyChanged += OnLockPropertyChanged;
         _prefs = services.GetRequiredService<SecurityPreferences>();
         BuildShell();
         _ = InitializeMainAsync();
@@ -186,15 +192,38 @@ public sealed class PhoneStartupHost : IStartupHost
             IsVisible = _activeReminder is not null,
             Content = _activeReminder is not null ? new PassphraseReminderPage { DataContext = _activeReminder } : null,
         };
-        var lockOverlay = new LockOverlay { DataContext = _lock };
+        _lockOverlay = new LockOverlay { DataContext = _lock };
 
         _root.Content = new Grid
         {
-            Children = { _shell, _reminderHost, lockOverlay },
+            Children = { _shell, _reminderHost, _lockOverlay },
         };
+        ApplyLockState();
         _services.GetRequiredService<PhoneNavigator>().Shell = _shell;
         // Dopo lo stacco: le pagine aperte della cornice vecchia perdono lo scope quando non sono più a schermo.
         old?.Dispose();
+    }
+
+    private void OnLockPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppLockViewModel.IsLocked))
+            ApplyLockState();
+    }
+
+    private void ApplyLockState()
+    {
+        var locked = _lock is { IsLocked: true };
+        if (_shell is not null) _shell.IsEnabled = !locked;
+        if (_reminderHost is not null) _reminderHost.IsEnabled = !locked;
+        if (locked)
+        {
+            var overlay = _lockOverlay;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_lock is { IsLocked: true } && ReferenceEquals(_lockOverlay, overlay))
+                    overlay?.FocusPassphrase();
+            }, DispatcherPriority.Loaded);
+        }
     }
 
     private bool? HandleShellBack()
@@ -213,18 +242,22 @@ public sealed class PhoneStartupHost : IStartupHost
         }
         try
         {
+            try
+            {
+                _prefs ??= _services.GetRequiredService<SecurityPreferences>();
+                await _prefs.InitializeAsync().ConfigureAwait(true);
+                UpdateHideInRecents(forceNotify: true);
+                _prefs.Changed += OnPreferencesChanged;
+            }
+#pragma warning disable CA1031 // un guasto nelle preferenze locali non deve saltare Home e timer
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                CrashLogger.Log("PhoneStartupHost.SecurityPreferences", ex);
+            }
+
             await _home.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
             await _timer.LoadAsync().ConfigureAwait(true);
-
-            _prefs ??= _services.GetRequiredService<SecurityPreferences>();
-            await _prefs.InitializeAsync().ConfigureAwait(true);
-            UpdateHideInRecents(forceNotify: true);
-            _prefs.Changed += OnPreferencesChanged;
-
-            _lock ??= _services.GetRequiredService<AppLockViewModel>();
-            _lock.Arm();
-            _lock.Unlocked += OnLockUnlocked;
-
             await ShowReminderIfDueAsync().ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // un guasto transitorio all'avvio della Home non deve sfuggire da una fire-and-forget

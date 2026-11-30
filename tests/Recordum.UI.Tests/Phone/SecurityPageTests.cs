@@ -11,6 +11,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Data.Services;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Settings;
@@ -456,12 +457,37 @@ public class SecurityPageTests
     }
     // ---- Correzioni del Task 11: revisione di sicurezza e review Argon, decisioni dell'autore (2026-11-30) ----
 
+    /// <summary>Il servizio dei timer vero, tranne <c>ListActiveAsync</c> che fallisce: il caricamento della barra dei
+    /// timer all'avvio della Home si rompe come in un guasto vero.</summary>
+    public class FailingTimerList : System.Reflection.DispatchProxy
+    {
+        public IActiveTimerService? Inner { get; set; }
+
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod!.Name == nameof(IActiveTimerService.ListActiveAsync))
+                throw new InvalidOperationException("timer list broken on purpose");
+            return targetMethod.Invoke(Inner, args);
+        }
+    }
+
     [AvaloniaFact]
-    public async Task The_lock_is_armed_before_the_home_finishes_loading()
+    public async Task The_lock_is_armed_even_when_the_home_fails_to_load()
     {
         // Revisione di sicurezza, punto 1: il velo si armava solo dopo Home e timer; un guasto lì lo lasciava spento.
         using var _ = TestCulture.Pin();
-        var db = NewDb(new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.PassphraseEachTime });
+        var db = new PrivateDbHost("phonesecurity", s =>
+        {
+            s.AddRecordumPhoneShell();
+            s.AddSingleton<IDeviceKeyAccess>(new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.PassphraseEachTime });
+            s.AddSingleton<IPassphraseCheck, FakeCheck>();
+            s.AddScoped<IActiveTimerService>(sp =>
+            {
+                var proxy = System.Reflection.DispatchProxy.Create<IActiveTimerService, FailingTimerList>();
+                ((FailingTimerList)(object)proxy).Inner = ActivatorUtilities.CreateInstance<ActiveTimerService>(sp);
+                return proxy;
+            });
+        });
         var fake = new FakeSingleView();
         var host = new PhoneStartupHost(root => fake.MainView = root);
         var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
@@ -469,12 +495,14 @@ public class SecurityPageTests
         try
         {
             host.ShowMain(db.Provider);
-            host.NotifyPaused();                    // la Home non ha ancora finito di caricare
+            await host.MainReady;
+            PrivateDbHost.Pump();
+
+            host.NotifyPaused();
             db.Clock.Now = db.Clock.Now.AddMinutes(30);
             await host.NotifyResumedAsync();
 
-            db.Provider.GetRequiredService<AppLockViewModel>().IsLocked.Should().BeTrue();
-            await host.MainReady;
+            db.Provider.GetRequiredService<AppLockViewModel>().IsLocked.Should().BeTrue("il velo non si spegne per un guasto della Home");
         }
         finally
         {

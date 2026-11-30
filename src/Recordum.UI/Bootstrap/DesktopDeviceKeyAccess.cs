@@ -13,6 +13,10 @@ public sealed class DesktopDeviceKeyAccess(
     private readonly ISecretStore _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
     private readonly IDbKeyProvider _keyProvider = keyProvider ?? throw new ArgumentNullException(nameof(keyProvider));
 
+    public bool CanHideInRecents => false;
+
+    public bool IsConfirmingUser => false;
+
     public IReadOnlyList<DeviceUnlockMode> SupportedModes =>
         usesWindowsDpapi
             ? []

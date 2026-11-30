@@ -1,11 +1,13 @@
-using Recordum.UI.Controls;
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Backup;
 using Recordum.Presentation.ViewModels.Settings;
+using Recordum.UI.Controls;
 using Recordum.UI.Diagnostics;
 using Recordum.UI.Views.Settings;
 
@@ -17,6 +19,8 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
 {
     private readonly IServiceScope _scope;
     private SecurityPage? _securityPage;
+    private SecuritySettingsViewModel? _securityVm;
+    private SecurityConfirmSheet? _confirmSheet;
     private bool _disposed;
 
     public SettingsCategoryId CategoryId { get; }
@@ -66,7 +70,9 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
                     if (_disposed) return;
                     var securityPage = new SecurityPage { DataContext = security };
                     securityPage.ChoiceRequested += OnSecurityChoiceRequested;
+                    security.PropertyChanged += OnSecurityPropertyChanged;
                     _securityPage = securityPage;
+                    _securityVm = security;
                     view = securityPage;
                     break;
                 default:
@@ -106,6 +112,60 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
         }
     }
 
+    private void OnSecurityPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_disposed || e.PropertyName != nameof(SecuritySettingsViewModel.IsConfirmingPassphrase) || _securityVm is null)
+            return;
+
+        if (_securityVm.IsConfirmingPassphrase)
+        {
+            ShowConfirmSheetAsync();
+        }
+        else if (_confirmSheet is not null)
+        {
+            _confirmSheet = null;
+            var shell = _scope.ServiceProvider.GetRequiredService<PhoneNavigator>().Shell;
+            if (shell is not null && shell.Sheet.IsOpen)
+                shell.Sheet.Close(true);
+        }
+    }
+
+    private async void ShowConfirmSheetAsync()
+    {
+        try
+        {
+            if (_disposed || _securityVm is not { IsConfirmingPassphrase: true } vm || _confirmSheet is not null)
+                return;
+            var shell = _scope.ServiceProvider.GetRequiredService<PhoneNavigator>().Shell;
+            if (shell is null)
+            {
+                vm.CancelConfirmCommand.Execute(null);
+                return;
+            }
+
+            var sheetView = new SecurityConfirmSheet { DataContext = vm };
+            _confirmSheet = sheetView;
+            var showTask = shell.Sheet.ShowAsync(sheetView);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!_disposed && ReferenceEquals(_confirmSheet, sheetView))
+                    sheetView.FocusPassphrase();
+            }, DispatcherPriority.Loaded);
+
+            var result = await showTask.ConfigureAwait(true);
+            if (ReferenceEquals(_confirmSheet, sheetView))
+                _confirmSheet = null;
+            if (result is not true && !_disposed && vm.IsConfirmingPassphrase)
+                vm.CancelConfirmCommand.Execute(null);
+        }
+#pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneSettingsCategoryPage.ConfirmSheet", ex);
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -114,6 +174,20 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
         {
             _securityPage.ChoiceRequested -= OnSecurityChoiceRequested;
             _securityPage = null;
+        }
+        if (_securityVm is not null)
+        {
+            _securityVm.PropertyChanged -= OnSecurityPropertyChanged;
+            if (_securityVm.IsConfirmingPassphrase)
+                _securityVm.CancelConfirmCommand.Execute(null);
+            _securityVm = null;
+        }
+        if (_confirmSheet is not null)
+        {
+            _confirmSheet = null;
+            var shell = _scope.ServiceProvider.GetRequiredService<PhoneNavigator>().Shell;
+            if (shell is not null && shell.Sheet.IsOpen)
+                shell.Sheet.Close(null);
         }
         _scope.Dispose();
     }

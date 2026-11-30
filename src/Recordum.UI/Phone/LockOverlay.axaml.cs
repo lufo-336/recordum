@@ -6,4 +6,6 @@ namespace Recordum.UI.Phone;
 public sealed partial class LockOverlay : UserControl
 {
     public LockOverlay() => InitializeComponent();
+
+    internal void FocusPassphrase() => LockPassphraseBox.Focus();
 }

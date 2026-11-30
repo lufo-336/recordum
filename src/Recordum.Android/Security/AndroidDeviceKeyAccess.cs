@@ -21,6 +21,11 @@ public sealed class AndroidDeviceKeyAccess(
     private readonly global::Android.Content.Context _context = context ?? throw new ArgumentNullException(nameof(context));
     private readonly AndroidKeystoreSecretStore _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
     private readonly IDbKeyProvider _keyProvider = keyProvider ?? throw new ArgumentNullException(nameof(keyProvider));
+    private int _confirmingCount;
+
+    public bool CanHideInRecents => OperatingSystem.IsAndroidVersionAtLeast(33);
+
+    public bool IsConfirmingUser => Volatile.Read(ref _confirmingCount) > 0;
 
     public IReadOnlyList<DeviceUnlockMode> SupportedModes =>
         BuildSupportedModes(HasBiometricStrong(_context), HasDeviceSecureLock(_context));
@@ -48,18 +53,26 @@ public sealed class AndroidDeviceKeyAccess(
 
     public async Task<bool> ConfirmUserAsync(CancellationToken ct = default)
     {
-        var mode = await GetModeAsync(ct).ConfigureAwait(false);
-        if (mode is not (DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock))
-            return false;
-
+        Interlocked.Increment(ref _confirmingCount);
         try
         {
-            _ = await BiometricGate.AuthenticateAsync(mode, cipher: null, ct).ConfigureAwait(false);
-            return true;
+            var mode = await GetModeAsync(ct).ConfigureAwait(false);
+            if (mode is not (DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock))
+                return false;
+
+            try
+            {
+                _ = await BiometricGate.AuthenticateAsync(mode, cipher: null, ct).ConfigureAwait(false);
+                return true;
+            }
+            catch (SecretStoreUnavailableException)
+            {
+                return false;
+            }
         }
-        catch (SecretStoreUnavailableException)
+        finally
         {
-            return false;
+            Interlocked.Decrement(ref _confirmingCount);
         }
     }
 

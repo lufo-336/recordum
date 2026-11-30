@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
@@ -20,8 +21,12 @@ public sealed partial class AppLockViewModel(
     private readonly IClock _clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
     private bool _armed;
+    private bool _paused;
     private DateTimeOffset? _pausedAt;
+    private int _resumeSeq;
     private bool _confirmingDevice;
+    private int _failedAttempts;
+    private DateTimeOffset? _retryAfter;
 
     [ObservableProperty]
     private bool _isLocked;
@@ -47,18 +52,29 @@ public sealed partial class AppLockViewModel(
 
     public void OnPaused()
     {
-        if (!_armed || IsLocked || _confirmingDevice) return;
-        _pausedAt = _clock.UtcNow;
+        if (!_armed || _confirmingDevice || _keys.IsConfirmingUser) return;
+        _paused = true;
+        _pausedAt ??= _clock.UtcNow;
     }
 
     public async Task OnResumedAsync()
     {
         if (!_armed || _confirmingDevice) return;
+        _paused = false;
+        if (_pausedAt is null) return;
+        if (IsLocked)
+        {
+            _pausedAt = null;
+            return;
+        }
+
+        var seq = ++_resumeSeq;
+        var mode = await _keys.GetModeAsync();
+        if (_paused || seq != _resumeSeq) return;
         if (_pausedAt is not { } pausedAt) return;
         _pausedAt = null;
         if (IsLocked) return;
 
-        var mode = await _keys.GetModeAsync();
         if (mode == DeviceUnlockMode.Remembered) return;
         if (!AccessPolicy.ShouldRelock(pausedAt, _clock.UtcNow, _prefs.RelockMinutes)) return;
 
@@ -100,14 +116,36 @@ public sealed partial class AppLockViewModel(
         if (IsBusy || !IsLocked) return;
         var candidate = Passphrase;
         Passphrase = "";
+        var now = _clock.UtcNow;
+        if (_retryAfter is { } retryAfter && now < retryAfter)
+        {
+            ErrorMessage = FormatTooManyAttempts(retryAfter - now);
+            return;
+        }
+
         IsBusy = true;
         ErrorMessage = null;
         try
         {
             if (await _check.MatchesAsync(candidate))
+            {
                 Unlock();
+            }
             else
-                ErrorMessage = Strings.Unlock_WrongPassphrase;
+            {
+                _failedAttempts++;
+                var delay = AccessPolicy.PassphraseRetryDelay(_failedAttempts);
+                if (delay > TimeSpan.Zero)
+                {
+                    _retryAfter = _clock.UtcNow + delay;
+                    ErrorMessage = FormatTooManyAttempts(delay);
+                }
+                else
+                {
+                    _retryAfter = null;
+                    ErrorMessage = Strings.Unlock_WrongPassphrase;
+                }
+            }
         }
         finally
         {
@@ -118,9 +156,19 @@ public sealed partial class AppLockViewModel(
 
     private void Unlock()
     {
+        _failedAttempts = 0;
+        _retryAfter = null;
         IsLocked = false;
         ErrorMessage = null;
         Passphrase = "";
         Unlocked?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal static string FormatTooManyAttempts(TimeSpan remaining)
+    {
+        var seconds = Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds));
+#pragma warning disable CA1863 // la cultura può cambiare nei test
+        return string.Format(CultureInfo.CurrentCulture, Strings.Lock_TooManyAttempts, seconds);
+#pragma warning restore CA1863
     }
 }

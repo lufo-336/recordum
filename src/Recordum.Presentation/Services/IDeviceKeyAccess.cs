@@ -27,6 +27,12 @@ public interface IDeviceKeyAccess
     /// non offre un modo protetto.</summary>
     DeviceUnlockMode? ProposedMode { get; }
 
+    /// <summary>Vero se il dispositivo sa coprire l'anteprima nelle app recenti senza bloccare gli screenshot.</summary>
+    bool CanHideInRecents { get; }
+
+    /// <summary>Vero da quando <see cref="ConfirmUserAsync"/> parte fino alla sua fine, anche in caso di eccezione.</summary>
+    bool IsConfirmingUser { get; }
+
     /// <summary>Legge il modo attualmente attivo (fuori dal thread UI).</summary>
     Task<DeviceUnlockMode> GetModeAsync(CancellationToken ct = default);
 

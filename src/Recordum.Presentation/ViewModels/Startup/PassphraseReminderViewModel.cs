@@ -88,6 +88,7 @@ public sealed partial class PassphraseReminderViewModel(
     private async Task NotNowAsync()
     {
         if (IsBusy) return;
+        Passphrase = "";
         IsBusy = true;
         try
         {
@@ -96,6 +97,7 @@ public sealed partial class PassphraseReminderViewModel(
         }
         finally
         {
+            Passphrase = "";
             IsBusy = false;
         }
     }
