@@ -229,3 +229,11 @@ Decisioni dell'autore (non riaprirle):
 - **Sotto API 33 la riga "Nascondi nelle app recenti" non compare**; **attesa crescente dopo 5 passphrase sbagliate** sul
   velo e sul foglio di conferma (in memoria, non persistita).
 Piano: test rossi di Claude, codice ad agy (brief `brief-task11-fix.md`), poi review e Galaxy.
+- **Fatto**: test rossi e5836160, codice 599e1cd6 (agy Hydrogen, 4 min; Claude ha tolto un costruttore
+  doppio e rifatto il test del guasto della Home: con SQLite le query di EF finiscono in modo sincrono, il primo test
+  passava anche sul codice vecchio; ora un `IActiveTimerService` che fallisce, provato rosso sul vecchio). Verdi:
+  Presentation 118/118, UI `SecurityPageTests` 22/22, `PhoneStartupHostTests` 5/5, `PhoneSettingsPagesTests` 16/16, build
+  Android. PNG `phone-security-confirm-{light,dark}` guardati. `IDeviceKeyAccess` ha due membri nuovi:
+  `CanHideInRecents`, `IsConfirmingUser`.
+- **Resta**: review Argon delle correzioni (`review-task11-fix-report.md`), poi Step 3 sul Galaxy (blocco dopo 1 min,
+  recenti coperte, ripasso acceso a mano, abbassare da Blocco schermo → riquadro del PIN, 5 passphrase sbagliate sul velo).
