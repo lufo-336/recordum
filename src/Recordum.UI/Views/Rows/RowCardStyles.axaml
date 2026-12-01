@@ -70,6 +70,27 @@
     <Setter Property="BorderBrush"
             Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
   </Style>
+  <!-- Telefono (onda 4, Task 12): 40 × 40 d'area attiva, a vista il comando di sempre. Il bordo trasparente fa parte del
+       template, quindi il tocco lì è del pulsante. Gli stili Fluent puntano a PART_ContentPresenter e restano validi. -->
+  <Style Selector="Button.quicklog.touch">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent" Padding="4">
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Padding="{TemplateBinding Padding}"
+                            RecognizesAccessKey="True"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
   <Style Selector="Button.quicklog Path">
     <Setter Property="Width" Value="14"/>
     <Setter Property="Height" Value="14"/>

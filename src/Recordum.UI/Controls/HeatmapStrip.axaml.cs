@@ -98,6 +98,7 @@ public partial class HeatmapStrip : UserControl
         ValuesProperty.Changed.AddClassHandler<HeatmapStrip>((strip, _) => strip.Rebuild());
         VisibleDaysProperty.Changed.AddClassHandler<HeatmapStrip>((strip, _) => { if (!strip.Values.IsDefaultOrEmpty) strip.Rebuild(); });
         HomeRowsMetrics.RowsProperty.Changed.AddClassHandler<HeatmapStrip>((strip, _) => { if (!strip.Values.IsDefaultOrEmpty) strip.Rebuild(); });
+        HomeRowsMetrics.TouchProperty.Changed.AddClassHandler<HeatmapStrip>((strip, _) => { if (!strip.Values.IsDefaultOrEmpty) strip.Rebuild(); });
     }
 
 

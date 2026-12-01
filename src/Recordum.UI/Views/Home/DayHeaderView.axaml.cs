@@ -41,17 +41,20 @@ public partial class DayHeaderView : UserControl
     {
         CellsProperty.Changed.AddClassHandler<DayHeaderView>((view, _) => view.Refresh());
         HeatmapStrip.VisibleDaysProperty.Changed.AddClassHandler<DayHeaderView>((view, _) => view.Refresh());
-        HomeRowsMetrics.RowsProperty.Changed.AddClassHandler<DayHeaderView>((view, _) =>
-        {
-            view.Metrics = HomeRowsMetrics.Of(view);
-            view.Classes.Set("narrow", view.Metrics.Marks);
-            view.Refresh();
-        });
+        HomeRowsMetrics.RowsProperty.Changed.AddClassHandler<DayHeaderView>((view, _) => view.ApplyMetrics());
+        HomeRowsMetrics.TouchProperty.Changed.AddClassHandler<DayHeaderView>((view, _) => view.ApplyMetrics());
     }
 
     public DayHeaderView()
     {
         InitializeComponent();
+    }
+
+    private void ApplyMetrics()
+    {
+        Metrics = HomeRowsMetrics.Of(this);
+        Classes.Set("narrow", Metrics.Marks);
+        Refresh();
     }
 
     private void Refresh()

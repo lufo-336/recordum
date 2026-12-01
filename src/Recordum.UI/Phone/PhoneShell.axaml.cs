@@ -61,6 +61,8 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         _scopes = scopes;
 
         InitializeComponent();
+        // Righe e comandi della Home da dito (spec §9.4, Task 12): la proprietà scende fino alle righe.
+        Controls.HomeRowsMetrics.SetTouch(this, true);
         DataContext = home;
 
         _homeView = new HomeView { DataContext = home };

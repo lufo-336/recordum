@@ -15,6 +15,16 @@ public partial class PanoramicaColumnView : UserControl
     {
         InitializeComponent();
         AddHandler(PointerReleasedEvent, OnPointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        TodayRows.SizeChanged += (_, e) => FitDays(e.NewSize.Width);
+    }
+
+    // Sul telefono (onda 4, Task 12) le righe di Oggi mostrano i giorni che ci stanno, come la Home: si accorcia la
+    // striscia, non il nome. Il computer resta ai sette giorni di sempre.
+    private void FitDays(double width)
+    {
+        if (!Controls.HomeRowsMetrics.GetTouch(this) || width <= 0) return;
+        Controls.HeatmapStrip.SetVisibleDays(TodayRows,
+            Controls.HomeRowsMetrics.VisibleDays(Controls.HomeRowsMetrics.GetRows(this), width));
     }
 
     private void OnTogetherToggle(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Together.Expanded = !Together.Expanded;
