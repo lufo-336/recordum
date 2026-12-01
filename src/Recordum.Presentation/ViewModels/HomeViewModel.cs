@@ -202,6 +202,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     [RelayCommand]
     private async Task LoadAsync()
     {
+        if (_disposed) return;
         State = HomeState.Loading;
         ErrorMessage = null;
         try
@@ -218,6 +219,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         {
             ErrorMessage = ex.Message;
             State = HomeState.Error;
+            DetachRows();
             Rows.Clear();
         }
     }
@@ -646,6 +648,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         // Overlapping bus events (completion/note/habit) fire fire-and-forget reloads. Without a guard
         // two reloads interleave Rebuild + selection on the same Rows; the stale one must not re-apply
         // its selection over the newer reload's result (CR18 — HabitScreen/Detail already do this).
+        if (_disposed) return;
         var generation = ++_reloadGeneration;
         var keep = _selectedIds.ToList();
         await LoadAsync();
@@ -724,14 +727,22 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     /// distinguere "voglio registrare" da "ho selezionato la riga".</summary>
     public Guid? RecordRequestedFor { get; private set; }
 
-    private void Rebuild()
+    // GIO-11: una riga buttata (ricaricamento, errore, Dispose) non tocca più la Home.
+    private void DetachRows()
     {
         foreach (var old in Rows)
         {
             old.Changed -= OnRowChanged;
             old.QuickActionExecuted -= OnRowQuickActionExecuted;
-            old.ExpandToggled -= OnRowExpandToggled;   // GIO-11: una riga buttata non tocca più la Home
+            old.ExpandToggled -= OnRowExpandToggled;
         }
+    }
+
+    private void Rebuild()
+    {
+        // Un caricamento in volo quando la Home è stata buttata non ricostruisce righe iscritte a lei.
+        if (_disposed) return;
+        DetachRows();
         Rows.Clear();
         Roots.Clear();
         var tabRows = (ActiveTab switch
@@ -984,12 +995,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         _disposed = true;
         foreach (var subscription in _subscriptions) subscription.Dispose();
         _subscriptions.Clear();
-        foreach (var row in Rows)
-        {
-            row.Changed -= OnRowChanged;
-            row.QuickActionExecuted -= OnRowQuickActionExecuted;
-            row.ExpandToggled -= OnRowExpandToggled;
-        }
+        DetachRows();
         _clockTicker.Dispose();
         if (_rowsPreference is not null) _rowsPreference.Changed -= OnRowsPreferenceChanged;
     }

@@ -71,4 +71,21 @@ public class HomeViewModelDisposeTests
         sut.Rows.Should().HaveCount(2, "la riga sostituita non deve chiudere il gruppo della Home");
         sut.Rows.Single(r => r.IsGroup).IsExpanded.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task A_load_in_flight_when_disposed_builds_no_rows()
+    {
+        // Review Sonnet (BASSA): un caricamento partito prima di Dispose non deve ricostruire righe iscritte alla Home.
+        _query.HomeRows.Add(Row(Guid.NewGuid(), "A"));
+        var sut = CreateSut();
+        var gate = new TaskCompletionSource<bool>();
+        _query.HomeGate = gate;
+        var loading = sut.LoadCommand.ExecuteAsync(null);
+
+        sut.Dispose();
+        gate.SetResult(true);
+        await loading;
+
+        sut.Rows.Should().BeEmpty();
+    }
 }

@@ -31,7 +31,11 @@ public partial class HomeView : UserControl
         InitializeComponent();
         AddHandler(PointerPressedEvent, OnPointerPressedTunnel, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnPointerReleasedTunnel, RoutingStrategies.Tunnel);
-        PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplyWidthRules(); };
+        PropertyChanged += (_, e) =>
+        {
+            // Touch (telefono) cambia la larghezza del comando, quindi il margine dell'intestazione.
+            if (e.Property == BoundsProperty || e.Property == HomeRowsMetrics.TouchProperty) ApplyWidthRules();
+        };
         DataContextChanged += (_, _) => WatchStripLength();
         SearchBox.LostFocus += (_, _) => { if (string.IsNullOrEmpty(SearchBox.Text)) CloseSearch(); };
     }
