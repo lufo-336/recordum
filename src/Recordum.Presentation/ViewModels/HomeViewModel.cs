@@ -177,15 +177,24 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         // SubscribeOnUi marshals onto the UI dispatcher: the bus invokes handlers on the publisher's
         // thread (quick-action handlers record with ConfigureAwait(false)), so events can arrive off
         // the UI thread, and OnRowsInvalidated touches Rows (an ObservableCollection bound to the view).
-        events?.SubscribeOnUi(WellKnownEvents.CompletionRecorded, OnRowsInvalidated);
-        events?.SubscribeOnUi(WellKnownEvents.CompletionUpdated, OnRowsInvalidated);
-        events?.SubscribeOnUi(WellKnownEvents.CompletionDeleted, OnRowsInvalidated);
-        events?.SubscribeOnUi(WellKnownEvents.HabitUpdated, OnRowsInvalidated);
+        Track(events?.SubscribeOnUi(WellKnownEvents.CompletionRecorded, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.CompletionUpdated, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.CompletionDeleted, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.HabitUpdated, OnRowsInvalidated));
         // Abstinence (U9) records no completion, so none of the above ever fires for a resistance
         // habit: the row kept a live clock running on a period that had already closed (W2V-6).
-        events?.SubscribeOnUi(WellKnownEvents.AbstinenceStarted, OnRowsInvalidated);
-        events?.SubscribeOnUi(WellKnownEvents.AbstinenceLapsed, OnRowsInvalidated);
-        events?.SubscribeOnUi(WellKnownEvents.AbstinencePeriodDeleted, OnRowsInvalidated);
+        Track(events?.SubscribeOnUi(WellKnownEvents.AbstinenceStarted, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.AbstinenceLapsed, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.AbstinencePeriodDeleted, OnRowsInvalidated));
+    }
+
+    // GIO-11: sul telefono la Home si butta con la sua pagina; Dispose rilascia queste sottoscrizioni al bus.
+    private readonly List<IDisposable> _subscriptions = [];
+    private bool _disposed;
+
+    private void Track(IDisposable? subscription)
+    {
+        if (subscription is not null) _subscriptions.Add(subscription);
     }
 
     private void OnRowsInvalidated(EventEnvelope env) => _ = ReloadPreservingSelectionAsync();
@@ -721,6 +730,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         {
             old.Changed -= OnRowChanged;
             old.QuickActionExecuted -= OnRowQuickActionExecuted;
+            old.ExpandToggled -= OnRowExpandToggled;   // GIO-11: una riga buttata non tocca più la Home
         }
         Rows.Clear();
         Roots.Clear();
@@ -970,6 +980,16 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     /// rows preference a singleton, so it also lets go of that.</summary>
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        foreach (var subscription in _subscriptions) subscription.Dispose();
+        _subscriptions.Clear();
+        foreach (var row in Rows)
+        {
+            row.Changed -= OnRowChanged;
+            row.QuickActionExecuted -= OnRowQuickActionExecuted;
+            row.ExpandToggled -= OnRowExpandToggled;
+        }
         _clockTicker.Dispose();
         if (_rowsPreference is not null) _rowsPreference.Changed -= OnRowsPreferenceChanged;
     }
