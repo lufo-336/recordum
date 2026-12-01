@@ -4,16 +4,17 @@
 > Qui non entra cronaca (sta in `docs/MILESTONES.md`) e non entrano checklist (stanno in `docs/CHECKLIST.md`).
 > Il *perché* del prodotto è in `docs/PRODUCT.md`; i finding nel tracker `docs/phase-4-issues.md`.
 
-## Dove siamo — 2026-11-24
+## Dove siamo — 2026-12-01
 
 - **In `main`** (`40c31c12`, fast-forward del 2026-11-17, CI verde): la shell Avalonia con Home, registrazione dei
   cinque tipi, creare e configurare, dati al sicuro (portachiavi, backup, ripristino), diario con tag e foto, SQLite3MC,
   la direzione visiva fino all'onda 2b, l'**onda 3a** (creatore e selettore dei modelli) e l'**onda "Giornata"**.
 - **Branch di lavoro**: `unisci` (a codice completo, attende prova a mano e PR) e **`telefono-onda4`** (da `unisci`,
   decisione dell'autore del 2026-11-24): spec e piano dell'onda 4 scritti, **sonde fatte** il 2026-11-24
-  (`docs/design/2026-11-24-telefono-sonde.md`); **Task 1–10 a codice** al 2026-11-30 (il 10 anticipato prima del 9; il 9 — backup e ripristino col
-  selettore di Android — rivisto da Argon e Neon e corretto); CI linux di nuovo verde; prove sul Galaxy dei Task 5–9
-  ancora da fare (il 9 porta i dati veri sul telefono) (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
+  (`docs/design/2026-11-24-telefono-sonde.md`); **Task 1–12 a codice** al 2026-12-01 (il 10 anticipato prima del 9; l'11 —
+  Sicurezza, blocca di nuovo, conferma per abbassare la protezione — e il 12 — misure da dito, GIO-11 — rivisti e
+  corretti); CI verde su linux, windows e android (`7133386b`); prove sul Galaxy degli Step 3 dei Task 11 e 12 da fare,
+  poi Task 13 (avvio sotto i 3 s) e 14 (chiusura) (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
 - **Il percorso è stato ridisegnato il 2026-11-10**
   (`docs/superpowers/specs/2026-11-10-v1-ux-review-and-path-design.md`, con le decisioni dell'autore al §6):
   la giornata prima delle schermate; **un APK Android nella v1.0** (l'autore userà l'app soprattutto dal telefono, il
@@ -28,8 +29,8 @@
   (2026-11-16/17) ha chiuso GIO-2, 4, 6, 9, 12…22, 24, 25 (tracker, sezione "Giornata"); GIO-23 (scale continue:
   schema **2.20**, scaglioni con nome libero e tag ricavato in `scale_anchors`, valore vero in `value_decimal`), GIO-1,
   5, 8, 10 in main il 2026-11-18; GIO-11 (selezione), B7 (durate in parole) e B8 (mappa dell'anno coi mesi, "Insieme"
-  a settimane con "Mostra i giorni") in main il 2026-11-19 (PR #1, `d27df7f0`). Di GIO-11 restano le sottoscrizioni
-  della Home, da fare con la testa Android.
+  a settimane con "Mostra i giorni") in main il 2026-11-19 (PR #1, `d27df7f0`). Le sottoscrizioni della Home di GIO-11
+  sono chiuse il 2026-12-01 sul branch `telefono-onda4` (Task 12).
 - **Prossimo — si riprende da qui**: (1) "unisci", parte computer, **a codice completo** sul branch `unisci`
   (spec `docs/superpowers/specs/2026-11-22-unisci-design.md`, piano `docs/superpowers/plans/2026-11-22-unisci.md`, poi
   le decisioni del 2026-11-24 nel piano `docs/superpowers/plans/2026-11-24-unisci-ruling-21-24.md`: busta a blocchi,

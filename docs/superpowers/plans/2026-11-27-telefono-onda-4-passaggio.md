@@ -257,5 +257,8 @@ Piano: test rossi di Claude, codice ad agy (brief `brief-task11-fix.md`), poi re
   `phone-group-overview-*`. Il test dei nomi del gruppo con "≥ 4 lettere" passava già (il Task 7 aveva tolto le due
   lettere): è diventato "nome intero", rosso provato.
 - GIO-11 a `fixed` nel tracker.
-- **Prossimo**: CI di 7133386b; Step 3 dei Task 11 (e 12: guardare la Home sul Galaxy) quando l'autore collega il
+- **Prossimo**: Step 3 dei Task 11 (e 12: guardare la Home sul Galaxy) quando l'autore collega il
   telefono; poi Task 13 (avvio sotto i 3 s, serve il telefono per misurare).
+- **Fine sessione 2026-12-01**: CI di 7133386b verde (linux, windows, android). Ci si ferma qui su richiesta
+  dell'autore. Alla ripresa: Galaxy collegato → `install-phone.sh`, Step 3 dei Task 11 e 12 (i tocchi li fa l'autore,
+  Claude guarda i log), poi Task 13. Da confermare con l'autore guardando i PNG: righe 40 invece di 38 sul telefono.
