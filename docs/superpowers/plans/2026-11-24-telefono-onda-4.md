@@ -640,6 +640,8 @@ public sealed class PassphraseCheck(IDbStoragePaths paths, IDbKeyProvider curren
 
 ### Task 12: Misure da telefono e GIO-11
 
+- [x] Fatto 2026-12-01 (Claude): a2f3c75d, b4e9be20, 7133386b — verifica: Presentation Home 167/167, UI PhoneMeasuresTests 7/7, GiornataScreenshotTests 21/21, PhoneShellTests 23/23; CI in corso
+
 **Livello:** Sonnet (adatto ad agy). **Fermarsi e salire:** una misura da telefono peggiora la Larga del computer nei PNG.
 
 **Files:**

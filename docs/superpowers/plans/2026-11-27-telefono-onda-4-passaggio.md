@@ -244,3 +244,18 @@ Piano: test rossi di Claude, codice ad agy (brief `brief-task11-fix.md`), poi re
   minuto di grazia, guasto del riquadro = conferma mancata, il velo chiude il foglio aperto sotto. Verdi: Presentation
   123/123, UI `SecurityPageTests` 23/23, `PhoneStartupHostTests` 5/5, `PhoneSettingsPagesTests` 16/16, Android.
 - **Prossimo**: CI di e7ad7efe, poi Step 3 del Task 11 sul Galaxy (elenco sopra), poi Task 12.
+
+## Sessione del 2026-12-01 (Fedora, Claude; agy solo col pool Claude)
+
+- CI di e7ad7efe verde (linux, windows, android).
+- **Task 12 a codice** (a2f3c75d GIO-11, b4e9be20 misure, 7133386b correzioni della review Sonnet: 0 ALTA, 0 MEDIA,
+  2 BASSA corrette). `HomeRowsMetrics.Touch` (ereditata, accesa da `PhoneShell`): sul telefono Compatta = righe 40,
+  comando 32, celle 22; il comando ha 40 × 40 d'area attiva (template `Button.quicklog.touch` con bordo trasparente di
+  4 px), la freccia del gruppo 40 × 40. **Scelta di Claude da confermare coi PNG**: righe 40 invece dei 38 del mockup
+  (sennò l'area di 40 non ci sta); il nome del gruppo nella riga si sposta di 14 px. La panoramica del gruppo sul
+  telefono accorcia la striscia secondo la larghezza: nomi interi a 360 px. PNG nuovi: `phone-home-compact-*`,
+  `phone-group-overview-*`. Il test dei nomi del gruppo con "≥ 4 lettere" passava già (il Task 7 aveva tolto le due
+  lettere): è diventato "nome intero", rosso provato.
+- GIO-11 a `fixed` nel tracker.
+- **Prossimo**: CI di 7133386b; Step 3 dei Task 11 (e 12: guardare la Home sul Galaxy) quando l'autore collega il
+  telefono; poi Task 13 (avvio sotto i 3 s, serve il telefono per misurare).
