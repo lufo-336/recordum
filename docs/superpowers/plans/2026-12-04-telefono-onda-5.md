@@ -1070,7 +1070,28 @@ vista del computer non adattata a 360 px.
 
 ---
 
-## Domande per l'autore
+## Risposte dell'autore (2026-12-04)
+
+Decise: valgono per l'esecuzione e non si riaprono. Le domande originali restano sotto, per il contesto.
+
+1. Ricaduta: "Segna una ricaduta…" sul comando della pagina, "Segna la ricaduta" sul pulsante del foglio; la nota si
+   salva come nota `Veloce` di quel giorno; "Prima…" chiede giorno **e** ora (dopo l'inizio del periodo, non nel futuro).
+2. Barra Annulla: "{Abitudine} · fatto" (spunta), "{Abitudine} · {N} oggi" (+1), "{Abitudine} · {mm:ss}" (■),
+   "{Abitudine} · iniziata" (Inizia); con un timer in corso la barra sta **sopra** la striscia del timer.
+3. Diario: niente striscia di miniature per ora; col gesto Diario la Home apre direttamente `PhoneDiaryPage`, e una voce
+   esistente toccata nella sezione Diario si riapre lì.
+4. Foglio a serie: "Fine" (o scorrere giù) chiude **senza** registrare la riga precompilata; registra solo
+   "Aggiungi la serie N".
+5. Backup automatico sul telefono: l'interruttore resta **spento** finché non si sceglie una cartella col selettore; la
+   cartella si mostra col nome leggibile, casella di sola lettura.
+6. `IClipboard`: `NullClipboard` sul computer, Android solo sul telefono.
+7. ▶/■ della sessione sulla riga: **solo sul telefono** (`SessionTimerFromHome` falso su `DesktopHead`).
+8. La categoria resta "Backup" (nessun cambio di `Strings.Settings_Category_Backup`).
+
+**Esecuzione:** come l'onda 4 — Claude scrive test rossi, brief e il codice delicato (Android, sicurezza, XAML con
+trappole), agy il codice meccanico, review agy a ogni task; branch `telefono-onda5` da `telefono-onda4`.
+
+## Domande per l'autore (storico)
 
 Scelte di aspetto, parole o comportamento visibile lasciate aperte dalla spec (`docs/superpowers/specs/2026-11-24-telefono-onde-4-5-design.md`):
 
