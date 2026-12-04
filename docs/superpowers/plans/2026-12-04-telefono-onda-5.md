@@ -89,6 +89,17 @@ Android (`MediaStore`, `NotificationManager`, `DocumentsContract` / Storage Acce
 
 ### Task 1: Esito ricco delle azioni rapide (`QuickActionResult`), `StartAsync` con id, `LapseAsync` ad istante e `RestoreAsync` del timer
 
+- [x] Fatto 2026-12-04 (Claude): Core/Data/Presentation come sotto, con tre deviazioni decise in esecuzione —
+  (1) **interruttore spento = computer di oggi**: una sessione senza campi conta uno (oggi il computer fa +1, non apre la
+  scheda come diceva lo Step 1); (2) **nessuna proprietà nuova su `IAppHead`**: il default spento lo registra
+  `AddRecordumCore` con `TryAddSingleton`, l'acceso `AddRecordumPhoneShell` (la cornice del telefono è solo Android; per
+  accenderlo sul computer basta registrarlo in `AddRecordumDesktopShell`); (3) `QuickActionResult(Kind, Undo, TodayCount,
+  DurationSeconds)` con `Handled` **calcolato** (`Kind != OpenSheetOrScreen`) e un `Kind` in più, `Declined` (spunta
+  già fatta e conferma rifiutata: niente cambia, niente si apre). `TimerStopResult.Completion.Id` è valorizzato. Test:
+  `UndoStopSessionRestoresTimerAndTombstoneTests`, `AbstinenceInstantLapseTests`, `HabitTreeSessionFlagsTests`,
+  `QuickActionResultTests`, `CoreCompositionTests`, `PhoneShellServicesTests` — rosso provato rompendo il codice; suite
+  Presentation (1832) e Data (1019) verdi, testa Android compila.
+
 **Livello:** Sonnet (Claude — tocca Core, Data, trigger `sync_tombstone` e firme condivise; mai Haiku né agy).
 **Fermarsi e salire:** con `QuickActionOptions.SessionTimerFromHome == false` (computer) `CounterQuickActionHandler` cambia
 semantica sul computer, `AbstinenceService` o `ActiveTimerService` rompe un contratto esistente, oppure la cancellazione da

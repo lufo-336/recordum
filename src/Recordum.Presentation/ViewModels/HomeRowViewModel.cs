@@ -523,8 +523,8 @@ public sealed partial class HomeRowViewModel : ObservableObject
         if (_quickActionSelector is null || HabitType is null) return;
         var handler = _quickActionSelector.For(HabitType.Value);
         if (handler is null) return;
-        var recorded = await handler.ExecuteAsync(HabitNodeId, RecordDay, ct).ConfigureAwait(true);
-        QuickActionExecuted?.Invoke(this, new QuickActionExecutedEventArgs(HabitNodeId, recorded));
+        var result = await handler.ExecuteAsync(HabitNodeId, RecordDay, ct).ConfigureAwait(true);
+        QuickActionExecuted?.Invoke(this, new QuickActionExecutedEventArgs(HabitNodeId, result));
     }
 
     public async Task MoveToAsync(Guid? newParent)
@@ -534,8 +534,13 @@ public sealed partial class HomeRowViewModel : ObservableObject
     }
 }
 
-public sealed class QuickActionExecutedEventArgs(Guid habitNodeId, bool recorded) : EventArgs
+public sealed class QuickActionExecutedEventArgs(Guid habitNodeId, QuickActionResult result) : EventArgs
 {
     public Guid HabitNodeId { get; } = habitNodeId;
-    public bool Recorded { get; } = recorded;
+
+    /// <summary>Che cosa ha fatto il tocco, con ciò che "Annulla" deve togliere (onda 5).</summary>
+    public QuickActionResult Result { get; } = result ?? throw new ArgumentNullException(nameof(result));
+
+    /// <summary>Vero se il tocco è bastato; falso se serve il foglio o la schermata.</summary>
+    public bool Recorded => Result.Handled;
 }

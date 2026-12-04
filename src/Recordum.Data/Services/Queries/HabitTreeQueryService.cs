@@ -122,6 +122,13 @@ public sealed class HabitTreeQueryService(
             : (await db.ScaleTemplates.AsNoTracking().Include(s => s.Anchors)
                 .Where(s => stateScaleIds.Contains(s.Id)).ToListAsync(ct)).ToDictionary(s => s.Id);
 
+        // Onda 5: le sessioni da ▶/■ sulla riga (contatore senza campi con un timer integrato) e i timer che corrono.
+        var timedHabits = (await db.HabitConfigs.AsNoTracking()
+            .Where(c => c.HasIntegratedTimer && c.TimerMode != null)
+            .Select(c => c.HabitNodeId).ToListAsync(ct)).ToHashSet();
+        var runningTimers = (await db.ActiveTimers.AsNoTracking()
+            .Select(t => t.HabitNodeId).ToListAsync(ct)).ToHashSet();
+
         // CompletionValues on each node's primary metric over the whole 14-day window — feeds the
         // counter total / state value of today AND the per-day value strip (2.1-bis: counter
         // mini-bars need daily sums, state ramp cells need the day's last value).
@@ -332,6 +339,10 @@ public sealed class HabitTreeQueryService(
                         break;
                 }
 
+                var isSession = r.HabitType == HabitType.Counter
+                    && !primaryMetricByHabit.ContainsKey(r.Id)
+                    && timedHabits.Contains(r.Id);
+
                 return new HomeTreeRow(
                     HabitNodeId: r.Id,
                     ParentId: r.ParentId,
@@ -363,7 +374,9 @@ public sealed class HabitTreeQueryService(
                     TodayCounterUnitSymbol: todayCounterUnitSymbol,
                     TodayCounterUnitName: todayCounterUnitName,
                     TodayCounterUnitIsOfficial: todayCounterUnitIsOfficial,
-                    LapsesLast14Days: lapses14);
+                    LapsesLast14Days: lapses14,
+                    HasSessionTimer: isSession,
+                    IsSessionTimerRunning: isSession && runningTimers.Contains(r.Id));
             })
             .ToList();
     }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
@@ -176,6 +177,8 @@ public static class RecordumServiceCollectionExtensions
         services.AddSingleton<ISubjectScreenFactory, SubjectScreenFactory>();
         services.AddTransient<WorkspaceViewModel>();
 
+        // Spento di default (computer); la cornice del telefono lo accende (AddRecordumPhoneShell).
+        services.TryAddSingleton(new QuickActionOptions());
         services.AddScoped<IQuickActionHandler, ActionQuickActionHandler>();
         services.AddScoped<IQuickActionHandler, CounterQuickActionHandler>();
         services.AddScoped<IQuickActionHandler, AbstinenceQuickActionHandler>();

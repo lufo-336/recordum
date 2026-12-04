@@ -177,7 +177,8 @@ public class AbstinenceQuickAddViewModelTests
     {
         public Task<AbstinenceState> GetStateAsync(Guid habitNodeId, CancellationToken ct = default)
             => Task.FromResult(new AbstinenceState(AbstinenceStatus.Abstaining, 0, null));
-        public Task StartAsync(Guid habitNodeId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<Guid?> StartAsync(Guid habitNodeId, CancellationToken ct = default) => Task.FromResult<Guid?>(null);
+        public Task LapseAtAsync(Guid habitNodeId, DateTimeOffset at, CancellationToken ct = default) => Task.CompletedTask;
         public Task LapseAsync(Guid habitNodeId, DateOnly? day = null, CancellationToken ct = default)
             => throw new Recordum.Core.Errors.AbstinenceLapseBeforeStartException(habitNodeId, day ?? default);
         public Task<IReadOnlyList<AbstinencePeriod>> ListPeriodsAsync(

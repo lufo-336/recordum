@@ -20,6 +20,8 @@ public sealed class FakeActiveTimerService(IClock? clock = null) : IActiveTimerS
 
     public Func<Guid, Completion>? StopFactory { get; set; }
     public Func<Guid, int>? StopWithoutRecordingFactory { get; set; }
+    public Func<Guid, TimerStopResult>? StopWithSnapshotFactory { get; set; }
+    public List<ActiveTimerSnapshot> RestoreCalls { get; } = [];
 
     public ValueTask<ActiveTimer> StartAsync(Guid habitNodeId, TimerMode mode, CancellationToken ct = default)
     {
@@ -57,6 +59,33 @@ public sealed class FakeActiveTimerService(IClock? clock = null) : IActiveTimerS
         var c = StopFactory?.Invoke(habitNodeId)
             ?? new Completion { Id = Guid.NewGuid(), HabitNodeId = habitNodeId, CompletedAt = _clock.UtcNow.UtcDateTime, CompletedAtMs = _clock.UtcNowMs };
         return new ValueTask<Completion>(c);
+    }
+
+    public ValueTask<TimerStopResult> StopWithSnapshotAsync(Guid habitNodeId, CancellationToken ct = default)
+    {
+        StopCalls.Add(habitNodeId);
+        var t = Active.Find(x => x.HabitNodeId == habitNodeId) ?? throw new ActiveTimerNotFoundException(habitNodeId);
+        Active.Remove(t);
+        var result = StopWithSnapshotFactory?.Invoke(habitNodeId) ?? new TimerStopResult(
+            new Completion { Id = Guid.NewGuid(), HabitNodeId = habitNodeId, CompletedAt = _clock.UtcNow.UtcDateTime, CompletedAtMs = _clock.UtcNowMs },
+            new ActiveTimerSnapshot(habitNodeId, t.TimerMode, t.StartedAtMs, t.SegmentIndex, t.PausedAtMs, t.AccumulatedPausedMs),
+            0);
+        return new ValueTask<TimerStopResult>(result);
+    }
+
+    public ValueTask<ActiveTimer> RestoreAsync(ActiveTimerSnapshot snapshot, CancellationToken ct = default)
+    {
+        RestoreCalls.Add(snapshot);
+        if (Active.Exists(t => t.HabitNodeId == snapshot.HabitNodeId))
+            throw new TimerAlreadyActiveException(snapshot.HabitNodeId);
+        var t = new ActiveTimer
+        {
+            Id = Guid.NewGuid(), HabitNodeId = snapshot.HabitNodeId, StartedAtMs = snapshot.StartedAtMs,
+            TimerMode = snapshot.TimerMode, SegmentIndex = snapshot.SegmentIndex, PausedAtMs = snapshot.PausedAtMs,
+            AccumulatedPausedMs = snapshot.AccumulatedPausedMs,
+        };
+        Active.Add(t);
+        return new ValueTask<ActiveTimer>(t);
     }
 
     public ValueTask<int> StopWithoutRecordingAsync(Guid habitNodeId, CancellationToken ct = default)

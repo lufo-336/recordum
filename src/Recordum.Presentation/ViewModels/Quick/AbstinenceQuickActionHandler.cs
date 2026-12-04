@@ -12,18 +12,21 @@ public sealed class AbstinenceQuickActionHandler(
     public HabitType HabitType => HabitType.Resistance;
 
     /// <summary>From the Home a period is only ever started (today); closing one needs the screen.</summary>
-    public async ValueTask<bool> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
+    public async ValueTask<QuickActionResult> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
     {
         if (day is { } requested)
         {
             var boundary = await resetTimes.GetDayBoundaryAsync(habitNodeId, ct).ConfigureAwait(false);
-            if (requested != boundary.Today(clock)) return false;
+            if (requested != boundary.Today(clock)) return QuickActionResult.OpenSheetOrScreen;
         }
 
         var state = await abstinence.GetStateAsync(habitNodeId, ct).ConfigureAwait(false);
-        if (state.Status == AbstinenceStatus.Abstaining) return false;
+        if (state.Status == AbstinenceStatus.Abstaining) return QuickActionResult.OpenSheetOrScreen;
 
-        await abstinence.StartAsync(habitNodeId, ct).ConfigureAwait(false);
-        return true;
+        var periodId = await abstinence.StartAsync(habitNodeId, ct).ConfigureAwait(false);
+        // null: un altro tocco l'ha aperto nel frattempo; registrato comunque, ma non è nostro da annullare.
+        return new QuickActionResult(
+            QuickActionOutcomeKind.AbstinenceStarted,
+            periodId is { } id ? new AbstinenceStartUndoToken(habitNodeId, id) : null);
     }
 }

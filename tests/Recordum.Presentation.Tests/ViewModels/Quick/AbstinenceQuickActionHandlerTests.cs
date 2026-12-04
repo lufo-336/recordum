@@ -21,15 +21,15 @@ public class AbstinenceQuickActionHandlerTests
         var habitId = Guid.NewGuid();
 
         // A past day: nothing is started, the screen opens instead.
-        (await sut.ExecuteAsync(habitId, new DateOnly(2026, 5, 30))).Should().BeFalse();
+        (await sut.ExecuteAsync(habitId, new DateOnly(2026, 5, 30))).Handled.Should().BeFalse();
         (await abstinence.GetStateAsync(habitId)).Status.Should().Be(AbstinenceStatus.NotStarted);
 
         // null = today, and the explicit day of today.
-        (await sut.ExecuteAsync(habitId, null)).Should().BeTrue();
+        (await sut.ExecuteAsync(habitId, null)).Handled.Should().BeTrue();
         (await abstinence.GetStateAsync(habitId)).Status.Should().Be(AbstinenceStatus.Abstaining);
 
         var other = Guid.NewGuid();
-        (await sut.ExecuteAsync(other, new DateOnly(2026, 6, 1))).Should().BeTrue();
+        (await sut.ExecuteAsync(other, new DateOnly(2026, 6, 1))).Handled.Should().BeTrue();
         (await abstinence.GetStateAsync(other)).Status.Should().Be(AbstinenceStatus.Abstaining);
     }
 
@@ -41,9 +41,9 @@ public class AbstinenceQuickActionHandlerTests
         await abstinence.StartAsync(habitId); // Abstaining
         var sut = Create(abstinence);
 
-        (await sut.ExecuteAsync(habitId, null)).Should().BeFalse();
-        (await sut.ExecuteAsync(habitId, new DateOnly(2026, 6, 1))).Should().BeFalse();
-        (await sut.ExecuteAsync(habitId, new DateOnly(2026, 5, 30))).Should().BeFalse();
+        (await sut.ExecuteAsync(habitId, null)).Handled.Should().BeFalse();
+        (await sut.ExecuteAsync(habitId, new DateOnly(2026, 6, 1))).Handled.Should().BeFalse();
+        (await sut.ExecuteAsync(habitId, new DateOnly(2026, 5, 30))).Handled.Should().BeFalse();
 
         abstinence.LapseDays.Should().BeEmpty();
         (await abstinence.GetStateAsync(habitId)).Status.Should().Be(AbstinenceStatus.Abstaining);

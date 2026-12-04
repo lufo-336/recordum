@@ -411,10 +411,10 @@ public sealed class HomeDayTests : IDisposable
         public List<DateOnly?> Days { get; } = [];
         public HabitType HabitType => HabitType.Action;
 
-        public ValueTask<bool> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
+        public ValueTask<QuickActionResult> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
         {
             Days.Add(day);
-            return new(true);
+            return new(new QuickActionResult(QuickActionOutcomeKind.CounterIncremented));
         }
     }
 }

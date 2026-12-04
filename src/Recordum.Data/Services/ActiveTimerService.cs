@@ -58,13 +58,19 @@ public sealed class ActiveTimerService(
         Publish(habitNodeId, WellKnownEvents.TimerResumed);
     }
 
-    public async ValueTask<Completion> StopAsync(Guid habitNodeId, CancellationToken ct = default)
+    public async ValueTask<Completion> StopAsync(Guid habitNodeId, CancellationToken ct = default) =>
+        (await StopWithSnapshotAsync(habitNodeId, ct)).Completion;
+
+    public async ValueTask<TimerStopResult> StopWithSnapshotAsync(Guid habitNodeId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var t = await db.ActiveTimers.FirstOrDefaultAsync(x => x.HabitNodeId == habitNodeId, ct)
             ?? throw new ActiveTimerNotFoundException(habitNodeId);
 
         var endMs = t.PausedAtMs ?? clock.UtcNowMs;
+        var snapshot = new ActiveTimerSnapshot(
+            t.HabitNodeId, t.TimerMode, t.StartedAtMs, t.SegmentIndex, t.PausedAtMs, t.AccumulatedPausedMs);
+        var duration = ElapsedSeconds(t, endMs);
 
         var draft = new Completion
         {
@@ -75,18 +81,41 @@ public sealed class ActiveTimerService(
             StartedAtMs = t.StartedAtMs,
             EndedAt = DateTimeOffset.FromUnixTimeMilliseconds(endMs).UtcDateTime,
             EndedAtMs = endMs,
-            DurationSeconds = ElapsedSeconds(t, endMs),
+            DurationSeconds = duration,
         };
 
         // Prima la registrazione, poi il timer (F2a-10): se RecordAsync rifiuta la sessione (uno stato
         // senza valori) o fallisce, il timer resta e la sessione non si perde.
         // ponytail: due contesti, due transazioni — se il Remove fallisse dopo una registrazione riuscita,
         // la sessione sarebbe registrata e il timer ancora vivo; serve un'unica unità di lavoro se succede.
-        await completions.RecordAsync(draft, values: null, segments: null, ct);
+        draft.Id = await completions.RecordAsync(draft, values: null, segments: null, ct);
         db.ActiveTimers.Remove(t);
         await db.SaveChangesAsync(ct);
         Publish(habitNodeId, WellKnownEvents.TimerStopped);
-        return draft;
+        return new TimerStopResult(draft, snapshot, duration);
+    }
+
+    public async ValueTask<ActiveTimer> RestoreAsync(ActiveTimerSnapshot snapshot, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        if (await db.ActiveTimers.AnyAsync(t => t.HabitNodeId == snapshot.HabitNodeId, ct))
+            throw new TimerAlreadyActiveException(snapshot.HabitNodeId);
+
+        var t = new ActiveTimer
+        {
+            Id = Guid.NewGuid(),
+            HabitNodeId = snapshot.HabitNodeId,
+            StartedAtMs = snapshot.StartedAtMs,
+            TimerMode = snapshot.TimerMode,
+            SegmentIndex = snapshot.SegmentIndex,
+            PausedAtMs = snapshot.PausedAtMs,
+            AccumulatedPausedMs = snapshot.AccumulatedPausedMs,
+        };
+        db.ActiveTimers.Add(t);
+        await db.SaveChangesAsync(ct);
+        Publish(snapshot.HabitNodeId, WellKnownEvents.TimerStarted);
+        return t;
     }
 
     public async ValueTask<int> StopWithoutRecordingAsync(Guid habitNodeId, CancellationToken ct = default)

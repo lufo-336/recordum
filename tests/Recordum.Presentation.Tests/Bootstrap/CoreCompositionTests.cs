@@ -1,3 +1,4 @@
+using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions;
@@ -41,6 +42,21 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
         Assert.IsType<Data.Services.SkiaPhotoImporter>(scope.ServiceProvider.GetRequiredService<IPhotoImporter>());
+    }
+
+    [Fact]
+    public void Counter_quick_action_resolves_from_core_with_the_session_switch_off()
+    {
+        // Il computer: senza una testa che lo accenda, il tocco su una sessione conta uno come prima (onda 5, Task 1).
+        var services = new ServiceCollection();
+        services.AddRecordumCore(Options());
+        services.AddShellDoubles();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<Recordum.Presentation.ViewModels.Quick.QuickActionOptions>()
+            .SessionTimerFromHome.Should().BeFalse();
+        scope.ServiceProvider.GetServices<Recordum.Presentation.ViewModels.Quick.IQuickActionHandler>()
+            .Should().Contain(h => h is Recordum.Presentation.ViewModels.Quick.CounterQuickActionHandler);
     }
 
     [Fact]

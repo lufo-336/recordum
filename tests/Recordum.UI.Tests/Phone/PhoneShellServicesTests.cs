@@ -1,3 +1,5 @@
+using Recordum.Presentation.ViewModels.Quick;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,6 +48,22 @@ public class PhoneShellServicesTests
         await navigator.Invoking(n => n.ShowAsync()).Should().NotThrowAsync("senza cornice non fa niente");
         await navigator.Invoking(n => n.OpenHabitAtDayAsync(Guid.NewGuid(), "x", new DateOnly(2026, 3, 15)))
             .Should().NotThrowAsync("senza cornice non fa niente");
+    }
+
+    [Fact]
+    public void The_phone_turns_on_the_session_timer_from_the_Home_whatever_the_order_with_the_core()
+    {
+        // AddRecordumCore registra il default spento con TryAdd: prima o dopo la cornice, sul telefono vince l'acceso.
+        var phoneFirst = new ServiceCollection().AddRecordumPhoneShell();
+        phoneFirst.TryAddSingleton(new QuickActionOptions());
+        var coreFirst = new ServiceCollection();
+        coreFirst.TryAddSingleton(new QuickActionOptions());
+        coreFirst.AddRecordumPhoneShell();
+
+        phoneFirst.BuildServiceProvider().GetRequiredService<QuickActionOptions>().SessionTimerFromHome.Should().BeTrue();
+        coreFirst.BuildServiceProvider().GetRequiredService<QuickActionOptions>().SessionTimerFromHome.Should().BeTrue();
+        new ServiceCollection().AddRecordumAvaloniaCommon().AddRecordumDesktopShell()
+            .Should().NotContain(d => d.ServiceType == typeof(QuickActionOptions), "il computer resta col default del core");
     }
 
     [Fact]

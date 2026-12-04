@@ -549,10 +549,10 @@ public class MainWindowViewModelTests
         public List<DateOnly?> Days { get; } = [];
         public HabitType HabitType => type;
 
-        public ValueTask<bool> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
+        public ValueTask<QuickActionResult> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
         {
             Days.Add(day);
-            return new(false);
+            return new(QuickActionResult.OpenSheetOrScreen);
         }
     }
 

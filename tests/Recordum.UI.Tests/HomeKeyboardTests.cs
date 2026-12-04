@@ -29,10 +29,10 @@ public class HomeKeyboardTests
     {
         public List<(Guid Id, DateOnly? Day)> Calls { get; } = new();
         public HabitType HabitType => HabitType.Action;
-        public ValueTask<bool> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
+        public ValueTask<QuickActionResult> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
         {
             Calls.Add((habitNodeId, day));
-            return ValueTask.FromResult(true);
+            return ValueTask.FromResult(new QuickActionResult(QuickActionOutcomeKind.CounterIncremented));
         }
     }
 

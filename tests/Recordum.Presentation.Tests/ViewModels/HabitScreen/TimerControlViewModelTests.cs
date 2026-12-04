@@ -250,6 +250,8 @@ public class TimerControlViewModelTests
         public ValueTask PauseAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask ResumeAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<Completion> StopAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<Recordum.Core.Abstractions.Services.TimerStopResult> StopWithSnapshotAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<ActiveTimer> RestoreAsync(Recordum.Core.Abstractions.Services.ActiveTimerSnapshot s, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<int> StopWithoutRecordingAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask NextSegmentAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();
@@ -270,6 +272,8 @@ public class TimerControlViewModelTests
         public ValueTask PauseAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask ResumeAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<Completion> StopAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<Recordum.Core.Abstractions.Services.TimerStopResult> StopWithSnapshotAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<ActiveTimer> RestoreAsync(Recordum.Core.Abstractions.Services.ActiveTimerSnapshot s, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<int> StopWithoutRecordingAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask NextSegmentAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();
