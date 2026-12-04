@@ -18,7 +18,7 @@ public class RestoreDialogViewModelTests
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
 
-        await vm.PreviewCommand.ExecuteAsync(null);
+        await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
 
         vm.Manifest.Should().NotBeNull();
         vm.Manifest!.SchemaVersion.Should().Be("2.7");
@@ -34,7 +34,7 @@ public class RestoreDialogViewModelTests
         vm.Passphrase = "a-passphrase-long";
 
         vm.RunCommand.CanExecute(null).Should().BeFalse();
-        await vm.PreviewCommand.ExecuteAsync(null);
+        await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
         vm.RunCommand.CanExecute(null).Should().BeTrue();
     }
 
@@ -45,7 +45,7 @@ public class RestoreDialogViewModelTests
         var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog { Result = "x.recbak" });
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
-        await vm.PreviewCommand.ExecuteAsync(null);
+        await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
 
         await vm.RunCommand.ExecuteAsync(null);
 
@@ -62,7 +62,7 @@ public class RestoreDialogViewModelTests
         var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog { Result = "x.recbak" });
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
-        await vm.PreviewCommand.ExecuteAsync(null);
+        await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
 
         await vm.RunCommand.ExecuteAsync(null);
 
@@ -80,7 +80,7 @@ public class RestoreDialogViewModelTests
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
 
-        await vm.PreviewCommand.ExecuteAsync(null);
+        await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
 
         vm.IsPreviewLoaded.Should().BeTrue();
         if (expectedMention)
@@ -96,7 +96,7 @@ public class RestoreDialogViewModelTests
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
 
-        await vm.PreviewCommand.ExecuteAsync(null);
+        await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
 
         vm.IsPreviewLoaded.Should().BeTrue();
         vm.ErrorMessage.Should().BeNullOrEmpty();
@@ -146,7 +146,7 @@ public class RestoreDialogViewModelTests
             SourcePath = "first.recbak",
             Passphrase = "a-passphrase-long",
         };
-        await vm.PreviewCommand.ExecuteAsync(null);
+        await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
 
         vm.BrowseCommand.CanExecute(null).Should().BeTrue();
         var run = vm.RunCommand.ExecuteAsync(null);
@@ -161,5 +161,96 @@ public class RestoreDialogViewModelTests
         gate.SetResult();
         await run;
         vm.BrowseCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    private sealed class BlockingPreviewRestoreService(TaskCompletionSource entered, TaskCompletionSource<RestorePreview> gate) : IRestoreService
+    {
+        public int PreviewCalls { get; private set; }
+
+        public async Task<RestorePreview> PreviewAsync(string sourcePath, string passphrase, CancellationToken ct = default)
+        {
+            PreviewCalls++;
+            entered.TrySetResult();
+            return await gate.Task.WaitAsync(ct);
+        }
+
+        public Task<RestoreResult> RestoreAsync(string sourcePath, string passphrase, RestoreOptions options, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task PreviewCommand_discards_result_when_SourcePath_changes_during_decryption()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource<RestorePreview>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var vm = new RestoreDialogViewModel(new BlockingPreviewRestoreService(entered, gate), new FakeOpenFileDialog())
+        {
+            SourcePath = "first.recbak",
+            Passphrase = "a-passphrase-long",
+        };
+
+        var preview = vm.PreviewCommand.ExecuteAsync(null);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        vm.SourcePath = "second.recbak";
+
+        gate.SetResult(new RestorePreview(
+            new BackupManifest("2.7", "3.10.0", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), BackupKind.Manual, 1,
+                new BackupCounts(1, 2, 0, 0),
+                Array.Empty<PluginManifestSnapshot>(),
+                new PermissionState(new Dictionary<string, IReadOnlyList<string>>())),
+            []));
+        await preview.WaitAsync(TimeSpan.FromSeconds(5));
+
+        vm.IsPreviewLoaded.Should().BeFalse();
+        vm.Manifest.Should().BeNull();
+        vm.RunCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PreviewCommand_discards_result_when_Passphrase_changes_during_decryption()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource<RestorePreview>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var vm = new RestoreDialogViewModel(new BlockingPreviewRestoreService(entered, gate), new FakeOpenFileDialog())
+        {
+            SourcePath = "first.recbak",
+            Passphrase = "a-passphrase-long",
+        };
+
+        var preview = vm.PreviewCommand.ExecuteAsync(null);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        vm.Passphrase = "another-passphrase-long";
+
+        gate.SetResult(new RestorePreview(
+            new BackupManifest("2.7", "3.10.0", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), BackupKind.Manual, 1,
+                new BackupCounts(1, 2, 0, 0),
+                Array.Empty<PluginManifestSnapshot>(),
+                new PermissionState(new Dictionary<string, IReadOnlyList<string>>())),
+            []));
+        await preview.WaitAsync(TimeSpan.FromSeconds(5));
+
+        vm.IsPreviewLoaded.Should().BeFalse();
+        vm.Manifest.Should().BeNull();
+        vm.RunCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PreviewCommand_is_ignored_when_CanPreview_is_false()
+    {
+        var restore = new BlockingPreviewRestoreService(
+            new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
+            new TaskCompletionSource<RestorePreview>(TaskCreationOptions.RunContinuationsAsynchronously));
+        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog())
+        {
+            SourcePath = "first.recbak",
+            Passphrase = "short",
+        };
+
+        vm.PreviewCommand.CanExecute(null).Should().BeFalse();
+        await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
+
+        restore.PreviewCalls.Should().Be(0);
     }
 }

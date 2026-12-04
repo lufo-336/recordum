@@ -30,6 +30,10 @@ public sealed class AndroidKeystoreSecretStore : ISecretStore
     internal const string PlainFileName = "dbkey.plain";
     internal const string AutoBackupFileName = "autobackup.plain";
 
+    /// <summary>Segno (vuoto, non segreto) della scelta esplicita "Passphrase ogni volta": spegne la casella "Ricorda"
+    /// preselezionata agli sblocchi successivi; lo toglie la prossima chiave salvata.</summary>
+    internal const string PassphraseChosenFileName = "dbkey.none";
+
     private const UnixFileMode OwnerDirectory = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
     private const UnixFileMode OwnerFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
@@ -55,6 +59,28 @@ public sealed class AndroidKeystoreSecretStore : ISecretStore
     public bool IsAvailable => true;
 
     internal DeviceUnlockMode? LastAttemptedDbKeyMode => _lastAttemptedDbKeyMode;
+
+    /// <summary>Vero se l'utente ha scelto "Passphrase ogni volta" e da allora non ha salvato la chiave.</summary>
+    public bool PassphraseChosen => File.Exists(Path.Combine(_keystoreDir, PassphraseChosenFileName));
+
+    /// <summary>"Passphrase ogni volta" scelta dall'utente: toglie la chiave salvata e lascia il segno della scelta.</summary>
+    public void ChoosePassphraseEachTime()
+    {
+        lock (_dbKeyGate)
+        {
+            try
+            {
+                DeleteDbKeyFiles();
+                WriteAtomic(Path.Combine(_keystoreDir, PassphraseChosenFileName), []);
+            }
+#pragma warning disable CA1031 // ogni errore IO esce come SecretStoreUnavailableException (contratto ISecretStore)
+            catch (Exception ex) when (ex is not SecretStoreUnavailableException)
+#pragma warning restore CA1031
+            {
+                throw new SecretStoreUnavailableException("Unable to record the passphrase-each-time choice.", ex);
+            }
+        }
+    }
 
     internal static string GetDbKeyFileName(DeviceUnlockMode mode) => mode switch
     {
@@ -86,13 +112,14 @@ public sealed class AndroidKeystoreSecretStore : ISecretStore
         if (current != DeviceUnlockMode.PassphraseEachTime)
             return current;
 
-        if (lastAttempted is DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock or DeviceUnlockMode.Remembered)
-            return lastAttempted.Value;
-
-        if (proposed is DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock or DeviceUnlockMode.Remembered)
-            return proposed.Value;
-
-        return DeviceUnlockMode.Remembered;
+        // L'ultimo modo tentato vince solo se il telefono lo regge ancora: tolte le impronte, una chiave
+        // AuthBiometricStrong non si può creare e lo sblocco rapido resterebbe spento.
+        var preferred = lastAttempted is DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock or DeviceUnlockMode.Remembered
+            ? lastAttempted
+            : null;
+        return DeviceUnlockModes.PreferUsable(preferred, proposed) is { } usable and not DeviceUnlockMode.PassphraseEachTime
+            ? usable
+            : DeviceUnlockMode.Remembered;
     }
 
     public DeviceUnlockMode CurrentDbKeyMode()
@@ -171,7 +198,7 @@ public sealed class AndroidKeystoreSecretStore : ISecretStore
         {
             if (mode == DeviceUnlockMode.PassphraseEachTime)
             {
-                DeleteDbKeyFiles();
+                ChoosePassphraseEachTime();
                 return;
             }
             WriteDbKeyCore(value, mode);
@@ -237,6 +264,7 @@ public sealed class AndroidKeystoreSecretStore : ISecretStore
                 if (other != mode)
                     DeleteFileQuietly(Path.Combine(_keystoreDir, GetDbKeyFileName(other)));
             }
+            DeleteFileQuietly(Path.Combine(_keystoreDir, PassphraseChosenFileName));
         }
         catch (SecretStoreUnavailableException)
         {

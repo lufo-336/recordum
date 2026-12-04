@@ -150,7 +150,8 @@ public sealed class AppStartup : IAsyncDisposable
                 else
                 {
                     var declinedMode = stored.Declined is not null ? _head.DeclinedUnlockMode(secrets) : null;
-                    var proposed = declinedMode ?? _head.ProposedUnlockMode;
+                    // Il modo rifiutato si ripropone solo se il dispositivo lo regge ancora (impronte tolte → blocco schermo).
+                    var proposed = DeviceUnlockModes.PreferUsable(declinedMode, _head.ProposedUnlockMode);
                     var viewModel = new UnlockViewModel(
                         unlock,
                         state,

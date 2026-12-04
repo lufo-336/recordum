@@ -38,7 +38,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private readonly PhoneSettingsPage? _settingsRoot;
     // Il TopLevel va tenuto da parte: allo stacco GetTopLevel(this) può essere già null.
     private TopLevel? _top;
-    private IInputPane? _inputPane;
+    private readonly KeyboardInsetTracker _keyboardTracker;
     private bool _disposed;
 
     public TabbedPage Tabs { get; }
@@ -115,6 +115,15 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         Tabs.PropertyChanged += OnTabsPropertyChanged;
         NavigationHost.Page = Tabs;
         SheetLayer.PropertyChanged += OnSheetVisibilityChanged;
+        // Sonda 1, regola 3: con targetSdk 36 AdjustResize non ridimensiona più la vista, la cornice si alza da sola
+        // sopra la tastiera; con un foglio aperto il margine lo mette il foglio, quindi quello della cornice resta 0.
+        // Il margine va sulle pagine, non sulla cornice: la cornice (e il foglio sopra) restano a tutta vista, e
+        // l'altezza si legge dalla finestra, nelle stesse coordinate di OccludedRect (review Argon del Task 6).
+        _keyboardTracker = new KeyboardInsetTracker(this, inset =>
+        {
+            var margin = new Thickness(0, 0, 0, Sheet.IsOpen ? 0 : inset);
+            if (NavigationHost.Margin != margin) NavigationHost.Margin = margin;
+        });
 
         // Popped per ogni pagina tolta (anche da PopToPage); PageRemoved per RemovePage; PoppedToRoot riallinea.
         Today.PropertyChanged += OnTodayPropertyChanged;
@@ -648,22 +657,13 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         _top = TopLevel.GetTopLevel(this);
         if (_top is null) return;
         _top.BackRequested += OnBackRequested;
-        _inputPane = _top.InputPane;
-        if (_inputPane is not null) _inputPane.StateChanged += OnInputPaneStateChanged;
     }
 
     private void DetachTopLevel()
     {
         if (_top is not null) _top.BackRequested -= OnBackRequested;
-        if (_inputPane is not null) _inputPane.StateChanged -= OnInputPaneStateChanged;
         _top = null;
-        _inputPane = null;
     }
-
-    // Sonda 1, regola 3: con targetSdk 36 AdjustResize non ridimensiona più la vista, la cornice si alza da sola sopra
-    // la tastiera; con un foglio aperto il margine lo mette il foglio, quindi quello della cornice resta 0.
-    private void OnInputPaneStateChanged(object? sender, InputPaneStateEventArgs e) =>
-        UpdateKeyboardMargin(e.NewState, e.EndRect);
 
     // Un foglio che si apre con la tastiera già aperta: le pagine scendono subito, altrimenti foglio e pagine si alzano
     // due volte. Alla chiusura non si risale qui: la tastiera del foglio si sta chiudendo (il fuoco è stato tolto) e il
@@ -673,18 +673,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         if (e.Property == IsVisibleProperty && Sheet.IsOpen) NavigationHost.Margin = default;
     }
 
-    // Il margine va sulle pagine, non sulla cornice: la cornice (e il foglio sopra) restano a tutta vista, e l'altezza si
-    // legge dalla finestra, nelle stesse coordinate di OccludedRect. Sulla cornice stessa ridurrebbe le sue Bounds e il
-    // calcolo dopo darebbe 0 con la tastiera ancora aperta (review Argon del Task 6).
-    private void UpdateKeyboardMargin(InputPaneState state, Rect occluded)
-    {
-        var height = _top?.ClientSize.Height ?? Bounds.Height;
-        NavigationHost.Margin = new Thickness(0, 0, 0, Sheet.IsOpen ? 0 : KeyboardInset(height, state, occluded));
-    }
-
     /// <summary>Quanto della vista copre la tastiera: altezza − cima della tastiera quando è aperta, altrimenti 0.</summary>
     public static double KeyboardInset(double viewHeight, InputPaneState state, Rect occluded) =>
-        state == InputPaneState.Open && occluded.Height > 0 ? Math.Max(0, viewHeight - occluded.Y) : 0;
+        KeyboardInsetTracker.ComputeInset(viewHeight, state, occluded);
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -717,6 +708,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         _homeView.DataContext = null;
         _timerBar.DataContext = null;
         DataContext = null;
+        _keyboardTracker.Dispose();
         DetachTopLevel();
         foreach (var page in _pushedPages)
             page.Dispose();

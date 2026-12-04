@@ -42,7 +42,7 @@ public sealed class AndroidDeviceKeyAccess(
 
         if (mode == DeviceUnlockMode.PassphraseEachTime)
         {
-            await Task.Run(() => _secrets.Delete(SecretKind.DbKey), ct).ConfigureAwait(false);
+            await Task.Run(_secrets.ChoosePassphraseEachTime, ct).ConfigureAwait(false);
             return;
         }
 
@@ -62,8 +62,12 @@ public sealed class AndroidDeviceKeyAccess(
 
             try
             {
-                _ = await BiometricGate.AuthenticateAsync(mode, cipher: null, ct).ConfigureAwait(false);
-                return true;
+                // La conferma decifra davvero la chiave salvata: il riquadro è legato alla chiave del Keystore
+                // (CryptoObject), così un'impronta aggiunta da altri, che invalida "recordum.bio", non apre il velo
+                // né abbassa la protezione (spec §2, review del branch 2026-12-04). Un riquadro senza cifra
+                // accetterebbe qualunque impronta registrata sul telefono.
+                var stored = await Task.Run(() => _secrets.TryRead(SecretKind.DbKey), ct).ConfigureAwait(false);
+                return stored is not null;
             }
             catch (SecretStoreUnavailableException)
             {

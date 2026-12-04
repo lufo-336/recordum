@@ -14,6 +14,8 @@ namespace Recordum.Android;
 /// <summary>La testa del telefono: cartella dati privata dell'app, portachiavi su Android Keystore e shell mobile.</summary>
 public sealed class AndroidHead : IAppHead
 {
+    private AndroidKeystoreSecretStore? _secrets;
+
     public IReadOnlyList<string> Args => [];
 
     // La cartella predefinita: su Android LocalApplicationData sta dentro FilesDir (privata dell'app), e così
@@ -23,7 +25,8 @@ public sealed class AndroidHead : IAppHead
     public ISecretStore CreateSecretStore(RecordumOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return new AndroidKeystoreSecretStore(options.DataDirectory, () => ProposedUnlockMode);
+        _secrets = new AndroidKeystoreSecretStore(options.DataDirectory, () => ProposedUnlockMode);
+        return _secrets;
     }
 
     public RememberUnavailableReason MissingKeyringReason => RememberUnavailableReason.NoKeyring;
@@ -41,7 +44,9 @@ public sealed class AndroidHead : IAppHead
     public DeviceUnlockMode? ProposedUnlockMode =>
         AndroidDeviceKeyAccess.ProbeProposedMode(global::Android.App.Application.Context);
 
-    public bool DefaultRememberOnDevice => ProposedUnlockMode is not null;
+    // Spenta anche dopo la scelta esplicita "Passphrase ogni volta": sennò al primo sblocco la casella già spuntata
+    // riscrive la chiave e annulla la scelta (review del branch, 2026-12-04).
+    public bool DefaultRememberOnDevice => ProposedUnlockMode is not null && _secrets?.PassphraseChosen != true;
 
     public DeviceUnlockMode? DeclinedUnlockMode(ISecretStore secrets) =>
         (secrets as AndroidKeystoreSecretStore)?.LastAttemptedDbKeyMode;

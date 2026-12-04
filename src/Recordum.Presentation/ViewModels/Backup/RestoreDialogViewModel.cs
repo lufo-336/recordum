@@ -21,6 +21,7 @@ public sealed partial class RestoreDialogViewModel(IRestoreService restore, IOpe
     [ObservableProperty] private bool _isRunning;
     [ObservableProperty] private bool _isCompleted;
     [ObservableProperty] private string? _errorMessage;
+    private int _previewVersion;
     public ObservableCollection<string> Warnings { get; } = [];
     public ObservableCollection<string> UnavailablePlugins { get; } = [];
 
@@ -31,6 +32,7 @@ public sealed partial class RestoreDialogViewModel(IRestoreService restore, IOpe
 
     private void ResetPreview()
     {
+        _previewVersion++;
         IsPreviewLoaded = false;
         Manifest = null;
         Warnings.Clear();
@@ -53,23 +55,40 @@ public sealed partial class RestoreDialogViewModel(IRestoreService restore, IOpe
     [RelayCommand(CanExecute = nameof(CanPreview))]
     private async Task PreviewAsync()
     {
+        if (!CanPreview()) return;   // ExecuteAsync non consulta CanExecute
+        var source = SourcePath;
+        var passphrase = Passphrase;
+        var version = _previewVersion;
         ErrorMessage = null;
         try
         {
-            var p = await restore.PreviewAsync(SourcePath, Passphrase);
+            var p = await restore.PreviewAsync(source, passphrase);
+            if (!IsCurrentPreviewInputs(version, source, passphrase)) return;
+            var syncJoined = await IsSyncJoinedAsync();
+            if (!IsCurrentPreviewInputs(version, source, passphrase)) return;
             Manifest = p.Manifest;
             Warnings.Clear();
 #pragma warning disable CA1863 // CompositeFormat caching not worth it for a once-per-dialog UI string
             foreach (var id in p.InactivePlugins)
                 Warnings.Add(string.Format(CultureInfo.CurrentCulture, Strings.Restore_PluginInactive, id));
 #pragma warning restore CA1863
-            if (await IsSyncJoinedAsync())
+            if (syncJoined)
                 Warnings.Add(Strings.Restore_SyncActiveNote);
             IsPreviewLoaded = true;
             RunCommand.NotifyCanExecuteChanged();
         }
-        catch (RestoreException ex) { ErrorMessage = Readable(ex.Code); }
+        catch (RestoreException ex)
+        {
+            if (IsCurrentPreviewInputs(version, source, passphrase))
+                ErrorMessage = Readable(ex.Code);
+        }
     }
+
+    private bool IsCurrentPreviewInputs(int version, string source, string passphrase) =>
+        !IsRunning
+        && version == _previewVersion
+        && string.Equals(SourcePath, source, StringComparison.Ordinal)
+        && string.Equals(Passphrase, passphrase, StringComparison.Ordinal);
 
     private async Task<bool> IsSyncJoinedAsync()
     {

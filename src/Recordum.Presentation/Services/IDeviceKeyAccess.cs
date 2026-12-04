@@ -43,3 +43,19 @@ public interface IDeviceKeyAccess
     /// blocco; restituisce <c>false</c> se annullato o se il modo richiede la passphrase.</summary>
     Task<bool> ConfirmUserAsync(CancellationToken ct = default);
 }
+
+/// <summary>Regole pure sui modi d'apertura, condivise da avvio e portachiavi.</summary>
+public static class DeviceUnlockModes
+{
+    /// <summary>Il modo preferito (l'ultimo tentato o rifiutato) se il dispositivo lo regge ancora, altrimenti il modo
+    /// proposto dal dispositivo: tolte tutte le impronte, un modo "impronta" ripiega sul blocco schermo invece di
+    /// fallire alla creazione della chiave (review del branch, 2026-12-04).</summary>
+    public static DeviceUnlockMode? PreferUsable(DeviceUnlockMode? preferred, DeviceUnlockMode? proposed) =>
+        preferred switch
+        {
+            DeviceUnlockMode.Biometric when proposed == DeviceUnlockMode.Biometric => preferred,
+            DeviceUnlockMode.ScreenLock when proposed is DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock => preferred,
+            DeviceUnlockMode.Remembered => preferred,
+            _ => proposed,
+        };
+}

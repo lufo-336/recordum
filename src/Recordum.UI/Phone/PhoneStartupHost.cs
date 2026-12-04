@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Platform;
 using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -27,6 +28,7 @@ public sealed class PhoneStartupHost : IStartupHost
 {
     private readonly ContentControl _root;
     private readonly TaskCompletionSource _mainReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly List<KeyboardInsetTracker> _rootTrackers = [];
     private WaitingView? _waitingView;
     private IServiceProvider? _services;
     private HomeViewModel? _home;
@@ -35,6 +37,7 @@ public sealed class PhoneStartupHost : IStartupHost
     private SecurityPreferences? _prefs;
     private ContentControl? _reminderHost;
     private PassphraseReminderViewModel? _activeReminder;
+    private KeyboardInsetTracker? _reminderTracker;
     private bool _lastNotifiedHideInRecents = true;
     private PhoneShell? _shell;
     private LockOverlay? _lockOverlay;
@@ -45,6 +48,7 @@ public sealed class PhoneStartupHost : IStartupHost
     {
         ArgumentNullException.ThrowIfNull(attach);
         _root = new ContentControl();
+        _root[!ContentControl.BackgroundProperty] = new DynamicResourceExtension("Brush.Background");
         attach(_root);
     }
 
@@ -65,19 +69,24 @@ public sealed class PhoneStartupHost : IStartupHost
         _waitingView ??= new WaitingView();
         _waitingView.Status = status;
         if (!ReferenceEquals(_root.Content, _waitingView))
-            _root.Content = _waitingView;
+        {
+            ClearReminderTracker();
+            SetRootContent(_waitingView);
+        }
     }
 
     public async Task<IDbKeyProvider?> UnlockAsync(UnlockViewModel viewModel)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
-        _root.Content = new PageNavigationHost
+        ClearReminderTracker();
+        var host = new PageNavigationHost
         {
             Page = new ContentPage
             {
                 Content = new UnlockView { DataContext = viewModel },
             },
         };
+        SetRootContent(host, KeyboardInsetTracker.TrackMargin(host));
         // Sul telefono non c'e' il pulsante chiudi sulla vista di sblocco: Result non si annulla.
         return await viewModel.Result.ConfigureAwait(true);
     }
@@ -150,7 +159,8 @@ public sealed class PhoneStartupHost : IStartupHost
         var scroll = new ScrollViewer { Content = panel };
         scroll[!ScrollViewer.BackgroundProperty] = new DynamicResourceExtension("Brush.Background");
         scroll[!ScrollViewer.FontFamilyProperty] = new DynamicResourceExtension("Font.Default");
-        _root.Content = scroll;
+        ClearReminderTracker();
+        SetRootContent(scroll);
     }
 
     public void ShowMain(IServiceProvider services)
@@ -179,6 +189,7 @@ public sealed class PhoneStartupHost : IStartupHost
         if (_services is null || _home is null || _timer is null) return;
         var old = _shell;
         if (old is not null) old.BackOverride = null;
+        ClearReminderTracker();
 
         _shell = new PhoneShell(
             _home,
@@ -187,17 +198,25 @@ public sealed class PhoneStartupHost : IStartupHost
             _services.GetRequiredService<IServiceScopeFactory>());
         _shell.BackOverride = HandleShellBack;
 
+        PassphraseReminderPage? reminderPage = null;
+        if (_activeReminder is not null)
+        {
+            reminderPage = new PassphraseReminderPage { DataContext = _activeReminder };
+            _reminderTracker = KeyboardInsetTracker.TrackMargin(reminderPage);
+        }
         _reminderHost = new ContentControl
         {
-            IsVisible = _activeReminder is not null,
-            Content = _activeReminder is not null ? new PassphraseReminderPage { DataContext = _activeReminder } : null,
+            IsVisible = reminderPage is not null,
+            Content = reminderPage,
         };
         _lockOverlay = new LockOverlay { DataContext = _lock };
 
-        _root.Content = new Grid
-        {
-            Children = { _shell, _reminderHost, _lockOverlay },
-        };
+        SetRootContent(
+            new Grid
+            {
+                Children = { _shell, _reminderHost, _lockOverlay },
+            },
+            KeyboardInsetTracker.TrackMargin(_lockOverlay));
         ApplyLockState();
         _services.GetRequiredService<PhoneNavigator>().Shell = _shell;
         // Dopo lo stacco: le pagine aperte della cornice vecchia perdono lo scope quando non sono più a schermo.
@@ -312,7 +331,10 @@ public sealed class PhoneStartupHost : IStartupHost
         vm.Closed += OnReminderClosed;
         if (_reminderHost is not null)
         {
-            _reminderHost.Content = new PassphraseReminderPage { DataContext = vm };
+            ClearReminderTracker();
+            var page = new PassphraseReminderPage { DataContext = vm };
+            _reminderTracker = KeyboardInsetTracker.TrackMargin(page);
+            _reminderHost.Content = page;
             _reminderHost.IsVisible = true;
         }
     }
@@ -322,10 +344,33 @@ public sealed class PhoneStartupHost : IStartupHost
         if (sender is PassphraseReminderViewModel vm)
             vm.Closed -= OnReminderClosed;
         _activeReminder = null;
+        ClearReminderTracker();
         if (_reminderHost is not null)
         {
             _reminderHost.Content = null;
             _reminderHost.IsVisible = false;
         }
+    }
+
+    private void SetRootContent(Control content, params KeyboardInsetTracker[] trackers)
+    {
+        foreach (var tracker in _rootTrackers)
+            tracker.Dispose();
+        _rootTrackers.Clear();
+        _rootTrackers.AddRange(trackers);
+        _root.Content = content;
+    }
+
+    private void ClearReminderTracker()
+    {
+        _reminderTracker?.Dispose();
+        _reminderTracker = null;
+    }
+
+    internal void ApplyKeyboardInsetForTest(InputPaneState state, Rect occluded)
+    {
+        foreach (var tracker in _rootTrackers)
+            tracker.Apply(state, occluded);
+        _reminderTracker?.Apply(state, occluded);
     }
 }
