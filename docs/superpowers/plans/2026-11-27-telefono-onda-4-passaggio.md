@@ -262,3 +262,22 @@ Piano: test rossi di Claude, codice ad agy (brief `brief-task11-fix.md`), poi re
 - **Fine sessione 2026-12-01**: CI di 7133386b verde (linux, windows, android). Ci si ferma qui su richiesta
   dell'autore. Alla ripresa: Galaxy collegato → `install-phone.sh`, Step 3 dei Task 11 e 12 (i tocchi li fa l'autore,
   Claude guarda i log), poi Task 13. Da confermare con l'autore guardando i PNG: righe 40 invece di 38 sul telefono.
+
+## Sessione del 2026-12-04 (Fedora, Claude + agy Gemini, senza telefono)
+
+- Quota di Gemini su agy tornata. **Task 14 Step 2 anticipato**: CLAUDE.md §3/§4/§7/§10 e `ARCHITECTURE.md` con la
+  testa Android (b67c06ab, scritti da Hydrogen, nomi verificati nel repo). Resta per il Task 14: ROADMAP "Dove siamo".
+- **Review preliminare dell'intero branch** (Hydrogen XHigh, `98060e93..HEAD`, report git-ignored in
+  `.superpowers/sdd/2026-11-24-telefono-onda-4/review-branch-pre13-report.md`): 1 ALTA, 3 MEDIA, 1 BASSA, tutte vere,
+  corrette in 507bc55d (Android da Claude, tastiera e ripristino da agy; rosso provato per i test nuovi).
+- **Da provare sul Galaxy allo Step 3** (il codice Android non ha test automatici):
+  1. Modo "Impronta" + "Blocca di nuovo": aggiungere un'impronta dalle impostazioni, tornare nell'app → il velo
+     **non** si apre con l'impronta (chiave invalidata), chiede la passphrase; all'avvio successivo si ripropone
+     l'impronta.
+  2. Sicurezza → "Passphrase ogni volta", chiudere e riaprire → allo sblocco la casella "Ricorda" è **spenta**;
+     spuntarla a mano riporta il modo protetto.
+  3. Modo "Impronta", togliere tutte le impronte tenendo il PIN → allo sblocco si propone il blocco schermo e,
+     confermato, la chiave si salva col blocco schermo (non resta spento lo sblocco rapido).
+  4. Primo avvio / sblocco con la tastiera aperta: conferma, errore e Sblocca restano visibili (si scorre); lo stesso
+     sul velo e sul ripasso.
+- **Prossimo**: Galaxy collegato → `install-phone.sh`, Step 3 dei Task 11 e 12 più le quattro prove sopra, poi Task 13.
