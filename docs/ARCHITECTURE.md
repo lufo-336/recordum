@@ -7,20 +7,20 @@ overview.
 ## The big picture
 
 Recordum is a layered .NET solution. The lower layers know nothing about the UI, so they can be
-reused unchanged by future front-ends (mobile, web, sync).
+reused unchanged by any front-end (desktop, mobile, future web).
 
 ```
-Recordum.Desktop ──────────► the desktop head (Windows, Linux: Program, DesktopHead)
-     │
-     └──► Recordum.UI ─────► the Avalonia 12 UI library (Views + DI bootstrap; ViewModels in Recordum.Presentation)
-               │
-               ├──► Recordum.Data ────► EF Core + SQLite3MC (SQLCipher 4 format): DbContext, migrations, service impls
-               │        │
-               │        └──► Recordum.Core ─► domain models + abstractions (interfaces, IClock). Pure C#.
-               │
-               └──► Recordum.Plugins ─► plugin runtime (in-process host, event bus, extension points)
-                        │
-                        └──► Recordum.Plugins.Contracts ─► the stable plugin-facing surface. ─► Core
+Recordum.Desktop ──┐       (Windows, Linux: Program, DesktopHead)
+                   ├──► Recordum.UI ─────► Avalonia 12 UI library (Views, Phone/, AppStartup, IAppHead)
+Recordum.Android ──┘       │               (ViewModels in Recordum.Presentation)
+(net10.0-android APK:      │
+ AndroidHead, Keystore)    ├──► Recordum.Data ────► EF Core + SQLite3MC (SQLCipher 4 format): DbContext, migrations, service impls
+                           │        │
+                           │        └──► Recordum.Core ─► domain models + abstractions (interfaces, IClock). Pure C#.
+                           │
+                           └──► Recordum.Plugins ─► plugin runtime (in-process host, event bus, extension points)
+                                    │
+                                    └──► Recordum.Plugins.Contracts ─► the stable plugin-facing surface. ─► Core
 ```
 
 **Dependency rule:** dependencies point *downward* only. `Recordum.Core` has no dependency on EF,
@@ -73,11 +73,14 @@ capabilities through extension points, rather than reaching into the core direct
 is the stable surface plugins compile against; `Recordum.Plugins` is the runtime (in-process host,
 `EventBus`, `ExtensionPointRegistry`, API router). A sandboxed WebView2 host is planned for later.
 
-### Recordum.UI and Recordum.Desktop — the UI library and desktop head
-`Recordum.UI` is the Avalonia 12 library with all views; `Recordum.Desktop` is the desktop head
-(Windows, Linux: `Program`, `DesktopHead`). ViewModels (`CommunityToolkit.Mvvm`) live in `Recordum.Presentation`,
-which has no UI reference; `Recordum.UI` holds the views and wires up DI and startup (`CoreInitializer` applies migrations).
-The old WPF shell was removed on 2026-11-24.
+### Recordum.UI, Recordum.Desktop, and Recordum.Android — the UI library and heads
+`Recordum.UI` is a `net10.0` Avalonia 12 library holding all shared views, the mobile shell (`Phone/`),
+the off-UI-thread startup pipeline (`AppStartup`), and the head abstraction (`IAppHead`).
+ViewModels (`CommunityToolkit.Mvvm`) live in `Recordum.Presentation`, which has no UI reference
+(`PlatformNeutralityTests` and `NoWpfReferenceTests` assert no `TargetPlatformAttribute` on shared assemblies).
+Two thin heads implement `IAppHead`: `Recordum.Desktop` (Windows, Linux: `Program`, `DesktopHead`,
+`DesktopStartupHost`) and `Recordum.Android` (`net10.0-android`, `minSdk` 30: `RecordumAndroidApplication`,
+`MainActivity`, `AndroidHead`). The old WPF shell was removed on 2026-11-24.
 
 ## The domain model
 
@@ -124,6 +127,95 @@ Configura). Each column is a focused ViewModel:
 Cross-cutting UI concerns: theming (light/dark), an `IClock`-driven live-elapsed clock helper reused
 across the quick-add / detail / records views, and an `EventBus` that lets one mutation refresh the
 other columns.
+
+## The Android head and mobile UI
+
+`Recordum.Android` (`io.github.lufo336.recordum`) reuses the same domain, data, and ViewModel layers
+while adapting navigation, storage pickers, security, and lifecycle to Android.
+
+- **`IAppHead` and shared startup (`AppStartup`, `IStartupHost`)**:
+  - `AppStartup` runs slow initialization steps off the UI thread (`Task.Run`) behind `WaitingView`
+    and marshals UI transitions (`ShowWaiting`, `UnlockAsync`, `ShowFatal`, `ShowMain`) via
+    `IStartupHost` (`DesktopStartupHost` on desktop, `PhoneStartupHost` on Android).
+  - `IAppHead` isolates head differences: `AndroidHead` supplies empty CLI args,
+    `RecordumOptions.Default()` (private app storage under `FilesDir`), `AndroidKeystoreSecretStore`,
+    `StoredKeyCap = Timeout.InfiniteTimeSpan`, `UsesWindowsDpapi = false`,
+    `ShowsDeviceKeyInBackupPage = false`, `HomeRows.Compact` as `DefaultHomeRows`,
+    `AddRecordumPhoneShell()` plus Android services (`AndroidApplicationLifetime`,
+    `AndroidDeviceKeyAccess`), `RunsSync = false` (until a SAF `ISyncFileStore` is added),
+    device-probed `ProposedUnlockMode` / `DefaultRememberOnDevice` / `DeclinedUnlockMode`,
+    `ElapsedSinceProcessStart()` (via `SystemClock.ElapsedRealtime() - Process.StartElapsedRealtime`),
+    and `Report()` writing to both Android `logcat` (`"Recordum"`) and `CrashLogger`.
+- **Navigation frame (`TabbedPage` / `NavigationPage`) and pages**:
+  - `PhoneShell` wraps a `PageNavigationHost` containing a bottom `TabbedPage` (`TabPlacement.Bottom`)
+    with four `NavigationPage` tabs: **Today** (`HomeView` + `TimerStatusBarView` above the tab bar),
+    **Search** (`ComingSoonPage`), **Statistics** (`ComingSoonPage`), and **Settings**
+    (`PhoneSettingsPage`). `PhoneShell` activates touch-sized row targets (`HomeRowsMetrics.SetTouch(this, true)`).
+  - `PhoneNavigator` implements `IHabitNavigator`, `IHabitTemplatePickerLauncher`,
+    `IHabitBuilderLauncher`, and `ISettingsWindowLauncher` by pushing `ContentPage` instances onto
+    `Today` or `Settings` and disposing each page's DI scope on pop:
+    - Tapping a habit/group pushes `PhoneHabitPage` (`PhoneHabitView`: header with two-row figures,
+      segmented `RadioButton` switcher showing one section at a time among Panoramica, Diario,
+      Cronologia, Note, and Configura, and a bottom command bar that runs one-tap actions or opens
+      the quick-add/type view inside `SheetHost`).
+    - `+` on Today pushes `PhoneTemplatePickerPage` (`HabitTemplatePickerView`) and replaces it with
+      `PhoneCreatorPage` (`HabitBuilderView`) for "from scratch" or "customize".
+    - `PhoneSettingsPage` renders categories from `SettingsWindowViewModel.Categories`; openable
+      categories (`Appearance`, `Backup`, `Security`) push `PhoneSettingsCategoryPage` (holding a
+      per-page `IServiceScope`). `PhoneBackupLauncher` pushes `PhoneBackupPage` /
+      `PhoneRestorePage`; `PhoneOpenFileDialog` and `PhoneBackupSaveFileDialog` copy SAF
+      `content://` documents through `TempDirectory` with `SecureWipe` cleanup (folder pickers/openers
+      remain `NullFolderPicker` / `NullFolderOpener` in wave 4).
+- **Bottom sheets (`SheetHost`) and confirmations (`PhoneConfirmationDialog`)**:
+  - `SheetHost` is a `Panel` layered above `PageNavigationHost` in `PhoneShell`. It renders a
+    theme-aware scrim (tapping dismisses with `null`) and a bottom-docked elevated surface with a
+    drag handle, accepting Avalonia `Control` instances via `ShowAsync(Control)`.
+  - Because `targetSdk` 36 edge-to-edge ignores `AdjustResize`, `PhoneShell` (on
+    `NavigationHost.Margin` when no sheet is open) and `SheetHost` (`BottomInset`) listen to
+    `TopLevel.InputPane` (`OccludedRect`) and `InsetsManager.SafeAreaPadding` to stay above the
+    keyboard and system navigation bar.
+  - `PhoneConfirmationDialog` implements `IConfirmationDialog` inside `SheetHost`, stacking the
+    action-verb button above `Strings.Dialog_Cancel` without decorative red styling.
+  - Back handling (`PhoneShell.HandleBack()` via `TopLevel.BackRequested`): closes an open
+    `SheetHost` first, absorbs while `IsNavigating` or backup/restore is running, pops a pushed
+    page on the active `NavigationPage` (disposing its scope), switches back to Today from another
+    tab's root, and leaves Today's root unhandled so `MainActivity.Finish()` calls
+    `MoveTaskToBack(true)`.
+- **Security (fingerprint, screen lock, passphrase, Keystore)**:
+  - `DeviceUnlockMode` supports `Biometric` (strong fingerprint only, invalidated on new biometric
+    enrollment), `ScreenLock` (strong biometric or device PIN/pattern/password, survives new
+    enrollments), `Remembered` (no prompt, relies on phone screen lock), and
+    `PassphraseEachTime` (no stored key; Argon2id passphrase every launch), coordinated through
+    `IDeviceKeyAccess` (`AndroidDeviceKeyAccess`) and `SecuritySettingsViewModel`.
+  - `AndroidKeystoreSecretStore` stores encrypted blobs under `keystore/` in the private data
+    directory (`dbkey.bio`, `dbkey.lock`, `dbkey.plain`, and `autobackup.plain` always encrypted
+    with `recordum.plain`). Interactive aliases (`recordum.bio`, `recordum.lock`) use RSA-2048 OAEP
+    (`SHA-256`, MGF1 `SHA-1`): writing encrypts with the public key without a prompt (after probing
+    the private key for `KeyPermanentlyInvalidatedException`), while reading decrypts via
+    `BiometricPrompt` + `CryptoObject` on the UI thread through `BiometricGate`. `recordum.plain`
+    uses AES-256-GCM without authentication.
+  - Cancelled, locked-out, or invalidated reads throw `SecretStoreUnavailableException` with
+    `SecretDeclineReason`, surfacing the reason and re-enable checkbox in `UnlockViewModel`.
+  - While running, `SecurityPreferences` (local `app_settings` keys, never synced and preserved
+    across restores by `RestoreService`), `AccessPolicy`, `AppLockViewModel`, and `LockOverlay`
+    cover the shell after `RelockMinutes` in the background (keeping the database open, disabling
+    the shell underneath, closing any open sheet, and unlocking via `ConfirmUserAsync` or
+    `IPassphraseCheck` with `PassphraseAttempts` backoff). On API 33+, `MainActivity` toggles
+    `SetRecentsScreenshotEnabled(!HideInRecents)` without blocking screenshots (`FLAG_SECURE`).
+    `PassphraseReminderViewModel` / `PassphraseReminderPage` offer optional periodic passphrase
+    checks (off by default).
+- **Lifecycle (process vs. activity, restart)**:
+  - `RecordumAndroidApplication` (`AvaloniaAndroidApplication<App>`) owns the process-wide
+    `DataDirectoryLock`, unlocked key, DI container, `AppStartup`, and `PhoneStartupHost`.
+  - `MainActivity` (`LaunchMode.SingleTop`, handling `Orientation | ScreenSize | UiMode |
+    ScreenLayout | SmallestScreenSize` configuration changes) tracks `MainActivity.Current` for
+    `BiometricGate`, forwards `OnPause`/`OnResume` to `PhoneStartupHost`, and on any `OnCreate`
+    after the first in the same process calls `PhoneStartupHost.RebuildShell()` so a recreated
+    activity gets a fresh `PhoneShell` over the same `HomeViewModel`, `TimerStatusBarViewModel`,
+    `AppLockViewModel`, and services (disposing the old shell and any pushed page scopes).
+  - After a database restore, `AndroidApplicationLifetime.Shutdown()` starts `RestartActivity` in an
+    isolated `:restart` process (where `RecordumAndroidApplication` sets `Head = null` to avoid
+    acquiring `DataDirectoryLock`), kills the main PID, and relaunches `MainActivity`.
 
 ## Sync ("Unisci")
 

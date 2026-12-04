@@ -27,9 +27,9 @@ esplicito > implicito (soprattutto cascade e mapping EF).
 
 ## 3. Dove siamo
 
-v1.0 in arrivo **su Avalonia** (Windows + Linux + un APK Android, deciso il 2026-11-10); la WPF è spenta (2026-11-24,
-spec telefono T3: rimossa dal repo, F8 anticipato). Checklist a schermo dell'autore: `docs/CHECKLIST.md`. Stato e prossimo passo:
-`docs/ROADMAP.md` — **a fine sessione si aggiorna quella pagina**, non si aggiunge cronaca qui. Findings: tracker
+v1.0 in arrivo **su Avalonia** (`Recordum.Desktop` per Windows/Linux e `Recordum.Android` per l'APK Android); la WPF è
+spenta (2026-11-24, rimossa dal repo, F8 anticipato). Checklist a schermo dell'autore: `docs/CHECKLIST.md`. Stato e prossimo
+passo: `docs/ROADMAP.md` — **a fine sessione si aggiorna quella pagina**, non si aggiunge cronaca qui. Findings: tracker
 `docs/phase-4-issues.md` (stati `reported / verified / triaged / in-progress / fixed / verified-fixed`).
 
 ## 4. Architettura
@@ -40,20 +40,26 @@ spec telefono T3: rimossa dal repo, F8 anticipato). Checklist a schermo dell'aut
 | `Recordum.Data` | EF Core + SQLite3MC (formato SQLCipher 4), servizi, query, migrazioni, backup/restore. |
 | `Recordum.Plugins.Contracts` / `.Plugins` | contratti e host in-process dei plugin first-party. |
 | `Recordum.Presentation` | `net10.0`, **zero UI**: ViewModel (CommunityToolkit.Mvvm), `Strings`, servizi portabili, bootstrap (`AddRecordumCore`, `CoreInitializer`, `RecordumOptions`). Referenzia Data: i ViewModel usano i servizi di query direttamente. |
-| `Recordum.UI` | libreria **Avalonia 12** con tutte le viste — la v1.0. |
-| `Recordum.Desktop` | testa del computer (Windows, Linux): `Program`, `DesktopHead`. |
+| `Recordum.UI` | libreria **Avalonia 12** (`net10.0`): viste, `Phone/` (cornice telefono), `AppStartup` condiviso, `IAppHead`. |
+| `Recordum.Desktop` | testa del computer (Windows, Linux): `Program`, `DesktopHead` (DPAPI/`libsecret`, finestre, sync). |
+| `Recordum.Android` | testa del telefono (`net10.0-android`, `minSdk` 30, APK): `RecordumAndroidApplication`, `MainActivity`, `AndroidHead` (`AndroidKeystoreSecretStore`/`BiometricGate`, SAF). |
 | `Plugins.ChartEngine` / `.ExportEngine` | grafici (oggi senza renderer: quello WPF è sparito, quello Avalonia è F7) ed export (PDF, HTML, MD, JSON, CSV). |
 
 Dettagli: `docs/ARCHITECTURE.md`. Autorità tecnica: il codice, le migrazioni e `ARCHITECTURE.md`; per il sistema plugin,
 provenance e cifratura la spec `docs/superpowers/specs/2026-05-13-plugin-system-design.md` (§2.4, §11). I `.docx` di un
 tempo non fanno più testo.
 
-**Il confine di Presentation lo impone il compilatore**: TFM `net10.0`, mai `-windows` (quell'errore è il confine che
-lavora); `NoWpfReferenceTests` asserisce `TargetPlatformAttribute` null. Un ViewModel che ha bisogno dell'host lo chiede
-tramite un'astrazione (`ITickSource`, `IApplicationLifetime`, `IClipboard`, `IEditorAvailability`, `IConfirmationDialog`,
-dialog e launcher) e non legge mai un pennello da un dizionario di risorse (dichiara un'intenzione, es. `MarkerTint`). Ogni
-astrazione nuova: una per testa (Desktop, Android) e un test della registrazione DI — un servizio mancante compila e muore
-all'avvio.
+**Il confine di Presentation lo impone il compilatore**: TFM `net10.0`, mai `-windows` né `-android` (quell'errore è il
+confine che lavora); `NoWpfReferenceTests` e `PlatformNeutralityTests` asseriscono `TargetPlatformAttribute` null sulle
+librerie condivise. Un ViewModel che ha bisogno dell'host lo chiede tramite un'astrazione (`ITickSource`,
+`IApplicationLifetime`, `IClipboard`, `IEditorAvailability`, `IConfirmationDialog`, `IDeviceKeyAccess`, dialog e launcher)
+e non legge mai un pennello da un dizionario di risorse (dichiara un'intenzione, es. `MarkerTint`). Le differenze fra
+teste passano da `IAppHead` (opzioni, `ISecretStore`, `StoredKeyCap`, `DefaultHomeRows`, `AddShellServices`, `RunsSync`,
+`ProposedUnlockMode`, misure/log): `DesktopHead` usa `RecordumOptions.Resolve`, `HomeRows.Comfortable` e avvia la sync;
+`AndroidHead` usa `RecordumOptions.Default()` (`FilesDir`), `HomeRows.Compact`, `StoredKeyCap` infinito e `RunsSync`
+falso. Ogni astrazione nuova: una per testa (Desktop, Android) e un test della registrazione DI
+(`AvaloniaShellServicesTests`, `PhoneShellServicesTests`, `DeviceKeyAccessRegistrationTests`) — un servizio mancante
+compila e muore all'avvio.
 
 **Plugin**: un servizio che crea entità per conto di un plugin lo fa dentro uno scope con `IPluginContext.PluginId`
 valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoint`, senza scorciatoie.
@@ -122,6 +128,14 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   `ForceRenderTimerTick()`, e un PNG non prova niente senza un'asserzione strutturale; un `[Fact]` che
   tocca tipi Avalonia va reso `[AvaloniaFact]`; l'assembly UI gira senza parallelismo. `Recordum.UI.Tests` è xunit v3
   (serve `using Xunit;`, mai referenziare `Presentation.Tests`).
+- **Telefono (360 × 780)**: viste e cornice mobile si provano in `tests/Recordum.UI.Tests/Phone/` con
+  `new Window { Width = 360, Height = 780, Content = ... }`, costruendo `PhoneShell(home, timer, factory[, scopes])` su
+  `new PrivateDbHost(..., s => s.AddRecordumPhoneShell())` + `home.LoadCommand.ExecuteAsync(null)` + `PrivateDbHost.Pump()`
+  (oppure `PhoneStartupHost` + `ShowMain` per blocco/ripasso, `HomeRowsMetrics.SetTouch(..., true)` per i bersagli tattili,
+  `TestCulture.Pin()` per etichette `it-IT`).
+- **Test UI mirati**: eseguire il binario (`tests/Recordum.UI.Tests/bin/Debug/net10.0/<rid>/Recordum.UI.Tests[.exe] -class <Namespace.Classe>`):
+  `dotnet test … -- --filter-class` passa da vstest, ignora il filtro e lancia l'intera suite (~30 min). `--blame-hang` non
+  vede xunit v3: usare `-longRunning N`.
 
 ## 8. Trappole di interfaccia già pagate
 
@@ -159,10 +173,28 @@ dotnet test tests/Recordum.Data.Tests --filter "Category!=WindowsOnly"          
   rompe `Recordum.UI.Tests` (xunit v3 vuole l'apphost). RID per host (win-x64 / linux-x64), `SelfContained=false`.
 - Versioni dei pacchetti **esatte** in `Directory.Packages.props` (niente wildcard: SEC-1 è nato da uno). EF Core 10.
 - `TreatWarningsAsErrors` è globale: un warning nuovo rompe la build.
-- **CI** (`.github/workflows/ci.yml`): job Linux (suite portabili) e Windows (le stesse più i `WindowsOnly`); i PNG headless negli
-  artefatti; i push di sola documentazione non la fanno partire. I test di prestazioni (`Category=Performance`) non girano
-  in CI: su un runner condiviso i tempi oscillano; si eseguono in locale. Un push che tocca `.github/workflows/` vuole lo scope
-  `workflow` nel token di `gh`.
+- **Android (fuori da `Recordum.slnx`)**: `dotnet build src/Recordum.Android/Recordum.Android.csproj -c Release` (default
+  `RecordumRid=android-arm64`, `-p:RecordumRid=android-x64` per emulatore; mai `-r` sulla soluzione).
+  - **Installazione**: `scripts/android/install-phone.sh` (Windows: `install-phone.ps1`) chiede conferma di «Backup ora»,
+    esige un solo device `adb`, lancia `dotnet clean -c Release` prima di `dotnet publish -c Release` (`publish` rifiuta
+    `--no-incremental`, e l'incrementale dopo modifiche al solo manifest ha dato `UnsatisfiedLinkError` su `n_onCreate`),
+    verifica il manifest con `check-manifest.sh` e aggiorna con `adb install -r` (**mai `adb uninstall`**: cancella i dati).
+  - **Firma**: la chiave del dogfooding sta **fuori dal repo** (`~/.local/share/recordum-signing/recordum-dogfood.jks`,
+    alias `recordum`, creata con `create-signing-key.sh`); `install-phone.sh` legge la password con `secret-tool lookup
+    service recordum-signing` (Windows: `%LOCALAPPDATA%\Recordum\signing\recordum-dogfood.jks` + `.pass.dpapi`). Chiave
+    diversa → `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+  - **Trappole `.csproj`/APK**: `<Using Remove="Android.App;Android.Widget;Android.OS;Android.Runtime;Android.Content;Android.Views" />`
+    contro collisioni con Avalonia; `GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"` su **tutti** i
+    `ProjectReference` (anche i transitivi, sennò `NETSDK1047`) più `NoWarn` `CS8012`; Debug APK pesa il doppio (~44 vs
+    ~20,8 MiB: sul telefono solo Release firmata `*-Signed.apk` da `publish/`); `check-manifest.sh` controlla il manifest
+    **unito** (`*/android/manifest/AndroidManifest.xml` in `obj/Release`, vietati `INTERNET` e `CAMERA`, obbligatorio
+    `android:allowBackup="false"`); con poca RAM su `illink` fare `dotnet build-server shutdown` e compilare da sola con
+    `UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0`.
+- **CI** (`.github/workflows/ci.yml`): job `linux` (suite portabili), `windows` (le stesse più `WindowsOnly`) e `android`
+  (`ubuntu-latest`, `dotnet workload install android`, JDK 21 `temurin`, `dotnet build src/Recordum.Android/Recordum.Android.csproj -c Release`,
+  `check-manifest.sh`); PNG headless negli artefatti; i push di sola documentazione non la fanno partire. I test di
+  prestazioni (`Category=Performance`) non girano in CI: su un runner condiviso i tempi oscillano; si eseguono in locale.
+  Un push che tocca `.github/workflows/` vuole lo scope `workflow` nel token di `gh`.
 - La regola `Backup*/` del `.gitignore` di Visual Studio esclude qualunque cartella `Backups/`.
 - VM Windows su Google Drive: `git status` può mostrare file modificati che non lo sono; si sblocca con
   `git checkout -- <file>`.
