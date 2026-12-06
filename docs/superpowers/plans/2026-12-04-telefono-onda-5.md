@@ -340,6 +340,20 @@ public sealed class SessionStoppedEventArgs(Guid habitNodeId, string habitName, 
     computer resta `Right`, provato); "+1" in un `DockPanel` che riempie;
   - `SaveButton` senza la classe `record` (ne imponeva il testo colorato: misurato, test reso rosso e poi verde);
   - due test vecchi di `PhoneHabitPageTests` aggiornati al foglio nuovo.
+  - review del Task 3 (agy: 3 ALTA, 2 MEDIA, 1 BASSA, tutte vere; corrette con test rossi prima):
+    - dalla Home si apre il foglio solo se il caso ne ha uno suo (`BuildOwnSheet`); serie, sessione su un altro giorno,
+      Stato senza scaglioni aprono la pagina come prima (`OpenForHomeRowAsync` torna null);
+    - le celle sotto la casella ricevono `Host` (cronometro di una durata vivo);
+    - la casella grande: `SheetNumberConverter` accetta punto o virgola come decimale e nessun separatore delle
+      migliaia (misurato: in it-IT "35.5" diventava **355**), più la guardia R10; **le celle `MetricCellView` del computer
+      fanno ancora 35.5 → 355 in it-IT**: difetto vecchio, da decidere con l'autore;
+    - `SheetHost` usa un `DockPanel` (lo StackPanel misurava il foglio ad altezza infinita) e i fogli scorrono
+      (`SheetScroll`);
+    - `Brush.OnHabit` (bianco o quasi nero secondo il contrasto col colore dell'abitudine) al posto di `Brush.OnAccent`,
+      che in scuro era quasi nero sul blu (3,3:1);
+    - "per un altro giorno" alto 40;
+  - CI: `DayDerivationGuardTests` ha voluto `PhoneSheetDayLine` nella whitelist (il DateTime del Calendar, come
+    `PhoneHabitView`).
 
 **Livello:** Sonnet (Claude per `PhoneSheetCoordinator`, cambio giorno dentro il foglio, tastiera/fuoco e fix larghezza
 comandi in `SessionCommandView` / `CounterTapCommandView`; **agy** per il layout XAML di `PhoneMeasuredSheet` e `PhoneStateSheet` dai mockup).

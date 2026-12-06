@@ -44,7 +44,9 @@ public sealed class SheetHost : Panel
             Height = 4,
             CornerRadius = new CornerRadius(2),
             HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 8),
         };
+        DockPanel.SetDock(handle, Dock.Top);
         handle[!Border.BackgroundProperty] = new DynamicResourceExtension("Brush.FieldBorder");
 
         _contentHost = new ContentControl
@@ -60,9 +62,11 @@ public sealed class SheetHost : Panel
             CornerRadius = new CornerRadius(18, 18, 0, 0),
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(14, 8, 14, 12),
-            Child = new StackPanel
+            // Un DockPanel, non uno StackPanel: lo StackPanel misurava il contenuto ad altezza infinita, e un foglio più alto
+            // dello schermo (tastiera aperta, calendario, dieci scaglioni) usciva dall'alto senza poter scorrere (onda 5).
+            Child = new DockPanel
             {
-                Spacing = 8,
+                LastChildFill = true,
                 Children = { handle, _contentHost },
             },
         };

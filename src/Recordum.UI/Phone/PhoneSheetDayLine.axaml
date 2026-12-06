@@ -36,7 +36,7 @@
         <TextBlock x:Name="DayText" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Small}"/>
       </Border>
       <Button Grid.Column="2" x:Name="OtherDayButton" Classes="ghost" VerticalAlignment="Center"
-              VerticalContentAlignment="Center" Padding="8,4" MinHeight="32"
+              VerticalContentAlignment="Center" Padding="8,4" MinHeight="40"
               FontSize="{DynamicResource FontSize.Small}" Content="{x:Static res:Strings.Head_OtherDay}"/>
     </Grid>
     <Calendar x:Name="DayCalendar" SelectionMode="SingleDate" HorizontalAlignment="Center" Margin="0,4,0,0" IsVisible="False"/>

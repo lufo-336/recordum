@@ -14,8 +14,9 @@ namespace Recordum.UI.Phone;
 public sealed class PhoneSheetCoordinator
 {
     /// <summary>Dalla riga della Home: carica l'abitudine sul giorno della Home (<paramref name="day"/>, null = il suo
-    /// oggi), apre il foglio e, chiuso, libera lo schermo. True se il foglio ha registrato.</summary>
-    public async Task<bool> OpenForHomeRowAsync(PhoneShell shell, ISubjectScreenFactory screens, Guid habitNodeId, DateOnly? day)
+    /// oggi), apre il suo foglio e, chiuso, libera lo schermo. Null se il caso non ha un foglio suo (serie, sessione,
+    /// Stato senza scaglioni): chi chiama apre la pagina come prima. Altrimenti true se il foglio ha registrato.</summary>
+    public async Task<bool?> OpenForHomeRowAsync(PhoneShell shell, ISubjectScreenFactory screens, Guid habitNodeId, DateOnly? day)
     {
         ArgumentNullException.ThrowIfNull(shell);
         ArgumentNullException.ThrowIfNull(screens);
@@ -24,6 +25,7 @@ public sealed class PhoneSheetCoordinator
         try
         {
             await subject.Screen.LoadAsync(habitNodeId).ConfigureAwait(true);
+            if (BuildOwnSheet(subject.Screen) is null) return null;
             if (day is { } d && subject.Screen.SelectedDay != d)
                 await subject.Screen.SelectDayAsync(d).ConfigureAwait(true);
             return await OpenForHabitScreenAsync(shell.Sheet, subject.Screen, shell).ConfigureAwait(true);
@@ -66,15 +68,7 @@ public sealed class PhoneSheetCoordinator
     public static Control? Build(HabitScreenViewModel screen)
     {
         ArgumentNullException.ThrowIfNull(screen);
-        // Il caso lo decide HabitCase, la stessa scelta della schermata: una sessione ha un valore in secondi ma il suo
-        // comando è il cronometro; un contatore a serie aspetta il suo foglio (Task 4) e intanto usa la testa.
-        switch (screen.Case, screen.QuickAdd)
-        {
-            case (HabitCase.Measured, CounterSeriesQuickAddViewModel { IsRepeatable: false } counter) when counter.Series.Count > 0:
-                return new PhoneMeasuredSheet(screen, counter);
-            case (HabitCase.State, MeasuredQuickAddViewModel { HasSteps: true } state):
-                return new PhoneStateSheet(screen, state);
-        }
+        if (BuildOwnSheet(screen) is { } own) return own;
         var command = HeadCommandTemplate.Build(screen);
         if (command is null) return null;
         return new HabitCommandScope
@@ -84,5 +78,21 @@ public sealed class PhoneSheetCoordinator
             CommandAlignment = HorizontalAlignment.Stretch,
             Padding = new Avalonia.Thickness(0, 4, 0, 8),
         };
+    }
+
+    /// <summary>Il foglio proprio del caso (valore, Stato); null per i casi che usano ancora il comando della testa.</summary>
+    public static Control? BuildOwnSheet(HabitScreenViewModel screen)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        // Il caso lo decide HabitCase, la stessa scelta della schermata: una sessione ha un valore in secondi ma il suo
+        // comando è il cronometro; un contatore a serie aspetta il suo foglio (Task 4) e intanto usa la testa.
+        switch (screen.Case, screen.QuickAdd)
+        {
+            case (HabitCase.Measured, CounterSeriesQuickAddViewModel { IsRepeatable: false } counter) when counter.Series.Count > 0:
+                return new PhoneMeasuredSheet(screen, counter);
+            case (HabitCase.State, MeasuredQuickAddViewModel { HasSteps: true } state):
+                return new PhoneStateSheet(screen, state);
+        }
+        return null;
     }
 }

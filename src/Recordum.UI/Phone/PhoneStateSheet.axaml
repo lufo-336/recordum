@@ -44,13 +44,13 @@
     <Style Selector="Button.step.on">
       <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Button.step.on /template/ ContentPresenter#PART_ContentPresenter, Button.step.on:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.step.on:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
     </Style>
     <Style Selector="Button.step.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Opacity" Value="0.92"/>
@@ -63,13 +63,15 @@
     </Style>
     <Style Selector="Button.step.on Border.step-badge-fill">
       <Setter Property="IsVisible" Value="True"/>
-      <Setter Property="Background" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="Background" Value="{DynamicResource Brush.OnHabit}"/>
       <Setter Property="Opacity" Value="0.22"/>
     </Style>
     <Style Selector="Button.step.on TextBlock#StepValue">
-      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
     </Style>
   </UserControl.Styles>
+  <!-- Su uno schermo basso o con la tastiera aperta il foglio scorre invece di uscire dall'alto. -->
+  <ScrollViewer x:Name="SheetScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
   <StackPanel Spacing="10" Margin="0,2,0,6">
     <TextBlock x:Name="TitleText" Text="{CompiledBinding Node.Name}" FontSize="{DynamicResource FontSize.Title}"
                FontWeight="SemiBold" Foreground="{DynamicResource Brush.HabitText}" TextTrimming="CharacterEllipsis"/>
@@ -106,4 +108,5 @@
                Text="{CompiledBinding ErrorMessage}"
                IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
   </StackPanel>
+  </ScrollViewer>
 </UserControl>

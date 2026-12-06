@@ -8,6 +8,8 @@ using Recordum.Core.Enums;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
+using Recordum.UI.Behaviors;
+using Recordum.UI.Converters;
 using Recordum.UI.Diagnostics;
 
 namespace Recordum.UI.Phone;
@@ -43,7 +45,18 @@ public partial class PhoneMeasuredSheet : UserControl, IPhoneRecordingSheet
             var path = primary.Type == MetricType.Integer
                 ? nameof(SeriesCellViewModel.IntegerValue)
                 : nameof(SeriesCellViewModel.DecimalValue);
-            ValueBox.Bind(TextBox.TextProperty, new Binding(path) { Source = primary, Mode = BindingMode.TwoWay });
+            // La casella ha la cella come DataContext: la guardia (R10) svuota il valore quando il testo è rifiutato,
+            // invece di lasciare quello di prima e registrarlo in silenzio (review del Task 3).
+            ValueBox.DataContext = primary;
+            ValueBox.Bind(TextBox.TextProperty, new Binding(path)
+            {
+                Mode = BindingMode.TwoWay,
+                Converter = primary.Type == MetricType.Integer ? SheetNumberConverter.Whole : SheetNumberConverter.Fractional,
+            });
+            if (primary.Type == MetricType.Integer)
+                RejectedTextGuard.Watch<SeriesCellViewModel>(ValueBox, ValueBox, vm => vm.IntegerValue = null);
+            else
+                RejectedTextGuard.Watch<SeriesCellViewModel>(ValueBox, ValueBox, vm => vm.DecimalValue = null);
             UnitText.Text = primary.UnitLabel;
             ValueCaption.Text = primary.Name;
             ValueBox.IsVisible = true;

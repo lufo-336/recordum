@@ -38,12 +38,12 @@ public class PhoneMeasuredAndStateSheetTests
     private static PrivateDbHost NewDb() => new("phonesheet", s => s.AddRecordumPhoneShell());
 
     // La cornice senza scopes, come chiede il piano: il foglio dalla Home deve bastare con ISubjectScreenFactory.
-    private static async Task<Shown> ShowAsync(PrivateDbHost db)
+    private static async Task<Shown> ShowAsync(PrivateDbHost db, double height = 780)
     {
         var home = db.Provider.GetRequiredService<HomeViewModel>();
         var timer = db.Provider.GetRequiredService<TimerStatusBarViewModel>();
         var shell = new PhoneShell(home, timer, db.Provider.GetRequiredService<ISubjectScreenFactory>());
-        var window = new Window { Width = 360, Height = 780, Content = shell };
+        var window = new Window { Width = 360, Height = height, Content = shell };
         window.Show();
         await home.LoadCommand.ExecuteAsync(null);
         PrivateDbHost.Pump();
@@ -252,6 +252,180 @@ public class PhoneMeasuredAndStateSheetTests
         finally { s.Window.Close(); s.Shell.Dispose(); }
     }
 
+    // Review del Task 3: un testo che non è un numero non registra il valore scritto prima.
+    [AvaloniaFact]
+    public async Task A_rejected_value_is_not_recorded_as_the_previous_one()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedAsync(db, SheetCase.Measured);
+        var s = await ShowAsync(db);
+        try
+        {
+            await OpenFromHomeAsync(s, id);
+            var value = Named<TextBox>(SheetContent(s)!, "ValueBox");
+            value.Text = "35";
+            await PumpAsync(5);
+            value.Text = "35a";
+            await PumpAsync(5);
+
+            Named<Button>(SheetContent(s)!, "SaveButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await PumpAsync();
+
+            (await CompletionsAsync(db, id)).Should().BeEmpty();
+            s.Shell.Sheet.IsOpen.Should().BeTrue("niente è stato registrato: il foglio resta col suo messaggio");
+            Named<TextBlock>(SheetContent(s)!, "Error").IsEffectivelyVisible.Should().BeTrue();
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    // Misurato nella review del Task 3: in it-IT "35.5" diventava 355 (punto = migliaia). La tastiera numerica di Android
+    // può dare il punto: nella casella grande punto e virgola sono entrambi il decimale.
+    [AvaloniaTheory]
+    [InlineData("35.5")]
+    [InlineData("35,5")]
+    public async Task The_value_box_takes_point_or_comma_as_decimal(string typed)
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedAsync(db, SheetCase.Measured);
+        var s = await ShowAsync(db);
+        try
+        {
+            await OpenFromHomeAsync(s, id);
+            Named<TextBox>(SheetContent(s)!, "ValueBox").Text = typed;
+            await PumpAsync(5);
+            Named<Button>(SheetContent(s)!, "SaveButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitUntilAsync(() => !s.Shell.Sheet.IsOpen);
+
+            (await CompletionsAsync(db, id)).Should().ContainSingle()
+                .Which.Values.Should().ContainSingle().Which.ValueDecimal.Should().Be(35.5m);
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    // Review del Task 3: una durata sta nelle celle sotto; il suo cronometro deve rispondere e la riga stare nel foglio.
+    [AvaloniaFact]
+    public async Task A_duration_cell_has_its_chrono_and_fits_the_sheet()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        Guid id;
+        using (var scope = db.Provider.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            await sp.GetRequiredService<IAppSettingService>().SetAsync("daily_reset_time", "00:00");
+            id = await sp.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+            {
+                NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Corsa", Color = "#2F6FB0",
+            });
+            var metrics = sp.GetRequiredService<IMetricDefinitionService>();
+            // Un solo campo, una durata: è "misurato" (HabitCase), ma non va nella casella grande.
+            await metrics.CreateAsync(new MetricDefinition { HabitNodeId = id, Name = "tempo impiegato", Type = MetricType.Seconds, SortOrder = 0 });
+            await sp.GetRequiredService<IHabitConfigService>().UpsertAsync(id, x => x.Repeatable = false);
+        }
+        var s = await ShowAsync(db);
+        try
+        {
+            await OpenFromHomeAsync(s, id);
+            var sheet = SheetContent(s).Should().BeOfType<PhoneMeasuredSheet>().Subject;
+            var cell = sheet.GetVisualDescendants().OfType<Recordum.UI.Views.HabitScreen.QuickAdd.MetricCellView>().Should().ContainSingle().Subject;
+            cell.Host.Should().BeSameAs(sheet.DataContext, "il cronometro della cella è quello del quick-add");
+            foreach (var v in cell.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.Bounds.Width > 0))
+            {
+                var right = v.TranslatePoint(new Point(v.Bounds.Width, 0), s.Window)!.Value.X;
+                right.Should().BeLessThanOrEqualTo(360.5, $"{v.GetType().Name} ({v.Name}) sta nello schermo");
+            }
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    // Review del Task 3: un caso senza foglio suo (Stato a 11 scaglioni, contatore a serie) dalla Home apre la pagina
+    // come prima, non il comando generico in un foglio che non chiude e non dice il giorno.
+    [AvaloniaFact]
+    public async Task A_case_without_its_own_sheet_opens_the_page_from_the_home()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        Guid id;
+        using (var scope = db.Provider.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IAppSettingService>().SetAsync("daily_reset_time", "00:00");
+            id = await HabitCaseSeeds.SeedAsync(scope.ServiceProvider, HabitCase.Series);
+        }
+        var s = await ShowAsync(db);
+        try
+        {
+            await s.Home.Rows.Single(r => r.HabitNodeId == id).QuickActionCommand.ExecuteAsync(null);
+            await WaitUntilAsync(() => s.Shell.Today.StackDepth == 2 && !s.Shell.Today.IsNavigating);
+            await PumpAsync();
+
+            s.Shell.Today.StackDepth.Should().Be(2);
+            s.Shell.Sheet.IsOpen.Should().BeFalse();
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    // Review del Task 3: su uno schermo basso (o con la tastiera aperta) il foglio scorre e non esce dall'alto.
+    [AvaloniaFact]
+    public async Task On_a_short_screen_the_sheet_scrolls_instead_of_leaving_the_top()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedAsync(db, SheetCase.State);
+        var s = await ShowAsync(db, height: 360);
+        try
+        {
+            await OpenFromHomeAsync(s, id);
+            var sheet = SheetContent(s)!;
+            var title = Named<TextBlock>(sheet, "TitleText");
+            title.TranslatePoint(new Point(0, 0), s.Window)!.Value.Y.Should().BeGreaterThanOrEqualTo(-0.5);
+            var scroll = Named<ScrollViewer>(sheet, "SheetScroll");
+            scroll.Extent.Height.Should().BeGreaterThan(scroll.Viewport.Height, "il resto si raggiunge scorrendo");
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    // Review del Task 3: in tema scuro Brush.OnAccent è quasi nero; sul colore pieno dell'abitudine il testo deve
+    // contrastare (≥ 4,5:1) in chiaro e in scuro, con un colore scuro e uno chiaro.
+    [AvaloniaTheory]
+    [InlineData("light", "#2F6FB0")]
+    [InlineData("dark", "#2F6FB0")]
+    [InlineData("light", "#F2D24B")]
+    [InlineData("dark", "#F2D24B")]
+    public async Task The_record_button_text_contrasts_with_the_habit_color(string theme, string color)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var db = NewDb();
+        var id = await SeedAsync(db, SheetCase.Measured);
+        using (var scope = db.Provider.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().UpdateAsync(id, n => n.Color = color);
+        var s = await ShowAsync(db);
+        try
+        {
+            await OpenFromHomeAsync(s, id);
+            var save = Named<Button>(SheetContent(s)!, "SaveButton");
+            var fg = ((Avalonia.Media.ISolidColorBrush)save.Foreground!).Color;
+            var bg = ((Avalonia.Media.ISolidColorBrush)save.Background!).Color;
+            Contrast(fg, bg).Should().BeGreaterThanOrEqualTo(4.5, $"testo {fg} su {bg}");
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); app.RequestedThemeVariant = before; }
+    }
+
+    private static double Contrast(Avalonia.Media.Color a, Avalonia.Media.Color b)
+    {
+        static double L(Avalonia.Media.Color c)
+        {
+            static double Ch(byte v) { var x = v / 255.0; return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
+            return 0.2126 * Ch(c.R) + 0.7152 * Ch(c.G) + 0.0722 * Ch(c.B);
+        }
+        var (la, lb) = (L(a), L(b));
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
+
     // Difetto di coda dell'onda 4: sul telefono "Inizia", "+ a mano" e "+1" restavano stretti a destra.
     [AvaloniaTheory]
     [InlineData(HabitCase.Session, "StartButton")]
@@ -348,10 +522,10 @@ public class PhoneMeasuredAndStateSheetTests
             save.IsEffectivelyVisible.Should().BeTrue();
             if (c == SheetCase.Measured)
             {
-                // Pieno del colore dell'abitudine con testo chiaro (la classe "record" imponeva il testo colorato).
-                sheet.TryFindResource("Brush.OnAccent", sheet.ActualThemeVariant, out var onAccent).Should().BeTrue();
-                ((Button)save).Foreground.Should().BeAssignableTo<Avalonia.Media.ISolidColorBrush>().Which.Color
-                    .Should().Be(((Avalonia.Media.ISolidColorBrush)onAccent!).Color);
+                // Pieno del colore dell'abitudine col testo che contrasta (la classe "record" imponeva il testo colorato).
+                var b = (Button)save;
+                Contrast(((Avalonia.Media.ISolidColorBrush)b.Foreground!).Color, ((Avalonia.Media.ISolidColorBrush)b.Background!).Color)
+                    .Should().BeGreaterThanOrEqualTo(4.5);
             }
 
             ScreenshotProbeTests.Capture(s.Window, $"phone-sheet-{c.ToString().ToLowerInvariant()}-{theme}");

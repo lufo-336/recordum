@@ -20,7 +20,7 @@
     <Style Selector="Button#SaveButton">
       <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
       <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="FontSize" Value="15"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
@@ -30,12 +30,12 @@
     <Style Selector="Button#SaveButton /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
     </Style>
     <Style Selector="Button#SaveButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button#SaveButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
       <Setter Property="Opacity" Value="0.9"/>
     </Style>
     <Style Selector="Button#SaveButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
@@ -44,10 +44,12 @@
     <Style Selector="Button#SaveButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
       <Setter Property="Opacity" Value="0.6"/>
     </Style>
   </UserControl.Styles>
+  <!-- Su uno schermo basso o con la tastiera aperta il foglio scorre invece di uscire dall'alto. -->
+  <ScrollViewer x:Name="SheetScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
   <StackPanel Spacing="10" Margin="0,2,0,6">
     <TextBlock x:Name="TitleText" Text="{CompiledBinding Node.Name}" FontSize="{DynamicResource FontSize.Title}"
                FontWeight="SemiBold" Foreground="{DynamicResource Brush.HabitText}" TextTrimming="CharacterEllipsis"/>
@@ -70,7 +72,7 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="qa:SeriesCellViewModel">
-          <qav:MetricCellView/>
+          <qav:MetricCellView Host="{CompiledBinding #OtherCells.((qa:CounterSeriesQuickAddViewModel)DataContext)}"/>
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
@@ -83,4 +85,5 @@
     <Button x:Name="SaveButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
             VerticalContentAlignment="Center" MinHeight="48" IsEnabled="{CompiledBinding !IsSaving}"/>
   </StackPanel>
+  </ScrollViewer>
 </UserControl>

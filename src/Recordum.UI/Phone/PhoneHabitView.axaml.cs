@@ -42,7 +42,7 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         "CheckBoxCheckBackgroundStrokeCheckedPointerOver",
     ];
 
-    private static readonly string[] HabitKeys = ["Brush.Habit", "Brush.HabitText", "Brush.HabitTint"];
+    private static readonly string[] HabitKeys = ["Brush.Habit", "Brush.HabitText", "Brush.HabitTint", "Brush.OnHabit"];
 
     private HabitScreenViewModel? _vm;
     private TodayStripViewModel? _strip;
@@ -350,12 +350,23 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         resources["Brush.Habit"] = new SolidColorBrush(c);
         resources["Brush.HabitText"] = HabitTextBrushConverter.BrushFor(hex, theme);
         resources["Brush.HabitTint"] = new SolidColorBrush(c, tint);
+        resources["Brush.OnHabit"] = new SolidColorBrush(OnHabitColor(c));
         foreach (var k in FluentAccentKeys)
         {
             var opacity = app is not null && app.TryGetResource(k, theme, out var v) && v is ISolidColorBrush b
                 ? b.Opacity * b.Color.A / 255.0 : 1.0;
             resources[k] = new SolidColorBrush(c, opacity);
         }
+    }
+
+    /// <summary>Il testo sul colore pieno dell'abitudine: bianco o quasi nero, quello che contrasta di più (WCAG).
+    /// Brush.OnAccent non va: in scuro è quasi nero per l'accento chiaro, illeggibile su un blu (review Task 3).</summary>
+    internal static Color OnHabitColor(Color c)
+    {
+        static double Ch(byte v) { var x = v / 255.0; return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
+        var l = 0.2126 * Ch(c.R) + 0.7152 * Ch(c.G) + 0.0722 * Ch(c.B);
+        // Contrasto col bianco (1,05/(l+0,05)) contro quello col quasi nero #1B1B1A (l+0,05)/(0,0115+0,05).
+        return 1.05 / (l + 0.05) >= (l + 0.05) / 0.0615 ? Colors.White : Color.FromRgb(0x1B, 0x1B, 0x1A);
     }
 
     private static bool IsApplicable(HabitScreenViewModel vm, HabitColumn column)
