@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:qa="using:Recordum.Presentation.ViewModels.HabitScreen.QuickAdd"
+             xmlns:qav="using:Recordum.UI.Views.HabitScreen.QuickAdd"
+             xmlns:phone="using:Recordum.UI.Phone"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PhoneMeasuredSheet"
+             x:DataType="qa:CounterSeriesQuickAddViewModel">
+  <!-- Foglio del valore (fogli.html schermo 2): nome, giorno, didascalia e casella grande del primo valore numerico,
+       le altre celle sotto, la nota in serif e "Registra …" pieno col colore dell'abitudine. -->
+  <UserControl.Styles>
+    <Style Selector="TextBox#ValueBox">
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="Padding" Value="12,0,4,0"/>
+    </Style>
+    <Style Selector="TextBox#NoteBox">
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="10,7"/>
+    </Style>
+    <Style Selector="Button#SaveButton">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button#SaveButton /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+    </Style>
+    <Style Selector="Button#SaveButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button#SaveButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="Opacity" Value="0.9"/>
+    </Style>
+    <Style Selector="Button#SaveButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Opacity" Value="0.82"/>
+    </Style>
+    <Style Selector="Button#SaveButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="Opacity" Value="0.6"/>
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="10" Margin="0,2,0,6">
+    <TextBlock x:Name="TitleText" Text="{CompiledBinding Node.Name}" FontSize="{DynamicResource FontSize.Title}"
+               FontWeight="SemiBold" Foreground="{DynamicResource Brush.HabitText}" TextTrimming="CharacterEllipsis"/>
+    <phone:PhoneSheetDayLine x:Name="DayLine"/>
+    <TextBlock x:Name="ValueCaption" FontSize="{DynamicResource FontSize.Small}"
+               Foreground="{DynamicResource Brush.TextMuted}"
+               IsVisible="{Binding #ValueBox.IsVisible}"/>
+    <TextBox x:Name="ValueBox" Height="56" FontSize="26" FontWeight="SemiBold" FontFeatures="+tnum"
+             Margin="0,-6,0,0" VerticalContentAlignment="Center"
+             TextInputOptions.ContentType="Number" IsVisible="False">
+      <TextBox.InnerRightContent>
+        <TextBlock x:Name="UnitText" VerticalAlignment="Center" Margin="8,0,12,0"
+                   FontSize="{DynamicResource FontSize.Label}"
+                   Foreground="{DynamicResource Brush.TextMuted}"/>
+      </TextBox.InnerRightContent>
+    </TextBox>
+    <ItemsControl x:Name="OtherCells">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="6"/></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="qa:SeriesCellViewModel">
+          <qav:MetricCellView/>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBox x:Name="NoteBox" Text="{CompiledBinding Notes, Mode=TwoWay}" FontFamily="{DynamicResource Font.Serif}"
+             FontSize="{DynamicResource FontSize.Body}" MinHeight="38" VerticalContentAlignment="Center"
+             Watermark="{x:Static res:Strings.Sheet_NotePlaceholder}" TextWrapping="Wrap" AcceptsReturn="False"/>
+    <TextBlock x:Name="Error" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
+               Text="{CompiledBinding ErrorMessage}"
+               IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    <Button x:Name="SaveButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center" MinHeight="48" IsEnabled="{CompiledBinding !IsSaving}"/>
+  </StackPanel>
+</UserControl>

@@ -5,6 +5,7 @@ using Avalonia.Controls.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using Recordum.Core.Enums;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
@@ -207,6 +208,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private void OnGroupCreated(object? sender, Guid id) => _configureOnOpen = id;
 
     private Guid? _configureOnOpen;
+    private readonly PhoneSheetCoordinator _sheets = new();
 
     private async void OnRowOpened(object? sender, Guid id)
     {
@@ -216,6 +218,13 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             if (row is null) return;
             // Letto prima di ogni await: vale solo mentre la Home alza l'evento (registrazione rapida che chiede il valore).
             var recording = _home.RecordRequestedFor == id;
+            // Onda 5, Task 3: un contatore o uno Stato che chiede il valore apre il suo foglio sopra la Home, senza
+            // spingere la pagina dell'abitudine (diario e astinenza aprono la pagina come prima).
+            if (recording && row.HabitType is HabitType.Counter or HabitType.State)
+            {
+                await _sheets.OpenForHomeRowAsync(this, _screens, id, row.RecordDay).ConfigureAwait(true);
+                return;
+            }
             // Come sul computer (MainWindowViewModel.LandOnHomeDayAsync): un gruppo resta su oggi; un'abitudine va sul
             // giorno della Home solo se la Home è su un altro giorno (RecordDay), altrimenti sul proprio oggi, che col
             // suo reset può essere diverso da quello dell'app.

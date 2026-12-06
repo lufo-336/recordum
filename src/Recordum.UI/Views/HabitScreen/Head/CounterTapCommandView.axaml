@@ -7,8 +7,10 @@
              x:DataType="qa:CounterTapQuickAddViewModel">
   <!-- Contatore a tocco: − toglie l'ultima del giorno scelto, +1 registra; "5/8" solo con l'obiettivo giornaliero. -->
   <StackPanel HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment}">
-    <StackPanel Orientation="Horizontal" Spacing="6">
-      <TextBlock x:Name="Progress" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="SemiBold" FontFeatures="+tnum"
+    <!-- Sul telefono (CommandAlignment Stretch) "+1" prende lo spazio che resta; sul computer la riga resta stretta a
+         destra come prima (onda 5, Task 3). -->
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Left" x:Name="Progress" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="SemiBold" FontFeatures="+tnum"
                  Foreground="{DynamicResource Brush.HabitText}"
                  IsVisible="{CompiledBinding $parent[head:HabitCommandScope].((vm:HabitScreenViewModel)DataContext).Figures.DailyTarget, Converter={x:Static ObjectConverters.IsNotNull}}">
         <TextBlock.Text>
@@ -19,16 +21,16 @@
         </TextBlock.Text>
       </TextBlock>
       <!-- Senza obiettivo il conto del giorno scelto sta comunque in testa (UX2A-5): il numero, senza "/N". -->
-      <TextBlock x:Name="DayCountText" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="SemiBold" FontFeatures="+tnum"
+      <TextBlock DockPanel.Dock="Left" x:Name="DayCountText" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="SemiBold" FontFeatures="+tnum"
                  Foreground="{DynamicResource Brush.HabitText}"
                  Text="{CompiledBinding DayCount}"
                  IsVisible="{CompiledBinding $parent[head:HabitCommandScope].((vm:HabitScreenViewModel)DataContext).Figures.DailyTarget, Converter={x:Static ObjectConverters.IsNull}}"/>
-      <Button x:Name="MinusButton" Padding="12,6" Command="{CompiledBinding UndoLastCommand}"
+      <Button DockPanel.Dock="Left" x:Name="MinusButton" Margin="0,0,6,0" Padding="12,6" Command="{CompiledBinding UndoLastCommand}"
               AutomationProperties.Name="{x:Static res:Strings.HabitScreen_QuickAdd_UndoLast}">
         <Path Classes="record-glyph" Data="{StaticResource Icon.Minus}"/>
       </Button>
-      <Button x:Name="RecordButton" Classes="record" Content="+1" HorizontalContentAlignment="Center" Command="{CompiledBinding TapCommand}"/>
-    </StackPanel>
+      <Button x:Name="RecordButton" Classes="record" Content="+1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{CompiledBinding TapCommand}"/>
+    </DockPanel>
     <TextBlock x:Name="Error" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" MaxWidth="280"
                Text="{CompiledBinding ErrorMessage}"
                IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>

@@ -7,9 +7,10 @@
              x:DataType="vm:TimerControlViewModel">
   <!-- Sessione: il cronometro; da fermo anche "+ a mano", che apre sotto le celle del quick-add. -->
   <StackPanel HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment}">
-    <hs:TimerControlView x:Name="Timer" HorizontalAlignment="Right"/>
+    <hs:TimerControlView x:Name="Timer" HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment, FallbackValue=Right}"/>
     <StackPanel x:Name="ManualRow" HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment}" IsVisible="{CompiledBinding !IsActive}">
-      <ToggleButton x:Name="ManualButton" Classes="outline" HorizontalAlignment="Right" Margin="0,4,0,0" Padding="10,3"
+      <ToggleButton x:Name="ManualButton" Classes="outline" Margin="0,4,0,0" Padding="10,3" HorizontalContentAlignment="Center"
+                    HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment, FallbackValue=Right}"
                     Content="{x:Static res:Strings.Head_Session_Manual}"/>
       <Border x:Name="ManualHost" IsVisible="{Binding #ManualButton.IsChecked}"/>
     </StackPanel>

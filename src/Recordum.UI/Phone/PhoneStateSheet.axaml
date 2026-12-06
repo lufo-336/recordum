@@ -1,0 +1,109 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:qa="using:Recordum.Presentation.ViewModels.HabitScreen.QuickAdd"
+             xmlns:phone="using:Recordum.UI.Phone"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PhoneStateSheet"
+             x:DataType="qa:MeasuredQuickAddViewModel">
+  <!-- Foglio dello Stato (cornice.html schermo 2 / fogli.html .scale): gli scaglioni in colonna, alti da dito; un tocco registra e chiude. -->
+  <UserControl.Styles>
+    <Style Selector="TextBox#NoteBox">
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="10,7"/>
+    </Style>
+    <Style Selector="Button.step">
+      <Setter Property="Background" Value="{DynamicResource Brush.Pane}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.FieldBorder}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}"/>
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.step:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.FieldBorder}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+    </Style>
+    <Style Selector="Button.step:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.FieldBorder}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+      <Setter Property="Opacity" Value="0.9"/>
+    </Style>
+    <Style Selector="Button.step Border.step-badge">
+      <Setter Property="Background" Value="{DynamicResource Brush.HabitTint}"/>
+    </Style>
+    <Style Selector="Button.step Border.step-badge-fill">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="Button.step TextBlock#StepValue">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+    </Style>
+    <Style Selector="Button.step.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.step.on /template/ ContentPresenter#PART_ContentPresenter, Button.step.on:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.step.on:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+    </Style>
+    <Style Selector="Button.step.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Opacity" Value="0.92"/>
+    </Style>
+    <Style Selector="Button.step.on:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Opacity" Value="0.85"/>
+    </Style>
+    <Style Selector="Button.step.on Border.step-badge">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.step.on Border.step-badge-fill">
+      <Setter Property="IsVisible" Value="True"/>
+      <Setter Property="Background" Value="{DynamicResource Brush.OnAccent}"/>
+      <Setter Property="Opacity" Value="0.22"/>
+    </Style>
+    <Style Selector="Button.step.on TextBlock#StepValue">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="10" Margin="0,2,0,6">
+    <TextBlock x:Name="TitleText" Text="{CompiledBinding Node.Name}" FontSize="{DynamicResource FontSize.Title}"
+               FontWeight="SemiBold" Foreground="{DynamicResource Brush.HabitText}" TextTrimming="CharacterEllipsis"/>
+    <phone:PhoneSheetDayLine x:Name="DayLine"/>
+    <TextBox x:Name="NoteBox" Text="{CompiledBinding Notes, Mode=TwoWay}" FontFamily="{DynamicResource Font.Serif}"
+             FontSize="{DynamicResource FontSize.Body}" MinHeight="38" VerticalContentAlignment="Center"
+             Watermark="{x:Static res:Strings.Sheet_NotePlaceholder}" TextWrapping="Wrap" AcceptsReturn="False"/>
+    <ItemsControl x:Name="Steps" ItemsSource="{CompiledBinding Steps}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="5"/></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="qa:ScalePoint">
+          <Button x:Name="StepButton" Classes="step" Classes.on="{CompiledBinding IsCurrent}" MinHeight="46"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center">
+            <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+              <Border Classes="step-badge" Width="24" Height="24" CornerRadius="7" Margin="0,0,12,0"
+                      VerticalAlignment="Center">
+                <Panel>
+                  <Border Classes="step-badge-fill" CornerRadius="7"/>
+                  <TextBlock x:Name="StepValue" HorizontalAlignment="Center" VerticalAlignment="Center"
+                             FontSize="{DynamicResource FontSize.Label}" FontWeight="SemiBold" FontFeatures="+tnum"
+                             Text="{CompiledBinding Value, StringFormat={}{0:0.##}}"/>
+                </Panel>
+              </Border>
+              <TextBlock Grid.Column="1" x:Name="StepLabel" VerticalAlignment="Center"
+                         Text="{CompiledBinding Label}" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock x:Name="Error" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
+               Text="{CompiledBinding ErrorMessage}"
+               IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+  </StackPanel>
+</UserControl>

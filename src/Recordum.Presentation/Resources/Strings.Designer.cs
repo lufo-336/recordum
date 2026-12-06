@@ -805,6 +805,9 @@ public static class Strings
     public static string Undo_Counter => Get("Undo.Counter");
     public static string Undo_Session => Get("Undo.Session");
     public static string Undo_AbstinenceStarted => Get("Undo.AbstinenceStarted");
+    public static string Sheet_Today => Get("Sheet.Today");
+    public static string Sheet_NotePlaceholder => Get("Sheet.NotePlaceholder");
+    public static string Sheet_RecordHabit => Get("Sheet.RecordHabit");
     public static string Head_OtherDay => Get("Head.OtherDay");
     public static string Head_RecordingFor => Get("Head.RecordingFor");
     public static string Head_BackToToday => Get("Head.BackToToday");

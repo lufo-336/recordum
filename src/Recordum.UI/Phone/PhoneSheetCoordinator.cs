@@ -1,0 +1,88 @@
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Recordum.Presentation.ViewModels.HabitScreen;
+using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
+using Recordum.Presentation.ViewModels.Workspace;
+using Recordum.UI.Views.HabitScreen.Head;
+
+namespace Recordum.UI.Phone;
+
+/// <summary>Apre nel <see cref="SheetHost"/> il foglio giusto per l'abitudine (onda 5, Task 3): il foglio del valore per un
+/// contatore misurato non ripetibile, quello dello Stato per uno Stato a scaglioni, altrimenti il comando della testa
+/// come prima. Dalla Home crea e libera uno schermo suo (<see cref="ISubjectScreenFactory"/>) e resta sulla Home; da
+/// <see cref="PhoneHabitView"/> riusa lo schermo già carico.</summary>
+public sealed class PhoneSheetCoordinator
+{
+    /// <summary>Dalla riga della Home: carica l'abitudine sul giorno della Home (<paramref name="day"/>, null = il suo
+    /// oggi), apre il foglio e, chiuso, libera lo schermo. True se il foglio ha registrato.</summary>
+    public async Task<bool> OpenForHomeRowAsync(PhoneShell shell, ISubjectScreenFactory screens, Guid habitNodeId, DateOnly? day)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        ArgumentNullException.ThrowIfNull(screens);
+        if (shell.Sheet.IsOpen) return false;
+        var subject = screens.Create();
+        try
+        {
+            await subject.Screen.LoadAsync(habitNodeId).ConfigureAwait(true);
+            if (day is { } d && subject.Screen.SelectedDay != d)
+                await subject.Screen.SelectDayAsync(d).ConfigureAwait(true);
+            return await OpenForHabitScreenAsync(shell.Sheet, subject.Screen, shell).ConfigureAwait(true);
+        }
+        finally
+        {
+            subject.Scope.Dispose();
+        }
+    }
+
+    /// <summary>Apre il foglio per uno schermo già carico. <paramref name="shown"/> riceve il contenuto appena aperto
+    /// (chi ospita il foglio lo chiude se sparisce prima). True se il foglio ha registrato.</summary>
+    public async Task<bool> OpenForHabitScreenAsync(SheetHost sheet, HabitScreenViewModel screen, Control themeAnchor,
+        Action<Control>? shown = null)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+        ArgumentNullException.ThrowIfNull(screen);
+        ArgumentNullException.ThrowIfNull(themeAnchor);
+        if (sheet.IsOpen) return false;
+        var content = Build(screen);
+        if (content is null) return false;
+        PhoneHabitView.ApplyAccent(content.Resources, screen.Node?.Color, themeAnchor.ActualThemeVariant);
+
+        void OnRecorded(object? s, EventArgs e) => sheet.Close(true);
+        var recording = content as IPhoneRecordingSheet;
+        if (recording is not null) recording.Recorded += OnRecorded;
+        try
+        {
+            var shownTask = sheet.ShowAsync(content);
+            shown?.Invoke(content);
+            return await shownTask.ConfigureAwait(true) is true;
+        }
+        finally
+        {
+            if (recording is not null) recording.Recorded -= OnRecorded;
+        }
+    }
+
+    /// <summary>Il contenuto del foglio per il caso dell'abitudine; null se non ha niente da registrare.</summary>
+    public static Control? Build(HabitScreenViewModel screen)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        // Il caso lo decide HabitCase, la stessa scelta della schermata: una sessione ha un valore in secondi ma il suo
+        // comando è il cronometro; un contatore a serie aspetta il suo foglio (Task 4) e intanto usa la testa.
+        switch (screen.Case, screen.QuickAdd)
+        {
+            case (HabitCase.Measured, CounterSeriesQuickAddViewModel { IsRepeatable: false } counter) when counter.Series.Count > 0:
+                return new PhoneMeasuredSheet(screen, counter);
+            case (HabitCase.State, MeasuredQuickAddViewModel { HasSteps: true } state):
+                return new PhoneStateSheet(screen, state);
+        }
+        var command = HeadCommandTemplate.Build(screen);
+        if (command is null) return null;
+        return new HabitCommandScope
+        {
+            DataContext = screen,
+            Content = command,
+            CommandAlignment = HorizontalAlignment.Stretch,
+            Padding = new Avalonia.Thickness(0, 4, 0, 8),
+        };
+    }
+}

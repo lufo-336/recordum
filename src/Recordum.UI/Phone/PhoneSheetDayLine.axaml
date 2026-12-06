@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PhoneSheetDayLine"
+             x:DataType="vm:HabitScreenViewModel">
+  <!-- Il giorno su cui il foglio scrive (onda 5, Task 3): "oggi", o la pillola d'avviso per un giorno passato
+       (fogli.html .daychip); "per un altro giorno" apre il calendario dentro il foglio, senza spingere pagine. -->
+  <UserControl.Styles>
+    <Style Selector="Border#DayChip">
+      <Setter Property="Padding" Value="9,3"/>
+      <Setter Property="CornerRadius" Value="999"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Border#DayChip > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+    </Style>
+    <Style Selector="Border#DayChip.other">
+      <Setter Property="Background" Value="{DynamicResource Brush.WarningSurface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Warning}"/>
+    </Style>
+    <Style Selector="Border#DayChip.other > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+    </Style>
+    <Style Selector="Button#OtherDayButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="8">
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <Border x:Name="DayChip" VerticalAlignment="Center" Classes.other="{CompiledBinding !IsSelectedDayToday}">
+        <TextBlock x:Name="DayText" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Small}"/>
+      </Border>
+      <Button Grid.Column="2" x:Name="OtherDayButton" Classes="ghost" VerticalAlignment="Center"
+              VerticalContentAlignment="Center" Padding="8,4" MinHeight="32"
+              FontSize="{DynamicResource FontSize.Small}" Content="{x:Static res:Strings.Head_OtherDay}"/>
+    </Grid>
+    <Calendar x:Name="DayCalendar" SelectionMode="SingleDate" HorizontalAlignment="Center" Margin="0,4,0,0" IsVisible="False"/>
+  </StackPanel>
+</UserControl>

@@ -327,6 +327,20 @@ public sealed class SessionStoppedEventArgs(Guid habitNodeId, string habitName, 
 
 ### Task 3: Coordinatore dei fogli (`PhoneSheetCoordinator`), foglio valore (`PhoneMeasuredSheet`) e foglio Stato (`PhoneStateSheet`)
 
+- [x] Fatto 2026-12-06 (Claude + agy): coordinatore, riga del giorno, instradamento, larghezze, codice dei fogli e test
+  Claude; aspetto dei fogli dai mockup agy. `PhoneMeasuredAndStateSheetTests` 16/16 (rossi visti prima), `PhoneHabitPageTests`,
+  `PhoneShellTests`, `HabitHeadViewTests`, `HeadCommandTests`, `QuickAddViewTests`, `TimerStatusBarViewTests` verdi; PNG guardati.
+  Deviazioni:
+  - il foglio lo sceglie `HabitCase` (Measured / State), non il tipo del quick-add: la sessione ha un valore in secondi ma
+    il suo comando è il cronometro; la serie (Task 4) e gli altri casi restano sul comando della testa;
+  - `OpenForHomeRowAsync` non prende `existing`; `OpenForHabitScreenAsync` ha un `shown` per chi deve chiudere il foglio
+    quando sparisce la pagina; i fogli alzano `IPhoneRecordingSheet.Recorded` e il coordinatore li chiude;
+  - nella casella grande solo numeri interi/decimali; durata, scala e testo stanno nelle celle sotto (`MetricCellView`);
+  - "Inizia" è uscito dalla riga del tempo di `TimerControlView`; `HorizontalAlignment` legato a `CommandAlignment` (il
+    computer resta `Right`, provato); "+1" in un `DockPanel` che riempie;
+  - `SaveButton` senza la classe `record` (ne imponeva il testo colorato: misurato, test reso rosso e poi verde);
+  - due test vecchi di `PhoneHabitPageTests` aggiornati al foglio nuovo.
+
 **Livello:** Sonnet (Claude per `PhoneSheetCoordinator`, cambio giorno dentro il foglio, tastiera/fuoco e fix larghezza
 comandi in `SessionCommandView` / `CounterTapCommandView`; **agy** per il layout XAML di `PhoneMeasuredSheet` e `PhoneStateSheet` dai mockup).
 **Fermarsi e salire:** aprire un foglio dalla Home cambia tab o spinge `PhoneHabitPage`, la larghezza dei comandi cambia sul

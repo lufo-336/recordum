@@ -3107,4 +3107,13 @@ Details: {0}</value>
   <data name="Undo.AbstinenceStarted" xml:space="preserve">
     <value>{0} · started</value>
   </data>
+  <data name="Sheet.Today" xml:space="preserve">
+    <value>today</value>
+  </data>
+  <data name="Sheet.NotePlaceholder" xml:space="preserve">
+    <value>A note for this day…</value>
+  </data>
+  <data name="Sheet.RecordHabit" xml:space="preserve">
+    <value>Record {0}</value>
+  </data>
 </root>

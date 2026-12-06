@@ -236,19 +236,26 @@ public class PhoneHabitPageTests
             await PumpAsync();
 
             s.Shell.Sheet.IsOpen.Should().BeTrue();
+            // Onda 5, Task 3: valore e Stato hanno il loro foglio (PhoneMeasuredAndStateSheetTests); la serie usa ancora
+            // il comando della testa finché non arriva il suo (Task 4).
+            if (c == HabitCase.Measured)
+            {
+                s.Shell.Sheet.GetVisualDescendants().OfType<PhoneMeasuredSheet>().Should().ContainSingle()
+                    .Which.DataContext.Should().BeSameAs(page.Subject.Screen.QuickAdd);
+                return;
+            }
+            if (c == HabitCase.State)
+            {
+                s.Shell.Sheet.GetVisualDescendants().OfType<PhoneStateSheet>().Should().ContainSingle()
+                    .Which.DataContext.Should().BeSameAs(page.Subject.Screen.QuickAdd);
+                return;
+            }
             var sheetScope = s.Shell.Sheet.GetVisualDescendants().OfType<HabitCommandScope>().Should().ContainSingle().Subject;
             sheetScope.DataContext.Should().BeSameAs(page.Subject.Screen);
             var expected = HeadCommandTemplate.Build(page.Subject.Screen);
             expected.Should().NotBeNull();
             sheetScope.Content.Should().NotBeNull();
             sheetScope.Content!.GetType().Should().Be(expected!.GetType());
-
-            if (c == HabitCase.State)
-            {
-                var lastValue = Named<TextBlock>(sheetScope, "LastValue");
-                lastValue.IsEffectivelyVisible.Should().BeTrue();
-                lastValue.Text.Should().NotBeNullOrWhiteSpace();
-            }
         }
         finally { s.Window.Close(); }
     }
@@ -499,13 +506,13 @@ public class PhoneHabitPageTests
 
             recordButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await PumpAsync();
-            s.Shell.Sheet.GetVisualDescendants().OfType<HabitCommandScope>().Should().ContainSingle();
+            s.Shell.Sheet.GetVisualDescendants().OfType<PhoneMeasuredSheet>().Should().ContainSingle();
 
             await s.Shell.Today.PopAsync();
             await PumpAsync();
 
             s.Shell.Sheet.IsOpen.Should().BeFalse();
-            s.Shell.Sheet.GetVisualDescendants().OfType<HabitCommandScope>().Should().BeEmpty();
+            s.Shell.Sheet.GetVisualDescendants().OfType<PhoneMeasuredSheet>().Should().BeEmpty();
         }
         finally { s.Window.Close(); }
     }

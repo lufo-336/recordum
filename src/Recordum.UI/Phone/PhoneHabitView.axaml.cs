@@ -49,7 +49,7 @@ public sealed partial class PhoneHabitView : HabitCommandScope
     private HabitColumn? _currentSection;
     private Guid? _initializedNodeId;
     private SheetHost? _openSheet;
-    private HabitCommandScope? _openSheetScope;
+    private Control? _openSheetScope;
     private bool _updatingSection;
     private bool _syncingSegments;
 
@@ -282,25 +282,20 @@ public sealed partial class PhoneHabitView : HabitCommandScope
             if (_vm is null) return;
             var sheet = this.FindAncestorOfType<PhoneShell>()?.Sheet;
             if (sheet is null || sheet.IsOpen) return;
-            var content = HeadCommandTemplate.Build(_vm);
-            if (content is null) return;
-            var scope = new HabitCommandScope
-            {
-                DataContext = _vm,
-                Content = content,
-                CommandAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(0, 4, 0, 8),
-            };
-            ApplyAccent(scope.Resources, _vm.Node?.Color, ActualThemeVariant);
-            _openSheet = sheet;
-            _openSheetScope = scope;
+            // Onda 5, Task 3: lo stesso foglio della Home (valore, Stato), sullo schermo già carico.
+            Control? opened = null;
             try
             {
-                await sheet.ShowAsync(scope).ConfigureAwait(true);
+                await new PhoneSheetCoordinator().OpenForHabitScreenAsync(sheet, _vm, this, content =>
+                {
+                    opened = content;
+                    _openSheet = sheet;
+                    _openSheetScope = content;
+                }).ConfigureAwait(true);
             }
             finally
             {
-                if (ReferenceEquals(_openSheetScope, scope))
+                if (opened is not null && ReferenceEquals(_openSheetScope, opened))
                 {
                     _openSheet = null;
                     _openSheetScope = null;
@@ -343,7 +338,7 @@ public sealed partial class PhoneHabitView : HabitCommandScope
 
     private void ApplyAccent() => ApplyAccent(Resources, _vm?.Node?.Color, ActualThemeVariant);
 
-    private static void ApplyAccent(IResourceDictionary resources, string? hex, ThemeVariant theme)
+    internal static void ApplyAccent(IResourceDictionary resources, string? hex, ThemeVariant theme)
     {
         if (hex is null || !Color.TryParse(hex, out var c))
         {
