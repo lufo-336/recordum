@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
+using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Settings;
 using Recordum.Presentation.ViewModels.Timer;
 using Recordum.Presentation.ViewModels.Workspace;
@@ -35,6 +36,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private readonly List<TaskCompletionSource> _settingsIdleWaiters = [];
     private readonly HomeView _homeView;
     private readonly TimerStatusBarView _timerBar;
+    private readonly TimerStatusBarViewModel _timer;
+    private readonly UndoToastViewModel? _undo;
+    private readonly PhoneUndoToast? _undoToast;
     private readonly PhoneSettingsPage? _settingsRoot;
     // Il TopLevel va tenuto da parte: allo stacco GetTopLevel(this) può essere già null.
     private TopLevel? _top;
@@ -51,14 +55,16 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     /// <summary>La cornice prende la Home e la barra del timer, non <c>MainWindowViewModel</c>: quello apre e ripristina
     /// le schede del computer (<c>Workspace</c>), che sul telefono resterebbero nascoste e mai liberate.</summary>
     public PhoneShell(HomeViewModel home, TimerStatusBarViewModel timer, ISubjectScreenFactory screens,
-        IServiceScopeFactory? scopes = null)
+        IServiceScopeFactory? scopes = null, UndoToastViewModel? undo = null)
     {
         ArgumentNullException.ThrowIfNull(home);
         ArgumentNullException.ThrowIfNull(timer);
         ArgumentNullException.ThrowIfNull(screens);
         _home = home;
+        _timer = timer;
         _screens = screens;
         _scopes = scopes;
+        _undo = undo;
 
         InitializeComponent();
         // Righe e comandi della Home da dito (spec §9.4, Task 12): la proprietà scende fino alle righe.
@@ -67,16 +73,30 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 
         _homeView = new HomeView { DataContext = home };
         _timerBar = new TimerStatusBarView { DataContext = timer };
-        Grid.SetRow(_homeView, 0);
-        Grid.SetRow(_timerBar, 1);
+        var todayGrid = new Grid();
+        if (undo is not null)
+        {
+            _undoToast = new PhoneUndoToast { DataContext = undo };
+            todayGrid.RowDefinitions = new RowDefinitions("*,Auto,Auto");
+            Grid.SetRow(_homeView, 0);
+            Grid.SetRow(_undoToast, 1);
+            Grid.SetRow(_timerBar, 2);
+            todayGrid.Children.Add(_homeView);
+            todayGrid.Children.Add(_undoToast);
+            todayGrid.Children.Add(_timerBar);
+        }
+        else
+        {
+            todayGrid.RowDefinitions = new RowDefinitions("*,Auto");
+            Grid.SetRow(_homeView, 0);
+            Grid.SetRow(_timerBar, 1);
+            todayGrid.Children.Add(_homeView);
+            todayGrid.Children.Add(_timerBar);
+        }
 
         var todayRoot = new ContentPage
         {
-            Content = new Grid
-            {
-                RowDefinitions = new RowDefinitions("*,Auto"),
-                Children = { _homeView, _timerBar },
-            },
+            Content = todayGrid,
         };
         NavigationPage.SetHasNavigationBar(todayRoot, false);
 
@@ -140,7 +160,18 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         home.SelectedRowClicked += OnRowOpened;
         home.HabitActivationRequested += OnRowOpened;
         home.GroupCreated += OnGroupCreated;
+        if (undo is not null)
+        {
+            home.UndoableActionExecuted += OnUndoableActionExecuted;
+            timer.SessionStopped += OnSessionStopped;
+        }
     }
+
+    private void OnUndoableActionExecuted(object? sender, UndoableActionEventArgs e) =>
+        _undo?.Show(e.HabitName, e.Result);
+
+    private void OnSessionStopped(object? sender, SessionStoppedEventArgs e) =>
+        _undo?.ShowStopped(e);
 
     // Sul telefono toccare una riga la apre (prima volta: cambia SelectedRow; riga già scelta: SelectedRowClicked).
     // Quando la Home rimette da sola la selezione dopo un ricaricamento non è l'utente; e una selezione che cambia
@@ -697,6 +728,12 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         _home.SelectedRowClicked -= OnRowOpened;
         _home.HabitActivationRequested -= OnRowOpened;
         _home.GroupCreated -= OnGroupCreated;
+        if (_undo is not null)
+        {
+            _home.UndoableActionExecuted -= OnUndoableActionExecuted;
+            _timer.SessionStopped -= OnSessionStopped;
+            _undo.Dismiss();
+        }
         Tabs.PropertyChanged -= OnTabsPropertyChanged;
         Today.PropertyChanged -= OnTodayPropertyChanged;
         Settings.PropertyChanged -= OnSettingsPropertyChanged;
@@ -706,6 +743,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             _settingsRoot.CategoryRequested -= OnSettingsCategoryRequested;
         // HomeView si abbona alla Home quando riceve il DataContext: senza, la cornice vecchia resta viva quanto la Home.
         _homeView.DataContext = null;
+        if (_undoToast is not null) _undoToast.DataContext = null;
         _timerBar.DataContext = null;
         DataContext = null;
         _keyboardTracker.Dispose();

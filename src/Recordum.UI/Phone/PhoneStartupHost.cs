@@ -11,6 +11,7 @@ using Recordum.Core.Abstractions.Security;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels;
+using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Startup;
 using Recordum.Presentation.ViewModels.Timer;
 using Recordum.Presentation.ViewModels.Workspace;
@@ -195,7 +196,8 @@ public sealed class PhoneStartupHost : IStartupHost
             _home,
             _timer,
             _services.GetRequiredService<ISubjectScreenFactory>(),
-            _services.GetRequiredService<IServiceScopeFactory>());
+            _services.GetRequiredService<IServiceScopeFactory>(),
+            _services.GetService<UndoToastViewModel>());
         _shell.BackOverride = HandleShellBack;
 
         PassphraseReminderPage? reminderPage = null;

@@ -67,7 +67,8 @@ public sealed class FakeActiveTimerService(IClock? clock = null) : IActiveTimerS
         var t = Active.Find(x => x.HabitNodeId == habitNodeId) ?? throw new ActiveTimerNotFoundException(habitNodeId);
         Active.Remove(t);
         var result = StopWithSnapshotFactory?.Invoke(habitNodeId) ?? new TimerStopResult(
-            new Completion { Id = Guid.NewGuid(), HabitNodeId = habitNodeId, CompletedAt = _clock.UtcNow.UtcDateTime, CompletedAtMs = _clock.UtcNowMs },
+            StopFactory?.Invoke(habitNodeId)
+                ?? new Completion { Id = Guid.NewGuid(), HabitNodeId = habitNodeId, CompletedAt = _clock.UtcNow.UtcDateTime, CompletedAtMs = _clock.UtcNowMs },
             new ActiveTimerSnapshot(habitNodeId, t.TimerMode, t.StartedAtMs, t.SegmentIndex, t.PausedAtMs, t.AccumulatedPausedMs),
             0);
         return new ValueTask<TimerStopResult>(result);

@@ -37,9 +37,14 @@ public sealed partial class ActiveTimerRowViewModel : ObservableObject
 
     /// <param name="onTimerGone">Chiamato quando il timer della riga non esiste più (per esempio cancellato
     /// con l'abitudine, senza evento): chi ospita la riga si ricarica invece di lasciare una riga morta.</param>
+    private readonly Action<SessionStoppedEventArgs>? _onStopped;
+
+    /// <param name="onStopped">Chiamato dopo un ■ riuscito, con la sessione registrata e il timer di prima ("Annulla"
+    /// sul telefono, onda 5). Il computer non lo passa.</param>
     public ActiveTimerRowViewModel(ActiveTimer timer, string habitName, IActiveTimerService timers, IClock clock,
-        Func<Task> onTimerGone, string? colorHex = null)
+        Func<Task> onTimerGone, string? colorHex = null, Action<SessionStoppedEventArgs>? onStopped = null)
     {
+        _onStopped = onStopped;
         Timer = timer;
         HabitName = habitName;
         ColorHex = colorHex;
@@ -83,7 +88,8 @@ public sealed partial class ActiveTimerRowViewModel : ObservableObject
     {
         try
         {
-            await _timers.StopAsync(HabitNodeId).ConfigureAwait(true);
+            var stop = await _timers.StopWithSnapshotAsync(HabitNodeId).ConfigureAwait(true);
+            _onStopped?.Invoke(new SessionStoppedEventArgs(HabitNodeId, HabitName, stop));
         }
         catch (ActiveTimerNotFoundException)
         {
@@ -91,4 +97,12 @@ public sealed partial class ActiveTimerRowViewModel : ObservableObject
             await _onTimerGone().ConfigureAwait(true);
         }
     }
+}
+
+/// <summary>Una sessione fermata dalla striscia dei timer: chi, la registrazione e il timer di prima (per "Annulla").</summary>
+public sealed class SessionStoppedEventArgs(Guid habitNodeId, string habitName, TimerStopResult stop) : EventArgs
+{
+    public Guid HabitNodeId { get; } = habitNodeId;
+    public string HabitName { get; } = habitName;
+    public TimerStopResult Stop { get; } = stop ?? throw new ArgumentNullException(nameof(stop));
 }

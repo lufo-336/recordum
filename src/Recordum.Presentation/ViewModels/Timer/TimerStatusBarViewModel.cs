@@ -20,6 +20,9 @@ public sealed partial class TimerStatusBarViewModel : ObservableObject
 
     public bool IsVisible => Rows.Count > 0;
 
+    /// <summary>■ da una riga della barra è andato a buon fine (sul telefono apre "Annulla" per 5 s, onda 5).</summary>
+    public event EventHandler<SessionStoppedEventArgs>? SessionStopped;
+
     public TimerStatusBarViewModel(IActiveTimerService timers, IClock clock, IHabitNodeService habits,
         IEventBus events, ITickSourceFactory ticks)
     {
@@ -59,7 +62,8 @@ public sealed partial class TimerStatusBarViewModel : ObservableObject
         foreach (var t in active)
         {
             var node = await _habits.GetAsync(t.HabitNodeId, ct).ConfigureAwait(true);
-            rows.Add(new ActiveTimerRowViewModel(t, node?.Name ?? "?", _timers, _clock, RefreshInBackground, node?.Color));
+            rows.Add(new ActiveTimerRowViewModel(t, node?.Name ?? "?", _timers, _clock, RefreshInBackground, node?.Color,
+                e => SessionStopped?.Invoke(this, e)));
         }
         if (generation != _refreshGeneration) return;
         Rows.Clear();

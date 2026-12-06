@@ -28,6 +28,31 @@ public class TimerStatusBarViewModelTests
         sut.IsVisible.Should().BeTrue();
     }
 
+    // Onda 5, Task 2: ■ dalla striscia dà "Annulla" come ■ dalla riga (fogli.html schermo 4): la barra dice chi si è
+    // fermato, con la sessione e il timer di prima.
+    [Fact]
+    public async Task Stopping_a_row_announces_the_session_and_the_timer_to_undo()
+    {
+        var nodes = new FakeHabitNodeService();
+        var habitId = Guid.NewGuid();
+        nodes.Store[habitId] = new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Meditazione" };
+        var ats = new FakeActiveTimerService();
+        ats.Active.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habitId, StartedAtMs = 1, TimerMode = TimerMode.Session, AccumulatedPausedMs = 5 });
+        var sut = new TimerStatusBarViewModel(ats, new FakeClock(), nodes, new FakeEventBus(), NullTickSourceFactory.Instance);
+        await sut.LoadAsync();
+        SessionStoppedEventArgs? seen = null;
+        sut.SessionStopped += (_, e) => seen = e;
+
+        await sut.Rows.Single().StopCommand.ExecuteAsync(null);
+
+        seen.Should().NotBeNull();
+        seen!.HabitNodeId.Should().Be(habitId);
+        seen.HabitName.Should().Be("Meditazione");
+        seen.Stop.PreviousTimer.StartedAtMs.Should().Be(1);
+        seen.Stop.PreviousTimer.AccumulatedPausedMs.Should().Be(5);
+        ats.Active.Should().BeEmpty();
+    }
+
     // F2a-11: un timer sparito senza evento (per esempio cancellato con l'abitudine) lasciava una riga
     // morta, e il suo "ferma" lanciava ActiveTimerNotFoundException fino a chiudere l'app.
     [Fact]

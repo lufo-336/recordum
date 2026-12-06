@@ -226,6 +226,18 @@ bool HasSessionTimer = false, bool IsSessionTimerRunning = false
 
 ### Task 2: Sessione (`▶` / `■`) e barra "Annulla" per 5 s dalla Home e dalla striscia del timer
 
+- [x] Fatto 2026-12-06 (Claude + agy): Presentation e stringhe Claude, `UndoToastViewModel`, `PhoneUndoToast`, cornice e
+  test UI agy; Presentation 1861 verdi, `PhoneHomeUndoAndSessionTests` 6/6, `PhoneShellTests` e `PhoneShellServicesTests`
+  verdi, PNG chiaro/scuro guardati. Deviazioni:
+  - l'icona della riga è un'intenzione (`QuickLogGlyph`) e non più il tipo: `QuickLogIconConverter` la traduce in Lucide;
+  - **corsa trovata dal test UI**: la registrazione pubblica `CompletionRecorded`, la Home si ricarica e stacca le righe
+    prima che il tocco finisca, e l'esito (quindi l'Annulla) si perdeva. `DetachRows` non stacca più
+    `QuickActionExecuted`; `OnRowQuickActionExecuted` ignora la Home buttata e non apre niente da una riga buttata
+    (test `The_undo_is_announced_even_when_the_recording_reloads_the_list_first`);
+  - `PhoneUndoToast` ha `FallbackValue=False`: la vista di una cornice buttata (DataContext null) non si mostra;
+  - review del Task 1 (BASSA): `StartAsync`/`RestoreAsync` non leggono più "c'è già un timer?" prima di inserire;
+    l'indice unico violato (2067) diventa `TimerAlreadyActiveException`.
+
 **Livello:** Sonnet (Claude per `HomeViewModel`, `TimerStatusBarViewModel`, `QuickLogIconConverter` e test rossi; **agy** per
 `UndoToastViewModel` e vista/animazione discreta della barra in `PhoneShell`).
 **Fermarsi e salire:** con `SessionTimerFromHome == false` (computer) la riga Home mostra `▶/■` al posto di `+` o avvia una

@@ -17,6 +17,37 @@ public class HomeRowViewModelTests
     private static HomeTreeRow Sample(Guid id, string name = "x", PinScope scope = PinScope.None, bool archived = false, HabitType? type = HabitType.Action) =>
         new(id, null, name, "#000000", type, null, 0, false, scope, 0, archived, ImmutableArray.Create(0, 0, 0, 0, 0, 0, 0), ImmutableArray<Guid>.Empty);
 
+    // Onda 5, Task 2: ▶/■ sulla riga solo dove la testa lo accende (telefono); il "parametro muto" (CLAUDE.md §7) è il
+    // computer, che con la stessa riga continua a mostrare il +.
+    [Theory]
+    [InlineData(false, false, QuickLogGlyph.Plus)]
+    [InlineData(false, true, QuickLogGlyph.Plus)]
+    [InlineData(true, false, QuickLogGlyph.Play)]
+    [InlineData(true, true, QuickLogGlyph.Stop)]
+    public void A_session_row_shows_play_or_stop_only_where_the_head_asks(bool fromHome, bool running, QuickLogGlyph expected)
+    {
+        var row = Sample(Guid.NewGuid(), type: HabitType.Counter) with { HasSessionTimer = true, IsSessionTimerRunning = running };
+
+        var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService()) { SessionToggleFromHome = fromHome };
+
+        sut.QuickLogGlyph.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(HabitType.Action, QuickLogGlyph.Check)]
+    [InlineData(HabitType.Counter, QuickLogGlyph.Plus)]
+    [InlineData(HabitType.State, QuickLogGlyph.Sliders)]
+    [InlineData(HabitType.Journal, QuickLogGlyph.Pen)]
+    [InlineData(HabitType.Resistance, QuickLogGlyph.RotateCcw)]
+    [InlineData(null, QuickLogGlyph.None)]
+    public void The_glyph_follows_the_type_when_there_is_no_session(HabitType? type, QuickLogGlyph expected)
+    {
+        var sut = new HomeRowViewModel(Sample(Guid.NewGuid(), type: type), 0, new FakeHabitNodeService(), new FakePurgeService())
+            { SessionToggleFromHome = true };
+
+        sut.QuickLogGlyph.Should().Be(expected);
+    }
+
     [Fact]
     public void IsGroup_true_when_HabitType_is_null()
     {

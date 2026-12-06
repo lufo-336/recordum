@@ -8,6 +8,7 @@ using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Backup;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
+using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Settings;
 using Recordum.Presentation.ViewModels.Startup;
 using Recordum.Presentation.ViewModels.Quick;
@@ -28,6 +29,7 @@ public static class PhoneShellServices
 
         // Sul telefono il tocco su una sessione avvia e ferma il timer (spec §10.1; risposta 7: solo qui).
         services.AddSingleton(new QuickActionOptions(SessionTimerFromHome: true));
+        services.AddSingleton<UndoToastViewModel>();
 
         services.AddSingleton<PhoneNavigator>();
         services.AddSingleton<IHabitNavigator>(sp => sp.GetRequiredService<PhoneNavigator>());

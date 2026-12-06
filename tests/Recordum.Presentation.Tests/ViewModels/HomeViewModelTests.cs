@@ -555,6 +555,102 @@ public class HomeViewModelTests
         second.IsSelected.Should().BeFalse();
     }
 
+    // ── Onda 5, Task 2: ▶/■ e "Annulla" dalla Home ─────────────────────────────────────────────────────────────────────
+
+    private sealed class ResultHandler(HabitType type, QuickActionResult result) : IQuickActionHandler
+    {
+        public HabitType HabitType { get; } = type;
+        public ValueTask<QuickActionResult> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default) => new(result);
+    }
+
+    [Fact]
+    public async Task A_tap_that_created_something_announces_what_to_undo_with_the_habit_name()
+    {
+        var id = Guid.NewGuid();
+        _query.HomeRows.Add(SampleRow(name: "Caffè", type: HabitType.Counter) with { HabitNodeId = id });
+        var result = new QuickActionResult(QuickActionOutcomeKind.CounterIncremented, new CompletionUndoToken(id, Guid.NewGuid()), TodayCount: 3);
+        var sut = new HomeViewModel(_query, _nodes, _purge,
+            quickActions: new QuickActionHandlerSelector([new ResultHandler(HabitType.Counter, result)]));
+        await sut.LoadCommand.ExecuteAsync(null);
+        UndoableActionEventArgs? seen = null;
+        sut.UndoableActionExecuted += (_, e) => seen = e;
+
+        await sut.Rows.Single().QuickActionCommand.ExecuteAsync(null);
+
+        seen.Should().NotBeNull();
+        seen!.HabitName.Should().Be("Caffè");
+        seen.Result.Should().BeSameAs(result);
+        sut.SelectedRow.Should().BeNull("il tocco è bastato: niente si apre");
+    }
+
+    // Il gestore vero registra, la registrazione pubblica CompletionRecorded e la Home si ricarica (righe nuove, le vecchie
+    // staccate) prima che il tocco finisca: l'Annulla deve arrivare lo stesso (trovato dal test UI del telefono).
+    private sealed class PublishingHandler(HabitType type, QuickActionResult result, Recordum.Plugins.Contracts.Hosting.IEventBus bus) : IQuickActionHandler
+    {
+        public HabitType HabitType { get; } = type;
+        public async ValueTask<QuickActionResult> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
+        {
+            bus.Publish(new CompletionRecordedPayload(Guid.NewGuid(), habitNodeId, DateTime.UtcNow));
+            await Task.Yield();
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task The_undo_is_announced_even_when_the_recording_reloads_the_list_first()
+    {
+        var bus = new EventBus();
+        var id = Guid.NewGuid();
+        _query.HomeRows.Add(SampleRow(name: "Caffè", type: HabitType.Counter) with { HabitNodeId = id });
+        var result = new QuickActionResult(QuickActionOutcomeKind.CounterIncremented, new CompletionUndoToken(id, Guid.NewGuid()), TodayCount: 1);
+        var sut = new HomeViewModel(_query, _nodes, _purge, events: bus,
+            quickActions: new QuickActionHandlerSelector([new PublishingHandler(HabitType.Counter, result, bus)]));
+        await sut.LoadCommand.ExecuteAsync(null);
+        var row = sut.Rows.Single();
+        UndoableActionEventArgs? seen = null;
+        sut.UndoableActionExecuted += (_, e) => seen = e;
+
+        await row.QuickActionCommand.ExecuteAsync(null);
+
+        sut.Rows.Single().Should().NotBeSameAs(row, "la registrazione ha ricaricato la lista durante il tocco");
+        seen.Should().NotBeNull();
+        seen!.HabitName.Should().Be("Caffè");
+    }
+
+    [Fact]
+    public async Task Starting_a_session_announces_nothing_to_undo()
+    {
+        _query.HomeRows.Add(SampleRow(name: "Meditazione", type: HabitType.Counter));
+        var sut = new HomeViewModel(_query, _nodes, _purge, quickActions: new QuickActionHandlerSelector(
+            [new ResultHandler(HabitType.Counter, new QuickActionResult(QuickActionOutcomeKind.SessionStarted))]));
+        await sut.LoadCommand.ExecuteAsync(null);
+        var raised = false;
+        sut.UndoableActionExecuted += (_, _) => raised = true;
+
+        await sut.Rows.Single().QuickActionCommand.ExecuteAsync(null);
+
+        raised.Should().BeFalse();
+    }
+
+    // Il "parametro muto": col default (computer) le righe non accendono ▶/■ e un timer non ricarica la Home.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_session_switch_reaches_the_rows_and_timer_events_reload_only_where_it_is_on(bool on)
+    {
+        var bus = new EventBus();
+        _query.HomeRows.Add(SampleRow(name: "Meditazione", type: HabitType.Counter) with { HasSessionTimer = true });
+        var sut = new HomeViewModel(_query, _nodes, _purge, events: bus,
+            quickOptions: on ? new QuickActionOptions(SessionTimerFromHome: true) : null);
+        await sut.LoadCommand.ExecuteAsync(null);
+        var before = _query.HomeCallCount;
+
+        bus.Publish(new TimerChangedPayload(Guid.NewGuid(), WellKnownEvents.TimerStarted));
+
+        sut.Rows.Single().QuickLogGlyph.Should().Be(on ? QuickLogGlyph.Play : QuickLogGlyph.Plus);
+        (_query.HomeCallCount > before).Should().Be(on);
+    }
+
     private sealed class StubQuickActionHandler(HabitType type, bool recorded) : IQuickActionHandler
     {
         public HabitType HabitType { get; } = type;

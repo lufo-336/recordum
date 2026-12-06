@@ -62,6 +62,28 @@ public sealed partial class HomeRowViewModel : ObservableObject
     public string? Icon { get; }
     public HabitType? HabitType { get; }
     public bool IsGroup => HabitType is null;
+
+    /// <summary>Contatore senza campi con un timer integrato (onda 5).</summary>
+    public bool HasSessionTimer { get; }
+
+    /// <summary>Il timer della sessione corre adesso.</summary>
+    public bool IsSessionTimerRunning { get; }
+
+    /// <summary>La testa accende ▶/■ sulla riga (<c>QuickActionOptions.SessionTimerFromHome</c>: il telefono).</summary>
+    public bool SessionToggleFromHome { get; init; }
+
+    /// <summary>L'icona del log rapido: per tipo, o ▶/■ per una sessione dove la testa lo chiede.</summary>
+    public QuickLogGlyph QuickLogGlyph => SessionToggleFromHome && HasSessionTimer
+        ? (IsSessionTimerRunning ? QuickLogGlyph.Stop : QuickLogGlyph.Play)
+        : HabitType switch
+        {
+            Core.Enums.HabitType.Action => QuickLogGlyph.Check,
+            Core.Enums.HabitType.Counter => QuickLogGlyph.Plus,
+            Core.Enums.HabitType.State => QuickLogGlyph.Sliders,
+            Core.Enums.HabitType.Journal => QuickLogGlyph.Pen,
+            Core.Enums.HabitType.Resistance => QuickLogGlyph.RotateCcw,
+            _ => QuickLogGlyph.None,
+        };
     public int ChildCount { get; }
     public ImmutableArray<int> CompletionsLast7Days { get; }
 
@@ -212,6 +234,8 @@ public sealed partial class HomeRowViewModel : ObservableObject
         ColorHex = row.ColorHex;
         Icon = row.Icon;
         HabitType = row.HabitType;
+        HasSessionTimer = row.HasSessionTimer;
+        IsSessionTimerRunning = row.IsSessionTimerRunning;
         ChildCount = row.ChildCount;
         CompletionsLast7Days = row.CompletionsLast7Days;
         LastCompletionAt = row.LastCompletionAt;

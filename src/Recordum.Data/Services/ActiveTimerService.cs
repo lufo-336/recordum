@@ -18,9 +18,6 @@ public sealed class ActiveTimerService(
     public async ValueTask<ActiveTimer> StartAsync(Guid habitNodeId, TimerMode mode, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        if (await db.ActiveTimers.AnyAsync(t => t.HabitNodeId == habitNodeId, ct))
-            throw new TimerAlreadyActiveException(habitNodeId);
-
         var nowMs = clock.UtcNowMs;
         var t = new ActiveTimer
         {
@@ -31,7 +28,7 @@ public sealed class ActiveTimerService(
             SegmentIndex = mode == TimerMode.Session ? 0 : null,
         };
         db.ActiveTimers.Add(t);
-        await db.SaveChangesAsync(ct);
+        await InsertTimerAsync(db, habitNodeId, ct);
         Publish(habitNodeId, WellKnownEvents.TimerStarted);
         return t;
     }
@@ -99,9 +96,6 @@ public sealed class ActiveTimerService(
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        if (await db.ActiveTimers.AnyAsync(t => t.HabitNodeId == snapshot.HabitNodeId, ct))
-            throw new TimerAlreadyActiveException(snapshot.HabitNodeId);
-
         var t = new ActiveTimer
         {
             Id = Guid.NewGuid(),
@@ -113,9 +107,27 @@ public sealed class ActiveTimerService(
             AccumulatedPausedMs = snapshot.AccumulatedPausedMs,
         };
         db.ActiveTimers.Add(t);
-        await db.SaveChangesAsync(ct);
+        await InsertTimerAsync(db, snapshot.HabitNodeId, ct);
         Publish(snapshot.HabitNodeId, WellKnownEvents.TimerStarted);
         return t;
+    }
+
+    // Un solo timer per abitudine lo garantisce l'indice unico ux_active_timer_habit_node_id, non una lettura prima:
+    // fra "c'è già?" e l'inserimento un altro avvio (o un "Annulla") poteva passare, e usciva un DbUpdateException
+    // invece della promessa del contratto (review del Task 1, onda 5).
+    private const int SqliteConstraintUnique = 2067; // SQLITE_CONSTRAINT_UNIQUE
+
+    private static async Task InsertTimerAsync(RecordumDbContext db, Guid habitNodeId, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.Sqlite.SqliteException
+            { SqliteExtendedErrorCode: SqliteConstraintUnique })
+        {
+            throw new TimerAlreadyActiveException(habitNodeId);
+        }
     }
 
     public async ValueTask<int> StopWithoutRecordingAsync(Guid habitNodeId, CancellationToken ct = default)

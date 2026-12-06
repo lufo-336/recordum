@@ -800,6 +800,11 @@ public static class Strings
     public static string Schedule_Monthly => Get("Schedule.Monthly");
     public static string Head_UsualHour => Get("Head.UsualHour");
     public static string Head_Undo => Get("Head.Undo");
+    public static string Undo_Action => Get("Undo.Action");
+    public static string Undo_Checked => Get("Undo.Checked");
+    public static string Undo_Counter => Get("Undo.Counter");
+    public static string Undo_Session => Get("Undo.Session");
+    public static string Undo_AbstinenceStarted => Get("Undo.AbstinenceStarted");
     public static string Head_OtherDay => Get("Head.OtherDay");
     public static string Head_RecordingFor => Get("Head.RecordingFor");
     public static string Head_BackToToday => Get("Head.BackToToday");

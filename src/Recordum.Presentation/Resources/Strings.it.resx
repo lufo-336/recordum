@@ -3078,4 +3078,19 @@ Dettagli: {0}</value>
   <data name="Security.Confirm.Submit" xml:space="preserve">
     <value>Conferma</value>
   </data>
+  <data name="Undo.Action" xml:space="preserve">
+    <value>Annulla</value>
+  </data>
+  <data name="Undo.Checked" xml:space="preserve">
+    <value>{0} · fatto</value>
+  </data>
+  <data name="Undo.Counter" xml:space="preserve">
+    <value>{0} · {1} oggi</value>
+  </data>
+  <data name="Undo.Session" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Undo.AbstinenceStarted" xml:space="preserve">
+    <value>{0} · iniziata</value>
+  </data>
 </root>

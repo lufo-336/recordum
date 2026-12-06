@@ -50,13 +50,16 @@ public sealed class FakeCompletionService : ICompletionService
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask DeleteAsync(Guid id, CancellationToken ct = default)
+    /// <summary>Se valorizzato, <see cref="DeleteAsync"/> lo aspetta prima di cancellare (prove di rientro).</summary>
+    public Task? DeleteGate { get; set; }
+
+    public async ValueTask DeleteAsync(Guid id, CancellationToken ct = default)
     {
+        if (DeleteGate is { } gate) await gate.ConfigureAwait(false);
         Throw();
         DeleteCalls.Add(id);
         Store.Remove(id);
         ValuesByCompletion.Remove(id);
-        return ValueTask.CompletedTask;
     }
 
     public ValueTask<Completion?> GetAsync(Guid id, CancellationToken ct = default)

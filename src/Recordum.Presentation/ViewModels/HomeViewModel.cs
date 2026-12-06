@@ -151,8 +151,10 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         IResetTimeResolver? resetTimes = null,
         ITickSourceFactory? ticks = null,
         HomeRowsPreference? rows = null,
-        ITagService? tags = null)
+        ITagService? tags = null,
+        QuickActionOptions? quickOptions = null)
     {
+        _sessionToggleFromHome = quickOptions?.SessionTimerFromHome == true;
         _query = query;
         _nodes = nodes;
         _purge = purge;
@@ -186,7 +188,20 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         Track(events?.SubscribeOnUi(WellKnownEvents.AbstinenceStarted, OnRowsInvalidated));
         Track(events?.SubscribeOnUi(WellKnownEvents.AbstinenceLapsed, OnRowsInvalidated));
         Track(events?.SubscribeOnUi(WellKnownEvents.AbstinencePeriodDeleted, OnRowsInvalidated));
+        // Onda 5: dove la riga mostra ▶/■ (telefono), un timer avviato o fermato altrove cambia l'icona. Il computer
+        // non mostra ▶/■ e non ricarica per un timer (la sessione registrata arriva già con CompletionRecorded).
+        if (_sessionToggleFromHome)
+        {
+            Track(events?.SubscribeOnUi(WellKnownEvents.TimerStarted, OnRowsInvalidated));
+            Track(events?.SubscribeOnUi(WellKnownEvents.TimerStopped, OnRowsInvalidated));
+        }
     }
+
+    private readonly bool _sessionToggleFromHome;
+
+    /// <summary>Un tocco sulla riga ha creato qualcosa che si può annullare (spunta, +1, sessione fermata, periodo
+    /// iniziato): sul telefono apre "Annulla" per 5 s (spec §10.1). Il computer non lo ascolta.</summary>
+    public event EventHandler<UndoableActionEventArgs>? UndoableActionExecuted;
 
     // GIO-11: sul telefono la Home si butta con la sua pagina; Dispose rilascia queste sottoscrizioni al bus.
     private readonly List<IDisposable> _subscriptions = [];
@@ -709,7 +724,11 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         // (see OnCompletionEvent) — nothing to do here.
         // recorded == false: one-click recording doesn't apply (State/Resistance/Journal),
         // so open the detail and let the user record the value via the QuickAdd panel.
-        if (e.Recorded || sender is not HomeRowViewModel row) return;
+        if (_disposed || sender is not HomeRowViewModel row) return;
+        if (e.Result.Undo is not null)
+            UndoableActionExecuted?.Invoke(this, new UndoableActionEventArgs(row.HabitNodeId, row.Name, e.Result));
+        // Una riga già buttata da un ricaricamento non apre niente (GIO-11).
+        if (e.Recorded || !Rows.Contains(row)) return;
         RecordRequestedFor = row.HabitNodeId;
         try
         {
@@ -727,13 +746,14 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     /// distinguere "voglio registrare" da "ho selezionato la riga".</summary>
     public Guid? RecordRequestedFor { get; private set; }
 
-    // GIO-11: una riga buttata (ricaricamento, errore, Dispose) non tocca più la Home.
+    // GIO-11: una riga buttata (ricaricamento, errore, Dispose) non tocca più la Home. Resta solo l'esito di un tocco
+    // ancora in volo: la sua registrazione stessa ricarica la lista prima che il tocco finisca, e senza l'esito l'Annulla
+    // andrebbe perso (onda 5). OnRowQuickActionExecuted ignora le righe buttate per tutto il resto.
     private void DetachRows()
     {
         foreach (var old in Rows)
         {
             old.Changed -= OnRowChanged;
-            old.QuickActionExecuted -= OnRowQuickActionExecuted;
             old.ExpandToggled -= OnRowExpandToggled;
         }
     }
@@ -785,6 +805,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
                     FrameSlices = frames[i],
                     CurrentTab = ActiveTab,
                     IsExpanded = !_collapsedGroupIds.Contains(row.HabitNodeId),
+                    SessionToggleFromHome = _sessionToggleFromHome,
                 };
                 if (_quickActions is not null) vm.AttachQuickActionSelector(_quickActions);
                 if (vm.IsResistanceClock) _clockTicker.Register(vm.RefreshClock);
@@ -999,4 +1020,12 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         _clockTicker.Dispose();
         if (_rowsPreference is not null) _rowsPreference.Changed -= OnRowsPreferenceChanged;
     }
+}
+
+/// <summary>Un tocco annullabile dalla Home: l'abitudine (col nome per il toast) e l'esito del tocco.</summary>
+public sealed class UndoableActionEventArgs(Guid habitNodeId, string habitName, QuickActionResult result) : EventArgs
+{
+    public Guid HabitNodeId { get; } = habitNodeId;
+    public string HabitName { get; } = habitName;
+    public QuickActionResult Result { get; } = result ?? throw new ArgumentNullException(nameof(result));
 }
