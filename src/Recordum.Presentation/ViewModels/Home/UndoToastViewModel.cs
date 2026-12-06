@@ -99,9 +99,11 @@ public sealed partial class UndoToastViewModel : ObservableObject, IDisposable
             switch (token)
             {
                 case CompletionUndoToken completion:
-                    await _completions.DeleteAsync(completion.CompletionId).ConfigureAwait(true);
+                    // Prima il timer, poi la cancellazione: se nel frattempo un timer è ripartito RestoreAsync lancia e
+                    // la sessione registrata resta (cancellarla prima la perdeva; review del Task 2).
                     if (completion.StoppedTimer is { } timer)
                         await _timers.RestoreAsync(timer).ConfigureAwait(true);
+                    await _completions.DeleteAsync(completion.CompletionId).ConfigureAwait(true);
                     break;
                 case AbstinenceStartUndoToken abstinence:
                     await _abstinence.DeletePeriodAsync(abstinence.PeriodId).ConfigureAwait(true);

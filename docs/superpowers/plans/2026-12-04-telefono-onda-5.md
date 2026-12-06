@@ -237,6 +237,8 @@ bool HasSessionTimer = false, bool IsSessionTimerRunning = false
   - `PhoneUndoToast` ha `FallbackValue=False`: la vista di una cornice buttata (DataContext null) non si mostra;
   - review del Task 1 (BASSA): `StartAsync`/`RestoreAsync` non leggono più "c'è già un timer?" prima di inserire;
     l'indice unico violato (2067) diventa `TimerAlreadyActiveException`.
+  - review del Task 2 (agy, MEDIA + BASSA, entrambe vere): Annulla dopo ■ rimette prima il timer e poi cancella la
+    sessione (se un timer è ripartito la sessione resta); su un giorno passato la riga di una sessione mostra il +.
 
 **Livello:** Sonnet (Claude per `HomeViewModel`, `TimerStatusBarViewModel`, `QuickLogIconConverter` e test rossi; **agy** per
 `UndoToastViewModel` e vista/animazione discreta della barra in `PhoneShell`).

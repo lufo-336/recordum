@@ -33,6 +33,19 @@ public class HomeRowViewModelTests
         sut.QuickLogGlyph.Should().Be(expected);
     }
 
+    // Review del Task 2 (BASSA): su un giorno passato il tocco non avvia né ferma il timer di oggi (apre la schermata):
+    // la riga non promette ▶/■.
+    [Fact]
+    public void On_a_past_day_a_session_row_shows_the_plus()
+    {
+        var row = Sample(Guid.NewGuid(), type: HabitType.Counter) with { HasSessionTimer = true, IsSessionTimerRunning = true };
+
+        var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService())
+            { SessionToggleFromHome = true, RecordDay = new DateOnly(2026, 5, 20) };
+
+        sut.QuickLogGlyph.Should().Be(QuickLogGlyph.Plus);
+    }
+
     [Theory]
     [InlineData(HabitType.Action, QuickLogGlyph.Check)]
     [InlineData(HabitType.Counter, QuickLogGlyph.Plus)]

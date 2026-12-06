@@ -144,6 +144,25 @@ public class UndoToastViewModelTests
         rig.Timers.RestoreCalls.Should().Equal(snapshot);
     }
 
+    // Review del Task 2 (MEDIA): fermata la sessione, l'utente la riavvia entro 5 s e poi tocca Annulla. Il timer di prima
+    // non si può rimettere: la sessione registrata non va cancellata (prima si perdeva).
+    [Fact]
+    public async Task Undo_after_stop_keeps_the_session_when_a_timer_runs_again()
+    {
+        var rig = new Rig();
+        var habit = Guid.NewGuid();
+        var completion = Guid.NewGuid();
+        rig.Sut.Show("Allenamento", new QuickActionResult(QuickActionOutcomeKind.SessionStopped,
+            new CompletionUndoToken(habit, completion, new ActiveTimerSnapshot(habit, TimerMode.Session, 1_000, 0, null, 0)),
+            DurationSeconds: 60));
+        rig.Timers.Active.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habit, StartedAtMs = 2_000, TimerMode = TimerMode.Session });
+
+        await rig.Sut.UndoCommand.ExecuteAsync(null);
+
+        rig.Completions.DeleteCalls.Should().BeEmpty();
+        rig.Sut.IsVisible.Should().BeFalse();
+    }
+
     [Fact]
     public async Task Undo_of_a_start_removes_the_period_it_opened()
     {

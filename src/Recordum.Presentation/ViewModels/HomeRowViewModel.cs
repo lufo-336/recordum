@@ -72,8 +72,9 @@ public sealed partial class HomeRowViewModel : ObservableObject
     /// <summary>La testa accende ▶/■ sulla riga (<c>QuickActionOptions.SessionTimerFromHome</c>: il telefono).</summary>
     public bool SessionToggleFromHome { get; init; }
 
-    /// <summary>L'icona del log rapido: per tipo, o ▶/■ per una sessione dove la testa lo chiede.</summary>
-    public QuickLogGlyph QuickLogGlyph => SessionToggleFromHome && HasSessionTimer
+    /// <summary>L'icona del log rapido: per tipo, o ▶/■ per una sessione dove la testa lo chiede. Su un giorno passato
+    /// (<see cref="RecordDay"/>) il tocco apre la schermata e non tocca il timer di oggi: niente ▶/■.</summary>
+    public QuickLogGlyph QuickLogGlyph => SessionToggleFromHome && HasSessionTimer && RecordDay is null
         ? (IsSessionTimerRunning ? QuickLogGlyph.Stop : QuickLogGlyph.Play)
         : HabitType switch
         {
