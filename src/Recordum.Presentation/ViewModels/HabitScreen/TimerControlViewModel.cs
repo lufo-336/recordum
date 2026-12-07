@@ -162,13 +162,18 @@ public sealed partial class TimerControlViewModel : ObservableObject, IDisposabl
         UpdateCommandsCanExecute();
     }
 
+    /// <summary>■ è andato a buon fine: la sessione registrata e il timer di prima, per "Annulla" sul telefono (onda 5).
+    /// Il computer non lo ascolta.</summary>
+    public event EventHandler<Timer.SessionStoppedEventArgs>? SessionStopped;
+
     [RelayCommand(CanExecute = nameof(CanStop))]
     private async Task StopAsync(CancellationToken ct)
     {
         if (_node is null) return;
         try
         {
-            await _timers.StopAsync(_node.Id, ct).ConfigureAwait(true);
+            var stop = await _timers.StopWithSnapshotAsync(_node.Id, ct).ConfigureAwait(true);
+            SessionStopped?.Invoke(this, new Timer.SessionStoppedEventArgs(_node.Id, _node.Name, stop));
         }
         catch (ActiveTimerNotFoundException)
         {

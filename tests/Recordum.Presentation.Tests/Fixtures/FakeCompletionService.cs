@@ -38,7 +38,12 @@ public sealed class FakeCompletionService : ICompletionService
         LastRecord = draft;
         LastValues = values;
         LastSegments = segments;
-        if (values is not null) ValuesByCompletion[draft.Id] = values.ToList();
+        if (values is not null)
+        {
+            ValuesByCompletion[draft.Id] = values.ToList();
+            // Come il servizio vero: ListByHabitAsync restituisce le registrazioni coi loro valori.
+            draft.Values = values.ToList();
+        }
         return draft.Id;
     }
 

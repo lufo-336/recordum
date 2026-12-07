@@ -436,6 +436,14 @@ public sealed class PhoneSheetCoordinator // nuovo
 
 ### Task 4: Foglio "A serie" con serie di oggi e precompilazione (`PhoneSeriesSheet`), e foglio ricaduta (`PhoneRelapseSheet`)
 
+- [ ] In corso 2026-12-07 (Claude), commit "wip": fatti `CounterSeriesQuickAddViewModel` (`TodayLoggedSets`,
+  `NextSetNumber`, `LoadPhoneSeriesAsync`, `RecordNextSetAndContinueAsync`, `LoggedSeriesSummary`; test
+  `CounterSeriesPhoneModeTests` 7/7, rosso provato) e `TimerControlViewModel.SessionStopped` (codice + test
+  `Stopping_announces_the_session_and_the_timer_to_undo` scritti, **build e test non eseguiti**: interrotti per memoria
+  esaurita, li verifica la CI o la prossima sessione). Restano: ricaduta (`LapseAtAsync` + nota Veloce con orario
+  validato), `PhoneSeriesSheet` e `PhoneRelapseSheet` (XAML ad agy), coordinatore/`PhoneHabitView`/`PhoneShell`
+  (togliere `RequestLapsePrompt`), `PhoneSeriesAndRelapseSheetTests` con PNG.
+
 **Livello:** Sonnet (Claude per ViewModel `CounterSeriesQuickAddViewModel`, `TimerControlViewModel` e validazione orario
 ricaduta; **agy** per i due layout XAML `PhoneSeriesSheet` e `PhoneRelapseSheet`).
 **Fermarsi e salire:** cambiare `CounterSeriesQuickAddViewModel` rompe il flusso a batch o la compilazione dei campi sul

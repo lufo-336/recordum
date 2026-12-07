@@ -69,6 +69,27 @@ public class TimerControlViewModelTests
         sut.ElapsedSeconds.Should().Be(0);
     }
 
+    // Onda 5, Task 4: ■ nel foglio "A serie" dà "Annulla" come ■ dalla riga e dalla striscia: il controllo dice chi si è
+    // fermato, con la sessione registrata e il timer di prima.
+    [Fact]
+    public async Task Stopping_announces_the_session_and_the_timer_to_undo()
+    {
+        var sut = CreateSut(out var ats, out _, out var clock);
+        var node = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Counter, Name = "Panca" };
+        await sut.SetContextAsync(node, new HabitConfig { HabitNodeId = node.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch });
+        await sut.StartCommand.ExecuteAsync(null);
+        Recordum.Presentation.ViewModels.Timer.SessionStoppedEventArgs? seen = null;
+        sut.SessionStopped += (_, e) => seen = e;
+
+        await sut.StopCommand.ExecuteAsync(null);
+
+        seen.Should().NotBeNull();
+        seen!.HabitNodeId.Should().Be(node.Id);
+        seen.HabitName.Should().Be("Panca");
+        seen.Stop.PreviousTimer.HabitNodeId.Should().Be(node.Id);
+        ats.Active.Should().BeEmpty();
+    }
+
     // F2a-11: il timer sparito senza evento (cancellato con l'abitudine) non deve lasciare il controllo
     // "in corso" né far uscire ActiveTimerNotFoundException dal comando.
     [Fact]
