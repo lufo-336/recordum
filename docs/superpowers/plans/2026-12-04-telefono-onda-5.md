@@ -346,7 +346,8 @@ public sealed class SessionStoppedEventArgs(Guid habitNodeId, string habitName, 
     - le celle sotto la casella ricevono `Host` (cronometro di una durata vivo);
     - la casella grande: `SheetNumberConverter` accetta punto o virgola come decimale e nessun separatore delle
       migliaia (misurato: in it-IT "35.5" diventava **355**), più la guardia R10; **le celle `MetricCellView` del computer
-      fanno ancora 35.5 → 355 in it-IT**: difetto vecchio, da decidere con l'autore;
+      fanno ancora 35.5 → 355 in it-IT**: difetto vecchio, da decidere con l'autore; *(2026-12-09: misurato, la cella
+      lo rifiutava, non lo moltiplicava; per decisione dell'autore ora usa `SheetNumberConverter` anche sul computer)*;
     - `SheetHost` usa un `DockPanel` (lo StackPanel misurava il foglio ad altezza infinita) e i fogli scorrono
       (`SheetScroll`);
     - `Brush.OnHabit` (bianco o quasi nero secondo il contrasto col colore dell'abitudine) al posto di `Brush.OnAccent`,

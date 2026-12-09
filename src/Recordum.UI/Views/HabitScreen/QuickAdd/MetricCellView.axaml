@@ -15,9 +15,9 @@
     <Panel VerticalAlignment="Center">
       <StackPanel x:Name="MeasuredPanel" Orientation="Horizontal"
                   IsVisible="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static qa:MetricInputKind.Measured}}">
-        <TextBox x:Name="IntegerBox" Width="90" Text="{CompiledBinding IntegerValue, Mode=TwoWay}"
+        <TextBox x:Name="IntegerBox" Width="90" Text="{CompiledBinding IntegerValue, Mode=TwoWay, Converter={x:Static conv:SheetNumberConverter.Whole}}"
                  IsVisible="{CompiledBinding Type, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:MetricType.Integer}}"/>
-        <TextBox x:Name="DecimalBox" Width="90" Text="{CompiledBinding DecimalValue, Mode=TwoWay}"
+        <TextBox x:Name="DecimalBox" Width="90" Text="{CompiledBinding DecimalValue, Mode=TwoWay, Converter={x:Static conv:SheetNumberConverter.Fractional}}"
                  IsVisible="{CompiledBinding Type, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:MetricType.Decimal}}"/>
         <StackPanel x:Name="DurationPanel" Orientation="Horizontal" IsVisible="{CompiledBinding IsDuration}">
           <TextBox x:Name="DurationBox" Width="70" Text="{CompiledBinding DurationValue, Mode=TwoWay}"/>

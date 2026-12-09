@@ -4,7 +4,8 @@ using Avalonia.Data.Converters;
 
 namespace Recordum.UI.Converters;
 
-/// <summary>Il numero della casella grande del foglio (telefono, onda 5): accetta come decimale sia la virgola sia il
+/// <summary>Il numero della casella grande del foglio (telefono, onda 5) e delle celle <c>MetricCellView</c> (anche sul
+/// computer, decisione dell'autore del 2026-12-09): accetta come decimale sia la virgola sia il
 /// punto, senza separatore delle migliaia. La tastiera numerica di Android può dare il punto anche in italiano, e con la
 /// cultura it-IT "35.5" diventava 355 in silenzio (misurato, review del Task 3). Un testo che non è un numero è un errore
 /// di validazione: la guardia R10 svuota il valore invece di lasciare quello di prima.</summary>
