@@ -67,7 +67,7 @@
                    Foreground="{DynamicResource Brush.TextMuted}"/>
       </StackPanel>
     </RadioButton>
-    <StackPanel x:Name="EarlierPanel" Spacing="6" IsVisible="{Binding #EarlierOption.IsChecked}">
+    <StackPanel x:Name="EarlierPanel" Spacing="6" IsVisible="{CompiledBinding #EarlierOption.IsChecked, FallbackValue=False}">
       <Calendar x:Name="EarlierDay" SelectionMode="SingleDate" HorizontalAlignment="Center"/>
       <TimePicker x:Name="EarlierTime" ClockIdentifier="24HourClock" HorizontalAlignment="Center"/>
     </StackPanel>

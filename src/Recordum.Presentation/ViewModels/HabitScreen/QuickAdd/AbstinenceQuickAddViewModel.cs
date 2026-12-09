@@ -213,14 +213,12 @@ public sealed partial class AbstinenceQuickAddViewModel : QuickAddViewModelBase,
     public DateTimeOffset? LocalStartedAt => StartedAt is { } s ? TimeZoneInfo.ConvertTime(s, Clock.LocalTimeZone) : null;
 
     /// <summary>The instant of <paramref name="time"/> on <paramref name="day"/> on the device's wall clock ("Earlier…"
-    /// with day and time). A time skipped by a DST change moves forward by the gap.</summary>
+    /// with day and time). A time skipped by the spring change moves forward by the gap: for a time that does not exist
+    /// <see cref="TimeZoneInfo.GetUtcOffset(DateTime)"/> gives the standard offset (2:30 → 3:30, measured in the tests).</summary>
     public DateTimeOffset LocalInstant(DateOnly day, TimeOnly time)
     {
-        var tz = Clock.LocalTimeZone;
         var wall = day.ToDateTime(time, DateTimeKind.Unspecified);
-        if (tz.IsInvalidTime(wall)) wall = wall.AddHours(1);
-        var offset = tz.GetUtcOffset(wall);
-        return new DateTimeOffset(wall, offset);
+        return new DateTimeOffset(wall, Clock.LocalTimeZone.GetUtcOffset(wall)).ToUniversalTime();
     }
 
     private bool _lapsePromptPending;

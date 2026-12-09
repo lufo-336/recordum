@@ -45,7 +45,9 @@ public partial class PhoneSeriesSheet : UserControl, IPhoneClosableSheet
         DataContext = quickAdd;
         DayLine.DataContext = screen;
         TimerPanel.DataContext = screen.TimerControl;
-        UndoToast.DataContext = undo;
+        // La barra resta spenta finché ■ non scatta in questo foglio: un "Annulla" di un'altra abitudine (un +1 dalla
+        // Home un attimo prima) non deve comparire qui (review agy del Task 4).
+        UndoToast.DataContext = null;
         Cells.ItemsSource = quickAdd.Series.Count > 0 ? quickAdd.Series[0].Cells : null;
         AddButton.Click += OnAddClick;
         DoneButton.Click += (_, _) => CloseRequested?.Invoke(this, _recordedAny);
@@ -57,7 +59,6 @@ public partial class PhoneSeriesSheet : UserControl, IPhoneClosableSheet
         base.OnAttachedToVisualTree(e);
         if (_vm is null || _screen is null) return;
         _vm.PropertyChanged += OnQuickAddChanged;
-        _screen.PropertyChanged += OnScreenChanged;
         _screen.TimerControl.SessionStopped += OnSessionStopped;
         _ = ReloadAsync();
     }
@@ -67,24 +68,23 @@ public partial class PhoneSeriesSheet : UserControl, IPhoneClosableSheet
         base.OnDetachedFromVisualTree(e);
         if (_vm is null || _screen is null) return;
         _vm.PropertyChanged -= OnQuickAddChanged;
-        _screen.PropertyChanged -= OnScreenChanged;
         _screen.TimerControl.SessionStopped -= OnSessionStopped;
+        UndoToast.DataContext = null;
     }
 
     private void OnQuickAddChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(CounterSeriesQuickAddViewModel.NextSetNumber)) RefreshNumbers();
-    }
-
-    // Il giorno si cambia dentro il foglio (PhoneSheetDayLine): le serie elencate sono quelle del giorno nuovo.
-    private void OnScreenChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(HabitScreenViewModel.SelectedDay)) _ = ReloadAsync();
+        // Il giorno si cambia dentro il foglio (PhoneSheetDayLine): le serie elencate sono quelle del giorno nuovo. Si
+        // ascolta CompletionDate, non SelectedDay dello schermo, che cambia prima e farebbe rileggere il giorno vecchio
+        // (review agy del Task 4).
+        if (e.PropertyName == nameof(QuickAddViewModelBase.CompletionDate)) _ = ReloadAsync();
     }
 
     private void OnSessionStopped(object? sender, SessionStoppedEventArgs e)
     {
         if (_undo is null) return;
+        UndoToast.DataContext = _undo;
         _undo.ShowStopped(e);
     }
 

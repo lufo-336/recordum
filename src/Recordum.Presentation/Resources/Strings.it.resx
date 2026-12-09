@@ -3103,10 +3103,10 @@ Dettagli: {0}</value>
     <value>Registra {0}</value>
   </data>
   <data name="Abstinence.Error.Future" xml:space="preserve">
-    <value>Una ricaduta non può stare nel futuro.</value>
+    <value>Non puoi segnare una ricaduta nel futuro.</value>
   </data>
   <data name="Abstinence.Error.BeforeStartTime" xml:space="preserve">
-    <value>A quell'ora l'astinenza non era ancora cominciata.</value>
+    <value>L'ora della ricaduta dev'essere dopo l'inizio del periodo.</value>
   </data>
   <data name="Sheet.Series.Next" xml:space="preserve">
     <value>Serie {0}</value>
@@ -3143,5 +3143,8 @@ Dettagli: {0}</value>
   </data>
   <data name="Sheet.Relapse.Record" xml:space="preserve">
     <value>Segna la ricaduta</value>
+  </data>
+  <data name="Sheet.Relapse.PickDayTime" xml:space="preserve">
+    <value>Scegli un giorno e un'ora.</value>
   </data>
 </root>

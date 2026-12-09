@@ -3117,19 +3117,19 @@ Details: {0}</value>
     <value>Record {0}</value>
   </data>
   <data name="Abstinence.Error.Future" xml:space="preserve">
-    <value>A relapse cannot be in the future.</value>
+    <value>You can't log a relapse in the future.</value>
   </data>
   <data name="Abstinence.Error.BeforeStartTime" xml:space="preserve">
-    <value>At that time the abstinence had not started yet.</value>
+    <value>The relapse time must be after the start of the period.</value>
   </data>
   <data name="Sheet.Series.Next" xml:space="preserve">
-    <value>Series {0}</value>
+    <value>Set {0}</value>
   </data>
   <data name="Sheet.Series.Logged" xml:space="preserve">
-    <value>series {0}</value>
+    <value>set {0}</value>
   </data>
   <data name="Sheet.Series.Add" xml:space="preserve">
-    <value>Add series {0}</value>
+    <value>Add set {0}</value>
   </data>
   <data name="Sheet.Done" xml:space="preserve">
     <value>Done</value>
@@ -3150,12 +3150,15 @@ Details: {0}</value>
     <value>Earlier…</value>
   </data>
   <data name="Sheet.Relapse.EarlierHint" xml:space="preserve">
-    <value>choose day and time</value>
+    <value>pick day and time</value>
   </data>
   <data name="Sheet.Relapse.NotePlaceholder" xml:space="preserve">
-    <value>A note, if you like…</value>
+    <value>A note, if you want…</value>
   </data>
   <data name="Sheet.Relapse.Record" xml:space="preserve">
     <value>Log the relapse</value>
+  </data>
+  <data name="Sheet.Relapse.PickDayTime" xml:space="preserve">
+    <value>Pick a day and a time.</value>
   </data>
 </root>

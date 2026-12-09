@@ -459,6 +459,20 @@ public sealed class PhoneSheetCoordinator // nuovo
   - nota: un caso `Series` non ha mai un timer proprio (il timer fa il caso `Session`): il ■ nel foglio serve solo a
     un timer rimasto da una config cambiata. 6 test Presentation rossi su questo PC (builder/sessione, `Work`/`Lavoro`)
     sono di cultura it-IT e c'erano già prima: in CI sono verdi.
+  - review agy (Hydrogen xhigh, 2026-12-09: 2 ALTA, 4 MEDIA, 3 BASSA, tutte vere; corrette con test rossi prima):
+    - il foglio "A serie" rileggeva il giorno vecchio: ascolta `CompletionDate` del quick-add, non `SelectedDay` dello
+      schermo (che cambia prima);
+    - la ricaduta su un giorno della Home prima dell'inizio del periodo: il giorno parte dall'inizio (dentro i limiti
+      del `Calendar`); "Prima…" senza giorno o ora dice `Sheet.Relapse.PickDayTime` invece di non fare niente;
+    - `RecordNextSetAndContinueAsync` tiene `IsSaving` fino a rilettura finita; un guasto della sola rilettura non smentisce
+      il salvataggio;
+    - la barra "Annulla" nel foglio si accende solo dopo il suo ■ (prima mostrava quella di un'altra abitudine);
+    - `LocalInstant`: misurato che `GetUtcOffset` su un'ora saltata dà già l'offset invernale (2:30 → 3:30): tolto il
+      ramo `AddHours(1)`, test con un fuso a regola estiva;
+    - `HasOwnSheet` senza costruire il foglio; `CompiledBinding` su `EarlierPanel`; parole inglesi allineate alla
+      tabella del piano ("Add set {0}", "Set {0}", "pick day and time", messaggi d'errore);
+    - dubbio aperto: `MetricCellView` a 360 px con scale o durate col cronometro di cella nel foglio "A serie" (il PNG
+      prova solo intero + decimale).
 
 **Livello:** Sonnet (Claude per ViewModel `CounterSeriesQuickAddViewModel`, `TimerControlViewModel` e validazione orario
 ricaduta; **agy** per i due layout XAML `PhoneSeriesSheet` e `PhoneRelapseSheet`).

@@ -45,6 +45,10 @@ public partial class PhoneRelapseSheet : UserControl, IPhoneRecordingSheet, IPho
         // Il giorno dell'abitudine (col suo reset) dice se la Home è su un altro giorno, non la data dell'orologio.
         var pastDay = !screen.IsSelectedDayToday;
         var day = pastDay ? screen.SelectedDay.ToDateTime(TimeOnly.MinValue) : now.Date;
+        // Un giorno della Home prima dell'inizio del periodo non può avere la ricaduta (e il Calendar non accetta una
+        // data fuori dai suoi limiti): si parte dal giorno d'inizio (review agy del Task 4).
+        if (quickAdd.LocalStartedAt is { } first && day < first.Date) day = first.Date;
+        if (day > now.Date) day = now.Date;
         EarlierDay.SelectedDate = day;
         EarlierDay.DisplayDate = day;
         EarlierTime.SelectedTime = pastDay ? new TimeSpan(12, 0, 0) : new TimeSpan(now.Hour, now.Minute, 0);
@@ -68,7 +72,13 @@ public partial class PhoneRelapseSheet : UserControl, IPhoneRecordingSheet, IPho
     {
         try
         {
-            if (_vm is null || _recording || ChosenInstant() is not { } at) return;
+            if (_vm is null || _recording) return;
+            if (ChosenInstant() is not { } at)
+            {
+                // "Prima…" senza giorno (un secondo tocco sul giorno lo deseleziona) o senza ora: lo si dice.
+                _vm.ErrorMessage = Strings.Sheet_Relapse_PickDayTime;
+                return;
+            }
             _recording = true;
             try
             {

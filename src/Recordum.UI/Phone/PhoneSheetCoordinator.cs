@@ -27,7 +27,7 @@ public sealed class PhoneSheetCoordinator
         try
         {
             await subject.Screen.LoadAsync(habitNodeId).ConfigureAwait(true);
-            if (BuildOwnSheet(subject.Screen) is null) return null;
+            if (!HasOwnSheet(subject.Screen)) return null;
             if (day is { } d && subject.Screen.SelectedDay != d)
                 await subject.Screen.SelectDayAsync(d).ConfigureAwait(true);
             return await OpenForHabitScreenAsync(shell.Sheet, subject.Screen, shell).ConfigureAwait(true);
@@ -87,11 +87,26 @@ public sealed class PhoneSheetCoordinator
         };
     }
 
+    /// <summary>Se il caso ha un foglio suo (la stessa scelta di <see cref="BuildOwnSheet"/>, senza costruirlo).</summary>
+    public static bool HasOwnSheet(HabitScreenViewModel screen)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        return (screen.Case, screen.QuickAdd) switch
+        {
+            (HabitCase.Measured, CounterSeriesQuickAddViewModel { IsRepeatable: false } c) => c.Series.Count > 0,
+            (HabitCase.Series, CounterSeriesQuickAddViewModel s) => s.Series.Count > 0,
+            (HabitCase.State, MeasuredQuickAddViewModel { HasSteps: true }) => true,
+            (HabitCase.Abstinence, AbstinenceQuickAddViewModel { CanLapse: true }) => true,
+            _ => false,
+        };
+    }
+
     /// <summary>Il foglio proprio del caso (valore, serie, Stato, ricaduta); null per i casi che usano ancora il comando
     /// della testa. <paramref name="undo"/> è la barra "Annulla" della cornice, per ■ nel foglio "A serie".</summary>
     public static Control? BuildOwnSheet(HabitScreenViewModel screen, UndoToastViewModel? undo = null)
     {
         ArgumentNullException.ThrowIfNull(screen);
+        if (!HasOwnSheet(screen)) return null;
         // Il caso lo decide HabitCase, la stessa scelta della schermata: una sessione ha un valore in secondi ma il suo
         // comando è il cronometro; un contatore a serie (più campi o ripetibile) scrive una serie alla volta.
         switch (screen.Case, screen.QuickAdd)

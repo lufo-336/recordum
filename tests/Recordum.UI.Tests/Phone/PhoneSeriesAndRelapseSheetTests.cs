@@ -315,6 +315,99 @@ public class PhoneSeriesAndRelapseSheetTests
         finally { s.Window.Close(); s.Shell.Dispose(); }
     }
 
+    // ── Review agy del Task 4 ────────────────────────────────────────────────────────────────────────────────────────
+
+    [AvaloniaFact]
+    public async Task Series_sheet_changing_day_lists_the_sets_of_the_new_day()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedAsync(db, HabitCase.Series);   // registrazioni il 28 (oggi) e il 27, niente il 25
+        var s = await ShowAsync(db);
+        try
+        {
+            await OpenFromHomeAsync<PhoneSeriesSheet>(s, id);
+            var sheet = Sheet<PhoneSeriesSheet>(s)!;
+            var logged = Named<ItemsControl>(sheet, "LoggedSets");
+            logged.ItemCount.Should().BeGreaterThan(0, "oggi c'è già una serie");
+            var screen = (HabitScreenViewModel)Named<PhoneSheetDayLine>(sheet, "DayLine").DataContext!;
+
+            await screen.SelectDayAsync(new DateOnly(2026, 10, 25));
+            await WaitUntilAsync(() => logged.ItemCount == 0);
+
+            logged.ItemCount.Should().Be(0, "il 25 non ha serie");
+            Named<Button>(sheet, "AddButton").Content.Should().Be("Aggiungi la serie 1");
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Series_sheet_does_not_show_the_undo_of_another_habit()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedAsync(db, HabitCase.Series);
+        var s = await ShowAsync(db);
+        try
+        {
+            s.Undo.Show("Caffè", new Recordum.Presentation.ViewModels.Quick.QuickActionResult(
+                Recordum.Presentation.ViewModels.Quick.QuickActionOutcomeKind.CounterIncremented,
+                new Recordum.Presentation.ViewModels.Quick.CompletionUndoToken(Guid.NewGuid(), Guid.NewGuid()), TodayCount: 2));
+            s.Undo.IsVisible.Should().BeTrue();
+
+            await OpenFromHomeAsync<PhoneSeriesSheet>(s, id);
+
+            Named<PhoneUndoToast>(Sheet<PhoneSeriesSheet>(s)!, "UndoToast").IsEffectivelyVisible.Should().BeFalse(
+                "nel foglio la barra compare solo dopo il suo ■");
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Relapse_sheet_on_a_home_day_before_the_start_preselects_the_start_day()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedAsync(db, HabitCase.Abstinence);   // periodo dal 17 ottobre alle 10:00
+        var s = await ShowAsync(db);
+        try
+        {
+            var opening = new PhoneSheetCoordinator().OpenForHomeRowAsync(s.Shell,
+                db.Provider.GetRequiredService<ISubjectScreenFactory>(), id, new DateOnly(2026, 10, 10));
+            await WaitUntilAsync(() => Sheet<PhoneRelapseSheet>(s) is not null);
+            await PumpAsync();
+            var sheet = Sheet<PhoneRelapseSheet>(s);
+
+            sheet.Should().NotBeNull("il foglio si apre anche se il giorno della Home è prima dell'inizio");
+            Named<RadioButton>(sheet!, "EarlierOption").IsChecked.Should().BeTrue();
+            Named<Calendar>(sheet!, "EarlierDay").SelectedDate.Should().Be(new DateTime(2026, 10, 17));
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Relapse_earlier_without_a_day_says_so_instead_of_doing_nothing()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedAsync(db, HabitCase.Abstinence);
+        var s = await ShowAsync(db);
+        try
+        {
+            await OpenFromHomeAsync<PhoneRelapseSheet>(s, id);
+            var sheet = Sheet<PhoneRelapseSheet>(s)!;
+            Named<RadioButton>(sheet, "EarlierOption").IsChecked = true;
+            Named<Calendar>(sheet, "EarlierDay").SelectedDate = null;
+
+            Click(Named<Button>(sheet, "RecordButton"));
+            await PumpAsync();
+
+            s.Shell.Sheet.IsOpen.Should().BeTrue();
+            Named<TextBlock>(sheet, "Error").Text.Should().Be(Strings.Sheet_Relapse_PickDayTime);
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
     // ── PNG ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
     [AvaloniaTheory]

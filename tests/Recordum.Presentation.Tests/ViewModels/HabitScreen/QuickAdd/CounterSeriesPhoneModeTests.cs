@@ -177,4 +177,44 @@ public class CounterSeriesPhoneModeTests
         rig.Completions.LastRecord!.Notes.Should().Be("spalla ok");
         rig.Sut.Notes.Should().BeNull();
     }
+    // Review agy del Task 4: la guardia del doppio tocco resta accesa finché la rilettura delle serie non è finita,
+    // sennò un secondo tocco in quella finestra registra un'altra serie col numero vecchio.
+    [Fact]
+    public async Task RecordNextSet_keeps_IsSaving_on_until_the_sets_are_reloaded()
+    {
+        var rig = new Rig();
+        await rig.Sut.LoadMetricsAsync();
+        rig.Sut.Series[0].Cells[0].IntegerValue = 10;
+        var gate = new TaskCompletionSource();
+        rig.Completions.ListGate = gate.Task;
+
+        var first = rig.Sut.RecordNextSetAndContinueAsync();
+        await Task.Delay(20);
+        rig.Sut.IsSaving.Should().BeTrue("la rilettura è ancora in corso");
+        (await rig.Sut.RecordNextSetAndContinueAsync()).Should().BeFalse("il secondo tocco non registra");
+
+        gate.SetResult();
+        (await first).Should().BeTrue();
+        rig.Sut.IsSaving.Should().BeFalse();
+        rig.Completions.RecordCalls.Should().Be(1);
+        rig.Sut.NextSetNumber.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task RecordNextSet_saved_but_reload_failed_still_reports_saved_with_the_error()
+    {
+        var rig = new Rig();
+        await rig.Sut.LoadMetricsAsync();
+        rig.Sut.Series[0].Cells[0].IntegerValue = 10;
+        var gate = new TaskCompletionSource();
+        rig.Completions.ListGate = gate.Task;
+
+        var task = rig.Sut.RecordNextSetAndContinueAsync();
+        rig.Completions.NextException = new InvalidOperationException("boom");
+        gate.SetResult();
+
+        (await task).Should().BeTrue("la serie è registrata");
+        rig.Sut.ErrorMessage.Should().NotBeNull();
+        rig.Sut.IsSaving.Should().BeFalse();
+    }
 }

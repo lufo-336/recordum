@@ -289,13 +289,23 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
         catch (Exception ex)
         {
             SetUnexpectedError(ex);
+            IsSaving = false;
             return false;
+        }
+        // La guardia resta accesa anche durante la rilettura: un secondo tocco in questa finestra registrerebbe un'altra
+        // serie col numero vecchio (review agy del Task 4). Un guasto della sola rilettura non smentisce il salvataggio.
+        try
+        {
+            await LoadPhoneSeriesAsync(ct).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            SetUnexpectedError(ex);
         }
         finally
         {
             IsSaving = false;
         }
-        await LoadPhoneSeriesAsync(ct).ConfigureAwait(true);
         return true;
     }
 

@@ -311,6 +311,27 @@ public class AbstinenceQuickAddViewModelTests
     }
 
     [Fact]
+    public void LocalInstant_moves_a_time_skipped_by_the_spring_change_forward_by_the_gap()
+    {
+        // Come Roma: +1, dall'ultima domenica di marzo alle 2:00 si passa a +2 (le 2:30 non esistono).
+        var rule = TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(
+            new DateTime(2000, 1, 1), new DateTime(2099, 12, 31), TimeSpan.FromHours(1),
+            TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), 3, 5, DayOfWeek.Sunday),
+            TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 3, 0, 0), 10, 5, DayOfWeek.Sunday));
+        var rome = TimeZoneInfo.CreateCustomTimeZone("T-Rome", TimeSpan.FromHours(1), "T-Rome", "T-Rome", "T-Rome-S", [rule]);
+        var vm = new AbstinenceQuickAddViewModel(new FakeCompletionService(), new FakeAbstinenceService(),
+            new FakeClock(new DateTimeOffset(2026, 4, 1, 10, 0, 0, TimeSpan.Zero), rome), null);
+
+        var skipped = vm.LocalInstant(new DateOnly(2026, 3, 29), new TimeOnly(2, 30));
+        var summer = vm.LocalInstant(new DateOnly(2026, 3, 29), new TimeOnly(12, 0));
+        var winter = vm.LocalInstant(new DateOnly(2026, 3, 28), new TimeOnly(12, 0));
+
+        skipped.UtcDateTime.Should().Be(new DateTime(2026, 3, 29, 1, 30, 0, DateTimeKind.Utc), "le 2:30 saltate diventano le 3:30");
+        summer.UtcDateTime.Should().Be(new DateTime(2026, 3, 29, 10, 0, 0, DateTimeKind.Utc));
+        winter.UtcDateTime.Should().Be(new DateTime(2026, 3, 28, 11, 0, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
     public async Task FreeForDisplay_names_the_time_since_the_start()
     {
         var (ui, culture) = (System.Globalization.CultureInfo.CurrentUICulture, System.Globalization.CultureInfo.CurrentCulture);

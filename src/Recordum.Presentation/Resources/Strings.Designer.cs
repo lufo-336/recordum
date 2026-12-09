@@ -822,6 +822,7 @@ public static class Strings
     public static string Sheet_Relapse_EarlierHint => Get("Sheet.Relapse.EarlierHint");
     public static string Sheet_Relapse_NotePlaceholder => Get("Sheet.Relapse.NotePlaceholder");
     public static string Sheet_Relapse_Record => Get("Sheet.Relapse.Record");
+    public static string Sheet_Relapse_PickDayTime => Get("Sheet.Relapse.PickDayTime");
     public static string Head_OtherDay => Get("Head.OtherDay");
     public static string Head_RecordingFor => Get("Head.RecordingFor");
     public static string Head_BackToToday => Get("Head.BackToToday");
