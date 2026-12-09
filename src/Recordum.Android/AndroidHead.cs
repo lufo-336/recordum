@@ -82,25 +82,27 @@ public sealed class AndroidHead : IAppHead
 
     /// <summary>Onda 5, Task 5: le righe MediaStore rimaste vuote da uno scatto interrotto (processo ucciso a
     /// fotocamera aperta) si cancellano, quelle con la foto restano nella Galleria; le copie <c>cam-*</c> rimaste in
-    /// TempDirectory si cancellano. Fuori dal thread dell'interfaccia: tocca il ContentResolver e il disco.</summary>
+    /// TempDirectory si cancellano. Fuori dal thread dell'interfaccia, una volta per processo anche se
+    /// <c>ShowMain</c> si ripete: lo fa <see cref="Media.AndroidCameraCapture.SweepAtStartupAsync"/>.</summary>
     public void OnMainServicesReady(IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        var camera = services.GetRequiredService<Media.AndroidCameraCapture>();
-        _ = Task.Run(() =>
+        _ = SweepCameraAsync(services.GetRequiredService<Media.AndroidCameraCapture>());
+    }
+
+    private async Task SweepCameraAsync(Media.AndroidCameraCapture camera)
+    {
+        try
         {
-            try
-            {
-                var result = camera.SweepPending();
-                if (result.Deleted + result.Kept > 0)
-                    Report($"camera sweep: {result.Deleted} righe vuote cancellate, {result.Kept} foto lasciate");
-            }
+            var result = await camera.SweepAtStartupAsync().ConfigureAwait(false);
+            if (result.Deleted + result.Kept > 0)
+                Report($"camera sweep: {result.Deleted} righe vuote cancellate, {result.Kept} foto lasciate");
+        }
 #pragma warning disable CA1031 // pulizia di avvio: un guasto non deve fermare l'app
-            catch (Exception ex)
+        catch (Exception ex)
 #pragma warning restore CA1031
-            {
-                CrashLogger.Log("AndroidHead.CameraSweep", ex);
-            }
-        });
+        {
+            CrashLogger.Log("AndroidHead.CameraSweep", ex);
+        }
     }
 }

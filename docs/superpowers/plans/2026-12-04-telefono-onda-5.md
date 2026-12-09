@@ -561,6 +561,13 @@ public Task<bool> RecordNextSetAndContinueAsync(CancellationToken ct = default);
     (no-op).
   - verificato: soluzione verde, APK Release compilato, `check-manifest.ps1` ok. **Manca la prova sul Galaxy** (scatta
     e annulla, scatto in verticale) con un comando di prova o dopo il Task 6, che dà allo scatto un pulsante.
+  - review agy (Hydrogen xhigh: 2 ALTA, 3 MEDIA, 2 BASSA, tutte vere): lo sweep salta lo scatto in corso
+    (`isActive`, test con rosso provato) e quello d'avvio gira una volta per processo (`SweepAtStartupAsync`, lo scatto
+    lo aspetta prima di creare la sua copia `cam-*`); un flag `deleteEmptyRow` si spegne appena la foto ha byte, così un
+    guasto dopo (copia, file dell'elenco) non cancella più la foto dalla Galleria; `StatSize` -1 → si legge un byte;
+    token già annullato rifiutato; esito senza scatto in attesa → pulizia delle sole righe; `Insert` e la copia
+    diventano esiti `Failed`; `Dispose` degli oggetti Java; `OnMainServicesReady` documentato come ripetibile.
+    `AndroidCameraCapture` non ha test automatici (solo Android): la prova è sul Galaxy.
 
 **Livello:** Opus o Sonnet (Claude — codice Android `MediaStore`, persistenza URI anti-kill, `<queries>` nel manifest,
 `SecureWipe`; niente Haiku).

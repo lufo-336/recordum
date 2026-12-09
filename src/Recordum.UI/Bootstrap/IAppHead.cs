@@ -59,7 +59,8 @@ public interface IAppHead
     /// blocco schermo su <see cref="SecretDeclineReason.KeyInvalidated"/>; null su computer).</summary>
     DeviceUnlockMode? DeclinedUnlockMode(ISecretStore secrets);
 
-    /// <summary>Chiamato una volta quando i servizi della schermata principale sono pronti (telefono: pulizia degli scatti
-    /// rimasti; computer: niente).</summary>
+    /// <summary>Chiamato quando i servizi della schermata principale sono pronti, a ogni <c>ShowMain</c> (di solito una
+    /// volta per processo): l'implementazione dev'essere innocua se ripetuta (telefono: pulizia degli scatti rimasti, una
+    /// volta per processo; computer: niente).</summary>
     void OnMainServicesReady(IServiceProvider services);
 }

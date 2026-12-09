@@ -124,6 +124,22 @@ public sealed class PendingCameraCaptureStoreTests : IDisposable
         NewStore().Load().Should().Equal(new[] { "content://x/empty" }, "si riprova al prossimo avvio");
     }
 
+    // Review agy del Task 5: lo sweep non tocca lo scatto in corso (riga ancora a 0 byte, fotocamera aperta).
+    [Fact]
+    public void Sweep_skips_the_active_capture_and_keeps_it_in_the_file()
+    {
+        var store = NewStore();
+        store.Add("content://x/old-empty");
+        store.Add("content://x/active");
+        var deleted = new List<string>();
+
+        var result = store.Sweep(_ => 0, deleted.Add, isActive: uri => uri == "content://x/active");
+
+        deleted.Should().Equal("content://x/old-empty");
+        result.Deleted.Should().Be(1);
+        NewStore().Load().Should().Equal("content://x/active");
+    }
+
     [Fact]
     public void Sweep_of_an_empty_store_does_nothing()
     {

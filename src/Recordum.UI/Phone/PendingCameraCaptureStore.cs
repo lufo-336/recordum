@@ -59,8 +59,9 @@ public sealed class PendingCameraCaptureStore
 
     /// <summary>Per ogni URI in sospeso: lunghezza 0 o illeggibile (<paramref name="byteLength"/> null) → si cancella la
     /// riga; con byte → si lascia nella Galleria. Ogni URI esaminato esce dal file, tranne quelli la cui cancellazione è
-    /// fallita (si riprova al prossimo avvio).</summary>
-    public CameraSweepResult Sweep(Func<string, long?> byteLength, Action<string> delete)
+    /// fallita (si riprova al prossimo avvio) e di quelli per cui <paramref name="isActive"/> è vero (lo scatto in corso:
+    /// la riga è ancora vuota perché la fotocamera è aperta).</summary>
+    public CameraSweepResult Sweep(Func<string, long?> byteLength, Action<string> delete, Func<string, bool>? isActive = null)
     {
         ArgumentNullException.ThrowIfNull(byteLength);
         ArgumentNullException.ThrowIfNull(delete);
@@ -72,6 +73,7 @@ public sealed class PendingCameraCaptureStore
             int deleted = 0, kept = 0;
             foreach (var uri in pending)
             {
+                if (isActive?.Invoke(uri) == true) { retry.Add(uri); continue; }
                 long? length;
                 try { length = byteLength(uri); }
 #pragma warning disable CA1031 // un URI che non si legge vale vuoto: va cancellato, non deve fermare gli altri
