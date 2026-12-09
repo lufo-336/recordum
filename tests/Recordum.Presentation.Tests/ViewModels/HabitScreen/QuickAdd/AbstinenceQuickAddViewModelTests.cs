@@ -173,6 +173,130 @@ public class AbstinenceQuickAddViewModelTests
         vm.TakeLapsePrompt().Should().BeFalse();
     }
 
+    // ---- ricaduta a un istante, con nota (foglio del telefono, onda 5 Task 4) ----
+
+    private static async Task<(AbstinenceQuickAddViewModel vm, FakeAbstinenceService abstinence, FakeNoteService notes, FakeClock clock)>
+        AbstainingSinceAsync(TimeSpan before)
+    {
+        var clock = new FakeClock(Epoch);
+        var abstinence = new FakeAbstinenceService();
+        var notes = new FakeNoteService();
+        var vm = new AbstinenceQuickAddViewModel(new FakeCompletionService(), abstinence, clock, null, notes)
+        {
+            Node = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Resistance },
+        };
+        abstinence.Periods[vm.Node.Id] = [new AbstinencePeriod
+        {
+            Id = Guid.NewGuid(), HabitNodeId = vm.Node.Id, StartedAtMs = (Epoch - before).ToUnixTimeMilliseconds(),
+        }];
+        abstinence.States[vm.Node.Id] = new AbstinenceState(
+            AbstinenceStatus.Abstaining, (Epoch - before).ToUnixTimeMilliseconds(), null);
+        await vm.LoadAsync(DayBoundary.Utc);
+        return (vm, abstinence, notes, clock);
+    }
+
+    [Fact]
+    public async Task StartedAt_is_the_start_of_the_open_period()
+    {
+        var (vm, _, _, _) = await AbstainingSinceAsync(TimeSpan.FromDays(3));
+
+        vm.StartedAt.Should().Be(Epoch - TimeSpan.FromDays(3));
+    }
+
+    [Fact]
+    public async Task LapseAt_closes_the_period_at_that_instant_and_raises_changed()
+    {
+        var (vm, abstinence, notes, _) = await AbstainingSinceAsync(TimeSpan.FromDays(3));
+        var changed = 0;
+        vm.Changed += (_, _) => changed++;
+        var at = Epoch - TimeSpan.FromHours(5);
+
+        var ok = await vm.LapseAtAsync(at, note: null);
+
+        ok.Should().BeTrue();
+        abstinence.LapseInstants.Should().Equal(at);
+        vm.Status.Should().Be(AbstinenceStatus.Relapsed);
+        changed.Should().Be(1);
+        notes.Store.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LapseAt_with_a_note_saves_a_quick_note_on_the_day_of_the_relapse()
+    {
+        var (vm, _, notes, _) = await AbstainingSinceAsync(TimeSpan.FromDays(3));
+        var at = new DateTimeOffset(2026, 5, 30, 21, 15, 0, TimeSpan.Zero);
+
+        await vm.LapseAtAsync(at, "  dopo cena  ");
+
+        var note = notes.Store.Values.Should().ContainSingle().Subject;
+        note.Category.Should().Be(NoteCategory.Veloce);
+        note.HabitNodeId.Should().Be(vm.Node!.Id);
+        note.BodyMd.Should().Be("dopo cena");
+        note.TargetDate.Should().Be(new DateOnly(2026, 5, 30));
+        note.CompletionId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task LapseAt_with_a_blank_note_saves_no_note()
+    {
+        var (vm, _, notes, _) = await AbstainingSinceAsync(TimeSpan.FromDays(3));
+
+        await vm.LapseAtAsync(Epoch, "   ");
+
+        notes.Store.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LapseAt_in_the_future_is_refused_with_a_message()
+    {
+        var (vm, abstinence, notes, _) = await AbstainingSinceAsync(TimeSpan.FromDays(3));
+
+        var ok = await vm.LapseAtAsync(Epoch.AddMinutes(1), "x");
+
+        ok.Should().BeFalse();
+        vm.ErrorMessage.Should().Be(Recordum.Presentation.Resources.Strings.Abstinence_Error_Future);
+        abstinence.LapseInstants.Should().BeEmpty();
+        notes.Store.Should().BeEmpty();
+        vm.Status.Should().Be(AbstinenceStatus.Abstaining);
+    }
+
+    [Fact]
+    public async Task LapseAt_not_after_the_start_is_refused_with_a_message()
+    {
+        var (vm, abstinence, _, _) = await AbstainingSinceAsync(TimeSpan.FromDays(3));
+
+        var ok = await vm.LapseAtAsync(Epoch - TimeSpan.FromDays(3), null);
+
+        ok.Should().BeFalse();
+        vm.ErrorMessage.Should().Be(Recordum.Presentation.Resources.Strings.Abstinence_Error_BeforeStartTime);
+        abstinence.LapseInstants.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LapseAt_now_is_accepted_and_clears_a_previous_error()
+    {
+        var (vm, abstinence, _, _) = await AbstainingSinceAsync(TimeSpan.FromDays(3));
+        await vm.LapseAtAsync(Epoch.AddHours(1), null);
+
+        var ok = await vm.LapseAtAsync(Epoch, null);
+
+        ok.Should().BeTrue();
+        vm.ErrorMessage.Should().BeNull();
+        abstinence.LapseInstants.Should().Equal(Epoch);
+    }
+
+    [Fact]
+    public async Task LapseAt_without_an_open_period_does_nothing()
+    {
+        var (vm, abstinence, _) = Create();
+        await vm.LoadAsync(DayBoundary.Utc);
+
+        var ok = await vm.LapseAtAsync(Epoch, null);
+
+        ok.Should().BeFalse();
+        abstinence.LapseInstants.Should().BeEmpty();
+    }
+
     private sealed class ThrowingAbstinence : IAbstinenceService
     {
         public Task<AbstinenceState> GetStateAsync(Guid habitNodeId, CancellationToken ct = default)

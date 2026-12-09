@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
@@ -993,7 +993,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         {
             HabitType.Action => new ActionQuickAddViewModel(_completions, _clock),
             HabitType.Counter => await BuildCounterQuickAddAsync(ct).ConfigureAwait(true),
-            HabitType.Resistance => new AbstinenceQuickAddViewModel(_completions, _abstinence, _clock, _ticks),
+            HabitType.Resistance => new AbstinenceQuickAddViewModel(_completions, _abstinence, _clock, _ticks, _noteService),
             HabitType.Journal => new JournalQuickAddViewModel(_completions, _clock, _diary),
             HabitType.State => new MeasuredQuickAddViewModel(_completions, _metrics, _refData, _clock, _timers, _ticks, _events),
             _ => null,

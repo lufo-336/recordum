@@ -3102,4 +3102,46 @@ Dettagli: {0}</value>
   <data name="Sheet.RecordHabit" xml:space="preserve">
     <value>Registra {0}</value>
   </data>
+  <data name="Abstinence.Error.Future" xml:space="preserve">
+    <value>Una ricaduta non può stare nel futuro.</value>
+  </data>
+  <data name="Abstinence.Error.BeforeStartTime" xml:space="preserve">
+    <value>A quell'ora l'astinenza non era ancora cominciata.</value>
+  </data>
+  <data name="Sheet.Series.Next" xml:space="preserve">
+    <value>Serie {0}</value>
+  </data>
+  <data name="Sheet.Series.Logged" xml:space="preserve">
+    <value>serie {0}</value>
+  </data>
+  <data name="Sheet.Series.Add" xml:space="preserve">
+    <value>Aggiungi la serie {0}</value>
+  </data>
+  <data name="Sheet.Done" xml:space="preserve">
+    <value>Fine</value>
+  </data>
+  <data name="Sheet.Relapse.FreeFor" xml:space="preserve">
+    <value>libero da {0}</value>
+  </data>
+  <data name="Sheet.Relapse.When" xml:space="preserve">
+    <value>Quando</value>
+  </data>
+  <data name="Sheet.Relapse.Now" xml:space="preserve">
+    <value>Adesso</value>
+  </data>
+  <data name="Sheet.Relapse.NowAt" xml:space="preserve">
+    <value>oggi alle {0}</value>
+  </data>
+  <data name="Sheet.Relapse.Earlier" xml:space="preserve">
+    <value>Prima…</value>
+  </data>
+  <data name="Sheet.Relapse.EarlierHint" xml:space="preserve">
+    <value>scegli giorno e ora</value>
+  </data>
+  <data name="Sheet.Relapse.NotePlaceholder" xml:space="preserve">
+    <value>Una nota, se vuoi…</value>
+  </data>
+  <data name="Sheet.Relapse.Record" xml:space="preserve">
+    <value>Segna la ricaduta</value>
+  </data>
 </root>
