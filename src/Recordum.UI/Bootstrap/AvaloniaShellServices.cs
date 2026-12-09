@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
@@ -66,6 +67,7 @@ public static class AvaloniaShellServices
         services.AddSingleton<IOpenFileDialog>(_ => new AvaloniaOpenFileDialog(TopmostWindow));
         services.AddSingleton<IFolderPicker>(_ => new AvaloniaFolderPicker(TopmostWindow));
         services.AddSingleton<IFolderOpener>(_ => new AvaloniaFolderOpener(TopmostWindow));
+        services.TryAddSingleton<ICameraCapture, NullCameraCapture>();
         services.AddSingleton<IDeviceKeyAccess>(sp => new DesktopDeviceKeyAccess(
             sp.GetRequiredService<ISecretStore>(),
             sp.GetRequiredService<IDbKeyProvider>(),

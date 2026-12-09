@@ -179,7 +179,7 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
             typeof(IBackupDialogLauncher), typeof(ISaveFileDialog), typeof(IBackupSaveFileDialog),
             typeof(IOpenFileDialog), typeof(IClipboard), typeof(IScreenColorPicker),
             typeof(IAutoBackupKeyStore), typeof(IEditorAvailability), typeof(IFolderPicker), typeof(IFolderOpener),
-            typeof(IHabitNavigator),
+            typeof(IHabitNavigator), typeof(ICameraCapture),
         ];
         Assert.All(platform, t => Assert.DoesNotContain(t, registered));
     }

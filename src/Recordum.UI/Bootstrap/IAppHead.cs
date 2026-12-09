@@ -58,4 +58,8 @@ public interface IAppHead
     /// <summary>Il modo a cui si riferiva l'ultimo rifiuto su <paramref name="secrets"/> (distingue impronta e
     /// blocco schermo su <see cref="SecretDeclineReason.KeyInvalidated"/>; null su computer).</summary>
     DeviceUnlockMode? DeclinedUnlockMode(ISecretStore secrets);
+
+    /// <summary>Chiamato una volta quando i servizi della schermata principale sono pronti (telefono: pulizia degli scatti
+    /// rimasti; computer: niente).</summary>
+    void OnMainServicesReady(IServiceProvider services);
 }

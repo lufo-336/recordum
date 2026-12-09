@@ -11,6 +11,7 @@ using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Phone;
+using Recordum.UI.Services.Null;
 using Recordum.UI.Tests.Services;
 using Xunit;
 
@@ -86,5 +87,16 @@ public class PhoneShellServicesTests
         var dialog = BuildPhone().GetRequiredService<IConfirmationDialog>();
         dialog.Should().BeOfType<PhoneConfirmationDialog>();
         (await dialog.ConfirmAsync("t", "m", Strings.Confirm_Delete)).Should().BeFalse("prima della cornice non c'è un foglio: mai una conferma silenziosa");
+    }
+
+    [Fact]
+    public async Task Camera_capture_resolves_to_null_and_reports_unavailable()
+    {
+        var sp = BuildPhone();
+        var camera = sp.GetRequiredService<ICameraCapture>();
+        camera.Should().BeOfType<NullCameraCapture>();
+        camera.IsAvailable.Should().BeFalse();
+        (await camera.CaptureAsync(TestContext.Current.CancellationToken))
+            .Should().Be(new CameraCaptureResult(CameraCaptureStatus.Unavailable));
     }
 }

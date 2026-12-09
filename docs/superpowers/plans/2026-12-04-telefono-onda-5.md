@@ -548,6 +548,20 @@ public Task<bool> RecordNextSetAndContinueAsync(CancellationToken ct = default);
 
 ### Task 5: `ICameraCapture` e scatto nella Galleria Android senza `CAMERA` né `IS_PENDING` (Sonda 4)
 
+- [ ] In corso 2026-12-09 (Claude + agy): Step 1–2 a codice, Step 3 senza il Galaxy.
+  - Claude: `PendingCameraCaptureStore` (scrittura atomica, file rovinato = vuoto, sweep che riprova le cancellazioni
+    fallite, `SweepTempFiles`, `NewTempPath`; 13 test, rosso provato), `ICameraCapture`, `AndroidCameraCapture` (riga
+    MediaStore senza `IS_PENDING`, URI salvato prima di lanciare, riga cancellata se annullata o a 0 byte, copia in
+    TempDirectory se scattata, un solo scatto alla volta, annullamento del token = la riga resta allo sweep),
+    `MainActivity.OnActivityResult` (gli altri codici alla base), registrazione e sweep in `AndroidHead`.
+  - agy (Hydrogen high, brief): `NullCameraCapture` con `TryAddSingleton` nelle due shell (la testa Android registra
+    dopo e vince, al posto di `PhoneTestDoubles`), `IAppHead.OnMainServicesReady` + `PhoneStartupHost.Services` /
+    `MainServicesReady`, `App.axaml.cs`, test di registrazione (rosso provato da Claude), `CoreCompositionTests`,
+    `<queries>` nel manifest, controllo in `check-manifest.sh` / `.ps1`. Il computer non chiama `OnMainServicesReady`
+    (no-op).
+  - verificato: soluzione verde, APK Release compilato, `check-manifest.ps1` ok. **Manca la prova sul Galaxy** (scatta
+    e annulla, scatto in verticale) con un comando di prova o dopo il Task 6, che dà allo scatto un pulsante.
+
 **Livello:** Opus o Sonnet (Claude — codice Android `MediaStore`, persistenza URI anti-kill, `<queries>` nel manifest,
 `SecureWipe`; niente Haiku).
 **Fermarsi e salire:** su Samsung Galaxy S21 la fotocamera restituisce `Canceled` pur avendo premuto scatta (indica che

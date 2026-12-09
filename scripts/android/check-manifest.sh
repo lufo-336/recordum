@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verifica il manifest Android unito: vieta INTERNET e CAMERA, impone android:allowBackup="false".
+# Verifica il manifest Android unito: vieta INTERNET e CAMERA, impone android:allowBackup="false" e la query IMAGE_CAPTURE.
 #
 #   scripts/android/check-manifest.sh              # cerca il manifest unito più recente sotto obj/Release
 #   scripts/android/check-manifest.sh <percorso>   # controlla il file indicato
@@ -40,6 +40,10 @@ if grep -Fq 'android.permission.CAMERA' "$manifest"; then
 fi
 if ! grep -Fq 'android:allowBackup="false"' "$manifest"; then
     echo "Errore: il manifest unito ($manifest) non contiene android:allowBackup=\"false\"." >&2
+    failed=1
+fi
+if ! grep -Fq 'android.media.action.IMAGE_CAPTURE' "$manifest"; then
+    echo "Errore: il manifest unito ($manifest) non contiene android.media.action.IMAGE_CAPTURE." >&2
     failed=1
 fi
 

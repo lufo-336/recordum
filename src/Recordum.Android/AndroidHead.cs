@@ -59,6 +59,16 @@ public sealed class AndroidHead : IAppHead
             global::Android.App.Application.Context,
             (AndroidKeystoreSecretStore)sp.GetRequiredService<ISecretStore>(),
             sp.GetRequiredService<IDbKeyProvider>()));
+        // Onda 5, Task 5: la fotocamera vera vince sulla NullCameraCapture registrata con TryAdd dalla shell.
+        services.AddSingleton(sp =>
+        {
+            var context = global::Android.App.Application.Context;
+            var store = new global::Recordum.UI.Phone.PendingCameraCaptureStore(
+                context.FilesDir!.AbsolutePath, sp.GetRequiredService<RecordumOptions>().TempDirectory);
+            return new Media.AndroidCameraCapture(context, store, () => MainActivity.Current);
+        });
+        services.AddSingleton<global::Recordum.Presentation.Services.ICameraCapture>(
+            sp => sp.GetRequiredService<Media.AndroidCameraCapture>());
     }
 
     public TimeSpan ElapsedSinceProcessStart() =>
@@ -68,5 +78,29 @@ public sealed class AndroidHead : IAppHead
     {
         _ = global::Android.Util.Log.Info("Recordum", line);
         CrashLogger.Info(line);
+    }
+
+    /// <summary>Onda 5, Task 5: le righe MediaStore rimaste vuote da uno scatto interrotto (processo ucciso a
+    /// fotocamera aperta) si cancellano, quelle con la foto restano nella Galleria; le copie <c>cam-*</c> rimaste in
+    /// TempDirectory si cancellano. Fuori dal thread dell'interfaccia: tocca il ContentResolver e il disco.</summary>
+    public void OnMainServicesReady(IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        var camera = services.GetRequiredService<Media.AndroidCameraCapture>();
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var result = camera.SweepPending();
+                if (result.Deleted + result.Kept > 0)
+                    Report($"camera sweep: {result.Deleted} righe vuote cancellate, {result.Kept} foto lasciate");
+            }
+#pragma warning disable CA1031 // pulizia di avvio: un guasto non deve fermare l'app
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                CrashLogger.Log("AndroidHead.CameraSweep", ex);
+            }
+        });
     }
 }

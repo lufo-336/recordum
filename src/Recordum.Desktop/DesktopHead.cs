@@ -50,4 +50,6 @@ public sealed class DesktopHead(IReadOnlyList<string> args) : IAppHead
     public bool DefaultRememberOnDevice => true;
 
     public DeviceUnlockMode? DeclinedUnlockMode(ISecretStore secrets) => null;
+
+    public void OnMainServicesReady(IServiceProvider services) { }
 }

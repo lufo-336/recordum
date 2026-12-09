@@ -53,6 +53,7 @@ public partial class App : Application
                     // sistema, si rilascia con il processo) e OnFrameworkInitializationCompleted gira una volta per
                     // processo (sonda 1). MainView va assegnato prima di base.OnFrameworkInitializationCompleted().
                     PhoneHost = new PhoneStartupHost(root => single.MainView = root);
+                    PhoneHost.MainServicesReady += (_, sp) => head.OnMainServicesReady(sp);
                     _ = new AppStartup(head, PhoneHost).RunAsync();
                     break;
             }

@@ -12,6 +12,7 @@ using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Services;
+using Recordum.UI.Services.Null;
 using Recordum.UI.Tests.Services;
 using Xunit;
 
@@ -136,5 +137,16 @@ public class AvaloniaShellServicesTests
         var sp = BuildProvider();
         var availability = sp.GetRequiredService<IEditorAvailability>();
         availability.IsAvailable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Camera_capture_resolves_to_null_and_reports_unavailable()
+    {
+        var sp = BuildProvider();
+        var camera = sp.GetRequiredService<ICameraCapture>();
+        camera.Should().BeOfType<NullCameraCapture>();
+        camera.IsAvailable.Should().BeFalse();
+        (await camera.CaptureAsync(TestContext.Current.CancellationToken))
+            .Should().Be(new CameraCaptureResult(CameraCaptureStatus.Unavailable));
     }
 }

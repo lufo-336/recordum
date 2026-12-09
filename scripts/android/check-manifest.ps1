@@ -1,4 +1,4 @@
-﻿# Verifica il manifest Android unito: vieta INTERNET e CAMERA, impone android:allowBackup="false".
+﻿# Verifica il manifest Android unito: vieta INTERNET e CAMERA, impone android:allowBackup="false" e la query IMAGE_CAPTURE.
 # Gemello Windows di check-manifest.sh.
 #
 #   scripts\android\check-manifest.ps1               # cerca il manifest unito più recente sotto obj\Release
@@ -39,6 +39,10 @@ if ($text.Contains('android.permission.CAMERA')) {
 }
 if (-not $text.Contains('android:allowBackup="false"')) {
     [Console]::Error.WriteLine("Errore: il manifest unito ($Manifest) non contiene android:allowBackup=`"false`".")
+    $failed = $true
+}
+if (-not $text.Contains('android.media.action.IMAGE_CAPTURE')) {
+    [Console]::Error.WriteLine("Errore: il manifest unito ($Manifest) non contiene android.media.action.IMAGE_CAPTURE.")
     $failed = $true
 }
 if ($failed) { exit 1 }

@@ -46,4 +46,12 @@ public sealed class FakeAppHead : IAppHead
     public bool DefaultRememberOnDevice { get; init; } = true;
     public DeviceUnlockMode? DeclinedMode { get; init; }
     public DeviceUnlockMode? DeclinedUnlockMode(ISecretStore secrets) => DeclinedMode;
+    public IServiceProvider? MainServicesReadyWith { get; private set; }
+    public int MainServicesReadyCalls { get; private set; }
+
+    public void OnMainServicesReady(IServiceProvider services)
+    {
+        MainServicesReadyCalls++;
+        MainServicesReadyWith = services;
+    }
 }

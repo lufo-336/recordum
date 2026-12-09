@@ -83,6 +83,33 @@ public class PhoneStartupHostTests
     }
 
     [AvaloniaFact]
+    public void ShowMain_exposes_Services_and_raises_MainServicesReady_once_with_the_same_provider()
+    {
+        var fake = new FakeSingleView();
+        var host = new PhoneStartupHost(root => fake.MainView = root);
+        host.Services.Should().BeNull();
+
+        var received = new List<IServiceProvider>();
+        host.MainServicesReady += (_, sp) => received.Add(sp);
+
+        var db = new PrivateDbHost("phonehost-services", s => s.AddRecordumPhoneShell());
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowMain(db.Provider);
+            PrivateDbHost.Pump();
+
+            host.Services.Should().BeSameAs(db.Provider);
+            received.Should().ContainSingle().Which.Should().BeSameAs(db.Provider);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void RebuildShell_after_home_gives_a_new_shell_on_Today_with_the_same_HomeViewModel()
     {
         // Review Focus 1 / sonda 1: un'activity nuova vuole una cornice nuova (la vecchia riattaccata non disegna),

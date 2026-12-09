@@ -42,6 +42,18 @@ public class MainActivity : AvaloniaMainActivity
         SubscribeRecents();
     }
 
+    // Onda 5, Task 5: l'esito della fotocamera va ad AndroidCameraCapture; gli altri codici (selettori di file di
+    // Avalonia) alla base, che li gestisce.
+    protected override void OnActivityResult(int requestCode, global::Android.App.Result resultCode,
+        global::Android.Content.Intent? data)
+    {
+        if (requestCode == Media.AndroidCameraCapture.RequestCode
+            && PhoneHost?.Services?.GetService(typeof(Media.AndroidCameraCapture)) is Media.AndroidCameraCapture camera
+            && camera.HandleActivityResult(requestCode, resultCode))
+            return;
+        base.OnActivityResult(requestCode, resultCode, data);
+    }
+
     protected override void OnPause()
     {
         base.OnPause();

@@ -55,11 +55,15 @@ public sealed class PhoneStartupHost : IStartupHost
 
     public PhoneShell? Shell => _shell;
 
+    public IServiceProvider? Services => _services;
+
     public Task MainReady => _mainReady.Task;
 
     public bool HideInRecents { get; private set; } = true;
 
     public event EventHandler? HideInRecentsChanged;
+
+    public event EventHandler<IServiceProvider>? MainServicesReady;
 
     public void NotifyPaused() => _lock?.OnPaused();
 
@@ -168,6 +172,7 @@ public sealed class PhoneStartupHost : IStartupHost
     {
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
+        MainServicesReady?.Invoke(this, services);
         // Una volta per processo: Home, timer e velo sopravvivono alle activity ricreate (RebuildShell).
         _home = services.GetRequiredService<HomeViewModel>();
         _timer = services.GetRequiredService<TimerStatusBarViewModel>();

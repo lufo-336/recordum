@@ -33,6 +33,7 @@ public static class ShellDoubles
         services.AddSingleton<IOpenFileDialog, FakeOpenFileDialog>();
         services.AddSingleton<IFolderPicker, FakeFolderPicker>();
         services.AddSingleton<IFolderOpener, FakeFolderOpener>();
+        services.AddSingleton<ICameraCapture, StubCameraCapture>();
         services.AddSingleton<IHabitNavigator, StubHabitNavigator>();
         services.AddSingleton<IClipboard, StubClipboard>();
         services.AddSingleton<IScreenColorPicker, FakeScreenColorPicker>();
@@ -58,5 +59,13 @@ public static class ShellDoubles
     private sealed class StubHabitNavigator : IHabitNavigator
     {
         public Task OpenHabitAtDayAsync(Guid habitNodeId, string title, DateOnly day) => Task.CompletedTask;
+    }
+
+    private sealed class StubCameraCapture : ICameraCapture
+    {
+        public bool IsAvailable => false;
+
+        public Task<CameraCaptureResult> CaptureAsync(CancellationToken ct = default) =>
+            Task.FromResult(new CameraCaptureResult(CameraCaptureStatus.Unavailable));
     }
 }
