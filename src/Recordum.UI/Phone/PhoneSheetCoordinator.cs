@@ -1,7 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
+using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Workspace;
 using Recordum.UI.Views.HabitScreen.Head;
 
@@ -45,13 +47,17 @@ public sealed class PhoneSheetCoordinator
         ArgumentNullException.ThrowIfNull(screen);
         ArgumentNullException.ThrowIfNull(themeAnchor);
         if (sheet.IsOpen) return false;
-        var content = Build(screen);
+        var shell = themeAnchor as PhoneShell ?? themeAnchor.FindAncestorOfType<PhoneShell>();
+        var content = Build(screen, shell?.Undo);
         if (content is null) return false;
         PhoneHabitView.ApplyAccent(content.Resources, screen.Node?.Color, themeAnchor.ActualThemeVariant);
 
         void OnRecorded(object? s, EventArgs e) => sheet.Close(true);
+        void OnCloseRequested(object? s, bool recorded) => sheet.Close(recorded);
         var recording = content as IPhoneRecordingSheet;
+        var closable = content as IPhoneClosableSheet;
         if (recording is not null) recording.Recorded += OnRecorded;
+        if (closable is not null) closable.CloseRequested += OnCloseRequested;
         try
         {
             var shownTask = sheet.ShowAsync(content);
@@ -61,14 +67,15 @@ public sealed class PhoneSheetCoordinator
         finally
         {
             if (recording is not null) recording.Recorded -= OnRecorded;
+            if (closable is not null) closable.CloseRequested -= OnCloseRequested;
         }
     }
 
     /// <summary>Il contenuto del foglio per il caso dell'abitudine; null se non ha niente da registrare.</summary>
-    public static Control? Build(HabitScreenViewModel screen)
+    public static Control? Build(HabitScreenViewModel screen, UndoToastViewModel? undo = null)
     {
         ArgumentNullException.ThrowIfNull(screen);
-        if (BuildOwnSheet(screen) is { } own) return own;
+        if (BuildOwnSheet(screen, undo) is { } own) return own;
         var command = HeadCommandTemplate.Build(screen);
         if (command is null) return null;
         return new HabitCommandScope
@@ -80,18 +87,23 @@ public sealed class PhoneSheetCoordinator
         };
     }
 
-    /// <summary>Il foglio proprio del caso (valore, Stato); null per i casi che usano ancora il comando della testa.</summary>
-    public static Control? BuildOwnSheet(HabitScreenViewModel screen)
+    /// <summary>Il foglio proprio del caso (valore, serie, Stato, ricaduta); null per i casi che usano ancora il comando
+    /// della testa. <paramref name="undo"/> è la barra "Annulla" della cornice, per ■ nel foglio "A serie".</summary>
+    public static Control? BuildOwnSheet(HabitScreenViewModel screen, UndoToastViewModel? undo = null)
     {
         ArgumentNullException.ThrowIfNull(screen);
         // Il caso lo decide HabitCase, la stessa scelta della schermata: una sessione ha un valore in secondi ma il suo
-        // comando è il cronometro; un contatore a serie aspetta il suo foglio (Task 4) e intanto usa la testa.
+        // comando è il cronometro; un contatore a serie (più campi o ripetibile) scrive una serie alla volta.
         switch (screen.Case, screen.QuickAdd)
         {
             case (HabitCase.Measured, CounterSeriesQuickAddViewModel { IsRepeatable: false } counter) when counter.Series.Count > 0:
                 return new PhoneMeasuredSheet(screen, counter);
+            case (HabitCase.Series, CounterSeriesQuickAddViewModel series) when series.Series.Count > 0:
+                return new PhoneSeriesSheet(screen, series, undo);
             case (HabitCase.State, MeasuredQuickAddViewModel { HasSteps: true } state):
                 return new PhoneStateSheet(screen, state);
+            case (HabitCase.Abstinence, AbstinenceQuickAddViewModel { CanLapse: true } abstinence):
+                return new PhoneRelapseSheet(screen, abstinence);
         }
         return null;
     }

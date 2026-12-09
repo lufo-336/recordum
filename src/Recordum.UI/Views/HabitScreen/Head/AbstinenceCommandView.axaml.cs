@@ -30,6 +30,15 @@ public partial class AbstinenceCommandView : UserControl
 
     private void OnLapsePromptRequested(object? sender, EventArgs e) => ShowPendingLapsePrompt();
 
+    /// <summary>Sul telefono la ricaduta si segna nel suo foglio (onda 5, Task 4): il pulsante perde il flyout del computer
+    /// e chiama <paramref name="open"/>.</summary>
+    public void UseSheetForLapse(EventHandler<RoutedEventArgs> open)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        LapseButton.Flyout = null;
+        LapseButton.Click += open;
+    }
+
     // La domanda può arrivare prima della vista (schermata appena aperta dalla Home): aspetta nel view model e si apre
     // quando il pulsante è a schermo.
     private void ShowPendingLapsePrompt()

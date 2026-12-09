@@ -340,8 +340,8 @@ public class PhoneMeasuredAndStateSheetTests
         finally { s.Window.Close(); s.Shell.Dispose(); }
     }
 
-    // Review del Task 3: un caso senza foglio suo (Stato a 11 scaglioni, contatore a serie) dalla Home apre la pagina
-    // come prima, non il comando generico in un foglio che non chiude e non dice il giorno.
+    // Review del Task 3: un caso senza foglio suo (qui uno Stato senza scaglioni; la serie ha il suo dal Task 4) dalla
+    // Home apre la pagina come prima, non il comando generico in un foglio che non chiude e non dice il giorno.
     [AvaloniaFact]
     public async Task A_case_without_its_own_sheet_opens_the_page_from_the_home()
     {
@@ -351,7 +351,14 @@ public class PhoneMeasuredAndStateSheetTests
         using (var scope = db.Provider.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IAppSettingService>().SetAsync("daily_reset_time", "00:00");
-            id = await HabitCaseSeeds.SeedAsync(scope.ServiceProvider, HabitCase.Series);
+            id = await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+            {
+                NodeType = NodeType.Habit, HabitType = HabitType.State, Name = "Energia", Color = "#2F6FB0",
+            });
+            await scope.ServiceProvider.GetRequiredService<IMetricDefinitionService>().CreateAsync(new MetricDefinition
+            {
+                HabitNodeId = id, Name = "energia", Type = MetricType.Integer, SortOrder = 0,
+            });
         }
         var s = await ShowAsync(db);
         try

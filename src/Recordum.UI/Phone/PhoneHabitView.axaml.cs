@@ -8,6 +8,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.Today;
+using Recordum.Presentation.ViewModels.Timer;
 using Recordum.UI.Converters;
 using Recordum.UI.Diagnostics;
 using Recordum.UI.Views.HabitEditor;
@@ -94,6 +95,7 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         _openSheet = null;
         _openSheetScope = null;
         if (_vm is not null) _vm.PropertyChanged -= OnVmPropertyChanged;
+        if (_vm is not null) _vm.TimerControl.SessionStopped -= OnSessionStopped;
         if (_strip is not null) _strip.PropertyChanged -= OnStripPropertyChanged;
         if (SectionHost.Child is NotesColumnView) _vm?.Notes.SavePending();
         SectionHost.Child = null;
@@ -107,11 +109,13 @@ public sealed partial class PhoneHabitView : HabitCommandScope
     private void Rebind()
     {
         if (_vm is not null) _vm.PropertyChanged -= OnVmPropertyChanged;
+        if (_vm is not null) _vm.TimerControl.SessionStopped -= OnSessionStopped;
         if (_strip is not null) _strip.PropertyChanged -= OnStripPropertyChanged;
         if (SectionHost.Child is NotesColumnView) _vm?.Notes.SavePending();
         _vm = DataContext as HabitScreenViewModel;
         _strip = _vm?.TodayStrip;
         if (_vm is not null) _vm.PropertyChanged += OnVmPropertyChanged;
+        if (_vm is not null) _vm.TimerControl.SessionStopped += OnSessionStopped;
         if (_strip is not null) _strip.PropertyChanged += OnStripPropertyChanged;
         _currentSection = null;
         _initializedNodeId = null;
@@ -273,6 +277,15 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         RecordButton.IsVisible = _vm is not null && isSheetCase;
         CommandHost.IsVisible = _vm is not null && !isSheetCase && !_vm.IsGroupNode;
         CommandHost.Child = _vm is null || isSheetCase ? null : HeadCommandTemplate.Build(_vm);
+        if (CommandHost.Child is AbstinenceCommandView abstinence) abstinence.UseSheetForLapse(OnRecordClick);
+    }
+
+    // ■ del cronometro nella testa: "Annulla" per 5 s nella barra della cornice (onda 5, Task 4). Con un foglio aperto
+    // la mostra il foglio stesso, sopra la velatura.
+    private void OnSessionStopped(object? sender, SessionStoppedEventArgs e)
+    {
+        if (_openSheet is { IsOpen: true }) return;
+        this.FindAncestorOfType<PhoneShell>()?.Undo?.ShowStopped(e);
     }
 
     private async void OnRecordClick(object? sender, RoutedEventArgs e)

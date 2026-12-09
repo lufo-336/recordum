@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:qa="using:Recordum.Presentation.ViewModels.HabitScreen.QuickAdd"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PhoneRelapseSheet"
+             x:DataType="qa:AbstinenceQuickAddViewModel">
+  <!-- Foglio della ricaduta (fogli.html schermo 6): "libero da", Quando (Adesso / Prima… con giorno e ora), una nota se si
+       vuole, "Segna la ricaduta" neutro (mai rosso) e "Annulla". -->
+  <UserControl.Styles>
+    <Style Selector="Button#RecordButton">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button#RecordButton /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+    </Style>
+    <Style Selector="Button#RecordButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button#RecordButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+      <Setter Property="Opacity" Value="0.88"/>
+    </Style>
+    <Style Selector="Button#RecordButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+      <Setter Property="Opacity" Value="0.6"/>
+    </Style>
+    <Style Selector="TextBox#NoteBox">
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="10,7"/>
+    </Style>
+    <Style Selector="RadioButton.when">
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="Padding" Value="10,4,0,4"/>
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer x:Name="SheetScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+  <StackPanel Spacing="10" Margin="0,2,0,6">
+    <WrapPanel Orientation="Horizontal">
+      <TextBlock x:Name="TitleText" Text="{CompiledBinding Node.Name}" FontSize="{DynamicResource FontSize.Title}"
+                 FontWeight="SemiBold" Foreground="{DynamicResource Brush.HabitText}" TextTrimming="CharacterEllipsis"
+                 Margin="0,0,8,0" VerticalAlignment="Bottom"/>
+      <TextBlock x:Name="FreeForText" Text="{CompiledBinding FreeForDisplay}" FontSize="{DynamicResource FontSize.Small}"
+                 Foreground="{DynamicResource Brush.TextMuted}" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+    </WrapPanel>
+    <TextBlock Text="{x:Static res:Strings.Sheet_Relapse_When}" FontSize="{DynamicResource FontSize.Small}"
+               Foreground="{DynamicResource Brush.TextMuted}" Margin="0,2,0,-6"/>
+    <RadioButton x:Name="NowOption" Classes="when" GroupName="RelapseWhen" IsChecked="True">
+      <StackPanel>
+        <TextBlock Text="{x:Static res:Strings.Sheet_Relapse_Now}" FontWeight="Medium"/>
+        <TextBlock x:Name="NowHint" FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"/>
+      </StackPanel>
+    </RadioButton>
+    <RadioButton x:Name="EarlierOption" Classes="when" GroupName="RelapseWhen">
+      <StackPanel>
+        <TextBlock Text="{x:Static res:Strings.Sheet_Relapse_Earlier}" FontWeight="Medium"/>
+        <TextBlock Text="{x:Static res:Strings.Sheet_Relapse_EarlierHint}" FontSize="{DynamicResource FontSize.Small}"
+                   Foreground="{DynamicResource Brush.TextMuted}"/>
+      </StackPanel>
+    </RadioButton>
+    <StackPanel x:Name="EarlierPanel" Spacing="6" IsVisible="{Binding #EarlierOption.IsChecked}">
+      <Calendar x:Name="EarlierDay" SelectionMode="SingleDate" HorizontalAlignment="Center"/>
+      <TimePicker x:Name="EarlierTime" ClockIdentifier="24HourClock" HorizontalAlignment="Center"/>
+    </StackPanel>
+    <TextBox x:Name="NoteBox" FontFamily="{DynamicResource Font.Serif}" FontSize="{DynamicResource FontSize.Body}"
+             MinHeight="38" VerticalContentAlignment="Center" TextWrapping="Wrap" AcceptsReturn="False"
+             PlaceholderText="{x:Static res:Strings.Sheet_Relapse_NotePlaceholder}"/>
+    <TextBlock x:Name="Error" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
+               Text="{CompiledBinding ErrorMessage}"
+               IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    <Button x:Name="RecordButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center" MinHeight="48" Content="{x:Static res:Strings.Sheet_Relapse_Record}"/>
+    <Button x:Name="CancelButton" Classes="ghost" HorizontalAlignment="Center" MinHeight="40" Padding="16,8"
+            Content="{x:Static res:Strings.Dialog_Cancel}"/>
+  </StackPanel>
+  </ScrollViewer>
+</UserControl>

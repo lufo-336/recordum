@@ -104,6 +104,7 @@ public sealed partial class AbstinenceQuickAddViewModel : QuickAddViewModelBase,
         OnPropertyChanged(nameof(CanStart));
         OnPropertyChanged(nameof(CanLapse));
         OnPropertyChanged(nameof(StartedAt));
+        OnPropertyChanged(nameof(FreeForDisplay));
         OnPropertyChanged(nameof(RelapsedOnDisplay));
 
         RefreshElapsed();
@@ -190,6 +191,36 @@ public sealed partial class AbstinenceQuickAddViewModel : QuickAddViewModelBase,
         await ReloadAsync(ct).ConfigureAwait(true);
         Changed?.Invoke(this, EventArgs.Empty);
         return true;
+    }
+
+    /// <summary>"free for 23g 4h" for the relapse sheet's header; empty when no period is open.</summary>
+    public string FreeForDisplay
+    {
+        get
+        {
+            if (StartedAt is not { } started) return string.Empty;
+#pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
+            return string.Format(CultureInfo.CurrentCulture, Strings.Sheet_Relapse_FreeFor,
+                DurationFormat.FormatElapsed(Clock.UtcNow - started));
+#pragma warning restore CA1863
+        }
+    }
+
+    /// <summary>Now on the wall clock of the device: "today at 14:32" in the relapse sheet.</summary>
+    public DateTimeOffset LocalNow => TimeZoneInfo.ConvertTime(Clock.UtcNow, Clock.LocalTimeZone);
+
+    /// <summary>The start of the open period on the device's wall clock; null when none is open.</summary>
+    public DateTimeOffset? LocalStartedAt => StartedAt is { } s ? TimeZoneInfo.ConvertTime(s, Clock.LocalTimeZone) : null;
+
+    /// <summary>The instant of <paramref name="time"/> on <paramref name="day"/> on the device's wall clock ("Earlier…"
+    /// with day and time). A time skipped by a DST change moves forward by the gap.</summary>
+    public DateTimeOffset LocalInstant(DateOnly day, TimeOnly time)
+    {
+        var tz = Clock.LocalTimeZone;
+        var wall = day.ToDateTime(time, DateTimeKind.Unspecified);
+        if (tz.IsInvalidTime(wall)) wall = wall.AddHours(1);
+        var offset = tz.GetUtcOffset(wall);
+        return new DateTimeOffset(wall, offset);
     }
 
     private bool _lapsePromptPending;

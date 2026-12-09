@@ -236,8 +236,14 @@ public class PhoneHabitPageTests
             await PumpAsync();
 
             s.Shell.Sheet.IsOpen.Should().BeTrue();
-            // Onda 5, Task 3: valore e Stato hanno il loro foglio (PhoneMeasuredAndStateSheetTests); la serie usa ancora
-            // il comando della testa finché non arriva il suo (Task 4).
+            // Onda 5, Task 3–4: valore, serie e Stato hanno il loro foglio (PhoneMeasuredAndStateSheetTests,
+            // PhoneSeriesAndRelapseSheetTests).
+            if (c == HabitCase.Series)
+            {
+                s.Shell.Sheet.GetVisualDescendants().OfType<PhoneSeriesSheet>().Should().ContainSingle()
+                    .Which.DataContext.Should().BeSameAs(page.Subject.Screen.QuickAdd);
+                return;
+            }
             if (c == HabitCase.Measured)
             {
                 s.Shell.Sheet.GetVisualDescendants().OfType<PhoneMeasuredSheet>().Should().ContainSingle()

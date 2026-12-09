@@ -39,6 +39,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private readonly TimerStatusBarView _timerBar;
     private readonly TimerStatusBarViewModel _timer;
     private readonly UndoToastViewModel? _undo;
+
+    /// <summary>La barra "Annulla" della cornice (null senza): i fogli ne mostrano una copia sopra la loro velatura.</summary>
+    public UndoToastViewModel? Undo => _undo;
     private readonly PhoneUndoToast? _undoToast;
     private readonly PhoneSettingsPage? _settingsRoot;
     // Il TopLevel va tenuto da parte: allo stacco GetTopLevel(this) può essere già null.
@@ -218,10 +221,10 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             if (row is null) return;
             // Letto prima di ogni await: vale solo mentre la Home alza l'evento (registrazione rapida che chiede il valore).
             var recording = _home.RecordRequestedFor == id;
-            // Onda 5, Task 3: un contatore o uno Stato che chiede il valore apre il suo foglio sopra la Home, senza
-            // spingere la pagina dell'abitudine. Un caso senza foglio suo (serie, sessione su un altro giorno, Stato
-            // senza scaglioni), il diario e l'astinenza aprono la pagina come prima.
-            if (recording && row.HabitType is HabitType.Counter or HabitType.State
+            // Onda 5, Task 3–4: un contatore, uno Stato o un'astinenza in corso che chiede di registrare apre il suo foglio
+            // sopra la Home (valore, serie, Stato, ricaduta), senza spingere la pagina dell'abitudine. Un caso senza foglio
+            // suo (sessione su un altro giorno, Stato senza scaglioni) e il diario aprono la pagina come prima.
+            if (recording && row.HabitType is HabitType.Counter or HabitType.State or HabitType.Resistance
                 && await _sheets.OpenForHomeRowAsync(this, _screens, id, row.RecordDay).ConfigureAwait(true) is not null)
                 return;
             // Come sul computer (MainWindowViewModel.LandOnHomeDayAsync): un gruppo resta su oggi; un'abitudine va sul
@@ -229,8 +232,6 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             // suo reset può essere diverso da quello dell'app.
             var page = await PushHabitAsync(id, row.Name, row.IsGroup ? null : row.RecordDay).ConfigureAwait(true);
             if (page is null) return;
-            if (recording && page.Subject.Screen.QuickAdd is AbstinenceQuickAddViewModel abstinence)
-                abstinence.RequestLapsePrompt();
             if (_configureOnOpen == id)
             {
                 _configureOnOpen = null;

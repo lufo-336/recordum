@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:qa="using:Recordum.Presentation.ViewModels.HabitScreen.QuickAdd"
+             xmlns:hs="using:Recordum.Presentation.ViewModels.HabitScreen"
+             xmlns:qav="using:Recordum.UI.Views.HabitScreen.QuickAdd"
+             xmlns:phone="using:Recordum.UI.Phone"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PhoneSeriesSheet"
+             x:DataType="qa:CounterSeriesQuickAddViewModel">
+  <!-- Foglio "A serie" (fogli.html schermo 3): le serie di oggi in alto, i campi della prossima già pieni coi valori
+       dell'ultima, "Aggiungi la serie N" col colore dell'abitudine e "Fine". Il cronometro, se corre, sta in testa con ■. -->
+  <UserControl.Styles>
+    <Style Selector="Button#AddButton">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button#AddButton /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+    </Style>
+    <Style Selector="Button#AddButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button#AddButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+      <Setter Property="Opacity" Value="0.88"/>
+    </Style>
+    <Style Selector="Button#AddButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+      <Setter Property="Opacity" Value="0.6"/>
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer x:Name="SheetScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+  <StackPanel Spacing="10" Margin="0,2,0,6">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="TitleText" Text="{CompiledBinding Node.Name}" FontSize="{DynamicResource FontSize.Title}"
+                 FontWeight="SemiBold" Foreground="{DynamicResource Brush.HabitText}" TextTrimming="CharacterEllipsis"
+                 VerticalAlignment="Center"/>
+      <StackPanel x:Name="TimerPanel" Grid.Column="1" x:DataType="hs:TimerControlViewModel" Orientation="Horizontal"
+                  Spacing="6" VerticalAlignment="Center" IsVisible="{CompiledBinding IsActive, FallbackValue=False}">
+        <TextBlock x:Name="TimerText" Text="{CompiledBinding ElapsedDisplay}" FontWeight="SemiBold" FontFeatures="+tnum"
+                   VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text}"/>
+        <Button x:Name="TimerStop" Width="40" Height="40" Padding="0" Background="Transparent" BorderThickness="0"
+                Command="{CompiledBinding StopCommand}"
+                ToolTip.Tip="{x:Static res:Strings.HabitScreen_Timer_Stop}"
+                AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Timer_Stop}">
+          <Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource Brush.Text}" StrokeThickness="1.6"
+                StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource Icon.Square}"/>
+        </Button>
+      </StackPanel>
+    </Grid>
+    <phone:PhoneSheetDayLine x:Name="DayLine"/>
+    <!-- La stessa barra "Annulla" della cornice: quella sta sotto la velatura del foglio, questa si vede dopo ■. -->
+    <phone:PhoneUndoToast x:Name="UndoToast" Margin="-10,0"/>
+    <ItemsControl x:Name="LoggedSets" ItemsSource="{CompiledBinding TodayLoggedSets}"
+                  IsVisible="{CompiledBinding TodayLoggedSets.Count}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="qa:LoggedSeriesSummary">
+          <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="2,5">
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Text="{CompiledBinding Number, Converter={x:Static phone:PhoneSeriesSheet.LoggedLabel}}"
+                         Foreground="{DynamicResource Brush.TextMuted}" FontSize="{DynamicResource FontSize.Label}"
+                         FontFeatures="+tnum"/>
+              <TextBlock Grid.Column="1" Text="{CompiledBinding SummaryText}" HorizontalAlignment="Right"
+                         TextAlignment="Right" TextTrimming="CharacterEllipsis" Margin="12,0,0,0"
+                         FontSize="{DynamicResource FontSize.Label}" FontFeatures="+tnum"
+                         Foreground="{DynamicResource Brush.Text}"/>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock x:Name="NextLabel" FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"
+               Margin="0,2,0,-4"/>
+    <ItemsControl x:Name="Cells">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="6"/></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="qa:SeriesCellViewModel">
+          <qav:MetricCellView Host="{CompiledBinding #Cells.((qa:CounterSeriesQuickAddViewModel)DataContext)}"/>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock x:Name="Error" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
+               Text="{CompiledBinding ErrorMessage}"
+               IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    <Button x:Name="AddButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center" MinHeight="48" IsEnabled="{CompiledBinding !IsSaving}"/>
+    <Button x:Name="DoneButton" Classes="ghost" HorizontalAlignment="Center" MinHeight="40" Padding="16,8"
+            Content="{x:Static res:Strings.Sheet_Done}"/>
+  </StackPanel>
+  </ScrollViewer>
+</UserControl>

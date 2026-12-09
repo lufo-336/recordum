@@ -15,6 +15,9 @@
   Sicurezza, blocca di nuovo, conferma per abbassare la protezione — e il 12 — misure da dito, GIO-11 — rivisti e
   corretti); CI verde su linux, windows e android (`7133386b`); prove sul Galaxy degli Step 3 dei Task 11 e 12 da fare,
   poi Task 13 (avvio sotto i 3 s) e 14 (chiusura) (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
+- **`telefono-onda5`** (da `telefono-onda4`, piano `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`): Task 1–4 a
+  codice al 2026-12-09 (▶/■ e "Annulla" sulla Home, fogli del valore, dello Stato, "A serie" e della ricaduta); prossimo
+  Task 5 (scatto con la fotocamera senza il permesso `CAMERA`).
 - **Il percorso è stato ridisegnato il 2026-11-10**
   (`docs/superpowers/specs/2026-11-10-v1-ux-review-and-path-design.md`, con le decisioni dell'autore al §6):
   la giornata prima delle schermate; **un APK Android nella v1.0** (l'autore userà l'app soprattutto dal telefono, il

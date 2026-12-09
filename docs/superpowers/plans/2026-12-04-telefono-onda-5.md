@@ -436,13 +436,29 @@ public sealed class PhoneSheetCoordinator // nuovo
 
 ### Task 4: Foglio "A serie" con serie di oggi e precompilazione (`PhoneSeriesSheet`), e foglio ricaduta (`PhoneRelapseSheet`)
 
-- [ ] In corso 2026-12-07 (Claude), commit "wip": fatti `CounterSeriesQuickAddViewModel` (`TodayLoggedSets`,
-  `NextSetNumber`, `LoadPhoneSeriesAsync`, `RecordNextSetAndContinueAsync`, `LoggedSeriesSummary`; test
-  `CounterSeriesPhoneModeTests` 7/7, rosso provato) e `TimerControlViewModel.SessionStopped` (codice + test
-  `Stopping_announces_the_session_and_the_timer_to_undo` scritti, **build e test non eseguiti**: interrotti per memoria
-  esaurita, li verifica la CI o la prossima sessione). Restano: ricaduta (`LapseAtAsync` + nota Veloce con orario
-  validato), `PhoneSeriesSheet` e `PhoneRelapseSheet` (XAML ad agy), coordinatore/`PhoneHabitView`/`PhoneShell`
-  (togliere `RequestLapsePrompt`), `PhoneSeriesAndRelapseSheetTests` con PNG.
+- [x] Fatto 2026-12-09 (Claude; i due XAML scritti da Claude, non da agy, per chiudere in una sessione):
+  - `CounterSeriesQuickAddViewModel` in modalità telefono (`CounterSeriesPhoneModeTests` 7/7) e
+    `TimerControlViewModel.SessionStopped` (verificato: CI verde a 8c347974, test locale verde);
+  - `AbstinenceQuickAddViewModel.LapseAtAsync(at, note)`: rifiuta futuro e istanti non dopo l'inizio con un messaggio
+    (`Abstinence.Error.Future`, `.BeforeStartTime`), nota → `Note` `Veloce` sul giorno della ricaduta; `StartedAt`,
+    `LocalStartedAt`, `LocalNow`, `LocalInstant(day, time)` (ora saltata dal cambio d'ora → avanti di un'ora),
+    `FreeForDisplay`; 10 test nuovi, rosso provato;
+  - `PhoneSeriesSheet` (tutto il caso `Series`, anche più campi non ripetibili; serie del giorno, "Aggiungi la serie N",
+    "Fine"; rilegge al cambio giorno; cronometro con ■ se `TimerControl.IsActive`) e `PhoneRelapseSheet` (Adesso /
+    Prima… con `Calendar` + `TimePicker` 24 h, partito su mezzogiorno del giorno della Home se non è oggi; pulsante
+    `Brush.Ink`, "Annulla");
+  - `IPhoneClosableSheet.CloseRequested` gestito dal coordinatore; `PhoneShell.Undo` esposto; **la barra "Annulla"
+    della cornice sta sotto la velatura**: il foglio "A serie" ne ha una copia (`UndoToast`) sullo stesso ViewModel;
+    `PhoneHabitView` inoltra `SessionStopped` della testa alla barra (non quando un suo foglio è aperto);
+  - Home: anche `Resistance` apre il foglio; tolto `RequestLapsePrompt()` da `PhoneShell.OnRowOpened`; sulla pagina
+    `AbstinenceCommandView.UseSheetForLapse` toglie il flyout e apre il foglio;
+  - `PhoneSeriesAndRelapseSheetTests` 11/11 (rosso provato togliendo il caso ricaduta e `CloseRequested`), PNG
+    `phone-sheet-series|abstinence-light|dark` guardati; aggiornati due test vecchi (la serie ora ha il suo foglio; per
+    "caso senza foglio suo" uno Stato senza scaglioni); `DayDerivationGuardTests`: whitelist per il `Calendar` di
+    "Prima…";
+  - nota: un caso `Series` non ha mai un timer proprio (il timer fa il caso `Session`): il ■ nel foglio serve solo a
+    un timer rimasto da una config cambiata. 6 test Presentation rossi su questo PC (builder/sessione, `Work`/`Lavoro`)
+    sono di cultura it-IT e c'erano già prima: in CI sono verdi.
 
 **Livello:** Sonnet (Claude per ViewModel `CounterSeriesQuickAddViewModel`, `TimerControlViewModel` e validazione orario
 ricaduta; **agy** per i due layout XAML `PhoneSeriesSheet` e `PhoneRelapseSheet`).

@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
@@ -295,6 +295,38 @@ public class AbstinenceQuickAddViewModelTests
 
         ok.Should().BeFalse();
         abstinence.LapseInstants.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void LocalInstant_reads_day_and_time_on_the_device_clock()
+    {
+        var rome = TimeZoneInfo.CreateCustomTimeZone("T+2", TimeSpan.FromHours(2), "T+2", "T+2");
+        var vm = new AbstinenceQuickAddViewModel(new FakeCompletionService(), new FakeAbstinenceService(),
+            new FakeClock(Epoch, rome), null);
+
+        var at = vm.LocalInstant(new DateOnly(2026, 5, 30), new TimeOnly(21, 15));
+
+        at.UtcDateTime.Should().Be(new DateTime(2026, 5, 30, 19, 15, 0, DateTimeKind.Utc));
+        vm.LocalNow.Hour.Should().Be(12);
+    }
+
+    [Fact]
+    public async Task FreeForDisplay_names_the_time_since_the_start()
+    {
+        var (ui, culture) = (System.Globalization.CultureInfo.CurrentUICulture, System.Globalization.CultureInfo.CurrentCulture);
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture =
+            new System.Globalization.CultureInfo("en-US");
+        try
+        {
+            var (vm, _, _, _) = await AbstainingSinceAsync(TimeSpan.FromDays(23) + TimeSpan.FromHours(4));
+
+            vm.FreeForDisplay.Should().Be("free for 23g 4h");
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = ui;
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+        }
     }
 
     private sealed class ThrowingAbstinence : IAbstinenceService
