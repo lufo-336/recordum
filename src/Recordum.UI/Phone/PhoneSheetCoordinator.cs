@@ -34,7 +34,13 @@ public sealed class PhoneSheetCoordinator
         }
         finally
         {
-            subject.Scope.Dispose();
+            // La bozza della nota veloce scritta in differita finisce prima che lo scope liberi i suoi servizi.
+            try
+            {
+                if (subject.Screen.JournalQuickEntry is { } journal)
+                    await journal.FlushDraftAsync().ConfigureAwait(true);
+            }
+            finally { subject.Scope.Dispose(); }
         }
     }
 

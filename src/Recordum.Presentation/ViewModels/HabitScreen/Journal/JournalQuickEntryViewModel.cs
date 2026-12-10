@@ -126,12 +126,18 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     // F2d1-5: in nota veloce, con una voce in modifica il composer (Aggiungi foto, Salva) e' spento: agisce la riga.
     private bool ComposerEnabled => IsDiaryMode || EditingRow is null;
 
+    private bool CanAddPhoto => ComposerEnabled && !IsInserting;
+
+    private bool CanTakePhoto => ComposerEnabled && CanCapturePhoto && !IsInserting;
+
     private void NotifyComposerCommands()
     {
         AddPhotoCommand.NotifyCanExecuteChanged();
         TakePhotoCommand.NotifyCanExecuteChanged();
         SaveCommand.NotifyCanExecuteChanged();
     }
+
+    partial void OnIsInsertingChanged(bool value) => NotifyComposerCommands();
 
     private void Watch(JournalEntryRowViewModel row)
     {
@@ -522,29 +528,36 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     /// <summary>Vero quando l'host offre una fotocamera disponibile per "Scatta".</summary>
     public bool CanCapturePhoto => _camera?.IsAvailable == true;
 
-    private bool CanTakePhoto => ComposerEnabled && CanCapturePhoto;
-
-    [RelayCommand(CanExecute = nameof(ComposerEnabled))]
-    private async Task AddPhotoAsync(CancellationToken ct)
+    [RelayCommand(CanExecute = nameof(CanAddPhoto))]
+    public Task AddPhotoAsync(CancellationToken ct)
     {
-        if (!ComposerEnabled) return; // ExecuteAsync non consulta CanExecute
-        var photos = await ImportChosenPhotosAsync(ct).ConfigureAwait(true);
+        if (!CanAddPhoto) return Task.CompletedTask; // ExecuteAsync non consulta CanExecute
+        return AcquireAndAppendInDiaryAsync(ImportChosenPhotosAsync, ct);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanTakePhoto))]
+    public Task TakePhotoAsync(CancellationToken ct)
+    {
+        if (!CanTakePhoto) return Task.CompletedTask; // ExecuteAsync non consulta CanExecute
+        // Lo scatto dura quanto l'utente resta nella fotocamera: giorno, Modifica e Annulla aspettano, cosi' la foto
+        // arriva alla superficie da cui e' partita.
+        return AcquireAndAppendInDiaryAsync(CaptureAndImportAsync, ct);
+    }
+
+    private async Task AcquireAndAppendInDiaryAsync(
+        Func<CancellationToken, Task<List<ImportedPhoto>>> acquire, CancellationToken ct)
+    {
+        var photos = await AcquireWhileInsertingAsync(acquire, ct).ConfigureAwait(true);
         // In modalita' diario una foto vale solo col riferimento nel testo (Save scarta le altre): senza cursore va in coda.
         if (IsDiaryMode && photos.Count > 0) ActiveText = AppendPhotoRefs(ActiveText, photos);
     }
 
-    [RelayCommand(CanExecute = nameof(CanTakePhoto))]
-    private async Task TakePhotoAsync(CancellationToken ct)
+    private async Task<List<ImportedPhoto>> AcquireWhileInsertingAsync(
+        Func<CancellationToken, Task<List<ImportedPhoto>>> acquire, CancellationToken ct)
     {
-        if (!CanTakePhoto || IsInserting) return; // ExecuteAsync non consulta CanExecute
-        // Lo scatto dura quanto l'utente resta nella fotocamera: giorno, Modifica e Annulla aspettano, cosi' la foto
-        // arriva alla superficie da cui e' partita.
-        List<ImportedPhoto> photos;
-        IsInserting = true;
-        try { photos = await CaptureAndImportAsync(ct).ConfigureAwait(true); }
+        IsInserting = true; // Save non parte mentre lo scatto/import e' in corso (come AddPhotoCommand.IsRunning)
+        try { return await acquire(ct).ConfigureAwait(true); }
         finally { IsInserting = false; }
-        // In modalita' diario una foto vale solo col riferimento nel testo (Save scarta le altre): senza cursore va in coda.
-        if (IsDiaryMode && photos.Count > 0) ActiveText = AppendPhotoRefs(ActiveText, photos);
     }
 
     private static string AppendPhotoRefs(string? text, IEnumerable<ImportedPhoto> photos)
@@ -579,7 +592,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
             try { return await ImportFilesAsync([path], ct).ConfigureAwait(true); }
             finally { SecureWipe.DeleteFile(path); }
         }
-        if (result.Status == CameraCaptureStatus.Failed)
+        if (result.Status is CameraCaptureStatus.Failed or CameraCaptureStatus.Unavailable)
             ErrorMessage = Strings.Diario_QuickEntry_Error_CameraFailed;
         return [];
     }
@@ -592,6 +605,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         var errors = new List<string>();
         foreach (var path in paths)
         {
+            ct.ThrowIfCancellationRequested();
             try
             {
                 var photo = await _photoImporter.ImportAsync(path, ct).ConfigureAwait(true);
@@ -633,10 +647,8 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     private async Task<(string Text, int Caret)?> InsertImportedAsync(
         string text, int caret, Func<CancellationToken, Task<List<ImportedPhoto>>> acquire, CancellationToken ct)
     {
-        List<ImportedPhoto> photos;
-        IsInserting = true; // Save non parte mentre lo scatto/import e' in corso (come AddPhotoCommand.IsRunning)
-        try { photos = await acquire(ct).ConfigureAwait(true); }
-        finally { IsInserting = false; }
+        if (IsInserting) return null;
+        var photos = await AcquireWhileInsertingAsync(acquire, ct).ConfigureAwait(true);
         if (photos.Count == 0) return null;
         return InsertReferenceLines(text, caret, BuildReferenceLines(photos));
     }
@@ -663,8 +675,8 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     [RelayCommand]
     private async Task AddEditPhotoAsync(CancellationToken ct)
     {
-        if (EditingRow is null) return;
-        await ImportChosenPhotosAsync(ct).ConfigureAwait(true);
+        if (EditingRow is null || IsInserting) return;
+        await AcquireWhileInsertingAsync(ImportChosenPhotosAsync, ct).ConfigureAwait(true);
     }
 
     [RelayCommand]
@@ -728,6 +740,10 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         return sb.ToString().Trim();
     }
 
+    /// <summary>Salva dal composer (nota veloce) e torna <c>true</c> solo se la voce e' stata davvero scritta.</summary>
+    public Task<bool> TrySaveAsync(CancellationToken ct = default) =>
+        ComposerEnabled ? SaveCoreAsync(ct) : Task.FromResult(false);
+
     [RelayCommand(CanExecute = nameof(ComposerEnabled))]
     private async Task Save(CancellationToken ct)
     {
@@ -743,10 +759,11 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         await SaveCoreAsync(ct).ConfigureAwait(true);
     }
 
-    private async Task SaveCoreAsync(CancellationToken ct)
+    private async Task<bool> SaveCoreAsync(CancellationToken ct)
     {
         // Salvare mentre una scelta di foto e' in corso perderebbe quelle che arrivano dopo lo snapshot.
-        if (_habitNodeId == Guid.Empty || IsSaving || IsInserting || AddPhotoCommand.IsRunning || AddEditPhotoCommand.IsRunning || TakePhotoCommand.IsRunning) return;
+        if (_habitNodeId == Guid.Empty || IsSaving || IsInserting || AddPhotoCommand.IsRunning || AddEditPhotoCommand.IsRunning || TakePhotoCommand.IsRunning)
+            return false;
         ErrorMessage = null;
 
         // Una modifica in riga in corso vince sul composer: e' l'azione che l'utente sta guardando.
@@ -772,7 +789,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
             {
                 // Stessa regola del composer piu' sotto: una voce non puo' restare senza testo ne' foto.
                 ErrorMessage = Strings.Diario_QuickEntry_Error_Empty;
-                return;
+                return false;
             }
             IsSaving = true;
             try
@@ -784,17 +801,18 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
                 editing.IsEditing = false;
                 await RefreshKnownTagsAsync(ct).ConfigureAwait(true);
                 await ReloadEntriesAsync(ct).ConfigureAwait(true);
+                return true;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 System.Diagnostics.Debug.WriteLine($"JournalQuickEntryViewModel edit save failed: {ex}");
                 ErrorMessage = Strings.Diario_QuickEntry_Error_SaveFailed; // la modifica resta aperta, con tutto quello che c'era
+                return false;
             }
             finally
             {
                 IsSaving = false;
             }
-            return;
         }
 
         var text = Draft?.Trim() ?? string.Empty;
@@ -810,7 +828,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         if (text.Length == 0 && photos.Count == 0)
         {
             ErrorMessage = Strings.Diario_QuickEntry_Error_Empty;
-            return;
+            return false;
         }
 
         IsSaving = true;
@@ -826,11 +844,13 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
             InlineSuggestions = [];
             await RefreshKnownTagsAsync(ct).ConfigureAwait(true);
             await ReloadEntriesAsync(ct).ConfigureAwait(true);
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             System.Diagnostics.Debug.WriteLine($"JournalQuickEntryViewModel save failed: {ex}");
             ErrorMessage = Strings.Diario_QuickEntry_Error_SaveFailed;
+            return false;
         }
         finally
         {

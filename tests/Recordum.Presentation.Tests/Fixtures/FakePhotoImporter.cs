@@ -13,11 +13,15 @@ public sealed class FakePhotoImporter : IPhotoImporter
     /// <summary>Paths (case-insensitive) that fail to import, to simulate one bad file in a batch.</summary>
     public Dictionary<string, Exception> ThrowOnImport { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public Task<ImportedPhoto> ImportAsync(string sourcePath, CancellationToken ct)
+    public Func<CancellationToken, Task>? OnImport { get; set; }
+
+    public async Task<ImportedPhoto> ImportAsync(string sourcePath, CancellationToken ct)
     {
         ImportCalls.Add(sourcePath);
+        if (OnImport is { } onImport) await onImport(ct).ConfigureAwait(true);
+        ct.ThrowIfCancellationRequested();
         if (ThrowOnImport.TryGetValue(sourcePath, out var ex)) throw ex;
-        return Task.FromResult(new ImportedPhoto(Guid.NewGuid(), sourcePath.Split('\\', '/')[^1], "image/jpeg", FakeContent, FakeThumbnail));
+        return new ImportedPhoto(Guid.NewGuid(), sourcePath.Split('\\', '/')[^1], "image/jpeg", FakeContent, FakeThumbnail);
     }
 
     public byte[]? TryMakeThumbnail(byte[] content) => FakeThumbnail;

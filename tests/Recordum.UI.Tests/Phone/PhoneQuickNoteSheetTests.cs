@@ -39,9 +39,16 @@ public class PhoneQuickNoteSheetTests
     {
         public bool IsAvailable => true;
         public List<string> Shots { get; } = [];
+        public TaskCompletionSource? Gate { get; set; }
+        public bool WasCancelled { get; private set; }
 
-        public Task<CameraCaptureResult> CaptureAsync(CancellationToken ct = default)
+        public async Task<CameraCaptureResult> CaptureAsync(CancellationToken ct = default)
         {
+            if (Gate is { } gate)
+            {
+                try { await gate.Task.WaitAsync(ct).ConfigureAwait(true); }
+                catch (OperationCanceledException) { WasCancelled = true; throw; }
+            }
             Directory.CreateDirectory(tempDirectory);
             var path = Path.Combine(tempDirectory, $"cam-{Guid.NewGuid():N}.jpg");
             using (var bmp = new SKBitmap(32, 24))
@@ -51,7 +58,7 @@ public class PhoneQuickNoteSheetTests
                 File.WriteAllBytes(path, data.ToArray());
             }
             Shots.Add(path);
-            return Task.FromResult(new CameraCaptureResult(CameraCaptureStatus.Captured, path));
+            return new CameraCaptureResult(CameraCaptureStatus.Captured, path);
         }
     }
 
@@ -255,8 +262,95 @@ public class PhoneQuickNoteSheetTests
             Click(first);
             await PumpAsync(5);
 
-            box.Text.Should().StartWith("Oggi #pranzo");
+            box.Text.Should().Be("Oggi #pranzo ");
+            box.CaretIndex.Should().Be("Oggi #pranzo ".Length, "il cursore è subito dopo il tag inserito");
+            first.Focusable.Should().BeFalse("il tocco sul suggerimento non toglie il fuoco a DraftBox");
             tray.IsEffectivelyVisible.Should().BeFalse("scelto il tag, il vassoio si chiude");
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task On_the_habit_page_RecordButton_opens_the_sheet_and_tag_suggestions_keep_working()
+    {
+        using var culture = TestCulture.Pin();
+        var db = NewDb(withCamera: true, out _);
+        var id = await SeedJournalAsync(db, JournalPrimaryGesture.QuickNote, knownTag: "pranzo");
+        var s = await ShowAsync(db);
+        try
+        {
+            s.Home.SelectRowCommand.Execute(s.Home.Rows.Single(r => r.HabitNodeId == id));
+            await WaitUntilAsync(() =>
+                s.Shell.Today.CurrentPage is PhoneHabitPage { Subject.Screen.HasNode: true } page
+                && !s.Shell.Today.IsNavigating
+                && page.Subject.Screen.Case is not null
+                && page.Content is PhoneHabitView view
+                && Named<Border>(view, "SectionHost").Child is not null);
+            await PumpAsync();
+
+            var habitView = ((PhoneHabitPage)s.Shell.Today.CurrentPage!).Content.Should().BeOfType<PhoneHabitView>().Subject;
+            var record = Named<Button>(habitView, "RecordButton");
+            record.IsEffectivelyVisible.Should().BeTrue();
+            Click(record);
+            await WaitUntilAsync(() => s.Shell.Sheet.IsOpen && Sheet(s) is not null);
+            await PumpAsync();
+
+            var sheet = Sheet(s)!;
+            var box = Named<TextBox>(sheet, "DraftBox");
+            box.Text = "Oggi #pra";
+            box.CaretIndex = box.Text.Length;
+            await PumpAsync(10);
+
+            var tray = Named<ItemsControl>(sheet, "TagSuggestions");
+            await WaitUntilAsync(() => tray.IsEffectivelyVisible && tray.ItemCount > 0);
+            tray.IsEffectivelyVisible.Should().BeTrue("la vista Diario sotto non azzera i suggerimenti del foglio");
+
+            Click(tray.GetVisualDescendants().OfType<Button>().First());
+            await PumpAsync(5);
+
+            box.Text.Should().Be("Oggi #pranzo ");
+            box.CaretIndex.Should().Be("Oggi #pranzo ".Length);
+            tray.IsEffectivelyVisible.Should().BeFalse();
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Empty_save_keeps_sheet_open_and_buttons_disable_and_cancel_on_close_while_capturing()
+    {
+        using var culture = TestCulture.Pin();
+        var db = NewDb(withCamera: true, out var camera);
+        var id = await SeedJournalAsync(db, JournalPrimaryGesture.QuickNote);
+        var s = await ShowAsync(db);
+        try
+        {
+            var before = (await NotesAsync(db, id)).Count; // il diario di prova ha già le sue voci
+            await OpenFromHomeAsync(s, id);
+            var sheet = Sheet(s)!;
+            var save = Named<Button>(sheet, "SaveButton");
+            var take = Named<Button>(sheet, "TakePhotoButton");
+            var gallery = Named<Button>(sheet, "GalleryButton");
+
+            Click(save);
+            await PumpAsync(5);
+            s.Shell.Sheet.IsOpen.Should().BeTrue("Salva a vuoto non chiude il foglio");
+            Named<TextBlock>(sheet, "ErrorText").IsEffectivelyVisible.Should().BeTrue();
+            (await NotesAsync(db, id)).Should().HaveCount(before, "Salva a vuoto non scrive niente");
+
+            camera()!.Gate = new TaskCompletionSource();
+            Click(take);
+            await WaitUntilAsync(() => !save.IsEnabled);
+
+            save.IsEnabled.Should().BeFalse();
+            take.IsEnabled.Should().BeFalse();
+            gallery.IsEnabled.Should().BeFalse();
+
+            s.Shell.Sheet.Close(null);
+            await WaitUntilAsync(() => camera()!.WasCancelled);
+            await PumpAsync(5);
+
+            camera()!.WasCancelled.Should().BeTrue("la chiusura del foglio annulla lo scatto in corso");
+            camera()!.Shots.Should().BeEmpty();
         }
         finally { s.Window.Close(); s.Shell.Dispose(); }
     }

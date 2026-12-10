@@ -21,13 +21,20 @@ public class JournalQuickEntryCameraTests
         Id = Guid.NewGuid(), NodeType = NodeType.Habit, HabitType = HabitType.Journal, Name = "Food diary",
     };
 
-    private static (JournalQuickEntryViewModel Sut, FakePhotoImporter Importer) Build(ICameraCapture? camera)
+    private static (JournalQuickEntryViewModel Sut, FakePhotoImporter Importer, FakeOpenFileDialog Dialog) BuildWithDialog(ICameraCapture? camera)
     {
         var notes = new FakeNoteService();
         var importer = new FakePhotoImporter();
+        var dialog = new FakeOpenFileDialog();
         var sut = new JournalQuickEntryViewModel(new FakeDiaryService(notes), notes, new FakeAttachmentService(), importer,
-            new FakeTagService(), new FakeOpenFileDialog(), new FakeConfirmationDialog(), new FakeClock(),
+            new FakeTagService(), dialog, new FakeConfirmationDialog(), new FakeClock(),
             new FakeAppSettingService(), camera);
+        return (sut, importer, dialog);
+    }
+
+    private static (JournalQuickEntryViewModel Sut, FakePhotoImporter Importer) Build(ICameraCapture? camera)
+    {
+        var (sut, importer, _) = BuildWithDialog(camera);
         return (sut, importer);
     }
 
@@ -102,6 +109,100 @@ public class JournalQuickEntryCameraTests
         importer.ImportCalls.Should().BeEmpty();
         sut.PendingPhotos.Should().BeEmpty();
         sut.ErrorMessage.Should().Be(Strings.Diario_QuickEntry_Error_CameraFailed, "mai il messaggio grezzo");
+    }
+
+    [Fact]
+    public async Task An_unavailable_shot_shows_the_camera_error_without_touching_the_photos()
+    {
+        var camera = new FakeCameraCapture { Next = new CameraCaptureResult(CameraCaptureStatus.Unavailable) };
+        var (sut, importer) = Build(camera);
+        await sut.LoadAsync(Journal(), DayBoundary.Utc, isDiaryMode: false);
+
+        await sut.TakePhotoCommand.ExecuteAsync(null);
+
+        importer.ImportCalls.Should().BeEmpty();
+        sut.PendingPhotos.Should().BeEmpty();
+        sut.ErrorMessage.Should().Be(Strings.Diario_QuickEntry_Error_CameraFailed);
+    }
+
+    [Fact]
+    public async Task TrySaveAsync_returns_false_while_a_shot_is_in_flight_and_true_after_a_real_save()
+    {
+        var camera = new FakeCameraCapture { Gate = new TaskCompletionSource() };
+        var (sut, _) = Build(camera);
+        await sut.LoadAsync(Journal(), DayBoundary.Utc, isDiaryMode: false);
+        (await sut.TrySaveAsync(CancellationToken.None)).Should().BeFalse("senza testo né foto non salva");
+
+        sut.Draft = "Pranzo";
+        var temp = camera.CaptureToNewTempFile();
+        var shot = sut.TakePhotoCommand.ExecuteAsync(null);
+        (await sut.TrySaveAsync(CancellationToken.None)).Should().BeFalse("durante lo scatto Salva non scrive");
+
+        camera.Gate.SetResult();
+        await shot;
+
+        (await sut.TrySaveAsync(CancellationToken.None)).Should().BeTrue("dopo lo scatto salva la voce e la foto");
+        sut.PendingPhotos.Should().BeEmpty();
+        File.Exists(temp).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Cancelling_during_import_leaves_no_pending_photo_and_deletes_the_temp_file()
+    {
+        var camera = new FakeCameraCapture();
+        var (sut, importer) = Build(camera);
+        await sut.LoadAsync(Journal(), DayBoundary.Utc, isDiaryMode: false);
+        var temp = camera.CaptureToNewTempFile();
+        using var cts = new CancellationTokenSource();
+        var importStarted = new TaskCompletionSource();
+        var importGate = new TaskCompletionSource();
+        importer.OnImport = async ct =>
+        {
+            importStarted.SetResult();
+            await importGate.Task.WaitAsync(ct);
+        };
+
+        var shot = sut.TakePhotoAsync(cts.Token);
+        await importStarted.Task;
+        cts.Cancel();
+
+        Func<Task> act = () => shot;
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        sut.PendingPhotos.Should().BeEmpty();
+        sut.IsInserting.Should().BeFalse();
+        File.Exists(temp).Should().BeFalse("anche se annullato durante l'import il file temporaneo sparisce");
+    }
+
+    [Fact]
+    public async Task While_a_shot_is_in_flight_AddPhoto_cannot_execute_and_vice_versa()
+    {
+        var camera = new FakeCameraCapture { Gate = new TaskCompletionSource() };
+        var (sut, _, dialog) = BuildWithDialog(camera);
+        await sut.LoadAsync(Journal(), DayBoundary.Utc, isDiaryMode: false);
+
+        sut.AddPhotoCommand.CanExecute(null).Should().BeTrue();
+        sut.TakePhotoCommand.CanExecute(null).Should().BeTrue();
+
+        var shot = sut.TakePhotoCommand.ExecuteAsync(null);
+        sut.AddPhotoCommand.CanExecute(null).Should().BeFalse("scatto e galleria non partono insieme");
+        sut.TakePhotoCommand.CanExecute(null).Should().BeFalse();
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+        camera.Gate.SetResult();
+        await shot;
+
+        sut.AddPhotoCommand.CanExecute(null).Should().BeTrue();
+        sut.TakePhotoCommand.CanExecute(null).Should().BeTrue();
+
+        var galleryGate = new TaskCompletionSource<string[]>();
+        dialog.PendingMultiple = galleryGate.Task;
+        var gallery = sut.AddPhotoCommand.ExecuteAsync(null);
+        sut.TakePhotoCommand.CanExecute(null).Should().BeFalse("galleria e scatto non partono insieme");
+        sut.AddPhotoCommand.CanExecute(null).Should().BeFalse();
+        galleryGate.SetResult([]);
+        await gallery;
+
+        sut.TakePhotoCommand.CanExecute(null).Should().BeTrue();
+        sut.AddPhotoCommand.CanExecute(null).Should().BeTrue();
     }
 
     [Fact]

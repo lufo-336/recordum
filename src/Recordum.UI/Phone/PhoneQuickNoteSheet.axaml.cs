@@ -12,11 +12,13 @@ namespace Recordum.UI.Phone;
 /// <summary>Il foglio "Nota veloce con le foto" (onda 5, Task 6; fogli.html schermo 7): sostituisce sul telefono
 /// il composer della pagina per un diario col gesto Nota veloce. I suggerimenti <c>#tag</c> vivono dentro il foglio
 /// (senza <c>Popup</c> verso il basso che finirebbe sotto la tastiera).</summary>
-public partial class PhoneQuickNoteSheet : UserControl, IPhoneRecordingSheet
+public sealed partial class PhoneQuickNoteSheet : UserControl, IPhoneRecordingSheet, IDisposable
 {
     private readonly JournalQuickEntryViewModel? _vm;
+    private CancellationTokenSource _sheetCts = new();
     private bool _applyingSuggestion;
     private bool _subscribed;
+    private bool _disposed;
 
     public event EventHandler? Recorded;
 
@@ -40,19 +42,28 @@ public partial class PhoneQuickNoteSheet : UserControl, IPhoneRecordingSheet
         }
 
         UpdateTagSuggestionsVisibility();
+        UpdateActionButtons();
         DraftBox.PropertyChanged += OnDraftBoxPropertyChanged;
         TagSuggestions.AddHandler(Button.ClickEvent, OnTagSuggestionClick);
+        TakePhotoButton.Click += OnTakePhotoClick;
+        GalleryButton.Click += OnGalleryClick;
         SaveButton.Click += OnSaveClick;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (!_disposed && _sheetCts.IsCancellationRequested)
+        {
+            _sheetCts.Dispose();
+            _sheetCts = new CancellationTokenSource();
+        }
         if (_vm is not null && !_subscribed)
         {
             _vm.PropertyChanged += OnComposerPropertyChanged;
             _subscribed = true;
             UpdateTagSuggestionsVisibility();
+            UpdateActionButtons();
         }
         Dispatcher.UIThread.Post(() =>
         {
@@ -63,6 +74,7 @@ public partial class PhoneQuickNoteSheet : UserControl, IPhoneRecordingSheet
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        if (!_disposed) _sheetCts.Cancel();
         if (_vm is not null && _subscribed)
         {
             _vm.PropertyChanged -= OnComposerPropertyChanged;
@@ -70,10 +82,29 @@ public partial class PhoneQuickNoteSheet : UserControl, IPhoneRecordingSheet
         }
     }
 
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _sheetCts.Cancel();
+        _sheetCts.Dispose();
+    }
+
     private void OnComposerPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(JournalQuickEntryViewModel.InlineSuggestions))
             UpdateTagSuggestionsVisibility();
+        else if (e.PropertyName is nameof(JournalQuickEntryViewModel.IsSaving)
+            or nameof(JournalQuickEntryViewModel.IsInserting))
+            UpdateActionButtons();
+    }
+
+    private void UpdateActionButtons()
+    {
+        var enabled = _vm is { IsSaving: false, IsInserting: false };
+        TakePhotoButton.IsEnabled = enabled;
+        GalleryButton.IsEnabled = enabled;
+        SaveButton.IsEnabled = enabled;
     }
 
     private void UpdateTagSuggestionsVisibility() =>
@@ -100,18 +131,45 @@ public partial class PhoneQuickNoteSheet : UserControl, IPhoneRecordingSheet
         DraftBox.Focus();
     }
 
+    private async void OnTakePhotoClick(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_vm is null || _disposed || _vm.IsSaving || _vm.IsInserting) return;
+            await _vm.TakePhotoAsync(_sheetCts.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) { }
+#pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneQuickNoteSheet.TakePhoto", ex);
+        }
+    }
+
+    private async void OnGalleryClick(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_vm is null || _disposed || _vm.IsSaving || _vm.IsInserting) return;
+            await _vm.AddPhotoAsync(_sheetCts.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) { }
+#pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneQuickNoteSheet.Gallery", ex);
+        }
+    }
+
     private async void OnSaveClick(object? sender, RoutedEventArgs e)
     {
         try
         {
-            if (_vm is null || _vm.IsSaving) return;
-            await _vm.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
-            if (string.IsNullOrEmpty(_vm.ErrorMessage)
-                && string.IsNullOrEmpty(_vm.ActiveText)
-                && _vm.PendingPhotos.Count == 0)
-            {
+            if (_vm is null || _vm.IsSaving || _vm.IsInserting) return;
+            if (await _vm.TrySaveAsync(CancellationToken.None).ConfigureAwait(true))
                 Recorded?.Invoke(this, EventArgs.Empty);
-            }
         }
 #pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
         catch (Exception ex)

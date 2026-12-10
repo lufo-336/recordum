@@ -66,7 +66,7 @@ internal sealed class TagMenuController
 
     public void OnTextOrCaretChanged()
     {
-        if (_vm is null) return;
+        if (_vm is null || !_surface.IsKeyboardFocusWithin) return;
         var text = _text();
         if (text != _lastText) { _dismissed = false; _lastText = text; } // una battuta riapre il menu chiuso con Esc
         _vm.UpdateInlineQuery(text, _caret());
