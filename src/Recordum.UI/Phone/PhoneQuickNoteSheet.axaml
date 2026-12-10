@@ -1,0 +1,162 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:journal="using:Recordum.Presentation.ViewModels.HabitScreen.Journal"
+             xmlns:core="using:Recordum.Core.Models"
+             xmlns:conv="using:Recordum.UI.Converters"
+             xmlns:phone="using:Recordum.UI.Phone"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PhoneQuickNoteSheet"
+             x:DataType="journal:JournalQuickEntryViewModel">
+  <!-- Foglio "Nota veloce con le foto" (fogli.html schermo 7): nome e giorno in alto, campo di testo in serif,
+       suggerimenti #tag dentro il foglio (nessun Popup sotto la tastiera), miniature, Scatta / Dalla galleria e Salva. -->
+  <UserControl.Styles>
+    <Style Selector="TextBox#DraftBox">
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="Padding" Value="10,8"/>
+    </Style>
+    <Style Selector="Button.tag-suggestion">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="12,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.tag-suggestion:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.tag-suggestion:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Selection}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+    </Style>
+    <Style Selector="Button.photo-action">
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Label}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button#SaveButton">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button#SaveButton /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+    </Style>
+    <Style Selector="Button#SaveButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button#SaveButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+      <Setter Property="Opacity" Value="0.9"/>
+    </Style>
+    <Style Selector="Button#SaveButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Opacity" Value="0.82"/>
+    </Style>
+    <Style Selector="Button#SaveButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+      <Setter Property="Opacity" Value="0.6"/>
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer x:Name="SheetScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+  <StackPanel Spacing="10" Margin="0,2,0,6">
+    <TextBlock x:Name="TitleText" FontSize="{DynamicResource FontSize.Title}" FontWeight="SemiBold"
+               Foreground="{DynamicResource Brush.HabitText}" TextTrimming="CharacterEllipsis"/>
+    <phone:PhoneSheetDayLine x:Name="DayLine"/>
+    <TextBox x:Name="DraftBox"
+             Text="{CompiledBinding ActiveText, Mode=TwoWay}"
+             AcceptsReturn="True"
+             TextWrapping="Wrap"
+             MinHeight="84"
+             MaxHeight="160"
+             FontFamily="{DynamicResource Font.Serif}"
+             FontSize="{DynamicResource FontSize.Body}"
+             PlaceholderText="{x:Static res:Strings.Diario_QuickEntry_Placeholder}"
+             AutomationProperties.Name="{x:Static res:Strings.Diario_QuickEntry_Placeholder}"/>
+    <ItemsControl x:Name="TagSuggestions"
+                  ItemsSource="{CompiledBinding InlineSuggestions}"
+                  IsVisible="False">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="4"/></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <Button Classes="tag-suggestion"
+                  Content="{CompiledBinding}"
+                  MinHeight="44"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Left"
+                  VerticalContentAlignment="Center"/>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ItemsControl x:Name="PendingPhotosList"
+                  ItemsSource="{CompiledBinding PendingPhotos}"
+                  IsVisible="{CompiledBinding PendingPhotos.Count}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="core:ImportedPhoto">
+          <Panel Width="64" Height="64" Margin="0,0,6,6">
+            <Border CornerRadius="8" ClipToBounds="True">
+              <Image Stretch="UniformToFill" Source="{CompiledBinding Thumbnail, Converter={x:Static conv:BytesToBitmapConverter.Instance}}"/>
+            </Border>
+            <Button Classes="ghost" Width="20" Height="20" Padding="0" MinHeight="0" CornerRadius="10"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
+                    Background="{DynamicResource Brush.SurfaceElevated}"
+                    Command="{CompiledBinding $parent[ItemsControl].((journal:JournalQuickEntryViewModel)DataContext).RemovePendingPhotoCommand}"
+                    CommandParameter="{CompiledBinding}"
+                    ToolTip.Tip="{x:Static res:Strings.Diario_Photo_Remove}"
+                    AutomationProperties.Name="{x:Static res:Strings.Diario_Photo_Remove}">
+              <Path Data="{StaticResource Icon.X}" Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.6"
+                    StrokeLineCap="Round" StrokeJoin="Round" Stroke="{DynamicResource Brush.Text}"/>
+            </Button>
+          </Panel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Grid x:Name="PhotoActionsGrid" ColumnDefinitions="*,*" ColumnSpacing="8">
+      <Button Grid.Column="0" x:Name="TakePhotoButton" Classes="photo-action"
+              MinHeight="44" HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+              Command="{CompiledBinding TakePhotoCommand}"
+              IsVisible="{CompiledBinding CanCapturePhoto}"
+              IsEnabled="{CompiledBinding !IsSaving}">
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Path Data="{StaticResource Icon.Camera}" Width="16" Height="16" Stretch="Uniform"
+                Stroke="{DynamicResource Brush.Text}" StrokeThickness="1.75"
+                StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center"/>
+          <TextBlock Text="{x:Static res:Strings.Diario_QuickEntry_TakePhoto}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="1" x:Name="GalleryButton" Classes="photo-action"
+              MinHeight="44" HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+              Command="{CompiledBinding AddPhotoCommand}"
+              IsEnabled="{CompiledBinding !IsSaving}">
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Path Data="{StaticResource Icon.Image}" Width="16" Height="16" Stretch="Uniform"
+                Stroke="{DynamicResource Brush.Text}" StrokeThickness="1.75"
+                StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center"/>
+          <TextBlock Text="{x:Static res:Strings.Diario_QuickEntry_FromGallery}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+    </Grid>
+    <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
+               Text="{CompiledBinding ErrorMessage}"
+               IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <Button x:Name="SaveButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center" MinHeight="48"
+            IsEnabled="{CompiledBinding !IsSaving}"
+            Content="{x:Static res:Strings.Diario_QuickEntry_Save}"/>
+  </StackPanel>
+  </ScrollViewer>
+</UserControl>

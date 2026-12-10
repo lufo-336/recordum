@@ -221,10 +221,11 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             if (row is null) return;
             // Letto prima di ogni await: vale solo mentre la Home alza l'evento (registrazione rapida che chiede il valore).
             var recording = _home.RecordRequestedFor == id;
-            // Onda 5, Task 3–4: un contatore, uno Stato o un'astinenza in corso che chiede di registrare apre il suo foglio
-            // sopra la Home (valore, serie, Stato, ricaduta), senza spingere la pagina dell'abitudine. Un caso senza foglio
-            // suo (sessione su un altro giorno, Stato senza scaglioni) e il diario aprono la pagina come prima.
-            if (recording && row.HabitType is HabitType.Counter or HabitType.State or HabitType.Resistance
+            // Onda 5, Task 3–6: un contatore, uno Stato, un'astinenza in corso o un diario Nota veloce che chiede di registrare
+            // apre il suo foglio sopra la Home (valore, serie, Stato, ricaduta, nota veloce), senza spingere la pagina
+            // dell'abitudine. Un caso senza foglio suo (sessione su un altro giorno, Stato senza scaglioni, diario con gesto
+            // Diario) apre la pagina come prima.
+            if (recording && row.HabitType is HabitType.Counter or HabitType.State or HabitType.Resistance or HabitType.Journal
                 && await _sheets.OpenForHomeRowAsync(this, _screens, id, row.RecordDay).ConfigureAwait(true) is not null)
                 return;
             // Come sul computer (MainWindowViewModel.LandOnHomeDayAsync): un gruppo resta su oggi; un'abitudine va sul

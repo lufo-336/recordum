@@ -148,7 +148,8 @@ public sealed partial class PhoneHabitView : HabitCommandScope
             EnsureInitialSection();
             return;
         }
-        if (e.PropertyName is nameof(HabitScreenViewModel.Case) or nameof(HabitScreenViewModel.QuickAdd))
+        if (e.PropertyName is nameof(HabitScreenViewModel.Case) or nameof(HabitScreenViewModel.QuickAdd)
+            or nameof(HabitScreenViewModel.JournalQuickEntry))
             RebuildCommand();
         if (e.PropertyName == nameof(HabitScreenViewModel.QuickEntryShownInDiario)
             && _currentSection == HabitColumn.Diario
@@ -273,7 +274,8 @@ public sealed partial class PhoneHabitView : HabitCommandScope
 
     private void RebuildCommand()
     {
-        var isSheetCase = _vm?.Case is HabitCase.Measured or HabitCase.Series or HabitCase.State;
+        var isSheetCase = _vm?.Case is HabitCase.Measured or HabitCase.Series or HabitCase.State
+            || (_vm?.Case == HabitCase.Journal && _vm.JournalQuickEntry is { IsDiaryMode: false });
         RecordButton.IsVisible = _vm is not null && isSheetCase;
         CommandHost.IsVisible = _vm is not null && !isSheetCase && !_vm.IsGroupNode;
         CommandHost.Child = _vm is null || isSheetCase ? null : HeadCommandTemplate.Build(_vm);

@@ -97,11 +97,12 @@ public sealed class PhoneSheetCoordinator
             (HabitCase.Series, CounterSeriesQuickAddViewModel s) => s.Series.Count > 0,
             (HabitCase.State, MeasuredQuickAddViewModel { HasSteps: true }) => true,
             (HabitCase.Abstinence, AbstinenceQuickAddViewModel { CanLapse: true }) => true,
+            (HabitCase.Journal, _) when screen.JournalQuickEntry is { IsDiaryMode: false } => true,
             _ => false,
         };
     }
 
-    /// <summary>Il foglio proprio del caso (valore, serie, Stato, ricaduta); null per i casi che usano ancora il comando
+    /// <summary>Il foglio proprio del caso (valore, serie, Stato, ricaduta, nota veloce); null per i casi che usano ancora il comando
     /// della testa. <paramref name="undo"/> è la barra "Annulla" della cornice, per ■ nel foglio "A serie".</summary>
     public static Control? BuildOwnSheet(HabitScreenViewModel screen, UndoToastViewModel? undo = null)
     {
@@ -119,6 +120,8 @@ public sealed class PhoneSheetCoordinator
                 return new PhoneStateSheet(screen, state);
             case (HabitCase.Abstinence, AbstinenceQuickAddViewModel { CanLapse: true } abstinence):
                 return new PhoneRelapseSheet(screen, abstinence);
+            case (HabitCase.Journal, _) when screen.JournalQuickEntry is { IsDiaryMode: false } composer:
+                return new PhoneQuickNoteSheet(screen, composer);
         }
         return null;
     }
