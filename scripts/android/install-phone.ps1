@@ -96,8 +96,12 @@ if (-not $apk) {
     exit 1
 }
 
+# Windows PowerShell 5.1: con 'Stop', lo stderr di adb rediretto con 2>&1 diventa un'eccezione e il ramo -Reinstall
+# non si raggiunge mai (provato il 2026-12-10). Qui l'esito si legge da $LASTEXITCODE e dal testo.
+$ErrorActionPreference = 'Continue'
 $installOut = & $adb -s $serial install -r $apk.FullName 2>&1 | Out-String
 $installRc = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
 Write-Output $installOut
 
 if ($installRc -ne 0 -and $installOut -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE') {
