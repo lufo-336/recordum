@@ -55,6 +55,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private readonly IConfirmationDialog _confirmationDialog;
     private readonly ITickSourceFactory? _ticks;
     private readonly IEventBus _events;
+    private readonly ICameraCapture? _camera;
     private readonly AbstinencePeriodListViewModel _periodList;
     private readonly List<IDisposable> _subscriptions = [];
 
@@ -699,9 +700,11 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         IGroupHistoryQueryService? groupHistory = null,
         IPurgeService? purge = null,
         Quick.QuickActionHandlerSelector? quickActions = null,
-        IHabitStartQueryService? starts = null)
+        IHabitStartQueryService? starts = null,
+        ICameraCapture? camera = null)
     {
         _starts = starts;
+        _camera = camera;
         ArgumentNullException.ThrowIfNull(appSettings);
         ArgumentNullException.ThrowIfNull(uiPrefs);
         ArgumentNullException.ThrowIfNull(editor);
@@ -980,7 +983,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             if (_isQuickNoteJournal)
             {
                 var composer = new JournalQuickEntryViewModel(
-                    _diary, _noteService, _attachments, _photoImporter, _tags, _openFileDialog, _confirmationDialog, _clock, _appSettings);
+                    _diary, _noteService, _attachments, _photoImporter, _tags, _openFileDialog, _confirmationDialog, _clock, _appSettings, _camera);
                 await composer.LoadAsync(node, _dayBoundary, prefs.JournalGesture != JournalPrimaryGesture.QuickNote, ct).ConfigureAwait(true);
                 JournalQuickEntry = composer;
                 QuickAdd = null;          // niente editor Markdown per questa abitudine

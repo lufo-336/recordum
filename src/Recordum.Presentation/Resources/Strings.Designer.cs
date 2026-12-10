@@ -741,6 +741,9 @@ public static class Strings
     public static string Diario_QuickEntry_Error_PhotoTooManyPixels => Get("Diario.QuickEntry.Error.PhotoTooManyPixels");
     public static string Diario_QuickEntry_Error_SaveFailed => Get("Diario.QuickEntry.Error.SaveFailed");
     public static string Diario_QuickEntry_Error_PhotoUnreadable => Get("Diario.QuickEntry.Error.PhotoUnreadable");
+    public static string Diario_QuickEntry_Error_CameraFailed => Get("Diario.QuickEntry.Error.CameraFailed");
+    public static string Diario_QuickEntry_TakePhoto => Get("Diario.QuickEntry.TakePhoto");
+    public static string Diario_QuickEntry_FromGallery => Get("Diario.QuickEntry.FromGallery");
     public static string Diario_Editor_DraftFailed => Get("Diario.Editor.DraftFailed");
     public static string Diario_Editor_DraftReadFailed => Get("Diario.Editor.DraftReadFailed");
     public static string Diario_Editor_PhotoNotSaved => Get("Diario.Editor.PhotoNotSaved");

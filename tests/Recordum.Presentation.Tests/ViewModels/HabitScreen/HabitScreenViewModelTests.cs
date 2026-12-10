@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Services.Dtos;
 using Recordum.Core.Services;
@@ -59,7 +59,8 @@ public class HabitScreenViewModelTests
         out FakeAbstinenceService abstinence,
         out FakeHabitUiPrefsService uiPrefs,
         bool editorAvailable = true,
-        FakeReferenceData? refData = null)
+        FakeReferenceData? refData = null,
+        Recordum.Presentation.Services.ICameraCapture? camera = null)
     {
         refData ??= new FakeReferenceData();
         nodes = new FakeHabitNodeService();
@@ -87,7 +88,8 @@ public class HabitScreenViewModelTests
             new FakeStreakAggregator(), new FakeTrendQueryService(), new FakeHourlyDistributionQueryService(),
             abstinence, clock, bus, new FakeEditorAvailability(editorAvailable), settings, editor,
             new FakeHabitTreeQueryService(), new FakeDiaryService(), new FakeConfirmationDialog(),
-            new FakeAttachmentService(), new FakePhotoImporter(), new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver());
+            new FakeAttachmentService(), new FakePhotoImporter(), new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver(),
+            camera: camera);
     }
 
     public static HabitScreenViewModel CreateSut(

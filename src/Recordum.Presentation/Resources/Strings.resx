@@ -1540,6 +1540,15 @@ Details: {0}</value>
   <data name="Diario.QuickEntry.AddPhoto" xml:space="preserve">
     <value>Add photo</value>
   </data>
+  <data name="Diario.QuickEntry.TakePhoto" xml:space="preserve">
+    <value>Take photo</value>
+  </data>
+  <data name="Diario.QuickEntry.FromGallery" xml:space="preserve">
+    <value>From gallery</value>
+  </data>
+  <data name="Diario.QuickEntry.Error.CameraFailed" xml:space="preserve">
+    <value>The camera didn't return the photo.</value>
+  </data>
   <data name="Diario.QuickEntry.Save" xml:space="preserve">
     <value>Save</value>
   </data>

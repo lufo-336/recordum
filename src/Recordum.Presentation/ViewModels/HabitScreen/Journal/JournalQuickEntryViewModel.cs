@@ -9,6 +9,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
+using Recordum.Data.Backup;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.HabitScreen.Notes;
@@ -36,6 +37,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     private readonly IConfirmationDialog _confirm;
     private readonly IClock _clock;
     private readonly IAppSettingService _appSettings;
+    private readonly ICameraCapture? _camera;
 
     private Guid _habitNodeId;
     private DateOnly _day;
@@ -127,6 +129,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     private void NotifyComposerCommands()
     {
         AddPhotoCommand.NotifyCanExecuteChanged();
+        TakePhotoCommand.NotifyCanExecuteChanged();
         SaveCommand.NotifyCanExecuteChanged();
     }
 
@@ -156,7 +159,8 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         IOpenFileDialog dialog,
         IConfirmationDialog confirm,
         IClock clock,
-        IAppSettingService appSettings)
+        IAppSettingService appSettings,
+        ICameraCapture? camera = null)
     {
         ArgumentNullException.ThrowIfNull(diary);
         ArgumentNullException.ThrowIfNull(notes);
@@ -176,6 +180,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         _confirm = confirm;
         _clock = clock;
         _appSettings = appSettings;
+        _camera = camera;
         PropertyTags.Tags.CollectionChanged += (_, _) => ScheduleDraftWrite();
         _day = Today();
         PendingPhotos.CollectionChanged += (_, _) => OnPropertyChanged(nameof(PhotoThumbnails));
@@ -514,11 +519,30 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
 
     private JournalEntryRowViewModel? EditingRow => Entries.FirstOrDefault(r => r.IsEditing);
 
+    /// <summary>Vero quando l'host offre una fotocamera disponibile per "Scatta".</summary>
+    public bool CanCapturePhoto => _camera?.IsAvailable == true;
+
+    private bool CanTakePhoto => ComposerEnabled && CanCapturePhoto;
+
     [RelayCommand(CanExecute = nameof(ComposerEnabled))]
     private async Task AddPhotoAsync(CancellationToken ct)
     {
         if (!ComposerEnabled) return; // ExecuteAsync non consulta CanExecute
         var photos = await ImportChosenPhotosAsync(ct).ConfigureAwait(true);
+        // In modalita' diario una foto vale solo col riferimento nel testo (Save scarta le altre): senza cursore va in coda.
+        if (IsDiaryMode && photos.Count > 0) ActiveText = AppendPhotoRefs(ActiveText, photos);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanTakePhoto))]
+    private async Task TakePhotoAsync(CancellationToken ct)
+    {
+        if (!CanTakePhoto || IsInserting) return; // ExecuteAsync non consulta CanExecute
+        // Lo scatto dura quanto l'utente resta nella fotocamera: giorno, Modifica e Annulla aspettano, cosi' la foto
+        // arriva alla superficie da cui e' partita.
+        List<ImportedPhoto> photos;
+        IsInserting = true;
+        try { photos = await CaptureAndImportAsync(ct).ConfigureAwait(true); }
+        finally { IsInserting = false; }
         // In modalita' diario una foto vale solo col riferimento nel testo (Save scarta le altre): senza cursore va in coda.
         if (IsDiaryMode && photos.Count > 0) ActiveText = AppendPhotoRefs(ActiveText, photos);
     }
@@ -539,13 +563,34 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     /// Torna le foto entrate; gli errori per file vanno in <see cref="ErrorMessage"/>.</summary>
     private async Task<List<ImportedPhoto>> ImportChosenPhotosAsync(CancellationToken ct)
     {
-        var imported = new List<ImportedPhoto>();
         // Mai durante un salvataggio: le foto scelte nel frattempo non finirebbero nella transazione e il successo le svuoterebbe.
-        if (IsSaving) return imported;
+        if (IsSaving) return [];
+        var paths = await _dialog.PromptMultipleAsync(ImageFileFilter).ConfigureAwait(true);
+        return await ImportFilesAsync(paths, ct).ConfigureAwait(true);
+    }
+
+    /// <summary>Scatta con la fotocamera, importa la copia temporanea e la cancella sempre in <c>finally</c>.</summary>
+    private async Task<List<ImportedPhoto>> CaptureAndImportAsync(CancellationToken ct)
+    {
+        if (IsSaving || !CanCapturePhoto) return [];
+        var result = await _camera!.CaptureAsync(ct).ConfigureAwait(true);
+        if (result.Status == CameraCaptureStatus.Captured && result.TempFilePath is { } path)
+        {
+            try { return await ImportFilesAsync([path], ct).ConfigureAwait(true); }
+            finally { SecureWipe.DeleteFile(path); }
+        }
+        if (result.Status == CameraCaptureStatus.Failed)
+            ErrorMessage = Strings.Diario_QuickEntry_Error_CameraFailed;
+        return [];
+    }
+
+    private async Task<List<ImportedPhoto>> ImportFilesAsync(IEnumerable<string> paths, CancellationToken ct)
+    {
+        var imported = new List<ImportedPhoto>();
         // Durante una modifica le foto vanno alla voce che si sta modificando, non al composer.
         ObservableCollection<ImportedPhoto> target = EditingRow?.AddedPhotos ?? PendingPhotos;
         var errors = new List<string>();
-        foreach (var path in await _dialog.PromptMultipleAsync(ImageFileFilter).ConfigureAwait(true))
+        foreach (var path in paths)
         {
             try
             {
@@ -577,16 +622,30 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     /// <summary>"Inserisci immagine…": sceglie e importa i file (stesso dialogo e stessi errori di <see cref="AddPhotoCommand"/>) e
     /// mette al cursore una riga di riferimento per foto. Torna il testo e il cursore nuovi (dopo i riferimenti, a inizio riga),
     /// o null se nessuna foto e' entrata.</summary>
-    public async Task<(string Text, int Caret)?> InsertPhotosAsync(string text, int caret, CancellationToken ct)
+    public Task<(string Text, int Caret)?> InsertPhotosAsync(string text, int caret, CancellationToken ct)
+        => InsertImportedAsync(text, caret, ImportChosenPhotosAsync, ct);
+
+    /// <summary>Gemello di <see cref="InsertPhotosAsync"/> per la fotocamera: scatta, importa, cancella il file temporaneo
+    /// e mette al cursore la riga di riferimento. Torna null se annullato, non disponibile o fallito.</summary>
+    public Task<(string Text, int Caret)?> CapturePhotoAsync(string text, int caret, CancellationToken ct)
+        => InsertImportedAsync(text, caret, CaptureAndImportAsync, ct);
+
+    private async Task<(string Text, int Caret)?> InsertImportedAsync(
+        string text, int caret, Func<CancellationToken, Task<List<ImportedPhoto>>> acquire, CancellationToken ct)
     {
         List<ImportedPhoto> photos;
-        IsInserting = true; // Save non parte mentre l'import e' in corso (come AddPhotoCommand.IsRunning)
-        try { photos = await ImportChosenPhotosAsync(ct).ConfigureAwait(true); }
+        IsInserting = true; // Save non parte mentre lo scatto/import e' in corso (come AddPhotoCommand.IsRunning)
+        try { photos = await acquire(ct).ConfigureAwait(true); }
         finally { IsInserting = false; }
         if (photos.Count == 0) return null;
+        return InsertReferenceLines(text, caret, BuildReferenceLines(photos));
+    }
+
+    private static string BuildReferenceLines(IEnumerable<ImportedPhoto> photos)
+    {
         var refs = new System.Text.StringBuilder();
         foreach (var p in photos) refs.Append(PhotoRefs.Format(p.Id, p.Filename)).Append('\n');
-        return InsertReferenceLines(text, caret, refs.ToString());
+        return refs.ToString();
     }
 
     /// <summary>Mette <paramref name="refs"/> (righe di riferimento, ciascuna col suo a capo) al cursore, in una riga a se'.
@@ -687,7 +746,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     private async Task SaveCoreAsync(CancellationToken ct)
     {
         // Salvare mentre una scelta di foto e' in corso perderebbe quelle che arrivano dopo lo snapshot.
-        if (_habitNodeId == Guid.Empty || IsSaving || IsInserting || AddPhotoCommand.IsRunning || AddEditPhotoCommand.IsRunning) return;
+        if (_habitNodeId == Guid.Empty || IsSaving || IsInserting || AddPhotoCommand.IsRunning || AddEditPhotoCommand.IsRunning || TakePhotoCommand.IsRunning) return;
         ErrorMessage = null;
 
         // Una modifica in riga in corso vince sul composer: e' l'azione che l'utente sta guardando.

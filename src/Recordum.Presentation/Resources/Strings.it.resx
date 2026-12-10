@@ -1520,6 +1520,15 @@ Dettagli: {0}</value>
   <data name="Diario.QuickEntry.AddPhoto" xml:space="preserve">
     <value>Aggiungi foto</value>
   </data>
+  <data name="Diario.QuickEntry.TakePhoto" xml:space="preserve">
+    <value>Scatta</value>
+  </data>
+  <data name="Diario.QuickEntry.FromGallery" xml:space="preserve">
+    <value>Dalla galleria</value>
+  </data>
+  <data name="Diario.QuickEntry.Error.CameraFailed" xml:space="preserve">
+    <value>La fotocamera non ha restituito la foto.</value>
+  </data>
   <data name="Diario.QuickEntry.Save" xml:space="preserve">
     <value>Salva</value>
   </data>
