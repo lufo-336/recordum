@@ -26,9 +26,12 @@ public sealed partial class PhoneDiaryPage : ContentPage, IDisposable
     private JournalQuickEntryViewModel? _composer;
     private JournalEntryRowViewModel? _editing;
     private CancellationTokenSource _pageCts = new();
+    private Task? _insertingTask;
     private bool _syncingFromView;
     private bool _applyingToView;
+    private bool _saving;
     private bool _closing;
+    private bool _closed;
     private bool _disposed;
 
     /// <summary>Alzato quando l'utente chiede di chiudere la pagina (tocco su ✕ o salvataggio riuscito).</summary>
@@ -73,6 +76,8 @@ public sealed partial class PhoneDiaryPage : ContentPage, IDisposable
 
     internal bool IsDisposed => _disposed;
 
+    internal bool IsSaveInProgress => _saving || _composer is { IsSaving: true };
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
@@ -96,10 +101,12 @@ public sealed partial class PhoneDiaryPage : ContentPage, IDisposable
 
     /// <summary>Percorso unico di chiusura (tocco su ✕ e Indietro dalla cornice): per una voce nuova attende
     /// <see cref="JournalQuickEntryViewModel.FlushDraftAsync"/> e chiude subito; per una voce in modifica con
-    /// cambiamenti chiede conferma tramite <see cref="PhoneConfirmationDialog"/>.</summary>
+    /// cambiamenti chiede conferma tramite <see cref="PhoneConfirmationDialog"/>. Se è in corso un salvataggio
+    /// ignora la richiesta; se è in corso uno scatto o importazione annulla prima l'acquisizione e attende che
+    /// finisca (inclusa la pulizia del file temporaneo) prima di chiudere la modifica e scrivere la bozza.</summary>
     public async Task<bool> RequestCloseAsync()
     {
-        if (_disposed || _closing) return false;
+        if (_disposed || _closing || _closed || IsSaveInProgress) return false;
         _closing = true;
         try
         {
@@ -118,12 +125,18 @@ public sealed partial class PhoneDiaryPage : ContentPage, IDisposable
                         Strings.Confirm_Discard).ConfigureAwait(true);
                     if (!ok || _disposed) return false;
                 }
-                if (composer.IsInserting) _pageCts.Cancel();
+                if (composer.IsInserting || _insertingTask is { IsCompleted: false })
+                    _pageCts.Cancel();
+                if (_insertingTask is { } inserting)
+                    await inserting.ConfigureAwait(true);
+                if (_disposed) return false;
                 if (composer.EditingEntry is not null)
                     composer.CancelEditCommand.Execute(null);
                 await composer.FlushDraftAsync().ConfigureAwait(true);
             }
-            return !_disposed;
+            if (_disposed) return false;
+            _closed = true;
+            return true;
         }
         finally
         {
@@ -245,9 +258,10 @@ public sealed partial class PhoneDiaryPage : ContentPage, IDisposable
     private void UpdateControlsState()
     {
         var ready = _composer is not null;
-        var idle = ready && _composer is { IsSaving: false, IsInserting: false };
-        var notSaving = ready && _composer is { IsSaving: false };
+        var notSaving = ready && !_saving && _composer is { IsSaving: false };
+        var idle = notSaving && _composer is { IsInserting: false };
         EditorBox.IsReadOnly = !notSaving;
+        CloseButton.IsEnabled = notSaving;
         SaveButton.IsEnabled = idle;
         TakePhotoButton.IsEnabled = idle;
         GalleryButton.IsEnabled = idle;
@@ -338,43 +352,67 @@ public sealed partial class PhoneDiaryPage : ContentPage, IDisposable
 
     private async void OnTakePhotoClick(object? sender, RoutedEventArgs e)
     {
-        if (_composer is null || _disposed || _composer.IsSaving || _composer.IsInserting) return;
-        var textAtStart = EditorBox.Text ?? string.Empty;
-        var caretAtStart = Math.Clamp(EditorBox.CaretIndex, 0, textAtStart.Length);
-        try
-        {
-            if (await _composer.CapturePhotoAsync(textAtStart, caretAtStart, _pageCts.Token).ConfigureAwait(true) is not { } r)
-                return;
-            InsertPhotoResult(r, caretAtStart);
-        }
-        catch (OperationCanceledException) { }
-#pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            CrashLogger.Log("PhoneDiaryPage.TakePhoto", ex);
-            if (_composer is not null) _composer.ErrorMessage = Strings.Diario_QuickEntry_Error_CameraFailed;
-        }
+        await RunInsertionAsync(
+            static (c, text, caret, ct) => c.CapturePhotoAsync(text, caret, ct),
+            "PhoneDiaryPage.TakePhoto",
+            Strings.Diario_QuickEntry_Error_CameraFailed).ConfigureAwait(true);
     }
 
     private async void OnGalleryClick(object? sender, RoutedEventArgs e)
     {
-        if (_composer is null || _disposed || _composer.IsSaving || _composer.IsInserting) return;
+        await RunInsertionAsync(
+            static (c, text, caret, ct) => c.InsertPhotosAsync(text, caret, ct),
+            "PhoneDiaryPage.Gallery",
+            Strings.Diario_Editor_InsertImageFailed).ConfigureAwait(true);
+    }
+
+    private async Task RunInsertionAsync(
+        Func<JournalQuickEntryViewModel, string, int, CancellationToken, Task<(string Text, int Caret)?>> run,
+        string logTag,
+        string errorMessage)
+    {
+        if (_composer is null || _disposed || _closing || _closed || _saving || _composer.IsSaving || _composer.IsInserting || _insertingTask is { IsCompleted: false })
+            return;
+        var composer = _composer;
         var textAtStart = EditorBox.Text ?? string.Empty;
         var caretAtStart = Math.Clamp(EditorBox.CaretIndex, 0, textAtStart.Length);
+        var task = ExecuteInsertionAsync(composer, run, textAtStart, caretAtStart, logTag, errorMessage, _pageCts.Token);
+        _insertingTask = task;
         try
         {
-            if (await _composer.InsertPhotosAsync(textAtStart, caretAtStart, _pageCts.Token).ConfigureAwait(true) is not { } r)
+            await task.ConfigureAwait(true);
+        }
+        finally
+        {
+            if (ReferenceEquals(_insertingTask, task))
+                _insertingTask = null;
+        }
+    }
+
+    private async Task ExecuteInsertionAsync(
+        JournalQuickEntryViewModel composer,
+        Func<JournalQuickEntryViewModel, string, int, CancellationToken, Task<(string Text, int Caret)?>> run,
+        string textAtStart,
+        int caretAtStart,
+        string logTag,
+        string errorMessage,
+        CancellationToken ct)
+    {
+        try
+        {
+            if (await run(composer, textAtStart, caretAtStart, ct).ConfigureAwait(true) is not { } r)
                 return;
-            InsertPhotoResult(r, caretAtStart);
+            if (!_disposed && !ct.IsCancellationRequested)
+                InsertPhotoResult(r, caretAtStart);
         }
         catch (OperationCanceledException) { }
 #pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            CrashLogger.Log("PhoneDiaryPage.Gallery", ex);
-            if (_composer is not null) _composer.ErrorMessage = Strings.Diario_Editor_InsertImageFailed;
+            CrashLogger.Log(logTag, ex);
+            if (!_disposed && ReferenceEquals(_composer, composer))
+                composer.ErrorMessage = errorMessage;
         }
     }
 
@@ -387,18 +425,24 @@ public sealed partial class PhoneDiaryPage : ContentPage, IDisposable
         EditorBox.Focus();
     }
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e) =>
+    private void OnCloseClick(object? sender, RoutedEventArgs e)
+    {
+        if (_disposed || _closing || _closed || IsSaveInProgress) return;
         CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     private async void OnSaveClick(object? sender, RoutedEventArgs e)
     {
+        if (_composer is null || _disposed || _closing || _closed || _saving || _composer.IsSaving || _composer.IsInserting) return;
+        var saved = false;
+        _saving = true;
+        UpdateControlsState();
         try
         {
-            if (_composer is null || _disposed || _composer.IsSaving || _composer.IsInserting) return;
             if (await _composer.TrySaveAsync(CancellationToken.None).ConfigureAwait(true))
             {
                 await _composer.FlushDraftAsync().ConfigureAwait(true);
-                if (!_disposed) CloseRequested?.Invoke(this, EventArgs.Empty);
+                saved = true;
             }
         }
 #pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
@@ -407,5 +451,11 @@ public sealed partial class PhoneDiaryPage : ContentPage, IDisposable
         {
             CrashLogger.Log("PhoneDiaryPage.Save", ex);
         }
+        finally
+        {
+            _saving = false;
+            if (!_disposed) UpdateControlsState();
+        }
+        if (saved && !_disposed) CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 }

@@ -579,4 +579,60 @@ public class JournalQuickEntryViewModelTests
 
         diary.Edits.Should().ContainSingle().Which.Edit.Text.Should().Be("dopo");
     }
+
+    [Fact]
+    public async Task RefreshEntriesAsync_preserves_open_edit_without_resetting_EditingEntry_or_ActiveText()
+    {
+        var (sut, diary, _, _, _, notes, _) = Build();
+        await sut.LoadAsync(Journal(), DayBoundary.Utc, isDiaryMode: true);
+        sut.Draft = "prima";
+        await sut.SaveCommand.ExecuteAsync(null);
+        sut.Draft = "seconda";
+        await sut.SaveCommand.ExecuteAsync(null);
+        var row = sut.Entries.Single(r => r.Text == "prima");
+        var other = sut.Entries.Single(r => r.Text == "seconda");
+
+        sut.BeginEditCommand.Execute(row);
+        row.EditDraft = "prima in corso";
+
+        var changed = new List<string?>();
+        sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        var gate = new TaskCompletionSource();
+        notes.NextListByHabitDelay = () => gate.Task;
+        await diary.DeleteEntryAsync(other.Id);
+        var refresh = sut.RefreshEntriesAsync();
+
+        // L'utente continua a scrivere mentre la ricarica è in volo.
+        row.EditDraft = "prima in corso aggiornata";
+        gate.SetResult();
+        await refresh;
+
+        sut.Entries.Should().ContainSingle().Which.Should().BeSameAs(row);
+        sut.EditingEntry.Should().BeSameAs(row);
+        row.IsEditing.Should().BeTrue();
+        row.EditDraft.Should().Be("prima in corso aggiornata");
+        changed.Should().NotContain(nameof(JournalQuickEntryViewModel.EditingEntry));
+        changed.Should().NotContain(nameof(JournalQuickEntryViewModel.ActiveText));
+    }
+
+    [Fact]
+    public async Task RefreshEntriesAsync_moves_open_edit_text_to_draft_when_edited_entry_was_deleted()
+    {
+        var (sut, diary, _, _, _, _, _) = Build();
+        await sut.LoadAsync(Journal(), DayBoundary.Utc, isDiaryMode: true);
+        sut.Draft = "prima";
+        await sut.SaveCommand.ExecuteAsync(null);
+        var row = sut.Entries.Single();
+
+        sut.BeginEditCommand.Execute(row);
+        row.EditDraft = "testo da salvare";
+        await diary.DeleteEntryAsync(row.Id);
+
+        await sut.RefreshEntriesAsync();
+
+        sut.Entries.Should().BeEmpty();
+        sut.EditingEntry.Should().BeNull();
+        sut.Draft.Should().Be("testo da salvare");
+    }
 }
