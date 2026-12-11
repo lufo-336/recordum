@@ -62,6 +62,8 @@ non contano (verdi in CI).
 
 ## Task 1: Frequenza «Libera» nei dati e nelle serie
 
+- [x] Fatto 2026-12-11 (Claude): enum, `ScheduleEvaluator`, cortocircuito nell'aggregatore, azzeramento in `ValidateCrossFields`, `EnumSanityTests` — verifica: Data 1025 verdi (11 rossi solo UnixOnly/Keyring/Performance, fuori dalla CI Windows), Core 200; rosso provato su Occurrences/Weekly/azzeramento. Il caso Daily era già verde (valore sconosciuto = non previsto).
+
 **Cosa.** `ScheduleType.Free` (in coda all'enum: i valori salvati sono testo, l'ordine non conta ma non si riordina).
 `tests/Recordum.Core.Tests/Enums/EnumSanityTests.cs` conta 6 valori di `ScheduleType`: diventa 7.
 - `ScheduleEvaluator`: per `Free` nessun giorno è previsto.

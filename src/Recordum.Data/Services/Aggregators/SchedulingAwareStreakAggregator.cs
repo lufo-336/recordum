@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
@@ -109,6 +109,10 @@ public sealed class SchedulingAwareStreakAggregator(
                 if (runStart is not null) runEnd = day;
                 continue;
             }
+
+            // Frequenza «Libera» (solo storico): il giorno non conta e non rompe, prima di ogni valutatore —
+            // Occurrences e Weekly ignorano IsScheduled e farebbero comunque una serie.
+            if (cfgForDay.ScheduleType == ScheduleType.Free) continue;
 
             var rules = new ScheduledRules(
                 cfgForDay.ScheduleType,

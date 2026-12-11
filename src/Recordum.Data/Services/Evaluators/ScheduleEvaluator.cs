@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 
@@ -18,6 +18,7 @@ public sealed class ScheduleEvaluator : IScheduleEvaluator
             ScheduleType.EveryXDays => rules.EveryXDays is { } x && x > 0
                 && (forDate.DayNumber - rules.HabitCreatedDate.DayNumber) % x == 0,
             ScheduleType.Monthly => MatchesMonthDays(forDate, rules.MonthlyDaysJson),
+            ScheduleType.Free => false, // solo storico: mai previsto
             _ => false
         };
     }

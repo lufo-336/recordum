@@ -690,4 +690,69 @@ public sealed class SchedulingAwareStreakAggregatorTests
         }
         finally { await fx.DisposeAsync(); }
     }
+
+    // ---- Frequenza «Libera» (TEL5-1, piano 2026-12-11-sessioni-con-durata, Task 1) ----
+
+    [Theory]
+    [InlineData(StreakMode.Daily)]
+    [InlineData(StreakMode.Occurrences)]
+    [InlineData(StreakMode.Weekly)]
+    public async Task Free_habit_with_completions_has_no_streak_in_any_mode(StreakMode mode)
+    {
+        var (fx, aggr, habitId) = await SeedAsync(
+            ScheduleType.Free, mode, StreakRecovery.None, new DateOnly(2026, 4, 6) /* lunedì */);
+        try
+        {
+            await SeedCompletionsAsync(fx, habitId, new DateOnly(2026, 4, 6), "X..X.X.XXXX...");
+
+            var runs = await aggr.GetHistoryAsync(habitId, new DateOnly(2026, 4, 6), new DateOnly(2026, 4, 19));
+            runs.Should().BeEmpty("una Libera è solo storico: niente serie, nemmeno nei modi che ignorano la frequenza");
+        }
+        finally { await fx.DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task Days_while_free_are_neutral_when_schedule_returns_to_daily()
+    {
+        var (fx, aggr, habitId) = await SeedAsync(
+            ScheduleType.Daily, StreakMode.Daily, StreakRecovery.None, new DateOnly(2026, 4, 1));
+        try
+        {
+            var clock = (FakeClock)fx.Clock;
+            var configs = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new RecordingEventBus());
+            // 1–3 aprile fatti; dal 4 al 7 Libera senza registrazioni; dall'8 di nuovo Daily e fatto.
+            await SeedCompletionsAsync(fx, habitId, new DateOnly(2026, 4, 1), "XXX....X");
+            clock.Set(new DateTimeOffset(2026, 4, 4, 0, 30, 0, TimeSpan.Zero));
+            await configs.UpsertAsync(habitId, c => c.ScheduleType = ScheduleType.Free);
+            clock.Set(new DateTimeOffset(2026, 4, 8, 0, 30, 0, TimeSpan.Zero));
+            await configs.UpsertAsync(habitId, c => c.ScheduleType = ScheduleType.Daily);
+            clock.Set(new DateTimeOffset(2026, 4, 8, 20, 0, 0, TimeSpan.Zero));
+
+            var runs = await aggr.GetHistoryAsync(habitId, new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 8));
+            var r = Assert.Single(runs);
+            r.Length.Should().Be(4, "i giorni Liberi non rompono e non contano");
+            r.Start.Should().Be(new DateOnly(2026, 4, 1));
+        }
+        finally { await fx.DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task Free_schedule_clears_schedule_fields()
+    {
+        var (fx, _, habitId) = await SeedAsync(
+            ScheduleType.WeeklyX, StreakMode.Weekly, StreakRecovery.None, new DateOnly(2026, 4, 6), weeklyTarget: 3);
+        try
+        {
+            var configs = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new RecordingEventBus());
+            await configs.UpsertAsync(habitId, c => c.ScheduleType = ScheduleType.Free);
+
+            var cfg = await configs.GetAsync(habitId);
+            cfg!.ScheduleType.Should().Be(ScheduleType.Free);
+            cfg.ScheduleWeeklyTarget.Should().BeNull();
+            cfg.ScheduleDaysJson.Should().BeNull();
+            cfg.ScheduleEveryXDays.Should().BeNull();
+            cfg.ScheduleMonthlyDaysJson.Should().BeNull();
+        }
+        finally { await fx.DisposeAsync(); }
+    }
 }
