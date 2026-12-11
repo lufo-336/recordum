@@ -605,6 +605,7 @@ public class JournalQuickEntryViewModelTests
 
         // L'utente continua a scrivere mentre la ricarica è in volo.
         row.EditDraft = "prima in corso aggiornata";
+        changed.Clear(); // la digitazione alza ActiveText di suo: conta solo cio' che fa la ricarica
         gate.SetResult();
         await refresh;
 

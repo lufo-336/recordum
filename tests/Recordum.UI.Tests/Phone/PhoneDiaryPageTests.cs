@@ -84,6 +84,10 @@ public class PhoneDiaryPageTests
     private sealed class TrackingFactory(ISubjectScreenFactory inner) : ISubjectScreenFactory
     {
         public List<TrackingScope> Scopes { get; } = [];
+
+        /// <summary>Gli scope ancora vivi: dalla Home il coordinatore dei fogli crea e libera prima uno schermo-sonda
+        /// (per decidere se l'abitudine ha un foglio suo), poi la cornice crea quello del diario.</summary>
+        public IEnumerable<TrackingScope> Live => Scopes.Where(x => !x.Disposed);
         public SubjectScreen Create()
         {
             var real = inner.Create();
@@ -754,7 +758,7 @@ public class PhoneDiaryPageTests
         {
             var page = await OpenFromHomeAsync(s, id);
             var composer = (JournalQuickEntryViewModel)page.DataContext!;
-            var scope = factory.Scopes.Should().ContainSingle().Subject;
+            var scope = factory.Live.Should().ContainSingle().Subject;
             var events = new List<string>();
             composer.PropertyChanged += (_, e) =>
             {
@@ -801,7 +805,7 @@ public class PhoneDiaryPageTests
         {
             var page = await OpenFromHomeAsync(s, id);
             var composer = (JournalQuickEntryViewModel)page.DataContext!;
-            var scope1 = factory.Scopes.Should().ContainSingle().Subject;
+            var scope1 = factory.Live.Should().ContainSingle().Subject;
             Named<TextBox>(page, "EditorBox").Text = "Voce in salvataggio";
             await PumpAsync(3);
 
@@ -833,8 +837,8 @@ public class PhoneDiaryPageTests
 
             // Doppio tocco su ✕: una sola chiusura e un solo Dispose dello scope.
             var page2 = await OpenFromHomeAsync(s, id);
-            factory.Scopes.Should().HaveCount(2);
-            var scope2 = factory.Scopes[1];
+            var scope2 = factory.Live.Should().ContainSingle().Subject;
+            scope2.Should().NotBeSameAs(scope1);
             var closeRequests = 0;
             page2.CloseRequested += (_, _) => closeRequests++;
             Named<TextBox>(page2, "EditorBox").Text = "Doppio tocco";

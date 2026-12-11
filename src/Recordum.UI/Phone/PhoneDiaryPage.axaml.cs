@@ -331,9 +331,11 @@ public sealed partial class PhoneDiaryPage : ContentPage, IDisposable
                 EditorBox.Text = text;
             var start = Math.Clamp(selectionStart, 0, text.Length);
             var end = Math.Clamp(start + Math.Max(0, selectionLength), 0, text.Length);
+            // CaretIndex prima: in Avalonia impostarlo collassa la selezione, e la barra deve lasciarla com'è
+            // (un secondo tocco su B/I toglie i marcatori dalla stessa parola).
+            EditorBox.CaretIndex = end;
             EditorBox.SelectionStart = start;
             EditorBox.SelectionEnd = end;
-            EditorBox.CaretIndex = end;
         }
         finally { _applyingToView = false; }
 
