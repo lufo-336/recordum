@@ -243,6 +243,17 @@ riga Libera, elenco sessioni nella pagina, foglio «Correggi sessione», scelta 
 creatore. Vanno insieme a TEL5-2/3/5 del Task 11 dell'onda 5 (barra in basso, pagina meno carica, aggiunta manuale): un
 solo giro di mockup. Il Task 6 parte solo con la scelta dell'autore scritta qui sotto.
 
+- [x] Fatto 2026-12-11 (Claude + autore): mockup in `docs/design/2026-12-11-sessioni-mockups/task5-telefono.{html,png}`.
+  **Scelta dell'autore:** riga Home **R1** (resta la striscia dei 5 giorni, riassunto corto «3 · 4h10» o cronometro
+  acceso in rosso, +1 e ▶/■ da 40 px con margine fino a 44; le Libere mostrano «ieri» / «3 giorni fa» al posto della
+  serie e non scoloriscono). Pagina **P1** (testa con tre cifre su una riga; scheda nuova «Oggi» prima di Cronologia e
+  Configura, con l'elenco delle sessioni, «Aggiungi sessione» e due settimane a quadratini; il calendario grande resta
+  in Cronologia; in basso una sola riga +1 e «Inizia»; barra delle schede da 40 px; «per un altro giorno» passa dal
+  giorno scelto in Cronologia). Foglio di correzione/aggiunta e creatore **approvati così**: Annulla e Salva testuali ai
+  lati del titolo (niente × piccola, TEL5-5), durata con +15 min / +30 min / +1 h, ora, «Elimina sessione» solo in
+  correzione («Nuova sessione» per l'aggiunta); «Come conti?» Volte / Sessioni con durata / Valori, frequenza «Libera
+  (solo storico)» con Obiettivo e Serie nascosti.
+
 ## Task 6: Viste (dopo il Task 5)
 
 Si scrive dal mockup approvato. Punti già fissi: `HabitRow` condivisa fra le teste mostra due pulsanti da almeno 44 px
