@@ -1,0 +1,183 @@
+<ContentPage xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:journal="using:Recordum.Presentation.ViewModels.HabitScreen.Journal"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PhoneDiaryPage"
+             x:DataType="journal:JournalQuickEntryViewModel"
+             Background="{DynamicResource Brush.Background}">
+  <!-- Diario a tutto schermo sul telefono (cornice.html schermo 4): intestazione ✕ + nome + giorno/stato bozza + Salva,
+       TextBox in serif senza riscrittura riflessa sul ViewModel, vassoio #tag sopra la barra e barra sopra tastiera. -->
+  <ContentPage.Styles>
+    <Style Selector="TextBox#EditorBox">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="TextBox#EditorBox:pointerover, TextBox#EditorBox:focus">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="TextBox#EditorBox:pointerover /template/ Border#PART_BorderElement, TextBox#EditorBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button#SaveButton">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Label}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="14,6"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button#SaveButton /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+    </Style>
+    <Style Selector="Button#SaveButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button#SaveButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+      <Setter Property="Opacity" Value="0.88"/>
+    </Style>
+    <Style Selector="Button#SaveButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+      <Setter Property="Opacity" Value="0.5"/>
+    </Style>
+    <Style Selector="Button.tag-suggestion">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="12,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.tag-suggestion:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.tag-suggestion:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Selection}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+    </Style>
+    <Style Selector="Button.toolbar-btn">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.toolbar-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.toolbar-btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+    </Style>
+    <Style Selector="Button.toolbar-btn:disabled">
+      <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+  </ContentPage.Styles>
+
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="12,10,12,6">
+      <Button x:Name="CloseButton" Classes="ghost" Width="40" Height="40" MinHeight="40" Padding="0"
+              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+              ToolTip.Tip="{x:Static res:Strings.HabitScreen_Close}"
+              AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Close}">
+        <Path Data="{StaticResource Icon.X}" Width="18" Height="18" Stretch="Uniform"
+              StrokeThickness="1.75" StrokeLineCap="Round" StrokeJoin="Round"
+              Stroke="{DynamicResource Brush.TextMuted}"/>
+      </Button>
+      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+        <TextBlock x:Name="TitleText" FontSize="16" FontWeight="SemiBold"
+                   Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="SubtitleText" FontSize="{DynamicResource FontSize.Small}"
+                   Foreground="{DynamicResource Brush.TextMuted}" FontFeatures="+tnum"
+                   TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+      <Button Grid.Column="2" x:Name="SaveButton" MinHeight="36" VerticalAlignment="Center"
+              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+              Content="{x:Static res:Strings.Diario_QuickEntry_Save}"/>
+    </Grid>
+
+    <StackPanel DockPanel.Dock="Bottom" Spacing="0">
+      <TextBlock x:Name="ErrorText" Margin="16,4,16,6" Foreground="{DynamicResource Brush.Danger}"
+                 TextWrapping="Wrap"
+                 Text="{CompiledBinding ErrorMessage}"
+                 IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"/>
+
+      <ScrollViewer MaxHeight="180" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                    IsVisible="{Binding #TagSuggestions.IsVisible}">
+        <ItemsControl x:Name="TagSuggestions" Margin="12,0,12,6"
+                      ItemsSource="{CompiledBinding InlineSuggestions}"
+                      IsVisible="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="4"/></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Button Classes="tag-suggestion"
+                      Focusable="False"
+                      Content="{CompiledBinding}"
+                      MinHeight="44"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      VerticalContentAlignment="Center"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <Border x:Name="ToolbarBar" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0"
+              Background="{DynamicResource Brush.Pane}">
+        <UniformGrid Rows="1">
+          <Button x:Name="HeadingButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                  Content="H" FontWeight="SemiBold"/>
+          <Button x:Name="BoldButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                  Content="B" FontWeight="Bold"/>
+          <Button x:Name="ItalicButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                  Content="I" FontStyle="Italic" FontFamily="{DynamicResource Font.Serif}"/>
+          <Button x:Name="BulletButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                  Content="•" FontWeight="SemiBold"/>
+          <Button x:Name="HashButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                  Content="#" FontWeight="SemiBold"/>
+          <Button x:Name="TakePhotoButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                  IsVisible="{CompiledBinding CanCapturePhoto, FallbackValue=False}"
+                  ToolTip.Tip="{x:Static res:Strings.Diario_QuickEntry_TakePhoto}"
+                  AutomationProperties.Name="{x:Static res:Strings.Diario_QuickEntry_TakePhoto}">
+            <Path Data="{StaticResource Icon.Camera}" Width="18" Height="18" Stretch="Uniform"
+                  Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
+                  StrokeLineCap="Round" StrokeJoin="Round"/>
+          </Button>
+          <Button x:Name="GalleryButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                  ToolTip.Tip="{x:Static res:Strings.Diario_QuickEntry_FromGallery}"
+                  AutomationProperties.Name="{x:Static res:Strings.Diario_QuickEntry_FromGallery}">
+            <Path Data="{StaticResource Icon.Image}" Width="18" Height="18" Stretch="Uniform"
+                  Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
+                  StrokeLineCap="Round" StrokeJoin="Round"/>
+          </Button>
+        </UniformGrid>
+      </Border>
+    </StackPanel>
+
+    <TextBox x:Name="EditorBox"
+             AcceptsReturn="True"
+             TextWrapping="Wrap"
+             FontFamily="{DynamicResource Font.Serif}"
+             FontSize="16"
+             Padding="18,8,18,16"
+             VerticalAlignment="Stretch"
+             HorizontalAlignment="Stretch"
+             VerticalContentAlignment="Top"
+             ScrollViewer.VerticalScrollBarVisibility="Auto"
+             AutomationProperties.Name="{x:Static res:Strings.Diario_Editor_Name}"/>
+  </DockPanel>
+</ContentPage>

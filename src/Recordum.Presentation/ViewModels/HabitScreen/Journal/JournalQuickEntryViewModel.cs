@@ -18,6 +18,14 @@ using Recordum.Core.Text;
 
 namespace Recordum.Presentation.ViewModels.HabitScreen.Journal;
 
+/// <summary>Stato della scrittura della bozza locale (<c>diary.draft.&lt;id&gt;</c>).</summary>
+public enum JournalDraftStatus
+{
+    Idle,
+    Saving,
+    Saved,
+}
+
 /// <summary>Composer "nota veloce" della colonna Diario (Onda 2.4, U7). Ogni salvataggio e' una
 /// voce di diario vera — Nota(Diario) + Completion via IDiaryService — cosi' streak, heatmap e
 /// cifra chiave funzionano senza semantica nuova. Le foto si importano (normalizzano) quando le scegli, cosi'
@@ -49,6 +57,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     [ObservableProperty] private string _draft = string.Empty;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private bool _isSaving;
+    [ObservableProperty] private JournalDraftStatus _draftStatus = JournalDraftStatus.Idle;
 
     private IReadOnlyList<string> _knownTags = [];
     private string _inlineText = string.Empty;
@@ -211,6 +220,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         // altrimenti il composer si apre sul giorno che diceva il vecchio confine.
         _dayBoundary = dayBoundary;
         _day = Today();
+        OnPropertyChanged(nameof(Day));
         _draftRestoring = true; // azzerare lo stato qui non e' una modifica dell'utente: non deve riscrivere la bozza
         try
         {
@@ -219,6 +229,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
             PendingPhotos.Clear();
             PropertyTags.Tags.Clear();
             InlineSuggestions = [];
+            DraftStatus = JournalDraftStatus.Idle;
         }
         finally { _draftRestoring = false; }
         await RefreshKnownTagsAsync(ct).ConfigureAwait(true);
@@ -260,6 +271,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     {
         if (_draftRestoring || _habitNodeId == Guid.Empty) return;
         _draftDirty = true;
+        DraftStatus = JournalDraftStatus.Saving;
         if (_draftWriting) return; // la scrittura in volo, finita, rilegge lo stato e riscrive
         _draftWriting = true;
         _draftTask = WriteDraftLoopAsync();
@@ -270,16 +282,20 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     {
         try
         {
+            var lastSucceeded = false;
+            var lastEmpty = true;
             while (_draftDirty)
             {
                 _draftDirty = false;
                 var key = DraftKey; // chiave e valore presi insieme, per questa scrittura
                 var json = BuildDraftJson();
+                lastEmpty = string.IsNullOrEmpty(json);
                 try
                 {
                     await _appSettings.SetAsync(key, json).AsTask().ConfigureAwait(true);
                     // Il messaggio di bozza sparisce alla prima scrittura riuscita; un errore di Salva non si nasconde.
                     if (ErrorMessage == Strings.Diario_Editor_DraftFailed) ErrorMessage = null;
+                    lastSucceeded = true;
                 }
 #pragma warning disable CA1031 // un errore di scrittura non ferma l'editor: si mostra e il testo resta
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -287,8 +303,11 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
                 {
                     System.Diagnostics.Debug.WriteLine($"JournalQuickEntryViewModel draft write failed: {ex}");
                     ErrorMessage = Strings.Diario_Editor_DraftFailed;
+                    lastSucceeded = false;
                 }
             }
+            if (!_draftDirty)
+                DraftStatus = lastSucceeded && !lastEmpty ? JournalDraftStatus.Saved : JournalDraftStatus.Idle;
         }
         finally { _draftWriting = false; }
     }
@@ -339,6 +358,10 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
                 _day = previous;
                 await ReloadEntriesAsync(ct).ConfigureAwait(true);
             }
+            else
+            {
+                OnPropertyChanged(nameof(Day));
+            }
         }
         _draftRestoring = true;
         try
@@ -353,6 +376,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
                 row.EditTags?.Tags.Clear();
                 foreach (var t in dto.EditTags ?? []) row.EditTags?.Tags.Add(t);
             }
+            DraftStatus = HasDraftContent ? JournalDraftStatus.Saved : JournalDraftStatus.Idle;
         }
         finally { _draftRestoring = false; }
     }
@@ -389,6 +413,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         // ricarica, o la riga in modifica sparisce e la prossima battuta scrive editNoteId:null (C1).
         if (day == _day) return;
         _day = day;
+        OnPropertyChanged(nameof(Day));
         if (HasDraftContent) ScheduleDraftWrite(); // il giorno memorizzato segue quello che l'utente vede
         _ = ReloadEntriesGuardedAsync();
     }

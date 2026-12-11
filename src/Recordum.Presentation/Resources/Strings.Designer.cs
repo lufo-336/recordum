@@ -664,6 +664,14 @@ public static class Strings
     public static string Phone_Backup_NoDestination => Get("Phone.Backup.NoDestination");
     public static string Phone_Restore_ChooseFile => Get("Phone.Restore.ChooseFile");
     public static string Phone_Restore_NoFile => Get("Phone.Restore.NoFile");
+    public static string Phone_Diary_Placeholder => Get("Phone.Diary.Placeholder");
+    public static string Phone_Diary_DraftSaved => Get("Phone.Diary.DraftSaved");
+    public static string Phone_Diary_DraftSaving => Get("Phone.Diary.DraftSaving");
+    public static string Phone_Diary_Toolbar_Heading => Get("Phone.Diary.Toolbar.Heading");
+    public static string Phone_Diary_Toolbar_Bold => Get("Phone.Diary.Toolbar.Bold");
+    public static string Phone_Diary_Toolbar_Italic => Get("Phone.Diary.Toolbar.Italic");
+    public static string Phone_Diary_Toolbar_BulletList => Get("Phone.Diary.Toolbar.BulletList");
+    public static string Phone_Diary_Toolbar_Tag => Get("Phone.Diary.Toolbar.Tag");
     public static string Phone_Settings_LastBackup => Get("Phone.Settings.LastBackup");
     public static string Phone_Settings_NoBackup => Get("Phone.Settings.NoBackup");
     public static string Dialog_Cancel => Get("Dialog.Cancel");

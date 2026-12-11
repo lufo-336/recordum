@@ -4,10 +4,12 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Enums;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels;
+using Recordum.Presentation.ViewModels.HabitScreen.Journal;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
 using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Settings;
@@ -29,6 +31,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private readonly ISubjectScreenFactory _screens;
     private readonly IServiceScopeFactory? _scopes;
     private readonly List<PhoneHabitPage> _pushedPages = [];
+    private readonly List<PhoneDiaryPage> _pushedDiaryPages = [];
     private readonly List<Page> _pushedCreationPages = [];
     private readonly List<PhoneSettingsCategoryPage> _pushedSettingsPages = [];
     private readonly List<Page> _pushedBackupPages = [];
@@ -147,7 +150,10 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         {
             var margin = new Thickness(0, 0, 0, Sheet.IsOpen ? 0 : inset);
             if (NavigationHost.Margin != margin) NavigationHost.Margin = margin;
+            _keyboardOpen = inset > 0;
+            UpdateTabStrip();
         });
+        Tabs.TemplateApplied += (_, _) => Dispatcher.UIThread.Post(UpdateTabStrip, DispatcherPriority.Loaded);
 
         // Popped per ogni pagina tolta (anche da PopToPage); PageRemoved per RemovePage; PoppedToRoot riallinea.
         Today.PropertyChanged += OnTodayPropertyChanged;
@@ -228,6 +234,11 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             if (recording && row.HabitType is HabitType.Counter or HabitType.State or HabitType.Resistance or HabitType.Journal
                 && await _sheets.OpenForHomeRowAsync(this, _screens, id, row.RecordDay).ConfigureAwait(true) is not null)
                 return;
+            if (recording && row.HabitType == HabitType.Journal)
+            {
+                await PushDiaryAsync(id, row.RecordDay).ConfigureAwait(true);
+                return;
+            }
             // Come sul computer (MainWindowViewModel.LandOnHomeDayAsync): un gruppo resta su oggi; un'abitudine va sul
             // giorno della Home solo se la Home è su un altro giorno (RecordDay), altrimenti sul proprio oggi, che col
             // suo reset può essere diverso da quello dell'app.
@@ -270,6 +281,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         var subject = _screens.Create();
         var page = new PhoneHabitPage(subject, title, habitNodeId);
         page.ChildSelected += OnRowOpened;
+        page.DiaryRequested += OnHabitDiaryRequested;
         _pushedPages.Add(page);
         try
         {
@@ -289,6 +301,118 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     }
 
     private bool IsAlive(PhoneHabitPage page) => !_disposed && _pushedPages.Contains(page);
+
+    private bool IsDiaryAlive(PhoneDiaryPage page) => !_disposed && _pushedDiaryPages.Contains(page);
+
+    private async void OnHabitDiaryRequested(object? sender, JournalEntryRowViewModel? entry)
+    {
+        try
+        {
+            if (sender is not PhoneHabitPage page || !IsAlive(page)) return;
+            await PushDiaryAsync(page.Subject, entry).ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneShell.OpenDiary", ex);
+        }
+    }
+
+    /// <summary>Spinge la pagina del diario a tutto schermo su Oggi (gesto Diario dalla Home).</summary>
+    public async Task<PhoneDiaryPage?> PushDiaryAsync(Guid habitNodeId, DateOnly? day)
+    {
+        if (_disposed) return null;
+        if (!ReferenceEquals(Tabs.SelectedPage, Today)) Tabs.SelectedIndex = 0;
+        if (Today.IsNavigating) return null;
+        if (Today.CurrentPage is PhoneDiaryPage current) return current;
+
+        var subject = _screens.Create();
+        var page = new PhoneDiaryPage(subject, ownsScreen: true);
+        page.CloseRequested += OnDiaryCloseRequested;
+        _pushedDiaryPages.Add(page);
+        try
+        {
+            await Today.PushAsync(page).ConfigureAwait(true);
+            if (!IsDiaryAlive(page)) return null;
+            await subject.Screen.LoadAsync(habitNodeId).ConfigureAwait(true);
+            if (!IsDiaryAlive(page)) return null;
+            if (day is { } d && subject.Screen.SelectedDay != d)
+                await subject.Screen.SelectDayAsync(d).ConfigureAwait(true);
+            return IsDiaryAlive(page) ? page : null;
+        }
+        catch
+        {
+            if (_pushedDiaryPages.Remove(page))
+            {
+                page.CloseRequested -= OnDiaryCloseRequested;
+                page.Dispose();
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Spinge la pagina del diario riusando lo schermo già carico della pagina abitudine ("Scrivi" o "Modifica").</summary>
+    public async Task<PhoneDiaryPage?> PushDiaryAsync(SubjectScreen subject, JournalEntryRowViewModel? entryToEdit = null)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        if (_disposed) return null;
+        if (!ReferenceEquals(Tabs.SelectedPage, Today)) Tabs.SelectedIndex = 0;
+        if (Today.IsNavigating) return null;
+        if (Today.CurrentPage is PhoneDiaryPage current) return current;
+
+        if (entryToEdit is not null && subject.Screen.JournalQuickEntry is { } composer)
+        {
+            await composer.BeginEditCommand.ExecuteAsync(entryToEdit).ConfigureAwait(true);
+            if (!ReferenceEquals(composer.EditingEntry, entryToEdit)) return null;
+        }
+
+        var page = new PhoneDiaryPage(subject, ownsScreen: false);
+        page.CloseRequested += OnDiaryCloseRequested;
+        _pushedDiaryPages.Add(page);
+        try
+        {
+            await Today.PushAsync(page).ConfigureAwait(true);
+            return IsDiaryAlive(page) ? page : null;
+        }
+        catch
+        {
+            if (_pushedDiaryPages.Remove(page))
+            {
+                page.CloseRequested -= OnDiaryCloseRequested;
+                page.Dispose();
+            }
+            throw;
+        }
+    }
+
+    private void OnDiaryCloseRequested(object? sender, EventArgs e)
+    {
+        if (sender is PhoneDiaryPage diary)
+            _ = CloseDiaryAndLogAsync(diary);
+    }
+
+    private async Task CloseDiaryAndLogAsync(PhoneDiaryPage diary)
+    {
+        try
+        {
+            if (_disposed || !IsDiaryAlive(diary)) return;
+            if (!await diary.RequestCloseAsync().ConfigureAwait(true)) return;
+            await WaitForTodayIdleAsync().ConfigureAwait(true);
+            if (_disposed || !IsDiaryAlive(diary)) return;
+            if (ReferenceEquals(Today.CurrentPage, diary))
+                await Today.PopAsync().ConfigureAwait(true);
+            else if (Today.NavigationStack.Contains(diary))
+                Today.RemovePage(diary);
+            Release(diary);
+        }
+#pragma warning disable CA1031 // chiusura asincrona dal tasto Indietro o ✕: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneShell.CloseDiary", ex);
+        }
+    }
 
     /// <summary>Spinge il selettore dei modelli su Oggi e attende la scelta; se chiede il creatore ("Da zero" o
     /// "Personalizza…") sostituisce la pagina del selettore col creatore e ne restituisce l'esito.</summary>
@@ -387,6 +511,23 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     {
         if (e.Property.Name == nameof(NavigationPage.IsNavigating) && !Today.IsNavigating)
             CompleteTodayIdleWaiters();
+        if (e.Property.Name is nameof(NavigationPage.CurrentPage) or nameof(NavigationPage.IsNavigating))
+            UpdateTabStrip();
+    }
+
+    private bool _keyboardOpen;
+
+    /// <summary>La barra delle schede si nasconde con la tastiera aperta (non ruba spazio sopra la tastiera, TEL5-4) e sotto
+    /// il diario a tutto schermo (cornice.html, schermo 4). È la parte <c>PART_TabStrip</c> del template di
+    /// <see cref="TabbedPage"/>: <see cref="TabbedPage"/> non ha una proprietà per nasconderla.</summary>
+    private void UpdateTabStrip()
+    {
+        if (_disposed) return;
+        var strip = Tabs.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "PART_TabStrip");
+        if (strip is null) return;
+        var diaryOnTop = ReferenceEquals(Tabs.SelectedPage, Today) && Today.CurrentPage is PhoneDiaryPage;
+        var visible = !_keyboardOpen && !diaryOnTop;
+        if (strip.IsVisible != visible) strip.IsVisible = visible;
     }
 
     private void CompleteTodayIdleWaiters()
@@ -419,6 +560,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 
     private void OnTabsPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        if (e.Property.Name == nameof(TabbedPage.SelectedPage)) UpdateTabStrip();
         if (e.Property.Name == nameof(TabbedPage.SelectedPage)
             && ReferenceEquals(Tabs.SelectedPage, Settings)
             && _settingsRoot is not null
@@ -599,6 +741,11 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             if (nav.IsNavigating) return true;
             if (nav.CurrentPage is PhoneBackupPage { IsRunning: true } or PhoneRestorePage { IsRunning: true })
                 return true;
+            if (nav.CurrentPage is PhoneDiaryPage diary)
+            {
+                _ = CloseDiaryAndLogAsync(diary);
+                return true;
+            }
             if (nav.StackDepth > 1)
             {
                 _ = PopAndLogAsync(nav);
@@ -632,9 +779,16 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         if (page is PhoneHabitPage habit && _pushedPages.Remove(habit))
         {
             habit.ChildSelected -= OnRowOpened;
+            habit.DiaryRequested -= OnHabitDiaryRequested;
             habit.Dispose();
             if (_pushedPages.Count == 0 && _home.SelectedRow is { IsGroup: true } selected && selected.HabitNodeId == habit.HabitNodeId)
                 _home.SelectedRow = null;
+            return;
+        }
+        if (page is PhoneDiaryPage diary && _pushedDiaryPages.Remove(diary))
+        {
+            diary.CloseRequested -= OnDiaryCloseRequested;
+            diary.Dispose();
             return;
         }
         if (page is (PhoneTemplatePickerPage or PhoneCreatorPage) && _pushedCreationPages.Remove(page))
@@ -644,6 +798,8 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private void ReleaseMissing()
     {
         foreach (var page in _pushedPages.Where(p => !Today.NavigationStack.Contains(p)).ToList())
+            Release(page);
+        foreach (var page in _pushedDiaryPages.Where(p => !Today.NavigationStack.Contains(p)).ToList())
             Release(page);
         foreach (var page in _pushedCreationPages.Where(p => !Today.NavigationStack.Contains(p)).ToList())
             Release(page);
@@ -718,6 +874,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     public static double KeyboardInset(double viewHeight, InputPaneState state, Rect occluded) =>
         KeyboardInsetTracker.ComputeInset(viewHeight, state, occluded);
 
+    internal void ApplyKeyboardInsetForTest(InputPaneState state, Rect occluded) =>
+        _keyboardTracker.Apply(state, occluded);
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         DetachTopLevel();
@@ -759,9 +918,21 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         _keyboardTracker.Dispose();
         DetachTopLevel();
         foreach (var page in _pushedPages)
+        {
+            page.ChildSelected -= OnRowOpened;
+            page.DiaryRequested -= OnHabitDiaryRequested;
             page.Dispose();
+        }
         _pushedPages.Clear();
         foreach (var page in Today.NavigationStack.OfType<PhoneHabitPage>())
+            page.Dispose();
+        foreach (var page in _pushedDiaryPages)
+        {
+            page.CloseRequested -= OnDiaryCloseRequested;
+            page.Dispose();
+        }
+        _pushedDiaryPages.Clear();
+        foreach (var page in Today.NavigationStack.OfType<PhoneDiaryPage>())
             page.Dispose();
         foreach (var page in _pushedCreationPages)
             ((IDisposable)page).Dispose();

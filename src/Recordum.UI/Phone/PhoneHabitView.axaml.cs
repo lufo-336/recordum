@@ -1,12 +1,14 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Recordum.Presentation.ViewModels.HabitScreen;
+using Recordum.Presentation.ViewModels.HabitScreen.Journal;
 using Recordum.Presentation.ViewModels.HabitScreen.Today;
 using Recordum.Presentation.ViewModels.Timer;
 using Recordum.UI.Converters;
@@ -53,6 +55,9 @@ public sealed partial class PhoneHabitView : HabitCommandScope
     private Control? _openSheetScope;
     private bool _updatingSection;
     private bool _syncingSegments;
+
+    /// <summary>Chiede alla cornice di aprire <see cref="PhoneDiaryPage"/> (nuova voce se argomento null, altrimenti modifica).</summary>
+    public event EventHandler<JournalEntryRowViewModel?>? DiaryRequested;
 
     private Flyout OtherDayFlyout => (Flyout)OtherDayButton.Flyout!;
 
@@ -255,7 +260,7 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         }
     }
 
-    private static ContentControl BuildSectionView(HabitScreenViewModel vm, HabitColumn section) => section switch
+    private ContentControl BuildSectionView(HabitScreenViewModel vm, HabitColumn section) => section switch
     {
         HabitColumn.Panoramica => new PanoramicaColumnView { DataContext = vm },
         HabitColumn.Diario => BuildDiarioHost(vm),
@@ -265,11 +270,25 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         _ => new CronologiaColumnView { DataContext = vm },
     };
 
-    private static ContentControl BuildDiarioHost(HabitScreenViewModel vm)
+    private ContentControl BuildDiarioHost(HabitScreenViewModel vm)
     {
         var host = new ContentControl { Name = "DiarioHost", Content = vm.QuickEntryShownInDiario };
-        host.DataTemplates.Add(new JournalComposerTemplate());
+        host.DataTemplates.Add(new PhoneDiarioTemplate(row => DiaryRequested?.Invoke(this, row)));
         return host;
+    }
+
+    private sealed class PhoneDiarioTemplate(Action<JournalEntryRowViewModel> onEdit) : IDataTemplate
+    {
+        public bool Match(object? data) => data is JournalQuickEntryViewModel;
+
+        public Control? Build(object? param)
+        {
+            if (param is not JournalQuickEntryViewModel vm) return null;
+            if (!vm.IsDiaryMode) return new JournalQuickEntryView();
+            var view = new PhoneDiarySectionView();
+            view.EditRequested += (_, row) => onEdit(row);
+            return view;
+        }
     }
 
     private void RebuildCommand()
@@ -280,7 +299,12 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         CommandHost.IsVisible = _vm is not null && !isSheetCase && !_vm.IsGroupNode;
         CommandHost.Child = _vm is null || isSheetCase ? null : HeadCommandTemplate.Build(_vm);
         if (CommandHost.Child is AbstinenceCommandView abstinence) abstinence.UseSheetForLapse(OnRecordClick);
+        if (CommandHost.Child is JournalCommandView journal && _vm?.JournalQuickEntry is { IsDiaryMode: true })
+            journal.UseDiaryPage(OnWriteDiaryClick);
     }
+
+    private void OnWriteDiaryClick(object? sender, RoutedEventArgs e) =>
+        DiaryRequested?.Invoke(this, null);
 
     // ■ del cronometro nella testa: "Annulla" per 5 s nella barra della cornice (onda 5, Task 4). Con un foglio aperto
     // la mostra il foglio stesso, sopra la velatura.

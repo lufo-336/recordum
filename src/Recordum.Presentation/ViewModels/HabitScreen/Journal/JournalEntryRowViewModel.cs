@@ -103,7 +103,7 @@ public sealed partial class JournalEntryRowViewModel : ObservableObject
     }
 
     /// <summary>Qualcosa e' cambiato rispetto a quando e' iniziata la modifica (serve a chiedere conferma prima di scartarla).</summary>
-    internal bool HasChanges =>
+    public bool HasChanges =>
         IsEditing
         && (EditDraft != Text
             || AddedPhotos.Count > 0

@@ -2973,6 +2973,30 @@ Dettagli: {0}</value>
   <data name="Phone.Restore.NoFile" xml:space="preserve">
     <value>Nessun file scelto</value>
   </data>
+  <data name="Phone.Diary.Placeholder" xml:space="preserve">
+    <value>Scrivi…</value>
+  </data>
+  <data name="Phone.Diary.DraftSaved" xml:space="preserve">
+    <value>{0} · bozza salvata</value>
+  </data>
+  <data name="Phone.Diary.DraftSaving" xml:space="preserve">
+    <value>{0} · salvataggio…</value>
+  </data>
+  <data name="Phone.Diary.Toolbar.Heading" xml:space="preserve">
+    <value>Titolo</value>
+  </data>
+  <data name="Phone.Diary.Toolbar.Bold" xml:space="preserve">
+    <value>Grassetto</value>
+  </data>
+  <data name="Phone.Diary.Toolbar.Italic" xml:space="preserve">
+    <value>Corsivo</value>
+  </data>
+  <data name="Phone.Diary.Toolbar.BulletList" xml:space="preserve">
+    <value>Elenco puntato</value>
+  </data>
+  <data name="Phone.Diary.Toolbar.Tag" xml:space="preserve">
+    <value>Inserisci tag</value>
+  </data>
   <data name="Security.Group.Opening" xml:space="preserve">
     <value>Apertura</value>
   </data>
