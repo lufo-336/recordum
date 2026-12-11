@@ -29,6 +29,16 @@ public sealed partial class SeriesLabelRowViewModel : ObservableObject
     [ObservableProperty] private string _name = string.Empty;
 }
 
+/// <summary>Come si conta nel creatore (TEL5-1 §4.7): per volte, per sessioni con durata, o per valori.</summary>
+public enum CounterCountingMode
+{
+    Times,
+    Sessions,
+    Values,
+}
+
+public sealed record CounterModeOption(CounterCountingMode Mode, string Label);
+
 /// <summary>The creator's number boxes whose rejected text must block "Create habit" (the view reports them through
 /// <see cref="HabitBuilderViewModel.SetInputRejected"/>): their empty value is a valid "none", so clearing it alone would
 /// let a red box create the habit without what it shows.</summary>
@@ -219,9 +229,20 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     /// mostra: e' di Configura (spec §6.4); qui viaggia solo dal modello alla richiesta di creazione.</summary>
     [ObservableProperty] private string? _description;
     [ObservableProperty] private bool _countsOccurrences;
+    [ObservableProperty] private bool _sessions;
+    [ObservableProperty] private CounterCountingMode _counterMode = CounterCountingMode.Values;
     [ObservableProperty] private bool _abstinence;
     [ObservableProperty] private HabitType _derivedType = HabitType.Action;
     [ObservableProperty] private Guid? _createdHabitNodeId;
+
+    private bool _syncingCountingMode;
+
+    public IReadOnlyList<CounterModeOption> CounterModeOptions { get; } =
+    [
+        new(CounterCountingMode.Times, Strings.HabitBuilder_CountHow_Times),
+        new(CounterCountingMode.Sessions, Strings.HabitBuilder_CountHow_Sessions),
+        new(CounterCountingMode.Values, Strings.HabitBuilder_CountHow_Values),
+    ];
 
     /// <summary>Counter-only knob (U8): can this habit be recorded multiple times a day (named
     /// series) or once (a second same-day save sums into the day total)? Flows into the launched
@@ -303,7 +324,14 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         // "testo": lo dice il tipo, e un contatore senza metriche e' un contatore nudo.
         var habitType = Enum.TryParse<HabitType>(payload.Node?.HabitType, ignoreCase: true, out var ht) ? ht : HabitType.Action;
         var metrics = payload.Metrics?.Where(m => !string.IsNullOrWhiteSpace(m.Name)).ToList() ?? [];
+        var metricTypes = metrics.Select(m => ParseEnum(m.Type, MetricType.Integer)).ToList();
+        var hasIntegratedTimer = config?.HasIntegratedTimer == true;
+        var timerMode = config?.TimerMode is { } tm && Enum.TryParse<TimerMode>(tm, ignoreCase: true, out var parsedTm)
+            ? parsedTm
+            : (TimerMode?)null;
+        var isSessionCounter = SessionCounterRules.IsSessionCounter(habitType, hasIntegratedTimer, timerMode, metricTypes);
         if (habitType == HabitType.Resistance) Abstinence = true;
+        else if (isSessionCounter) CounterMode = CounterCountingMode.Sessions;
         else if (habitType == HabitType.Counter && metrics.Count == 0) CountsOccurrences = true;
         else if (habitType == HabitType.Journal) AddField(FieldNature.Text);
         foreach (var m in metrics) LoadMetric(m, payload, Text);
@@ -457,7 +485,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         Enum.TryParse<TEnum>(value, ignoreCase: true, out var parsed) ? parsed : fallback;
 
     private HabitComposition Snapshot() =>
-        new(Fields.Select(f => f.Nature).ToList(), CountsOccurrences, Abstinence);
+        new(Fields.Select(f => f.Nature).ToList(), CountsOccurrences, Abstinence, Sessions);
 
     public bool CanAddField(FieldNature nature) => HabitCompositionRules.CanAddField(Snapshot(), nature);
 
@@ -481,7 +509,8 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
                 FieldNature.Scale => Strings.HabitBuilder_Tile_Scale_Hint,
                 _ => Strings.HabitBuilder_Tile_Text_Hint,
             };
-        if (c.CountsOccurrences) return Strings.HabitBuilder_Tile_Disabled_Counter;
+        if (c.Sessions && nature == FieldNature.Time) return Strings.HabitBuilder_Field_TimeInSessions_Hint;
+        if (c.CountsOccurrences && !c.Sessions) return Strings.HabitBuilder_Tile_Disabled_Counter;
         var hasText = c.Fields.Contains(FieldNature.Text);
         return nature switch
         {
@@ -522,7 +551,95 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     /// a hint. Bound to the palette <c>IsEnabled</c>.</summary>
     public bool FieldsAllowed => !CountsOccurrences;
 
-    partial void OnCountsOccurrencesChanged(bool value) => Recompute();
+    partial void OnCounterModeChanged(CounterCountingMode value)
+    {
+        if (_syncingCountingMode) return;
+        _syncingCountingMode = true;
+        try
+        {
+            switch (value)
+            {
+                case CounterCountingMode.Times:
+                    Sessions = false;
+                    if (HabitCompositionRules.CanEnableCounter(Snapshot()))
+                        CountsOccurrences = true;
+                    break;
+                case CounterCountingMode.Sessions:
+                    CountsOccurrences = false;
+                    Abstinence = false;
+                    RemoveIncompatibleSessionFields();
+                    Sessions = true;
+                    break;
+                case CounterCountingMode.Values:
+                    CountsOccurrences = false;
+                    Sessions = false;
+                    break;
+            }
+        }
+        finally
+        {
+            _syncingCountingMode = false;
+        }
+        Recompute();
+    }
+
+    partial void OnCountsOccurrencesChanged(bool value)
+    {
+        if (_syncingCountingMode) return;
+        _syncingCountingMode = true;
+        try
+        {
+            if (value)
+            {
+                Sessions = false;
+                CounterMode = CounterCountingMode.Times;
+            }
+            else if (!Sessions)
+            {
+                CounterMode = CounterCountingMode.Values;
+            }
+        }
+        finally
+        {
+            _syncingCountingMode = false;
+        }
+        Recompute();
+    }
+
+    partial void OnSessionsChanged(bool value)
+    {
+        if (_syncingCountingMode) return;
+        _syncingCountingMode = true;
+        try
+        {
+            if (value)
+            {
+                CountsOccurrences = false;
+                Abstinence = false;
+                RemoveIncompatibleSessionFields();
+                CounterMode = CounterCountingMode.Sessions;
+            }
+            else
+            {
+                CounterMode = CountsOccurrences ? CounterCountingMode.Times : CounterCountingMode.Values;
+            }
+        }
+        finally
+        {
+            _syncingCountingMode = false;
+        }
+        Recompute();
+    }
+
+    private void RemoveIncompatibleSessionFields()
+    {
+        for (var i = Fields.Count - 1; i >= 0; i--)
+        {
+            if (Fields[i].Nature is FieldNature.Time or FieldNature.Text)
+                RemoveField(Fields[i]);
+        }
+    }
+
     partial void OnAbstinenceChanged(bool value) => Recompute();
 
     [RelayCommand]
@@ -609,7 +726,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         // segments) when it goes false — a tap counter has no per-segment fields to record, so the
         // brick switches itself off rather than leaving orphaned segments in a draft that no longer
         // supports them (same pattern as GoalBrick).
-        SessionBrick.IsAvailable = DerivedType == HabitType.Counter && !CountsOccurrences;
+        SessionBrick.IsAvailable = DerivedType == HabitType.Counter && !CountsOccurrences && !Sessions;
         Preview = _previewFactory.Build(BuildPreviewInput());
         OnPropertyChanged(nameof(ShowStreak));
         OnPropertyChanged(nameof(CanEnableCounter));
@@ -831,7 +948,15 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     {
         var cfg = new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = nodeId, Repeatable = Repeatable };
         Schedule.ApplyTo(cfg);
-        SessionBrick.ApplyTo(cfg);
+        if (Sessions)
+        {
+            cfg.HasIntegratedTimer = true;
+            cfg.TimerMode = TimerMode.Stopwatch;
+        }
+        else
+        {
+            SessionBrick.ApplyTo(cfg);
+        }
         var labels = NamedSeriesLabels();
         cfg.SeriesLabelsJson = Repeatable && labels.Length > 0 ? JsonSerializer.Serialize(labels) : null;
         return cfg;
@@ -861,7 +986,8 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
             ? SessionBrick.Segments.Select(s => s.Name).Where(n => !string.IsNullOrWhiteSpace(n)).ToList()
             : [],
         GoalTarget: GoalBrick.HasGoal ? GoalBrick.Target : null,
-        IsFreeSchedule: Schedule.IsFree);
+        IsFreeSchedule: Schedule.IsFree,
+        IsSessionCounter: Sessions);
 
     // One reading per value of the scale (GIO-23: the names live in the scale's anchors, read through ScaleText).
     private List<string> ScaleLabelsOf(Guid? scaleId) =>

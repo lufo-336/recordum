@@ -28,7 +28,8 @@ public sealed record BuilderPreviewInput(
     IReadOnlyList<string> SeriesLabels,
     IReadOnlyList<string> SegmentNames,
     decimal? GoalTarget,
-    bool IsFreeSchedule = false);
+    bool IsFreeSchedule = false,
+    bool IsSessionCounter = false);
 
 /// <summary>The minimal visual model of a Home row (spec §3): the production
 /// <c>HomeRowViewModel</c> is too coupled to be reused here — four services and the tree machinery —

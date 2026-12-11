@@ -34,6 +34,7 @@ public sealed partial class HomeRowSectionViewModel(IHabitUiPrefsService uiPrefs
 
     private HabitType? _type;
     private bool _isFreeSchedule;
+    private bool _isSessionCounter;
     private (string Name, string Color, string? Icon) _identity = (string.Empty, "#888888", null);
 
     /// <summary>Nome, colore e icona dell'editor (li passa <c>HabitEditorViewModel</c>): la riga di campione li mostra.</summary>
@@ -63,7 +64,7 @@ public sealed partial class HomeRowSectionViewModel(IHabitUiPrefsService uiPrefs
     public override bool IsApplicable(NodeType node, HabitType? habit)
         => node == NodeType.Habit && habit is not null;
 
-    public async Task LoadAsync(HabitNode node, bool isFreeSchedule = false)
+    public async Task LoadAsync(HabitNode node, bool isFreeSchedule = false, bool isSessionCounter = false)
     {
         _loading = true;
         try
@@ -73,6 +74,7 @@ public sealed partial class HomeRowSectionViewModel(IHabitUiPrefsService uiPrefs
             var type = node.HabitType ?? HabitType.Action;
             _type = type;
             _isFreeSchedule = isFreeSchedule;
+            _isSessionCounter = isSessionCounter;
 
             PopulateKeyFigureOptions(type, prefs);
 
@@ -98,7 +100,7 @@ public sealed partial class HomeRowSectionViewModel(IHabitUiPrefsService uiPrefs
         try
         {
             KeyFigureOptions.Clear();
-            foreach (var kind in HomeRowPresentation.AllowedKeyFigures(type, _isFreeSchedule))
+            foreach (var kind in HomeRowPresentation.AllowedKeyFigures(type, _isFreeSchedule, _isSessionCounter))
                 KeyFigureOptions.Add(new KeyFigureOption(kind, KeyFigureLabel(kind)));
             var target = current is { } c && KeyFigureOptions.Any(o => o.Kind == c)
                 ? c
@@ -114,9 +116,9 @@ public sealed partial class HomeRowSectionViewModel(IHabitUiPrefsService uiPrefs
     private void PopulateKeyFigureOptions(HabitType type, HabitUiPrefs prefs)
     {
         KeyFigureOptions.Clear();
-        foreach (var kind in HomeRowPresentation.AllowedKeyFigures(type, _isFreeSchedule))
+        foreach (var kind in HomeRowPresentation.AllowedKeyFigures(type, _isFreeSchedule, _isSessionCounter))
             KeyFigureOptions.Add(new KeyFigureOption(kind, KeyFigureLabel(kind)));
-        var resolvedKf = HomeRowPresentation.ResolveKeyFigure(type, prefs, _isFreeSchedule);
+        var resolvedKf = HomeRowPresentation.ResolveKeyFigure(type, prefs, _isFreeSchedule, _isSessionCounter);
         SelectedKeyFigure = KeyFigureOptions.FirstOrDefault(o => o.Kind == resolvedKf);
     }
 
@@ -157,6 +159,7 @@ public sealed partial class HomeRowSectionViewModel(IHabitUiPrefsService uiPrefs
         KeyFigureKind.JournalToday => Strings.Editor_HomeRow_KF_JournalToday,
         KeyFigureKind.JournalEntriesWeek => Strings.Editor_HomeRow_KF_JournalEntriesWeek,
         KeyFigureKind.LastSeen => Strings.Editor_HomeRow_KF_LastSeen,
+        KeyFigureKind.SessionsToday => Strings.Editor_HomeRow_KF_SessionsToday,
         _ => Strings.Editor_HomeRow_KF_None,
     };
 

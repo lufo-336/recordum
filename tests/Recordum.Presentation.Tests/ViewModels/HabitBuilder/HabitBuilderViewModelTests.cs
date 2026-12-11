@@ -1433,4 +1433,40 @@ public class HabitBuilderViewModelTests
         cfg.TryGetProperty("streak_recovery", out _).Should().BeFalse();
         cfg.TryGetProperty("streak_tolerance_minutes", out _).Should().BeFalse();
     }
+
+    [Fact]
+    public void Sessions_choice_builds_counter_with_stopwatch_and_no_time_field()
+    {
+        var sut = CreateVm();
+        sut.Name = "Meditazione";
+
+        sut.CounterModeOptions.Select(o => o.Mode).Should().Equal(
+            CounterCountingMode.Times,
+            CounterCountingMode.Sessions,
+            CounterCountingMode.Values);
+
+        sut.CounterMode = CounterCountingMode.Sessions;
+
+        sut.Sessions.Should().BeTrue();
+        sut.CountsOccurrences.Should().BeFalse();
+        sut.DerivedType.Should().Be(HabitType.Counter);
+        sut.FieldsAllowed.Should().BeTrue("campi aggiuntivi Quantity/Scale restano ammessi");
+        sut.CanAddField(FieldNature.Quantity).Should().BeTrue();
+        sut.CanAddField(FieldNature.Scale).Should().BeTrue();
+        sut.CanAddField(FieldNature.Time).Should().BeFalse();
+        sut.TimeTile.IsEnabled.Should().BeFalse();
+        sut.TimeTile.Hint.Should().Be(Strings.HabitBuilder_Field_TimeInSessions_Hint);
+        sut.SessionBrick.IsAvailable.Should().BeFalse();
+        sut.SessionBrick.HasSession.Should().BeFalse();
+
+        // Ammette campi aggiuntivi (es. intensità/ripetizioni) mantenendo il tipo contatore a sessioni.
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+        sut.Fields.Should().ContainSingle().Which.Nature.Should().Be(FieldNature.Quantity);
+        sut.DerivedType.Should().Be(HabitType.Counter);
+
+        var req = sut.BuildRequestForTest();
+        req.Node.HabitType.Should().Be(HabitType.Counter);
+        req.Config!.HasIntegratedTimer.Should().BeTrue();
+        req.Config.TimerMode.Should().Be(TimerMode.Stopwatch);
+    }
 }

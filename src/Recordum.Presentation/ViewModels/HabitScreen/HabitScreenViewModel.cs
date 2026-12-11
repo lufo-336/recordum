@@ -552,6 +552,23 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     /// <summary>L'elenco della Cronologia: le registrazioni (o i periodi) del periodo scelto, dalla più nuova.
     /// <see cref="Records"/> resta il giorno scelto.</summary>
     public HabitRecordsViewModel PeriodRecords { get; }
+
+    /// <summary>Elenco delle sessioni del giorno selezionato per un contatore a sessioni (TEL5-1); null per gli altri tipi.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSessions))]
+    private Sessions.SessionListViewModel? _sessions;
+
+    public bool HasSessions => Sessions is not null;
+
+    private bool _isSessionCounter;
+
+    private void SwapSessions(Sessions.SessionListViewModel? next)
+    {
+        if (ReferenceEquals(Sessions, next)) return;
+        Sessions?.Dispose();
+        Sessions = next;
+    }
+
     public TimerControlViewModel TimerControl { get; }
     public NotesViewModel Notes { get; }
 
@@ -761,7 +778,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         // Le figlie segnabili come nella Home: servono la query dei giorni del gruppo e il servizio di cestino delle righe.
         Panoramica = groupHistory is not null && purge is not null
             ? new PanoramicaViewModel(tree, goals, completions, metrics, refData, clock, nodes, purge, groupHistory,
-                uiPrefs, streaks, quickActions, resetTimes, ticks)
+                uiPrefs, streaks, quickActions, resetTimes, ticks, events)
             : new PanoramicaViewModel(tree, goals, completions, metrics, refData, clock);
         TodayStrip = new TodayStripViewModel(abstinence, completions, streaks, hourly, metrics, refData, goals, uiPrefs, clock, ticks, configs);
         Panoramica.PropertyChanged += (_, e) =>
@@ -813,6 +830,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         PeriodRecords.Dispose(); // anche l'elenco del periodo può avere la riga "In corso" col suo orologio
         TodayStrip.Dispose();
         TimerControl.Dispose();
+        SwapSessions(null);
         foreach (var s in _subscriptions) s.Dispose();
         _subscriptions.Clear();
     }
@@ -833,6 +851,8 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             Node = null;
             QuickAdd = null;
             Case = null;
+            _isSessionCounter = false;
+            SwapSessions(null);
             OnPropertyChanged(nameof(HasNode));
             OnPropertyChanged(nameof(Name));
             return;
@@ -890,11 +910,24 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         var config = await _configs.GetAsync(node.Id, ct).ConfigureAwait(true);
         if (generation != _loadGeneration) return;
         CompletionList.SeriesLabelsJson = config?.SeriesLabelsJson;
-        Case = node.NodeType == NodeType.Group ? null
-            : HabitCases.Resolve(node.HabitType ?? HabitType.Action, config,
-                (await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true)).Count);
+        var metricsList = node.NodeType == NodeType.Group
+            ? (IReadOnlyList<MetricDefinition>)Array.Empty<MetricDefinition>()
+            : await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true);
         if (generation != _loadGeneration) return;
+        Case = node.NodeType == NodeType.Group ? null
+            : HabitCases.Resolve(node.HabitType ?? HabitType.Action, config, metricsList.Count);
         _config = config;
+        _isSessionCounter = node.NodeType != NodeType.Group
+            && Recordum.Core.Composition.SessionCounterRules.IsSessionCounter(node.HabitType, config, metricsList);
+        if (_isSessionCounter)
+        {
+            if (Sessions is null)
+                SwapSessions(new Sessions.SessionListViewModel(_completions, _confirmationDialog, _clock, _events));
+        }
+        else
+        {
+            SwapSessions(null);
+        }
         // Un gruppo (Ruling 4): il suo inizio l'ha già calcolato GroupFiguresViewModel, caricato sopra.
         _startDay = node.NodeType == NodeType.Group ? GroupFigures?.StartDay
             : _starts is not null ? await _starts.GetStartDayAsync(node.Id, ct).ConfigureAwait(true) : null;
@@ -951,6 +984,12 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             await DayNote.LoadDayAsync(sel, ct).ConfigureAwait(true);
             await PushDaySummaryAsync(sel, ct).ConfigureAwait(true);
             await Records.ShowDayAsync(sel, ct).ConfigureAwait(true);
+            if (Sessions is not null)
+                await Sessions.LoadAsync(node.Id, _dayBoundary, sel, ct).ConfigureAwait(true);
+        }
+        else if (Sessions is not null)
+        {
+            await Sessions.LoadAsync(node.Id, _dayBoundary, today, ct).ConfigureAwait(true);
         }
 
         await TimerControl.SetContextAsync(node, config, ct).ConfigureAwait(true);
@@ -1162,6 +1201,21 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             if (refreshed.NodeType != NodeType.Group)
                 Case = HabitCases.Resolve(refreshed.HabitType ?? HabitType.Action, cfg, defs.Count);
             _config = cfg;
+            var wasSession = _isSessionCounter;
+            _isSessionCounter = refreshed.NodeType != NodeType.Group
+                && Recordum.Core.Composition.SessionCounterRules.IsSessionCounter(refreshed.HabitType, cfg, defs);
+            if (_isSessionCounter)
+            {
+                if (Sessions is null)
+                    SwapSessions(new Sessions.SessionListViewModel(_completions, _confirmationDialog, _clock, _events));
+                await Sessions!.LoadAsync(refreshed.Id, _dayBoundary, SelectedDay).ConfigureAwait(true);
+            }
+            else
+            {
+                SwapSessions(null);
+            }
+            if (wasSession != _isSessionCounter)
+                await Calendar.JumpAsync().ConfigureAwait(true);
             ScheduleLabel = ScheduleText.Describe(cfg, System.Globalization.CultureInfo.CurrentUICulture);
             await LoadFiguresAsync(CancellationToken.None).ConfigureAwait(true);
             if (QuickAdd is not null && QuickAddShape(cfg, defs, await _refData.ListScalesAsync().ConfigureAwait(true)) != _quickAddShape)
@@ -1198,6 +1252,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             return await BuildAbstinenceMarkersAsync(node, from, to, ct).ConfigureAwait(true);
 
         var magByDate = new Dictionary<DateOnly, decimal>();
+        var secByDate = new Dictionary<DateOnly, long>();
         var noteByDate = new Dictionary<DateOnly, int>();
 
         var last = new DateOnly(to.Year, to.Month, 1);
@@ -1216,11 +1271,16 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         await Task.WhenAll(monthTasks.SelectMany(t => new Task[] { t.Mags, t.Notes })).ConfigureAwait(true);
         foreach (var (magsTask, notesTask) in monthTasks)
         {
-            foreach (var m in magsTask.Result) magByDate[m.Date] = m.Magnitude;
+            foreach (var m in magsTask.Result)
+            {
+                magByDate[m.Date] = m.Magnitude;
+                secByDate[m.Date] = m.Seconds;
+            }
             foreach (var n in notesTask.Result) noteByDate[n.Date] = n.Count;
         }
 
         var rangeMax = magByDate.Count > 0 ? magByDate.Values.Max() : 0m;
+        var rangeMaxSec = secByDate.Count > 0 ? secByDate.Values.Max() : 0L;
         var type = node.HabitType ?? HabitType.Action;
         // A State's intensity is where the value sits on its scale, not how it compares to the month's best.
         var stateScale = type == HabitType.State ? (await ResolvePrimaryDisplayAsync(node, ct).ConfigureAwait(true)).scale : null;
@@ -1233,8 +1293,12 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             // while a date that only carries a note (no completion) stays untinted.
             var hasCompletion = magByDate.TryGetValue(date, out var mv);
             var mag = hasCompletion ? mv : 0m;
+            var secs = hasCompletion && secByDate.TryGetValue(date, out var sv) ? sv : 0L;
             var noteCount = noteByDate.TryGetValue(date, out var nc) ? nc : 0;
-            days.Add(new CalendarDayMarker(date, TintStepFor(type, mag, rangeMax, hasCompletion, stateScale), NumberFor(type, mag, hasCompletion), noteCount));
+            var tint = _isSessionCounter
+                ? TintStepFor(type, secs, rangeMaxSec, hasCompletion)
+                : TintStepFor(type, mag, rangeMax, hasCompletion, stateScale);
+            days.Add(new CalendarDayMarker(date, tint, NumberFor(type, mag, hasCompletion), noteCount));
         }
         return new CalendarMarkers(days);
     }
@@ -1432,6 +1496,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         await DayNote.LoadDayAsync(date).ConfigureAwait(true);
         await PushDaySummaryAsync(date, CancellationToken.None).ConfigureAwait(true);
         if (Node is not null) await Records.ShowDayAsync(date).ConfigureAwait(true);
+        if (Node is not null && Sessions is not null) await Sessions.LoadAsync(Node.Id, _dayBoundary, date).ConfigureAwait(true);
         // B1: l'elenco del periodo restituisce il giorno di prima e cede quello nuovo.
         if (Node is { NodeType: NodeType.Habit })
         {

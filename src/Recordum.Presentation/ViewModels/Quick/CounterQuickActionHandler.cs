@@ -1,14 +1,15 @@
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Composition;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Presentation.Services;
 
 namespace Recordum.Presentation.ViewModels.Quick;
 
-/// <summary>Il tocco sulla riga di un contatore. In quest'ordine: con campi apre il foglio (anche con un timer, come
-/// Allenamento: il foglio a serie); una sessione, se la testa lo chiede (<see cref="QuickActionOptions"/>), avvia o ferma
-/// il timer di oggi e da un altro giorno apre il foglio; altrimenti conta uno.</summary>
+/// <summary>I due gesti rapidi sulla riga di un contatore: <see cref="ExecuteAsync"/> registra sempre +1
+/// (aprendo il foglio/schermata se ci sono campi e non è un contatore a sessioni), mentre
+/// <see cref="ToggleSessionTimerAsync"/> gestisce il ▶/■ del contatore a sessioni su oggi.</summary>
 public sealed class CounterQuickActionHandler(
     ICompletionService completions,
     IMetricDefinitionService metrics,
@@ -18,30 +19,21 @@ public sealed class CounterQuickActionHandler(
     IActiveTimerService timers,
     QuickActionOptions? options = null) : IQuickActionHandler
 {
-    private readonly QuickActionOptions _options = options ?? new QuickActionOptions();
-
     public HabitType HabitType => HabitType.Counter;
 
     public async ValueTask<QuickActionResult> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
     {
         var list = await metrics.ListByHabitAsync(habitNodeId, ct).ConfigureAwait(false);
-        if (list.Count > 0) return QuickActionResult.OpenSheetOrScreen; // con campi il +1 cieco non ha senso
+        var cfg = await configs.GetAsync(habitNodeId, ct).ConfigureAwait(false);
+        var isSession = SessionCounterRules.IsSessionCounter(HabitType.Counter, cfg, list);
+        if (!isSession && list.Count > 0) return QuickActionResult.OpenSheetOrScreen; // con campi (non a sessioni) il +1 cieco non ha senso
 
         var boundary = await resetTimes.GetDayBoundaryAsync(habitNodeId, ct).ConfigureAwait(false);
         var today = boundary.Today(clock);
         var target = day ?? today;
 
-        if (_options.SessionTimerFromHome)
-        {
-            var cfg = await configs.GetAsync(habitNodeId, ct).ConfigureAwait(false);
-            if (cfg is { HasIntegratedTimer: true, TimerMode: { } mode })
-                return target == today
-                    ? await ToggleTimerAsync(habitNodeId, mode, ct).ConfigureAwait(false)
-                    : QuickActionResult.OpenSheetOrScreen; // da un altro giorno non si tocca il timer di oggi
-        }
-
         var stamp = CompletionStamp.For(boundary, clock, target);
-        // Bare counter: one tap = one occurrence (no CompletionValue). Spec multivalue §4.1.
+        // Bare counter (or session counter +1): one tap = one occurrence (no CompletionValue, no DurationSeconds).
         var id = await completions.RecordAsync(new Completion
         {
             HabitNodeId = habitNodeId,
@@ -52,6 +44,24 @@ public sealed class CounterQuickActionHandler(
         var count = (await CompletionDay.ListAsync(completions, habitNodeId, boundary, target, ct).ConfigureAwait(false)).Count;
         return new QuickActionResult(
             QuickActionOutcomeKind.CounterIncremented, new CompletionUndoToken(habitNodeId, id), TodayCount: count);
+    }
+
+    /// <summary>▶/■ del contatore a sessioni dalla riga (TEL5-1): avvia, o ferma registrando la sessione con la sua durata.
+    /// Da un giorno diverso da oggi non tocca il timer di oggi.</summary>
+    public async ValueTask<QuickActionResult> ToggleSessionTimerAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
+    {
+        _ = options; // mantenuto per compatibilità DI (telefono/desktop); ormai ▶/■ e +1 sono separati su entrambe le teste.
+        var list = await metrics.ListByHabitAsync(habitNodeId, ct).ConfigureAwait(false);
+        var cfg = await configs.GetAsync(habitNodeId, ct).ConfigureAwait(false);
+        if (!SessionCounterRules.IsSessionCounter(HabitType.Counter, cfg, list) || cfg?.TimerMode is not { } mode)
+            return QuickActionResult.OpenSheetOrScreen;
+
+        var boundary = await resetTimes.GetDayBoundaryAsync(habitNodeId, ct).ConfigureAwait(false);
+        var today = boundary.Today(clock);
+        var target = day ?? today;
+        if (target != today) return QuickActionResult.OpenSheetOrScreen; // da un altro giorno non si tocca il timer di oggi
+
+        return await ToggleTimerAsync(habitNodeId, mode, ct).ConfigureAwait(false);
     }
 
     private async Task<QuickActionResult> ToggleTimerAsync(Guid habitNodeId, TimerMode mode, CancellationToken ct)

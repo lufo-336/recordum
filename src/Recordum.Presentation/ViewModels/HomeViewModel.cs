@@ -188,13 +188,11 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         Track(events?.SubscribeOnUi(WellKnownEvents.AbstinenceStarted, OnRowsInvalidated));
         Track(events?.SubscribeOnUi(WellKnownEvents.AbstinenceLapsed, OnRowsInvalidated));
         Track(events?.SubscribeOnUi(WellKnownEvents.AbstinencePeriodDeleted, OnRowsInvalidated));
-        // Onda 5: dove la riga mostra ▶/■ (telefono), un timer avviato o fermato altrove cambia l'icona. Il computer
-        // non mostra ▶/■ e non ricarica per un timer (la sessione registrata arriva già con CompletionRecorded).
-        if (_sessionToggleFromHome)
-        {
-            Track(events?.SubscribeOnUi(WellKnownEvents.TimerStarted, OnRowsInvalidated));
-            Track(events?.SubscribeOnUi(WellKnownEvents.TimerStopped, OnRowsInvalidated));
-        }
+        // TEL5-1: sia il telefono sia il computer mostrano ▶/■ e il cronometro vivo sulle righe delle sessioni.
+        Track(events?.SubscribeOnUi(WellKnownEvents.TimerStarted, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.TimerPaused, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.TimerResumed, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.TimerStopped, OnRowsInvalidated));
     }
 
     private readonly bool _sessionToggleFromHome;
@@ -808,7 +806,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
                     SessionToggleFromHome = _sessionToggleFromHome,
                 };
                 if (_quickActions is not null) vm.AttachQuickActionSelector(_quickActions);
-                if (vm.IsResistanceClock) _clockTicker.Register(vm.RefreshClock);
+                if (vm.IsResistanceClock || vm.IsSessionClock) _clockTicker.Register(vm.RefreshClock);
                 if (vm.TracksDayLag) _clockTicker.Register(vm.RefreshDayLag);
                 vm.Changed += OnRowChanged;
                 vm.QuickActionExecuted += OnRowQuickActionExecuted;

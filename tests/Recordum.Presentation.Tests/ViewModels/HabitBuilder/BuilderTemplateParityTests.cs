@@ -538,6 +538,36 @@ public class BuilderTemplateParityTests : IDisposable
         await act.Should().ThrowAsync<HabitTemplateNotFoundException>();
     }
 
+    [Fact]
+    public async Task Sessions_counter_template_with_free_schedule_survives_round_trip()
+    {
+        var source = NewVm();
+        source.Name = "Studio profondo";
+        source.CounterMode = CounterCountingMode.Sessions;
+        source.Schedule.ScheduleType = ScheduleType.Free;
+        AddField(source, FieldNature.Quantity, "Pagine");
+        var savedJson = source.BuildTemplatePayloadJsonForTest();
+
+        var template = UserTemplate(savedJson);
+        var reloaded = NewVm(StoreWith(template));
+        await reloaded.LoadTemplateAsync(template.Id);
+
+        reloaded.CounterMode.Should().Be(CounterCountingMode.Sessions);
+        reloaded.Sessions.Should().BeTrue();
+        reloaded.CountsOccurrences.Should().BeFalse();
+        reloaded.DerivedType.Should().Be(HabitType.Counter);
+        reloaded.Schedule.ScheduleType.Should().Be(ScheduleType.Free);
+        reloaded.SessionBrick.IsAvailable.Should().BeFalse();
+        reloaded.TimeTile.IsEnabled.Should().BeFalse();
+        reloaded.Fields.Select(f => f.Nature).Should().Equal(FieldNature.Quantity);
+
+        var roundTripped = reloaded.BuildTemplatePayloadJsonForTest();
+        AssertSameMeaning(
+            JsonDocument.Parse(savedJson).RootElement,
+            JsonDocument.Parse(roundTripped).RootElement,
+            "$", "Studio profondo");
+    }
+
     private static HabitTemplate UserTemplate(string payload) =>
         new() { Id = Guid.NewGuid(), Name = "Mio", IsOfficial = false, PayloadJson = payload };
 

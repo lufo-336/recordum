@@ -104,4 +104,35 @@ public sealed class YearHeatmapViewModelTests
         Assert.All(future, c => Assert.True(c.IsOutOfRange));
         Assert.All(future, c => Assert.Equal(0, c.IntensityStep));
     }
+
+    [Fact]
+    public async Task LoadAsync_uses_seconds_for_session_counter_with_min_step_one()
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 22, 0, 0, 0, TimeSpan.Zero));
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        var noDurDay = today.AddDays(-1);
+        var shortDay = today.AddDays(-2);
+        var habit = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Counter, NodeType = NodeType.Habit };
+        var cfg = new HabitConfig { HabitNodeId = habit.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch };
+        var completions = new FakeCompletionService();
+        completions.MagnitudeByHabit[habit.Id] =
+        [
+            new(today, 2m, Seconds: 3600),
+            new(noDurDay, 3m, Seconds: 0),
+            new(shortDay, 1m, Seconds: 900),
+        ];
+
+        var vm = new YearHeatmapViewModel(completions, new FakeMetricDefinitionService(), new IntensityRampResolver(), new FakeAbstinenceService(), clock);
+        await vm.LoadAsync(habit, cfg, null, DayBoundary.Utc);
+
+        var todayCell = vm.Cells.Single(c => c.Date == today);
+        var noDurCell = vm.Cells.Single(c => c.Date == noDurDay);
+        var shortCell = vm.Cells.Single(c => c.Date == shortDay);
+        Assert.Equal(2, todayCell.Count);
+        Assert.Equal(4, todayCell.IntensityStep);
+        Assert.Equal(3, noDurCell.Count);
+        Assert.Equal(1, noDurCell.IntensityStep);
+        Assert.Equal(1, shortCell.Count);
+        Assert.Equal(1, shortCell.IntensityStep);
+    }
 }

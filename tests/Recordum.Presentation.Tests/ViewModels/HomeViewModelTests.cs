@@ -632,7 +632,7 @@ public class HomeViewModelTests
         raised.Should().BeFalse();
     }
 
-    // Il "parametro muto": col default (computer) le righe non accendono ▶/■ e un timer non ricarica la Home.
+    // TEL5-1 Task 4: ▶/■ e gli eventi timer sono attivi su entrambe le teste (desktop e telefono), e +1 resta +1.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -647,8 +647,37 @@ public class HomeViewModelTests
 
         bus.Publish(new TimerChangedPayload(Guid.NewGuid(), WellKnownEvents.TimerStarted));
 
-        sut.Rows.Single().QuickLogGlyph.Should().Be(on ? QuickLogGlyph.Play : QuickLogGlyph.Plus);
-        (_query.HomeCallCount > before).Should().Be(on);
+        sut.Rows.Single().QuickLogGlyph.Should().Be(QuickLogGlyph.Plus);
+        sut.Rows.Single().ShowSessionToggle.Should().BeTrue();
+        sut.Rows.Single().SessionToggleGlyph.Should().Be(QuickLogGlyph.Play);
+        (_query.HomeCallCount > before).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("timer.started")]
+    [InlineData("timer.paused")]
+    [InlineData("timer.resumed")]
+    [InlineData("timer.stopped")]
+    public async Task Timer_events_update_rows_on_desktop_too(string topic)
+    {
+        var bus = new EventBus();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
+        var startMs = clock.UtcNowMs;
+        clock.Advance(TimeSpan.FromSeconds(12));
+        _query.HomeRows.Add(SampleRow(name: "Studio", type: HabitType.Counter) with
+        {
+            HasSessionTimer = true,
+            IsSessionTimerRunning = true,
+            SessionTimerStartedAtMs = startMs,
+        });
+        using var sut = new HomeViewModel(_query, _nodes, _purge, events: bus, clock: clock);
+        await sut.LoadCommand.ExecuteAsync(null);
+        var before = _query.HomeCallCount;
+
+        bus.Publish(new TimerChangedPayload(Guid.NewGuid(), new EventName(topic)));
+
+        (_query.HomeCallCount > before).Should().BeTrue();
+        sut.Rows.Single().IsSessionClock.Should().BeTrue();
     }
 
     private sealed class StubQuickActionHandler(HabitType type, bool recorded) : IQuickActionHandler

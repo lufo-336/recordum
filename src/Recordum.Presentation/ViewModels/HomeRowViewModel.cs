@@ -40,6 +40,13 @@ public sealed partial class HomeRowViewModel : ObservableObject
 
     public bool CanQuickAction => !IsGroup && HabitType is not null && _quickActionSelector is not null;
 
+    /// <summary>Vero quando il contatore a sessioni espone il gesto separato ▶/■ sulla riga (solo su oggi).</summary>
+    public bool ShowSessionToggle => !IsGroup && HabitType == Core.Enums.HabitType.Counter && HasSessionTimer && RecordDay is null;
+
+    public bool CanSessionToggle => ShowSessionToggle && _quickActionSelector is not null;
+
+    public QuickLogGlyph SessionToggleGlyph => IsSessionTimerRunning ? QuickLogGlyph.Stop : QuickLogGlyph.Play;
+
     private IRowSelectionHost? _selectionHost;
     public void AttachSelectionHost(IRowSelectionHost host) => _selectionHost = host;
 
@@ -53,6 +60,8 @@ public sealed partial class HomeRowViewModel : ObservableObject
         _quickActionSelector = selector;
         OnPropertyChanged(nameof(CanQuickAction));
         QuickActionCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanSessionToggle));
+        SessionToggleCommand.NotifyCanExecuteChanged();
     }
 
     public Guid HabitNodeId { get; }
@@ -72,22 +81,20 @@ public sealed partial class HomeRowViewModel : ObservableObject
     /// <summary>Frequenza «Libera» (solo storico): mai da fare, fuori dal progresso, niente serie.</summary>
     public bool IsFreeSchedule { get; }
 
-    /// <summary>La testa accende ▶/■ sulla riga (<c>QuickActionOptions.SessionTimerFromHome</c>: il telefono).</summary>
+    /// <summary>La testa accende ▶/■ sulla riga (<c>QuickActionOptions.SessionTimerFromHome</c>: mantenuto per compatibilità UI;
+    /// dal Task 4 TEL5-1 sia +1 che ▶/■ vivono insieme su entrambe le teste).</summary>
     public bool SessionToggleFromHome { get; init; }
 
-    /// <summary>L'icona del log rapido: per tipo, o ▶/■ per una sessione dove la testa lo chiede. Su un giorno passato
-    /// (<see cref="RecordDay"/>) il tocco apre la schermata e non tocca il timer di oggi: niente ▶/■.</summary>
-    public QuickLogGlyph QuickLogGlyph => SessionToggleFromHome && HasSessionTimer && RecordDay is null
-        ? (IsSessionTimerRunning ? QuickLogGlyph.Stop : QuickLogGlyph.Play)
-        : HabitType switch
-        {
-            Core.Enums.HabitType.Action => QuickLogGlyph.Check,
-            Core.Enums.HabitType.Counter => QuickLogGlyph.Plus,
-            Core.Enums.HabitType.State => QuickLogGlyph.Sliders,
-            Core.Enums.HabitType.Journal => QuickLogGlyph.Pen,
-            Core.Enums.HabitType.Resistance => QuickLogGlyph.RotateCcw,
-            _ => QuickLogGlyph.None,
-        };
+    /// <summary>L'icona del log rapido (+1 per tutti i contatori, compresi quelli a sessioni che hanno ▶/■ separato).</summary>
+    public QuickLogGlyph QuickLogGlyph => HabitType switch
+    {
+        Core.Enums.HabitType.Action => QuickLogGlyph.Check,
+        Core.Enums.HabitType.Counter => QuickLogGlyph.Plus,
+        Core.Enums.HabitType.State => QuickLogGlyph.Sliders,
+        Core.Enums.HabitType.Journal => QuickLogGlyph.Pen,
+        Core.Enums.HabitType.Resistance => QuickLogGlyph.RotateCcw,
+        _ => QuickLogGlyph.None,
+    };
     public int ChildCount { get; }
     public ImmutableArray<int> CompletionsLast7Days { get; }
 
@@ -118,8 +125,21 @@ public sealed partial class HomeRowViewModel : ObservableObject
     /// <summary>True when this row's key figure is the live abstinence clock (drives the shared ticker in Task 4).</summary>
     public bool IsResistanceClock => KeyFigureKind == KeyFigureKind.LiveClock;
 
+    /// <summary>Vero quando la riga mostra il cronometro della sessione che corre adesso (non in pausa).</summary>
+    public bool IsSessionClock =>
+        KeyFigureKind == KeyFigureKind.SessionsToday
+        && _cellBack == 0
+        && _sessionTimerStartedAtMs is not null
+        && _sessionTimerPausedAtMs is null;
+
     /// <summary>Unix-ms the open abstinence period started, when abstaining; else null. Feeds the live clock.</summary>
     public long? AbstinenceOpenSinceMs { get; }
+
+    private readonly int _todaySessionCount;
+    private readonly long _todaySessionSeconds;
+    private readonly long? _sessionTimerStartedAtMs;
+    private readonly long _sessionTimerAccumulatedPausedMs;
+    private readonly long? _sessionTimerPausedAtMs;
 
     /// <summary>The displayed key figure text. Empty when there is nothing to show (hides the chip).</summary>
     [ObservableProperty]
@@ -251,6 +271,11 @@ public sealed partial class HomeRowViewModel : ObservableObject
         _appDay = row.AppDay;
         RefreshDayLag();
         AbstinenceOpenSinceMs = row.AbstinenceOpenSinceMs;
+        _todaySessionCount = row.TodaySessionCount;
+        _todaySessionSeconds = row.TodaySessionSeconds;
+        _sessionTimerStartedAtMs = row.SessionTimerStartedAtMs;
+        _sessionTimerAccumulatedPausedMs = row.SessionTimerAccumulatedPausedMs;
+        _sessionTimerPausedAtMs = row.SessionTimerPausedAtMs;
         IndentLevel = indentLevel;
         _name = row.Name;
         _originalName = row.Name;
@@ -260,7 +285,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
         // Resolve the per-type presentation (groups get None/None).
         if (HabitType is { } type)
         {
-            KeyFigureKind = HomeRowPresentation.ResolveKeyFigure(type, uiPrefs, row.IsFreeSchedule);
+            KeyFigureKind = HomeRowPresentation.ResolveKeyFigure(type, uiPrefs, row.IsFreeSchedule, row.HasSessionTimer);
             StripLength = HomeRowPresentation.ResolveStrip(uiPrefs);
             StripVisual = HomeRowPresentation.ResolveStripStyle(type);
         }
@@ -268,7 +293,9 @@ public sealed partial class HomeRowViewModel : ObservableObject
         StripFractions = ComputeStripFractions(row);
         StripCells = ComputeStripCells(row);
         _keyFigureText = ComputeSynchronousKeyFigure(row);
-        _isKeyFigureZero = !row.IsFreeSchedule && KeyFigureKind == KeyFigureKind.CounterTotal && DayCounterTotal(row) == 0m;
+        _isKeyFigureZero = !row.IsFreeSchedule && (
+            (KeyFigureKind == KeyFigureKind.CounterTotal && DayCounterTotal(row) == 0m)
+            || (KeyFigureKind == KeyFigureKind.SessionsToday && _cellBack == 0 && _todaySessionCount == 0 && _sessionTimerStartedAtMs is null));
 
         // Children are filled by Rebuild right after construction; keep the frame chrome in sync.
         Children.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasVisibleChildren));
@@ -358,8 +385,32 @@ public sealed partial class HomeRowViewModel : ObservableObject
             : string.Empty,
         KeyFigureKind.LiveClock => FormatClock(),
         KeyFigureKind.LastSeen => FormatLastSeen(row),
+        KeyFigureKind.SessionsToday => _cellBack == 0
+            ? (_sessionTimerStartedAtMs is not null ? FormatSessionClock() : FormatSessionsSummary(_todaySessionCount, _todaySessionSeconds))
+            : FormatSessionsSummary(GroupProgress.CountOn(row, _cellBack), 0),
         _ => string.Empty, // Streak / None: async or nothing
     };
+
+    private string FormatSessionClock()
+    {
+        if (_sessionTimerStartedAtMs is not { } startedAtMs) return string.Empty;
+        var referenceMs = _sessionTimerPausedAtMs ?? _clock?.UtcNowMs ?? startedAtMs;
+        var elapsed = TimeSpan.FromMilliseconds(Math.Max(0, referenceMs - startedAtMs - _sessionTimerAccumulatedPausedMs));
+        return $"● {DurationFormat.FormatStopwatch(elapsed)}";
+    }
+
+    internal static string FormatSessionsSummary(int count, long totalSeconds)
+    {
+        if (count <= 0) return Strings.Sessions_Count_None;
+#pragma warning disable CA1863
+        var countText = count == 1
+            ? Strings.Sessions_Count_One
+            : string.Format(CultureInfo.CurrentCulture, Strings.Sessions_Count_Many, count);
+#pragma warning restore CA1863
+        if (totalSeconds <= 0) return countText;
+        var clamped = (int)Math.Min(int.MaxValue, totalSeconds);
+        return $"{countText} · {DurationFormat.FormatWords(clamped)}";
+    }
 
     private string FormatLastSeen(HomeTreeRow row)
     {
@@ -442,11 +493,13 @@ public sealed partial class HomeRowViewModel : ObservableObject
         OnPropertyChanged(nameof(ResetPendingTip));
     }
 
-    /// <summary>Recomputes the live abstinence clock text. Called by the shared Home ticker each second.</summary>
+    /// <summary>Recomputes the live abstinence or running session clock text. Called by the shared Home ticker each second.</summary>
     public void RefreshClock()
     {
         if (KeyFigureKind == KeyFigureKind.LiveClock)
             KeyFigureText = FormatClock();
+        else if (IsSessionClock)
+            KeyFigureText = FormatSessionClock();
     }
 
     /// <summary>Computes the off-critical-path key figures (currently: Streak) after the row is rendered.
@@ -566,6 +619,15 @@ public sealed partial class HomeRowViewModel : ObservableObject
         var handler = _quickActionSelector.For(HabitType.Value);
         if (handler is null) return;
         var result = await handler.ExecuteAsync(HabitNodeId, RecordDay, ct).ConfigureAwait(true);
+        QuickActionExecuted?.Invoke(this, new QuickActionExecutedEventArgs(HabitNodeId, result));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSessionToggle))]
+    private async Task SessionToggleAsync(CancellationToken ct)
+    {
+        if (!CanSessionToggle) return;
+        if (_quickActionSelector!.For(Core.Enums.HabitType.Counter) is not CounterQuickActionHandler handler) return;
+        var result = await handler.ToggleSessionTimerAsync(HabitNodeId, RecordDay, ct).ConfigureAwait(true);
         QuickActionExecuted?.Invoke(this, new QuickActionExecutedEventArgs(HabitNodeId, result));
     }
 

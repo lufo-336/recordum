@@ -110,4 +110,16 @@ public class HomeRowPresentationTests
         HomeRowPresentation.AllowedKeyFigures(HabitType.Counter, isFreeSchedule: true)
             .Should().NotContain(KeyFigureKind.Streak).And.Contain(KeyFigureKind.LastSeen);
     }
+
+    [Fact]
+    public void Session_counter_defaults_to_sessions_today_and_resolves_its_id()
+    {
+        HomeRowPresentation.ResolveKeyFigure(HabitType.Counter, null, isFreeSchedule: false, isSessionCounter: true)
+            .Should().Be(KeyFigureKind.SessionsToday);
+        HomeRowPresentation.ResolveKeyFigure(HabitType.Counter, new HabitUiPrefs { KeyFigure = "sessionsToday" }, isFreeSchedule: true, isSessionCounter: true)
+            .Should().Be(KeyFigureKind.SessionsToday);
+        HomeRowPresentation.AllowedKeyFigures(HabitType.Counter, isFreeSchedule: false, isSessionCounter: true)
+            .Should().Equal(KeyFigureKind.SessionsToday, KeyFigureKind.CounterTotal, KeyFigureKind.Streak, KeyFigureKind.None);
+        HomeRowPresentation.IdFor(KeyFigureKind.SessionsToday).Should().Be("sessionsToday");
+    }
 }

@@ -8,6 +8,8 @@ using Recordum.Core.Abstractions.Services.Dtos;
 using Recordum.Core.Models;
 using Recordum.Core.Enums;
 using Recordum.Core.HomeRow;
+using Recordum.Plugins.Contracts.Events;
+using Recordum.Plugins.Contracts.Hosting;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.HabitScreen.Calendar;
 using Recordum.Presentation.ViewModels.HabitScreen.Detail;
@@ -32,6 +34,7 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
     private readonly IResetTimeResolver? _resetTimes;
     private readonly IClock _clock;
     private readonly HomeClockTicker _clockTicker;
+    private readonly List<IDisposable> _subscriptions = [];
     private int _generation;
     private HabitNode? _group;
     private DayBoundary _day = DayBoundary.Utc;
@@ -106,7 +109,8 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
         IStreakAggregator? streaks = null,
         QuickActionHandlerSelector? quickActions = null,
         IResetTimeResolver? resetTimes = null,
-        ITickSourceFactory? ticks = null)
+        ITickSourceFactory? ticks = null,
+        IEventBus? events = null)
     {
         _tree = tree;
         _clock = clock;
@@ -121,6 +125,19 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
         Goal = new GoalProgressCardViewModel(goals, completions, metrics, refData, clock);
         Together = new TogetherViewModel(history);
         Map = new HistoryMapViewModel(LoadGroupMarkersAsync);
+        if (events is not null)
+        {
+            foreach (var topic in new[]
+            {
+                WellKnownEvents.TimerStarted,
+                WellKnownEvents.TimerPaused,
+                WellKnownEvents.TimerResumed,
+                WellKnownEvents.TimerStopped,
+            })
+            {
+                _subscriptions.Add(events.SubscribeOnUi(topic, e => _ = ReloadAsync()));
+            }
+        }
     }
 
     internal HomeClockTicker ClockTicker => _clockTicker;
@@ -133,6 +150,8 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        foreach (var s in _subscriptions) s.Dispose();
+        _subscriptions.Clear();
         UnhookRows();
         _clockTicker.Dispose();
     }
@@ -270,7 +289,7 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
             prefs.TryGetValue(row.HabitNodeId, out var p);
             var vm = new HomeRowViewModel(row, level, _nodes, _purge, p, _streaks, _clock) { CurrentTab = HomeTab.Active };
             if (_quickActions is not null) vm.AttachQuickActionSelector(_quickActions);
-            if (vm.IsResistanceClock) _clockTicker.Register(vm.RefreshClock);
+            if (vm.IsResistanceClock || vm.IsSessionClock) _clockTicker.Register(vm.RefreshClock);
             if (vm.TracksDayLag) _clockTicker.Register(vm.RefreshDayLag);
             vm.Changed += OnRowChanged;
             vm.QuickActionExecuted += OnRowQuickActionExecuted;

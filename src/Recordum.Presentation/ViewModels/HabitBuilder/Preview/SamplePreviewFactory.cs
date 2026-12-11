@@ -34,7 +34,7 @@ public sealed class SamplePreviewFactory(IClock clock)
     }
 
     private static HomeRowPreviewModel BuildHomeRow(BuilderPreviewInput input) =>
-        HomeRowFor(input.Type, HomeRowPresentation.ResolveKeyFigure(input.Type, null, input.IsFreeSchedule),
+        HomeRowFor(input.Type, HomeRowPresentation.ResolveKeyFigure(input.Type, null, input.IsFreeSchedule, input.IsSessionCounter),
             HomeRowPresentation.ResolveStrip(null), input.Name, input.Color, input.Icon, input.Fields);
 
     /// <summary>La riga Home con valore e striscia <b>scelti</b> (Configura: anteprima viva). Stessa logica del builder,
@@ -82,8 +82,17 @@ public sealed class SamplePreviewFactory(IClock clock)
             KeyFigureKind.JournalToday => "1",
             KeyFigureKind.JournalEntriesWeek => "3",
             KeyFigureKind.LastSeen => Resources.Strings.Home_KeyFigure_LastSeen_Today,
+            KeyFigureKind.SessionsToday => SampleSessionsToday(),
             _ => null,
         };
+
+    private static string SampleSessionsToday()
+    {
+#pragma warning disable CA1863
+        var count = string.Format(CultureInfo.CurrentCulture, Resources.Strings.Sessions_Count_Many, 2);
+#pragma warning restore CA1863
+        return $"{count} · {Formatting.DurationFormat.FormatWords(4500)}";
+    }
 
     private static PreviewField? FirstMeasured(IReadOnlyList<PreviewField> fields) =>
         fields.FirstOrDefault(f => f.Nature != FieldNature.Text);

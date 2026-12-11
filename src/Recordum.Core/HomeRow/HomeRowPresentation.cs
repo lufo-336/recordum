@@ -20,6 +20,7 @@ public enum KeyFigureKind
     JournalEntriesWeek,
     StateAverage7,
     LastSeen,
+    SessionsToday,
 }
 
 /// <summary>
@@ -72,14 +73,27 @@ public static class HomeRowPresentation
             ["journalToday"] = KeyFigureKind.JournalToday,
             ["journalWeek"] = KeyFigureKind.JournalEntriesWeek,
             ["lastSeen"] = KeyFigureKind.LastSeen,
+            ["sessionsToday"] = KeyFigureKind.SessionsToday,
         };
 
     /// <summary>The key figures each type may show — the first entry is the default. Drives both resolution and the Configure option list.</summary>
     public static IReadOnlyList<KeyFigureKind> AllowedKeyFigures(HabitType type)
-        => AllowedKeyFigures(type, isFreeSchedule: false);
+        => AllowedKeyFigures(type, isFreeSchedule: false, isSessionCounter: false);
 
     /// <summary>The key figures each type may show — when <paramref name="isFreeSchedule"/> is true, Streak is replaced by LastSeen.</summary>
-    public static IReadOnlyList<KeyFigureKind> AllowedKeyFigures(HabitType type, bool isFreeSchedule) => (type, isFreeSchedule) switch
+    public static IReadOnlyList<KeyFigureKind> AllowedKeyFigures(HabitType type, bool isFreeSchedule)
+        => AllowedKeyFigures(type, isFreeSchedule, isSessionCounter: false);
+
+    /// <summary>The key figures each type may show; for a session counter, <see cref="KeyFigureKind.SessionsToday"/> is offered and becomes the default.</summary>
+    public static IReadOnlyList<KeyFigureKind> AllowedKeyFigures(HabitType type, bool isFreeSchedule, bool isSessionCounter) =>
+        (type, isFreeSchedule, isSessionCounter) switch
+        {
+            (HabitType.Counter, true, true) => new[] { KeyFigureKind.SessionsToday, KeyFigureKind.CounterTotal, KeyFigureKind.LastSeen, KeyFigureKind.None },
+            (HabitType.Counter, false, true) => new[] { KeyFigureKind.SessionsToday, KeyFigureKind.CounterTotal, KeyFigureKind.Streak, KeyFigureKind.None },
+            _ => AllowedKeyFiguresCore(type, isFreeSchedule),
+        };
+
+    private static KeyFigureKind[] AllowedKeyFiguresCore(HabitType type, bool isFreeSchedule) => (type, isFreeSchedule) switch
     {
         (HabitType.Action, true) => new[] { KeyFigureKind.LastSeen, KeyFigureKind.DoneToday, KeyFigureKind.None },
         (HabitType.Action, false) => new[] { KeyFigureKind.Streak, KeyFigureKind.DoneToday, KeyFigureKind.None },
@@ -98,12 +112,16 @@ public static class HomeRowPresentation
 
     /// <summary>Resolves the key figure a row shows: explicit type-allowed pref wins; otherwise the type default (first allowed).</summary>
     public static KeyFigureKind ResolveKeyFigure(HabitType type, HabitUiPrefs? prefs)
-        => ResolveKeyFigure(type, prefs, isFreeSchedule: false);
+        => ResolveKeyFigure(type, prefs, isFreeSchedule: false, isSessionCounter: false);
 
     /// <summary>Resolves the key figure a row shows: for a free schedule, Streak maps to LastSeen.</summary>
     public static KeyFigureKind ResolveKeyFigure(HabitType type, HabitUiPrefs? prefs, bool isFreeSchedule)
+        => ResolveKeyFigure(type, prefs, isFreeSchedule, isSessionCounter: false);
+
+    /// <summary>Resolves the key figure a row shows, accounting for free schedule and session counter defaults.</summary>
+    public static KeyFigureKind ResolveKeyFigure(HabitType type, HabitUiPrefs? prefs, bool isFreeSchedule, bool isSessionCounter)
     {
-        var allowed = AllowedKeyFigures(type, isFreeSchedule);
+        var allowed = AllowedKeyFigures(type, isFreeSchedule, isSessionCounter);
         if (prefs?.KeyFigure is { } id && IdToKind.TryGetValue(id, out var kind))
         {
             if (isFreeSchedule && kind == KeyFigureKind.Streak && allowed.Contains(KeyFigureKind.LastSeen))
@@ -127,6 +145,7 @@ public static class HomeRowPresentation
         KeyFigureKind.JournalToday => "journalToday",
         KeyFigureKind.JournalEntriesWeek => "journalWeek",
         KeyFigureKind.LastSeen => "lastSeen",
+        KeyFigureKind.SessionsToday => "sessionsToday",
         _ => "none",
     };
 

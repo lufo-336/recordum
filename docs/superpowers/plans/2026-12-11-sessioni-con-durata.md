@@ -185,6 +185,8 @@ contatore nudo senza `Sessions` resta senza campi come oggi.
 
 ## Task 4: Contatore a sessioni in Presentation
 
+- [x] Fatto 2026-12-11 (agy Hydrogen high + Claude): +1 e `ToggleSessionTimerAsync` separati, riga con `SessionToggleCommand` e cronometro vivo, eventi timer su entrambe le teste e in Panoramica, `SessionListViewModel`/`SessionEditViewModel`, calendario e heatmap coi secondi, «Come conti?» — verifica: Core 218, Data 1030, Presentation 1983 (6 cultura); i 4 test di Claude in `QuickActionResultTests` rossi prima. Claude ha corretto 8 errori di build di agy (CA1859, `MetricType.Scale` inesistente, campo `_sessions` invece della proprietà, lambda col parametro `_`, `InlineData` non costanti). Suite UI locale interrotta per memoria: verificata dalla CI.
+
 **Azioni rapide.** Oggi `CounterQuickActionHandler` con `SessionTimerFromHome` fa solo il toggle del cronometro, ed esce
 verso il foglio appena ci sono metriche. Per un contatore a sessioni (predicato del Task 3) separare: l'azione «+1»
 registra **sempre subito** una sessione senza durata e con i campi vuoti (come fa ■; non esiste un "campo obbligatorio"),

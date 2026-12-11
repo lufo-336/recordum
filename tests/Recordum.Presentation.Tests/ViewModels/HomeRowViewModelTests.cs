@@ -17,11 +17,11 @@ public class HomeRowViewModelTests
     private static HomeTreeRow Sample(Guid id, string name = "x", PinScope scope = PinScope.None, bool archived = false, HabitType? type = HabitType.Action) =>
         new(id, null, name, "#000000", type, null, 0, false, scope, 0, archived, ImmutableArray.Create(0, 0, 0, 0, 0, 0, 0), ImmutableArray<Guid>.Empty);
 
-    // Onda 5, Task 2: ▶/■ sulla riga solo dove la testa lo accende (telefono); il "parametro muto" (CLAUDE.md §7) è il
-    // computer, che con la stessa riga continua a mostrare il +.
+    // TEL5-1 Task 4: +1 e ▶/■ sono gesti separati su entrambe le teste. QuickLogGlyph resta Plus (il +1),
+    // mentre ShowSessionToggle/SessionToggleGlyph espongono Play o Stop su oggi.
     [Theory]
-    [InlineData(false, false, QuickLogGlyph.Plus)]
-    [InlineData(false, true, QuickLogGlyph.Plus)]
+    [InlineData(false, false, QuickLogGlyph.Play)]
+    [InlineData(false, true, QuickLogGlyph.Stop)]
     [InlineData(true, false, QuickLogGlyph.Play)]
     [InlineData(true, true, QuickLogGlyph.Stop)]
     public void A_session_row_shows_play_or_stop_only_where_the_head_asks(bool fromHome, bool running, QuickLogGlyph expected)
@@ -30,11 +30,12 @@ public class HomeRowViewModelTests
 
         var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService()) { SessionToggleFromHome = fromHome };
 
-        sut.QuickLogGlyph.Should().Be(expected);
+        sut.QuickLogGlyph.Should().Be(QuickLogGlyph.Plus);
+        sut.ShowSessionToggle.Should().BeTrue();
+        sut.SessionToggleGlyph.Should().Be(expected);
     }
 
-    // Review del Task 2 (BASSA): su un giorno passato il tocco non avvia né ferma il timer di oggi (apre la schermata):
-    // la riga non promette ▶/■.
+    // Review del Task 2 (BASSA): su un giorno passato non si tocca il timer di oggi: ▶/■ resta spento e resta il +.
     [Fact]
     public void On_a_past_day_a_session_row_shows_the_plus()
     {
@@ -44,6 +45,7 @@ public class HomeRowViewModelTests
             { SessionToggleFromHome = true, RecordDay = new DateOnly(2026, 5, 20) };
 
         sut.QuickLogGlyph.Should().Be(QuickLogGlyph.Plus);
+        sut.ShowSessionToggle.Should().BeFalse();
     }
 
     [Theory]
@@ -483,5 +485,85 @@ public class HomeRowViewModelTests
             System.Globalization.CultureInfo.CurrentCulture = prevCulture;
             System.Globalization.CultureInfo.CurrentUICulture = prevUi;
         }
+    }
+
+    [Fact]
+    public void Session_row_summary_and_live_clock()
+    {
+        var prevCulture = System.Globalization.CultureInfo.CurrentCulture;
+        var prevUi = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture =
+            System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+        try
+        {
+            var baseRow = Sample(Guid.NewGuid(), type: HabitType.Counter) with { HasSessionTimer = true };
+
+            var zero = new HomeRowViewModel(baseRow with { TodaySessionCount = 0, TodaySessionSeconds = 0 }, 0,
+                new FakeHabitNodeService(), new FakePurgeService());
+            zero.KeyFigureKind.Should().Be(KeyFigureKind.SessionsToday);
+            zero.KeyFigureText.Should().Be("nessuna sessione");
+            zero.IsKeyFigureZero.Should().BeTrue();
+            zero.IsSessionClock.Should().BeFalse();
+
+            var oneNoDur = new HomeRowViewModel(baseRow with { TodaySessionCount = 1, TodaySessionSeconds = 0 }, 0,
+                new FakeHabitNodeService(), new FakePurgeService());
+            oneNoDur.KeyFigureText.Should().Be("1 sessione");
+            oneNoDur.IsKeyFigureZero.Should().BeFalse();
+
+            var three = new HomeRowViewModel(baseRow with { TodaySessionCount = 3, TodaySessionSeconds = 4 * 3600 + 10 * 60 }, 0,
+                new FakeHabitNodeService(), new FakePurgeService());
+            three.KeyFigureText.Should().Be("3 sessioni · 4 h 10 min");
+
+            var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
+            var startMs = clock.UtcNowMs;
+            // Avanza di 42m 17s netti (con 10s di pausa accumulata → 42m 27s reali).
+            clock.Advance(TimeSpan.FromSeconds(42 * 60 + 17 + 10));
+            var running = new HomeRowViewModel(
+                baseRow with
+                {
+                    IsSessionTimerRunning = true,
+                    SessionTimerStartedAtMs = startMs,
+                    SessionTimerAccumulatedPausedMs = 10_000,
+                    SessionTimerPausedAtMs = null,
+                },
+                0, new FakeHabitNodeService(), new FakePurgeService(), clock: clock);
+            running.KeyFigureText.Should().Be("● 0:42:17");
+            running.IsSessionClock.Should().BeTrue();
+
+            clock.Advance(TimeSpan.FromSeconds(3));
+            running.RefreshClock();
+            running.KeyFigureText.Should().Be("● 0:42:20");
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = prevCulture;
+            System.Globalization.CultureInfo.CurrentUICulture = prevUi;
+        }
+    }
+
+    [Fact]
+    public void Paused_session_timer_does_not_tick()
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
+        var startMs = clock.UtcNowMs;
+        var pausedAtMs = startMs + 90_000;
+        clock.Advance(TimeSpan.FromMinutes(10));
+        var row = Sample(Guid.NewGuid(), type: HabitType.Counter) with
+        {
+            HasSessionTimer = true,
+            IsSessionTimerRunning = false,
+            SessionTimerStartedAtMs = startMs,
+            SessionTimerAccumulatedPausedMs = 15_000,
+            SessionTimerPausedAtMs = pausedAtMs,
+        };
+
+        var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService(), clock: clock);
+
+        sut.KeyFigureText.Should().Be("● 0:01:15");
+        sut.IsSessionClock.Should().BeFalse();
+
+        clock.Advance(TimeSpan.FromMinutes(5));
+        sut.RefreshClock();
+        sut.KeyFigureText.Should().Be("● 0:01:15");
     }
 }

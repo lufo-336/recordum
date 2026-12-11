@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
@@ -76,7 +76,7 @@ public class QuickActionResultTests
     {
         var rig = Counter(new QuickActionOptions(SessionTimerFromHome: true), mode);
 
-        var result = await rig.Sut.ExecuteAsync(rig.HabitId, null);
+        var result = await rig.Sut.ToggleSessionTimerAsync(rig.HabitId, null);
 
         result.Kind.Should().Be(QuickActionOutcomeKind.SessionStarted);
         result.Undo.Should().BeNull("▶ non registra niente: non c'è niente da annullare");
@@ -89,7 +89,7 @@ public class QuickActionResultTests
     {
         var rig = Counter(new QuickActionOptions(true), TimerMode.Session);
 
-        var result = await rig.Sut.ExecuteAsync(rig.HabitId, Today);
+        var result = await rig.Sut.ToggleSessionTimerAsync(rig.HabitId, Today);
 
         result.Kind.Should().Be(QuickActionOutcomeKind.SessionStarted);
     }
@@ -98,13 +98,13 @@ public class QuickActionResultTests
     public async Task A_running_session_stops_and_returns_the_session_and_the_timer_to_undo()
     {
         var rig = Counter(new QuickActionOptions(true), TimerMode.Session);
-        await rig.Sut.ExecuteAsync(rig.HabitId, null);
+        await rig.Sut.ToggleSessionTimerAsync(rig.HabitId, null);
         rig.Timers.StopWithSnapshotFactory = id => new TimerStopResult(
             new Completion { Id = Guid.NewGuid(), HabitNodeId = id },
             new ActiveTimerSnapshot(id, TimerMode.Session, 1_000, 0, null, 0),
             760);
 
-        var result = await rig.Sut.ExecuteAsync(rig.HabitId, null);
+        var result = await rig.Sut.ToggleSessionTimerAsync(rig.HabitId, null);
 
         result.Kind.Should().Be(QuickActionOutcomeKind.SessionStopped);
         result.DurationSeconds.Should().Be(760);
@@ -118,9 +118,9 @@ public class QuickActionResultTests
     public async Task On_another_day_a_session_opens_the_sheet_and_leaves_the_timer_of_today_running()
     {
         var rig = Counter(new QuickActionOptions(true), TimerMode.Session);
-        await rig.Sut.ExecuteAsync(rig.HabitId, null);
+        await rig.Sut.ToggleSessionTimerAsync(rig.HabitId, null);
 
-        var result = await rig.Sut.ExecuteAsync(rig.HabitId, Today.AddDays(-1));
+        var result = await rig.Sut.ToggleSessionTimerAsync(rig.HabitId, Today.AddDays(-1));
 
         result.Kind.Should().Be(QuickActionOutcomeKind.OpenSheetOrScreen);
         result.Handled.Should().BeFalse();
@@ -161,5 +161,48 @@ public class QuickActionResultTests
 
         result.Kind.Should().Be(QuickActionOutcomeKind.AbstinenceStarted);
         result.Undo.Should().BeOfType<AbstinenceStartUndoToken>().Which.PeriodId.Should().NotBe(Guid.Empty);
+    }
+
+    // ---- TEL5-1 (piano 2026-12-11-sessioni-con-durata, Task 4): +1 e ▶/■ separati sul contatore a sessioni ----
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Plus_one_on_session_counter_records_without_duration_even_with_the_switch_on(bool withExtraField)
+    {
+        var rig = Counter(new QuickActionOptions(SessionTimerFromHome: true), TimerMode.Stopwatch, withMetric: withExtraField);
+
+        var result = await rig.Sut.ExecuteAsync(rig.HabitId, null);
+
+        result.Kind.Should().Be(QuickActionOutcomeKind.CounterIncremented, "il +1 è una sessione senza durata, non il cronometro");
+        rig.Timers.StartCalls.Should().BeEmpty();
+        rig.Completions.LastRecord.Should().NotBeNull();
+        rig.Completions.LastRecord!.DurationSeconds.Should().BeNull();
+        result.Undo.Should().BeOfType<CompletionUndoToken>();
+    }
+
+    [Fact]
+    public async Task Session_toggle_starts_then_stops_and_records_the_duration()
+    {
+        var rig = Counter(new QuickActionOptions(SessionTimerFromHome: true), TimerMode.Stopwatch);
+
+        var started = await rig.Sut.ToggleSessionTimerAsync(rig.HabitId, null);
+        var stopped = await rig.Sut.ToggleSessionTimerAsync(rig.HabitId, null);
+
+        started.Kind.Should().Be(QuickActionOutcomeKind.SessionStarted);
+        stopped.Kind.Should().Be(QuickActionOutcomeKind.SessionStopped);
+        rig.Timers.StartCalls.Should().ContainSingle().Which.Mode.Should().Be(TimerMode.Stopwatch);
+        stopped.Undo.Should().BeOfType<CompletionUndoToken>();
+    }
+
+    [Fact]
+    public async Task Session_toggle_on_another_day_does_not_touch_today_timer()
+    {
+        var rig = Counter(new QuickActionOptions(SessionTimerFromHome: true), TimerMode.Stopwatch);
+
+        var result = await rig.Sut.ToggleSessionTimerAsync(rig.HabitId, Today.AddDays(-1));
+
+        result.Kind.Should().Be(QuickActionOutcomeKind.OpenSheetOrScreen);
+        rig.Timers.StartCalls.Should().BeEmpty();
     }
 }

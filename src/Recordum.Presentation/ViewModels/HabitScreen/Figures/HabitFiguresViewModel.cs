@@ -4,6 +4,7 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Composition;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Time;
@@ -289,10 +290,12 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
 
     private async Task<ImmutableArray<HabitFigure>> SessionAsync(Ctx c, CancellationToken ct)
     {
-        // Il timer scrive la durata sulla registrazione (ActiveTimerService.StopAsync); "+ a mano" scrive il campo tempo.
-        // Una registrazione conta la sua durata, altrimenti il primo campo tempo.
-        var time = (await _metrics.ListByHabitAsync(c.Node.Id, ct).ConfigureAwait(true))
-            .Where(m => m.Type == MetricType.Seconds).OrderBy(m => m.SortOrder).FirstOrDefault();
+        // Per un contatore a sessioni nuovo legge solo Completion.DurationSeconds; il fallback sulla prima metrica
+        // Seconds resta solo per le vecchie abitudini fuori regola.
+        var metricsList = await _metrics.ListByHabitAsync(c.Node.Id, ct).ConfigureAwait(true);
+        var time = SessionCounterRules.IsSessionCounter(c.Node.HabitType, c.Config, metricsList)
+            ? null
+            : metricsList.Where(m => m.Type == MetricType.Seconds).OrderBy(m => m.SortOrder).FirstOrDefault();
         var (from, toExclusive) = c.Day.RangeOf(c.Created, c.Today);
         var list = await _completions.ListByHabitAsync(c.Node.Id, from, toExclusive.AddMilliseconds(-1), ct: ct).ConfigureAwait(true);
         var seconds = list.GroupBy(x => c.Day.DayOf(x.CompletedAtMs)).ToDictionary(

@@ -7,6 +7,8 @@ using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Xunit;
 using Recordum.Core.Time;
+using Recordum.Plugins.Contracts.Events;
+using Recordum.Plugins.Events;
 
 namespace Recordum.Presentation.Tests.ViewModels.HabitScreen;
 
@@ -99,5 +101,38 @@ public class PanoramicaViewModelTests
         sut.SelectChildCommand.Execute(sut.Children.Single());
 
         selected.Should().Be(h);
+    }
+
+    [Theory]
+    [InlineData("timer.started")]
+    [InlineData("timer.paused")]
+    [InlineData("timer.resumed")]
+    [InlineData("timer.stopped")]
+    public async Task Timer_events_reload_rows_and_register_running_session_clock(string topic)
+    {
+        var g = Guid.NewGuid();
+        var h = Guid.NewGuid();
+        var bus = new EventBus();
+        var startMs = _clock.UtcNowMs;
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        _tree.HomeRows.Add(Row(g, "G", null, type: null));
+        _tree.HomeRows.Add(Row(h, "Lettura", g, type: HabitType.Counter) with
+        {
+            HasSessionTimer = true,
+            IsSessionTimerRunning = true,
+            SessionTimerStartedAtMs = startMs,
+        });
+        using var sut = new PanoramicaViewModel(
+            _tree, new FakeGoalService(), new FakeCompletionService(),
+            new FakeMetricDefinitionService(), new FakeReferenceData(), _clock,
+            new FakeHabitNodeService(), new FakePurgeService(), new FakeGroupHistoryQueryService(),
+            events: bus);
+        await sut.LoadAsync(Group(g), DayBoundary.Utc);
+        var before = _tree.HomeCallCount;
+
+        bus.Publish(new TimerChangedPayload(h, new EventName(topic)));
+
+        (_tree.HomeCallCount > before).Should().BeTrue();
+        sut.Rows.Single().IsSessionClock.Should().BeTrue();
     }
 }

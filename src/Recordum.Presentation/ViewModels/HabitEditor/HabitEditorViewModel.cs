@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Composition;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Plugins.Contracts.Events;
@@ -249,7 +250,11 @@ public sealed partial class HabitEditorViewModel : ObservableObject
             await Notifications.LoadAsync(node);
             await Notes.LoadAsync(node, cfg);
             await Tags.LoadAsync(node);
-            await HomeRow.LoadAsync(node, Scheduling.ScheduleType == ScheduleType.Free);
+            // La sezione Scale vale solo per lo Stato: per un contatore i campi sono tutti in Metrics.
+            var metricTypes = Metrics.Metrics.Select(m => m.Type);
+            var isSessionCounter = SessionCounterRules.IsSessionCounter(
+                node.HabitType, cfg?.HasIntegratedTimer ?? false, cfg?.TimerMode, metricTypes);
+            await HomeRow.LoadAsync(node, Scheduling.ScheduleType == ScheduleType.Free, isSessionCounter);
             HomeRow.SetIdentity(Name, Color, Icon);
             await AiSharing.LoadAsync(node);
             await DataSource.LoadAsync(node, cfg);
