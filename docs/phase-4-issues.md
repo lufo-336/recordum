@@ -26,7 +26,7 @@
   `QuitCommand` senza consumatori, nessun test che il ticker riparta dopo `Clear()` · `reported`
 - **R9-M1…M8** — i minori della review di R9 · `reported`
 
-**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono · tutti `reported`
+**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`) · gli altri `reported`
 
 **Trovati in F1 (sezione "Onda F1")**
 - **F1-PERF1** — la Home con 300 righe: era ≈ 3,8 s a caldo contro il budget di 500 ms (E9/E20); ora ≈ 115 ms in
@@ -2874,7 +2874,7 @@ cronometro).
 - **TEL5-5 — aggiunta manuale impaginata male, × difficile da prendere** · `reported`.
 - **TEL5-6 — "1 di fila" in cima alla pagina si legge come "una registrazione"** · `reported` · è la serie in giorni;
   con più registrazioni nello stesso giorno resta 1, e l'autore non capiva cosa avesse segnato.
-- **TEL5-7 — i suggerimenti `#tag` nel foglio Nota veloce non compaiono sul telefono** · `reported` · in headless
+- **TEL5-7 — i suggerimenti `#tag` nel foglio Nota veloce non compaiono sul telefono** · `verified-fixed` (cacf55fa, provato dall'autore sul Galaxy il 2026-12-11: era l'ipotesi 1) · in headless
   funzionano (`PhoneQuickNoteSheetTests`). Ipotesi: (1) foglio aperto dalla pagina, col composer sotto che azzerava i
   suggerimenti (corretto in `cacf55fa`); (2) la tastiera Samsung tiene `#pr` in composizione e il testo non cambia
   finché la parola non è confermata. Prova chiesta all'autore sulla build `cacf55fa`.

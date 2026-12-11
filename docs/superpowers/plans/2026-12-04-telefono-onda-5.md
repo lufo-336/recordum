@@ -658,7 +658,7 @@ public interface ICameraCapture // nuovo
 
 ### Task 6: Foglio "Nota veloce con le foto" (`PhoneQuickNoteSheet`) e instradamento Diario/Nota veloce
 
-- [ ] A codice 2026-12-11 (Claude + agy), manca solo la prova dei `#tag` sul Galaxy (TEL5-7 nel tracker):
+- [x] Fatto 2026-12-11 (Claude + agy); `#tag` provati sul Galaxy su cacf55fa dall'autore (TEL5-7 `verified-fixed`):
   - Claude: stringhe, test rossi `JournalQuickEntryCameraTests` e `PhoneQuickNoteSheetTests`, guardia `IsInserting`
     durante lo scatto (rosso provato); agy (Hydrogen high, brief `.superpowers/sdd/2026-12-04-telefono-onda-5/`): il
     ViewModel (3df3a6f8, 71 s) e il foglio con l'instradamento (b230af8c, 216 s). Lezione: nei test headless alzare
