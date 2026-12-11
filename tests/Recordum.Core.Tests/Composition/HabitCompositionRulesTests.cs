@@ -10,6 +10,9 @@ public class HabitCompositionRulesTests
     private static HabitComposition C(bool counts = false, bool abst = false, params FieldNature[] fields) =>
         new(fields, counts, abst);
 
+    private static HabitComposition S(bool counts = true, params FieldNature[] fields) =>
+        new(fields, counts, Abstinence: false, Sessions: true);
+
     [Fact] public void Text_wins() => Assert.Equal(HabitType.Journal, HabitCompositionRules.ResolveType(C(fields: [FieldNature.Text, FieldNature.Time])));
     [Fact] public void Abstinence_resolves_resistance() => Assert.Equal(HabitType.Resistance, HabitCompositionRules.ResolveType(C(abst: true, fields: [FieldNature.Quantity, FieldNature.Scale])));
     [Fact] public void Scale_only_is_state() => Assert.Equal(HabitType.State, HabitCompositionRules.ResolveType(C(fields: [FieldNature.Scale])));
@@ -36,5 +39,35 @@ public class HabitCompositionRulesTests
     {
         typeof(HabitComposition).GetProperty("Mode").Should().BeNull(
             "il modo di registrazione è uscito dalla grammatica (Onda 2.5, decisione 4: il mattone Sessione lo sostituisce)");
+    }
+
+    [Fact]
+    public void Sessions_implies_counter_even_without_counts_flag_or_with_scale_field()
+    {
+        Assert.Equal(HabitType.Counter, HabitCompositionRules.ResolveType(S(counts: false)));
+        Assert.Equal(HabitType.Counter, HabitCompositionRules.ResolveType(S(counts: false, FieldNature.Scale)));
+        Assert.Equal(HabitType.Counter, HabitCompositionRules.ResolveType(S(counts: true, FieldNature.Quantity)));
+    }
+
+    [Fact]
+    public void Sessions_allows_quantity_and_scale_fields()
+    {
+        Assert.True(HabitCompositionRules.CanAddField(S(), FieldNature.Quantity));
+        Assert.True(HabitCompositionRules.CanAddField(S(), FieldNature.Scale));
+        Assert.True(HabitCompositionRules.CanAddField(S(counts: true, FieldNature.Quantity), FieldNature.Scale));
+    }
+
+    [Fact]
+    public void Sessions_blocks_time_text_and_count_fields()
+    {
+        Assert.False(HabitCompositionRules.CanAddField(S(), FieldNature.Time));
+        Assert.False(HabitCompositionRules.CanAddField(S(), FieldNature.Text));
+        Assert.False(HabitCompositionRules.CanAddField(S(), FieldNature.Count));
+    }
+
+    [Fact]
+    public void Sessions_blocks_abstinence_even_when_counts_flag_is_false()
+    {
+        Assert.False(HabitCompositionRules.CanEnableAbstinence(S(counts: false)));
     }
 }

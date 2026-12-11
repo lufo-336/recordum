@@ -6,8 +6,9 @@ namespace Recordum.Core.Composition;
 public sealed record HabitComposition(
     IReadOnlyList<FieldNature> Fields,
     bool CountsOccurrences,
-    bool Abstinence)
+    bool Abstinence,
+    bool Sessions = false)
 {
     public static HabitComposition Empty { get; } =
-        new(Array.Empty<FieldNature>(), CountsOccurrences: false, Abstinence: false);
+        new(Array.Empty<FieldNature>(), CountsOccurrences: false, Abstinence: false, Sessions: false);
 }

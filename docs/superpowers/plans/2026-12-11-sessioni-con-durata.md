@@ -143,6 +143,8 @@ pannelli `StreakSummary` e `StreakTimeline` non compaiono per una Libera.
 
 ## Task 3: Contatore a sessioni nei dati
 
+- [x] Fatto 2026-12-11 (agy Hydrogen high + Claude): `SessionCounterRules.IsSessionCounter`, `HabitComposition.Sessions`, `CorrectSessionAsync`, `DailyMagnitude.Seconds`, campi sessione in `HomeTreeRow` — verifica: Core 217, Data 1030, Presentation 1955 (6 cultura), `HomeTreeBudgetTests` verde; i 4 `CorrectSessionTests` di Claude rossi sullo stub. Correzione di Claude: il predicato di agy escludeva il contatore **senza campi** col timer a intervalli, che aveva già ▶/■ (`HabitTreeSessionFlagsTests` rosso): ora `TimerMode.Session` vale solo senza campi, Workout log resta fuori per i suoi campi.
+
 **Composizione.** `HabitComposition` aggiunge `bool Sessions` (contatore a sessioni = contatore nudo + cronometro
 integrato). `HabitCompositionRules`: `Sessions` implica `CountsOccurrences`; con `Sessions` `CanAddField` ammette
 `Quantity` e `Scale` (campi aggiuntivi, es. "capitolo") ma **non** `Time` né `Text`; `ResolveType` resta `Counter`. Il

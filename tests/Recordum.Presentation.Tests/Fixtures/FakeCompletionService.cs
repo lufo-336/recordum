@@ -55,6 +55,17 @@ public sealed class FakeCompletionService : ICompletionService
         return ValueTask.CompletedTask;
     }
 
+    public List<(Guid Id, int? DurationSeconds, TimeOnly? NewTime)> CorrectSessionCalls { get; } = [];
+
+    /// <summary>Registra la chiamata e aggiorna solo la durata nello Store (l'ora la prova il servizio vero, in Data).</summary>
+    public ValueTask CorrectSessionAsync(Guid completionId, int? durationSeconds, TimeOnly? newTime, CancellationToken ct = default)
+    {
+        Throw();
+        CorrectSessionCalls.Add((completionId, durationSeconds, newTime));
+        if (durationSeconds is { } d && Store.TryGetValue(completionId, out var c)) c.DurationSeconds = d;
+        return ValueTask.CompletedTask;
+    }
+
     /// <summary>Se valorizzato, <see cref="DeleteAsync"/> lo aspetta prima di cancellare (prove di rientro).</summary>
     public Task? DeleteGate { get; set; }
 

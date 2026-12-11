@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Services.Dtos;
+using Recordum.Core.Composition;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Time;
@@ -67,21 +68,28 @@ public sealed class HabitTreeQueryService(
         var windowRows = await db.Completions
             .AsNoTracking()
             .Where(c => c.CompletedAtMs >= startMs && c.CompletedAtMs < endMs)
-            .Select(c => new { c.HabitNodeId, c.CompletedAtMs })
+            .Select(c => new { c.HabitNodeId, c.CompletedAtMs, c.DurationSeconds })
             .ToListAsync(ct);
 
         var bucketsByHabit = new Dictionary<Guid, ImmutableArray<int>>();
         var completedToday = new HashSet<Guid>();
+        var todaySessionSeconds = new Dictionary<Guid, long>();
         foreach (var g in windowRows.GroupBy(r => r.HabitNodeId))
         {
             var arr = new int[14];
+            long todaySecs = 0;
             foreach (var row in g)
             {
                 if (IndexOf(g.Key, row.CompletedAtMs) is not { } i) continue;
                 arr[i]++;
-                if (i == 13) completedToday.Add(g.Key);
+                if (i == 13)
+                {
+                    completedToday.Add(g.Key);
+                    todaySecs += row.DurationSeconds ?? 0;
+                }
             }
             bucketsByHabit[g.Key] = ImmutableArray.Create(arr);
+            if (todaySecs > 0) todaySessionSeconds[g.Key] = todaySecs;
         }
 
         var emptyHeatmap14 = ImmutableArray.Create(new int[14]);
@@ -113,6 +121,10 @@ public sealed class HabitTreeQueryService(
         var primaryMetricByHabit = metricRows
             .GroupBy(m => m.HabitNodeId)
             .ToDictionary(g => g.Key, g => g.OrderBy(m => m.SortOrder).First());
+        var habitsWithTimeMetric = metricRows
+            .Where(m => m.Type == MetricType.Seconds)
+            .Select(m => m.HabitNodeId)
+            .ToHashSet();
         var primaryMetricIds = primaryMetricByHabit.Values.Select(m => m.Id).ToHashSet();
         // Le scale degli Stati (con gli scaglioni): la lettura del nome la fa Presentation (GIO-23).
         var stateScaleIds = primaryMetricByHabit.Values.Where(m => m.ScaleTemplateId != null)
@@ -122,20 +134,24 @@ public sealed class HabitTreeQueryService(
             : (await db.ScaleTemplates.AsNoTracking().Include(s => s.Anchors)
                 .Where(s => stateScaleIds.Contains(s.Id)).ToListAsync(ct)).ToDictionary(s => s.Id);
 
-        // Onda 5: le sessioni da ▶/■ sulla riga (contatore senza campi con un timer integrato), i timer che corrono e la frequenza Libera.
+        // Onda 5 / TEL5-1: contatore a sessioni (predicato unico in Core), timer attivi e frequenza Libera.
         var configFlags = await db.HabitConfigs.AsNoTracking()
             .Where(c => (c.HasIntegratedTimer && c.TimerMode != null) || c.ScheduleType == ScheduleType.Free)
             .Select(c => new
             {
                 c.HabitNodeId,
-                HasTimer = c.HasIntegratedTimer && c.TimerMode != null,
+                c.HasIntegratedTimer,
+                c.TimerMode,
                 IsFree = c.ScheduleType == ScheduleType.Free,
             })
             .ToListAsync(ct);
-        var timedHabits = configFlags.Where(c => c.HasTimer).Select(c => c.HabitNodeId).ToHashSet();
+        var timerConfigByHabit = configFlags
+            .Where(c => c.HasIntegratedTimer && c.TimerMode != null)
+            .ToDictionary(c => c.HabitNodeId, c => (c.HasIntegratedTimer, c.TimerMode));
         var freeHabits = configFlags.Where(c => c.IsFree).Select(c => c.HabitNodeId).ToHashSet();
-        var runningTimers = (await db.ActiveTimers.AsNoTracking()
-            .Select(t => t.HabitNodeId).ToListAsync(ct)).ToHashSet();
+        var activeTimersByHabit = await db.ActiveTimers.AsNoTracking()
+            .Select(t => new { t.HabitNodeId, t.StartedAtMs, t.AccumulatedPausedMs, t.PausedAtMs })
+            .ToDictionaryAsync(t => t.HabitNodeId, ct);
 
         // CompletionValues on each node's primary metric over the whole 14-day window — feeds the
         // counter total / state value of today AND the per-day value strip (2.1-bis: counter
@@ -347,9 +363,14 @@ public sealed class HabitTreeQueryService(
                         break;
                 }
 
-                var isSession = r.HabitType == HabitType.Counter
-                    && !primaryMetricByHabit.ContainsKey(r.Id)
-                    && timedHabits.Contains(r.Id);
+                var isSession = timerConfigByHabit.TryGetValue(r.Id, out var timerCfg)
+                    && SessionCounterRules.IsSessionCounter(
+                        r.HabitType,
+                        timerCfg.HasIntegratedTimer,
+                        timerCfg.TimerMode,
+                        habitsWithTimeMetric.Contains(r.Id),
+                        primaryMetricByHabit.ContainsKey(r.Id));
+                var activeTimer = isSession && activeTimersByHabit.TryGetValue(r.Id, out var at) ? at : null;
 
                 return new HomeTreeRow(
                     HabitNodeId: r.Id,
@@ -384,8 +405,13 @@ public sealed class HabitTreeQueryService(
                     TodayCounterUnitIsOfficial: todayCounterUnitIsOfficial,
                     LapsesLast14Days: lapses14,
                     HasSessionTimer: isSession,
-                    IsSessionTimerRunning: isSession && runningTimers.Contains(r.Id),
-                    IsFreeSchedule: r.HabitType is not null && freeHabits.Contains(r.Id));
+                    IsSessionTimerRunning: activeTimer is not null,
+                    IsFreeSchedule: r.HabitType is not null && freeHabits.Contains(r.Id),
+                    TodaySessionCount: isSession ? completions14[13] : 0,
+                    TodaySessionSeconds: isSession ? todaySessionSeconds.GetValueOrDefault(r.Id) : 0,
+                    SessionTimerStartedAtMs: activeTimer?.StartedAtMs,
+                    SessionTimerAccumulatedPausedMs: activeTimer?.AccumulatedPausedMs ?? 0,
+                    SessionTimerPausedAtMs: activeTimer?.PausedAtMs);
             })
             .ToList();
     }

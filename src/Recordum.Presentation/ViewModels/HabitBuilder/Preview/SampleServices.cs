@@ -17,6 +17,7 @@ internal static class SampleServices
         public ValueTask<Guid> RecordAsync(Completion draft, IReadOnlyList<CompletionValue>? values = null,
             IReadOnlyList<CompletionSegment>? segments = null, CancellationToken ct = default) => new(Guid.Empty);
         public ValueTask UpdateAsync(Guid id, Action<Completion> mutate, CancellationToken ct = default) => default;
+        public ValueTask CorrectSessionAsync(Guid completionId, int? durationSeconds, TimeOnly? newTime, CancellationToken ct = default) => default;
         public ValueTask DeleteAsync(Guid id, CancellationToken ct = default) => default;
         public ValueTask<Completion?> GetAsync(Guid id, CancellationToken ct = default) => new((Completion?)null);
         public ValueTask<IReadOnlyList<Completion>> ListByHabitAsync(Guid habitNodeId, DateTimeOffset? fromUtc = null,

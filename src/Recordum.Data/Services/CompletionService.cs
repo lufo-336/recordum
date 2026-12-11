@@ -6,6 +6,7 @@ using Recordum.Core.Abstractions.Services.Dtos;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
+using Recordum.Core.Time;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
 
@@ -70,6 +71,81 @@ public sealed partial class CompletionService(
         mutate(c);
         await db.SaveChangesAsync(ct);
         eventBus.Publish(new CompletionUpdatedPayload(c.Id, c.HabitNodeId, c.CompletedAt));
+    }
+
+    public async ValueTask CorrectSessionAsync(Guid completionId, int? durationSeconds, TimeOnly? newTime, CancellationToken ct = default)
+    {
+        if (durationSeconds is < 0)
+            throw new ArgumentOutOfRangeException(nameof(durationSeconds), "Duration cannot be negative.");
+        if (durationSeconds is null && newTime is null) return;
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var c = await db.Completions.FirstOrDefaultAsync(x => x.Id == completionId, ct);
+        if (c is null) return;
+
+        if (newTime is { } targetTime)
+        {
+            var boundary = await resetTimes.GetDayBoundaryAsync(c.HabitNodeId, ct).ConfigureAwait(false);
+            var recordDay = boundary.DayOf(c.CompletedAtMs);
+            var targetInstant = ResolveTimeInDay(boundary, recordDay, targetTime, nameof(newTime));
+
+            if (c.StartedAtMs is { } origStartMs)
+            {
+                // Cronometrata: l'ora è l'inizio e l'intervallo (pause comprese) trasla intero.
+                var origEndMs = c.EndedAtMs ?? c.CompletedAtMs;
+                var newStartMs = targetInstant.ToUnixTimeMilliseconds();
+                var deltaMs = newStartMs - origStartMs;
+                var newEndMs = origEndMs + deltaMs;
+                var newCompletedMs = c.CompletedAtMs + deltaMs;
+
+                c.StartedAtMs = newStartMs;
+                c.StartedAt = DateTimeOffset.FromUnixTimeMilliseconds(newStartMs).UtcDateTime;
+                c.EndedAtMs = newEndMs;
+                c.EndedAt = DateTimeOffset.FromUnixTimeMilliseconds(newEndMs).UtcDateTime;
+                c.CompletedAtMs = newCompletedMs;
+                c.CompletedAt = DateTimeOffset.FromUnixTimeMilliseconds(newCompletedMs).UtcDateTime;
+            }
+            else
+            {
+                // A mano: l'ora è quella della registrazione.
+                c.CompletedAtMs = targetInstant.ToUnixTimeMilliseconds();
+                c.CompletedAt = targetInstant.UtcDateTime;
+            }
+        }
+
+        if (durationSeconds is { } newDuration)
+        {
+            c.DurationSeconds = newDuration;
+            if (c.StartedAtMs is { } startMs)
+            {
+                // Durata netta: la fine si ricalcola come inizio + durata e CompletedAt la segue.
+                var newEndMs = startMs + newDuration * 1000L;
+                var endDt = DateTimeOffset.FromUnixTimeMilliseconds(newEndMs).UtcDateTime;
+                c.EndedAtMs = newEndMs;
+                c.EndedAt = endDt;
+                c.CompletedAtMs = newEndMs;
+                c.CompletedAt = endDt;
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+        eventBus.Publish(new CompletionUpdatedPayload(c.Id, c.HabitNodeId, c.CompletedAt));
+    }
+
+    private static DateTimeOffset ResolveTimeInDay(
+        DayBoundary boundary, DateOnly recordDay, TimeOnly targetTime, string paramName)
+    {
+        var tz = boundary.TimeZone;
+        var calendarDate = targetTime >= boundary.ResetTime ? recordDay : recordDay.AddDays(1);
+        var wall = calendarDate.ToDateTime(targetTime);
+        while (tz.IsInvalidTime(wall)) wall = wall.AddMinutes(1);
+        var offset = tz.IsAmbiguousTime(wall)
+            ? tz.GetAmbiguousTimeOffsets(wall).Max()
+            : tz.GetUtcOffset(wall);
+        var instant = new DateTimeOffset(wall, offset);
+        if (boundary.DayOf(instant) != recordDay)
+            throw new ArgumentOutOfRangeException(paramName, "Time falls outside the completion's record day.");
+        return instant;
     }
 
     public async ValueTask DeleteAsync(Guid id, CancellationToken ct = default)
@@ -198,6 +274,7 @@ public sealed partial class CompletionService(
             .Select(c => new
             {
                 c.CompletedAtMs,
+                c.DurationSeconds,
                 Values = c.Values.Select(v => new
                 {
                     v.SeriesIndex,
@@ -225,11 +302,12 @@ public sealed partial class CompletionService(
                 // Action, Journal, null → count completions
                 _ => g.Count(),
             };
+            long seconds = g.Sum(c => (long)(c.DurationSeconds ?? 0));
             // Every group corresponds to a real completion on that day, so the day is always reported
             // (CR5): a State day on a 0-based scale yields mag == 0 yet must still appear — dropping it
             // made the calendar cell indistinguishable from "no registration". Counter/Resistance floor
             // at 1 and Action/Journal count ≥ 1, so this is a no-op for them.
-            result.Add(new DailyMagnitude(g.Key, mag));
+            result.Add(new DailyMagnitude(g.Key, mag, seconds));
         }
         return result.OrderBy(d => d.Date).ToList();
     }

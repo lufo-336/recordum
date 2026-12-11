@@ -52,4 +52,10 @@ public sealed record HomeTreeRow(
     bool HasSessionTimer = false,
     bool IsSessionTimerRunning = false,
     // Frequenza «Libera» (solo storico, TEL5-1): mai da fare, fuori dal «x di y», niente serie.
-    bool IsFreeSchedule = false);
+    bool IsFreeSchedule = false,
+    // Contatore a sessioni (TEL5-1): conteggio e somma delle durate di oggi, più i tempi del timer attivo.
+    int TodaySessionCount = 0,
+    long TodaySessionSeconds = 0,
+    long? SessionTimerStartedAtMs = null,
+    long SessionTimerAccumulatedPausedMs = 0,
+    long? SessionTimerPausedAtMs = null);
