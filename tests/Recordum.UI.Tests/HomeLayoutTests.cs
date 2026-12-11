@@ -202,7 +202,7 @@ public class HomeLayoutTests
     {
         var (w, view, _) = Show(900, Row("Corsa"), Row("Acqua", HabitType.Counter), Row("Senza fumo", HabitType.Resistance, days: 14));
         var buttons = view.GetVisualDescendants().OfType<HabitRow>()
-            .Select(r => r.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("quicklog"))).ToList();
+            .Select(r => r.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "QuickLog")).ToList();
         buttons.Should().HaveCount(3).And.OnlyContain(b => b.IsVisible);
         var icons = buttons.Select(b => b.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data).ToList();
         icons.Should().OnlyHaveUniqueItems("azione, contatore e astinenza hanno icone diverse");

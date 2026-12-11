@@ -126,7 +126,7 @@ public class GroupScreenTests(ITestOutputHelper output)
 
     private static Button QuickLog(Opened o, Guid id) => o.Column.GetVisualDescendants().OfType<HabitRow>()
         .Single(r => ((Recordum.Presentation.ViewModels.HomeRowViewModel)r.DataContext!).HabitNodeId == id)
-        .GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("quicklog"));
+        .GetVisualDescendants().OfType<Button>().Single(b => b.Name == "QuickLog");
 
     [AvaloniaFact]
     public async Task Group_head_shows_progress_and_figures()
