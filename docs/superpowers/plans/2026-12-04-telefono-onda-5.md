@@ -734,6 +734,21 @@ XAML dai mockup `fogli.html` schermo 7).
 
 ### Task 7: Diario sul telefono a tutto schermo (`PhoneDiaryPage`), barra sopra tastiera e `#tag` da dito (§10.2)
 
+- [ ] A codice 2026-12-11 (agy + Claude), **correzioni della review in corso** (vedi sotto):
+  - d4c3e95d `MarkdownToolbarEditor` (agy; 40 test, due mutazioni rosse provate da Claude);
+  - 7a914ef6 `PhoneDiaryPage`, `PhoneDiarySectionView`, `DraftStatus`, instradamento (agy); Claude: 8 stringhe
+    `Phone.Diary.*`, test sistemati (helper `Named` che cerca anche nell'albero logico: un controllo dentro uno
+    `ScrollViewer` nascosto non ha template; riapertura dopo la fine di `IsNavigating`), e **barra delle schede
+    nascosta** (`PhoneShell.UpdateTabStrip`, parte `PART_TabStrip` del template di `TabbedPage`) sotto il diario e con
+    la tastiera aperta su ogni pagina (TEL5-4; due test, rosso provato). PNG `phone-diary-*` guardati: barra sopra la
+    tastiera come nel mockup.
+  - review agy (Hydrogen xhigh) su `7f8d72b9..7a914ef6`: 1 ALTA (chiusura durante uno scatto), 2 MEDIA (chiusura
+    durante il salvataggio, test mancanti per `ownsScreen: false`), 3 BASSA. Correzioni affidate ad agy col brief
+    `.superpowers/sdd/2026-12-04-telefono-onda-5/brief-task7-fix.md`, **lanciato e non ancora verificato** al
+    momento del /clear: alla ripresa `git status`, build, `PhoneDiaryPageTests`, `MarkdownToolbarEditorTests`,
+    Presentation `Journal*`, poi commit e CI.
+  - Sul Galaxy: da provare (scrivere con la tastiera Samsung, `#tag`, barra, foto, chiusura con ✕ e Indietro).
+
 **Livello:** Sonnet (Claude per la trappola IME monodirezionale su `TextBox`, ciclo vita/bozza e instradamento modifica; **agy**
 per `MarkdownToolbarEditor` e layout `PhoneDiaryPage`).
 **Fermarsi e salire:** digitare o usare la correzione automatica nel `TextBox` fa rimbalzare il cursore a inizio/fine riga o
@@ -1021,6 +1036,11 @@ public interface IExternalFolderStore // nuovo
 ---
 
 ### Task 10: `IClipboard` Android (§11.1), "Copia i dettagli" pre-DI e guardia sulle astrazioni di host in `AndroidHead`
+
+- [x] Fatto 2026-12-11 (agy, verifica Claude) in 6f9104ed: `AndroidClipboard`, `IAppHead.CopyToClipboardAsync`,
+  `NullClipboard` solo nella shell del computer, guardia `DeferredToAndroidHead` (rosso provato togliendo `IClipboard`).
+  `IFolderPicker`/`IExternalFolderStore` entrano nella guardia col Task 9. APK Release e `check-manifest` ok. Da
+  provare sul Galaxy solo se capita una schermata d'errore ("Copia i dettagli").
 
 **Livello:** Sonnet (Claude — codice Android `ClipboardManager`, `PhoneStartupHost`, e guardia statica/DI di
 `PhoneShellServicesTests`; agy solo eventuale refactoring guidato).
