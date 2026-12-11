@@ -34,7 +34,7 @@ public sealed class SamplePreviewFactory(IClock clock)
     }
 
     private static HomeRowPreviewModel BuildHomeRow(BuilderPreviewInput input) =>
-        HomeRowFor(input.Type, HomeRowPresentation.ResolveKeyFigure(input.Type, null),
+        HomeRowFor(input.Type, HomeRowPresentation.ResolveKeyFigure(input.Type, null, input.IsFreeSchedule),
             HomeRowPresentation.ResolveStrip(null), input.Name, input.Color, input.Icon, input.Fields);
 
     /// <summary>La riga Home con valore e striscia <b>scelti</b> (Configura: anteprima viva). Stessa logica del builder,
@@ -81,6 +81,7 @@ public sealed class SamplePreviewFactory(IClock clock)
             KeyFigureKind.StateValue => SampleStep(FirstMeasured(fields)),
             KeyFigureKind.JournalToday => "1",
             KeyFigureKind.JournalEntriesWeek => "3",
+            KeyFigureKind.LastSeen => Resources.Strings.Home_KeyFigure_LastSeen_Today,
             _ => null,
         };
 
@@ -110,8 +111,9 @@ public sealed class SamplePreviewFactory(IClock clock)
                     new SampleServices.NoHourly(), _clock)
                 {
                     IsDoneToday = true,
-                    CurrentStreak = SampleStreak,
-                    Pct30 = 80,
+                    IsFreeSchedule = input.IsFreeSchedule,
+                    CurrentStreak = input.IsFreeSchedule ? 0 : SampleStreak,
+                    Pct30 = input.IsFreeSchedule ? 0 : 80,
                     UsualHour = "08:00",
                 };
             case HabitType.Counter:

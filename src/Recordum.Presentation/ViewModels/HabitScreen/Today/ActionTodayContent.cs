@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Time;
 
@@ -18,6 +19,7 @@ public sealed partial class ActionTodayContent : ObservableObject, ITodayContent
     private readonly IStreakAggregator _streaks;
     private readonly IHourlyDistributionQueryService _hourly;
     private readonly IClock _clock;
+    private readonly IHabitConfigService? _configs;
     private Guid _habitId;
     private Guid? _todayCompletionId;
 
@@ -25,12 +27,15 @@ public sealed partial class ActionTodayContent : ObservableObject, ITodayContent
     [ObservableProperty] private int _currentStreak;
     [ObservableProperty] private int _pct30;
     [ObservableProperty] private string? _usualHour;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowStreakAndPct))] private bool _isFreeSchedule;
 
+    public bool ShowStreakAndPct => !IsFreeSchedule;
     public bool HasUsualHour => !string.IsNullOrEmpty(UsualHour);
 
     public ActionTodayContent(
         ICompletionService completions, IStreakAggregator streaks,
-        IHourlyDistributionQueryService hourly, IClock clock)
+        IHourlyDistributionQueryService hourly, IClock clock,
+        IHabitConfigService? configs = null)
     {
         ArgumentNullException.ThrowIfNull(completions);
         ArgumentNullException.ThrowIfNull(streaks);
@@ -40,6 +45,7 @@ public sealed partial class ActionTodayContent : ObservableObject, ITodayContent
         _streaks = streaks;
         _hourly = hourly;
         _clock = clock;
+        _configs = configs;
     }
 
     private DayBoundary _day = DayBoundary.Utc;
@@ -67,17 +73,28 @@ public sealed partial class ActionTodayContent : ObservableObject, ITodayContent
         _todayCompletionId = todays.OrderByDescending(c => c.CompletedAtMs).FirstOrDefault()?.Id;
         IsDoneToday = todays.Count > 0;
 
-        // Current streak: the run flagged IsCurrent (same as HomeRowViewModel.LoadKeyFigureAsync).
-        var runs = await _streaks.GetHistoryAsync(_habitId, today.AddYears(-1), today, ct).ConfigureAwait(true);
-        CurrentStreak = runs.FirstOrDefault(r => r.IsCurrent)?.Length ?? 0;
+        var isFree = _configs is not null
+            && (await _configs.GetAsync(_habitId, ct).ConfigureAwait(true))?.ScheduleType == ScheduleType.Free;
+        IsFreeSchedule = isFree;
+        if (isFree)
+        {
+            CurrentStreak = 0;
+            Pct30 = 0;
+        }
+        else
+        {
+            // Current streak: the run flagged IsCurrent (same as HomeRowViewModel.LoadKeyFigureAsync).
+            var runs = await _streaks.GetHistoryAsync(_habitId, today.AddYears(-1), today, ct).ConfigureAwait(true);
+            CurrentStreak = runs.FirstOrDefault(r => r.IsCurrent)?.Length ?? 0;
 
-        // % of the last 30 days with at least one completion (distinct local days ÷ 30).
-        var (win30Start, _) = _day.RangeOf(today.AddDays(-29));
-        var last30 = await _completions.ListByHabitAsync(_habitId, win30Start, dayEnd, ct: ct).ConfigureAwait(true);
-        var distinctDays = last30
-            .Select(c => _day.DayOf(c.CompletedAtMs))
-            .Distinct().Count();
-        Pct30 = (int)Math.Round(100.0 * distinctDays / 30.0, MidpointRounding.AwayFromZero);
+            // % of the last 30 days with at least one completion (distinct local days ÷ 30).
+            var (win30Start, _) = _day.RangeOf(today.AddDays(-29));
+            var last30 = await _completions.ListByHabitAsync(_habitId, win30Start, dayEnd, ct: ct).ConfigureAwait(true);
+            var distinctDays = last30
+                .Select(c => _day.DayOf(c.CompletedAtMs))
+                .Distinct().Count();
+            Pct30 = (int)Math.Round(100.0 * distinctDays / 30.0, MidpointRounding.AwayFromZero);
+        }
 
         // Usual hour: the peak bucket over the last 90 days, or null when there is no data.
         var hours = await _hourly.GetHourlyAsync(_habitId, today.AddDays(-89), today, ct).ConfigureAwait(true);

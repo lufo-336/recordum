@@ -24,6 +24,12 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     /// abstinence habits (no completions), so they're hidden for them.</summary>
     [ObservableProperty] private bool _showCompletionCharts;
 
+    /// <summary>Pannelli di serie (riepilogo + linea temporale): nascosti per frequenza Libera.</summary>
+    [ObservableProperty] private bool _showStreakPanels = true;
+
+    /// <summary>Scheda obiettivo: nascosta per frequenza Libera anche se un obiettivo resta salvato.</summary>
+    [ObservableProperty] private bool _showGoal = true;
+
     public GoalProgressCardViewModel Goal { get; }
     public YearHeatmapViewModel YearHeatmap { get; }
     public StreakSummaryViewModel StreakSummary { get; }
@@ -80,16 +86,27 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         ShowCompletionCharts = IsHabit && node.HabitType != HabitType.Resistance;
         if (IsGroup)
         {
+            ShowStreakPanels = false;
+            ShowGoal = true;
             await Goal.LoadAsync(node, day, ct).ConfigureAwait(true);
             return;
         }
         var config = await _configs.GetAsync(node.Id, ct).ConfigureAwait(true);
-        var activeGoal = await _goals.GetActiveAsync(node.Id, ct).ConfigureAwait(true);
+        var isFree = config?.ScheduleType == ScheduleType.Free;
+        ShowStreakPanels = !isFree;
+        ShowGoal = !isFree;
+        var activeGoal = isFree ? null : await _goals.GetActiveAsync(node.Id, ct).ConfigureAwait(true);
+        if (isFree)
+        {
+            Goal.Clear();
+            StreakSummary.Clear();
+            StreakTimeline.Runs.Clear();
+        }
         await Task.WhenAll(
-            Goal.LoadAsync(node, day, ct),
+            isFree ? Task.CompletedTask : Goal.LoadAsync(node, day, ct),
             YearHeatmap.LoadAsync(node, config, activeGoal, day, ct),
-            StreakSummary.LoadAsync(node, day, ct),
-            StreakTimeline.LoadAsync(node, day, ct),
+            isFree ? Task.CompletedTask : StreakSummary.LoadAsync(node, day, ct),
+            isFree ? Task.CompletedTask : StreakTimeline.LoadAsync(node, day, ct),
             Trend.LoadAsync(node, day, ct),
             Hourly.LoadAsync(node, day, ct)
         ).ConfigureAwait(true);

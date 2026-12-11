@@ -69,6 +69,9 @@ public sealed partial class HomeRowViewModel : ObservableObject
     /// <summary>Il timer della sessione corre adesso.</summary>
     public bool IsSessionTimerRunning { get; }
 
+    /// <summary>Frequenza «Libera» (solo storico): mai da fare, fuori dal progresso, niente serie.</summary>
+    public bool IsFreeSchedule { get; }
+
     /// <summary>La testa accende ▶/■ sulla riga (<c>QuickActionOptions.SessionTimerFromHome</c>: il telefono).</summary>
     public bool SessionToggleFromHome { get; init; }
 
@@ -237,6 +240,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
         HabitType = row.HabitType;
         HasSessionTimer = row.HasSessionTimer;
         IsSessionTimerRunning = row.IsSessionTimerRunning;
+        IsFreeSchedule = row.IsFreeSchedule;
         ChildCount = row.ChildCount;
         CompletionsLast7Days = row.CompletionsLast7Days;
         LastCompletionAt = row.LastCompletionAt;
@@ -256,7 +260,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
         // Resolve the per-type presentation (groups get None/None).
         if (HabitType is { } type)
         {
-            KeyFigureKind = HomeRowPresentation.ResolveKeyFigure(type, uiPrefs);
+            KeyFigureKind = HomeRowPresentation.ResolveKeyFigure(type, uiPrefs, row.IsFreeSchedule);
             StripLength = HomeRowPresentation.ResolveStrip(uiPrefs);
             StripVisual = HomeRowPresentation.ResolveStripStyle(type);
         }
@@ -264,7 +268,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
         StripFractions = ComputeStripFractions(row);
         StripCells = ComputeStripCells(row);
         _keyFigureText = ComputeSynchronousKeyFigure(row);
-        _isKeyFigureZero = KeyFigureKind == KeyFigureKind.CounterTotal && DayCounterTotal(row) == 0m;
+        _isKeyFigureZero = !row.IsFreeSchedule && KeyFigureKind == KeyFigureKind.CounterTotal && DayCounterTotal(row) == 0m;
 
         // Children are filled by Rebuild right after construction; keep the frame chrome in sync.
         Children.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasVisibleChildren));
@@ -353,8 +357,21 @@ public sealed partial class HomeRowViewModel : ObservableObject
 #pragma warning restore CA1863
             : string.Empty,
         KeyFigureKind.LiveClock => FormatClock(),
+        KeyFigureKind.LastSeen => FormatLastSeen(row),
         _ => string.Empty, // Streak / None: async or nothing
     };
+
+    private string FormatLastSeen(HomeTreeRow row)
+    {
+        if (row.LastCompletionAt is not { } at) return Strings.Home_KeyFigure_LastSeen_Never;
+        if (_clock is null) return string.Empty;
+        var boundary = row.HabitDay ?? row.AppDay ?? DayBoundary.Utc;
+        var today = boundary.Today(_clock);
+        var lastDay = at.Kind == DateTimeKind.Local
+            ? boundary.DayOf(new DateTimeOffset(at))
+            : boundary.DayOf(at);
+        return LastSeenFormat.Format(today, lastDay);
+    }
 
     /// <summary>The reading of a State value: the scale's name (or "name · number"), else the bare number.</summary>
     private static string StateText(HomeTreeRow row, decimal? v) =>

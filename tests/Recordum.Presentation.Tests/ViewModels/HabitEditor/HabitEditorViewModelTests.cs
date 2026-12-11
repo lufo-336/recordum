@@ -235,4 +235,44 @@ public class HabitEditorViewModelTests
         sut.Scales.IsVisible.Should().BeFalse();       // State only
         sut.Sections.Should().NotContain(s => ReferenceEquals(s, sut.DataSource));
     }
+
+    [Fact]
+    public async Task Switching_to_free_hides_goal_section_and_keeps_existing_goal()
+    {
+        var id = Guid.NewGuid();
+        var goalId = Guid.NewGuid();
+        _nodes.Store[id] = new HabitNode
+        {
+            Id = id, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Gioco", Color = "#112233",
+        };
+        _configs.Store[id] = new HabitConfig
+        {
+            Id = Guid.NewGuid(), HabitNodeId = id, ScheduleType = ScheduleType.Daily,
+        };
+        _goals.Store[goalId] = new Goal
+        {
+            Id = goalId, HabitNodeId = id, Name = "Ore", TargetValue = 10m, PeriodType = GoalPeriodType.Open,
+        };
+
+        var sut = CreateSut();
+        await sut.LoadAsync(id);
+        sut.Streak.IsVisible.Should().BeTrue();
+        sut.Goal.IsVisible.Should().BeTrue();
+
+        sut.Scheduling.ScheduleType = ScheduleType.Free;
+        await Task.Delay(20);
+
+        sut.Streak.IsVisible.Should().BeFalse();
+        sut.Goal.IsVisible.Should().BeFalse();
+        _configs.Store[id].ScheduleType.Should().Be(ScheduleType.Free);
+        var keptGoal = await _goals.GetActiveAsync(id);
+        keptGoal.Should().NotBeNull();
+        keptGoal!.IsClosed.Should().BeFalse();
+        keptGoal.TargetValue.Should().Be(10m);
+
+        sut.Scheduling.ScheduleType = ScheduleType.Daily;
+        await Task.Delay(20);
+        sut.Streak.IsVisible.Should().BeTrue();
+        sut.Goal.IsVisible.Should().BeTrue();
+    }
 }

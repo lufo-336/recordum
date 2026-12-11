@@ -778,7 +778,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         if (!TagFilter.IsEmpty)
             q = q.Where(r => !r.TagIds.IsDefaultOrEmpty && r.TagIds.Any(TagFilter.Contains));
         if (HideCompletedToday && ActiveTab == HomeTab.Active)
-            q = q.Where(r => !GroupProgress.IsDoneOn(r, GroupProgress.CellBack(r, DaysBack, _clock)));
+            q = q.Where(r => r.IsFreeSchedule || !GroupProgress.IsDoneOn(r, GroupProgress.CellBack(r, DaysBack, _clock)));
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
             var needle = SearchText.Trim();

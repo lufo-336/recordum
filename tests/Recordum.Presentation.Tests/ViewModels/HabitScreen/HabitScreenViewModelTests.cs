@@ -672,4 +672,43 @@ public class HabitScreenViewModelTests
         day4.TintStep.Should().Be(3, "nessun buco dopo il giorno 3");
         day4.Tint.Should().Be(Recordum.Core.Abstractions.MarkerTint.Default);
     }
+
+    [Fact]
+    public async Task HabitUpdated_reloads_Detail_when_schedule_switches_to_free()
+    {
+        var nodes = new FakeHabitNodeService();
+        var configs = new FakeHabitConfigService();
+        var goals = new FakeGoalService();
+        var metrics = new FakeMetricDefinitionService();
+        var settings = new FakeAppSettingService();
+        var refData = new FakeReferenceData();
+        var uiPrefs = new FakeHabitUiPrefsService();
+        var bus = new FakeEventBus();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 12, 0, 0, TimeSpan.Zero));
+        var editor = new Recordum.Presentation.ViewModels.HabitEditor.HabitEditorViewModel(
+            nodes, configs, goals, metrics, new FakeNotificationService(), new FakeTagService(),
+            settings, refData, new Recordum.Presentation.Services.RecentColorStore(settings),
+            new Recordum.Presentation.Services.FavoriteColorStore(settings),
+            new FakeScreenColorPicker(), uiPrefs, new FakeScaleTemplateService());
+        using var sut = new HabitScreenViewModel(
+            nodes, new FakeCompletionService(), new FakeActiveTimerService(), metrics, refData, configs,
+            new FakeNoteService(), goals, new IntensityRampResolver(), new FakeStreakAggregator(),
+            new FakeTrendQueryService(), new FakeHourlyDistributionQueryService(), new FakeAbstinenceService(),
+            clock, bus, new FakeEditorAvailability(true), settings, editor, new FakeHabitTreeQueryService(),
+            new FakeDiaryService(), new FakeConfirmationDialog(), new FakeAttachmentService(), new FakePhotoImporter(),
+            new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver());
+
+        var id = Guid.NewGuid();
+        nodes.Store[id] = new HabitNode { Id = id, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "Gioco", Color = "#112233" };
+        configs.Store[id] = new HabitConfig { HabitNodeId = id, ScheduleType = ScheduleType.Daily };
+        await sut.LoadAsync(id);
+        sut.Detail.ShowStreakPanels.Should().BeTrue();
+
+        configs.Store[id].ScheduleType = ScheduleType.Free;
+        bus.Publish(new Recordum.Plugins.Contracts.Events.HabitUpdatedPayload(id));
+        await Task.Delay(30);
+
+        sut.Detail.ShowStreakPanels.Should().BeFalse();
+        sut.Detail.ShowGoal.Should().BeFalse();
+    }
 }

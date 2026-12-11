@@ -165,4 +165,30 @@ public class CounterTodayContentTests
 
         raised.Should().Be(TodayContentAction.OpenRecordModule);
     }
+
+    [Fact]
+    public async Task Free_habit_hides_existing_goal()
+    {
+        var completions = new FakeCompletionService();
+        var metrics = new FakeMetricDefinitionService();
+        var refData = new FakeReferenceData();
+        var goals = new FakeGoalService();
+        var configs = new FakeHabitConfigService();
+        var node = new HabitNode
+        {
+            Id = Guid.NewGuid(), NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "c",
+            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        };
+        configs.Store[node.Id] = new HabitConfig { HabitNodeId = node.Id, ScheduleType = ScheduleType.Free };
+        goals.Store[Guid.NewGuid()] = new Goal
+        {
+            Id = Guid.NewGuid(), HabitNodeId = node.Id, TargetValue = 10m, PeriodType = GoalPeriodType.Open, Name = "G",
+        };
+        var sut = new CounterTodayContent(completions, metrics, refData, goals, new FakeClock(Now), configs);
+
+        await sut.LoadAsync(node, DayBoundary.Utc);
+
+        sut.HasGoal.Should().BeFalse();
+        sut.GoalFraction.Should().Be(0d);
+    }
 }

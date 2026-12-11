@@ -799,4 +799,40 @@ public class HabitTreeQueryServiceTests
         row.TodayCounterUnitName.Should().Be(hours.Name);
         row.TodayCounterUnitIsOfficial.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task Free_flag_and_last_completion_are_filled()
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
+        await using var fx = new DbFixture(clock);
+        var freeId = Guid.NewGuid();
+        var dailyId = Guid.NewGuid();
+        var completedAt = new DateTime(2026, 5, 7, 15, 30, 0, DateTimeKind.Utc);
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            db.HabitNodes.AddRange(
+                new HabitNode { Id = freeId, Name = "Gioco", NodeType = NodeType.Habit, HabitType = HabitType.Counter },
+                new HabitNode { Id = dailyId, Name = "Corsa", NodeType = NodeType.Habit, HabitType = HabitType.Action });
+            db.HabitConfigs.AddRange(
+                new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = freeId, ScheduleType = ScheduleType.Free },
+                new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = dailyId, ScheduleType = ScheduleType.Daily });
+            db.Completions.Add(new Completion
+            {
+                Id = Guid.NewGuid(),
+                HabitNodeId = freeId,
+                CompletedAt = completedAt,
+                CompletedAtMs = new DateTimeOffset(completedAt).ToUnixTimeMilliseconds(),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var rows = await new HabitTreeQueryService(fx.Factory, clock, fx.ResetTimes).GetHomeTreeAsync();
+        var freeRow = rows.Single(r => r.HabitNodeId == freeId);
+        var dailyRow = rows.Single(r => r.HabitNodeId == dailyId);
+
+        freeRow.IsFreeSchedule.Should().BeTrue();
+        freeRow.LastCompletionAt.Should().Be(completedAt);
+        dailyRow.IsFreeSchedule.Should().BeFalse();
+        dailyRow.LastCompletionAt.Should().BeNull();
+    }
 }

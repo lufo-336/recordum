@@ -29,21 +29,28 @@ public sealed partial class GoalProgressCardViewModel(
     [ObservableProperty] private bool _isEmpty;
     [ObservableProperty] private string _emptyMessage = string.Empty;
 
+    /// <summary>Azzera la scheda obiettivo quando l'abitudine non ne mostra uno (es. frequenza Libera).</summary>
+    public void Clear()
+    {
+        IsEmpty = true;
+        EmptyMessage = $"{Strings.Detail_GoalCard_NoGoal_Title} — {Strings.Detail_GoalCard_NoGoal_Hint}";
+        Name = string.Empty;
+        Actual = 0m;
+        Target = 0m;
+        UnitLabel = string.Empty;
+        PercentComplete = 0;
+        PeriodLabel = string.Empty;
+        DaysLeft = null;
+        IsDone = false;
+    }
+
     public async Task LoadAsync(HabitNode node, DayBoundary day, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(node);
         var goal = await goals.GetActiveAsync(node.Id, ct).ConfigureAwait(true);
         if (goal is null)
         {
-            IsEmpty = true;
-            EmptyMessage = $"{Strings.Detail_GoalCard_NoGoal_Title} — {Strings.Detail_GoalCard_NoGoal_Hint}";
-            Name = string.Empty;
-            Actual = 0m;
-            Target = 0m;
-            PercentComplete = 0;
-            PeriodLabel = string.Empty;
-            DaysLeft = null;
-            IsDone = false;
+            Clear();
             return;
         }
 

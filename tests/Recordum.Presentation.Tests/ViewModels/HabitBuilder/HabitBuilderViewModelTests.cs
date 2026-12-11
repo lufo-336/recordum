@@ -1381,4 +1381,56 @@ public class HabitBuilderViewModelTests
             form.Rows[^1].Label = n;
         }
     }
+
+    [Fact]
+    public void Switching_to_free_with_incomplete_goal_does_not_block_launch()
+    {
+        var sut = CreateVm();
+        sut.Name = "Gioco";
+        sut.CountsOccurrences = true;
+        sut.GoalBrick.HasGoal = true; // target assente
+        sut.SetInputRejected(BuilderNumberInput.Tolerance, true);
+        sut.CanLaunch.Should().BeFalse();
+
+        sut.Schedule.ScheduleType = ScheduleType.Free;
+
+        sut.CanLaunch.Should().BeTrue();
+        sut.LaunchBlockedReason.Should().BeNull();
+        sut.LaunchCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Free_schedule_hides_goal_and_streak_and_drops_them_from_payload()
+    {
+        var sut = await InitializedVmAsync();
+        sut.Name = "Gioco";
+        sut.CountsOccurrences = true;
+        sut.GoalBrick.IsAvailable.Should().BeTrue();
+        sut.GoalBrick.HasGoal = true;
+        sut.GoalBrick.Target = 5m;
+        sut.GoalBrick.RollingWindowDays = 7;
+        sut.Schedule.StreakMode = StreakMode.Weekly;
+        sut.Schedule.StreakRecovery = StreakRecovery.Manual;
+        sut.Schedule.StreakToleranceMinutes = 90;
+        sut.ShowStreak.Should().BeTrue();
+
+        sut.Schedule.ScheduleType = ScheduleType.Free;
+
+        sut.GoalBrick.IsAvailable.Should().BeFalse();
+        sut.GoalBrick.HasGoal.Should().BeFalse();
+        sut.ShowStreak.Should().BeFalse();
+
+        var request = sut.BuildRequestForTest();
+        request.Goal.Should().BeNull();
+        request.Config!.ScheduleType.Should().Be(ScheduleType.Free);
+        request.Config.StreakToleranceMinutes.Should().BeNull();
+
+        using var doc = JsonDocument.Parse(sut.BuildTemplatePayloadJsonForTest());
+        doc.RootElement.TryGetProperty("goal", out _).Should().BeFalse();
+        var cfg = doc.RootElement.GetProperty("config");
+        cfg.GetProperty("schedule_type").GetString().Should().Be("Free");
+        cfg.TryGetProperty("streak_mode", out _).Should().BeFalse();
+        cfg.TryGetProperty("streak_recovery", out _).Should().BeFalse();
+        cfg.TryGetProperty("streak_tolerance_minutes", out _).Should().BeFalse();
+    }
 }

@@ -323,8 +323,8 @@ public class BuilderViewHelpersTests
     // ---- strings changed by this task ---------------------------------------------------------------------
 
     [Theory]
-    [InlineData("en-US", "Create habit", "Color", "Work", "Rest", "+ Timed session")]
-    [InlineData("it-IT", "Crea abitudine", "Colore", "Lavoro", "Riposo", "+ Sessione a tempo")]
+    [InlineData("en-US", "Create habit", "Color", "Work", "Rest", "+ Intervals")]
+    [InlineData("it-IT", "Crea abitudine", "Colore", "Lavoro", "Riposo", "+ A intervalli")]
     public void The_creator_words(string culture, string launch, string color, string work, string rest, string session)
     {
         using var _ = Culture(culture);

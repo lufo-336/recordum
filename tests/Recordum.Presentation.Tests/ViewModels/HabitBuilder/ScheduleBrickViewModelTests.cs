@@ -84,4 +84,22 @@ public class ScheduleBrickViewModelTests
         vm.StreakToleranceMinutes = 1441;
         vm.IsComplete.Should().BeFalse();
     }
+
+    [Fact]
+    public void Free_summary_is_not_daily()
+    {
+        var vm = new ScheduleBrickViewModel
+        {
+            StreakToleranceMinutes = 0, // nascosta con Free: non deve bloccare
+            ScheduleType = ScheduleType.Free,
+        };
+
+        vm.AvailableScheduleTypes.Should().Contain(ScheduleType.Free);
+        vm.IsFree.Should().BeTrue();
+        vm.ShowStreakControls.Should().BeFalse();
+        vm.HelpText.Should().Be(Strings.Schedule_Free_Help);
+        vm.Summary.Should().NotBe(Strings.HabitBuilder_Schedule_Daily);
+        vm.Summary.Should().Be(Strings.Schedule_Free_Short);
+        vm.IsComplete.Should().BeTrue();
+    }
 }

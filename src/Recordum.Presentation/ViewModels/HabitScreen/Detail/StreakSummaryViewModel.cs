@@ -92,6 +92,19 @@ public sealed partial class StreakSummaryViewModel : ObservableObject, IDisposab
         }
     }
 
+    /// <summary>Azzera il riepilogo (es. frequenza Libera) e ferma l'orologio vivo.</summary>
+    public void Clear()
+    {
+        _liveClock.Stop();
+        CurrentLength = 0;
+        LongestLength = 0;
+        LongestStartedOn = null;
+        RunsLast90Days = 0;
+        IsEmpty = true;
+        CurrentDisplay = "0";
+        RunsCaption = Strings.Detail_Streak_Runs90;
+    }
+
     /// <summary>Stops the live clock (and detaches its timer) so the Detail teardown leaks nothing.</summary>
     public void Dispose() => _liveClock.Dispose();
 }

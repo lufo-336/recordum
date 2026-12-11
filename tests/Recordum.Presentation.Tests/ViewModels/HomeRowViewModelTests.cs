@@ -438,4 +438,50 @@ public class HomeRowViewModelTests
 
         sut.KeyFigureText.Should().Be("2 h");
     }
+
+    [Fact]
+    public void Free_row_uses_last_seen_key_figure_and_formats_relative_days_and_date()
+    {
+        var prevCulture = System.Globalization.CultureInfo.CurrentCulture;
+        var prevUi = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture =
+            System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+        try
+        {
+            var clock = new FakeClock(new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero));
+            var boundary = new DayBoundary(TimeZoneInfo.Utc, new TimeOnly(5, 0));
+
+            HomeRowViewModel Make(DateTime? lastAt, HabitType type = HabitType.Action)
+            {
+                var row = Sample(Guid.NewGuid(), type: type) with
+                {
+                    IsFreeSchedule = true,
+                    LastCompletionAt = lastAt,
+                    HabitDay = boundary,
+                };
+                return new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService(), clock: clock);
+            }
+
+            var never = Make(null);
+            never.KeyFigureKind.Should().Be(KeyFigureKind.LastSeen);
+            never.KeyFigureText.Should().Be("mai");
+            never.IsKeyFigureZero.Should().BeFalse();
+
+            // 20/11 alle 02:00 UTC con reset alle 05:00 appartiene al 19/11 ("ieri"), non a oggi.
+            Make(new DateTime(2026, 11, 20, 2, 0, 0, DateTimeKind.Utc)).KeyFigureText.Should().Be("ieri");
+            Make(new DateTime(2026, 11, 20, 6, 0, 0, DateTimeKind.Utc)).KeyFigureText.Should().Be("oggi");
+            Make(new DateTime(2026, 11, 17, 12, 0, 0, DateTimeKind.Utc)).KeyFigureText.Should().Be("3 giorni fa");
+            Make(new DateTime(2026, 11, 12, 12, 0, 0, DateTimeKind.Utc)).KeyFigureText.Should().Be("12 nov");
+
+            // Un contatore Libero a zero non scolorisce.
+            var freeCounter = Make(null, HabitType.Counter);
+            freeCounter.KeyFigureKind.Should().Be(KeyFigureKind.CounterTotal);
+            freeCounter.IsKeyFigureZero.Should().BeFalse();
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = prevCulture;
+            System.Globalization.CultureInfo.CurrentUICulture = prevUi;
+        }
+    }
 }

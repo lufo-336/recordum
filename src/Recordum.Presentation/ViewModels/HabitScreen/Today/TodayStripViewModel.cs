@@ -25,6 +25,7 @@ public sealed partial class TodayStripViewModel : ObservableObject, IDisposable
     private readonly IHabitUiPrefsService _uiPrefs;
     private readonly IClock _clock;
     private readonly ITickSourceFactory? _ticks;
+    private readonly IHabitConfigService? _configs;
 
     /// <summary>The per-type content for the current subject, or <c>null</c> for a type with no strip
     /// (groups, or a type whose content has not been built yet).</summary>
@@ -48,7 +49,8 @@ public sealed partial class TodayStripViewModel : ObservableObject, IDisposable
         IGoalService goals,
         IHabitUiPrefsService uiPrefs,
         IClock clock,
-        ITickSourceFactory? ticks = null)
+        ITickSourceFactory? ticks = null,
+        IHabitConfigService? configs = null)
     {
         ArgumentNullException.ThrowIfNull(abstinence);
         ArgumentNullException.ThrowIfNull(completions);
@@ -69,6 +71,7 @@ public sealed partial class TodayStripViewModel : ObservableObject, IDisposable
         _uiPrefs = uiPrefs;
         _clock = clock;
         _ticks = ticks;
+        _configs = configs;
     }
 
     /// <summary>Builds and loads the per-type content for <paramref name="node"/>. Disposes any previous
@@ -80,8 +83,8 @@ public sealed partial class TodayStripViewModel : ObservableObject, IDisposable
         ITodayContent? next = node.HabitType switch
         {
             HabitType.Resistance => new ResistanceTodayContent(_abstinence, _clock, _ticks),
-            HabitType.Action => new ActionTodayContent(_completions, _streaks, _hourly, _clock),
-            HabitType.Counter => new CounterTodayContent(_completions, _metrics, _refData, _goals, _clock),
+            HabitType.Action => new ActionTodayContent(_completions, _streaks, _hourly, _clock, _configs),
+            HabitType.Counter => new CounterTodayContent(_completions, _metrics, _refData, _goals, _clock, _configs),
             HabitType.State => new StateTodayContent(_completions, _metrics, _refData, _clock),
             HabitType.Journal => new JournalTodayContent(_uiPrefs),
             _ => null,

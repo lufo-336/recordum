@@ -499,4 +499,43 @@ public sealed class HabitFiguresTests : IDisposable
         vm.Items[2].Value.Should().Be("0", "un periodo a durata zero non è una ricaduta");
         vm.Items[3].Value.Should().Be("8 g");
     }
+
+    [Fact]
+    public async Task Free_habit_shows_last_seen_and_this_week_instead_of_streak()
+    {
+        // Today = mercoledì 2026-10-28 → lunedì della settimana corrente = 2026-10-26.
+        // Due registrazioni in settimana (26 e 28), una più vecchia (18).
+        Heat((Today.AddDays(-10), 1), (Today.AddDays(-2), 1), (Today, 1));
+        var free = new HabitConfig { ScheduleType = ScheduleType.Free };
+        var vm = Vm();
+
+        // Action Libera: Ultima volta + Questa settimana + in tutto (niente serie né Pct30).
+        await vm.LoadAsync(Node(HabitType.Action), free, HabitCase.Action, Boundary);
+        Values(vm).Should().Equal("oggi", "2", "3");
+        vm.Items.Select(f => f.Caption).Should().Equal("Ultima volta", "Questa settimana", "in tutto");
+
+        // CounterTap Libero con un Goal salvato: niente DailyTarget, Ultima volta al posto di GoalStreak.
+        _goals.Store[Guid.NewGuid()] = new Goal { HabitNodeId = _id, TargetValue = 8, PeriodType = GoalPeriodType.Rolling, RollingDays = 1 };
+        await vm.LoadAsync(Node(HabitType.Counter), free, HabitCase.CounterTap, Boundary);
+        vm.DailyTarget.Should().BeNull();
+        vm.Items[2].Caption.Should().Be("Ultima volta");
+        vm.Items[2].Value.Should().Be("oggi");
+
+        // Measured Libero con un Goal salvato: niente obiettivo, Ultima volta al posto della serie.
+        var pages = Metric("pagine", MetricType.Integer);
+        _completions.DailySumByKey[(_id, pages.Id)] = [new DailyValue(Today, 20)];
+        await vm.LoadAsync(Node(HabitType.Counter), free, HabitCase.Measured, Boundary);
+        vm.Items.Select(f => f.Caption).Should().Equal("oggi", "Ultima volta", "media al giorno", "in tutto");
+        vm.Items[1].Value.Should().Be("oggi");
+
+        // Journal Libero: Ultima volta al posto di Serie.
+        await vm.LoadAsync(Node(HabitType.Journal), free, HabitCase.Journal, Boundary);
+        vm.Items[1].Caption.Should().Be("Ultima volta");
+
+        // Session Libero: Ultima volta al posto di Serie.
+        Record(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero), 600);
+        await vm.LoadAsync(Node(HabitType.Counter), free, HabitCase.Session, Boundary);
+        vm.Items[1].Caption.Should().Be("Ultima volta");
+        vm.Items[1].Value.Should().Be("ieri");
+    }
 }

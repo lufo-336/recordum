@@ -89,4 +89,17 @@ public class HomeRowSectionViewModelTests
         sut.IsApplicable(NodeType.Habit, HabitType.Action).Should().BeTrue();
         sut.IsApplicable(NodeType.Group, null).Should().BeFalse();
     }
+
+    [Fact]
+    public async Task Free_schedule_offers_last_seen_instead_of_streak()
+    {
+        var prefs = new FakeHabitUiPrefsService();
+        var sut = new HomeRowSectionViewModel(prefs, null);
+
+        await sut.LoadAsync(Habit(Guid.NewGuid(), HabitType.Action), isFreeSchedule: true);
+
+        sut.KeyFigureOptions.Select(o => o.Kind).Should().Equal(KeyFigureKind.LastSeen, KeyFigureKind.DoneToday, KeyFigureKind.None);
+        sut.SelectedKeyFigure!.Kind.Should().Be(KeyFigureKind.LastSeen);
+        sut.KeyFigureOptions.Should().NotContain(o => o.Kind == KeyFigureKind.Streak);
+    }
 }

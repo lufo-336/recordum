@@ -27,7 +27,8 @@ public sealed record BuilderPreviewInput(
     IReadOnlyList<PreviewField> Fields,
     IReadOnlyList<string> SeriesLabels,
     IReadOnlyList<string> SegmentNames,
-    decimal? GoalTarget);
+    decimal? GoalTarget,
+    bool IsFreeSchedule = false);
 
 /// <summary>The minimal visual model of a Home row (spec §3): the production
 /// <c>HomeRowViewModel</c> is too coupled to be reused here — four services and the tree machinery —

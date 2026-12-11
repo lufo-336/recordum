@@ -21,6 +21,7 @@ public sealed class ScheduleTextTests : IDisposable
     [InlineData(ScheduleType.WeeklyX, null, 3, null, "3 volte a settimana")]
     [InlineData(ScheduleType.EveryXDays, null, null, 2, "Ogni 2 giorni")]
     [InlineData(ScheduleType.Monthly, null, null, null, "Ogni mese")]
+    [InlineData(ScheduleType.Free, null, null, null, "Libera")]
     [InlineData(ScheduleType.Custom, null, null, null, "")]
     public void Describe(ScheduleType type, string? days, int? weekly, int? everyX, string expected)
         => ScheduleText.Describe(new HabitConfig

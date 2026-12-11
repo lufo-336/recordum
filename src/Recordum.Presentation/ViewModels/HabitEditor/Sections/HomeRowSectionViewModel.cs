@@ -33,6 +33,7 @@ public sealed partial class HomeRowSectionViewModel(IHabitUiPrefsService uiPrefs
     [ObservableProperty] private HomeRowPreviewModel? _preview;
 
     private HabitType? _type;
+    private bool _isFreeSchedule;
     private (string Name, string Color, string? Icon) _identity = (string.Empty, "#888888", null);
 
     /// <summary>Nome, colore e icona dell'editor (li passa <c>HabitEditorViewModel</c>): la riga di campione li mostra.</summary>
@@ -62,7 +63,7 @@ public sealed partial class HomeRowSectionViewModel(IHabitUiPrefsService uiPrefs
     public override bool IsApplicable(NodeType node, HabitType? habit)
         => node == NodeType.Habit && habit is not null;
 
-    public async Task LoadAsync(HabitNode node)
+    public async Task LoadAsync(HabitNode node, bool isFreeSchedule = false)
     {
         _loading = true;
         try
@@ -71,12 +72,9 @@ public sealed partial class HomeRowSectionViewModel(IHabitUiPrefsService uiPrefs
             var prefs = await _uiPrefs.GetAsync(node.Id).ConfigureAwait(true);
             var type = node.HabitType ?? HabitType.Action;
             _type = type;
+            _isFreeSchedule = isFreeSchedule;
 
-            KeyFigureOptions.Clear();
-            foreach (var kind in HomeRowPresentation.AllowedKeyFigures(type))
-                KeyFigureOptions.Add(new KeyFigureOption(kind, KeyFigureLabel(kind)));
-            var resolvedKf = HomeRowPresentation.ResolveKeyFigure(type, prefs);
-            SelectedKeyFigure = KeyFigureOptions.FirstOrDefault(o => o.Kind == resolvedKf);
+            PopulateKeyFigureOptions(type, prefs);
 
             StripOptions.Clear();
             // GIO-3: la striscia c'è o non c'è; quanti giorni lo decide la Home dalla larghezza.
@@ -87,6 +85,39 @@ public sealed partial class HomeRowSectionViewModel(IHabitUiPrefsService uiPrefs
         }
         finally { _loading = false; }
         RebuildPreview();
+    }
+
+    /// <summary>Aggiorna le scelte della cifra chiave quando cambia la frequenza (Libera non propone Serie).</summary>
+    public void SetFreeSchedule(bool isFreeSchedule)
+    {
+        if (_isFreeSchedule == isFreeSchedule) return;
+        _isFreeSchedule = isFreeSchedule;
+        if (_type is not { } type) return;
+        var current = SelectedKeyFigure?.Kind;
+        _loading = true;
+        try
+        {
+            KeyFigureOptions.Clear();
+            foreach (var kind in HomeRowPresentation.AllowedKeyFigures(type, _isFreeSchedule))
+                KeyFigureOptions.Add(new KeyFigureOption(kind, KeyFigureLabel(kind)));
+            var target = current is { } c && KeyFigureOptions.Any(o => o.Kind == c)
+                ? c
+                : _isFreeSchedule && current == KeyFigureKind.Streak && KeyFigureOptions.Any(o => o.Kind == KeyFigureKind.LastSeen)
+                    ? KeyFigureKind.LastSeen
+                    : KeyFigureOptions[0].Kind;
+            SelectedKeyFigure = KeyFigureOptions.FirstOrDefault(o => o.Kind == target);
+        }
+        finally { _loading = false; }
+        RebuildPreview();
+    }
+
+    private void PopulateKeyFigureOptions(HabitType type, HabitUiPrefs prefs)
+    {
+        KeyFigureOptions.Clear();
+        foreach (var kind in HomeRowPresentation.AllowedKeyFigures(type, _isFreeSchedule))
+            KeyFigureOptions.Add(new KeyFigureOption(kind, KeyFigureLabel(kind)));
+        var resolvedKf = HomeRowPresentation.ResolveKeyFigure(type, prefs, _isFreeSchedule);
+        SelectedKeyFigure = KeyFigureOptions.FirstOrDefault(o => o.Kind == resolvedKf);
     }
 
     partial void OnSelectedKeyFigureChanged(KeyFigureOption? value)
@@ -125,6 +156,7 @@ public sealed partial class HomeRowSectionViewModel(IHabitUiPrefsService uiPrefs
         KeyFigureKind.StateValue => Strings.Editor_HomeRow_KF_StateValue,
         KeyFigureKind.JournalToday => Strings.Editor_HomeRow_KF_JournalToday,
         KeyFigureKind.JournalEntriesWeek => Strings.Editor_HomeRow_KF_JournalEntriesWeek,
+        KeyFigureKind.LastSeen => Strings.Editor_HomeRow_KF_LastSeen,
         _ => Strings.Editor_HomeRow_KF_None,
     };
 

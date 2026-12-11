@@ -763,7 +763,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             ? new PanoramicaViewModel(tree, goals, completions, metrics, refData, clock, nodes, purge, groupHistory,
                 uiPrefs, streaks, quickActions, resetTimes, ticks)
             : new PanoramicaViewModel(tree, goals, completions, metrics, refData, clock);
-        TodayStrip = new TodayStripViewModel(abstinence, completions, streaks, hourly, metrics, refData, goals, uiPrefs, clock, ticks);
+        TodayStrip = new TodayStripViewModel(abstinence, completions, streaks, hourly, metrics, refData, goals, uiPrefs, clock, ticks, configs);
         Panoramica.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(PanoramicaViewModel.TotalChildren) or nameof(PanoramicaViewModel.CompletedToday))
@@ -1183,8 +1183,8 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             CompletionList.SeriesLabelsJson = cfg?.SeriesLabelsJson;
             // UX2A-8: l'elenco del periodo (Cronologia) porta le stesse etichette: senza, restava vecchio fino al prossimo evento.
             PeriodRecords.Records.SeriesLabelsJson = cfg?.SeriesLabelsJson;
-            await Task.WhenAll(TodayStrip.LoadAsync(refreshed, _dayBoundary), CompletionList.LoadAsync(refreshed.Id),
-                Records.ReloadAsync(), PeriodRecords.ShowRangeAsync(Period.From, Period.To)).ConfigureAwait(true);
+            await Task.WhenAll(TodayStrip.LoadAsync(refreshed, _dayBoundary), Detail.LoadAsync(refreshed, _dayBoundary),
+                CompletionList.LoadAsync(refreshed.Id), Records.ReloadAsync(), PeriodRecords.ShowRangeAsync(Period.From, Period.To)).ConfigureAwait(true);
         }
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnHabitUpdatedEvent failed: {ex}"); }
     }

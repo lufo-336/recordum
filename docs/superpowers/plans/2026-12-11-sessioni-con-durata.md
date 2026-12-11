@@ -86,6 +86,8 @@ non contano (verdi in CI).
 
 ## Task 2: «Libera» in Presentation (creatore, Configura, Home, testa, Dettaglio)
 
+- [x] Fatto 2026-12-11 (agy Hydrogen high, verificato da Claude): codice + 15 test; stringhe di tutto il piano e rinomina «A intervalli» scritte da Claude — verifica: build verde, Core 201, Data 1020, Presentation 1955 (6 rossi solo cultura it-IT), `HomeTreeBudgetTests` verde; i 2 test di `GroupProgressTests` rossi prima del codice. Scelta di agy: per una Libera `ActionAsync` dà 3 cifre (Ultima volta, Questa settimana, in tutto) senza serie.
+
 **Dati alla Home.** `HomeTreeRow` aggiunge `bool IsFreeSchedule = false` (in coda). L'ultima registrazione c'è già:
 `LastCompletionAt` (riusarla, niente campo doppio). `HabitTreeQueryService` valorizza il flag nella query batch di oggi
 (niente query per riga: budget E9/E20, la Home con 300 righe resta sotto i 500 ms). «oggi / ieri / N giorni fa» si

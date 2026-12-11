@@ -19,6 +19,7 @@ public enum KeyFigureKind
     JournalToday,
     JournalEntriesWeek,
     StateAverage7,
+    LastSeen,
 }
 
 /// <summary>
@@ -70,31 +71,45 @@ public static class HomeRowPresentation
             ["stateAvg7"] = KeyFigureKind.StateAverage7,
             ["journalToday"] = KeyFigureKind.JournalToday,
             ["journalWeek"] = KeyFigureKind.JournalEntriesWeek,
+            ["lastSeen"] = KeyFigureKind.LastSeen,
         };
 
     /// <summary>The key figures each type may show — the first entry is the default. Drives both resolution and the Configure option list.</summary>
-    public static IReadOnlyList<KeyFigureKind> AllowedKeyFigures(HabitType type) => type switch
+    public static IReadOnlyList<KeyFigureKind> AllowedKeyFigures(HabitType type)
+        => AllowedKeyFigures(type, isFreeSchedule: false);
+
+    /// <summary>The key figures each type may show — when <paramref name="isFreeSchedule"/> is true, Streak is replaced by LastSeen.</summary>
+    public static IReadOnlyList<KeyFigureKind> AllowedKeyFigures(HabitType type, bool isFreeSchedule) => (type, isFreeSchedule) switch
     {
-        HabitType.Action => new[] { KeyFigureKind.Streak, KeyFigureKind.DoneToday, KeyFigureKind.None },
-        HabitType.Counter => new[] { KeyFigureKind.CounterTotal, KeyFigureKind.Streak, KeyFigureKind.None },
-        HabitType.Resistance => new[] { KeyFigureKind.LiveClock, KeyFigureKind.None },
-        HabitType.Journal => new[] { KeyFigureKind.JournalToday, KeyFigureKind.JournalEntriesWeek, KeyFigureKind.None },
+        (HabitType.Action, true) => new[] { KeyFigureKind.LastSeen, KeyFigureKind.DoneToday, KeyFigureKind.None },
+        (HabitType.Action, false) => new[] { KeyFigureKind.Streak, KeyFigureKind.DoneToday, KeyFigureKind.None },
+        (HabitType.Counter, true) => new[] { KeyFigureKind.CounterTotal, KeyFigureKind.LastSeen, KeyFigureKind.None },
+        (HabitType.Counter, false) => new[] { KeyFigureKind.CounterTotal, KeyFigureKind.Streak, KeyFigureKind.None },
+        (HabitType.Resistance, _) => new[] { KeyFigureKind.LiveClock, KeyFigureKind.None },
+        (HabitType.Journal, true) => new[] { KeyFigureKind.JournalToday, KeyFigureKind.JournalEntriesWeek, KeyFigureKind.LastSeen, KeyFigureKind.None },
+        (HabitType.Journal, false) => new[] { KeyFigureKind.JournalToday, KeyFigureKind.JournalEntriesWeek, KeyFigureKind.None },
         // StateAverage7 is intentionally not offered yet: no cheap 7-day state-average field
         // exists in the perf-budgeted home query. The enum value + id mapping are kept for
         // forward-compat; a later wave can add the backing aggregate and list it here.
-        HabitType.State => new[] { KeyFigureKind.StateValue, KeyFigureKind.None },
+        (HabitType.State, true) => new[] { KeyFigureKind.StateValue, KeyFigureKind.LastSeen, KeyFigureKind.None },
+        (HabitType.State, false) => new[] { KeyFigureKind.StateValue, KeyFigureKind.None },
         _ => new[] { KeyFigureKind.None },
     };
 
     /// <summary>Resolves the key figure a row shows: explicit type-allowed pref wins; otherwise the type default (first allowed).</summary>
     public static KeyFigureKind ResolveKeyFigure(HabitType type, HabitUiPrefs? prefs)
+        => ResolveKeyFigure(type, prefs, isFreeSchedule: false);
+
+    /// <summary>Resolves the key figure a row shows: for a free schedule, Streak maps to LastSeen.</summary>
+    public static KeyFigureKind ResolveKeyFigure(HabitType type, HabitUiPrefs? prefs, bool isFreeSchedule)
     {
-        var allowed = AllowedKeyFigures(type);
-        if (prefs?.KeyFigure is { } id
-            && IdToKind.TryGetValue(id, out var kind)
-            && allowed.Contains(kind))
+        var allowed = AllowedKeyFigures(type, isFreeSchedule);
+        if (prefs?.KeyFigure is { } id && IdToKind.TryGetValue(id, out var kind))
         {
-            return kind;
+            if (isFreeSchedule && kind == KeyFigureKind.Streak && allowed.Contains(KeyFigureKind.LastSeen))
+                return KeyFigureKind.LastSeen;
+            if (allowed.Contains(kind))
+                return kind;
         }
         return allowed[0];
     }
@@ -111,6 +126,7 @@ public static class HomeRowPresentation
         KeyFigureKind.StateAverage7 => "stateAvg7",
         KeyFigureKind.JournalToday => "journalToday",
         KeyFigureKind.JournalEntriesWeek => "journalWeek",
+        KeyFigureKind.LastSeen => "lastSeen",
         _ => "none",
     };
 

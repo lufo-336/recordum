@@ -133,6 +133,14 @@ public sealed partial class HabitEditorViewModel : ObservableObject
 
         foreach (var section in EnumerateSections())
             section.PropertyChanged += OnSectionPropertyChanged;
+        Scheduling.PropertyChanged += OnSchedulingPropertyChanged;
+    }
+
+    private void OnSchedulingPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_loading || e.PropertyName != nameof(SchedulingSectionViewModel.ScheduleType)) return;
+        RefreshSectionVisibility();
+        HomeRow.SetFreeSchedule(Scheduling.ScheduleType == ScheduleType.Free);
     }
 
     private IEnumerable<SectionViewModelBase> EnumerateSections()
@@ -241,7 +249,7 @@ public sealed partial class HabitEditorViewModel : ObservableObject
             await Notifications.LoadAsync(node);
             await Notes.LoadAsync(node, cfg);
             await Tags.LoadAsync(node);
-            await HomeRow.LoadAsync(node);
+            await HomeRow.LoadAsync(node, Scheduling.ScheduleType == ScheduleType.Free);
             HomeRow.SetIdentity(Name, Color, Icon);
             await AiSharing.LoadAsync(node);
             await DataSource.LoadAsync(node, cfg);
@@ -341,8 +349,12 @@ public sealed partial class HabitEditorViewModel : ObservableObject
     /// </summary>
     private void RefreshSectionVisibility()
     {
+        var isFree = SelectedNodeType == NodeType.Habit && Scheduling.ScheduleType == ScheduleType.Free;
         foreach (var s in Sections)
-            s.IsVisible = s.IsApplicable(SelectedNodeType, SelectedHabitType);
+        {
+            s.IsVisible = s.IsApplicable(SelectedNodeType, SelectedHabitType)
+                && !(isFree && (ReferenceEquals(s, Streak) || ReferenceEquals(s, Goal)));
+        }
     }
 
     [RelayCommand]

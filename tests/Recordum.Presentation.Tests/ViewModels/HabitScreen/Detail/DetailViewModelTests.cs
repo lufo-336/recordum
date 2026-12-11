@@ -11,11 +11,13 @@ namespace Recordum.Presentation.Tests.ViewModels.HabitScreen.Detail;
 
 public sealed class DetailViewModelTests
 {
-    private static DetailViewModel BuildSut(out FakeEventBus bus)
+    private static DetailViewModel BuildSut(out FakeEventBus bus, out FakeHabitConfigService configs, out FakeGoalService goals)
     {
         bus = new FakeEventBus();
+        configs = new FakeHabitConfigService();
+        goals = new FakeGoalService();
         return new DetailViewModel(
-            new FakeGoalService(),
+            goals,
             new FakeStreakAggregator(),
             new FakeTrendQueryService(),
             new FakeHourlyDistributionQueryService(),
@@ -23,11 +25,13 @@ public sealed class DetailViewModelTests
             new FakeMetricDefinitionService(),
             new FakeReferenceData(),
             new IntensityRampResolver(),
-            new FakeHabitConfigService(),
+            configs,
             new FakeAbstinenceService(),
             new FakeClock(new DateTimeOffset(2026, 5, 22, 0, 0, 0, TimeSpan.Zero)),
             bus);
     }
+
+    private static DetailViewModel BuildSut(out FakeEventBus bus) => BuildSut(out bus, out _, out _);
 
     [Fact]
     public async Task Group_node_loads_only_GoalProgressCard()
@@ -91,5 +95,28 @@ public sealed class DetailViewModelTests
         sut.Dispose();
 
         Assert.False(bus.HasSubscribers);
+    }
+
+    [Fact]
+    public async Task Free_habit_hides_streak_panels_and_existing_goal()
+    {
+        var sut = BuildSut(out _, out var configs, out var goals);
+        var habit = new HabitNode
+        {
+            Id = Guid.NewGuid(),
+            Name = "Gioco",
+            NodeType = NodeType.Habit,
+            HabitType = HabitType.Counter,
+            CreatedAt = DateTime.UtcNow.AddYears(-1),
+        };
+        configs.Store[habit.Id] = new HabitConfig { HabitNodeId = habit.Id, ScheduleType = ScheduleType.Free };
+        goals.Store[Guid.NewGuid()] = new Goal { HabitNodeId = habit.Id, Name = "Ore", TargetValue = 10m, PeriodType = GoalPeriodType.Open };
+
+        await sut.LoadAsync(habit, DayBoundary.Utc);
+
+        Assert.False(sut.ShowStreakPanels);
+        Assert.False(sut.ShowGoal);
+        Assert.True(sut.Goal.IsEmpty);
+        Assert.Empty(sut.StreakTimeline.Runs);
     }
 }

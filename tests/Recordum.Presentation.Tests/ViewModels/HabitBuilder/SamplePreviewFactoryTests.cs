@@ -185,4 +185,17 @@ public class SamplePreviewFactoryTests
         first.HomeRow.Should().BeEquivalentTo(second.HomeRow);
         first.Recording.Should().BeEquivalentTo(second.Recording);
     }
+
+    [Fact]
+    public void Free_action_row_previews_last_seen_and_hides_streak_today()
+    {
+        var input = Input(HabitType.Action) with { IsFreeSchedule = true };
+
+        var preview = Factory().Build(input);
+
+        preview.HomeRow.KeyFigure.Should().Be(Recordum.Presentation.Resources.Strings.Home_KeyFigure_LastSeen_Today);
+        var today = preview.Today.Should().BeOfType<ActionTodayContent>().Subject;
+        today.IsFreeSchedule.Should().BeTrue();
+        today.ShowStreakAndPct.Should().BeFalse();
+    }
 }

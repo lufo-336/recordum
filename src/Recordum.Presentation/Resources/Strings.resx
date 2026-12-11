@@ -565,7 +565,7 @@ Details: {0}</value>
     <value>Rolling</value>
   </data>
   <data name="HabitBuilder.Session.Add" xml:space="preserve">
-    <value>+ Session</value>
+    <value>+ Intervals</value>
   </data>
   <data name="HabitBuilder.Session.IsRest" xml:space="preserve">
     <value>Rest</value>
@@ -1818,7 +1818,7 @@ Details: {0}</value>
     <value>Main timer</value>
   </data>
   <data name="Editor.TimerMode.Session" xml:space="preserve">
-    <value>Session (segments)</value>
+    <value>Intervals (segments)</value>
   </data>
   <data name="Editor.AiSharing.None" xml:space="preserve">
     <value>Off: nothing is shared</value>
@@ -2550,7 +2550,7 @@ Details: {0}</value>
     <value>A journal holds a single duration</value>
   </data>
   <data name="HabitBuilder.AddSession" xml:space="preserve">
-    <value>+ Timed session</value>
+    <value>+ Intervals</value>
   </data>
   <data name="HabitBuilder.CounterBlock.Help" xml:space="preserve">
     <value>No fields to fill in: one tap adds one.</value>
@@ -3193,5 +3193,83 @@ Details: {0}</value>
   </data>
   <data name="Sheet.Relapse.PickDayTime" xml:space="preserve">
     <value>Pick a day and a time.</value>
+  </data>
+  <data name="Schedule.Free" xml:space="preserve">
+    <value>Free (history only)</value>
+  </data>
+  <data name="Schedule.Free.Help" xml:space="preserve">
+    <value>No streak, never due.</value>
+  </data>
+  <data name="Schedule.Free.Short" xml:space="preserve">
+    <value>Free</value>
+  </data>
+  <data name="Home.KeyFigure.LastSeen.Today" xml:space="preserve">
+    <value>today</value>
+  </data>
+  <data name="Home.KeyFigure.LastSeen.Yesterday" xml:space="preserve">
+    <value>yesterday</value>
+  </data>
+  <data name="Home.KeyFigure.LastSeen.DaysAgo" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="Home.KeyFigure.LastSeen.Never" xml:space="preserve">
+    <value>never</value>
+  </data>
+  <data name="Figures.LastSeen" xml:space="preserve">
+    <value>Last time</value>
+  </data>
+  <data name="Figures.ThisWeek" xml:space="preserve">
+    <value>This week</value>
+  </data>
+  <data name="Sessions.Count.One" xml:space="preserve">
+    <value>1 session</value>
+  </data>
+  <data name="Sessions.Count.Many" xml:space="preserve">
+    <value>{0} sessions</value>
+  </data>
+  <data name="Sessions.Count.None" xml:space="preserve">
+    <value>no sessions</value>
+  </data>
+  <data name="Sessions.AddDuration" xml:space="preserve">
+    <value>add duration</value>
+  </data>
+  <data name="Sessions.Edit.Title" xml:space="preserve">
+    <value>Edit session {0}</value>
+  </data>
+  <data name="Sessions.Edit.Duration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="Sessions.Edit.Time" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="Sessions.Edit.Delete" xml:space="preserve">
+    <value>Delete session</value>
+  </data>
+  <data name="Sessions.Add" xml:space="preserve">
+    <value>Add session</value>
+  </data>
+  <data name="Sessions.Delete.Confirm" xml:space="preserve">
+    <value>Delete this session?</value>
+  </data>
+  <data name="HabitBuilder.CountHow" xml:space="preserve">
+    <value>How do you count?</value>
+  </data>
+  <data name="HabitBuilder.CountHow.Times" xml:space="preserve">
+    <value>Times</value>
+  </data>
+  <data name="HabitBuilder.CountHow.Sessions" xml:space="preserve">
+    <value>Sessions with duration</value>
+  </data>
+  <data name="HabitBuilder.CountHow.Values" xml:space="preserve">
+    <value>Values</value>
+  </data>
+  <data name="HabitBuilder.Field.TimeInSessions.Hint" xml:space="preserve">
+    <value>Sessions already record their duration.</value>
+  </data>
+  <data name="Editor.HomeRow.KF.LastSeen" xml:space="preserve">
+    <value>Last time</value>
+  </data>
+  <data name="Editor.HomeRow.KF.SessionsToday" xml:space="preserve">
+    <value>Sessions today</value>
   </data>
 </root>

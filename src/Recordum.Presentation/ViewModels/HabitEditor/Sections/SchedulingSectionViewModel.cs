@@ -38,7 +38,11 @@ public sealed partial class SchedulingSectionViewModel(IHabitConfigService confi
     private bool _loading;
     internal Guid NodeId { get; private set; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] private ScheduleType _scheduleType = ScheduleType.Daily;
+    public IReadOnlyList<ScheduleType> AvailableScheduleTypes { get; } = Enum.GetValues<ScheduleType>();
+    public bool IsFree => ScheduleType == ScheduleType.Free;
+    public string? HelpText => IsFree ? Strings.Schedule_Free_Help : null;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary), nameof(IsFree), nameof(HelpText))] private ScheduleType _scheduleType = ScheduleType.Daily;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] private string? _scheduleDaysJson;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] private int? _scheduleWeeklyTarget;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] private int? _scheduleEveryXDays;

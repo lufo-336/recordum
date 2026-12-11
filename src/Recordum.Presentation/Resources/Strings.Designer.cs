@@ -1105,6 +1105,32 @@ public static class Strings
     public static string Reminder_Wrong => Get("Reminder.Wrong");
     public static string Lock_Title => Get("Lock.Title");
     public static string Lock_Unlock => Get("Lock.Unlock");
+    public static string Schedule_Free => Get("Schedule.Free");
+    public static string Schedule_Free_Help => Get("Schedule.Free.Help");
+    public static string Schedule_Free_Short => Get("Schedule.Free.Short");
+    public static string Home_KeyFigure_LastSeen_Today => Get("Home.KeyFigure.LastSeen.Today");
+    public static string Home_KeyFigure_LastSeen_Yesterday => Get("Home.KeyFigure.LastSeen.Yesterday");
+    public static string Home_KeyFigure_LastSeen_DaysAgo => Get("Home.KeyFigure.LastSeen.DaysAgo");
+    public static string Home_KeyFigure_LastSeen_Never => Get("Home.KeyFigure.LastSeen.Never");
+    public static string Figures_LastSeen => Get("Figures.LastSeen");
+    public static string Figures_ThisWeek => Get("Figures.ThisWeek");
+    public static string Sessions_Count_One => Get("Sessions.Count.One");
+    public static string Sessions_Count_Many => Get("Sessions.Count.Many");
+    public static string Sessions_Count_None => Get("Sessions.Count.None");
+    public static string Sessions_AddDuration => Get("Sessions.AddDuration");
+    public static string Sessions_Edit_Title => Get("Sessions.Edit.Title");
+    public static string Sessions_Edit_Duration => Get("Sessions.Edit.Duration");
+    public static string Sessions_Edit_Time => Get("Sessions.Edit.Time");
+    public static string Sessions_Edit_Delete => Get("Sessions.Edit.Delete");
+    public static string Sessions_Add => Get("Sessions.Add");
+    public static string Sessions_Delete_Confirm => Get("Sessions.Delete.Confirm");
+    public static string HabitBuilder_CountHow => Get("HabitBuilder.CountHow");
+    public static string HabitBuilder_CountHow_Times => Get("HabitBuilder.CountHow.Times");
+    public static string HabitBuilder_CountHow_Sessions => Get("HabitBuilder.CountHow.Sessions");
+    public static string HabitBuilder_CountHow_Values => Get("HabitBuilder.CountHow.Values");
+    public static string HabitBuilder_Field_TimeInSessions_Hint => Get("HabitBuilder.Field.TimeInSessions.Hint");
+    public static string Editor_HomeRow_KF_LastSeen => Get("Editor.HomeRow.KF.LastSeen");
+    public static string Editor_HomeRow_KF_SessionsToday => Get("Editor.HomeRow.KF.SessionsToday");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

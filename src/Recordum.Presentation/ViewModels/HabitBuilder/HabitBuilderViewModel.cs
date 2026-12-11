@@ -594,20 +594,24 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         foreach (var c in await _favoriteColors.GetAsync(ct).ConfigureAwait(true)) FavoriteColors.Add(c);
     }
 
+    /// <summary>False when the schedule is Free (history only: no streak, no goal).</summary>
+    public bool ShowStreak => !Schedule.IsFree;
+
     private void Recompute()
     {
         TemplateSaved = false;
         DerivedType = HabitCompositionRules.ResolveType(Snapshot());
         // GoalBrickViewModel.OnIsAvailableChanged forces HasGoal off when it goes false — the brick
         // switches itself off rather than leaving an orphaned goal in a draft that stopped deriving
-        // Counter (e.g. adding a Text field flips it to Journal).
-        GoalBrick.IsAvailable = DerivedType == HabitType.Counter;
+        // Counter (e.g. adding a Text field flips it to Journal) or switched to Free schedule.
+        GoalBrick.IsAvailable = DerivedType == HabitType.Counter && !Schedule.IsFree;
         // SessionBrickViewModel.OnIsAvailableChanged forces HasSession off (and clears the seeded
         // segments) when it goes false — a tap counter has no per-segment fields to record, so the
         // brick switches itself off rather than leaving orphaned segments in a draft that no longer
         // supports them (same pattern as GoalBrick).
         SessionBrick.IsAvailable = DerivedType == HabitType.Counter && !CountsOccurrences;
         Preview = _previewFactory.Build(BuildPreviewInput());
+        OnPropertyChanged(nameof(ShowStreak));
         OnPropertyChanged(nameof(CanEnableCounter));
         OnPropertyChanged(nameof(CanEnableAbstinence));
         OnPropertyChanged(nameof(FieldsAllowed));
@@ -672,7 +676,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
             if (GoalBrick.HasGoal && GoalBrick.Target is not > 0) return Strings.HabitBuilder_Blocked_GoalTarget;
             if (GoalBrick is { HasGoal: true, PeriodType: GoalPeriodType.Rolling, RollingDays: not > 0 })
                 return string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_Blocked_RollingDays, RollingRowWithGap);
-            if (Schedule.StreakToleranceMinutes is <= 0 or > ScheduleBrickViewModel.MaxToleranceMinutes)
+            if (!Schedule.IsFree && Schedule.StreakToleranceMinutes is <= 0 or > ScheduleBrickViewModel.MaxToleranceMinutes)
                 return Strings.HabitBuilder_Blocked_Tolerance;
             if (SessionBrick is { HasSession: true, RestTimerSeconds: <= 0 }) return Strings.HabitBuilder_Blocked_Rest;
             if (!Schedule.IsComplete) return Strings.HabitBuilder_Blocked_Schedule;
@@ -701,6 +705,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         foreach (var input in new[] { BuilderNumberInput.Tolerance, BuilderNumberInput.RollingDays, BuilderNumberInput.Rest })
         {
             if (!_rejected.Contains(input)) continue;
+            if (input == BuilderNumberInput.Tolerance && Schedule.IsFree) continue;
             if (input == BuilderNumberInput.Rest && !SessionBrick.HasSession) continue;
             if (input == BuilderNumberInput.RollingDays && !GoalBrick.HasGoal) continue;
             return input;
@@ -855,7 +860,8 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         SegmentNames: SessionBrick.HasSession
             ? SessionBrick.Segments.Select(s => s.Name).Where(n => !string.IsNullOrWhiteSpace(n)).ToList()
             : [],
-        GoalTarget: GoalBrick.HasGoal ? GoalBrick.Target : null);
+        GoalTarget: GoalBrick.HasGoal ? GoalBrick.Target : null,
+        IsFreeSchedule: Schedule.IsFree);
 
     // One reading per value of the scale (GIO-23: the names live in the scale's anchors, read through ScaleText).
     private List<string> ScaleLabelsOf(Guid? scaleId) =>
@@ -931,8 +937,8 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
                 ScheduleDaysJson = launched.ScheduleDaysJson,
                 ScheduleWeeklyTarget = launched.ScheduleWeeklyTarget,
                 ScheduleEveryXDays = launched.ScheduleEveryXDays,
-                StreakMode = launched.StreakMode.ToString(),
-                StreakRecovery = launched.StreakRecovery.ToString(),
+                StreakMode = launched.ScheduleType == ScheduleType.Free ? null : launched.StreakMode.ToString(),
+                StreakRecovery = launched.ScheduleType == ScheduleType.Free ? null : launched.StreakRecovery.ToString(),
                 StreakToleranceMinutes = launched.StreakToleranceMinutes,
                 RestTimerSeconds = launched.RestTimerSeconds,
                 TimerAutoPrompt = launched.TimerAutoPrompt ? true : null,

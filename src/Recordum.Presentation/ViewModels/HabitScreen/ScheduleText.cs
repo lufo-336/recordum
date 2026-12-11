@@ -27,6 +27,7 @@ public static class ScheduleText
             ScheduleType.WeeklyX => Format(Strings.Schedule_WeeklyX, config.ScheduleWeeklyTarget ?? 0, culture),
             ScheduleType.EveryXDays => Format(Strings.Schedule_EveryXDays, config.ScheduleEveryXDays ?? 0, culture),
             ScheduleType.Monthly => Strings.Schedule_Monthly,
+            ScheduleType.Free => Strings.Schedule_Free_Short,
             _ => string.Empty,
         };
     }

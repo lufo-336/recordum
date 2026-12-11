@@ -101,4 +101,25 @@ public class ActionTodayContentTests
         sut.HasUsualHour.Should().BeTrue();
         sut.UsualHour.Should().NotBeNullOrEmpty();  // peak at hour 8
     }
+
+    [Fact]
+    public async Task Free_habit_hides_streak_and_pct30()
+    {
+        var completions = new FakeCompletionService();
+        var streaks = new FakeStreakAggregator();
+        var hourly = new FakeHourlyDistributionQueryService();
+        var clock = new FakeClock(Now);
+        var configs = new FakeHabitConfigService();
+        var node = new HabitNode { Id = Guid.NewGuid(), NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "a" };
+        configs.Store[node.Id] = new HabitConfig { HabitNodeId = node.Id, ScheduleType = ScheduleType.Free };
+        streaks.Runs.Add(new StreakRun(DateOnly.FromDateTime(Now.UtcDateTime), DateOnly.FromDateTime(Now.UtcDateTime), 4, IsCurrent: true));
+        var sut = new ActionTodayContent(completions, streaks, hourly, clock, configs);
+
+        await sut.LoadAsync(node, DayBoundary.Utc);
+
+        sut.IsFreeSchedule.Should().BeTrue();
+        sut.ShowStreakAndPct.Should().BeFalse();
+        sut.CurrentStreak.Should().Be(0);
+        sut.Pct30.Should().Be(0);
+    }
 }

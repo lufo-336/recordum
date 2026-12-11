@@ -122,10 +122,18 @@ public sealed class HabitTreeQueryService(
             : (await db.ScaleTemplates.AsNoTracking().Include(s => s.Anchors)
                 .Where(s => stateScaleIds.Contains(s.Id)).ToListAsync(ct)).ToDictionary(s => s.Id);
 
-        // Onda 5: le sessioni da ▶/■ sulla riga (contatore senza campi con un timer integrato) e i timer che corrono.
-        var timedHabits = (await db.HabitConfigs.AsNoTracking()
-            .Where(c => c.HasIntegratedTimer && c.TimerMode != null)
-            .Select(c => c.HabitNodeId).ToListAsync(ct)).ToHashSet();
+        // Onda 5: le sessioni da ▶/■ sulla riga (contatore senza campi con un timer integrato), i timer che corrono e la frequenza Libera.
+        var configFlags = await db.HabitConfigs.AsNoTracking()
+            .Where(c => (c.HasIntegratedTimer && c.TimerMode != null) || c.ScheduleType == ScheduleType.Free)
+            .Select(c => new
+            {
+                c.HabitNodeId,
+                HasTimer = c.HasIntegratedTimer && c.TimerMode != null,
+                IsFree = c.ScheduleType == ScheduleType.Free,
+            })
+            .ToListAsync(ct);
+        var timedHabits = configFlags.Where(c => c.HasTimer).Select(c => c.HabitNodeId).ToHashSet();
+        var freeHabits = configFlags.Where(c => c.IsFree).Select(c => c.HabitNodeId).ToHashSet();
         var runningTimers = (await db.ActiveTimers.AsNoTracking()
             .Select(t => t.HabitNodeId).ToListAsync(ct)).ToHashSet();
 
@@ -376,7 +384,8 @@ public sealed class HabitTreeQueryService(
                     TodayCounterUnitIsOfficial: todayCounterUnitIsOfficial,
                     LapsesLast14Days: lapses14,
                     HasSessionTimer: isSession,
-                    IsSessionTimerRunning: isSession && runningTimers.Contains(r.Id));
+                    IsSessionTimerRunning: isSession && runningTimers.Contains(r.Id),
+                    IsFreeSchedule: r.HabitType is not null && freeHabits.Contains(r.Id));
             })
             .ToList();
     }

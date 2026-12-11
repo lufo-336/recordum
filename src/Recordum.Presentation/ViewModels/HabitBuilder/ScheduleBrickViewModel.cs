@@ -35,6 +35,13 @@ public sealed partial class ScheduleBrickViewModel : ObservableObject
 
     public const int MaxToleranceMinutes = 1440;
 
+    public IReadOnlyList<ScheduleType> AvailableScheduleTypes { get; } =
+        [ScheduleType.Daily, ScheduleType.SpecificDays, ScheduleType.WeeklyX, ScheduleType.EveryXDays, ScheduleType.Free];
+
+    public bool IsFree => ScheduleType == ScheduleType.Free;
+    public bool ShowStreakControls => !IsFree;
+    public string? HelpText => IsFree ? Strings.Schedule_Free_Help : null;
+
     public ObservableCollection<ScheduleDayToggle> Days { get; }
     public event EventHandler? Changed;
     public string Summary => BuildSummary();
@@ -50,7 +57,13 @@ public sealed partial class ScheduleBrickViewModel : ObservableObject
         foreach (var d in Days) d.PropertyChanged += (_, _) => Raise();
     }
 
-    partial void OnScheduleTypeChanged(ScheduleType value) => Raise();
+    partial void OnScheduleTypeChanged(ScheduleType value)
+    {
+        OnPropertyChanged(nameof(IsFree));
+        OnPropertyChanged(nameof(ShowStreakControls));
+        OnPropertyChanged(nameof(HelpText));
+        Raise();
+    }
     partial void OnWeeklyTargetChanged(int? value) => Raise();
     partial void OnEveryXDaysChanged(int? value) => Raise();
     partial void OnStreakModeChanged(StreakMode value) => Raise();
@@ -72,7 +85,7 @@ public sealed partial class ScheduleBrickViewModel : ObservableObject
     /// SpecificDays with no day ticked fails more quietly still, since
     /// <c>ScheduleEvaluator.MatchesDayMask</c> returns false for every date and the habit simply never
     /// comes due. The builder is the only writer that had no guard.</summary>
-    public bool IsComplete => (StreakToleranceMinutes is null or > 0 and <= MaxToleranceMinutes) && ScheduleType switch
+    public bool IsComplete => (IsFree || StreakToleranceMinutes is null or > 0 and <= MaxToleranceMinutes) && ScheduleType switch
     {
         ScheduleType.WeeklyX => WeeklyTarget is > 0,
         ScheduleType.EveryXDays => EveryXDays is > 0,
@@ -90,13 +103,23 @@ public sealed partial class ScheduleBrickViewModel : ObservableObject
             : null;
         config.ScheduleWeeklyTarget = ScheduleType == ScheduleType.WeeklyX ? WeeklyTarget : null;
         config.ScheduleEveryXDays = ScheduleType == ScheduleType.EveryXDays ? EveryXDays : null;
-        config.StreakMode = StreakMode;
-        config.StreakRecovery = StreakRecovery;
-        config.StreakToleranceMinutes = StreakToleranceMinutes;
+        if (IsFree)
+        {
+            config.StreakMode = StreakMode.Daily;
+            config.StreakRecovery = StreakRecovery.None;
+            config.StreakToleranceMinutes = null;
+        }
+        else
+        {
+            config.StreakMode = StreakMode;
+            config.StreakRecovery = StreakRecovery;
+            config.StreakToleranceMinutes = StreakToleranceMinutes;
+        }
     }
 
     private string BuildSummary()
     {
+        if (IsFree) return Strings.Schedule_Free_Short;
         var sb = new StringBuilder();
         sb.Append(ScheduleType switch
         {

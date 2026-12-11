@@ -106,9 +106,27 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
 
     // ---- casi ----
 
+    private static bool IsFree(Ctx c) => c.Config?.ScheduleType == ScheduleType.Free;
+    private static DateOnly? LastDayOf(Dictionary<DateOnly, int> counts) => counts.Count == 0 ? null : counts.Keys.Max();
+
+    private static int ThisWeekCount(Ctx c, Dictionary<DateOnly, int> counts)
+    {
+        var monday = c.Today.AddDays(-(((int)c.Today.DayOfWeek + 6) % 7));
+        return counts.Where(kv => kv.Key >= monday && kv.Key <= c.Today).Sum(kv => kv.Value);
+    }
+
     private async Task<ImmutableArray<HabitFigure>> ActionAsync(Ctx c, CancellationToken ct)
     {
         var counts = await CountsAsync(c, ct).ConfigureAwait(true);
+        if (IsFree(c))
+        {
+            return
+            [
+                new(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen),
+                new(Int(ThisWeekCount(c, counts)), Strings.Figures_ThisWeek),
+                new(Int(counts.Count), Strings.Figures_Total),
+            ];
+        }
         var (current, best) = await StreaksAsync(c, ct).ConfigureAwait(true);
         var start = c.WindowStart(30);
         var scheduled = 0;
@@ -132,10 +150,20 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
     private async Task<ImmutableArray<HabitFigure>> CounterTapAsync(Ctx c, CancellationToken ct)
     {
         var counts = await CountsAsync(c, ct).ConfigureAwait(true);
+        var window = WindowSum(c, counts, 30);
+        if (IsFree(c))
+        {
+            return
+            [
+                new(Int(counts.GetValueOrDefault(c.Today)), Strings.Figures_Today),
+                new(Dec((decimal)window / c.WindowDays(30)), Strings.Figures_Avg30),
+                new(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen),
+                new(Int(counts.Values.Sum()), Strings.Figures_Total),
+            ];
+        }
         var (current, _) = await StreaksAsync(c, ct).ConfigureAwait(true);
         var goal = await _goals.GetActiveAsync(c.Node.Id, ct).ConfigureAwait(true);
         if (IsCurrent(c)) DailyTarget = goal is { PeriodType: GoalPeriodType.Rolling } && (goal.RollingDays ?? 1) <= 1 ? goal.TargetValue : null;
-        var window = WindowSum(c, counts, 30);
         return
         [
             new(Int(counts.GetValueOrDefault(c.Today)), Strings.Figures_Today),
@@ -179,14 +207,15 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
     private async Task<ImmutableArray<HabitFigure>> JournalAsync(Ctx c, CancellationToken ct)
     {
         var counts = await CountsAsync(c, ct).ConfigureAwait(true);
-        var (current, _) = await StreaksAsync(c, ct).ConfigureAwait(true);
-        var monday = c.Today.AddDays(-(((int)c.Today.DayOfWeek + 6) % 7));
-        var week = counts.Where(kv => kv.Key >= monday && kv.Key <= c.Today).Sum(kv => kv.Value);
+        var week = ThisWeekCount(c, counts);
+        var second = IsFree(c)
+            ? new HabitFigure(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen)
+            : new HabitFigure(Int((await StreaksAsync(c, ct).ConfigureAwait(true)).Current), Strings.Figures_Streak);
         // "tag del mese" è facoltativo nella spec e non ha una fonte economica: escluso.
         return
         [
             new(Int(week), Strings.Figures_EntriesWeek),
-            new(Int(current), Strings.Figures_Streak),
+            second,
             new(Int(counts.Values.Sum()), Strings.Figures_Entries),
         ];
     }
@@ -203,6 +232,14 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
             new(Amount(avg, isTime), Strings.Figures_AvgPerDay),
             new(Amount(sums.Values.Sum(), isTime), Strings.Figures_Total),
         };
+
+        if (IsFree(c))
+        {
+            var counts = await CountsAsync(c, ct).ConfigureAwait(true);
+            return [new(Amount(sums.GetValueOrDefault(c.Today), isTime), Strings.Figures_Today),
+                    new(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen),
+                    .. tail];
+        }
 
         var goal = new Detail.GoalProgressCardViewModel(_goals, _completions, _metrics, _refData, _clock);
         await goal.LoadAsync(c.Node, c.Day, ct).ConfigureAwait(true);
@@ -262,13 +299,15 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
             g => g.Key,
             g => (decimal)g.Sum(x => x.DurationSeconds
                 ?? x.Values.Where(v => time is not null && v.MetricDefinitionId == time.Id).Sum(v => v.ValueSeconds ?? 0)));
-        var (current, _) = await StreaksAsync(c, ct).ConfigureAwait(true);
+        var second = IsFree(c)
+            ? new HabitFigure(LastSeenFormat.Format(c.Today, list.Count == 0 ? (DateOnly?)null : list.Max(x => c.Day.DayOf(x.CompletedAtMs))), Strings.Figures_LastSeen)
+            : new HabitFigure(Int((await StreaksAsync(c, ct).ConfigureAwait(true)).Current), Strings.Figures_Streak);
         var start = c.WindowStart(30);
         var avg = seconds.Where(kv => kv.Key >= start).Sum(kv => kv.Value) / c.WindowDays(30);
         return
         [
             new(Amount(seconds.GetValueOrDefault(c.Today), isTime: true), Strings.Figures_Today),
-            new(Int(current), Strings.Figures_Streak),
+            second,
             new(Amount(avg, isTime: true), Strings.Figures_Avg30),
             new(Hours(seconds.Values.Sum()), Strings.Figures_Total),
         ];

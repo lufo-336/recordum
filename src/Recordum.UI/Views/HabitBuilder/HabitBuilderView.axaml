@@ -366,7 +366,7 @@
               <TextBlock Classes="caption" Margin="28,0,0,0" Text="{x:Static res:Strings.HabitBuilder_AbstinenceBlock_Help}"/>
             </StackPanel>
 
-            <!-- Sessione a tempo: solo se Counter con campi da registrare. I segmenti, il riposo e la richiesta stanno in Avanzate. -->
+            <!-- A intervalli (timer a segmenti): solo se Counter con campi da registrare. I segmenti, il riposo e la richiesta stanno in Avanzate. -->
             <StackPanel Spacing="2" IsVisible="{CompiledBinding SessionBrick.IsAvailable}">
               <ToggleButton x:Name="SessionToggle" Classes="pill" Content="{x:Static res:Strings.HabitBuilder_AddSession}" HorizontalAlignment="Left"
                             IsChecked="{CompiledBinding SessionBrick.HasSession, Mode=TwoWay}"/>

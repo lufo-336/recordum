@@ -21,6 +21,7 @@ public sealed partial class CounterTodayContent : ObservableObject, ITodayConten
     private readonly IMetricDefinitionService _metrics;
     private readonly IReferenceDataQueryService _refData;
     private readonly IClock _clock;
+    private readonly IHabitConfigService? _configs;
     private readonly GoalProgressCardViewModel _goalCard;
 
     [ObservableProperty] private decimal _todayTotal;
@@ -37,7 +38,8 @@ public sealed partial class CounterTodayContent : ObservableObject, ITodayConten
 
     public CounterTodayContent(
         ICompletionService completions, IMetricDefinitionService metrics,
-        IReferenceDataQueryService refData, IGoalService goals, IClock clock)
+        IReferenceDataQueryService refData, IGoalService goals, IClock clock,
+        IHabitConfigService? configs = null)
     {
         ArgumentNullException.ThrowIfNull(completions);
         ArgumentNullException.ThrowIfNull(metrics);
@@ -48,6 +50,7 @@ public sealed partial class CounterTodayContent : ObservableObject, ITodayConten
         _metrics = metrics;
         _refData = refData;
         _clock = clock;
+        _configs = configs;
         _goalCard = new GoalProgressCardViewModel(goals, completions, metrics, refData, clock);
     }
 
@@ -88,9 +91,19 @@ public sealed partial class CounterTodayContent : ObservableObject, ITodayConten
         TodayTotalDisplay = CounterTotalDisplay.AsRawDuration(isDuration, UnitCode, TodayTotal)
             ?? TodayTotal.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
 
-        await _goalCard.LoadAsync(node, day, ct).ConfigureAwait(true);
-        HasGoal = !_goalCard.IsEmpty;
-        GoalFraction = HasGoal ? Math.Clamp(_goalCard.PercentComplete, 0d, 1d) : 0d;
+        var isFree = _configs is not null
+            && (await _configs.GetAsync(node.Id, ct).ConfigureAwait(true))?.ScheduleType == ScheduleType.Free;
+        if (isFree)
+        {
+            HasGoal = false;
+            GoalFraction = 0d;
+        }
+        else
+        {
+            await _goalCard.LoadAsync(node, day, ct).ConfigureAwait(true);
+            HasGoal = !_goalCard.IsEmpty;
+            GoalFraction = HasGoal ? Math.Clamp(_goalCard.PercentComplete, 0d, 1d) : 0d;
+        }
     }
 
     private async Task<UnitOfMeasure?> ResolveUnitAsync(MetricDefinition primary, CancellationToken ct)
