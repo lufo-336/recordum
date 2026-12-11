@@ -1,6 +1,7 @@
 # Sessioni con durata e frequenza «Libera» (TEL5-1) — piano
 
-**Spec:** `docs/superpowers/specs/2026-12-11-sessioni-con-durata-design.md` (approvata dall'autore il 2026-12-11; §4.7 =
+**Spec:** `docs/superpowers/specs/2026-12-11-sessioni-con-durata-design.md` (piano rivisto da agy Neon medio il
+2026-12-11, 14 punti integrati; spec approvata dall'autore il 2026-12-11; §4.7 =
 scelte di Claude). **Branch:** `telefono-onda5`. Entra prima dei Task 8, 9 e 11 del piano
 `2026-12-04-telefono-onda-5.md`.
 
@@ -31,8 +32,9 @@ sessioni è una composizione già possibile (contatore nudo + cronometro integra
   `dotnet test <progetto> --filter "FullyQualifiedName~<Classe>"`, controllando il totale.
 
 **Build di controllo** (tutti e tre a ogni task):
-`dotnet build Recordum.slnx -p:EnableWindowsTargeting=true`, poi i test delle classi toccate in `Recordum.Data.Tests`,
-`Recordum.Presentation.Tests`, `Recordum.UI.Tests`. I 6 test di builder/sessione rossi solo per cultura it-IT su questo PC
+`dotnet build Recordum.slnx -p:EnableWindowsTargeting=true`, poi i test delle classi toccate in `Recordum.Core.Tests`,
+`Recordum.Data.Tests`, `Recordum.Presentation.Tests`, `Recordum.UI.Tests`. Parametri nuovi dei record posizionali
+(`HomeTreeRow`, `DailyMagnitude`) **in coda e con default**, così i `new …(...)` dei test e dei fake non cambiano. I 6 test di builder/sessione rossi solo per cultura it-IT su questo PC
 non contano (verdi in CI).
 
 ## File
@@ -61,6 +63,7 @@ non contano (verdi in CI).
 ## Task 1: Frequenza «Libera» nei dati e nelle serie
 
 **Cosa.** `ScheduleType.Free` (in coda all'enum: i valori salvati sono testo, l'ordine non conta ma non si riordina).
+`tests/Recordum.Core.Tests/Enums/EnumSanityTests.cs` conta 6 valori di `ScheduleType`: diventa 7.
 - `ScheduleEvaluator`: per `Free` nessun giorno è previsto.
 - `SchedulingAwareStreakAggregator`: nel ciclo per giorno, se la configurazione di quel giorno (`cfgForDay`, che viene da
   `HabitConfigTimeline`: la frequenza è versionata) è `Free`, il verdetto è `DayVerdict.Neutral` **prima** di chiamare il
@@ -81,28 +84,40 @@ non contano (verdi in CI).
 
 ## Task 2: «Libera» in Presentation (creatore, Configura, Home, testa, Dettaglio)
 
-**Dati alla Home.** `HomeTreeRow` aggiunge `bool IsFreeSchedule` e `long? LastCompletionMs` (ultima registrazione
-dell'abitudine, qualunque giorno; per l'astinenza non serve). `HabitTreeQueryService` li valorizza nella stessa query
-batch di oggi (niente query per riga: budget E9/E20, la Home con 300 righe resta sotto i 500 ms).
+**Dati alla Home.** `HomeTreeRow` aggiunge `bool IsFreeSchedule = false` (in coda). L'ultima registrazione c'è già:
+`LastCompletionAt` (riusarla, niente campo doppio). `HabitTreeQueryService` valorizza il flag nella query batch di oggi
+(niente query per riga: budget E9/E20, la Home con 300 righe resta sotto i 500 ms). «oggi / ieri / N giorni fa» si
+calcola col giorno dell'abitudine (`row.HabitDay ?? row.AppDay`), mai con la mezzanotte.
 
 **Progresso e filtro.** `GroupProgress.Count` esclude le righe Libere dal denominatore «x di y» (come già fa con le
-astinenze non iniziate) e `GroupProgress.IsDoneOn` non le considera "da fare"; il filtro «Fatte» (`HideCompletedToday`)
-non le nasconde mai (non hanno un "fatto"). Un gruppo fatto solo di Libere mostra nessun «x di y».
+astinenze non iniziate). Il filtro «Fatte» (`HomeViewModel`, `q.Where(r => !GroupProgress.IsDoneOn(...))`) non nasconde
+mai una Libera, nemmeno registrata oggi: la condizione diventa «Libera oppure non fatta»; `HasEntryOn` resta vero per la
+striscia. Un gruppo fatto solo di Libere non mostra «x di y».
 
 **Cifra chiave.** `KeyFigureKind.LastSeen` nuovo: «oggi», «ieri», «3 giorni fa», «12 nov» (oltre 6 giorni), «mai». Per
 una riga Libera la cifra chiave che oggi sarebbe `Streak` diventa `LastSeen`; le altre (`CounterTotal`, `JournalToday`,
 `StateValue`, …) restano. La riga Libera non scolorisce e non segnala un giorno vuoto.
+`HomeRowSectionViewModel` (scelta della cifra chiave in Configura) e `SamplePreviewFactory.KeyFigureText` (anteprima del
+creatore) conoscono `LastSeen` e (Task 4) `SessionsToday`; per una Libera non propongono `Streak`.
 
-**Creatore.** `ScheduleBrickViewModel`: `Free` fra le scelte, con la riga d'aiuto «Solo storico: niente serie, mai da
-fare»; è completa senza altri campi. `HabitBuilderViewModel`: con `Free` i mattoni Obiettivo (`GoalBrick.IsAvailable`) e
-Serie si nascondono; se l'utente li aveva compilati e passa a Free, non entrano nel payload (ma non si azzera quello che ha
-scritto finché resta nel creatore, così tornando indietro lo ritrova).
+**Creatore.** `ScheduleBrickViewModel`: `Free` fra le scelte, con la riga d'aiuto «Niente serie, mai da fare»; è
+completa senza altri campi; `BuildSummary` ha un ramo per `Free` (oggi il `_` lo chiamerebbe «Ogni giorno»).
+`HabitBuilderViewModel`: con `Free` i mattoni Obiettivo (`GoalBrick.IsAvailable = false`, che spegne `HasGoal`: accettato)
+e Serie si nascondono. Un controllo nascosto non deve bloccare: con `Free`, `CanLaunch`, `LaunchBlockedReason`,
+`FirstRejectedInput`, `BuildRequest` e `BuildTemplatePayloadJson` ignorano tolleranza della serie, `RollingDays` e gli
+input rifiutati dei mattoni nascosti.
 
 **Configura.** `HabitEditorViewModel.RefreshSectionVisibility` osserva `ScheduleType`: con Free nasconde le sezioni Serie
 e Obiettivo. Un `Goal` esistente **non si cancella né si chiude**: resta nei dati e ricompare tornando a una frequenza.
 La sezione Frequenza (`SchedulingSectionView` e il suo VM) offre Free.
 
-**Testa e Dettaglio.** `ScheduleText`: «Libera» per la riga sotto il nome e per il riassunto. `HabitFiguresViewModel`: per
+**Obiettivo nascosto ovunque.** Un `Goal` conservato su una Libera non compare: `DetailViewModel.Goal`,
+`HabitFiguresViewModel` (`MeasuredAsync`, `CounterTapAsync` con `DailyTarget`), `CounterTodayContent`.
+`ActionTodayContent` non mostra `CurrentStreak` né `Pct30` per una Libera. `HabitScreenViewModel.OnHabitUpdatedEvent`
+ricarica anche il Dettaglio, così cambiare frequenza in Configura con il Dettaglio aperto lo aggiorna.
+
+**Testa e Dettaglio.** `ScheduleText`: «Libera» (chiave `Schedule.Free.Short`) per la riga sotto il nome e per il
+riassunto. `HabitFiguresViewModel`: per
 un'abitudine Libera la cifra "Serie" di ogni caso (`ActionAsync`, `CounterTapAsync`, `JournalAsync`, `MeasuredAsync`,
 `SessionAsync`, …) è sostituita da «Ultima volta» e la percentuale sui giorni previsti (`Pct30`) da «Questa settimana»
 (registrazioni nella settimana di calendario corrente, lunedì–domenica secondo `DayBoundary`). `DetailViewModel`: i
@@ -110,6 +125,10 @@ pannelli `StreakSummary` e `StreakTimeline` non compaiono per una Libera.
 
 **Test (Presentation.Tests; i primi due li scrive Claude rossi):**
 - `GroupProgressTests.Free_rows_are_not_in_the_denominator_and_never_pending`.
+- `HomeViewModelTests.Done_filter_never_hides_a_free_row_recorded_today`.
+- `HabitBuilderViewModelTests.Switching_to_free_with_incomplete_goal_does_not_block_launch` (Obiettivo acceso senza
+  target, tolleranza rifiutata, poi Libera: «Crea» è abilitato).
+- `ScheduleBrickViewModelTests.Free_summary_is_not_daily`.
 - `HabitFiguresViewModelTests.Free_habit_shows_last_seen_and_this_week_instead_of_streak` (cultura fissata).
 - `HabitBuilderViewModelTests.Free_schedule_hides_goal_and_streak_and_drops_them_from_payload`.
 - `HabitEditorViewModelTests.Switching_to_free_hides_goal_section_and_keeps_existing_goal` (il `Goal` è ancora nel
@@ -126,54 +145,76 @@ integrato). `HabitCompositionRules`: `Sessions` implica `CountsOccurrences`; con
 contatore nudo senza `Sessions` resta senza campi come oggi.
 
 **Sessioni come registrazioni.** Una sessione è una `Completion`; la durata è `DurationSeconds` (null per un +1).
-- `ICompletionService.CorrectSessionAsync(Guid completionId, int? durationSeconds, DateTime? newLocalTime, CancellationToken)`:
+- `ICompletionService.CorrectSessionAsync(Guid completionId, int? durationSeconds, TimeOnly? newTime, CancellationToken)`:
+  `newTime` è l'ora locale dentro il giorno della registrazione, risolta con `DayBoundary` dell'abitudine (giorno via
+  `IResetTimeResolver`, come le altre scritture; attenzione al cambio d'ora legale e a un reset non a mezzanotte);
   - durata: imposta `DurationSeconds`; se la sessione era cronometrata (`StartedAtMs` valorizzato) ricalcola `EndedAt` =
     inizio + durata (pause comprese già sottratte: la durata è quella netta, `EndedAt` diventa inizio + durata);
   - ora: per una cronometrata **trasla** inizio, fine e `CompletedAt` dello stesso scarto (durata invariata); per una
     a mano sposta solo `CompletedAt`. L'ora resta dentro lo stesso giorno di `DayBoundary` della registrazione: se cade
     fuori, errore di validazione (l'interfaccia non lo permette, il servizio si difende).
   - Passa da `UpdateAsync` esistente (interceptor dei timestamp, trigger di sync).
-- `DailyMagnitude` aggiunge `long Seconds` (somma di `DurationSeconds` del giorno; 0 se nessuna). `GetDailyMagnitudeAsync`
+- `DailyMagnitude` aggiunge `long Seconds = 0` in coda (somma di `DurationSeconds` del giorno). `GetDailyMagnitudeAsync`
   continua a dare in `Magnitude` il conteggio per i contatori nudi, così il cerchio del calendario mostra il numero di
   sessioni; la tinta per i contatori a sessioni usa `Seconds` con passo minimo 1 se c'è almeno una registrazione.
-- `HabitTreeQueryService`: `HasSessionTimer` vale per ogni contatore con cronometro integrato a sessioni (anche con campi:
-  oggi richiede zero metriche). `HomeTreeRow` aggiunge `int TodaySessionCount`, `long TodaySessionSeconds`,
-  `long? SessionTimerStartedAtMs`, `long SessionTimerPausedMs` (per il cronometro vivo sulla riga).
+- **Predicato unico «contatore a sessioni»** (helper in Core, usato da `HabitTreeQueryService`,
+  `CounterQuickActionHandler`, `HabitFiguresViewModel`, creatore): `HabitType == Counter`, `HasIntegratedTimer`,
+  `TimerMode` è `Stopwatch` o `Countdown` (**non** `Session`, che è il timer a intervalli di Workout log), e **nessuna
+  metrica `MetricType.Seconds`** (le abitudini vecchie con campo Tempo restano come sono). Campi `Quantity`/`Scale`
+  ammessi. Nessun flag nuovo in `HabitConfig`: il predicato vale anche per il round-trip dei template.
+- `HabitTreeQueryService`: `HasSessionTimer` usa il predicato (oggi richiede zero metriche). `HomeTreeRow` aggiunge in
+  coda, con default: `int TodaySessionCount`, `long TodaySessionSeconds`, `long? SessionTimerStartedAtMs`,
+  `long SessionTimerAccumulatedPausedMs`, `long? SessionTimerPausedAtMs` (pausa in corso: il cronometro della riga si
+  ferma lì, come `TimerControlViewModel`).
 
 **Test (Data.Tests; i due di `CorrectSessionAsync` li scrive Claude rossi):**
 - `CorrectSessionTests.Changing_duration_of_timed_session_moves_end_not_start`.
+- `CorrectSessionTests.Pause_accumulated_session_keeps_net_duration` (una sessione con pause: la durata corretta è netta).
 - `CorrectSessionTests.Changing_time_of_timed_session_shifts_whole_interval`.
 - `CorrectSessionTests.Time_outside_the_record_day_is_rejected` (con un reset non a mezzanotte).
 - `HabitCompositionRulesTests` per `Sessions` (campi ammessi e negati).
 - `CompletionServiceTests.Daily_magnitude_carries_seconds`.
 - `HabitTreeQueryServiceTests.Session_counter_with_extra_field_has_session_timer_and_today_totals`.
+- `HabitTreeQueryServiceTests.Workout_log_and_old_time_field_counters_are_not_session_counters`.
 
 ## Task 4: Contatore a sessioni in Presentation
 
-**Azioni rapide.** Oggi `CounterQuickActionHandler` con `SessionTimerFromHome` fa solo il toggle del cronometro. Separare:
-l'azione «+1» registra sempre una sessione senza durata (con il suo `CompletionUndoToken`); l'azione «cronometro» fa
-▶/■ (comportamento di oggi, compreso Annulla dopo ■). Da un giorno diverso da oggi: +1 retroattivo a `NoonOf(giorno)`,
-cronometro → `OpenSheetOrScreen` come oggi. Con un campo **obbligatorio** il +1 apre il foglio; senza obbligatori
-registra subito. Il nome dell'entrata nuova del gestore (metodo o parametro) lo decide il costruttore; il chiamante Home
-e `PhoneSheetCoordinator` vanno allineati.
+**Azioni rapide.** Oggi `CounterQuickActionHandler` con `SessionTimerFromHome` fa solo il toggle del cronometro, ed esce
+verso il foglio appena ci sono metriche. Per un contatore a sessioni (predicato del Task 3) separare: l'azione «+1»
+registra **sempre subito** una sessione senza durata e con i campi vuoti (come fa ■; non esiste un "campo obbligatorio"),
+col suo `CompletionUndoToken`; l'azione «cronometro» fa ▶/■ (comportamento di oggi, compreso Annulla dopo ■). Da un giorno
+diverso da oggi: +1 retroattivo a `NoonOf(giorno)`, cronometro → `OpenSheetOrScreen` come oggi. Il nome dell'entrata nuova
+del gestore lo decide il costruttore; i chiamanti in Presentation vanno allineati (`PhoneSheetCoordinator` sta in UI:
+Task 6).
 
-**Riga Home.** `HomeRowViewModel`: due comandi (`QuickLogCommand` resta il +1; nuovo `SessionToggleCommand` per ▶/■),
+**Riga Home.** `HomeRowViewModel`: due comandi (`QuickActionCommand` resta il +1; nuovo `SessionToggleCommand` per ▶/■),
 `QuickLogGlyph` non fa più il toggle per i contatori a sessioni. Riassunto `KeyFigureKind.SessionsToday`: «3 sessioni ·
-4 h 10 min» (o «1 sessione», «nessuna sessione»); col cronometro acceso «● 0:42:17» che ticchetta come
-`IsResistanceClock` in `HomeViewModel` (stesso timer, non uno per riga), calcolato da `SessionTimerStartedAtMs` meno le
-pause.
+4 h 10 min» (o «1 sessione», «nessuna sessione»); col cronometro acceso «● 0:42:17» che ticchetta col `_clockTicker` di
+`HomeViewModel` (lo stesso di `IsResistanceClock`, non uno per riga), calcolato da inizio, pause accumulate e pausa in
+corso (`PausedAtMs ?? clock.UtcNowMs`); un timer in pausa non si registra al ticker. Le due azioni valgono su **entrambe
+le teste**: in `HomeViewModel` l'iscrizione a `TimerStarted`/`TimerStopped` esce dal `if (_sessionToggleFromHome)` e si
+aggiungono `TimerPaused`/`TimerResumed`; `PanoramicaViewModel` (righe di un gruppo) fa lo stesso: eventi del timer e
+registrazione al ticker.
 
 **Pagina dell'abitudine.** `SessionListViewModel` (nuovo, in `HabitScreen/Sessions/`): le sessioni del giorno scelto,
 numerate in ordine di ora, ognuna con orario (intervallo «14:05–16:20» se cronometrata, ora singola altrimenti), durata
 formattata «2:15» o `NeedsDuration = true`; totale «3 sessioni · 4 h 10». `SessionEditViewModel` (nuovo): Durata
 (ore:minuti), Ora, `SaveCommand` (chiama `CorrectSessionAsync`), `DeleteCommand` (passa dalla conferma
 `IConfirmationDialog` e da `DeleteAsync`), `AddCommand` per «Aggiungi sessione» (nuova `Completion` nel giorno scelto con
-durata facoltativa). Si ricarica sugli eventi del bus come le altre liste della pagina. `HabitFiguresViewModel.SessionAsync`
+durata facoltativa). Si ricarica sugli eventi del bus come le altre liste della pagina. Cablaggio in `HabitScreenViewModel`: creato in
+`LoadAsync` solo per un contatore a sessioni, aggiornato da `SelectDayAsync`, sottoscrizioni rilasciate in `Dispose`.
+`AddCommand` stampiglia con `DayBoundary`: oggi = adesso, un giorno passato = `NoonOf(giorno)` con `IsRetroactive`.
+
+**Calendario e heatmap.** `HabitScreenViewModel.LoadMarkersAsync`/`TintStepFor`: per un contatore a sessioni la tinta
+segue `DailyMagnitude.Seconds` (passo minimo 1 se c'è almeno una registrazione), il numero nel cerchio resta il
+conteggio (`Magnitude`). `YearHeatmapViewModel` (oggi `GetHeatmapAsync`, solo conteggi) fa lo stesso per le sessioni. `HabitFiguresViewModel.SessionAsync`
 legge solo `DurationSeconds` per le abitudini del modello nuovo (il ripiego sul primo campo tempo resta per le vecchie).
 
 **Creatore.** Nel contatore la domanda «Come conti?» con *Volte*, *Sessioni con durata*, *Valori* (il VM espone l'enum e
 mappa su `CountsOccurrences`/`Sessions`/campi). *Sessioni con durata* accende il cronometro integrato in modo
-`Stopwatch`. Il mattone «Sessione» di oggi (timer a segmenti, `SessionBrickViewModel`) cambia **solo le stringhe** in
+`Stopwatch` in `BuildConfig`, tiene `SessionBrick.IsAvailable = false` e mostra la tessera Tempo spenta con un suggerimento
+(`FieldTileHint`). `LoadTemplateAsync` riconosce un contatore a sessioni col predicato del Task 3 (oggi riconosce solo
+`TimerMode.Session` e il contatore nudo senza timer): salvare come template e riaprire non perde la modalità. Il mattone «Sessione» di oggi (timer a segmenti, `SessionBrickViewModel`) cambia **solo le stringhe** in
 «A intervalli» (chiavi nuove, tabella Parole); i nomi tecnici restano.
 
 **Test (Presentation.Tests; i primi due li scrive Claude rossi):**
@@ -182,7 +223,10 @@ mappa su `CountsOccurrences`/`Sessions`/campi). *Sessioni con durata* accende il
 - `SessionListViewModelTests` (ordine, intervallo vs ora, `NeedsDuration`, totale).
 - `SessionEditViewModelTests` (salva durata, sposta ora, elimina con conferma, aggiungi).
 - `HabitBuilderViewModelTests.Sessions_choice_builds_counter_with_stopwatch_and_no_time_field`.
-- `BuilderTemplateParityTests` verdi.
+- `BuilderTemplateParityTests` verdi, più un caso di round-trip per *Sessioni con durata* con frequenza `Free`.
+- `HomeRowViewModelTests.Paused_session_timer_does_not_tick` e `HomeViewModelTests.Timer_events_update_rows_on_desktop_too`.
+- `HabitScreenViewModelTests.Session_tint_follows_seconds_and_circle_shows_count`.
+- `SessionEditViewModelTests.Add_on_past_day_with_non_midnight_reset_is_retroactive_noon`.
 
 ## Task 5: Mockup e decisione dell'autore (Claude, niente codice)
 
@@ -195,7 +239,9 @@ solo giro di mockup. Il Task 6 parte solo con la scelta dell'autore scritta qui 
 
 Si scrive dal mockup approvato. Punti già fissi: `HabitRow` condivisa fra le teste mostra due pulsanti da almeno 44 px
 sul telefono (`HomeRowsMetrics.SetTouch`) per i contatori a sessioni e resta allineata a `DayHeader`
-(`HomeView.axaml.cs` oggi suppone un solo pulsante); elenco sessioni e foglio di correzione nella pagina telefono
+(`HomeView.axaml.cs` oggi suppone un solo pulsante); `HabitBuilderView.axaml.cs` e `SchedulingSectionView.axaml.cs` hanno
+le scelte della frequenza scritte a mano (aggiungere Free); `PhoneSheetCoordinator` (UI) apre il foglio di aggiunta
+sessione dove oggi `HabitCase.Session` non ha foglio; il Dettaglio nasconde i pannelli di serie; elenco sessioni e foglio di correzione nella pagina telefono
 (`PhoneHabitView`, `SheetHost`); creatore e Configura con «Libera» e «Come conti?»; chiaro e scuro.
 
 **Test (UI.Tests):** riga a sessioni con due pulsanti e riassunto, cronometro vivo che cambia dopo un tick; riga Libera
@@ -215,6 +261,9 @@ Prova sul Galaxy (Alan Wake 2: +1, ▶/■, correzione, Libera) con l'autore, av
 |---|---|---|
 | `Schedule.Free` | Free (history only) | Libera (solo storico) |
 | `Schedule.Free.Help` | No streak, never due. | Niente serie, mai da fare. |
+| `Schedule.Free.Short` | Free | Libera |
+| `Editor.HomeRow.KF.LastSeen` / `.SessionsToday` | Last time / Sessions today | Ultima volta / Sessioni di oggi |
+| `Builder.Field.TimeInSessions.Hint` | Sessions already record their duration. | Le sessioni registrano già la loro durata. |
 | `KeyFigure.LastSeen.Today` / `.Yesterday` / `.DaysAgo` / `.Never` | today / yesterday / {0} days ago / never | oggi / ieri / {0} giorni fa / mai |
 | `Figures.LastSeen` | Last time | Ultima volta |
 | `Figures.ThisWeek` | This week | Questa settimana |

@@ -126,8 +126,8 @@ lasciando `started_at`) — dettaglio al costruttore, purché la riga mostri un 
 La lettura di agy (2026-12-11) ha trovato sei punti aperti; nessuno richiedeva l'autore, sono decisi così:
 
 1. **Sessioni con campi aggiuntivi**: la riga mostra comunque +1 e ▶/■; ■ salva subito la sessione (campi vuoti, come
-   oggi `StopWithSnapshotAsync` con `values: null`), i campi si compilano dalla correzione. +1 apre il foglio solo se un
-   campo è obbligatorio. Nel creatore, con *Sessioni con durata* la natura "Tempo" non si offre fra i campi; *Valori* +
+   oggi `StopWithSnapshotAsync` con `values: null`), i campi si compilano dalla correzione. anche +1 registra subito coi
+   campi vuoti (non esiste un "campo obbligatorio"). Nel creatore, con *Sessioni con durata* la natura "Tempo" non si offre fra i campi; *Valori* +
    timer a intervalli (Workout log) resta un caso distinto. Va allentata la regola di `HabitCompositionRules` che oggi
    esclude contatore nudo e campi solo dove serve, e `HasSessionTimer` (`HabitTreeQueryService`) non deve più chiedere
    zero metriche.
