@@ -28,6 +28,7 @@ public sealed class PhoneStartupHost : IStartupHost
 #pragma warning restore CA1001
 {
     private readonly ContentControl _root;
+    private readonly Func<string, Task<bool>>? _copyToClipboard;
     private readonly TaskCompletionSource _mainReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly List<KeyboardInsetTracker> _rootTrackers = [];
     private WaitingView? _waitingView;
@@ -45,9 +46,12 @@ public sealed class PhoneStartupHost : IStartupHost
 
     /// <param name="attach">Riceve la radice: l'app la assegna a <c>ISingleViewApplicationLifetime.MainView</c>
     /// (un'interfaccia che i test non possono implementare).</param>
-    public PhoneStartupHost(Action<Control> attach)
+    /// <param name="copyToClipboard">Callback opzionale della testa per copiare i dettagli dell'errore fatale
+    /// prima che esista il contenitore DI (Android: <c>ClipboardManager</c>).</param>
+    public PhoneStartupHost(Action<Control> attach, Func<string, Task<bool>>? copyToClipboard = null)
     {
         ArgumentNullException.ThrowIfNull(attach);
+        _copyToClipboard = copyToClipboard;
         _root = new ContentControl();
         _root[!ContentControl.BackgroundProperty] = new DynamicResourceExtension("Brush.Background");
         attach(_root);
@@ -143,6 +147,8 @@ public sealed class PhoneStartupHost : IStartupHost
         {
             try
             {
+                if (_copyToClipboard is not null && await _copyToClipboard(details).ConfigureAwait(true))
+                    return;
                 if (TopLevel.GetTopLevel(_root)?.Clipboard is { } clipboard)
                     await clipboard.SetTextAsync(details).ConfigureAwait(true);
             }

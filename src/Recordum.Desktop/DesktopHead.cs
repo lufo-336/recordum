@@ -51,5 +51,7 @@ public sealed class DesktopHead(IReadOnlyList<string> args) : IAppHead
 
     public DeviceUnlockMode? DeclinedUnlockMode(ISecretStore secrets) => null;
 
+    public Task<bool> CopyToClipboardAsync(string text) => Task.FromResult(false);
+
     public void OnMainServicesReady(IServiceProvider services) { }
 }

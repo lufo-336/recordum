@@ -3,11 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Startup;
@@ -53,6 +55,58 @@ public class PhoneStartupHostTests
             texts.Should().Contain("/tmp/log.txt");
             window.GetVisualDescendants().OfType<SelectableTextBlock>().Should().ContainSingle(t => t.Text == "/tmp/log.txt");
             window.GetVisualDescendants().OfType<WaitingView>().Should().BeEmpty();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Fatal_copy_details_invokes_head_callback_even_without_a_DI_container()
+    {
+        var fake = new FakeSingleView();
+        var head = new FakeAppHead { CopyToClipboardHandler = _ => Task.FromResult(true) };
+        var host = new PhoneStartupHost(root => fake.MainView = root, head.CopyToClipboardAsync);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowFatal("boom", "/tmp/log.txt");
+            Dispatcher.UIThread.RunJobs();
+
+            var copyButton = window.GetVisualDescendants().OfType<Button>()
+                .Single(b => Equals(b.Content, Strings.Startup_CopyDetails));
+            copyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PrivateDbHost.Pump();
+
+            head.CopiedToClipboard.Should().ContainSingle().Which.Should().Be($"boom{Environment.NewLine}/tmp/log.txt");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Fatal_copy_details_falls_back_cleanly_when_head_callback_returns_false()
+    {
+        var fake = new FakeSingleView();
+        var head = new FakeAppHead();
+        var host = new PhoneStartupHost(root => fake.MainView = root, head.CopyToClipboardAsync);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowFatal("boom", null);
+            Dispatcher.UIThread.RunJobs();
+
+            var copyButton = window.GetVisualDescendants().OfType<Button>()
+                .Single(b => Equals(b.Content, Strings.Startup_CopyDetails));
+            copyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PrivateDbHost.Pump();
+
+            head.CopiedToClipboard.Should().ContainSingle().Which.Should().Be("boom");
         }
         finally
         {

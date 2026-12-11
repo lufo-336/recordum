@@ -59,7 +59,7 @@ public sealed class AndroidHead : IAppHead
             global::Android.App.Application.Context,
             (AndroidKeystoreSecretStore)sp.GetRequiredService<ISecretStore>(),
             sp.GetRequiredService<IDbKeyProvider>()));
-        // Onda 5, Task 5: la fotocamera vera vince sulla NullCameraCapture registrata con TryAdd dalla shell.
+        // Onda 5, Task 5: fotocamera reale (senza NullCameraCapture in AddRecordumPhoneShell).
         services.AddSingleton(sp =>
         {
             var context = global::Android.App.Application.Context;
@@ -69,7 +69,11 @@ public sealed class AndroidHead : IAppHead
         });
         services.AddSingleton<global::Recordum.Presentation.Services.ICameraCapture>(
             sp => sp.GetRequiredService<Media.AndroidCameraCapture>());
+        services.AddSingleton<IClipboard>(_ => new Services.AndroidClipboard(global::Android.App.Application.Context));
     }
+
+    public Task<bool> CopyToClipboardAsync(string text) =>
+        Services.AndroidClipboard.TrySetTextAsync(global::Android.App.Application.Context, text);
 
     public TimeSpan ElapsedSinceProcessStart() =>
         TimeSpan.FromMilliseconds(global::Android.OS.SystemClock.ElapsedRealtime() - global::Android.OS.Process.StartElapsedRealtime);

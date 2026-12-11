@@ -49,6 +49,15 @@ public sealed class FakeAppHead : IAppHead
     public IServiceProvider? MainServicesReadyWith { get; private set; }
     public int MainServicesReadyCalls { get; private set; }
 
+    public Func<string, Task<bool>>? CopyToClipboardHandler { get; init; }
+    public List<string> CopiedToClipboard { get; } = [];
+
+    public Task<bool> CopyToClipboardAsync(string text)
+    {
+        CopiedToClipboard.Add(text);
+        return CopyToClipboardHandler?.Invoke(text) ?? Task.FromResult(false);
+    }
+
     public void OnMainServicesReady(IServiceProvider services)
     {
         MainServicesReadyCalls++;

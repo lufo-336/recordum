@@ -35,7 +35,6 @@ public static class AvaloniaShellServices
 
         services.AddSingleton<IExportDialogLauncher, NullExportDialogLauncher>();
         services.AddSingleton<ISaveFileDialog, NullSaveFileDialog>();
-        services.AddSingleton<IClipboard, NullClipboard>();
         services.AddSingleton<IScreenColorPicker, NullScreenColorPicker>();
         services.AddSingleton<IEditorAvailability, NullEditorAvailability>();
 
@@ -67,6 +66,7 @@ public static class AvaloniaShellServices
         services.AddSingleton<IOpenFileDialog>(_ => new AvaloniaOpenFileDialog(TopmostWindow));
         services.AddSingleton<IFolderPicker>(_ => new AvaloniaFolderPicker(TopmostWindow));
         services.AddSingleton<IFolderOpener>(_ => new AvaloniaFolderOpener(TopmostWindow));
+        services.AddSingleton<IClipboard, NullClipboard>();
         services.TryAddSingleton<ICameraCapture, NullCameraCapture>();
         services.AddSingleton<IDeviceKeyAccess>(sp => new DesktopDeviceKeyAccess(
             sp.GetRequiredService<ISecretStore>(),

@@ -52,7 +52,7 @@ public partial class App : Application
                     // Sul telefono non c'e' Exit (il processo lo uccide Android; il lock e' un file con lock del
                     // sistema, si rilascia con il processo) e OnFrameworkInitializationCompleted gira una volta per
                     // processo (sonda 1). MainView va assegnato prima di base.OnFrameworkInitializationCompleted().
-                    PhoneHost = new PhoneStartupHost(root => single.MainView = root);
+                    PhoneHost = new PhoneStartupHost(root => single.MainView = root, head.CopyToClipboardAsync);
                     PhoneHost.MainServicesReady += (_, sp) => head.OnMainServicesReady(sp);
                     _ = new AppStartup(head, PhoneHost).RunAsync();
                     break;

@@ -59,6 +59,10 @@ public interface IAppHead
     /// blocco schermo su <see cref="SecretDeclineReason.KeyInvalidated"/>; null su computer).</summary>
     DeviceUnlockMode? DeclinedUnlockMode(ISecretStore secrets);
 
+    /// <summary>Copia <paramref name="text"/> negli appunti di sistema prima che il contenitore DI esista
+    /// (schermata d'errore fatale d'avvio): vero se la testa lo ha consegnato agli appunti.</summary>
+    Task<bool> CopyToClipboardAsync(string text);
+
     /// <summary>Chiamato quando i servizi della schermata principale sono pronti, a ogni <c>ShowMain</c> (di solito una
     /// volta per processo): l'implementazione dev'essere innocua se ripetuta (telefono: pulizia degli scatti rimasti, una
     /// volta per processo; computer: niente).</summary>
