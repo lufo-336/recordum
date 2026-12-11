@@ -18,6 +18,7 @@ using Recordum.Core.Models;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.UI.Tests.Fixtures;
 using Recordum.UI.Views.HabitScreen;
+using Recordum.UI.Views.HabitScreen.Today;
 using Xunit;
 
 namespace Recordum.UI.Tests.HabitScreen;
@@ -223,5 +224,39 @@ public class HabitScreenViewTests
             .Should().Equal("ChipPanoramica", "ChipNote", "ChipConfigura");
         view.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "HabitName" && t.IsEffectivelyVisible).Text.Should().Be("Gruppo");
         w.Close();
+    }
+
+    // Copre punto 7 della review: ActionTodayView nasconde serie e Pct30 per un'abitudine Action con frequenza Libera.
+    [AvaloniaFact]
+    public void Free_action_hides_streak_and_pct30_in_today_strip()
+    {
+        // ActionTodayView si vede nell'anteprima del creatore (BuilderPreviewPane): la si monta da sola.
+        using var scope = ShellFixture.Shared.Services.CreateScope();
+        var sp = scope.ServiceProvider;
+        var content = new Recordum.Presentation.ViewModels.HabitScreen.Today.ActionTodayContent(
+            sp.GetRequiredService<ICompletionService>(), sp.GetRequiredService<IStreakAggregator>(),
+            sp.GetRequiredService<IHourlyDistributionQueryService>(), sp.GetRequiredService<Recordum.Core.Abstractions.IClock>())
+        {
+            CurrentStreak = 3,
+            Pct30 = 80,
+        };
+        var view = new ActionTodayView { DataContext = content };
+        var w = new Window { Width = 600, Height = 200, Content = view };
+        w.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            TextBlock Streak() => view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "Streak");
+            TextBlock Pct() => view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text != null && t.Text.Contains('%'));
+            Streak().IsEffectivelyVisible.Should().BeTrue();
+            Pct().IsEffectivelyVisible.Should().BeTrue();
+
+            content.IsFreeSchedule = true;
+            Dispatcher.UIThread.RunJobs();
+
+            Streak().IsEffectivelyVisible.Should().BeFalse();
+            Pct().IsEffectivelyVisible.Should().BeFalse();
+        }
+        finally { w.Close(); }
     }
 }

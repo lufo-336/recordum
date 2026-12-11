@@ -71,6 +71,7 @@ public partial class HomeView : UserControl
                 ApplyRowsStyle();
                 break;
             case nameof(HomeViewModel.MaxVisibleStripLength):
+            case nameof(HomeViewModel.HasSessionRows):
             case nameof(HomeViewModel.ActiveTab):
             case nameof(HomeViewModel.DateLabel):
             case nameof(HomeViewModel.DayCountText):
@@ -89,7 +90,7 @@ public partial class HomeView : UserControl
     private void ApplyWidthRules()
     {
         var vm = DataContext as HomeViewModel;
-        var twoCommands = vm?.Rows.Any(r => r.ShowSessionToggle) == true;
+        var twoCommands = vm?.HasSessionRows == true;
         HomeRowsMetrics.SetTwoCommands(this, twoCommands);
 
         var width = Bounds.Width;

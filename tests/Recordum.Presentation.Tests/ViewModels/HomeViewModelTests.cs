@@ -891,6 +891,36 @@ public class HomeViewModelTests
             .ParentId.Should().Be(groupId);
     }
 
+    // Copre punto 6 della review: HasSessionRows riflette le sole righe visibili quando si applica e si toglie un filtro.
+    [Fact]
+    public async Task HasSessionRows_tracks_visible_session_rows_across_filters()
+    {
+        _query.HomeRows.Add(SampleRow(name: "Corsa", type: HabitType.Action));
+        _query.HomeRows.Add(new HomeTreeRow(
+            Guid.NewGuid(), null, "Lettura", "#000000", HabitType.Counter, null, 0,
+            false, PinScope.None, 0, false,
+            ImmutableArray.Create(0, 0, 0, 0, 0, 0, 0), ImmutableArray<Guid>.Empty,
+            HasSessionTimer: true));
+
+        var sut = CreateSut();
+        var notifications = new List<bool>();
+        sut.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(HomeViewModel.HasSessionRows))
+                notifications.Add(sut.HasSessionRows);
+        };
+
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.HasSessionRows.Should().BeTrue();
+
+        sut.ToggleTypeFilterCommand.Execute(HabitType.Action);
+        sut.HasSessionRows.Should().BeFalse();
+
+        sut.ClearFiltersCommand.Execute(null);
+        sut.HasSessionRows.Should().BeTrue();
+        notifications.Should().Equal(true, false, true);
+    }
+
     private static HomeTreeRow SampleRow(string name = "x", bool archived = false, HabitType? type = HabitType.Action, Guid? id = null, Guid? parent = null) =>
         new(id ?? Guid.NewGuid(), parent, name, "#000000", type, null, 0, false, PinScope.None, 0, archived, ImmutableArray.Create(0, 0, 0, 0, 0, 0, 0), ImmutableArray<Guid>.Empty);
 

@@ -83,15 +83,15 @@ public sealed partial class CompletionService(
         var c = await db.Completions.FirstOrDefaultAsync(x => x.Id == completionId, ct);
         if (c is null) return;
 
+        var boundary = await resetTimes.GetDayBoundaryAsync(c.HabitNodeId, ct).ConfigureAwait(false);
+        var originalDay = boundary.DayOf(c.CompletedAtMs);
+
         if (newTime is { } targetTime)
         {
-            var boundary = await resetTimes.GetDayBoundaryAsync(c.HabitNodeId, ct).ConfigureAwait(false);
-            var recordDay = boundary.DayOf(c.CompletedAtMs);
-            var targetInstant = ResolveTimeInDay(boundary, recordDay, targetTime, nameof(newTime));
-
             if (c.StartedAtMs is { } origStartMs)
             {
-                // Cronometrata: l'ora è l'inizio e l'intervallo (pause comprese) trasla intero.
+                // Cronometrata: l'ora è l'inizio (risolta vicino all'inizio originale) e l'intervallo trasla intero.
+                var targetInstant = ResolveNearestLocalTime(boundary.TimeZone, origStartMs, targetTime);
                 var origEndMs = c.EndedAtMs ?? c.CompletedAtMs;
                 var newStartMs = targetInstant.ToUnixTimeMilliseconds();
                 var deltaMs = newStartMs - origStartMs;
@@ -107,7 +107,8 @@ public sealed partial class CompletionService(
             }
             else
             {
-                // A mano: l'ora è quella della registrazione.
+                // A mano: l'ora è quella della registrazione dentro il giorno originale.
+                var targetInstant = ResolveTimeInDay(boundary, originalDay, targetTime, nameof(newTime));
                 c.CompletedAtMs = targetInstant.ToUnixTimeMilliseconds();
                 c.CompletedAt = targetInstant.UtcDateTime;
             }
@@ -128,24 +129,52 @@ public sealed partial class CompletionService(
             }
         }
 
+        if (boundary.DayOf(c.CompletedAtMs) != originalDay)
+            throw new ArgumentOutOfRangeException(
+                newTime is not null ? nameof(newTime) : nameof(durationSeconds),
+                "Corrected session falls outside the completion's record day.");
+
         await db.SaveChangesAsync(ct);
         eventBus.Publish(new CompletionUpdatedPayload(c.Id, c.HabitNodeId, c.CompletedAt));
+    }
+
+    private static DateTimeOffset ResolveNearestLocalTime(TimeZoneInfo tz, long origStartMs, TimeOnly targetTime)
+    {
+        var local = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(origStartMs), tz);
+        var startDate = DateOnly.FromDateTime(local.DateTime);
+        DateTimeOffset best = default;
+        var bestDistance = long.MaxValue;
+        foreach (var date in (DateOnly[])[startDate, startDate.AddDays(-1), startDate.AddDays(1)])
+        {
+            var candidate = ResolveLocalWallTime(tz, date, targetTime);
+            var distance = Math.Abs(candidate.ToUnixTimeMilliseconds() - origStartMs);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = candidate;
+            }
+        }
+        return best;
     }
 
     private static DateTimeOffset ResolveTimeInDay(
         DayBoundary boundary, DateOnly recordDay, TimeOnly targetTime, string paramName)
     {
-        var tz = boundary.TimeZone;
         var calendarDate = targetTime >= boundary.ResetTime ? recordDay : recordDay.AddDays(1);
+        var instant = ResolveLocalWallTime(boundary.TimeZone, calendarDate, targetTime);
+        if (boundary.DayOf(instant) != recordDay)
+            throw new ArgumentOutOfRangeException(paramName, "Time falls outside the completion's record day.");
+        return instant;
+    }
+
+    private static DateTimeOffset ResolveLocalWallTime(TimeZoneInfo tz, DateOnly calendarDate, TimeOnly targetTime)
+    {
         var wall = calendarDate.ToDateTime(targetTime);
         while (tz.IsInvalidTime(wall)) wall = wall.AddMinutes(1);
         var offset = tz.IsAmbiguousTime(wall)
             ? tz.GetAmbiguousTimeOffsets(wall).Max()
             : tz.GetUtcOffset(wall);
-        var instant = new DateTimeOffset(wall, offset);
-        if (boundary.DayOf(instant) != recordDay)
-            throw new ArgumentOutOfRangeException(paramName, "Time falls outside the completion's record day.");
-        return instant;
+        return new DateTimeOffset(wall, offset);
     }
 
     public async ValueTask DeleteAsync(Guid id, CancellationToken ct = default)

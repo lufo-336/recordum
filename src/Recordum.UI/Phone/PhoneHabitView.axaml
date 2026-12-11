@@ -173,6 +173,7 @@
                   Command="{CompiledBinding Sessions.AddQuickCommand}"/>
           <Button x:Name="SessionTimerButton" Grid.Column="1"
                   Classes.active="{CompiledBinding TimerControl.IsActive}"
+                  IsEnabled="{CompiledBinding IsSelectedDayToday}"
                   HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                   MinHeight="44" Height="44"
@@ -222,14 +223,14 @@
               </Button.Flyout>
             </Button>
           </StackPanel>
-          <Grid x:Name="OtherDayLine" ColumnDefinitions="*,Auto" IsVisible="{CompiledBinding !IsSelectedDayToday}">
-            <TextBlock x:Name="SelectedDayText" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Small}"
-                       Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis"
-                       Text="{CompiledBinding SelectedDayLabel, StringFormat={x:Static res:Strings.Head_RecordingFor}}"/>
-            <Button Grid.Column="1" x:Name="BackToTodayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
-                    Content="{x:Static res:Strings.Head_BackToToday}" Command="{CompiledBinding BackToTodayCommand}"/>
-          </Grid>
         </StackPanel>
+        <Grid x:Name="OtherDayLine" ColumnDefinitions="*,Auto" IsVisible="{CompiledBinding !IsSelectedDayToday}">
+          <TextBlock x:Name="SelectedDayText" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Small}"
+                     Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis"
+                     Text="{CompiledBinding SelectedDayLabel, StringFormat={x:Static res:Strings.Head_RecordingFor}}"/>
+          <Button Grid.Column="1" x:Name="BackToTodayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
+                  Content="{x:Static res:Strings.Head_BackToToday}" Command="{CompiledBinding BackToTodayCommand}"/>
+        </Grid>
       </StackPanel>
     </Border>
 

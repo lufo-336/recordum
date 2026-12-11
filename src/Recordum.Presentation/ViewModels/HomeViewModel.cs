@@ -128,6 +128,9 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     /// preferenza (WPF) vale Larga.</summary>
     [ObservableProperty] private HomeRows _rowsStyle = HomeRows.Comfortable;
 
+    /// <summary>Vero se fra le righe visibili (<see cref="Rows"/>) c'è almeno una riga a sessioni con il secondo comando.</summary>
+    [ObservableProperty] private bool _hasSessionRows;
+
     public ObservableCollection<HomeRowViewModel> Rows { get; } = new();
 
     /// <summary>Top-level rows for the hierarchical view (the frame around group children
@@ -234,6 +237,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             State = HomeState.Error;
             DetachRows();
             Rows.Clear();
+            HasSessionRows = false;
         }
     }
 
@@ -824,6 +828,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         finally { _rebuilding = false; }
         ApplyDayProgress();
         RefreshHead();
+        HasSessionRows = Rows.Any(r => r.ShowSessionToggle);
         MaxVisibleStripLength = Rows.Count == 0 ? 0 : Rows.Max(r => r.StripCells.Length);
         var hasActiveFilters = !string.IsNullOrWhiteSpace(SearchText)
             || !TypeFilter.IsEmpty

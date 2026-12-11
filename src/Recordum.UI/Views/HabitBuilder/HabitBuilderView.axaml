@@ -324,6 +324,7 @@
                 <WrapPanel Orientation="Horizontal" ItemSpacing="2" LineSpacing="2">
                   <RadioButton x:Name="CountHowTimes" Classes="segment"
                                Content="{x:Static res:Strings.HabitBuilder_CountHow_Times}"
+                               IsEnabled="{CompiledBinding CanEnableCounter}"
                                IsChecked="{CompiledBinding CounterMode, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:CounterCountingMode.Times}}"/>
                   <RadioButton x:Name="CountHowSessions" Classes="segment"
                                Content="{x:Static res:Strings.HabitBuilder_CountHow_Sessions}"

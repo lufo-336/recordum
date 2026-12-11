@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Recordum.Core.Time;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen.Sessions;
 using Xunit;
@@ -108,5 +109,88 @@ public class SessionEditViewModelTests
         sut.AddMinutesCommand.Execute(60);
         sut.DurationSeconds.Should().Be(6300);
         sut.DurationText.Should().Be("1:45:00");
+    }
+
+    // Copre punto 1 della review: ArgumentOutOfRangeException da Salva/Aggiungi mostra Strings.Sessions_Edit_OutOfDay e lascia il foglio aperto.
+    [Fact]
+    public async Task Save_and_Add_map_ArgumentOutOfRangeException_to_OutOfDay_and_keep_sheet_open()
+    {
+        var habitId = Guid.NewGuid();
+        var completions = new FakeCompletionService();
+        var confirm = new FakeConfirmationDialog();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 15, 0, 0, TimeSpan.Zero));
+
+        var row = new SessionRowViewModel(Guid.NewGuid(), new DateOnly(2026, 5, 21), 1, "10:00", 600, "10:00", false, new TimeOnly(10, 0), true);
+        var editVm = SessionEditViewModel.ForEdit(habitId, row, DayBoundary.Utc, completions, confirm, clock);
+        var editCompleted = 0;
+        editVm.Completed += (_, _) => editCompleted++;
+        completions.NextException = new ArgumentOutOfRangeException("newTime", "raw internal text");
+
+        await editVm.SaveCommand.ExecuteAsync(null);
+
+        editVm.ErrorMessage.Should().Be(Strings.Sessions_Edit_OutOfDay);
+        editCompleted.Should().Be(0);
+
+        var addVm = SessionEditViewModel.ForAdd(habitId, new DateOnly(2026, 5, 21), DayBoundary.Utc, completions, confirm, clock);
+        var addCompleted = 0;
+        addVm.Completed += (_, _) => addCompleted++;
+        completions.NextException = new ArgumentOutOfRangeException("draft", "raw internal text");
+
+        await addVm.AddCommand.ExecuteAsync(null);
+
+        addVm.ErrorMessage.Should().Be(Strings.Sessions_Edit_OutOfDay);
+        addCompleted.Should().Be(0);
+    }
+
+    // Copre punto 3 della review: svuotare la durata di una sessione che ne aveva una la rende non valida e spegne Salva; una senza può restare senza.
+    [Fact]
+    public async Task Clearing_duration_invalidates_only_when_session_had_initial_duration()
+    {
+        var habitId = Guid.NewGuid();
+        var withDurationId = Guid.NewGuid();
+        var withoutDurationId = Guid.NewGuid();
+        var completions = new FakeCompletionService();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 15, 0, 0, TimeSpan.Zero));
+
+        var rowWithDuration = new SessionRowViewModel(withDurationId, new DateOnly(2026, 5, 21), 1, "10:00", 1800, "30:00", false, new TimeOnly(10, 0), false);
+        var sutWithDuration = SessionEditViewModel.ForEdit(habitId, rowWithDuration, DayBoundary.Utc, completions, new FakeConfirmationDialog(), clock);
+
+        sutWithDuration.DurationText = "";
+        sutWithDuration.IsDurationValid.Should().BeFalse();
+        sutWithDuration.CanSave.Should().BeFalse();
+        await sutWithDuration.SaveCommand.ExecuteAsync(null);
+        completions.CorrectSessionCalls.Should().BeEmpty();
+
+        var rowWithoutDuration = new SessionRowViewModel(withoutDurationId, new DateOnly(2026, 5, 21), 2, "10:00", null, "", true, new TimeOnly(10, 0), false);
+        var sutWithoutDuration = SessionEditViewModel.ForEdit(habitId, rowWithoutDuration, DayBoundary.Utc, completions, new FakeConfirmationDialog(), clock);
+
+        sutWithoutDuration.TimeText = "11:00";
+        sutWithoutDuration.DurationText = "";
+        sutWithoutDuration.IsDurationValid.Should().BeTrue();
+        sutWithoutDuration.CanSave.Should().BeTrue();
+        await sutWithoutDuration.SaveCommand.ExecuteAsync(null);
+        completions.CorrectSessionCalls.Should().ContainSingle().Which
+            .Should().Be((withoutDurationId, null, new TimeOnly(11, 0)));
+    }
+
+    // Copre punto 4 della review: ResolveAddStamp / validazione ora rifiuta con IsTimeValid=false un'ora spinta dal DST fuori dal giorno scelto.
+    [Fact]
+    public async Task Add_with_time_that_dst_pushes_outside_day_marks_time_invalid_and_does_not_throw()
+    {
+        // Cambio all'ora legale in Europe/Rome: domenica 2026-03-29 alle 02:00 si salta alle 03:00.
+        // Con reset 02:30 sul giorno 2026-03-28, l'ora 02:15 cade sul 29/03, salta alle 03:00 del 29/03 ed esce dal 28/03.
+        var habitId = Guid.NewGuid();
+        var boundary = new DayBoundary(Rome, new TimeOnly(2, 30));
+        var clock = new FakeClock(new DateTimeOffset(2026, 3, 28, 12, 0, 0, TimeSpan.Zero), Rome);
+        var completions = new FakeCompletionService();
+        var sut = SessionEditViewModel.ForAdd(habitId, new DateOnly(2026, 3, 28), boundary, completions, new FakeConfirmationDialog(), clock);
+
+        sut.TimeText = "02:15";
+
+        sut.IsTimeValid.Should().BeFalse();
+        sut.CanAdd.Should().BeFalse();
+        await sut.AddCommand.ExecuteAsync(null);
+        completions.RecordCalls.Should().Be(0);
+        sut.ErrorMessage.Should().BeNull();
     }
 }

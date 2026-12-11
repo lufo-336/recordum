@@ -14,12 +14,14 @@ using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
+using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Timer;
 using Recordum.Presentation.ViewModels.Workspace;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Phone;
 using Recordum.UI.Tests.Fixtures;
 using Recordum.UI.Views.HabitEditor;
+using Recordum.UI.Views.HabitScreen;
 using Recordum.UI.Views.HabitScreen.Group;
 using Recordum.UI.Views.HabitScreen.Head;
 using Recordum.UI.Views.HabitScreen.Notes;
@@ -545,5 +547,189 @@ public class PhoneHabitPageTests
             Named<Border>(view, "SectionHost").Child.Should().BeNull();
         }
         finally { window.Close(); }
+    }
+
+    private static async Task<Guid> SeedSessionCounterAsync(PrivateDbHost db, string name = "Alan Wake 2", bool withSession = false)
+    {
+        using var scope = db.Provider.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IAppSettingService>().SetAsync("daily_reset_time", "00:00");
+        var id = await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+        {
+            NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = name, Color = "#C2185B",
+        });
+        await scope.ServiceProvider.GetRequiredService<IHabitConfigService>().UpsertAsync(id, cfg =>
+        {
+            cfg.HasIntegratedTimer = true;
+            cfg.TimerMode = TimerMode.Stopwatch;
+        });
+        if (withSession)
+        {
+            await scope.ServiceProvider.GetRequiredService<ICompletionService>().RecordAsync(new Completion
+            {
+                HabitNodeId = id,
+                CompletedAt = db.Clock.Now.AddHours(-1).UtcDateTime,
+                CompletedAtMs = db.Clock.Now.AddHours(-1).ToUnixTimeMilliseconds(),
+                DurationSeconds = 1200,
+            });
+        }
+        return id;
+    }
+
+    private static async Task<(Shown Shown, UndoToastViewModel Undo)> ShowWithUndoAsync(PrivateDbHost db)
+    {
+        var home = db.Provider.GetRequiredService<HomeViewModel>();
+        var timer = db.Provider.GetRequiredService<TimerStatusBarViewModel>();
+        var factory = new TrackingFactory(db.Provider.GetRequiredService<ISubjectScreenFactory>());
+        var scopes = db.Provider.GetRequiredService<IServiceScopeFactory>();
+        var undo = db.Provider.GetRequiredService<UndoToastViewModel>();
+        var shell = new PhoneShell(home, timer, factory, scopes, undo);
+        var window = new Window { Width = 360, Height = 780, Content = shell };
+        window.Show();
+        await home.LoadCommand.ExecuteAsync(null);
+        PrivateDbHost.Pump();
+        return (new Shown(window, shell, home, factory), undo);
+    }
+
+    // Copre punto 2 della review: su un contatore a sessioni Note salvata apre Note, Cronologia salvata apre Oggi, e toccare Cronologia resta su Cronologia.
+    [AvaloniaFact]
+    public async Task Session_counter_opens_saved_Note_or_Oggi_for_Cronologia_and_stays_on_Cronologia_when_tapped()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var noteId = await SeedSessionCounterAsync(db, "Studio");
+        var cronoId = await SeedSessionCounterAsync(db, "Lettura");
+        using (var scope = db.Provider.CreateScope())
+        {
+            var prefs = scope.ServiceProvider.GetRequiredService<IHabitUiPrefsService>();
+            await prefs.UpdateAsync(noteId, p => p with { OpenColumns = ["Note"] });
+            await prefs.UpdateAsync(cronoId, p => p with { OpenColumns = ["Cronologia"] });
+        }
+        var s = await ShowAsync(db);
+        try
+        {
+            var assignments = new List<Type>();
+            s.Shell.Today.PropertyChanged += (_, e) =>
+            {
+                if (e.Property.Name == nameof(NavigationPage.CurrentPage)
+                    && e.NewValue is PhoneHabitPage { Content: PhoneHabitView v })
+                {
+                    v.FindControl<Border>("SectionHost")!.PropertyChanged += (_, args) =>
+                    {
+                        if (args.Property.Name == nameof(Border.Child) && args.NewValue is not null)
+                            assignments.Add(args.NewValue.GetType());
+                    };
+                }
+            };
+
+            await TapAsync(s, noteId);
+            var notePage = Top(s);
+            var noteView = notePage.Content.Should().BeOfType<PhoneHabitView>().Subject;
+            notePage.Subject.Screen.IsNoteOpen.Should().BeTrue();
+            Named<Border>(noteView, "SectionHost").Child.Should().BeOfType<NotesColumnView>();
+            Named<RadioButton>(noteView, "SegmentNote").IsChecked.Should().BeTrue();
+            assignments.Should().ContainSingle().Which.Should().Be(typeof(NotesColumnView));
+
+            await s.Shell.Today.PopAsync();
+            await PumpAsync();
+            assignments.Clear();
+
+            await TapAsync(s, cronoId);
+            var cronoPage = Top(s);
+            var cronoVm = cronoPage.Subject.Screen;
+            var cronoView = cronoPage.Content.Should().BeOfType<PhoneHabitView>().Subject;
+            Named<Border>(cronoView, "SectionHost").Child.Should().BeOfType<PhoneSessionTodayView>();
+            Named<RadioButton>(cronoView, "SegmentOggi").IsChecked.Should().BeTrue();
+            assignments.Should().ContainSingle().Which.Should().Be(typeof(PhoneSessionTodayView));
+
+            // Tocco su Cronologia: mostra CronologiaColumnView e ci resta anche se arriva un PropertyChanged su IsCronologiaOpen.
+            Named<RadioButton>(cronoView, "SegmentCronologia").IsChecked = true;
+            await PumpAsync();
+            Named<Border>(cronoView, "SectionHost").Child.Should().BeOfType<CronologiaColumnView>();
+            Named<RadioButton>(cronoView, "SegmentCronologia").IsChecked.Should().BeTrue();
+
+            cronoVm.IsCronologiaOpen = false;
+            await PumpAsync();
+            cronoVm.IsCronologiaOpen.Should().BeTrue();
+            Named<Border>(cronoView, "SectionHost").Child.Should().BeOfType<CronologiaColumnView>();
+            Named<RadioButton>(cronoView, "SegmentCronologia").IsChecked.Should().BeTrue();
+        }
+        finally { s.Window.Close(); }
+    }
+
+    // Copre punto 5 della review: Detach() chiude sia l'overlay di conferma eliminazione sia PhoneSessionSheet.
+    [AvaloniaFact]
+    public async Task Popping_session_page_closes_session_sheet_and_delete_confirmation_overlay()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedSessionCounterAsync(db, "Meditazione", withSession: true);
+        var s = await ShowAsync(db);
+        // La conferma del telefono cerca il foglio tramite PhoneNavigator.Shell (in produzione lo imposta l'avvio).
+        db.Provider.GetRequiredService<PhoneNavigator>().Shell = s.Shell;
+        try
+        {
+            await TapAsync(s, id);
+            var vm = Top(s).Subject.Screen;
+            var row = vm.Sessions!.Rows.Should().ContainSingle().Subject;
+
+            vm.Sessions.OpenEditCommand.Execute(row);
+            await PumpAsync();
+            s.Shell.Sheet.IsOpen.Should().BeTrue();
+            var sheetView = s.Shell.Sheet.GetVisualDescendants().OfType<PhoneSessionSheet>().Should().ContainSingle().Subject;
+
+            var deleteBtn = Named<Button>(sheetView, "DeleteButton");
+            deleteBtn.Command!.Execute(deleteBtn.CommandParameter);
+            await PumpAsync();
+            s.Shell.Sheet.GetVisualDescendants().OfType<Button>()
+                .Should().Contain(b => Equals(b.Content, Strings.Confirm_Delete));
+
+            await s.Shell.Today.PopAsync();
+            await PumpAsync();
+
+            s.Shell.Sheet.IsOpen.Should().BeFalse();
+            s.Shell.Sheet.GetVisualDescendants().OfType<PhoneSessionSheet>().Should().BeEmpty();
+            s.Shell.Sheet.GetVisualDescendants().OfType<Button>()
+                .Where(b => Equals(b.Content, Strings.Confirm_Delete)).Should().BeEmpty();
+        }
+        finally { s.Window.Close(); }
+    }
+
+    // Copre punto 8 della review: su un giorno passato OtherDayLine resta visibile con HasSessions, Inizia è spento e +1 non mostra il toast oggi.
+    [AvaloniaFact]
+    public async Task Session_counter_on_past_day_shows_other_day_line_disables_timer_and_keeps_neutral_undo()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedSessionCounterAsync(db, "Alan Wake 2");
+        var (s, undo) = await ShowWithUndoAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var page = Top(s);
+            var vm = page.Subject.Screen;
+            var view = page.Content.Should().BeOfType<PhoneHabitView>().Subject;
+
+            Named<Grid>(view, "OtherDayLine").IsEffectivelyVisible.Should().BeFalse();
+            Named<Button>(view, "SessionTimerButton").IsEnabled.Should().BeTrue();
+
+            await vm.SelectDayAsync(vm.CurrentDay.AddDays(-1));
+            await PumpAsync();
+
+            Named<Grid>(view, "OtherDayLine").IsEffectivelyVisible.Should().BeTrue();
+            Named<Button>(view, "BackToTodayButton").IsEffectivelyVisible.Should().BeTrue();
+            Named<Button>(view, "SessionTimerButton").IsEnabled.Should().BeFalse();
+
+            await vm.Sessions!.AddQuickCommand.ExecuteAsync(null);
+            await PumpAsync();
+            undo.IsVisible.Should().BeTrue("l'Annulla resta anche per un +1 su un giorno passato");
+            undo.Message.Should().Be(string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.Undo_Checked, vm.Name));
+
+            var back = Named<Button>(view, "BackToTodayButton");
+            back.Command!.Execute(back.CommandParameter);
+            await PumpAsync();
+            Named<Grid>(view, "OtherDayLine").IsEffectivelyVisible.Should().BeFalse();
+            Named<Button>(view, "SessionTimerButton").IsEnabled.Should().BeTrue();
+        }
+        finally { s.Window.Close(); }
     }
 }

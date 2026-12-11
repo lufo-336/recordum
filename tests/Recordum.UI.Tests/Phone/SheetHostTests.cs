@@ -189,4 +189,28 @@ public class SheetHostTests
         (await shown).Should().BeNull();
         host.IsOpen.Should().BeFalse();
     }
+
+    // Copre punto 5 della review: CloseAll chiude sia l'overlay di conferma sia il foglio principale.
+    [AvaloniaFact]
+    public async Task CloseAll_closes_both_overlay_and_base_sheet()
+    {
+        var (window, host) = Show();
+        try
+        {
+            var baseTask = host.ShowAsync(new TextBlock { Text = "base" });
+            Pump();
+            var overlayTask = host.ShowOverlayAsync(new TextBlock { Text = "overlay" });
+            Pump();
+
+            host.CloseAll(null);
+            Pump();
+
+            overlayTask.IsCompleted.Should().BeTrue();
+            baseTask.IsCompleted.Should().BeTrue();
+            (await overlayTask).Should().BeNull();
+            (await baseTask).Should().BeNull();
+            host.IsOpen.Should().BeFalse();
+        }
+        finally { window.Close(); }
+    }
 }

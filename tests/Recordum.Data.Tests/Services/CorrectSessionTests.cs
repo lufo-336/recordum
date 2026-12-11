@@ -130,4 +130,68 @@ public sealed class CorrectSessionTests
         c.CompletedAtMs.Should().Be(new DateTimeOffset(2026, 8, 18, 23, 30, 0, TimeSpan.Zero).ToUnixTimeMilliseconds());
         (await fx.ResetTimes.GetDayBoundaryAsync(habitId)).DayOf(c.CompletedAtMs).Should().Be(new DateOnly(2026, 8, 18));
     }
+
+    // Copre punto 1 della review: correggere la durata oltre il reset è rifiutato senza salvare nulla.
+    [Fact]
+    public async Task Duration_crossing_reset_boundary_is_rejected_without_saving()
+    {
+        var (fx, clock, completions, timers, habitId) = await SeedAsync();
+        await using var _ = fx;
+        // 23:30 locali (+2) del 18/08 -> 23:45 locali (+2) del 18/08 (giorno = 18/08 con reset 00:00).
+        clock.Set(new DateTimeOffset(2026, 8, 18, 21, 30, 0, TimeSpan.Zero));
+        await timers.StartAsync(habitId, TimerMode.Stopwatch);
+        clock.Advance(TimeSpan.FromMinutes(15));
+        var stopped = await timers.StopAsync(habitId);
+
+        var act = async () => await completions.CorrectSessionAsync(stopped.Id, durationSeconds: 45 * 60, newTime: null);
+
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        var c = await ReloadAsync(fx, stopped.Id);
+        c.DurationSeconds.Should().Be(900);
+        c.EndedAtMs.Should().Be(stopped.EndedAtMs);
+        c.CompletedAtMs.Should().Be(stopped.CompletedAtMs);
+    }
+
+    // Copre punto 1 della review: timer 23:30->00:15 corretto alle 23:40 resta sul suo giorno con inizio 23:40 del giorno di prima.
+    [Fact]
+    public async Task Timed_session_crossing_midnight_corrected_near_start_stays_on_its_record_day()
+    {
+        var (fx, clock, completions, timers, habitId) = await SeedAsync();
+        await using var _ = fx;
+        // 23:30 locali (+2) del 18/08 -> 00:15 locali (+2) del 19/08 (CompletedAt nel giorno 19/08 con reset 00:00).
+        clock.Set(new DateTimeOffset(2026, 8, 18, 21, 30, 0, TimeSpan.Zero));
+        await timers.StartAsync(habitId, TimerMode.Stopwatch);
+        clock.Advance(TimeSpan.FromMinutes(45));
+        var stopped = await timers.StopAsync(habitId);
+
+        await completions.CorrectSessionAsync(stopped.Id, durationSeconds: null, newTime: new TimeOnly(23, 40));
+
+        var c = await ReloadAsync(fx, stopped.Id);
+        var expectedStart = new DateTimeOffset(2026, 8, 18, 21, 40, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var expectedEnd = new DateTimeOffset(2026, 8, 18, 22, 25, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        c.StartedAtMs.Should().Be(expectedStart, "23:40 più vicino a 23:30 resta il 18/08");
+        c.EndedAtMs.Should().Be(expectedEnd);
+        c.CompletedAtMs.Should().Be(expectedEnd);
+        (await fx.ResetTimes.GetDayBoundaryAsync(habitId)).DayOf(c.CompletedAtMs).Should().Be(new DateOnly(2026, 8, 19));
+    }
+
+    // Copre punto 1 della review: spostare una sessione cronometrata fuori dal suo giorno di registrazione è rifiutato senza salvare.
+    [Fact]
+    public async Task Shifting_timed_session_out_of_record_day_is_rejected_without_saving()
+    {
+        var (fx, clock, completions, timers, habitId) = await SeedAsync();
+        await using var _ = fx;
+        // 23:30 -> 00:15 (19/08). Spostare l'inizio alle 23:00 porterebbe la fine alle 23:45 del 18/08.
+        clock.Set(new DateTimeOffset(2026, 8, 18, 21, 30, 0, TimeSpan.Zero));
+        await timers.StartAsync(habitId, TimerMode.Stopwatch);
+        clock.Advance(TimeSpan.FromMinutes(45));
+        var stopped = await timers.StopAsync(habitId);
+
+        var act = async () => await completions.CorrectSessionAsync(stopped.Id, durationSeconds: null, newTime: new TimeOnly(23, 0));
+
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        var c = await ReloadAsync(fx, stopped.Id);
+        c.StartedAtMs.Should().Be(stopped.StartedAtMs);
+        c.CompletedAtMs.Should().Be(stopped.CompletedAtMs);
+    }
 }

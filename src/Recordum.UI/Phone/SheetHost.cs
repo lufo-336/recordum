@@ -210,6 +210,13 @@ public sealed class SheetHost : Panel
         tcs.TrySetResult(result);
     }
 
+    /// <summary>Chiude prima l'eventuale sovrapposizione e poi il foglio principale con <paramref name="result"/>. Idempotente.</summary>
+    public void CloseAll(object? result)
+    {
+        CloseOverlay(result);
+        Close(result);
+    }
+
     /// <summary>Chiude l'eventuale sovrapposizione oppure il foglio se aperto e risolve il task con <paramref name="result"/>. Idempotente.</summary>
     public void Close(object? result)
     {

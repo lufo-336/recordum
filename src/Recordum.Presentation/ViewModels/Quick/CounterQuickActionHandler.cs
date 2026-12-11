@@ -2,6 +2,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Composition;
 using Recordum.Core.Enums;
+using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Presentation.Services;
 
@@ -43,7 +44,10 @@ public sealed class CounterQuickActionHandler(
         }, ct: ct).ConfigureAwait(false);
         var count = (await CompletionDay.ListAsync(completions, habitNodeId, boundary, target, ct).ConfigureAwait(false)).Count;
         return new QuickActionResult(
-            QuickActionOutcomeKind.CounterIncremented, new CompletionUndoToken(habitNodeId, id), TodayCount: count);
+            QuickActionOutcomeKind.CounterIncremented,
+            new CompletionUndoToken(habitNodeId, id),
+            TodayCount: count,
+            IsRetroactive: stamp.IsRetroactive);
     }
 
     /// <summary>▶/■ del contatore a sessioni dalla riga (TEL5-1): avvia, o ferma registrando la sessione con la sua durata.
@@ -66,16 +70,26 @@ public sealed class CounterQuickActionHandler(
 
     private async Task<QuickActionResult> ToggleTimerAsync(Guid habitNodeId, TimerMode mode, CancellationToken ct)
     {
-        if (await timers.GetActiveAsync(habitNodeId, ct).ConfigureAwait(false) is null)
+        try
         {
-            await timers.StartAsync(habitNodeId, mode, ct).ConfigureAwait(false);
-            return new QuickActionResult(QuickActionOutcomeKind.SessionStarted); // ▶ non registra: niente da annullare
-        }
+            if (await timers.GetActiveAsync(habitNodeId, ct).ConfigureAwait(false) is null)
+            {
+                await timers.StartAsync(habitNodeId, mode, ct).ConfigureAwait(false);
+                return new QuickActionResult(QuickActionOutcomeKind.SessionStarted); // ▶ non registra: niente da annullare
+            }
 
-        var stop = await timers.StopWithSnapshotAsync(habitNodeId, ct).ConfigureAwait(false);
-        return new QuickActionResult(
-            QuickActionOutcomeKind.SessionStopped,
-            new CompletionUndoToken(habitNodeId, stop.Completion.Id, stop.PreviousTimer),
-            DurationSeconds: stop.DurationSeconds);
+            var stop = await timers.StopWithSnapshotAsync(habitNodeId, ct).ConfigureAwait(false);
+            return new QuickActionResult(
+                QuickActionOutcomeKind.SessionStopped,
+                new CompletionUndoToken(habitNodeId, stop.Completion.Id, stop.PreviousTimer),
+                DurationSeconds: stop.DurationSeconds);
+        }
+        catch (Exception ex) when (ex is TimerAlreadyActiveException or ActiveTimerNotFoundException)
+        {
+            var synced = await timers.GetActiveAsync(habitNodeId, ct).ConfigureAwait(false);
+            return synced is not null
+                ? new QuickActionResult(QuickActionOutcomeKind.SessionStarted)
+                : new QuickActionResult(QuickActionOutcomeKind.SessionStopped);
+        }
     }
 }

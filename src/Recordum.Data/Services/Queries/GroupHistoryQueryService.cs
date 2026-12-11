@@ -102,7 +102,8 @@ public sealed class GroupHistoryQueryService(
             {
                 if (started)
                 {
-                    for (var d = first; d <= last; d = d.AddDays(1)) scheduled.Add(d);
+                    if (n.ScheduleType != ScheduleType.Free)
+                        for (var d = first; d <= last; d = d.AddDays(1)) scheduled.Add(d);
                     var lapses = new HashSet<DateOnly>();
                     foreach (var p in periodsBy[n.Id])
                     {

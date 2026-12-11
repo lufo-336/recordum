@@ -1125,6 +1125,7 @@ public static class Strings
     public static string Sessions_Add => Get("Sessions.Add");
     public static string Sessions_Delete_Confirm => Get("Sessions.Delete.Confirm");
     public static string Sessions_LastWeeks => Get("Sessions.LastWeeks");
+    public static string Sessions_Edit_OutOfDay => Get("Sessions.Edit.OutOfDay");
     public static string Sessions_QuickDuration_Min15 => Get("Sessions.QuickDuration.Min15");
     public static string Sessions_QuickDuration_Min30 => Get("Sessions.QuickDuration.Min30");
     public static string Sessions_QuickDuration_Hour1 => Get("Sessions.QuickDuration.Hour1");

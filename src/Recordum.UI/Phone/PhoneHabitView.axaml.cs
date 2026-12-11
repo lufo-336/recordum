@@ -113,7 +113,7 @@ public sealed partial class PhoneHabitView : HabitCommandScope
     public void Detach()
     {
         if (_openSheet is { IsOpen: true } sheet && _openSheetScope is { } scope && sheet.IsVisualAncestorOf(scope))
-            sheet.Close(null);
+            sheet.CloseAll(null);
         _openSheet = null;
         _openSheetScope = null;
         if (_vm is not null) _vm.PropertyChanged -= OnVmPropertyChanged;
@@ -236,7 +236,7 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         {
             if (_vm.Node is not { } node || node.Id != _initializedNodeId) return;
             if (ColumnForFlag(e.PropertyName) is not { } col) return;
-            var section = MapColumnToSection(_vm, col);
+            var section = MapColumnToSection(_vm, col, _currentSection);
             if (IsFlagOpen(_vm, col))
             {
                 // Se siamo già su Oggi (che usa IsCronologiaOpen come flag di colonna sottostante), non saltiamo via.
@@ -252,9 +252,9 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         }
     }
 
-    private static PhoneSection MapColumnToSection(HabitScreenViewModel vm, HabitColumn col) => col switch
+    private static PhoneSection MapColumnToSection(HabitScreenViewModel vm, HabitColumn col, PhoneSection? currentSection) => col switch
     {
-        HabitColumn.Cronologia when vm.HasSessions => PhoneSection.Oggi,
+        HabitColumn.Cronologia when vm.HasSessions && currentSection != PhoneSection.Cronologia => PhoneSection.Oggi,
         HabitColumn.Panoramica => PhoneSection.Panoramica,
         HabitColumn.Diario => PhoneSection.Diario,
         HabitColumn.Cronologia => PhoneSection.Cronologia,
@@ -288,8 +288,16 @@ public sealed partial class PhoneHabitView : HabitCommandScope
 
     private static PhoneSection InitialSection(HabitScreenViewModel vm)
     {
-        // Un contatore a sessioni apre su «Oggi» (P1, Task 5); gli altri sulla prima colonna salvata, come prima.
-        if (vm.HasSessions) return PhoneSection.Oggi;
+        // Un contatore a sessioni apre su «Oggi» (P1, Task 5), tranne quando tra le colonne salvate c'è Note o Configura senza Cronologia.
+        if (vm.HasSessions)
+        {
+            if (!vm.IsCronologiaOpen)
+            {
+                if (vm.IsNoteOpen && IsApplicable(vm, PhoneSection.Note)) return PhoneSection.Note;
+                if (vm.IsConfiguraOpen && IsApplicable(vm, PhoneSection.Configura)) return PhoneSection.Configura;
+            }
+            return PhoneSection.Oggi;
+        }
         foreach (var section in SectionOrder)
         {
             if (section == PhoneSection.Oggi) continue;
@@ -395,7 +403,8 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         var result = new QuickActionResult(
             QuickActionOutcomeKind.CounterIncremented,
             new CompletionUndoToken(_vm.Node.Id, completionId),
-            TodayCount: _sessions.Rows.Count);
+            TodayCount: _sessions.Rows.Count,
+            IsRetroactive: !_vm.IsSelectedDayToday);
         this.FindAncestorOfType<PhoneShell>()?.Undo?.Show(_vm.Name, result);
     }
 

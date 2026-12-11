@@ -317,4 +317,56 @@ public class TimerControlViewModelTests
         sut.IsActive.Should().BeFalse();
         ats.StopCalls.Should().ContainSingle();
     }
+
+    // Copre punto 9 della review: StartAsync ha guardia su IsActive anche invocato oltre CanExecute.
+    [Fact]
+    public async Task StartAsync_when_already_active_does_not_call_service()
+    {
+        var sut = CreateSut(out var ats, out _, out _);
+        var node = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Counter };
+        await sut.SetContextAsync(node, new HabitConfig { HabitNodeId = node.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch });
+        await sut.StartCommand.ExecuteAsync(null);
+
+        var act = async () => await sut.StartCommand.ExecuteAsync(null);
+
+        await act.Should().NotThrowAsync();
+        ats.StartCalls.Should().ContainSingle();
+    }
+
+    // Copre punto 9 della review: StopAsync ha guardia su !IsActive anche invocato oltre CanExecute.
+    [Fact]
+    public async Task StopAsync_when_not_active_does_not_call_service()
+    {
+        var sut = CreateSut(out var ats, out _, out _);
+        var node = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Counter };
+        await sut.SetContextAsync(node, new HabitConfig { HabitNodeId = node.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch });
+
+        await sut.StopCommand.ExecuteAsync(null);
+
+        ats.StopCalls.Should().BeEmpty();
+        sut.IsActive.Should().BeFalse();
+    }
+
+    // Copre punto 9 della review: TimerAlreadyActiveException in StartAsync viene catturata e risincronizza il timer attivo.
+    [Fact]
+    public async Task StartAsync_catches_TimerAlreadyActiveException_and_resyncs_active_timer()
+    {
+        var sut = CreateSut(out var ats, out _, out var clock);
+        var node = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Counter };
+        await sut.SetContextAsync(node, new HabitConfig { HabitNodeId = node.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch });
+        // Timer avviato altrove (es. riga Home) prima che il bus notifichi la pagina.
+        ats.Active.Add(new ActiveTimer
+        {
+            Id = Guid.NewGuid(),
+            HabitNodeId = node.Id,
+            TimerMode = TimerMode.Stopwatch,
+            StartedAtMs = clock.UtcNowMs - 5_000,
+        });
+
+        var act = async () => await sut.StartCommand.ExecuteAsync(null);
+
+        await act.Should().NotThrowAsync();
+        sut.IsActive.Should().BeTrue();
+        sut.ElapsedSeconds.Should().Be(5);
+    }
 }

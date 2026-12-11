@@ -672,4 +672,34 @@ public class HabitBuilderViewTests
         }
         finally { o.Window.Close(); o.Scope.Dispose(); }
     }
+
+    // Copre punto 10 della review: CountHowTimes.IsEnabled segue CanEnableCounter quando ci sono campi.
+    [AvaloniaFact]
+    public async Task Count_how_times_is_disabled_when_counter_has_fields()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync();
+        try
+        {
+            Click(o.Window, Named<Button>(o.View, "AddQuantityButton"));
+            var times = Named<RadioButton>(o.View, "CountHowTimes");
+            var sessions = Named<RadioButton>(o.View, "CountHowSessions");
+            var values = Named<RadioButton>(o.View, "CountHowValues");
+
+            o.Vm.DerivedType.Should().Be(HabitType.Counter);
+            values.IsChecked.Should().BeTrue();
+            times.IsEnabled.Should().BeFalse();
+
+            sessions.IsChecked = true;
+            Pump();
+            times.IsEnabled.Should().BeFalse();
+
+            Click(o.Window, VisibleNamed<Button>(o.View, "RemoveFieldButton"));
+            Named<CheckBox>(o.View, "CounterCheck").IsChecked = true;
+            Pump();
+            times.IsEnabled.Should().BeTrue();
+            times.IsChecked.Should().BeTrue();
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
 }

@@ -3287,4 +3287,7 @@ Details: {0}</value>
   <data name="HabitBuilder.CountHow.Help" xml:space="preserve">
     <value>+1 and ▶/■ on the row; each session keeps its own duration. You can add other fields (e.g. chapter).</value>
   </data>
+  <data name="Sessions.Edit.OutOfDay" xml:space="preserve">
+    <value>This change would move the session to another day.</value>
+  </data>
 </root>

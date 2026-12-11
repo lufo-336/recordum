@@ -3273,4 +3273,7 @@ Dettagli: {0}</value>
   <data name="HabitBuilder.CountHow.Help" xml:space="preserve">
     <value>+1 e ▶/■ sulla riga; ogni sessione tiene la sua durata. Puoi aggiungere altri campi (es. capitolo).</value>
   </data>
+  <data name="Sessions.Edit.OutOfDay" xml:space="preserve">
+    <value>Così la sessione finirebbe in un altro giorno.</value>
+  </data>
 </root>

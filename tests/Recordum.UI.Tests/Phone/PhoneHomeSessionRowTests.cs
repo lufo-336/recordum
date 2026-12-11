@@ -23,6 +23,7 @@ using Recordum.UI.Bootstrap;
 using Recordum.UI.Controls;
 using Recordum.UI.Phone;
 using Recordum.UI.Tests.Fixtures;
+using Recordum.UI.Views;
 using Recordum.UI.Views.Home;
 using Recordum.UI.Views.Rows;
 using Xunit;
@@ -462,6 +463,53 @@ public class PhoneHomeSessionRowTests
             s.Window.Close();
             s.Shell.Dispose();
             app.RequestedThemeVariant = before;
+        }
+    }
+
+    // Copre punto 6 della review: dopo un filtro che nasconde le righe a sessioni TwoCommands torna falso e la colonna comandi torna singola.
+    [AvaloniaFact]
+    public async Task Filtering_out_session_rows_restores_single_command_width_and_day_header_alignment()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        db.Clock.Now = Now;
+        await CreateSessionCounterAsync(db, "Alan Wake 2");
+        Guid actionId;
+        using (var scope = db.Provider.CreateScope())
+            actionId = await HabitCaseSeeds.SeedAsync(scope.ServiceProvider, HabitCase.Action);
+        var s = await ShowAsync(db);
+        try
+        {
+            var homeView = s.Window.GetVisualDescendants().OfType<HomeView>().Single();
+            var metrics = HomeRowsMetrics.Of(homeView);
+            HomeRowsMetrics.GetTwoCommands(homeView).Should().BeTrue();
+            RowOf(s.Window, actionId).GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "CommandsHost")
+                .Bounds.Width.Should().Be(HomeRowsMetrics.CommandsWidth(metrics, twoCommands: true));
+
+            s.Home.ToggleTypeFilterCommand.Execute(HabitType.Action);
+            Pump();
+
+            HomeRowsMetrics.GetTwoCommands(homeView).Should().BeFalse();
+            RowOf(s.Window, actionId).GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "CommandsHost")
+                .Bounds.Width.Should().Be(HomeRowsMetrics.CommandsWidth(metrics, twoCommands: false));
+
+            var actionStrip = RowOf(s.Window, actionId).GetVisualDescendants().OfType<HeatmapStrip>().Single();
+            var actionStripRight = actionStrip.TranslatePoint(new Point(actionStrip.Bounds.Width, 0), s.Window)!.Value.X;
+            var dayHeader = s.Window.GetVisualDescendants().OfType<DayHeaderView>().Single();
+            var lastDay = dayHeader.GetVisualDescendants().OfType<Button>().Last();
+            var lastDayRight = lastDay.TranslatePoint(new Point(lastDay.Bounds.Width, 0), s.Window)!.Value.X;
+            Math.Abs(actionStripRight - lastDayRight).Should().BeLessThanOrEqualTo(0.5);
+
+            s.Home.ClearFiltersCommand.Execute(null);
+            Pump();
+            HomeRowsMetrics.GetTwoCommands(homeView).Should().BeTrue();
+            RowOf(s.Window, actionId).GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "CommandsHost")
+                .Bounds.Width.Should().Be(HomeRowsMetrics.CommandsWidth(metrics, twoCommands: true));
+        }
+        finally
+        {
+            s.Window.Close();
+            s.Shell.Dispose();
         }
     }
 }

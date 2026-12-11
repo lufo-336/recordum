@@ -84,13 +84,13 @@ public sealed partial class TimerControlViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>Re-reads the timer of the current habit: it may have been stopped or paused from the status bar.</summary>
-    private async Task ResyncAsync()
+    private async Task ResyncAsync(CancellationToken ct = default)
     {
         try
         {
             var node = _node;
             if (node is null) return;
-            var active = await _timers.GetActiveAsync(node.Id).ConfigureAwait(true);
+            var active = await _timers.GetActiveAsync(node.Id, ct).ConfigureAwait(true);
             if (!ReferenceEquals(node, _node)) return;   // il contesto e' cambiato durante l'attesa: non scrivere lo stato di A su B
             _activeSnapshot = active;
             IsActive = _activeSnapshot is not null;
@@ -162,12 +162,20 @@ public sealed partial class TimerControlViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanStart))]
     private async Task StartAsync(CancellationToken ct)
     {
-        if (_node is null || Mode is null) return;
-        _activeSnapshot = await _timers.StartAsync(_node.Id, Mode.Value, ct).ConfigureAwait(true);
-        IsActive = true;
-        IsPaused = false;
-        SegmentIndex = _activeSnapshot.SegmentIndex;
-        UpdateCommandsCanExecute();
+        if (_node is null || Mode is null || IsActive || !IsApplicable) return;
+        try
+        {
+            _activeSnapshot = await _timers.StartAsync(_node.Id, Mode.Value, ct).ConfigureAwait(true);
+            IsActive = true;
+            IsPaused = false;
+            SegmentIndex = _activeSnapshot.SegmentIndex;
+            UpdateElapsed(_activeSnapshot);
+            UpdateCommandsCanExecute();
+        }
+        catch (TimerAlreadyActiveException)
+        {
+            await ResyncAsync(ct).ConfigureAwait(true);
+        }
     }
 
     /// <summary>■ è andato a buon fine: la sessione registrata e il timer di prima, per "Annulla" sul telefono (onda 5).
@@ -177,22 +185,23 @@ public sealed partial class TimerControlViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanStop))]
     private async Task StopAsync(CancellationToken ct)
     {
-        if (_node is null) return;
+        if (_node is null || !IsActive) return;
         try
         {
             var stop = await _timers.StopWithSnapshotAsync(_node.Id, ct).ConfigureAwait(true);
             SessionStopped?.Invoke(this, new Timer.SessionStoppedEventArgs(_node.Id, _node.Name, stop));
+            _activeSnapshot = null;
+            IsActive = false;
+            IsPaused = false;
+            ElapsedSeconds = 0;
+            SegmentIndex = null;
+            UpdateCommandsCanExecute();
         }
         catch (ActiveTimerNotFoundException)
         {
-            // F2a-11: il timer non c'è più (cancellato altrove senza evento): niente da fermare, si azzera.
+            // F2a-11 / corsa: il timer non c'è più o è cambiato altrove: risincronizza dallo stato reale.
+            await ResyncAsync(ct).ConfigureAwait(true);
         }
-        _activeSnapshot = null;
-        IsActive = false;
-        IsPaused = false;
-        ElapsedSeconds = 0;
-        SegmentIndex = null;
-        UpdateCommandsCanExecute();
     }
 
     [RelayCommand(CanExecute = nameof(CanPause))]

@@ -206,4 +206,21 @@ public class GroupHistoryQueryServiceTests
         var expected = Enumerable.Range(10, 19).Select(D);
         r.Done.Should().BeEquivalentTo(expected);
     }
+
+    // Copre punto 11 della review: nel ramo resistenza le abitudini ScheduleType.Free non devono avere giorni previsti.
+    [Fact]
+    public async Task Free_abstinence_has_nothing_scheduled()
+    {
+        await using var e = new Env();
+        var g = await e.AddAsync("G", NodeType.Group, null);
+        var a = await e.AddAsync("free-res", NodeType.Habit, HabitType.Resistance, parent: g, createdDay: 5,
+            schedule: ScheduleType.Free);
+        await e.PeriodAsync(a, At(10, 9), At(15, 8));
+        await e.PeriodAsync(a, At(15, 9), null);
+
+        var r = (await e.Sut.GetAsync(g, D(1), D(28))).Single();
+        r.Scheduled.Should().BeEmpty();
+        var expectedDone = Enumerable.Range(10, 5).Concat(Enumerable.Range(16, 13)).Select(D);
+        r.Done.Should().BeEquivalentTo(expectedDone);
+    }
 }

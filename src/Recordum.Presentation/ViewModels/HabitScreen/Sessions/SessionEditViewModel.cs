@@ -22,6 +22,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
     private readonly ICompletionService _completions;
     private readonly IConfirmationDialog _confirm;
     private readonly IClock _clock;
+    private readonly bool _hadInitialDuration;
     private bool _syncing;
     private bool _timeEdited;
 
@@ -126,6 +127,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
         _completions = completions;
         _confirm = confirm;
         _clock = clock;
+        _hadInitialDuration = initialDurationSeconds is not null;
 
         _syncing = true;
         try
@@ -184,7 +186,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
         {
             if (string.IsNullOrWhiteSpace(value))
             {
-                IsDurationValid = true;
+                IsDurationValid = !_hadInitialDuration;
                 DurationSeconds = null;
             }
             else if (DurationFormat.TryParse(value, out var sec))
@@ -211,9 +213,10 @@ public sealed partial class SessionEditViewModel : ObservableObject
         _syncing = true;
         try
         {
-            if (value is { } sec && sec < 0)
+            if ((value is { } sec && sec < 0) || (value is null && _hadInitialDuration))
             {
                 IsDurationValid = false;
+                if (value is null) DurationText = string.Empty;
             }
             else
             {
@@ -244,7 +247,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
             }
             else if (TimeOnly.TryParseExact(trimmed, ["HH:mm", "H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
             {
-                IsTimeValid = true;
+                IsTimeValid = !IsNew || TryResolveLocalTime(t, out _);
                 Time = t;
                 _timeEdited = true;
             }
@@ -267,8 +270,8 @@ public sealed partial class SessionEditViewModel : ObservableObject
         _syncing = true;
         try
         {
-            IsTimeValid = true;
-            TimeText = value is { } t ? t.ToString("HH:mm", CultureInfo.InvariantCulture) : string.Empty;
+            IsTimeValid = value is not { } t || !IsNew || TryResolveLocalTime(t, out _);
+            TimeText = value is { } v ? v.ToString("HH:mm", CultureInfo.InvariantCulture) : string.Empty;
             _timeEdited = value is not null;
         }
         finally
@@ -290,6 +293,10 @@ public sealed partial class SessionEditViewModel : ObservableObject
             await _completions.CorrectSessionAsync(id, DurationSeconds, _timeEdited ? Time : null, ct).ConfigureAwait(true);
             Completed?.Invoke(this, EventArgs.Empty);
         }
+        catch (ArgumentOutOfRangeException)
+        {
+            ErrorMessage = Strings.Sessions_Edit_OutOfDay;
+        }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
@@ -304,6 +311,12 @@ public sealed partial class SessionEditViewModel : ObservableObject
     private async Task AddAsync(CancellationToken ct)
     {
         if (!CanAdd) return;
+        if (_timeEdited && Time is { } targetTime && !TryResolveLocalTime(targetTime, out _))
+        {
+            IsTimeValid = false;
+            AddCommand.NotifyCanExecuteChanged();
+            return;
+        }
         IsBusy = true;
         ErrorMessage = null;
         try
@@ -318,6 +331,10 @@ public sealed partial class SessionEditViewModel : ObservableObject
                 IsRetroactive = isRetroactive,
             }, ct: ct).ConfigureAwait(true);
             Completed?.Invoke(this, EventArgs.Empty);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            ErrorMessage = Strings.Sessions_Edit_OutOfDay;
         }
         catch (Exception ex)
         {
@@ -361,6 +378,13 @@ public sealed partial class SessionEditViewModel : ObservableObject
         if (!_timeEdited || Time is not { } targetTime)
             return CompletionStamp.For(_boundary, _clock, _day);
 
+        if (!TryResolveLocalTime(targetTime, out var instant))
+            throw new ArgumentOutOfRangeException(nameof(Time), "Time falls outside the selected day.");
+        return (instant.UtcDateTime, instant.ToUnixTimeMilliseconds(), _day != _boundary.Today(_clock));
+    }
+
+    private bool TryResolveLocalTime(TimeOnly targetTime, out DateTimeOffset instant)
+    {
         var tz = _boundary.TimeZone;
         var calendarDate = targetTime >= _boundary.ResetTime ? _day : _day.AddDays(1);
         var wall = calendarDate.ToDateTime(targetTime);
@@ -368,7 +392,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
         var offset = tz.IsAmbiguousTime(wall)
             ? tz.GetAmbiguousTimeOffsets(wall).Max()
             : tz.GetUtcOffset(wall);
-        var instant = new DateTimeOffset(wall, offset);
-        return (instant.UtcDateTime, instant.ToUnixTimeMilliseconds(), _day != _boundary.Today(_clock));
+        instant = new DateTimeOffset(wall, offset);
+        return _boundary.DayOf(instant) == _day;
     }
 }

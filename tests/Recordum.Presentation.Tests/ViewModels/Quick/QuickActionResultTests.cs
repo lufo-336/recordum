@@ -1,8 +1,10 @@
 ﻿using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
+using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Presentation.Tests.Fixtures;
+using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Quick;
 using Xunit;
 
@@ -204,5 +206,86 @@ public class QuickActionResultTests
 
         result.Kind.Should().Be(QuickActionOutcomeKind.OpenSheetOrScreen);
         rig.Timers.StartCalls.Should().BeEmpty();
+    }
+
+    // Copre punto 8 della review: il toast del +1 su un giorno passato non dice "oggi" ma l'Annulla resta.
+    [Fact]
+    public async Task Retroactive_plus_one_keeps_undo_without_today_count()
+    {
+        var rig = Counter(new QuickActionOptions(SessionTimerFromHome: true), TimerMode.Stopwatch);
+        var toast = new UndoToastViewModel(rig.Completions, new FakeAbstinenceService(), rig.Timers, new FakeClock(Now));
+
+        var result = await rig.Sut.ExecuteAsync(rig.HabitId, Today.AddDays(-1));
+        toast.Show("Lettura", result);
+
+        result.Kind.Should().Be(QuickActionOutcomeKind.CounterIncremented);
+        toast.IsVisible.Should().BeTrue();
+        toast.Message.Should().Be(string.Format(System.Globalization.CultureInfo.CurrentCulture, Recordum.Presentation.Resources.Strings.Undo_Checked, "Lettura"));
+    }
+
+    // Copre punto 9 della review: ToggleTimerAsync cattura TimerAlreadyActiveException e ActiveTimerNotFoundException risincronizzando lo stato.
+    [Fact]
+    public async Task ToggleSessionTimerAsync_catches_race_exceptions_and_resyncs()
+    {
+        var clock = new FakeClock(Now);
+        var completions = new FakeCompletionService();
+        var metrics = new FakeMetricDefinitionService();
+        var configs = new FakeHabitConfigService();
+        var habitId = Guid.NewGuid();
+        configs.Store[habitId] = new HabitConfig { HabitNodeId = habitId, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch };
+
+        var racyStartTimers = new RacyActiveTimerService
+        {
+            FirstGetReturnsNull = true,
+            ActiveTimer = new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habitId, TimerMode = TimerMode.Stopwatch },
+        };
+        var sutStartRace = new CounterQuickActionHandler(completions, metrics, clock, new FakeResetTimeResolver(), configs, racyStartTimers);
+        var startResult = await sutStartRace.ToggleSessionTimerAsync(habitId, null);
+        startResult.Handled.Should().BeTrue();
+        startResult.Undo.Should().BeNull();
+        racyStartTimers.GetActiveCalls.Should().Be(2);
+
+        var racyStopTimers = new RacyActiveTimerService
+        {
+            FirstGetReturnsActiveThenNull = true,
+            ActiveTimer = new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habitId, TimerMode = TimerMode.Stopwatch },
+        };
+        var sutStopRace = new CounterQuickActionHandler(completions, metrics, clock, new FakeResetTimeResolver(), configs, racyStopTimers);
+        var stopResult = await sutStopRace.ToggleSessionTimerAsync(habitId, null);
+        stopResult.Handled.Should().BeTrue();
+        stopResult.Undo.Should().BeNull();
+        racyStopTimers.GetActiveCalls.Should().Be(2);
+    }
+
+    private sealed class RacyActiveTimerService : IActiveTimerService
+    {
+        public bool FirstGetReturnsNull { get; set; }
+        public bool FirstGetReturnsActiveThenNull { get; set; }
+        public ActiveTimer? ActiveTimer { get; set; }
+        public int GetActiveCalls { get; private set; }
+
+        public ValueTask<ActiveTimer?> GetActiveAsync(Guid habitNodeId, CancellationToken ct = default)
+        {
+            GetActiveCalls++;
+            if (FirstGetReturnsNull)
+                return new(GetActiveCalls == 1 ? null : ActiveTimer);
+            if (FirstGetReturnsActiveThenNull)
+                return new(GetActiveCalls == 1 ? ActiveTimer : null);
+            return new(ActiveTimer);
+        }
+
+        public ValueTask<ActiveTimer> StartAsync(Guid habitNodeId, TimerMode mode, CancellationToken ct = default) =>
+            throw new TimerAlreadyActiveException(habitNodeId);
+
+        public ValueTask<TimerStopResult> StopWithSnapshotAsync(Guid habitNodeId, CancellationToken ct = default) =>
+            throw new ActiveTimerNotFoundException(habitNodeId);
+
+        public ValueTask PauseAsync(Guid habitNodeId, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask ResumeAsync(Guid habitNodeId, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<Completion> StopAsync(Guid habitNodeId, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<ActiveTimer> RestoreAsync(ActiveTimerSnapshot snapshot, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<int> StopWithoutRecordingAsync(Guid habitNodeId, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask NextSegmentAsync(Guid habitNodeId, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();
     }
 }
