@@ -53,6 +53,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     // started while it was awaiting) bails instead of touching Entries — the CR18/CR19 class of guard,
     // needed here because SetDay fires ReloadEntriesAsync without awaiting it (I4).
     private int _reloadGeneration;
+    private bool _suppressSurfaceNotifications;
 
     [ObservableProperty] private string _draft = string.Empty;
     [ObservableProperty] private string? _errorMessage;
@@ -199,7 +200,11 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         PropertyTags.Tags.CollectionChanged += (_, _) => ScheduleDraftWrite();
         _day = Today();
         PendingPhotos.CollectionChanged += (_, _) => OnPropertyChanged(nameof(PhotoThumbnails));
-        Entries.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(PhotoThumbnails)); OnActiveSurfaceChanged(); };
+        Entries.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(PhotoThumbnails));
+            if (!_suppressSurfaceNotifications) OnActiveSurfaceChanged();
+        };
     }
 
     private DateOnly Today() => _dayBoundary.Today(_clock);
@@ -433,24 +438,16 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
     }
 
     /// <summary>Rilegge le voci del giorno dopo un evento esterno (una voce cancellata dalla Cronologia). Una modifica
-    /// aperta sopravvive alla ricarica; se la sua voce non esiste piu' il testo non si perde: passa in coda alla bozza.</summary>
+    /// aperta sopravvive alla ricarica senza riscrivere il testo dell'editor; se la sua voce non esiste piu' il testo non
+    /// si perde: passa in coda alla bozza.</summary>
     public async Task RefreshEntriesAsync(CancellationToken ct = default)
     {
         var open = EditingRow;
-        var openId = open?.Id;
-        var editText = open?.EditDraft ?? string.Empty;
-        var editTags = open?.EditTags?.Tags.ToList() ?? [];
-        await ReloadEntriesAsync(ct).ConfigureAwait(true);
-        if (openId is not { } id) return;
-        if (Entries.FirstOrDefault(r => r.Id == id) is { } row)
-        {
-            if (row.IsEditing) return; // ricarica superata: le righe sono ancora quelle di prima
-            row.BeginEdit(_knownTags);
-            row.EditDraft = editText;
-            row.EditTags?.Tags.Clear();
-            foreach (var t in editTags) row.EditTags?.Tags.Add(t);
-        }
-        else if (editText.Length > 0)
+        await ReloadEntriesAsync(ct, preserveEditing: open).ConfigureAwait(true);
+        if (open is null || !open.IsEditing || Entries.Contains(open)) return;
+        var editText = open.EditDraft;
+        var editTags = open.EditTags?.Tags.ToList() ?? [];
+        if (editText.Length > 0)
         {
             Draft = Draft.Length == 0 ? editText : Draft + "\n\n" + editText;
             foreach (var t in editTags.Where(t => !PropertyTags.Tags.Contains(t))) PropertyTags.Tags.Add(t);
@@ -458,7 +455,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         else ScheduleDraftWrite(); // la voce e' sparita: la bozza non deve piu' puntare a lei
     }
 
-    private async Task ReloadEntriesAsync(CancellationToken ct)
+    private async Task ReloadEntriesAsync(CancellationToken ct, JournalEntryRowViewModel? preserveEditing = null)
     {
         if (_habitNodeId == Guid.Empty) return;
         var generation = ++_reloadGeneration;
@@ -497,8 +494,22 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         }
 
         if (generation != _reloadGeneration) return; // bail before ever touching Entries
-        Entries.Clear();
-        foreach (var row in rows) Entries.Add(row);
+        var keepOpen = preserveEditing is { IsEditing: true } && ReferenceEquals(preserveEditing, EditingRow);
+        var preservedIndex = keepOpen ? rows.FindIndex(r => r.Id == preserveEditing!.Id) : -1;
+        if (preservedIndex >= 0)
+        {
+            rows[preservedIndex] = preserveEditing!;
+            _suppressSurfaceNotifications = true;
+        }
+        try
+        {
+            Entries.Clear();
+            foreach (var row in rows) Entries.Add(row);
+        }
+        finally
+        {
+            _suppressSurfaceNotifications = false;
+        }
     }
 
     // I nomi per il menu e per la riga Tag. Un elenco che non si legge non deve fermare la nota: niente suggerimenti.

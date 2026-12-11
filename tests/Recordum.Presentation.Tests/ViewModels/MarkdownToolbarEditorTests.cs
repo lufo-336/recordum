@@ -73,6 +73,46 @@ public sealed class MarkdownToolbarEditorTests
         result.SelectionLength.Should().Be(17);
     }
 
+    [Fact]
+    public void ToggleBold_selection_inside_outer_markers_spanning_two_bold_spans_does_not_corrupt_inner_markers()
+    {
+        var result = MarkdownToolbarEditor.ToggleBold("**uno** e **due**", 2, 13);
+
+        result.Text.Should().Be("****uno** e **due****");
+        result.SelectionStart.Should().Be(4);
+        result.SelectionLength.Should().Be(13);
+    }
+
+    [Fact]
+    public void ToggleBold_full_bold_word_selected_unwraps_cleanly()
+    {
+        var result = MarkdownToolbarEditor.ToggleBold("**parola**", 0, 10);
+
+        result.Text.Should().Be("parola");
+        result.SelectionStart.Should().Be(0);
+        result.SelectionLength.Should().Be(6);
+    }
+
+    [Fact]
+    public void ToggleItalic_selection_inside_outer_markers_spanning_two_italic_spans_does_not_corrupt_inner_markers()
+    {
+        var result = MarkdownToolbarEditor.ToggleItalic("*uno* e *due*", 1, 11);
+
+        result.Text.Should().Be("**uno* e *due**");
+        result.SelectionStart.Should().Be(2);
+        result.SelectionLength.Should().Be(11);
+    }
+
+    [Fact]
+    public void ToggleItalic_full_italic_word_selected_unwraps_cleanly()
+    {
+        var result = MarkdownToolbarEditor.ToggleItalic("*parola*", 0, 8);
+
+        result.Text.Should().Be("parola");
+        result.SelectionStart.Should().Be(0);
+        result.SelectionLength.Should().Be(6);
+    }
+
     [Theory]
     [InlineData("parola", 0, 0, "****parola", 2, 0)]
     [InlineData("parola", 6, 0, "parola****", 8, 0)]

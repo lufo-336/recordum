@@ -743,6 +743,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
                 return true;
             if (nav.CurrentPage is PhoneDiaryPage diary)
             {
+                if (diary.IsSaveInProgress) return true;
                 _ = CloseDiaryAndLogAsync(diary);
                 return true;
             }

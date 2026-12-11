@@ -35,8 +35,12 @@ public static class MarkdownToolbarEditor
             return InsertEmptyPair(text, start, BoldMarker);
         }
 
-        if (leftStars >= 2 && rightStars >= 2)
+        if (leftStars >= 2
+            && rightStars >= 2
+            && !text.AsSpan(start, length).Contains(BoldMarker, StringComparison.Ordinal))
+        {
             return RemoveOutsideMarkers(text, start, length, BoldMarker.Length);
+        }
 
         var selected = text.AsSpan(start, length);
         if (length >= 4
@@ -70,7 +74,8 @@ public static class MarkdownToolbarEditor
 
         if (leftStars % 2 == 1
             && rightStars % 2 == 1
-            && (text[start] != '*' || (length >= 2 && text[start + 1] == '*')))
+            && (text[start] != '*' || (length >= 2 && text[start + 1] == '*'))
+            && !HasStandaloneSingleStar(text.AsSpan(start, length)))
         {
             return RemoveOutsideMarkers(text, start, length, ItalicMarker.Length);
         }

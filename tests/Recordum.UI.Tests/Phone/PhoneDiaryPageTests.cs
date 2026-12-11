@@ -68,7 +68,70 @@ public class PhoneDiaryPageTests
         }
     }
 
-    private static PrivateDbHost NewDb(bool withCamera, out Func<FakeCamera?> camera)
+    private sealed class TrackingScope(IDisposable inner) : IDisposable
+    {
+        public int DisposeCount { get; private set; }
+        public bool Disposed => DisposeCount > 0;
+        public Action? OnDispose { get; set; }
+        public void Dispose()
+        {
+            DisposeCount++;
+            OnDispose?.Invoke();
+            inner.Dispose();
+        }
+    }
+
+    private sealed class TrackingFactory(ISubjectScreenFactory inner) : ISubjectScreenFactory
+    {
+        public List<TrackingScope> Scopes { get; } = [];
+
+        /// <summary>Gli scope ancora vivi: dalla Home il coordinatore dei fogli crea e libera prima uno schermo-sonda
+        /// (per decidere se l'abitudine ha un foglio suo), poi la cornice crea quello del diario.</summary>
+        public IEnumerable<TrackingScope> Live => Scopes.Where(x => !x.Disposed);
+        public SubjectScreen Create()
+        {
+            var real = inner.Create();
+            var scope = new TrackingScope(real.Scope);
+            Scopes.Add(scope);
+            return real with { Scope = scope };
+        }
+    }
+
+    private sealed class DiarySaveGate
+    {
+        public TaskCompletionSource? Gate { get; set; }
+    }
+
+    private sealed class GatedDiaryService(IDiaryService inner, DiarySaveGate control) : IDiaryService
+    {
+        public async ValueTask<Guid> SaveEntryAsync(Guid habitNodeId, DateOnly day, DiaryEntryDraft draft, CancellationToken ct = default)
+        {
+            if (control.Gate is { } gate) await gate.Task.WaitAsync(ct).ConfigureAwait(true);
+            return await inner.SaveEntryAsync(habitNodeId, day, draft, ct).ConfigureAwait(true);
+        }
+
+        public async ValueTask EditEntryAsync(Guid noteId, DiaryEntryEdit edit, CancellationToken ct = default)
+        {
+            if (control.Gate is { } gate) await gate.Task.WaitAsync(ct).ConfigureAwait(true);
+            await inner.EditEntryAsync(noteId, edit, ct).ConfigureAwait(true);
+        }
+
+        public ValueTask DeleteEntryAsync(Guid noteOrCompletionId, CancellationToken ct = default) =>
+            inner.DeleteEntryAsync(noteOrCompletionId, ct);
+
+        public ValueTask<IReadOnlyDictionary<Guid, IReadOnlyList<EntryTag>>> GetEntryTagsAsync(
+            IReadOnlyCollection<Guid> noteIds, CancellationToken ct = default) =>
+            inner.GetEntryTagsAsync(noteIds, ct);
+
+        public ValueTask<Note?> GetEntryByCompletionAsync(Guid completionId, CancellationToken ct = default) =>
+            inner.GetEntryByCompletionAsync(completionId, ct);
+
+        public ValueTask<IReadOnlyDictionary<Guid, DiaryEntrySummary>> GetEntrySummariesByCompletionsAsync(
+            IReadOnlyCollection<Guid> completionIds, CancellationToken ct = default) =>
+            inner.GetEntrySummariesByCompletionsAsync(completionIds, ct);
+    }
+
+    private static PrivateDbHost NewDb(bool withCamera, out Func<FakeCamera?> camera, Action<IServiceCollection>? configure = null)
     {
         FakeCamera? fake = null;
         camera = () => fake;
@@ -77,15 +140,16 @@ public class PhoneDiaryPageTests
             s.AddRecordumPhoneShell();
             if (withCamera)
                 s.AddSingleton<ICameraCapture>(sp => fake ??= new FakeCamera(sp.GetRequiredService<RecordumOptions>().TempDirectory));
+            configure?.Invoke(s);
         });
     }
 
-    private static async Task<Shown> ShowAsync(PrivateDbHost db)
+    private static async Task<Shown> ShowAsync(PrivateDbHost db, ISubjectScreenFactory? factoryOverride = null)
     {
         var home = db.Provider.GetRequiredService<HomeViewModel>();
         var timer = db.Provider.GetRequiredService<TimerStatusBarViewModel>();
         var undo = db.Provider.GetRequiredService<UndoToastViewModel>();
-        var shell = new PhoneShell(home, timer, db.Provider.GetRequiredService<ISubjectScreenFactory>(), null, undo);
+        var shell = new PhoneShell(home, timer, factoryOverride ?? db.Provider.GetRequiredService<ISubjectScreenFactory>(), null, undo);
         var window = new Window { Width = 360, Height = 780, Content = shell };
         window.Show();
         await home.LoadCommand.ExecuteAsync(null);
@@ -342,7 +406,19 @@ public class PhoneDiaryPageTests
             Click(bold);
             await PumpAsync(3);
             box.Text.Should().Be("ciao **mondo**");
+            box.SelectionStart.Should().Be(7);
+            box.SelectionEnd.Should().Be(12);
             composer.ActiveText.Should().Be("ciao **mondo**");
+
+            Click(bold);
+            await PumpAsync(3);
+            box.Text.Should().Be("ciao mondo");
+            box.SelectionStart.Should().Be(5);
+            box.SelectionEnd.Should().Be(10);
+
+            Click(bold);
+            await PumpAsync(3);
+            box.Text.Should().Be("ciao **mondo**");
 
             box.SelectionStart = 0;
             box.SelectionEnd = 0;
@@ -617,5 +693,225 @@ public class PhoneDiaryPageTests
             s.Shell.Dispose();
             app.RequestedThemeVariant = before;
         }
+    }
+
+    [AvaloniaFact]
+    public async Task Closing_while_camera_capture_is_in_flight_cancels_acquisition_and_clears_edit_before_flushing()
+    {
+        using var culture = TestCulture.Pin();
+        var db = NewDb(withCamera: true, out var camera);
+        var id = await SeedDiaryAsync(db);
+        var s = await ShowAsync(db);
+        try
+        {
+            s.Home.SelectRowCommand.Execute(s.Home.Rows.Single(r => r.HabitNodeId == id));
+            await WaitUntilAsync(() =>
+                s.Shell.Today.CurrentPage is PhoneHabitPage { Subject.Screen.HasNode: true } p
+                && !s.Shell.Today.IsNavigating
+                && p.Content is PhoneHabitView v
+                && Named<Border>(v, "SectionHost").Child is not null);
+            await PumpAsync();
+
+            var habitPage = (PhoneHabitPage)s.Shell.Today.CurrentPage!;
+            var section = ((PhoneHabitView)habitPage.Content!).GetVisualDescendants().OfType<PhoneDiarySectionView>().Single();
+            Click(section.GetVisualDescendants().OfType<Button>().First(b => b.Name == "EditButton"));
+            await WaitUntilAsync(() => DiaryPage(s) is { DataContext: JournalQuickEntryViewModel { EditingEntry: not null } });
+            await PumpAsync();
+
+            var diary = DiaryPage(s)!;
+            var composer = (JournalQuickEntryViewModel)diary.DataContext!;
+            Named<TextBox>(diary, "EditorBox").Text = composer.EditingEntry!.Text + " con foto";
+            await PumpAsync(3);
+
+            camera()!.Gate = new TaskCompletionSource();
+            Click(Named<Button>(diary, "TakePhotoButton"));
+            await WaitUntilAsync(() => composer.IsInserting);
+
+            Click(Named<Button>(diary, "CloseButton"));
+            await WaitUntilAsync(() => s.Shell.Sheet.IsOpen);
+            var discardBtn = s.Shell.Sheet.GetVisualDescendants().OfType<Button>()
+                .Single(b => Equals(b.Content, Strings.Confirm_Discard));
+            Click(discardBtn);
+            await WaitUntilAsync(() => ReferenceEquals(s.Shell.Today.CurrentPage, habitPage) && !s.Shell.Today.IsNavigating);
+
+            camera()!.WasCancelled.Should().BeTrue("la chiusura annulla prima il token della pagina");
+            composer.IsInserting.Should().BeFalse();
+            composer.EditingEntry.Should().BeNull("la modifica scartata deve chiudersi dopo la fine dell'acquisizione");
+            diary.IsDisposed.Should().BeTrue();
+            using var scope = db.Provider.CreateScope();
+            var raw = await scope.ServiceProvider.GetRequiredService<IAppSettingService>()
+                .GetAsync("diary.draft." + id.ToString("N"));
+            raw.Should().BeNullOrEmpty("la modifica scartata non va salvata in bozza");
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Closing_new_draft_while_camera_capture_is_in_flight_waits_for_acquisition_before_disposing_scope()
+    {
+        using var culture = TestCulture.Pin();
+        var db = NewDb(withCamera: true, out var camera);
+        var factory = new TrackingFactory(db.Provider.GetRequiredService<ISubjectScreenFactory>());
+        var id = await SeedDiaryAsync(db);
+        var s = await ShowAsync(db, factory);
+        try
+        {
+            var page = await OpenFromHomeAsync(s, id);
+            var composer = (JournalQuickEntryViewModel)page.DataContext!;
+            var scope = factory.Live.Should().ContainSingle().Subject;
+            var events = new List<string>();
+            composer.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(JournalQuickEntryViewModel.IsInserting) && !composer.IsInserting)
+                    events.Add("InsertingFinished");
+            };
+            scope.OnDispose = () => events.Add("ScopeDisposed");
+
+            Named<TextBox>(page, "EditorBox").Text = "Bozza durante scatto";
+            await PumpAsync(3);
+
+            camera()!.Gate = new TaskCompletionSource();
+            Click(Named<Button>(page, "TakePhotoButton"));
+            await WaitUntilAsync(() => composer.IsInserting);
+
+            s.Shell.HandleBack().Should().BeTrue();
+            await WaitUntilAsync(() => s.Shell.Today.StackDepth == 1 && !s.Shell.Today.IsNavigating);
+
+            camera()!.WasCancelled.Should().BeTrue();
+            composer.IsInserting.Should().BeFalse();
+            scope.DisposeCount.Should().Be(1);
+            events.Should().ContainInOrder("InsertingFinished", "ScopeDisposed");
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Close_and_Back_are_ignored_while_save_is_in_flight_and_double_tap_on_Close_closes_once()
+    {
+        using var culture = TestCulture.Pin();
+        var saveGate = new DiarySaveGate();
+        var db = NewDb(withCamera: true, out _, s =>
+        {
+            s.AddSingleton(saveGate);
+            s.AddScoped<Recordum.Data.Services.DiaryService>();
+            s.AddScoped<IDiaryService>(sp => new GatedDiaryService(
+                sp.GetRequiredService<Recordum.Data.Services.DiaryService>(),
+                sp.GetRequiredService<DiarySaveGate>()));
+        });
+        var factory = new TrackingFactory(db.Provider.GetRequiredService<ISubjectScreenFactory>());
+        var id = await SeedDiaryAsync(db);
+        var s = await ShowAsync(db, factory);
+        try
+        {
+            var page = await OpenFromHomeAsync(s, id);
+            var composer = (JournalQuickEntryViewModel)page.DataContext!;
+            var scope1 = factory.Live.Should().ContainSingle().Subject;
+            Named<TextBox>(page, "EditorBox").Text = "Voce in salvataggio";
+            await PumpAsync(3);
+
+            saveGate.Gate = new TaskCompletionSource();
+            Click(Named<Button>(page, "SaveButton"));
+            await WaitUntilAsync(() => composer.IsSaving);
+
+            var closeBtn = Named<Button>(page, "CloseButton");
+            var saveBtn = Named<Button>(page, "SaveButton");
+            closeBtn.IsEnabled.Should().BeFalse();
+            saveBtn.IsEnabled.Should().BeFalse();
+            Named<TextBox>(page, "EditorBox").IsReadOnly.Should().BeTrue();
+
+            s.Shell.HandleBack().Should().BeTrue();
+            Click(closeBtn);
+            Click(saveBtn);
+            await PumpAsync(5);
+
+            DiaryPage(s).Should().BeSameAs(page, "✕ e Indietro non devono chiudere a metà salvataggio");
+            scope1.Disposed.Should().BeFalse("lo scope non va liberato mentre il salvataggio è in corso");
+            s.Shell.Sheet.IsOpen.Should().BeFalse();
+            composer.ErrorMessage.Should().BeNull();
+
+            saveGate.Gate.SetResult();
+            await WaitUntilAsync(() => s.Shell.Today.StackDepth == 1 && !s.Shell.Today.IsNavigating);
+
+            scope1.DisposeCount.Should().Be(1);
+            (await NotesAsync(db, id)).Should().Contain(n => n.BodyMd.Contains("Voce in salvataggio", StringComparison.Ordinal));
+
+            // Doppio tocco su ✕: una sola chiusura e un solo Dispose dello scope.
+            var page2 = await OpenFromHomeAsync(s, id);
+            var scope2 = factory.Live.Should().ContainSingle().Subject;
+            scope2.Should().NotBeSameAs(scope1);
+            var closeRequests = 0;
+            page2.CloseRequested += (_, _) => closeRequests++;
+            Named<TextBox>(page2, "EditorBox").Text = "Doppio tocco";
+            await PumpAsync(3);
+
+            var closeBtn2 = Named<Button>(page2, "CloseButton");
+            Click(closeBtn2);
+            Click(closeBtn2);
+            await WaitUntilAsync(() => s.Shell.Today.StackDepth == 1 && !s.Shell.Today.IsNavigating);
+
+            closeRequests.Should().Be(1);
+            scope2.DisposeCount.Should().Be(1);
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Closing_diary_opened_from_habit_page_does_not_dispose_habit_scope_and_keeps_habit_page_usable()
+    {
+        using var culture = TestCulture.Pin();
+        var db = NewDb(withCamera: true, out _);
+        var factory = new TrackingFactory(db.Provider.GetRequiredService<ISubjectScreenFactory>());
+        var id = await SeedDiaryAsync(db);
+        var s = await ShowAsync(db, factory);
+        try
+        {
+            s.Home.SelectRowCommand.Execute(s.Home.Rows.Single(r => r.HabitNodeId == id));
+            await WaitUntilAsync(() =>
+                s.Shell.Today.CurrentPage is PhoneHabitPage { Subject.Screen.HasNode: true } p
+                && !s.Shell.Today.IsNavigating
+                && p.Content is PhoneHabitView v
+                && Named<Border>(v, "SectionHost").Child is not null);
+            await PumpAsync();
+
+            var habitPage = (PhoneHabitPage)s.Shell.Today.CurrentPage!;
+            var habitView = (PhoneHabitView)habitPage.Content!;
+            var habitScope = factory.Scopes.Should().ContainSingle().Subject;
+
+            var commandHost = Named<Border>(habitView, "CommandHost");
+            var writeBtn = Named<Button>(commandHost.Child.Should().BeOfType<JournalCommandView>().Subject, "PrimaryButton");
+            Click(writeBtn);
+            await WaitUntilAsync(() => DiaryPage(s) is not null && !s.Shell.Today.IsNavigating);
+            await PumpAsync();
+
+            var firstDiary = DiaryPage(s)!;
+            factory.Scopes.Should().ContainSingle("il diario riusa lo scope della pagina abitudine");
+            Named<TextBox>(firstDiary, "EditorBox").Text = "Voce dalla pagina abitudine";
+            await PumpAsync(3);
+            Click(Named<Button>(firstDiary, "SaveButton"));
+            await WaitUntilAsync(() => ReferenceEquals(s.Shell.Today.CurrentPage, habitPage) && !s.Shell.Today.IsNavigating);
+
+            firstDiary.IsDisposed.Should().BeTrue();
+            habitPage.IsDisposed.Should().BeFalse();
+            habitScope.Disposed.Should().BeFalse("ownsScreen: false non deve liberare lo schermo della pagina sotto");
+            habitPage.Subject.Screen.HasNode.Should().BeTrue();
+
+            // La pagina dell'abitudine resta usabile: riapre il diario e lo richiude senza intaccare lo scope sotto.
+            Click(writeBtn);
+            await WaitUntilAsync(() => DiaryPage(s) is not null && !s.Shell.Today.IsNavigating);
+            await PumpAsync();
+            var secondDiary = DiaryPage(s)!;
+            secondDiary.Should().NotBeSameAs(firstDiary);
+            Click(Named<Button>(secondDiary, "CloseButton"));
+            await WaitUntilAsync(() => ReferenceEquals(s.Shell.Today.CurrentPage, habitPage) && !s.Shell.Today.IsNavigating);
+
+            secondDiary.IsDisposed.Should().BeTrue();
+            habitScope.Disposed.Should().BeFalse();
+
+            // Solo chiudendo la pagina dell'abitudine si libera il suo scope.
+            s.Shell.HandleBack().Should().BeTrue();
+            await WaitUntilAsync(() => s.Shell.Today.StackDepth == 1 && !s.Shell.Today.IsNavigating);
+            habitScope.DisposeCount.Should().Be(1);
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
     }
 }
