@@ -252,7 +252,7 @@ le scelte della frequenza scritte a mano (aggiungere Free); `PhoneSheetCoordinat
 sessione dove oggi `HabitCase.Session` non ha foglio; il Dettaglio nasconde i pannelli di serie; elenco sessioni e foglio di correzione nella pagina telefono
 (`PhoneHabitView`, `SheetHost`); creatore e Configura con «Libera» e «Come conti?»; chiaro e scuro.
 
-**Test (UI.Tests):** riga a sessioni con due pulsanti e riassunto, cronometro vivo che cambia dopo un tick; riga Libera
+**Test (UI.Tests):** riscrivere e riaccendere `PhoneHomeUndoAndSessionTests.Session_row_toggles_play_stop_shows_undo_toast_and_undo_restores_timer` (sospeso dopo il Task 4: toccava ▶/■ sul pulsante unico); riga a sessioni con due pulsanti e riassunto, cronometro vivo che cambia dopo un tick; riga Libera
 senza «x di y»; correzione di una sessione dal foglio che aggiorna l'elenco; PNG chiaro/scuro con asserzione strutturale.
 
 ## Task 7: Chiusura

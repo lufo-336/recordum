@@ -118,7 +118,7 @@ public class PhoneHomeUndoAndSessionTests
     private static string Format(string format, params object[] args) =>
         string.Format(CultureInfo.CurrentCulture, format, args);
 
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "TEL5-1: il pulsante della riga ora è +1; ▶/■ diventa un secondo pulsante nel Task 6 del piano 2026-12-11-sessioni-con-durata, che riscrive questo test")]
     public async Task Session_row_toggles_play_stop_shows_undo_toast_and_undo_restores_timer()
     {
         using var _ = TestCulture.Pin();
