@@ -51,9 +51,13 @@
   (14 task), su `telefono-onda4`. Le sonde sul Galaxy sono fatte: le pagine di Avalonia reggono con tre regole (activity
   nuova → cornice nuova, `MoveTaskToBack` alla radice, tastiera gestita con `InputPane`), cifratura RSA-OAEP, e la
   decisione **T10** dell'autore (il suo telefono ha solo il PIN): l'utente sceglie fra impronta, blocco schermo, senza
-  chiedere, passphrase ogni volta. **Task 1–6 a codice** (2026-11-29, Windows, con Antigravity e review Argon); **si
-  riprende dal Task 7** senza telefono, oppure dalle prove sul Galaxy dei Task 4–6 da Fedora: tutto in
-  `docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`;
+  chiedere, passphrase ogni volta. Onda 4 a codice; **onda 5** su `telefono-onda5` (piano
+  `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`): Task 1–7 e 10 fatti; prima di 8/9/11/12 il piano
+  `docs/superpowers/plans/2026-12-11-sessioni-con-durata.md` (TEL5-1: contatore a sessioni con +1 e ▶/■, frequenza
+  «Libera», pagina P1 del telefono, foglio della sessione) è **a codice con la review corretta** (2026-12-11,
+  `9c8474ec`); **si riprende dalla prova sul Galaxy** con l'autore (Task 7 di quel piano: Alan Wake 2 ricreato con
+  «Sessioni con durata», +1, ▶/■, correzione, Libera). L'APK sul Galaxy è firmato con la chiave del PC Windows: da
+  un'altra macchina va copiata prima (`adb install -r`, mai `adb uninstall`);
   (3) il passo 3, dati protetti e dogfooding sul computer, **in parallelo** (lo fa l'autore, decisione del 2026-11-24).
   Resta da decidere dall'autore: obiettivi su una metrica di scala non convertiti dalla 2.20 (nessuna
   strada di oggi ne crea uno).

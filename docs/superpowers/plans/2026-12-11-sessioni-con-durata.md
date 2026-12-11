@@ -280,6 +280,14 @@ Review di agy (Hydrogen xhigh) dell'intero diff del piano; correzioni; CI verde;
 Libera), `ROADMAP.md`, memoria `recordum-telefono-onda5` e `recordum-counter-repeatability-rethink` (punto 2 chiuso).
 Prova sul Galaxy (Alan Wake 2: +1, ▶/■, correzione, Libera) con l'autore, avvisando prima di reinstallare.
 
+- [x] Fatto in parte 2026-12-11 (agy Hydrogen xhigh review + agy Hydrogen high correzioni + Claude): review in
+  `.superpowers/sdd/2026-12-11-sessioni/review-task7-report.md` (ALTA 2, MEDIA 7, BASSA 3), corretti i punti 1–11 in
+  `9c8474ec` con un test ciascuno (rosso provato su `CorrectSessionTests` e sulla chiusura del foglio); CI rossa su 3
+  test che cercavano il +1 per classe, corretti in `901bc215`; tracker e ROADMAP aggiornati. Correzioni di Claude
+  sopra agy: test di `ActionTodayView` montato da solo (la vista vive solo nell'anteprima del creatore), navigatore
+  collegato nel test della conferma, Annulla del +1 retroattivo tenuto con testo neutro «· fatto» (agy lo toglieva
+  anche dalla Home del computer). **Resta**: prova sul Galaxy con l'autore (APK firmato con la chiave del PC Windows).
+
 ---
 
 ## Parole (le scrive Claude; en / it)

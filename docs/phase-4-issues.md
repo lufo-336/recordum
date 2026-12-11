@@ -26,7 +26,7 @@
   `QuitCommand` senza consumatori, nessun test che il ticker riparta dopo `Clear()` · `reported`
 - **R9-M1…M8** — i minori della review di R9 · `reported`
 
-**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`) · gli altri `reported`
+**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`) · TEL5-1/2/3/5 `fixed` (2026-12-11, da provare sul Galaxy) · gli altri `reported`
 
 **Trovati in F1 (sezione "Onda F1")**
 - **F1-PERF1** — la Home con 300 righe: era ≈ 3,8 s a caldo contro il budget di 500 ms (E9/E20); ora ≈ 115 ms in
@@ -2860,18 +2860,18 @@ Trovati dall'autore usando l'app sul Galaxy S21 (build `telefono-onda5`, app rei
 usato per tutti: l'abitudine **Alan Wake 2** (contatore con due campi, Quantità "sessione" e Tempo in ore, più il
 cronometro).
 
-- **TEL5-1 — il modello "sessioni con durata" confonde** · `reported` · L'autore vuole contare le sessioni di gioco
+- **TEL5-1 — il modello "sessioni con durata" confonde** · `fixed` (2026-12-11, piano `2026-12-11-sessioni-con-durata`, `4ddf869a`…`9c8474ec`: contatore a sessioni = contatore senza campi col cronometro, +1 e ▶/■ separati, durata sulla registrazione, correzione dal foglio; frequenza «Libera» senza serie né obiettivo; da provare sul Galaxy) · L'autore vuole contare le sessioni di gioco
   del giorno e quanto dura ognuna. Si aspetta: +1 secco; ▶/■ che registra da solo +1 sessione **e** la durata; poter
   aggiungere o correggere entrambi i valori, anche di una sessione già registrata. Oggi il creatore lascia comporre un
   contatore con "sessione" + "Tempo": il cronometro riempie solo il Tempo (la "sessione" resta vuota nei giri
   cronometrati), la manuale ha "sessione 1" e "3 h", e non si capisce cosa è stato registrato. Il caso "Sessione"
   (`timer_mode='session'`, una registrazione = una sessione) esiste già ma il creatore non ci porta. È la questione
   parcheggiata del "contatore ripetibile" (memoria `recordum-counter-repeatability-rethink`): da decidere con mockup.
-- **TEL5-2 — la barra in basso è troppo alta** · `reported` · toglie molto spazio a 360 × 780.
-- **TEL5-3 — la pagina dell'abitudine è troppo carica** · `reported` · "overwhelming", anche per testa e barra alte.
+- **TEL5-2 — la barra in basso è troppo alta** · `fixed` (2026-12-11, `4ddf869a`: schede a 40 px, barra dei comandi più bassa; da provare sul Galaxy) · toglie molto spazio a 360 × 780.
+- **TEL5-3 — la pagina dell'abitudine è troppo carica** · `fixed` (2026-12-11, `4ddf869a`: mockup P1, testa a tre cifre su una riga, scheda «Oggi» per i contatori a sessioni; da provare sul Galaxy) · "overwhelming", anche per testa e barra alte.
 - **TEL5-4 — la tastiera schiaccia o copre ovunque** · `reported` · aperta per un valore comprime la pagina; nel diario
   copre il testo (il diario a tutto schermo con la barra sopra la tastiera è il Task 7). Va trattata come difetto comune.
-- **TEL5-5 — aggiunta manuale impaginata male, × difficile da prendere** · `reported`.
+- **TEL5-5 — aggiunta manuale impaginata male, × difficile da prendere** · `fixed` per le sessioni (2026-12-11, `PhoneSessionSheet`: Annulla/Salva testuali e larghi); gli altri fogli restano da rivedere col Task 11 dell'onda 5.
 - **TEL5-6 — "1 di fila" in cima alla pagina si legge come "una registrazione"** · `reported` · è la serie in giorni;
   con più registrazioni nello stesso giorno resta 1, e l'autore non capiva cosa avesse segnato.
 - **TEL5-7 — i suggerimenti `#tag` nel foglio Nota veloce non compaiono sul telefono** · `verified-fixed` (cacf55fa, provato dall'autore sul Galaxy il 2026-12-11: era l'ipotesi 1) · in headless
