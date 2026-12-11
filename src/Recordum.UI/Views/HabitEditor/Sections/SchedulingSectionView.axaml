@@ -17,6 +17,8 @@
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>
+    <TextBlock x:Name="FreeHelpText" Classes="help" Text="{CompiledBinding HelpText}"
+               IsVisible="{CompiledBinding IsFree}"/>
 
     <StackPanel Spacing="4" IsVisible="{CompiledBinding ScheduleType, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:ScheduleType.SpecificDays}}">
       <TextBlock Text="{x:Static res:Strings.Editor_Field_Days}" Foreground="{DynamicResource Brush.TextMuted}"/>

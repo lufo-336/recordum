@@ -87,4 +87,26 @@ public class SessionEditViewModelTests
         await sut.SaveCommand.ExecuteAsync(null);
         completions.CorrectSessionCalls.Should().BeEmpty();
     }
+
+    [Fact]
+    public void AddMinutes_accumulates_duration_from_null_or_existing_value_and_updates_DurationText()
+    {
+        var habitId = Guid.NewGuid();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 15, 0, 0, TimeSpan.Zero));
+        var row = new SessionRowViewModel(Guid.NewGuid(), new DateOnly(2026, 5, 21), 1, "10:00", null, "", true, new TimeOnly(10, 0), false);
+        var sut = SessionEditViewModel.ForEdit(habitId, row, DayBoundary.Utc, new FakeCompletionService(), new FakeConfirmationDialog(), clock);
+
+        sut.AddMinutesCommand.Execute(30);
+        sut.DurationSeconds.Should().Be(1800);
+        sut.DurationText.Should().Be("30:00");
+        sut.IsDurationValid.Should().BeTrue();
+
+        sut.AddMinutesCommand.Execute("15");
+        sut.DurationSeconds.Should().Be(2700);
+        sut.DurationText.Should().Be("45:00");
+
+        sut.AddMinutesCommand.Execute(60);
+        sut.DurationSeconds.Should().Be(6300);
+        sut.DurationText.Should().Be("1:45:00");
+    }
 }

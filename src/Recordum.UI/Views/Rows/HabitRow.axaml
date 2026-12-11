@@ -99,9 +99,9 @@
 
         <TextBlock Grid.Column="2" Classes="keyfigure"
                    Classes.zero="{CompiledBinding IsKeyFigureZero}"
+                   Classes.live="{CompiledBinding IsSessionTimerRunning}"
                    Margin="8,0,8,0" VerticalAlignment="Center"
-                   FontSize="{StaticResource FontSize.Small}" FontWeight="Medium"
-                   Foreground="{DynamicResource Brush.TextMuted}"
+                   FontSize="{StaticResource FontSize.Small}" FontFeatures="+tnum"
                    Text="{CompiledBinding KeyFigureText}"
                    ToolTip.Tip="{CompiledBinding HabitType, Converter={x:Static conv:HabitTypeLabelConverter.Instance}}"
                    IsVisible="{CompiledBinding ShowKeyFigure}"/>
@@ -122,13 +122,23 @@
                             ToolTip.Tip="{CompiledBinding HabitType, Converter={x:Static conv:HabitTypeLabelConverter.Instance}}"/>
         </StackPanel>
 
-        <Button x:Name="QuickLog" Grid.Column="4" Classes="quicklog" Classes.done="{CompiledBinding IsQuickLogDone}" Margin="0,0,7,0" VerticalAlignment="Center"
-                ToolTip.Tip="{x:Static res:Strings.Home_QuickAction_Tip}"
-                Command="{CompiledBinding QuickActionCommand}"
-                IsVisible="{CompiledBinding CanQuickAction}">
-          <Path Data="{CompiledBinding QuickLogGlyph, Converter={x:Static conv:QuickLogIconConverter.Instance}}"
-                Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
-        </Button>
+        <Grid x:Name="CommandsHost" Grid.Column="4" ColumnDefinitions="Auto,Auto" VerticalAlignment="Center">
+          <Button x:Name="QuickLog" Grid.Column="0" Classes="quicklog" Classes.done="{CompiledBinding IsQuickLogDone}"
+                  VerticalAlignment="Center" HorizontalAlignment="Left"
+                  ToolTip.Tip="{x:Static res:Strings.Home_QuickAction_Tip}"
+                  Command="{CompiledBinding QuickActionCommand}"
+                  IsVisible="{CompiledBinding CanQuickAction}">
+            <Path Data="{CompiledBinding QuickLogGlyph, Converter={x:Static conv:QuickLogIconConverter.Instance}}"
+                  Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+          </Button>
+          <Button x:Name="SessionToggle" Grid.Column="1" Classes="quicklog sessiontoggle"
+                  VerticalAlignment="Center" HorizontalAlignment="Left"
+                  Command="{CompiledBinding SessionToggleCommand}"
+                  IsVisible="{CompiledBinding ShowSessionToggle}">
+            <Path Data="{CompiledBinding SessionToggleGlyph, Converter={x:Static conv:QuickLogIconConverter.Instance}}"
+                  Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:OnHabitBrushConverter.Instance}}"/>
+          </Button>
+        </Grid>
       </Grid>
       </Panel>
     </Border>

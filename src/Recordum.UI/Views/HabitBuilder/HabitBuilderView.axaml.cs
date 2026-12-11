@@ -16,10 +16,10 @@ namespace Recordum.UI.Views.HabitBuilder;
 
 public partial class HabitBuilderView : UserControl
 {
-    // Le quattro programmazioni nello scope del mattone (Monthly/Custom restano in Configura) e le etichette
+    // Le programmazioni nello scope del mattone (Monthly/Custom restano in Configura) e le etichette
     // localizzate: mai il nome grezzo dell'enum (F0-11).
     public static readonly ScheduleType[] ScheduleTypes =
-        [ScheduleType.Daily, ScheduleType.SpecificDays, ScheduleType.WeeklyX, ScheduleType.EveryXDays];
+        [ScheduleType.Daily, ScheduleType.SpecificDays, ScheduleType.WeeklyX, ScheduleType.EveryXDays, ScheduleType.Free];
     public static readonly StreakMode[] StreakModes = Enum.GetValues<StreakMode>();
     public static readonly StreakRecovery[] StreakRecoveries = Enum.GetValues<StreakRecovery>();
 
@@ -55,6 +55,7 @@ public partial class HabitBuilderView : UserControl
         ScheduleType.SpecificDays => Strings.HabitBuilder_Schedule_SpecificDays,
         ScheduleType.WeeklyX => Strings.HabitBuilder_Schedule_WeeklyX,
         ScheduleType.EveryXDays => Strings.HabitBuilder_Schedule_EveryXDays,
+        ScheduleType.Free => Strings.Schedule_Free,
         _ => string.Empty,
     });
     public static readonly IValueConverter StreakModeLabel = new FuncValueConverter<StreakMode, string>(m => StreakLabels.For(m));
@@ -71,6 +72,10 @@ public partial class HabitBuilderView : UserControl
     public HabitBuilderView()
     {
         InitializeComponent();
+        var countHowGroup = $"builder-counthow-{Guid.NewGuid():N}";
+        CountHowTimes.GroupName = countHowGroup;
+        CountHowSessions.GroupName = countHowGroup;
+        CountHowValues.GroupName = countHowGroup;
         // Ciò che si salva è ciò che si vede: un testo rifiutato dal binding (altro separatore, raggruppamento)
         // svuota il valore, cosi' Lancia non salva quello vecchio mentre la casella mostra altro (come MetricCellView).
         RejectedTextGuard.Watch<HabitBuilderViewModel>(WeeklyTargetBox, this, vm => vm.Schedule.WeeklyTarget = null);

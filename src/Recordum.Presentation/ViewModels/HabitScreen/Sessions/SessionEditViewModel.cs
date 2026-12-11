@@ -39,6 +39,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddMinutesCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -70,8 +71,40 @@ public sealed partial class SessionEditViewModel : ObservableObject
     public bool CanSave => !IsNew && !IsBusy && IsDurationValid && IsTimeValid;
     public bool CanAdd => IsNew && !IsBusy && IsDurationValid && IsTimeValid;
     public bool CanDelete => !IsNew && !IsBusy;
+    private bool CanAddMinutes() => !IsBusy;
 
     public event EventHandler? Completed;
+
+    [RelayCommand(CanExecute = nameof(CanAddMinutes))]
+    private void AddMinutes(object? minutes)
+    {
+        if (IsBusy) return;
+        var delta = minutes switch
+        {
+            int i => i,
+            string s when int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) => parsed,
+            _ => 0,
+        };
+        if (delta == 0) return;
+        var next = Math.Max(0, (DurationSeconds ?? 0) + delta * 60);
+        if (DurationSeconds == next)
+        {
+            _syncing = true;
+            try
+            {
+                IsDurationValid = true;
+                DurationText = DurationFormat.Format(next);
+            }
+            finally
+            {
+                _syncing = false;
+            }
+            SaveCommand.NotifyCanExecuteChanged();
+            AddCommand.NotifyCanExecuteChanged();
+            return;
+        }
+        DurationSeconds = next;
+    }
 
     private SessionEditViewModel(
         Guid habitNodeId,

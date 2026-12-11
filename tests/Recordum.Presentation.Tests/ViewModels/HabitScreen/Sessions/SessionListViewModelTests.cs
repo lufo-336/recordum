@@ -146,4 +146,26 @@ public class SessionListViewModelTests
         sut.ActiveEdit.Should().BeNull();
         completions.Store.Should().HaveCount(2);
     }
+
+    [Fact]
+    public async Task AddQuickCommand_records_completion_without_duration_and_reloads_rows()
+    {
+        var habitId = Guid.NewGuid();
+        var completions = new FakeCompletionService();
+        using var sut = new SessionListViewModel(completions, new FakeConfirmationDialog(), new FakeClock(Now));
+        sut.AddQuickCommand.CanExecute(null).Should().BeFalse();
+
+        await sut.LoadAsync(habitId, DayBoundary.Utc, Today);
+        sut.AddQuickCommand.CanExecute(null).Should().BeTrue();
+
+        Guid? recordedId = null;
+        sut.QuickRecorded += (_, id) => recordedId = id;
+
+        await sut.AddQuickCommand.ExecuteAsync(null);
+
+        sut.Rows.Should().ContainSingle();
+        recordedId.Should().Be(sut.Rows[0].CompletionId);
+        sut.Rows[0].NeedsDuration.Should().BeTrue();
+        sut.ActiveEdit.Should().BeNull();
+    }
 }

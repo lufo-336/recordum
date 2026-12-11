@@ -386,8 +386,8 @@ public sealed partial class HomeRowViewModel : ObservableObject
         KeyFigureKind.LiveClock => FormatClock(),
         KeyFigureKind.LastSeen => FormatLastSeen(row),
         KeyFigureKind.SessionsToday => _cellBack == 0
-            ? (_sessionTimerStartedAtMs is not null ? FormatSessionClock() : FormatSessionsSummary(_todaySessionCount, _todaySessionSeconds))
-            : FormatSessionsSummary(GroupProgress.CountOn(row, _cellBack), 0),
+            ? (_sessionTimerStartedAtMs is not null ? FormatSessionClock() : FormatSessionsCompact(_todaySessionCount, _todaySessionSeconds))
+            : FormatSessionsCompact(GroupProgress.CountOn(row, _cellBack), 0),
         _ => string.Empty, // Streak / None: async or nothing
     };
 
@@ -397,6 +397,20 @@ public sealed partial class HomeRowViewModel : ObservableObject
         var referenceMs = _sessionTimerPausedAtMs ?? _clock?.UtcNowMs ?? startedAtMs;
         var elapsed = TimeSpan.FromMilliseconds(Math.Max(0, referenceMs - startedAtMs - _sessionTimerAccumulatedPausedMs));
         return $"● {DurationFormat.FormatStopwatch(elapsed)}";
+    }
+
+    /// <summary>Il riassunto corto della riga Home (mockup R1, Task 5): «3 · 4h10», «2 · 40m», «1», «0». A 360 px la forma
+    /// lunga di <see cref="FormatSessionsSummary"/> schiacciava il nome e spingeva ▶/■ fuori dallo schermo.</summary>
+    internal static string FormatSessionsCompact(int count, long totalSeconds)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        if (count <= 0) return "0";
+        if (totalSeconds <= 0) return count.ToString(inv);
+        long h = totalSeconds / 3600, m = totalSeconds % 3600 / 60;
+        var duration = h > 0
+            ? string.Create(inv, $"{h}h{m:00}")
+            : m > 0 ? string.Create(inv, $"{m}m") : string.Create(inv, $"{totalSeconds}s");
+        return string.Create(inv, $"{count} · {duration}");
     }
 
     internal static string FormatSessionsSummary(int count, long totalSeconds)

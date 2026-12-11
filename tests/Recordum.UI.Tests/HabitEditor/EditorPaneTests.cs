@@ -264,4 +264,37 @@ public class EditorPaneTests
         }
         finally { o.Window.Close(); }
     }
+
+    [AvaloniaFact]
+    public async Task Free_schedule_in_configura_shows_help_and_hides_streak_and_goal_sections()
+    {
+        using var _ = TestCulture.Pin();
+        var counterId = await CreateAsync($"CfgFree-{Guid.NewGuid():N}", NodeType.Habit, HabitType.Counter);
+        var o = await OpenAsync(counterId);
+        try
+        {
+            var pane = await OpenConfiguraAsync(o);
+            var editor = o.Vm.Workspace.ActiveSubjectTab!.Screen.Editor;
+            var schedulingRow = pane.GetVisualDescendants().OfType<ConfigRow>().Single(r => ReferenceEquals(r.Section, editor.Scheduling));
+            var streakRow = pane.GetVisualDescendants().OfType<ConfigRow>().Single(r => ReferenceEquals(r.Section, editor.Streak) && r.Part == SectionPart.Main);
+            var goalRow = pane.GetVisualDescendants().OfType<ConfigRow>().Single(r => ReferenceEquals(r.Section, editor.Goal) && r.Part == SectionPart.Main);
+
+            streakRow.IsEffectivelyVisible.Should().BeTrue();
+            goalRow.IsEffectivelyVisible.Should().BeTrue();
+
+            schedulingRow.IsOpen = true;
+            PrivateDbHost.Pump();
+
+            var box = schedulingRow.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ScheduleTypeBox");
+            box.SelectedItem = ScheduleType.Free;
+            PrivateDbHost.Pump();
+
+            var help = schedulingRow.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "FreeHelpText");
+            help.IsEffectivelyVisible.Should().BeTrue();
+            help.Text.Should().Be(Strings.Schedule_Free_Help);
+            streakRow.IsEffectivelyVisible.Should().BeFalse();
+            goalRow.IsEffectivelyVisible.Should().BeFalse();
+        }
+        finally { o.Window.Close(); }
+    }
 }

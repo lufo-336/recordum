@@ -6,10 +6,14 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Recordum.Core.Models;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.Journal;
+using Recordum.Presentation.ViewModels.HabitScreen.Sessions;
 using Recordum.Presentation.ViewModels.HabitScreen.Today;
+using Recordum.Presentation.ViewModels.Quick;
 using Recordum.Presentation.ViewModels.Timer;
 using Recordum.UI.Converters;
 using Recordum.UI.Diagnostics;
@@ -26,7 +30,19 @@ namespace Recordum.UI.Phone;
 /// selettore a segmenti per una sezione alla volta e comando di registrazione in basso.</summary>
 public sealed partial class PhoneHabitView : HabitCommandScope
 {
-    private static readonly HabitColumn[] SectionOrder =
+    private enum PhoneSection { Panoramica, Oggi, Diario, Cronologia, Note, Configura }
+
+    private static readonly PhoneSection[] SectionOrder =
+    [
+        PhoneSection.Panoramica,
+        PhoneSection.Oggi,
+        PhoneSection.Diario,
+        PhoneSection.Cronologia,
+        PhoneSection.Note,
+        PhoneSection.Configura,
+    ];
+
+    private static readonly HabitColumn[] ColumnOrder =
     [
         HabitColumn.Panoramica,
         HabitColumn.Diario,
@@ -49,7 +65,9 @@ public sealed partial class PhoneHabitView : HabitCommandScope
 
     private HabitScreenViewModel? _vm;
     private TodayStripViewModel? _strip;
-    private HabitColumn? _currentSection;
+    private SessionListViewModel? _sessions;
+    private TimerControlViewModel? _timer;
+    private PhoneSection? _currentSection;
     private Guid? _initializedNodeId;
     private SheetHost? _openSheet;
     private Control? _openSheetScope;
@@ -66,13 +84,12 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         InitializeComponent();
 
         var groupName = $"phone-habit-section-{Guid.NewGuid():N}";
-        foreach (var rb in new[] { SegmentPanoramica, SegmentDiario, SegmentCronologia, SegmentNote, SegmentConfigura })
+        foreach (var rb in new[] { SegmentPanoramica, SegmentOggi, SegmentDiario, SegmentCronologia, SegmentNote, SegmentConfigura })
         {
             rb.GroupName = groupName;
             rb.IsCheckedChanged += OnSegmentCheckedChanged;
         }
 
-        FiguresHost.LayoutUpdated += (_, _) => FiguresHost.Columns = 2;
         DataContextChanged += (_, _) => Rebind();
         ActualThemeVariantChanged += (_, _) => ApplyAccent();
         OtherDayFlyout.Opening += (_, _) => PrepareCalendar();
@@ -100,8 +117,9 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         _openSheet = null;
         _openSheetScope = null;
         if (_vm is not null) _vm.PropertyChanged -= OnVmPropertyChanged;
-        if (_vm is not null) _vm.TimerControl.SessionStopped -= OnSessionStopped;
+        if (_timer is not null) _timer.SessionStopped -= OnSessionStopped;
         if (_strip is not null) _strip.PropertyChanged -= OnStripPropertyChanged;
+        UnhookSessions();
         if (SectionHost.Child is NotesColumnView) _vm?.Notes.SavePending();
         SectionHost.Child = null;
         CommandHost.Child = null;
@@ -109,19 +127,23 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         _initializedNodeId = null;
         _vm = null;
         _strip = null;
+        _timer = null;
     }
 
     private void Rebind()
     {
         if (_vm is not null) _vm.PropertyChanged -= OnVmPropertyChanged;
-        if (_vm is not null) _vm.TimerControl.SessionStopped -= OnSessionStopped;
+        if (_timer is not null) _timer.SessionStopped -= OnSessionStopped;
         if (_strip is not null) _strip.PropertyChanged -= OnStripPropertyChanged;
+        UnhookSessions();
         if (SectionHost.Child is NotesColumnView) _vm?.Notes.SavePending();
         _vm = DataContext as HabitScreenViewModel;
         _strip = _vm?.TodayStrip;
+        _timer = _vm?.TimerControl;
         if (_vm is not null) _vm.PropertyChanged += OnVmPropertyChanged;
-        if (_vm is not null) _vm.TimerControl.SessionStopped += OnSessionStopped;
+        if (_timer is not null) _timer.SessionStopped += OnSessionStopped;
         if (_strip is not null) _strip.PropertyChanged += OnStripPropertyChanged;
+        HookSessions();
         _currentSection = null;
         _initializedNodeId = null;
         SectionHost.Child = null;
@@ -129,6 +151,25 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         RebuildCommand();
         if (_vm?.HasNode == true)
             EnsureInitialSection();
+    }
+
+    private void HookSessions()
+    {
+        UnhookSessions();
+        _sessions = _vm?.Sessions;
+        if (_sessions is null) return;
+        _sessions.PropertyChanged += OnSessionsPropertyChanged;
+        _sessions.QuickRecorded += OnSessionQuickRecorded;
+        if (_sessions.ActiveEdit is { } active)
+            Dispatcher.UIThread.Post(() => _ = OpenSessionSheetAsync(active), DispatcherPriority.Loaded);
+    }
+
+    private void UnhookSessions()
+    {
+        if (_sessions is null) return;
+        _sessions.PropertyChanged -= OnSessionsPropertyChanged;
+        _sessions.QuickRecorded -= OnSessionQuickRecorded;
+        _sessions = null;
     }
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -147,17 +188,41 @@ public sealed partial class PhoneHabitView : HabitCommandScope
             return;
         }
         // GroupSubtitle si notifica in LoadAsync subito dopo RestoreColumnsForSubjectAsync (prima di Editor.LoadAsync
-        // e prima che LoadAsync restituisca il controllo a OpenConfiguraForSubjectAsync): niente gara col Dispatcher.
-        if (e.PropertyName == nameof(HabitScreenViewModel.GroupSubtitle))
+        // e prima che LoadAsync restituisca il controllo a OpenConfiguraForSubjectAsync): per i gruppi non c'e' HasSessions.
+        if (e.PropertyName == nameof(HabitScreenViewModel.GroupSubtitle) && _vm.IsGroupNode)
         {
             EnsureInitialSection();
+            return;
+        }
+        // Per un'abitudine singola, ScheduleLabel arriva DOPO Case, HasSessions e Sessions in LoadAsync: il momento
+        // giusto per aprire la scheda iniziale (inclusa «Oggi» per i contatori a sessioni).
+        if (e.PropertyName == nameof(HabitScreenViewModel.ScheduleLabel) && !_vm.IsGroupNode)
+        {
+            EnsureInitialSection();
+            return;
+        }
+        if (e.PropertyName == nameof(HabitScreenViewModel.Sessions))
+        {
+            HookSessions();
+            return;
+        }
+        if (e.PropertyName == nameof(HabitScreenViewModel.HasSessions))
+        {
+            RebuildCommand();
+            if (_vm.Node is { } n && n.Id == _initializedNodeId)
+            {
+                if (!_vm.HasSessions && _currentSection == PhoneSection.Oggi)
+                    SelectSection(_vm.IsConfiguraOpen ? PhoneSection.Configura : PhoneSection.Cronologia);
+                else if (_vm.HasSessions && _currentSection == PhoneSection.Cronologia && !_vm.IsConfiguraOpen)
+                    SelectSection(PhoneSection.Oggi);
+            }
             return;
         }
         if (e.PropertyName is nameof(HabitScreenViewModel.Case) or nameof(HabitScreenViewModel.QuickAdd)
             or nameof(HabitScreenViewModel.JournalQuickEntry))
             RebuildCommand();
         if (e.PropertyName == nameof(HabitScreenViewModel.QuickEntryShownInDiario)
-            && _currentSection == HabitColumn.Diario
+            && _currentSection == PhoneSection.Diario
             && SectionHost.Child is ContentControl diarioHost)
             diarioHost.Content = _vm.QuickEntryShownInDiario;
 
@@ -171,23 +236,38 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         {
             if (_vm.Node is not { } node || node.Id != _initializedNodeId) return;
             if (ColumnForFlag(e.PropertyName) is not { } col) return;
+            var section = MapColumnToSection(_vm, col);
             if (IsFlagOpen(_vm, col))
             {
-                if (col != _currentSection && IsApplicable(_vm, col))
-                    SelectSection(col);
+                // Se siamo già su Oggi (che usa IsCronologiaOpen come flag di colonna sottostante), non saltiamo via.
+                if (_currentSection == PhoneSection.Oggi && col == HabitColumn.Cronologia)
+                    return;
+                if (section != _currentSection && IsApplicable(_vm, section))
+                    SelectSection(section);
             }
-            else if (col == _currentSection && IsApplicable(_vm, col) && !AnyOtherApplicableOpen(_vm, col))
+            else if (section == _currentSection && IsApplicable(_vm, section) && !AnyOtherApplicableOpen(_vm, col))
             {
-                SelectSection(col);
+                SelectSection(section);
             }
         }
     }
 
+    private static PhoneSection MapColumnToSection(HabitScreenViewModel vm, HabitColumn col) => col switch
+    {
+        HabitColumn.Cronologia when vm.HasSessions => PhoneSection.Oggi,
+        HabitColumn.Panoramica => PhoneSection.Panoramica,
+        HabitColumn.Diario => PhoneSection.Diario,
+        HabitColumn.Cronologia => PhoneSection.Cronologia,
+        HabitColumn.Note => PhoneSection.Note,
+        HabitColumn.Configura => PhoneSection.Configura,
+        _ => PhoneSection.Cronologia,
+    };
+
     private static bool AnyOtherApplicableOpen(HabitScreenViewModel vm, HabitColumn except)
     {
-        foreach (var col in SectionOrder)
+        foreach (var col in ColumnOrder)
         {
-            if (col != except && IsApplicable(vm, col) && IsFlagOpen(vm, col))
+            if (col != except && IsColumnApplicable(vm, col) && IsFlagOpen(vm, col))
                 return true;
         }
         return false;
@@ -206,16 +286,19 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         SelectSection(InitialSection(_vm));
     }
 
-    private static HabitColumn InitialSection(HabitScreenViewModel vm)
+    private static PhoneSection InitialSection(HabitScreenViewModel vm)
     {
-        foreach (var col in SectionOrder)
+        // Un contatore a sessioni apre su «Oggi» (P1, Task 5); gli altri sulla prima colonna salvata, come prima.
+        if (vm.HasSessions) return PhoneSection.Oggi;
+        foreach (var section in SectionOrder)
         {
-            if (IsApplicable(vm, col) && IsFlagOpen(vm, col))
-                return col;
+            if (section == PhoneSection.Oggi) continue;
+            if (IsApplicable(vm, section) && IsFlagOpen(vm, UnderlyingColumn(section)))
+                return section;
         }
-        if (vm.IsGroupNode) return HabitColumn.Panoramica;
-        if (vm.IsJournal) return HabitColumn.Diario;
-        return HabitColumn.Cronologia;
+        if (vm.IsGroupNode) return PhoneSection.Panoramica;
+        if (vm.IsJournal) return PhoneSection.Diario;
+        return PhoneSection.Cronologia;
     }
 
     private void OnSegmentCheckedChanged(object? sender, RoutedEventArgs e)
@@ -225,7 +308,7 @@ public sealed partial class PhoneHabitView : HabitCommandScope
             SelectSection(section);
     }
 
-    private void SelectSection(HabitColumn section)
+    private void SelectSection(PhoneSection section)
     {
         if (_vm is not { } vm || !IsApplicable(vm, section)) return;
 
@@ -233,14 +316,15 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         _syncingSegments = true;
         try
         {
-            if (SectionHost.Child is NotesColumnView && section != HabitColumn.Note)
+            if (SectionHost.Child is NotesColumnView && section != PhoneSection.Note)
                 vm.Notes.SavePending();
 
-            // Prima accendiamo la sezione scelta, poi spegniamo le altre: AllColumnsClosed non scatta mai.
-            SetFlag(vm, section, true);
-            foreach (var other in SectionOrder)
+            // Prima accendiamo la colonna sottostante scelta, poi spegniamo le altre: AllColumnsClosed non scatta mai.
+            var targetCol = UnderlyingColumn(section);
+            SetFlag(vm, targetCol, true);
+            foreach (var other in ColumnOrder)
             {
-                if (other != section)
+                if (other != targetCol)
                     SetFlag(vm, other, false);
             }
             vm.IsDettaglioOpen = false;
@@ -260,13 +344,14 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         }
     }
 
-    private ContentControl BuildSectionView(HabitScreenViewModel vm, HabitColumn section) => section switch
+    private ContentControl BuildSectionView(HabitScreenViewModel vm, PhoneSection section) => section switch
     {
-        HabitColumn.Panoramica => new PanoramicaColumnView { DataContext = vm },
-        HabitColumn.Diario => BuildDiarioHost(vm),
-        HabitColumn.Cronologia => new CronologiaColumnView { DataContext = vm },
-        HabitColumn.Note => new NotesColumnView { DataContext = vm.Notes },
-        HabitColumn.Configura => new EditorPane { DataContext = vm.Editor, Group = vm.Panoramica },
+        PhoneSection.Panoramica => new PanoramicaColumnView { DataContext = vm },
+        PhoneSection.Oggi => new PhoneSessionTodayView { DataContext = vm },
+        PhoneSection.Diario => BuildDiarioHost(vm),
+        PhoneSection.Cronologia => new CronologiaColumnView { DataContext = vm },
+        PhoneSection.Note => new NotesColumnView { DataContext = vm.Notes },
+        PhoneSection.Configura => new EditorPane { DataContext = vm.Editor, Group = vm.Panoramica },
         _ => new CronologiaColumnView { DataContext = vm },
     };
 
@@ -293,14 +378,77 @@ public sealed partial class PhoneHabitView : HabitCommandScope
 
     private void RebuildCommand()
     {
+        var hasSessions = _vm?.HasSessions == true;
         var isSheetCase = _vm?.Case is HabitCase.Measured or HabitCase.Series or HabitCase.State
             || (_vm?.Case == HabitCase.Journal && _vm.JournalQuickEntry is { IsDiaryMode: false });
-        RecordButton.IsVisible = _vm is not null && isSheetCase;
-        CommandHost.IsVisible = _vm is not null && !isSheetCase && !_vm.IsGroupNode;
-        CommandHost.Child = _vm is null || isSheetCase ? null : HeadCommandTemplate.Build(_vm);
+        RecordButton.IsVisible = _vm is not null && !hasSessions && isSheetCase;
+        CommandHost.IsVisible = _vm is not null && !hasSessions && !isSheetCase && !_vm.IsGroupNode;
+        CommandHost.Child = _vm is null || hasSessions || isSheetCase ? null : HeadCommandTemplate.Build(_vm);
         if (CommandHost.Child is AbstinenceCommandView abstinence) abstinence.UseSheetForLapse(OnRecordClick);
         if (CommandHost.Child is JournalCommandView journal && _vm?.JournalQuickEntry is { IsDiaryMode: true })
             journal.UseDiaryPage(OnWriteDiaryClick);
+    }
+
+    private void OnSessionQuickRecorded(object? sender, Guid completionId)
+    {
+        if (_openSheet is { IsOpen: true } || _vm?.Node is null || _sessions is null) return;
+        var result = new QuickActionResult(
+            QuickActionOutcomeKind.CounterIncremented,
+            new CompletionUndoToken(_vm.Node.Id, completionId),
+            TodayCount: _sessions.Rows.Count);
+        this.FindAncestorOfType<PhoneShell>()?.Undo?.Show(_vm.Name, result);
+    }
+
+    private void OnSessionsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(SessionListViewModel.ActiveEdit) || _sessions is null) return;
+        if (_sessions.ActiveEdit is { } edit)
+        {
+            _ = OpenSessionSheetAsync(edit);
+        }
+        else if (_openSheet is { IsOpen: true } sheet && _openSheetScope is PhoneSessionSheet)
+        {
+            sheet.Close(null);
+        }
+    }
+
+    private async Task OpenSessionSheetAsync(SessionEditViewModel edit)
+    {
+        try
+        {
+            if (_vm is null) return;
+            var sheet = this.FindAncestorOfType<PhoneShell>()?.Sheet;
+            if (sheet is null || sheet.IsOpen) return;
+            if (ReferenceEquals((_openSheetScope as PhoneSessionSheet)?.DataContext, edit)) return;
+
+            var view = new PhoneSessionSheet { DataContext = edit };
+            ApplyAccent(view.Resources, _vm.Node?.Color, ActualThemeVariant);
+            void OnCancel(object? s, EventArgs a) => sheet.Close(false);
+            view.CancelRequested += OnCancel;
+            _openSheet = sheet;
+            _openSheetScope = view;
+            try
+            {
+                await sheet.ShowAsync(view).ConfigureAwait(true);
+            }
+            finally
+            {
+                view.CancelRequested -= OnCancel;
+                if (ReferenceEquals(_openSheetScope, view))
+                {
+                    _openSheet = null;
+                    _openSheetScope = null;
+                }
+                if (_sessions is not null && ReferenceEquals(_sessions.ActiveEdit, edit))
+                    _sessions.CloseEditCommand.Execute(null);
+            }
+        }
+#pragma warning disable CA1031 // apertura foglio sessione: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneHabitView.SessionSheet", ex);
+        }
     }
 
     private void OnWriteDiaryClick(object? sender, RoutedEventArgs e) =>
@@ -375,7 +523,12 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         }
     }
 
-    private void ApplyAccent() => ApplyAccent(Resources, _vm?.Node?.Color, ActualThemeVariant);
+    private void ApplyAccent()
+    {
+        ApplyAccent(Resources, _vm?.Node?.Color, ActualThemeVariant);
+        if (_openSheetScope is PhoneSessionSheet sessionSheet)
+            ApplyAccent(sessionSheet.Resources, _vm?.Node?.Color, ActualThemeVariant);
+    }
 
     internal static void ApplyAccent(IResourceDictionary resources, string? hex, ThemeVariant theme)
     {
@@ -408,7 +561,22 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         return 1.05 / (l + 0.05) >= (l + 0.05) / 0.0615 ? Colors.White : Color.FromRgb(0x1B, 0x1B, 0x1A);
     }
 
-    private static bool IsApplicable(HabitScreenViewModel vm, HabitColumn column)
+    private static bool IsApplicable(HabitScreenViewModel vm, PhoneSection section)
+    {
+        if (!vm.HasNode) return false;
+        return section switch
+        {
+            PhoneSection.Panoramica => vm.IsGroupNode,
+            PhoneSection.Oggi => vm.HasSessions,
+            PhoneSection.Diario => vm.IsJournal,
+            PhoneSection.Cronologia => !vm.IsGroupNode,
+            PhoneSection.Note => vm.IsNoteColumnAvailable,
+            PhoneSection.Configura => true,
+            _ => false,
+        };
+    }
+
+    private static bool IsColumnApplicable(HabitScreenViewModel vm, HabitColumn column)
     {
         if (!vm.HasNode) return false;
         return column switch
@@ -421,6 +589,17 @@ public sealed partial class PhoneHabitView : HabitCommandScope
             _ => false,
         };
     }
+
+    private static HabitColumn UnderlyingColumn(PhoneSection section) => section switch
+    {
+        PhoneSection.Panoramica => HabitColumn.Panoramica,
+        PhoneSection.Oggi => HabitColumn.Cronologia,
+        PhoneSection.Diario => HabitColumn.Diario,
+        PhoneSection.Cronologia => HabitColumn.Cronologia,
+        PhoneSection.Note => HabitColumn.Note,
+        PhoneSection.Configura => HabitColumn.Configura,
+        _ => HabitColumn.Cronologia,
+    };
 
     private static bool IsFlagOpen(HabitScreenViewModel vm, HabitColumn column) => column switch
     {
@@ -454,23 +633,25 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         _ => null,
     };
 
-    private HabitColumn? SectionOf(RadioButton rb)
+    private PhoneSection? SectionOf(RadioButton rb)
     {
-        if (ReferenceEquals(rb, SegmentPanoramica)) return HabitColumn.Panoramica;
-        if (ReferenceEquals(rb, SegmentDiario)) return HabitColumn.Diario;
-        if (ReferenceEquals(rb, SegmentCronologia)) return HabitColumn.Cronologia;
-        if (ReferenceEquals(rb, SegmentNote)) return HabitColumn.Note;
-        if (ReferenceEquals(rb, SegmentConfigura)) return HabitColumn.Configura;
+        if (ReferenceEquals(rb, SegmentPanoramica)) return PhoneSection.Panoramica;
+        if (ReferenceEquals(rb, SegmentOggi)) return PhoneSection.Oggi;
+        if (ReferenceEquals(rb, SegmentDiario)) return PhoneSection.Diario;
+        if (ReferenceEquals(rb, SegmentCronologia)) return PhoneSection.Cronologia;
+        if (ReferenceEquals(rb, SegmentNote)) return PhoneSection.Note;
+        if (ReferenceEquals(rb, SegmentConfigura)) return PhoneSection.Configura;
         return null;
     }
 
-    private RadioButton SegmentFor(HabitColumn column) => column switch
+    private RadioButton SegmentFor(PhoneSection section) => section switch
     {
-        HabitColumn.Panoramica => SegmentPanoramica,
-        HabitColumn.Diario => SegmentDiario,
-        HabitColumn.Cronologia => SegmentCronologia,
-        HabitColumn.Note => SegmentNote,
-        HabitColumn.Configura => SegmentConfigura,
+        PhoneSection.Panoramica => SegmentPanoramica,
+        PhoneSection.Oggi => SegmentOggi,
+        PhoneSection.Diario => SegmentDiario,
+        PhoneSection.Cronologia => SegmentCronologia,
+        PhoneSection.Note => SegmentNote,
+        PhoneSection.Configura => SegmentConfigura,
         _ => SegmentCronologia,
     };
 }

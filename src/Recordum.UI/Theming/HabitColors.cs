@@ -52,6 +52,13 @@ public static class HabitColors
         return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
+    /// <summary>Il testo o l'icona sul colore pieno dell'abitudine: bianco o quasi nero, quello che contrasta di più (WCAG).</summary>
+    public static Color OnHabit(Color habit)
+    {
+        var l = Luminance(habit);
+        return 1.05 / (l + 0.05) >= (l + 0.05) / 0.0615 ? Colors.White : Color.FromRgb(0x1B, 0x1B, 0x1A);
+    }
+
     /// <summary>Luminanza relativa sRGB (WCAG 2).</summary>
     private static double Luminance(Color c) => 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
 

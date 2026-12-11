@@ -147,9 +147,17 @@ public sealed partial class TimerControlViewModel : ObservableObject, IDisposabl
 
     private bool CanStart() => _node is not null && IsApplicable && !IsActive;
     private bool CanStop() => _node is not null && IsActive;
+    private bool CanToggle() => _node is not null && IsApplicable;
     private bool CanPause() => _node is not null && IsActive && !IsPaused;
     private bool CanResume() => _node is not null && IsActive && IsPaused;
     private bool CanNextSegment() => _node is not null && IsActive && Mode == TimerMode.Session;
+
+    [RelayCommand(CanExecute = nameof(CanToggle))]
+    private Task ToggleAsync(CancellationToken ct)
+    {
+        if (!CanToggle()) return Task.CompletedTask;
+        return IsActive ? StopAsync(ct) : StartAsync(ct);
+    }
 
     [RelayCommand(CanExecute = nameof(CanStart))]
     private async Task StartAsync(CancellationToken ct)
@@ -229,6 +237,7 @@ public sealed partial class TimerControlViewModel : ObservableObject, IDisposabl
     {
         StartCommand.NotifyCanExecuteChanged();
         StopCommand.NotifyCanExecuteChanged();
+        ToggleCommand.NotifyCanExecuteChanged();
         PauseCommand.NotifyCanExecuteChanged();
         ResumeCommand.NotifyCanExecuteChanged();
         NextSegmentCommand.NotifyCanExecuteChanged();

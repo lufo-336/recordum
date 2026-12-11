@@ -9,7 +9,7 @@
   <UserControl.Resources>
     <conv:HabitTextBrushConverter x:Key="HabitText"/>
   </UserControl.Resources>
-  <ItemsControl x:Name="Figures" ItemsSource="{Binding #Root.Items}">
+  <ItemsControl x:Name="Figures">
     <ItemsControl.ItemsPanel>
       <ItemsPanelTemplate>
         <UniformGrid Columns="4"/>

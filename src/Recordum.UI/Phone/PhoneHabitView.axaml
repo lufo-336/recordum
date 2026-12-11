@@ -48,6 +48,44 @@
       <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <Style Selector="Button#SessionTimerButton">
+      <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.Head_Session_Start}"/>
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="14,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button#SessionTimerButton.active">
+      <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.HabitScreen_Timer_Stop}"/>
+    </Style>
+    <Style Selector="Button#SessionTimerButton /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+    </Style>
+    <Style Selector="Button#SessionTimerButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button#SessionTimerButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+      <Setter Property="Opacity" Value="0.9"/>
+    </Style>
+    <Style Selector="Button#SessionTimerButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Habit}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnHabit}"/>
+      <Setter Property="Opacity" Value="0.6"/>
+    </Style>
+    <Style Selector="Button#SessionPlusOneButton /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Pane}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.FieldBorder}"/>
+    </Style>
+    <Style Selector="Button#SessionPlusOneButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+    </Style>
   </head:HabitCommandScope.Styles>
 
   <DockPanel>
@@ -84,6 +122,7 @@
         </StackPanel>
 
         <head:FiguresView x:Name="FiguresHost" Margin="0,12,0,0"
+                          MaxItems="3" SingleRow="True"
                           Items="{CompiledBinding Figures.Items}"
                           HabitColor="{CompiledBinding Node.Color}"/>
       </StackPanel>
@@ -96,6 +135,9 @@
           <RadioButton x:Name="SegmentPanoramica" Classes="segment"
                        Content="{x:Static res:Strings.HabitScreen_Column_Panoramica}"
                        IsVisible="{CompiledBinding IsGroupNode}"/>
+          <RadioButton x:Name="SegmentOggi" Classes="segment"
+                       Content="{x:Static res:Strings.Phone_Tab_Today}"
+                       IsVisible="{CompiledBinding HasSessions}"/>
           <RadioButton x:Name="SegmentDiario" Classes="segment"
                        Content="{x:Static res:Strings.HabitScreen_Column_Diary}"
                        IsVisible="{CompiledBinding IsJournal}"/>
@@ -114,38 +156,80 @@
     <Border DockPanel.Dock="Bottom" x:Name="CommandBar"
             Background="{DynamicResource Brush.Surface}"
             BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0"
-            Padding="16,10,16,12"
+            Padding="16,8"
             IsVisible="{CompiledBinding !IsGroupNode}">
       <StackPanel Spacing="4">
-        <Border x:Name="CommandHost" HorizontalAlignment="Stretch"/>
-        <Button x:Name="RecordButton" Classes="record" HorizontalAlignment="Stretch"
-                HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="44"
-                Click="OnRecordClick">
-          <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Path Classes="record-glyph" Data="{StaticResource Icon.Plus}"/>
-            <TextBlock Text="{x:Static res:Strings.Phone_Habit_Record}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </Button>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
-          <Button x:Name="UndoButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
-                  Content="{x:Static res:Strings.Head_Undo}" Command="{CompiledBinding UndoLastCommand}"
-                  IsVisible="{CompiledBinding CanUndoLast}"/>
-          <Button x:Name="OtherDayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
-                  Content="{x:Static res:Strings.Head_OtherDay}">
-            <Button.Flyout>
-              <Flyout Placement="TopEdgeAlignedRight">
-                <Calendar x:Name="OtherDayCalendar" SelectionMode="SingleDate"/>
-              </Flyout>
-            </Button.Flyout>
+        <Grid x:Name="SessionCommandRow" ColumnDefinitions="Auto,*" ColumnSpacing="8"
+              IsVisible="{CompiledBinding HasSessions}">
+          <Button x:Name="SessionPlusOneButton" Grid.Column="0"
+                  Width="44" Height="44" MinWidth="44" MinHeight="44" Padding="0"
+                  CornerRadius="10" BorderThickness="1"
+                  BorderBrush="{DynamicResource Brush.FieldBorder}"
+                  Background="{DynamicResource Brush.Pane}"
+                  Foreground="{DynamicResource Brush.Text}"
+                  FontSize="{DynamicResource FontSize.Body}" FontWeight="SemiBold"
+                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                  Content="+1"
+                  Command="{CompiledBinding Sessions.AddQuickCommand}"/>
+          <Button x:Name="SessionTimerButton" Grid.Column="1"
+                  Classes.active="{CompiledBinding TimerControl.IsActive}"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                  MinHeight="44" Height="44"
+                  Command="{CompiledBinding TimerControl.ToggleCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Path x:Name="SessionTimerPlayIcon" Width="14" Height="14" Stretch="Uniform"
+                    Stroke="{DynamicResource Brush.OnHabit}" StrokeThickness="1.8"
+                    StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center"
+                    Data="{StaticResource Icon.Play}"
+                    IsVisible="{CompiledBinding !TimerControl.IsActive}"/>
+              <Path x:Name="SessionTimerStopIcon" Width="14" Height="14" Stretch="Uniform"
+                    Stroke="{DynamicResource Brush.OnHabit}" StrokeThickness="1.8"
+                    StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center"
+                    Data="{StaticResource Icon.Square}"
+                    IsVisible="{CompiledBinding TimerControl.IsActive}"/>
+              <Panel>
+                <TextBlock x:Name="SessionTimerStartText" Text="{x:Static res:Strings.Head_Session_Start}"
+                           Foreground="{DynamicResource Brush.OnHabit}" VerticalAlignment="Center"
+                           IsVisible="{CompiledBinding !TimerControl.IsActive}"/>
+                <TextBlock x:Name="SessionTimerStopText" Text="{x:Static res:Strings.HabitScreen_Timer_Stop}"
+                           Foreground="{DynamicResource Brush.OnHabit}" VerticalAlignment="Center"
+                           IsVisible="{CompiledBinding TimerControl.IsActive}"/>
+              </Panel>
+            </StackPanel>
           </Button>
-        </StackPanel>
-        <Grid x:Name="OtherDayLine" ColumnDefinitions="*,Auto" IsVisible="{CompiledBinding !IsSelectedDayToday}">
-          <TextBlock x:Name="SelectedDayText" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Small}"
-                     Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis"
-                     Text="{CompiledBinding SelectedDayLabel, StringFormat={x:Static res:Strings.Head_RecordingFor}}"/>
-          <Button Grid.Column="1" x:Name="BackToTodayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
-                  Content="{x:Static res:Strings.Head_BackToToday}" Command="{CompiledBinding BackToTodayCommand}"/>
         </Grid>
+        <StackPanel x:Name="DefaultCommandStack" Spacing="4" IsVisible="{CompiledBinding !HasSessions}">
+          <Border x:Name="CommandHost" HorizontalAlignment="Stretch"/>
+          <Button x:Name="RecordButton" Classes="record" HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="44"
+                  Click="OnRecordClick">
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Path Classes="record-glyph" Data="{StaticResource Icon.Plus}"/>
+              <TextBlock Text="{x:Static res:Strings.Phone_Habit_Record}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
+            <Button x:Name="UndoButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
+                    Content="{x:Static res:Strings.Head_Undo}" Command="{CompiledBinding UndoLastCommand}"
+                    IsVisible="{CompiledBinding CanUndoLast}"/>
+            <Button x:Name="OtherDayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
+                    Content="{x:Static res:Strings.Head_OtherDay}">
+              <Button.Flyout>
+                <Flyout Placement="TopEdgeAlignedRight">
+                  <Calendar x:Name="OtherDayCalendar" SelectionMode="SingleDate"/>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
+          <Grid x:Name="OtherDayLine" ColumnDefinitions="*,Auto" IsVisible="{CompiledBinding !IsSelectedDayToday}">
+            <TextBlock x:Name="SelectedDayText" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Small}"
+                       Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis"
+                       Text="{CompiledBinding SelectedDayLabel, StringFormat={x:Static res:Strings.Head_RecordingFor}}"/>
+            <Button Grid.Column="1" x:Name="BackToTodayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
+                    Content="{x:Static res:Strings.Head_BackToToday}" Command="{CompiledBinding BackToTodayCommand}"/>
+          </Grid>
+        </StackPanel>
       </StackPanel>
     </Border>
 

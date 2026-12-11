@@ -1,7 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Platform;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -50,6 +51,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     // Il TopLevel va tenuto da parte: allo stacco GetTopLevel(this) può essere già null.
     private TopLevel? _top;
     private readonly KeyboardInsetTracker _keyboardTracker;
+    private Border? _sizedTabStrip;
     private bool _disposed;
 
     public TabbedPage Tabs { get; }
@@ -525,9 +527,41 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         if (_disposed) return;
         var strip = Tabs.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "PART_TabStrip");
         if (strip is null) return;
+        if (!ReferenceEquals(_sizedTabStrip, strip))
+        {
+            _sizedTabStrip = strip;
+            strip.LayoutUpdated += (_, _) =>
+            {
+                if (!_disposed) ApplyTabStripHeight(strip);
+            };
+        }
+        ApplyTabStripHeight(strip);
         var diaryOnTop = ReferenceEquals(Tabs.SelectedPage, Today) && Today.CurrentPage is PhoneDiaryPage;
         var visible = !_keyboardOpen && !diaryOnTop;
         if (strip.IsVisible != visible) strip.IsVisible = visible;
+    }
+
+    private const double TabStripHeight = 40;
+
+    private static void ApplyTabStripHeight(Border strip)
+    {
+        if (strip.Height != TabStripHeight) strip.Height = TabStripHeight;
+        if (strip.MinHeight != TabStripHeight) strip.MinHeight = TabStripHeight;
+        if (strip.MaxHeight != TabStripHeight) strip.MaxHeight = TabStripHeight;
+        if (strip.Padding.Top != 0 || strip.Padding.Bottom != 0)
+            strip.Padding = new Thickness(strip.Padding.Left, 0, strip.Padding.Right, 0);
+
+        var panel = strip.GetVisualDescendants().OfType<ItemsPresenter>().FirstOrDefault()?.Panel;
+        if (panel is null) return;
+        foreach (var child in panel.Children)
+        {
+            if (child.MinHeight != TabStripHeight) child.MinHeight = TabStripHeight;
+            if (child.Height != TabStripHeight) child.Height = TabStripHeight;
+            if (child is TemplatedControl tc && (tc.Padding.Top != 0 || tc.Padding.Bottom != 0))
+                tc.Padding = new Thickness(tc.Padding.Left, 0, tc.Padding.Right, 0);
+            if (child is ContentControl cc && cc.VerticalContentAlignment != Avalonia.Layout.VerticalAlignment.Center)
+                cc.VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        }
     }
 
     private void CompleteTodayIdleWaiters()

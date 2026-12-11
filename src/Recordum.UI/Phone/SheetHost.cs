@@ -17,7 +17,11 @@ public sealed class SheetHost : Panel
     private readonly Border _scrim;
     private readonly Border _sheet;
     private readonly ContentControl _contentHost;
+    private readonly Border _overlayScrim;
+    private readonly Border _overlaySheet;
+    private readonly ContentControl _overlayContentHost;
     private TaskCompletionSource<object?>? _pending;
+    private TaskCompletionSource<object?>? _pendingOverlay;
     private TopLevel? _top;
     private IInputPane? _inputPane;
     private IInsetsManager? _insets;
@@ -76,8 +80,69 @@ public sealed class SheetHost : Panel
         Children.Add(_scrim);
         Children.Add(_sheet);
 
+        _overlayScrim = new Border
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsVisible = false,
+            IsHitTestVisible = false,
+        };
+        _overlayScrim.PointerPressed += (_, e) =>
+        {
+            e.Handled = true;
+            CloseOverlay(null);
+        };
+
+        var overlayHandle = CreateHandle();
+        DockPanel.SetDock(overlayHandle, Dock.Top);
+        _overlayContentHost = new ContentControl
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        };
+        _overlaySheet = CreateSheetBorder(overlayHandle, _overlayContentHost);
+        _overlaySheet.IsVisible = false;
+        _overlaySheet.IsHitTestVisible = false;
+
+        Children.Add(_overlayScrim);
+        Children.Add(_overlaySheet);
+
         UpdateScrimBrush();
         ActualThemeVariantChanged += (_, _) => UpdateScrimBrush();
+    }
+
+    private static Border CreateHandle()
+    {
+        var h = new Border
+        {
+            Width = 36,
+            Height = 4,
+            CornerRadius = new CornerRadius(2),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        h[!Border.BackgroundProperty] = new DynamicResourceExtension("Brush.FieldBorder");
+        return h;
+    }
+
+    private static Border CreateSheetBorder(Border handle, ContentControl host)
+    {
+        var border = new Border
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            CornerRadius = new CornerRadius(18, 18, 0, 0),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(14, 8, 14, 12),
+            Child = new DockPanel
+            {
+                LastChildFill = true,
+                Children = { handle, host },
+            },
+        };
+        border[!Border.BackgroundProperty] = new DynamicResourceExtension("Brush.SurfaceElevated");
+        border[!Border.BorderBrushProperty] = new DynamicResourceExtension("Brush.Border");
+        return border;
     }
 
     public bool IsOpen => _pending is not null;
@@ -87,6 +152,7 @@ public sealed class SheetHost : Panel
     public Task<object?> ShowAsync(Control content)
     {
         ArgumentNullException.ThrowIfNull(content);
+        if (_pendingOverlay is not null) CloseOverlay(null);
         if (_pending is not null) Close(null);
         // Uno strato staccato (cornice buttata da RebuildShell) non lo chiuderebbe nessuno: l'attesa resterebbe appesa.
         if (_top is null) return Task.FromResult<object?>(null);
@@ -105,9 +171,53 @@ public sealed class SheetHost : Panel
         return tcs.Task;
     }
 
-    /// <summary>Chiude il foglio se aperto e risolve il task con <paramref name="result"/>. Idempotente.</summary>
+    /// <summary>Apre una conferma o un secondo foglio sopra il foglio aperto senza chiuderlo (es. Elimina).</summary>
+    public Task<object?> ShowOverlayAsync(Control content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (!IsOpen) return ShowAsync(content);
+        if (_pendingOverlay is not null) CloseOverlay(null);
+        if (_top is null) return Task.FromResult<object?>(null);
+
+        UpdateScrimBrush();
+        var tcs = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingOverlay = tcs;
+        _overlayContentHost.Content = content;
+        if (ReferenceEquals(_pendingOverlay, tcs))
+        {
+            _overlayScrim.IsVisible = true;
+            _overlayScrim.IsHitTestVisible = true;
+            _overlaySheet.IsVisible = true;
+            _overlaySheet.IsHitTestVisible = true;
+            UpdateBottomMargin();
+        }
+        return tcs.Task;
+    }
+
+    /// <summary>Chiude l'eventuale sovrapposizione aperta sopra il foglio principale.</summary>
+    public void CloseOverlay(object? result)
+    {
+        if (_pendingOverlay is null) return;
+        var tcs = _pendingOverlay;
+        _pendingOverlay = null;
+        if (_top?.FocusManager?.GetFocusedElement() is Visual focused && _overlaySheet.IsVisualAncestorOf(focused))
+            _top.Focus();
+        _overlayContentHost.Content = null;
+        _overlayScrim.IsVisible = false;
+        _overlayScrim.IsHitTestVisible = false;
+        _overlaySheet.IsVisible = false;
+        _overlaySheet.IsHitTestVisible = false;
+        tcs.TrySetResult(result);
+    }
+
+    /// <summary>Chiude l'eventuale sovrapposizione oppure il foglio se aperto e risolve il task con <paramref name="result"/>. Idempotente.</summary>
     public void Close(object? result)
     {
+        if (_pendingOverlay is not null)
+        {
+            CloseOverlay(result);
+            return;
+        }
         if (_pending is null) return;
         var tcs = _pending;
         _pending = null;
@@ -182,14 +292,17 @@ public sealed class SheetHost : Panel
         var height = viewHeight ?? top?.ClientSize.Height ?? Bounds.Height;
         var margin = new Thickness(0, 0, 0, BottomInset(height, keyboardTop, safe));
         if (_sheet.Margin != margin) _sheet.Margin = margin;
+        if (_overlaySheet.Margin != margin) _overlaySheet.Margin = margin;
     }
 
     private void UpdateScrimBrush()
     {
         // --scrim del mockup
         var dark = ActualThemeVariant == ThemeVariant.Dark;
-        _scrim.Background = new SolidColorBrush(dark
+        var brush = new SolidColorBrush(dark
             ? Color.FromArgb(0x8C, 0x00, 0x00, 0x00)
             : Color.FromArgb(0x61, 0x1F, 0x1F, 0x1D));
+        _scrim.Background = brush;
+        _overlayScrim.Background = brush;
     }
 }

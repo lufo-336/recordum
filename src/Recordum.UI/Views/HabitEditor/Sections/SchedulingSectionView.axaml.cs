@@ -17,6 +17,7 @@ public partial class SchedulingSectionView : UserControl
         ScheduleType.EveryXDays => Strings.HabitBuilder_Schedule_EveryXDays,
         ScheduleType.Monthly => Strings.Editor_Schedule_Monthly,
         ScheduleType.Custom => Strings.Editor_Schedule_Custom,
+        ScheduleType.Free => Strings.Schedule_Free,
         _ => string.Empty,
     });
 

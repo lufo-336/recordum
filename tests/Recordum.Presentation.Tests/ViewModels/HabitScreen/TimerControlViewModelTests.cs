@@ -299,4 +299,22 @@ public class TimerControlViewModelTests
         public ValueTask NextSegmentAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();
     }
+
+    [Fact]
+    public async Task ToggleCommand_starts_when_idle_and_stops_when_active()
+    {
+        var sut = CreateSut(out var ats, out _, out _);
+        var node = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Counter, Name = "Lettura" };
+        await sut.SetContextAsync(node, new HabitConfig { HabitNodeId = node.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch });
+
+        sut.ToggleCommand.CanExecute(null).Should().BeTrue();
+        await sut.ToggleCommand.ExecuteAsync(null);
+        sut.IsActive.Should().BeTrue();
+        ats.StartCalls.Should().ContainSingle();
+
+        sut.ToggleCommand.CanExecute(null).Should().BeTrue();
+        await sut.ToggleCommand.ExecuteAsync(null);
+        sut.IsActive.Should().BeFalse();
+        ats.StopCalls.Should().ContainSingle();
+    }
 }

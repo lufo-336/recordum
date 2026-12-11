@@ -74,6 +74,8 @@ public partial class HomeView : UserControl
             case nameof(HomeViewModel.ActiveTab):
             case nameof(HomeViewModel.DateLabel):
             case nameof(HomeViewModel.DayCountText):
+            case nameof(HomeViewModel.SelectedDay):
+            case nameof(HomeViewModel.State):
                 ApplyWidthRules();
                 break;
             case nameof(HomeViewModel.SearchText):
@@ -86,16 +88,20 @@ public partial class HomeView : UserControl
 
     private void ApplyWidthRules()
     {
+        var vm = DataContext as HomeViewModel;
+        var twoCommands = vm?.Rows.Any(r => r.ShowSessionToggle) == true;
+        HomeRowsMetrics.SetTwoCommands(this, twoCommands);
+
         var width = Bounds.Width;
         if (width <= 0) return;
-        var vm = DataContext as HomeViewModel;
         var style = HomeRowsMetrics.GetRows(this);
         var days = HomeRowsMetrics.VisibleDays(style, width);
         HeatmapStrip.SetVisibleDays(this, days);
         var longest = vm?.MaxVisibleStripLength ?? 0;
         var headerDays = Math.Max(1, Math.Min(days, longest > 0 ? longest : days));
         HeatmapStrip.SetVisibleDays(DayHeader, headerDays);
-        DayHeader.Margin = new Thickness(0, 0, HomeRowsMetrics.For(style, HomeRowsMetrics.GetTouch(this)).Command + 15 + Controls.GroupFrames.RightInset, 2);
+        var metrics = HomeRowsMetrics.For(style, HomeRowsMetrics.GetTouch(this));
+        DayHeader.Margin = new Thickness(0, 0, HomeRowsMetrics.CommandsWidth(metrics, twoCommands) + 8 + Controls.GroupFrames.RightInset, 2);
         // Con zero righe non si tocca: una ricerca senza risultati non deve riportare a oggi.
         if (vm is not null && longest > 0) vm.MaxDaysBack = headerDays - 1;
 

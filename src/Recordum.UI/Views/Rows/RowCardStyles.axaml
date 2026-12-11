@@ -70,6 +70,22 @@
     <Setter Property="BorderBrush"
             Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
   </Style>
+  <!-- TEL5-1: ▶/■ pieno nel colore dell'abitudine, glifo ad alto contrasto. -->
+  <Style Selector="Button.quicklog.sessiontoggle" x:DataType="vm:HomeRowViewModel">
+    <Setter Property="Background"
+            Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+    <Setter Property="BorderBrush"
+            Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+    <Setter Property="Foreground"
+            Value="{CompiledBinding ColorHex, Converter={x:Static conv:OnHabitBrushConverter.Instance}}"/>
+  </Style>
+  <Style Selector="Button.quicklog.sessiontoggle:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.quicklog.sessiontoggle:pressed /template/ ContentPresenter#PART_ContentPresenter" x:DataType="vm:HomeRowViewModel">
+    <Setter Property="Background"
+            Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+    <Setter Property="BorderBrush"
+            Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+    <Setter Property="Opacity" Value="0.9"/>
+  </Style>
   <!-- Telefono (onda 4, Task 12): 40 × 40 d'area attiva, a vista il comando di sempre. Il bordo trasparente fa parte del
        template, quindi il tocco lì è del pulsante. Gli stili Fluent puntano a PART_ContentPresenter e restano validi. -->
   <Style Selector="Button.quicklog.touch">
@@ -100,10 +116,18 @@
     <Setter Property="StrokeJoin" Value="Round"/>
   </Style>
 
-  <!-- Cifra chiave a zero: smorzata, non nascosta (2.1-bis, A13a). -->
+  <!-- Cifra chiave: muta di default, smorzata a zero (2.1-bis, A13a), rossa col cronometro acceso (TEL5-1). -->
+  <Style Selector="TextBlock.keyfigure">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+  </Style>
   <Style Selector="TextBlock.keyfigure.zero">
     <Setter Property="Opacity" Value="0.45"/>
     <Setter Property="FontWeight" Value="Normal"/>
+  </Style>
+  <Style Selector="TextBlock.keyfigure.live">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
 
   <!-- Chevron del gruppo: ▸ che diventa ▾. In WPF era un ControlTemplate intero; qui bastano i

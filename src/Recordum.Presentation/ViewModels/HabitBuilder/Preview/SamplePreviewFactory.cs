@@ -86,13 +86,7 @@ public sealed class SamplePreviewFactory(IClock clock)
             _ => null,
         };
 
-    private static string SampleSessionsToday()
-    {
-#pragma warning disable CA1863
-        var count = string.Format(CultureInfo.CurrentCulture, Resources.Strings.Sessions_Count_Many, 2);
-#pragma warning restore CA1863
-        return $"{count} · {Formatting.DurationFormat.FormatWords(4500)}";
-    }
+    private static string SampleSessionsToday() => HomeRowViewModel.FormatSessionsCompact(2, 4500);
 
     private static PreviewField? FirstMeasured(IReadOnlyList<PreviewField> fields) =>
         fields.FirstOrDefault(f => f.Nature != FieldNature.Text);

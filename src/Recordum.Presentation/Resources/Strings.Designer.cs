@@ -1124,6 +1124,11 @@ public static class Strings
     public static string Sessions_Edit_Delete => Get("Sessions.Edit.Delete");
     public static string Sessions_Add => Get("Sessions.Add");
     public static string Sessions_Delete_Confirm => Get("Sessions.Delete.Confirm");
+    public static string Sessions_LastWeeks => Get("Sessions.LastWeeks");
+    public static string Sessions_QuickDuration_Min15 => Get("Sessions.QuickDuration.Min15");
+    public static string Sessions_QuickDuration_Min30 => Get("Sessions.QuickDuration.Min30");
+    public static string Sessions_QuickDuration_Hour1 => Get("Sessions.QuickDuration.Hour1");
+    public static string HabitBuilder_CountHow_Help => Get("HabitBuilder.CountHow.Help");
     public static string HabitBuilder_CountHow => Get("HabitBuilder.CountHow");
     public static string HabitBuilder_CountHow_Times => Get("HabitBuilder.CountHow.Times");
     public static string HabitBuilder_CountHow_Sessions => Get("HabitBuilder.CountHow.Sessions");

@@ -3272,4 +3272,19 @@ Details: {0}</value>
   <data name="Editor.HomeRow.KF.SessionsToday" xml:space="preserve">
     <value>Sessions today</value>
   </data>
+  <data name="Sessions.LastWeeks" xml:space="preserve">
+    <value>Last weeks</value>
+  </data>
+  <data name="Sessions.QuickDuration.Min15" xml:space="preserve">
+    <value>+15 min</value>
+  </data>
+  <data name="Sessions.QuickDuration.Min30" xml:space="preserve">
+    <value>+30 min</value>
+  </data>
+  <data name="Sessions.QuickDuration.Hour1" xml:space="preserve">
+    <value>+1 h</value>
+  </data>
+  <data name="HabitBuilder.CountHow.Help" xml:space="preserve">
+    <value>+1 and ▶/■ on the row; each session keeps its own duration. You can add other fields (e.g. chapter).</value>
+  </data>
 </root>

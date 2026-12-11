@@ -88,6 +88,14 @@ public class PhoneHomeUndoAndSessionTests
             .OfType<Button>()
             .Single(b => b.Name == "QuickLog");
 
+    private static Button SessionToggleOf(Control root, Guid habitId) =>
+        root.GetVisualDescendants()
+            .OfType<HabitRow>()
+            .Single(r => r.DataContext is HomeRowViewModel vm && vm.HabitNodeId == habitId)
+            .GetVisualDescendants()
+            .OfType<Button>()
+            .Single(b => b.Name == "SessionToggle");
+
     private static Geometry ResourceGeometry(string key) =>
         Application.Current!.TryFindResource(key, out var res) && res is Geometry g
             ? g
@@ -118,7 +126,7 @@ public class PhoneHomeUndoAndSessionTests
     private static string Format(string format, params object[] args) =>
         string.Format(CultureInfo.CurrentCulture, format, args);
 
-    [AvaloniaFact(Skip = "TEL5-1: il pulsante della riga ora è +1; ▶/■ diventa un secondo pulsante nel Task 6 del piano 2026-12-11-sessioni-con-durata, che riscrive questo test")]
+    [AvaloniaFact]
     public async Task Session_row_toggles_play_stop_shows_undo_toast_and_undo_restores_timer()
     {
         using var _ = TestCulture.Pin();
@@ -127,29 +135,36 @@ public class PhoneHomeUndoAndSessionTests
         var s = await ShowAsync(db);
         try
         {
+            var plusIcon = ResourceGeometry("Icon.Plus");
             var playIcon = ResourceGeometry("Icon.Play");
             var stopIcon = ResourceGeometry("Icon.Square");
 
             var quickLog = QuickLogOf(s.Window, id);
             quickLog.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data
+                .Should().BeSameAs(plusIcon);
+
+            var sessionToggle = SessionToggleOf(s.Window, id);
+            sessionToggle.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data
                 .Should().BeSameAs(playIcon);
 
-            // Primo tocco: avvia la sessione, compare la barra dei timer, l'icona diventa Square, nessun toast.
-            Tap(s.Window, quickLog);
+            // Primo tocco su ▶: avvia la sessione, compare la barra dei timer, l'icona diventa Square, nessun toast.
+            Tap(s.Window, sessionToggle);
             await WaitUntilAsync(() =>
                 s.Timer.IsVisible &&
-                s.Home.Rows.Single(r => r.HabitNodeId == id).QuickLogGlyph == QuickLogGlyph.Stop);
+                s.Home.Rows.Single(r => r.HabitNodeId == id).SessionToggleGlyph == QuickLogGlyph.Stop);
 
             s.Shell.Today.StackDepth.Should().Be(1);
             s.Undo.IsVisible.Should().BeFalse();
-            QuickLogOf(s.Window, id).GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data
+            SessionToggleOf(s.Window, id).GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data
                 .Should().BeSameAs(stopIcon);
+            QuickLogOf(s.Window, id).GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data
+                .Should().BeSameAs(plusIcon);
             var timerBar = s.Window.GetVisualDescendants().OfType<TimerStatusBarView>().Single();
             timerBar.IsEffectivelyVisible.Should().BeTrue();
 
-            // Secondo tocco dopo 2m 05s: ferma e registra la sessione, mostra il toast "Annulla".
+            // Secondo tocco su ■ dopo 2m 05s: ferma e registra la sessione, mostra il toast "Annulla".
             db.Clock.Now += TimeSpan.FromSeconds(125);
-            Tap(s.Window, QuickLogOf(s.Window, id));
+            Tap(s.Window, SessionToggleOf(s.Window, id));
             await WaitUntilAsync(() => !s.Timer.IsVisible && s.Undo.IsVisible &&
                 s.Window.GetVisualDescendants().OfType<PhoneUndoToast>().Single().Bounds.Height > 0);
 

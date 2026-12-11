@@ -501,18 +501,22 @@ public class HomeRowViewModelTests
             var zero = new HomeRowViewModel(baseRow with { TodaySessionCount = 0, TodaySessionSeconds = 0 }, 0,
                 new FakeHabitNodeService(), new FakePurgeService());
             zero.KeyFigureKind.Should().Be(KeyFigureKind.SessionsToday);
-            zero.KeyFigureText.Should().Be("nessuna sessione");
+            zero.KeyFigureText.Should().Be("0");
             zero.IsKeyFigureZero.Should().BeTrue();
             zero.IsSessionClock.Should().BeFalse();
 
             var oneNoDur = new HomeRowViewModel(baseRow with { TodaySessionCount = 1, TodaySessionSeconds = 0 }, 0,
                 new FakeHabitNodeService(), new FakePurgeService());
-            oneNoDur.KeyFigureText.Should().Be("1 sessione");
+            oneNoDur.KeyFigureText.Should().Be("1");
             oneNoDur.IsKeyFigureZero.Should().BeFalse();
 
             var three = new HomeRowViewModel(baseRow with { TodaySessionCount = 3, TodaySessionSeconds = 4 * 3600 + 10 * 60 }, 0,
                 new FakeHabitNodeService(), new FakePurgeService());
-            three.KeyFigureText.Should().Be("3 sessioni · 4 h 10 min");
+            three.KeyFigureText.Should().Be("3 · 4h10");
+
+            var short40 = new HomeRowViewModel(baseRow with { TodaySessionCount = 2, TodaySessionSeconds = 40 * 60 }, 0,
+                new FakeHabitNodeService(), new FakePurgeService());
+            short40.KeyFigureText.Should().Be("2 · 40m");
 
             var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
             var startMs = clock.UtcNowMs;

@@ -16,8 +16,19 @@ public sealed record HomeRowsMetrics(double RowHeight, double Command, double Co
     public static readonly AttachedProperty<bool> TouchProperty =
         AvaloniaProperty.RegisterAttached<HomeRowsMetrics, Control, bool>("Touch", false, inherits: true);
 
+    /// <summary>Vero quando almeno una riga dell'elenco espone due comandi (+1 e ▶/■): tutte le righe riservano lo
+    /// stesso spazio fisso a destra per tenere allineate le strisce e l'intestazione dei giorni (TEL5-1).</summary>
+    public static readonly AttachedProperty<bool> TwoCommandsProperty =
+        AvaloniaProperty.RegisterAttached<HomeRowsMetrics, Control, bool>("TwoCommands", false, inherits: true);
+
     /// <summary>L'area attiva minima di un comando sotto il dito; a vista il comando resta di <see cref="Command"/>.</summary>
     public const double TouchTarget = 40;
+
+    /// <summary>Spazio visivo fra i due comandi (+1 e ▶/■) su una riga a sessioni.</summary>
+    public const double CommandGap = 8;
+
+    /// <summary>Margine destro della colonna comandi rispetto al bordo interno della scheda.</summary>
+    public const double CommandTrailing = 7;
 
     private static readonly HomeRowsMetrics ComfortableMetrics = new(36, 28, 26, 0, HeaderInitials: false, Marks: false);
     private static readonly HomeRowsMetrics CompactMetrics = new(30, 24, 26, 0, HeaderInitials: true, Marks: false);
@@ -35,6 +46,18 @@ public sealed record HomeRowsMetrics(double RowHeight, double Command, double Co
     public static bool GetTouch(Control element) => element.GetValue(TouchProperty);
 
     public static void SetTouch(Control element, bool value) => element.SetValue(TouchProperty, value);
+
+    public static bool GetTwoCommands(Control element) => element.GetValue(TwoCommandsProperty);
+
+    public static void SetTwoCommands(Control element, bool value) => element.SetValue(TwoCommandsProperty, value);
+
+    public static double CommandsWidth(HomeRowsMetrics metrics, bool twoCommands)
+    {
+        ArgumentNullException.ThrowIfNull(metrics);
+        return twoCommands
+            ? metrics.Command * 2 + CommandGap + CommandTrailing
+            : metrics.Command + CommandTrailing;
+    }
 
     public static HomeRowsMetrics For(HomeRows rows, bool touch) => !touch ? For(rows) : rows switch
     {

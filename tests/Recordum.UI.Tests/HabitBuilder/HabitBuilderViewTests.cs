@@ -574,4 +574,102 @@ public class HabitBuilderViewTests
         }
         finally { o.Window.Close(); o.Scope.Dispose(); }
     }
+
+    [AvaloniaFact]
+    public async Task Free_schedule_hides_goal_and_streak_and_shows_free_help()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync();
+        try
+        {
+            Click(o.Window, Named<Button>(o.View, "AddQuantityButton"));
+            var scheduleBox = Named<ComboBox>(o.View, "ScheduleTypeBox");
+            var streakPanel = Named<WrapPanel>(o.View, "StreakControlsPanel");
+            var goalPanel = Named<StackPanel>(o.View, "GoalSectionPanel");
+            var freeHelp = Named<TextBlock>(o.View, "ScheduleFreeHelp");
+
+            streakPanel.IsEffectivelyVisible.Should().BeTrue();
+            goalPanel.IsEffectivelyVisible.Should().BeTrue();
+            freeHelp.IsEffectivelyVisible.Should().BeFalse();
+
+            scheduleBox.SelectedItem = ScheduleType.Free;
+            Pump();
+
+            o.Vm.Schedule.IsFree.Should().BeTrue();
+            Shown(scheduleBox).Should().Be(Recordum.Presentation.Resources.Strings.Schedule_Free);
+            freeHelp.IsEffectivelyVisible.Should().BeTrue();
+            freeHelp.Text.Should().Be(Recordum.Presentation.Resources.Strings.Schedule_Free_Help);
+            streakPanel.IsEffectivelyVisible.Should().BeFalse();
+            goalPanel.IsEffectivelyVisible.Should().BeFalse();
+
+            scheduleBox.SelectedItem = ScheduleType.Daily;
+            Pump();
+
+            streakPanel.IsEffectivelyVisible.Should().BeTrue();
+            goalPanel.IsEffectivelyVisible.Should().BeTrue();
+            freeHelp.IsEffectivelyVisible.Should().BeFalse();
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Count_how_appears_only_for_counter_and_sessions_disables_time_field()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync();
+        try
+        {
+            var countHow = Named<StackPanel>(o.View, "CountHowPanel");
+            countHow.IsEffectivelyVisible.Should().BeFalse("Action non è un contatore");
+
+            // State (solo Scala) → ancora nascosto
+            Click(o.Window, Named<Button>(o.View, "AddScaleButton"));
+            o.Vm.DerivedType.Should().Be(HabitType.State);
+            countHow.IsEffectivelyVisible.Should().BeFalse();
+            Click(o.Window, VisibleNamed<Button>(o.View, "RemoveFieldButton"));
+
+            // Resistance → nascosto
+            Named<CheckBox>(o.View, "AbstinenceCheck").IsChecked = true;
+            Pump();
+            o.Vm.DerivedType.Should().Be(HabitType.Resistance);
+            countHow.IsEffectivelyVisible.Should().BeFalse();
+            Named<CheckBox>(o.View, "AbstinenceCheck").IsChecked = false;
+            Pump();
+
+            // Journal (solo Testo) → nascosto
+            Click(o.Window, Named<Button>(o.View, "AddTextButton"));
+            o.Vm.DerivedType.Should().Be(HabitType.Journal);
+            countHow.IsEffectivelyVisible.Should().BeFalse();
+            Click(o.Window, VisibleNamed<Button>(o.View, "RemoveFieldButton"));
+
+            // Counter (+1) → visibile, Volte selezionato
+            Named<CheckBox>(o.View, "CounterCheck").IsChecked = true;
+            Pump();
+            o.Vm.DerivedType.Should().Be(HabitType.Counter);
+            countHow.IsEffectivelyVisible.Should().BeTrue();
+            Named<RadioButton>(o.View, "CountHowTimes").IsChecked.Should().BeTrue();
+
+            // Passa a Sessioni con durata: tessera Tempo spenta con il suo suggerimento, A intervalli nascosto
+            Named<RadioButton>(o.View, "CountHowSessions").IsChecked = true;
+            Pump();
+            o.Vm.CounterMode.Should().Be(CounterCountingMode.Sessions);
+            o.Vm.Sessions.Should().BeTrue();
+            Named<Button>(o.View, "AddTimeButton").IsEnabled.Should().BeFalse();
+            Named<TextBlock>(o.View, "TimeHint").Text.Should().Be(Recordum.Presentation.Resources.Strings.HabitBuilder_Field_TimeInSessions_Hint);
+            Named<ToggleButton>(o.View, "SessionToggle").IsEffectivelyVisible.Should().BeFalse();
+
+            // Aggiungere un campo Tempo in Valori e poi tornare a Sessioni con durata rimuove il campo Tempo
+            Named<RadioButton>(o.View, "CountHowValues").IsChecked = true;
+            Pump();
+            Click(o.Window, Named<Button>(o.View, "AddTimeButton"));
+            o.Vm.DerivedType.Should().Be(HabitType.Counter);
+            o.Vm.Fields.Should().ContainSingle(f => f.Nature == FieldNature.Time);
+            countHow.IsEffectivelyVisible.Should().BeTrue();
+
+            Named<RadioButton>(o.View, "CountHowSessions").IsChecked = true;
+            Pump();
+            o.Vm.Fields.Should().NotContain(f => f.Nature == FieldNature.Time);
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
 }

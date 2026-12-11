@@ -314,8 +314,30 @@
               </StackPanel>
             </Border>
 
-            <!-- Come si registra: gesto principale, piu' volte al giorno, un tocco = +1, astinenza, sessione a tempo. -->
+            <!-- Come si registra: gesto principale, Come conti?, piu' volte al giorno, contatore, astinenza, sessione a tempo. -->
             <TextBlock Classes="zone" Text="{x:Static res:Strings.Editor_Section_Registration}"/>
+
+            <StackPanel x:Name="CountHowPanel" Spacing="4"
+                        IsVisible="{CompiledBinding DerivedType, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:HabitType.Counter}}">
+              <TextBlock Classes="caption" Text="{x:Static res:Strings.HabitBuilder_CountHow}"/>
+              <Border CornerRadius="8" Padding="3" Background="{DynamicResource Brush.Surface}" HorizontalAlignment="Left">
+                <WrapPanel Orientation="Horizontal" ItemSpacing="2" LineSpacing="2">
+                  <RadioButton x:Name="CountHowTimes" Classes="segment"
+                               Content="{x:Static res:Strings.HabitBuilder_CountHow_Times}"
+                               IsChecked="{CompiledBinding CounterMode, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:CounterCountingMode.Times}}"/>
+                  <RadioButton x:Name="CountHowSessions" Classes="segment"
+                               Content="{x:Static res:Strings.HabitBuilder_CountHow_Sessions}"
+                               IsChecked="{CompiledBinding CounterMode, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:CounterCountingMode.Sessions}}"/>
+                  <RadioButton x:Name="CountHowValues" Classes="segment"
+                               Content="{x:Static res:Strings.HabitBuilder_CountHow_Values}"
+                               IsChecked="{CompiledBinding CounterMode, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:CounterCountingMode.Values}}"/>
+                </WrapPanel>
+              </Border>
+              <TextBlock x:Name="CountHowHelp" TextWrapping="Wrap" FontSize="{DynamicResource FontSize.Small}"
+                         Foreground="{DynamicResource Brush.TextMuted}"
+                         Text="{x:Static res:Strings.HabitBuilder_CountHow_Help}"
+                         IsVisible="{CompiledBinding CounterMode, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:CounterCountingMode.Sessions}}"/>
+            </StackPanel>
 
             <StackPanel IsVisible="{CompiledBinding ShowJournalGesture}">
               <TextBlock Classes="caption" Text="{x:Static res:Strings.Editor_Registration_JournalGesture}"/>
@@ -379,7 +401,7 @@
             <TextBlock Classes="block" Text="{x:Static res:Strings.Editor_Block_When}"/>
             <StackPanel>
               <TextBlock Classes="caption" Text="{x:Static res:Strings.Editor_Field_ScheduleType}"/>
-              <!-- Quattro tipi nello scope del creatore; Monthly/Custom restano in Configura. -->
+              <!-- Cinque tipi nello scope del creatore; Monthly/Custom restano in Configura. -->
               <ComboBox x:Name="ScheduleTypeBox" MinWidth="200" ItemsSource="{x:Static hb:HabitBuilderView.ScheduleTypes}"
                         AutomationProperties.Name="{x:Static res:Strings.Editor_Field_ScheduleType}"
                         SelectedItem="{CompiledBinding Schedule.ScheduleType, Mode=TwoWay}">
@@ -389,6 +411,9 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
+              <TextBlock x:Name="ScheduleFreeHelp" Classes="caption" Margin="0,4,0,0"
+                         Text="{CompiledBinding Schedule.HelpText}"
+                         IsVisible="{CompiledBinding Schedule.IsFree}"/>
             </StackPanel>
 
             <ItemsControl ItemsSource="{CompiledBinding Schedule.Days}"
@@ -413,7 +438,7 @@
                        AutomationProperties.Name="{x:Static res:Strings.Editor_Field_EveryXDays}"/>
             </StackPanel>
 
-            <WrapPanel>
+            <WrapPanel x:Name="StreakControlsPanel" IsVisible="{CompiledBinding Schedule.ShowStreakControls}">
               <StackPanel Margin="0,0,16,0">
                 <TextBlock Classes="caption" Text="{x:Static res:Strings.HabitBuilder_Schedule_StreakMode}"/>
                 <ComboBox x:Name="StreakModeBox" MinWidth="180" ItemsSource="{x:Static hb:HabitBuilderView.StreakModes}"
@@ -442,7 +467,7 @@
 
             <!-- Obiettivo: solo se la composizione deriva Counter. Nome e traguardo; la finestra mobile e' la riga "Conta sugli
                  ultimi [N] giorni" di Avanzate (Ruling 7); il periodo fisso, con inizio e fine, resta in Configura. -->
-            <StackPanel Spacing="8" IsVisible="{CompiledBinding GoalBrick.IsAvailable}">
+            <StackPanel x:Name="GoalSectionPanel" Spacing="8" IsVisible="{CompiledBinding GoalBrick.IsAvailable}">
               <ToggleButton x:Name="GoalToggle" Classes="pill" Content="{x:Static res:Strings.HabitBuilder_Goal_Add}" HorizontalAlignment="Left"
                             IsChecked="{CompiledBinding GoalBrick.HasGoal, Mode=TwoWay}"/>
               <WrapPanel IsVisible="{CompiledBinding GoalBrick.HasGoal}">

@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen"
+             xmlns:sess="using:Recordum.Presentation.ViewModels.HabitScreen.Sessions"
+             xmlns:phone="using:Recordum.UI.Phone"
+             xmlns:conv="using:Recordum.UI.Converters"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Name="Root"
+             x:Class="Recordum.UI.Phone.PhoneSessionTodayView"
+             x:DataType="vm:HabitScreenViewModel">
+  <UserControl.Resources>
+    <conv:HeatLevelBrushConverter x:Key="HeatLevel"/>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="Button.session-row">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
+      <Setter Property="BorderThickness" Value="0,0,0,1"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Padding" Value="0,8"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.session-row /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.session-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+    </Style>
+    <Style Selector="Button.session-add">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0,8"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.session-add /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.session-add:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+    </Style>
+    <Style Selector="Border.heat-cell.out">
+      <Setter Property="Opacity" Value="0"/>
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="16,4,16,16" Spacing="4">
+      <ItemsControl x:Name="SessionRows" ItemsSource="{CompiledBinding Sessions.Rows}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="0"/>
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="sess:SessionRowViewModel">
+            <Button Classes="session-row" MinHeight="44"
+                    Command="{CompiledBinding #Root.((vm:HabitScreenViewModel)DataContext).Sessions.OpenEditCommand}"
+                    CommandParameter="{CompiledBinding}">
+              <Grid ColumnDefinitions="26,*,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="{CompiledBinding Number}"
+                           FontSize="{DynamicResource FontSize.Body}" FontFeatures="+tnum"
+                           Foreground="{DynamicResource Brush.TextFaint}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{CompiledBinding TimeRangeText}"
+                           FontSize="{DynamicResource FontSize.Body}" FontFeatures="+tnum"
+                           Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" Text="{CompiledBinding DurationText}"
+                           FontSize="{DynamicResource FontSize.Body}" FontFeatures="+tnum"
+                           Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center"
+                           IsVisible="{CompiledBinding !NeedsDuration}"/>
+                <Grid Grid.Column="2" VerticalAlignment="Center"
+                      IsVisible="{CompiledBinding NeedsDuration}">
+                  <Rectangle Stroke="{DynamicResource Brush.FieldBorder}" StrokeThickness="1"
+                             StrokeDashArray="3,2" RadiusX="10" RadiusY="10"
+                             Fill="{DynamicResource Brush.Surface}"/>
+                  <TextBlock Text="{CompiledBinding DurationText}" Margin="10,4"
+                             FontSize="{DynamicResource FontSize.Small}"
+                             Foreground="{DynamicResource Brush.TextMuted}"
+                             VerticalAlignment="Center"/>
+                </Grid>
+                <Path Grid.Column="3" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+                      Stroke="{DynamicResource Brush.TextFaint}" StrokeThickness="1.6"
+                      StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource Icon.ChevronRight}"/>
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Button x:Name="AddSessionButton" Classes="session-add" MinHeight="44"
+              Command="{CompiledBinding Sessions.OpenAddCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                Stroke="{DynamicResource Brush.HabitText}" StrokeThickness="2"
+                StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource Icon.Plus}"/>
+          <TextBlock Text="{x:Static res:Strings.Sessions_Add}"
+                     FontSize="{DynamicResource FontSize.Body}" FontWeight="SemiBold"
+                     Foreground="{DynamicResource Brush.HabitText}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+
+      <TextBlock x:Name="LastWeeksHeader" Text="{x:Static res:Strings.Sessions_LastWeeks}"
+                 Margin="0,12,0,4" FontSize="{DynamicResource FontSize.Small}" FontWeight="SemiBold"
+                 Foreground="{DynamicResource Brush.TextMuted}"/>
+
+      <ItemsControl x:Name="TwoWeeksGrid" HorizontalAlignment="Left">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="7" Rows="2"/>
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:HeatmapCellViewModel">
+            <Border Classes="heat-cell" Classes.out="{CompiledBinding IsOutOfRange}"
+                    Width="18" Height="18" CornerRadius="4" Margin="0,0,4,4">
+              <Border.Background>
+                <MultiBinding Converter="{StaticResource HeatLevel}">
+                  <Binding Path="IntensityStep"/>
+                  <Binding Path="$parent[phone:PhoneSessionTodayView].((vm:HabitScreenViewModel)DataContext).Node.Color"/>
+                  <Binding Path="ActualThemeVariant" RelativeSource="{RelativeSource Self}"/>
+                </MultiBinding>
+              </Border.Background>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

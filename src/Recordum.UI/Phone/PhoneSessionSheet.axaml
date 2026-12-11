@@ -1,0 +1,114 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sess="using:Recordum.Presentation.ViewModels.HabitScreen.Sessions"
+             xmlns:phone="using:Recordum.UI.Phone"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PhoneSessionSheet"
+             x:DataType="sess:SessionEditViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.chip">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.FieldBorder}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Label}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Selection}"/>
+    </Style>
+    <Style Selector="Button.sheet-action">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.sheet-action /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.sheet-action:disabled">
+      <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer x:Name="SheetScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="12" Margin="0,2,0,8">
+      <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="44">
+        <Button x:Name="CancelButton" Grid.Column="0" Classes="sheet-action"
+                MinHeight="44" MinWidth="72"
+                HorizontalContentAlignment="Left" VerticalContentAlignment="Center"
+                Foreground="{DynamicResource Brush.TextMuted}"
+                Content="{x:Static res:Strings.Dialog_Cancel}"
+                Click="OnCancelClick"/>
+        <TextBlock x:Name="TitleText" Grid.Column="1" Text="{CompiledBinding Title}"
+                   FontSize="{DynamicResource FontSize.Heading}" FontWeight="SemiBold"
+                   Foreground="{DynamicResource Brush.Text}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" Margin="6,0"/>
+        <Button x:Name="SaveButton" Grid.Column="2" Classes="sheet-action"
+                MinHeight="44" MinWidth="72"
+                HorizontalContentAlignment="Right" VerticalContentAlignment="Center"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource Brush.HabitText}"
+                Content="{x:Static res:Strings.Notes_Save}"/>
+      </Grid>
+
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" MinHeight="44">
+        <TextBlock Grid.Column="0" Text="{x:Static res:Strings.Sessions_Edit_Duration}"
+                   MinWidth="68" VerticalAlignment="Center"
+                   FontSize="{DynamicResource FontSize.Body}"
+                   Foreground="{DynamicResource Brush.TextMuted}"/>
+        <TextBox x:Name="DurationBox" Grid.Column="1"
+                 Text="{CompiledBinding DurationText, Mode=TwoWay}"
+                 Watermark="0:00" MinHeight="42" VerticalContentAlignment="Center"
+                 FontSize="{DynamicResource FontSize.Body}" FontFeatures="+tnum"
+                 TextInputOptions.ContentType="Number"/>
+      </Grid>
+
+      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+        <Button x:Name="Add15Button" Grid.Column="0" Classes="chip"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                MinHeight="40"
+                Command="{CompiledBinding AddMinutesCommand}" CommandParameter="15"
+                Content="{x:Static res:Strings.Sessions_QuickDuration_Min15}"/>
+        <Button x:Name="Add30Button" Grid.Column="1" Classes="chip"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                MinHeight="40"
+                Command="{CompiledBinding AddMinutesCommand}" CommandParameter="30"
+                Content="{x:Static res:Strings.Sessions_QuickDuration_Min30}"/>
+        <Button x:Name="Add60Button" Grid.Column="2" Classes="chip"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                MinHeight="40"
+                Command="{CompiledBinding AddMinutesCommand}" CommandParameter="60"
+                Content="{x:Static res:Strings.Sessions_QuickDuration_Hour1}"/>
+      </Grid>
+
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" MinHeight="44">
+        <TextBlock Grid.Column="0" Text="{x:Static res:Strings.Sessions_Edit_Time}"
+                   MinWidth="68" VerticalAlignment="Center"
+                   FontSize="{DynamicResource FontSize.Body}"
+                   Foreground="{DynamicResource Brush.TextMuted}"/>
+        <TextBox x:Name="TimeBox" Grid.Column="1"
+                 Text="{CompiledBinding TimeText, Mode=TwoWay}"
+                 Watermark="HH:mm" MinHeight="42" VerticalContentAlignment="Center"
+                 FontSize="{DynamicResource FontSize.Body}" FontFeatures="+tnum"/>
+      </Grid>
+
+      <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
+                 FontSize="{DynamicResource FontSize.Small}"
+                 Text="{CompiledBinding ErrorMessage}"
+                 IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+      <Button x:Name="DeleteButton" Classes="sheet-action"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalContentAlignment="Center"
+              MinHeight="44" Padding="0,6"
+              Foreground="{DynamicResource Brush.Danger}" FontWeight="SemiBold"
+              Content="{x:Static res:Strings.Sessions_Edit_Delete}"
+              IsVisible="{CompiledBinding !IsNew}"
+              Command="{CompiledBinding DeleteCommand}"/>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

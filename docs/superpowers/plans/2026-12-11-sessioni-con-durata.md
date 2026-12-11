@@ -266,6 +266,14 @@ sessione dove oggi `HabitCase.Session` non ha foglio; il Dettaglio nasconde i pa
 **Test (UI.Tests):** riscrivere e riaccendere `PhoneHomeUndoAndSessionTests.Session_row_toggles_play_stop_shows_undo_toast_and_undo_restores_timer` (sospeso dopo il Task 4: toccava ▶/■ sul pulsante unico); riga a sessioni con due pulsanti e riassunto, cronometro vivo che cambia dopo un tick; riga Libera
 senza «x di y»; correzione di una sessione dal foglio che aggiorna l'elenco; PNG chiaro/scuro con asserzione strutturale.
 
+- [x] Fatto 2026-12-11 (agy Hydrogen high in due parti parallele + Claude): riga Home R1 (`SessionToggle` accanto a
+  `QuickLog`, `HomeRowsMetrics.TwoCommands` per tenere la striscia allineata a `DayHeader`), «Libera» e «Come conti?»
+  nel creatore e in Configura, pagina P1 (`PhoneSessionTodayView`, testa a tre cifre, riga +1/Inizia, schede a 40 px),
+  foglio `PhoneSessionSheet` con +15/+30 min/+1 h; test riacceso — verifica: build verde, Presentation 1986 (6 cultura),
+  UI mirati 94 su 96 (2 cultura in `HabitBuilderViewTests`), PNG guardati. Correzioni di Claude: 4 errori di build;
+  riassunto della riga in forma corta `FormatSessionsCompact` («3 · 4h10», come R1: quello lungo nascondeva il nome e
+  spingeva ▶ 10 px fuori dai 360); la pagina tornava a ignorare le colonne salvate (agy aveva messo Configura davanti).
+
 ## Task 7: Chiusura
 
 Review di agy (Hydrogen xhigh) dell'intero diff del piano; correzioni; CI verde; tracker (`TEL5-1` → `fixed`, nota sulla

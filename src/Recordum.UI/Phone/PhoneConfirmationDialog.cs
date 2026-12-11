@@ -44,6 +44,7 @@ public sealed class PhoneConfirmationDialog : IConfirmationDialog
         };
         messageBlock[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("Brush.TextMuted");
 
+        var asOverlay = sheet.IsOpen;
         var yesButton = new Button
         {
             Content = confirmLabel,
@@ -53,7 +54,11 @@ public sealed class PhoneConfirmationDialog : IConfirmationDialog
             VerticalContentAlignment = VerticalAlignment.Center,
             MinHeight = 44,
         };
-        yesButton.Click += (_, _) => sheet.Close(true);
+        yesButton.Click += (_, _) =>
+        {
+            if (asOverlay) sheet.CloseOverlay(true);
+            else sheet.Close(true);
+        };
 
         var noButton = new Button
         {
@@ -63,7 +68,11 @@ public sealed class PhoneConfirmationDialog : IConfirmationDialog
             VerticalContentAlignment = VerticalAlignment.Center,
             MinHeight = 44,
         };
-        noButton.Click += (_, _) => sheet.Close(false);
+        noButton.Click += (_, _) =>
+        {
+            if (asOverlay) sheet.CloseOverlay(false);
+            else sheet.Close(false);
+        };
 
         var content = new StackPanel
         {
@@ -71,6 +80,7 @@ public sealed class PhoneConfirmationDialog : IConfirmationDialog
             Children = { titleBlock, messageBlock, yesButton, noButton },
         };
 
-        return await sheet.ShowAsync(content).ConfigureAwait(true) is true;
+        return await (asOverlay ? sheet.ShowOverlayAsync(content) : sheet.ShowAsync(content))
+            .ConfigureAwait(true) is true;
     }
 }

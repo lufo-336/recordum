@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -11,11 +12,48 @@ namespace Recordum.UI.Views.HabitScreen.Group;
 /// non c'è qui (lo dà la Home, <c>RowMenu</c> lo sa).</summary>
 public partial class PanoramicaColumnView : UserControl
 {
+    private INotifyCollectionChanged? _watchedRows;
+
     public PanoramicaColumnView()
     {
         InitializeComponent();
         AddHandler(PointerReleasedEvent, OnPointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         TodayRows.SizeChanged += (_, e) => FitDays(e.NewSize.Width);
+        DataContextChanged += (_, _) => RebindRows();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        RebindRows();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (_watchedRows is not null)
+        {
+            _watchedRows.CollectionChanged -= OnRowsCollectionChanged;
+            _watchedRows = null;
+        }
+    }
+
+    private void RebindRows()
+    {
+        if (_watchedRows is not null)
+            _watchedRows.CollectionChanged -= OnRowsCollectionChanged;
+        _watchedRows = (DataContext as HabitScreenViewModel)?.Panoramica.Rows;
+        if (_watchedRows is not null)
+            _watchedRows.CollectionChanged += OnRowsCollectionChanged;
+        UpdateTwoCommands();
+    }
+
+    private void OnRowsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateTwoCommands();
+
+    private void UpdateTwoCommands()
+    {
+        var two = (DataContext as HabitScreenViewModel)?.Panoramica.Rows.Any(r => r.ShowSessionToggle) == true;
+        Controls.HomeRowsMetrics.SetTwoCommands(TodayRows, two);
     }
 
     // Sul telefono (onda 4, Task 12) le righe di Oggi mostrano i giorni che ci stanno, come la Home: si accorcia la

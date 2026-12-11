@@ -35,6 +35,10 @@ public sealed partial class SessionListViewModel : ObservableObject, IDisposable
     private readonly IClock _clock;
     private readonly List<IDisposable> _subscriptions = [];
     private int _generation;
+    private bool _isRecordingQuick;
+
+    /// <summary>Id della registrazione appena fatta col +1 rapido (per il toast Annulla).</summary>
+    public event EventHandler<Guid>? QuickRecorded;
 
     public Guid HabitNodeId { get; private set; }
     public DayBoundary Boundary { get; private set; } = DayBoundary.Utc;
@@ -74,6 +78,7 @@ public sealed partial class SessionListViewModel : ObservableObject, IDisposable
         HabitNodeId = habitNodeId;
         Boundary = boundary;
         SelectedDay = day;
+        AddQuickCommand.NotifyCanExecuteChanged();
 
         var list = await CompletionDay.ListAsync(_completions, habitNodeId, boundary, day, ct).ConfigureAwait(true);
         if (generation != _generation) return;
@@ -117,6 +122,35 @@ public sealed partial class SessionListViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void CloseEdit() => ActiveEdit = null;
+
+    private bool CanAddQuick() => HabitNodeId != Guid.Empty && !_isRecordingQuick;
+
+    /// <summary>Registra +1 sessione rapida (senza durata né foglio) sul giorno selezionato (P1 telefono).</summary>
+    [RelayCommand(CanExecute = nameof(CanAddQuick))]
+    private async Task AddQuickAsync(CancellationToken ct)
+    {
+        if (!CanAddQuick()) return;
+        _isRecordingQuick = true;
+        AddQuickCommand.NotifyCanExecuteChanged();
+        try
+        {
+            var (timestamp, ms, isRetroactive) = CompletionStamp.For(Boundary, _clock, SelectedDay);
+            var recordedId = await _completions.RecordAsync(new Completion
+            {
+                HabitNodeId = HabitNodeId,
+                CompletedAt = timestamp,
+                CompletedAtMs = ms,
+                IsRetroactive = isRetroactive,
+            }, ct: ct).ConfigureAwait(true);
+            await ReloadAsync(ct).ConfigureAwait(true);
+            QuickRecorded?.Invoke(this, recordedId);
+        }
+        finally
+        {
+            _isRecordingQuick = false;
+            AddQuickCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     private void OpenEditor(SessionEditViewModel edit)
     {

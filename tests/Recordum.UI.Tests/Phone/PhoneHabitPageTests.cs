@@ -114,6 +114,7 @@ public class PhoneHabitPageTests
         RadioButton[] segments =
         [
             Named<RadioButton>(view, "SegmentPanoramica"),
+            Named<RadioButton>(view, "SegmentOggi"),
             Named<RadioButton>(view, "SegmentDiario"),
             Named<RadioButton>(view, "SegmentCronologia"),
             Named<RadioButton>(view, "SegmentNote"),
