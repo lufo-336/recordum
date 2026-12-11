@@ -1,4 +1,4 @@
-# Onda 5 — registrare tutto dal telefono: piano
+﻿# Onda 5 — registrare tutto dal telefono: piano
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -549,7 +549,10 @@ public Task<bool> RecordNextSetAndContinueAsync(CancellationToken ct = default);
 
 ### Task 5: `ICameraCapture` e scatto nella Galleria Android senza `CAMERA` né `IS_PENDING` (Sonda 4)
 
-- [ ] In corso 2026-12-09 (Claude + agy): Step 1–2 a codice, Step 3 senza il Galaxy.
+- [x] Fatto 2026-12-11 (Claude + agy): Step 1–2 a codice il 2026-12-09; Step 3 sul Galaxy col foglio del Task 6 —
+  scatto in verticale (rotazione 270°) importato dritto, "annulla" senza righe vuote in `Pictures/Recordum` (controllato
+  con `content query` su MediaStore). Sotto, la cronaca del 2026-12-09.
+- [ ] (storico) In corso 2026-12-09 (Claude + agy): Step 1–2 a codice, Step 3 senza il Galaxy.
   - Claude: `PendingCameraCaptureStore` (scrittura atomica, file rovinato = vuoto, sweep che riprova le cancellazioni
     fallite, `SweepTempFiles`, `NewTempPath`; 13 test, rosso provato), `ICameraCapture`, `AndroidCameraCapture` (riga
     MediaStore senza `IS_PENDING`, URI salvato prima di lanciare, riga cancellata se annullata o a 0 byte, copia in
@@ -654,6 +657,21 @@ public interface ICameraCapture // nuovo
 ---
 
 ### Task 6: Foglio "Nota veloce con le foto" (`PhoneQuickNoteSheet`) e instradamento Diario/Nota veloce
+
+- [ ] A codice 2026-12-11 (Claude + agy), manca solo la prova dei `#tag` sul Galaxy (TEL5-7 nel tracker):
+  - Claude: stringhe, test rossi `JournalQuickEntryCameraTests` e `PhoneQuickNoteSheetTests`, guardia `IsInserting`
+    durante lo scatto (rosso provato); agy (Hydrogen high, brief `.superpowers/sdd/2026-12-04-telefono-onda-5/`): il
+    ViewModel (3df3a6f8, 71 s) e il foglio con l'instradamento (b230af8c, 216 s). Lezione: nei test headless alzare
+    `ClickEvent` non esegue il `Command` del pulsante: l'helper `Click` del test lo esegue.
+  - review agy (Hydrogen xhigh, 413 s: 2 ALTA, 4 MEDIA, 1 BASSA, tutte vere), corrette da agy in cacf55fa: `TrySaveAsync`
+    (Recorded solo se la voce è scritta), token del foglio che annulla lo scatto alla chiusura, flush della bozza prima
+    dello scope della Home (in `finally`, Claude), Scatta/Galleria/Salva fermi durante un import, `TagMenuController` della
+    pagina sotto che non azzera i suggerimenti del foglio, `Focusable=False` sui suggerimenti, Indisponibile = errore.
+  - verificato: Presentation verde (tranne i 6 noti della cultura it-IT su questo PC), UI `PhoneQuickNoteSheetTests` 10/10,
+    `PhoneHabitPageTests`, `PhoneShellTests`, `JournalQuickEntryViewTests`, `JournalDiaryEditorViewTests`,
+    `IconCatalogTests` (81 chiavi); CI verde su linux, windows e android (48674891203). PNG `phone-sheet-quicknote-*`
+    guardati. Sul Galaxy: foglio, scatto, annulla e Salva ok; i `#tag` non compaiono (TEL5-7, da provare su cacf55fa).
+
 
 **Livello:** Sonnet (Claude per aggiornamento `JournalQuickEntryViewModel` e test foto/camera; **agy** per `PhoneQuickNoteSheet`
 XAML dai mockup `fogli.html` schermo 7).

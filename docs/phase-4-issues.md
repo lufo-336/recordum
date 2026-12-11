@@ -26,6 +26,8 @@
   `QuitCommand` senza consumatori, nessun test che il ticker riparta dopo `Clear()` · `reported`
 - **R9-M1…M8** — i minori della review di R9 · `reported`
 
+**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono · tutti `reported`
+
 **Trovati in F1 (sezione "Onda F1")**
 - **F1-PERF1** — la Home con 300 righe: era ≈ 3,8 s a caldo contro il budget di 500 ms (E9/E20); ora ≈ 115 ms in
   headless con la lista piatta virtualizzata (branch `f2-perf1-home`) · `fixed`, manca la verifica a schermo · **F1-SEC1** — `recordum.db`/`-wal`/`-shm` nascevano 0644: `fixed` in F2c (0600, verifica a schermo) · **F1-RAIL1** — rail e Ctrl+4/Ctrl+5 spenti: Impostazioni riacceso in F2c; F6 e F7 riaccendono i propri · **F1-ICON1** — il glifo
@@ -2851,3 +2853,30 @@ Fuori dall'onda non resta niente di aperto; B9 ha la sua immagine di confronto
     testo stia nella sua colonna; la × della ricaduta in Larga era quasi un puntino (`home-ricaduta-comfortable-light`):
     ora `Brush.TextMuted`, un gradino sopra il tenue, come la × di Segni; in `habit-abstinence-*` "Segna una ricaduta…"
     sembrava rosso solo perché la fixture era cremisi: l'astinenza della fixture ora è ambra.
+
+## Telefono, onda 5 — prova sul Galaxy del 2026-12-10/11 (`TEL5-*`)
+
+Trovati dall'autore usando l'app sul Galaxy S21 (build `telefono-onda5`, app reinstallata coi dati vuoti). Caso reale
+usato per tutti: l'abitudine **Alan Wake 2** (contatore con due campi, Quantità "sessione" e Tempo in ore, più il
+cronometro).
+
+- **TEL5-1 — il modello "sessioni con durata" confonde** · `reported` · L'autore vuole contare le sessioni di gioco
+  del giorno e quanto dura ognuna. Si aspetta: +1 secco; ▶/■ che registra da solo +1 sessione **e** la durata; poter
+  aggiungere o correggere entrambi i valori, anche di una sessione già registrata. Oggi il creatore lascia comporre un
+  contatore con "sessione" + "Tempo": il cronometro riempie solo il Tempo (la "sessione" resta vuota nei giri
+  cronometrati), la manuale ha "sessione 1" e "3 h", e non si capisce cosa è stato registrato. Il caso "Sessione"
+  (`timer_mode='session'`, una registrazione = una sessione) esiste già ma il creatore non ci porta. È la questione
+  parcheggiata del "contatore ripetibile" (memoria `recordum-counter-repeatability-rethink`): da decidere con mockup.
+- **TEL5-2 — la barra in basso è troppo alta** · `reported` · toglie molto spazio a 360 × 780.
+- **TEL5-3 — la pagina dell'abitudine è troppo carica** · `reported` · "overwhelming", anche per testa e barra alte.
+- **TEL5-4 — la tastiera schiaccia o copre ovunque** · `reported` · aperta per un valore comprime la pagina; nel diario
+  copre il testo (il diario a tutto schermo con la barra sopra la tastiera è il Task 7). Va trattata come difetto comune.
+- **TEL5-5 — aggiunta manuale impaginata male, × difficile da prendere** · `reported`.
+- **TEL5-6 — "1 di fila" in cima alla pagina si legge come "una registrazione"** · `reported` · è la serie in giorni;
+  con più registrazioni nello stesso giorno resta 1, e l'autore non capiva cosa avesse segnato.
+- **TEL5-7 — i suggerimenti `#tag` nel foglio Nota veloce non compaiono sul telefono** · `reported` · in headless
+  funzionano (`PhoneQuickNoteSheetTests`). Ipotesi: (1) foglio aperto dalla pagina, col composer sotto che azzerava i
+  suggerimenti (corretto in `cacf55fa`); (2) la tastiera Samsung tiene `#pr` in composizione e il testo non cambia
+  finché la parola non è confermata. Prova chiesta all'autore sulla build `cacf55fa`.
+- Non era un difetto: il "2" diventato "1" sulla Home dopo la reinstallazione era il cambio di giorno (le registrazioni
+  col cronometro alle 23:5x del 10, la manuale dopo mezzanotte).
