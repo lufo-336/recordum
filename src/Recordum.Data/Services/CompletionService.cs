@@ -140,13 +140,15 @@ public sealed partial class CompletionService(
 
     private static DateTimeOffset ResolveNearestLocalTime(TimeZoneInfo tz, long origStartMs, TimeOnly targetTime)
     {
+        // Solo orari locali candidati (la mezzanotte di calendario dell'inizio ±1): nessun giorno di appartenenza si
+        // deriva qui, quello lo controlla DayBoundary in CorrectSessionAsync.
         var local = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(origStartMs), tz);
-        var startDate = DateOnly.FromDateTime(local.DateTime);
+        var wallAtTarget = local.DateTime.Date + targetTime.ToTimeSpan();
         DateTimeOffset best = default;
         var bestDistance = long.MaxValue;
-        foreach (var date in (DateOnly[])[startDate, startDate.AddDays(-1), startDate.AddDays(1)])
+        foreach (var wall in (DateTime[])[wallAtTarget, wallAtTarget.AddDays(-1), wallAtTarget.AddDays(1)])
         {
-            var candidate = ResolveLocalWallTime(tz, date, targetTime);
+            var candidate = ResolveLocalWallTime(tz, wall);
             var distance = Math.Abs(candidate.ToUnixTimeMilliseconds() - origStartMs);
             if (distance < bestDistance)
             {
@@ -161,15 +163,15 @@ public sealed partial class CompletionService(
         DayBoundary boundary, DateOnly recordDay, TimeOnly targetTime, string paramName)
     {
         var calendarDate = targetTime >= boundary.ResetTime ? recordDay : recordDay.AddDays(1);
-        var instant = ResolveLocalWallTime(boundary.TimeZone, calendarDate, targetTime);
+        var instant = ResolveLocalWallTime(boundary.TimeZone, calendarDate.ToDateTime(targetTime));
         if (boundary.DayOf(instant) != recordDay)
             throw new ArgumentOutOfRangeException(paramName, "Time falls outside the completion's record day.");
         return instant;
     }
 
-    private static DateTimeOffset ResolveLocalWallTime(TimeZoneInfo tz, DateOnly calendarDate, TimeOnly targetTime)
+    private static DateTimeOffset ResolveLocalWallTime(TimeZoneInfo tz, DateTime wall)
     {
-        var wall = calendarDate.ToDateTime(targetTime);
+        wall = DateTime.SpecifyKind(wall, DateTimeKind.Unspecified);
         while (tz.IsInvalidTime(wall)) wall = wall.AddMinutes(1);
         var offset = tz.IsAmbiguousTime(wall)
             ? tz.GetAmbiguousTimeOffsets(wall).Max()
