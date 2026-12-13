@@ -4,7 +4,7 @@
 > Qui non entra cronaca (sta in `docs/MILESTONES.md`) e non entrano checklist (stanno in `docs/CHECKLIST.md`).
 > Il *perché* del prodotto è in `docs/PRODUCT.md`; i finding nel tracker `docs/phase-4-issues.md`.
 
-## Dove siamo — 2026-12-11
+## Dove siamo — 2026-12-13
 
 - **In `main`** (`40c31c12`, fast-forward del 2026-11-17, CI verde): la shell Avalonia con Home, registrazione dei
   cinque tipi, creare e configurare, dati al sicuro (portachiavi, backup, ripristino), diario con tag e foto, SQLite3MC,
@@ -16,13 +16,14 @@
   corretti); CI verde su linux, windows e android (`7133386b`); prove sul Galaxy degli Step 3 dei Task 11 e 12 da fare,
   poi Task 13 (avvio sotto i 3 s) e 14 (chiusura) (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
 - **`telefono-onda5`** (da `telefono-onda4`, piano `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`), al
-  2026-12-11: Task 1–6 e 10 fatti (5 e 6 provati sul Galaxy: fotocamera, foglio Nota veloce, `#tag`); Task 7 (diario a
-  tutto schermo) a codice, correzioni della review in verifica; restano 8 (notifica del timer), 9 (cartella SAF e
-  backup dal telefono), 11 (giro visivo a 360 × 780), 12 (chiusura). Sul Galaxy l'app ora è firmata con la chiave
-  del PC Windows (reinstallata il 2026-12-10, dati di prova).
-- **Prova dell'autore sul Galaxy (2026-12-10/11)**: tracker `TEL5-*`. Il più importante è **TEL5-1**, il modello delle
-  sessioni con durata (caso reale: Alan Wake 2), da decidere in un **brainstorming coi mockup** nella prossima sessione
-  con l'autore, prima dei Task 8 e 11; poi TEL5-2/3/5 (barra in basso, pagina carica, aggiunta manuale) nel Task 11.
+  2026-12-13: Task 1–7 e 10 fatti; il piano delle sessioni con durata (TEL5-1,
+  `docs/superpowers/plans/2026-12-11-sessioni-con-durata.md`) a codice con review corretta e CI verde, **da provare sul
+  Galaxy con l'autore** (dal PC Windows: l'app è firmata con la sua chiave). Il 2026-12-13, dal Mac (senza Android SDK),
+  si lavora a ciò che non chiede il telefono: Task 11 (giro visivo a 360 × 780 coi PNG) e TEL5-6. Restano 8 (notifica
+  del timer), 9 (cartella SAF e backup dal telefono), 12 (chiusura).
+- **Prova dell'autore sul Galaxy (2026-12-10/11)**: tracker `TEL5-*`. TEL5-1/2/3 corretti (da provare sul Galaxy),
+  TEL5-5 corretto per le sessioni (gli altri fogli nel Task 11), TEL5-7 verificato; aperti TEL5-4 (tastiera) e TEL5-6
+  («1 di fila» senza unità).
 - **Il percorso è stato ridisegnato il 2026-11-10**
   (`docs/superpowers/specs/2026-11-10-v1-ux-review-and-path-design.md`, con le decisioni dell'autore al §6):
   la giornata prima delle schermate; **un APK Android nella v1.0** (l'autore userà l'app soprattutto dal telefono, il
