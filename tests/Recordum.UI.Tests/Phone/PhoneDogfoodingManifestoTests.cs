@@ -396,6 +396,10 @@ public class PhoneDogfoodingManifestoTests
 
             // Dopo qualche ora, la Ricaduta dal foglio.
             db.Clock.Now += TimeSpan.FromHours(3);
+            // In headless la Home non batte da sola (HomeClockTicker senza sorgente): il battito si dà a mano, o la
+            // riga resta a 0:00:00 mentre il foglio dice «libero da 3h 0m».
+            var row = s.Home.Rows.Single(r => r.HabitNodeId == id);
+            row.RefreshClock();
             await PumpAsync();
             var sheet = await OpenSheetAsync<PhoneRelapseSheet>(s, id);
             s.Shell.Today.StackDepth.Should().Be(1, "il foglio si apre sopra la Home");

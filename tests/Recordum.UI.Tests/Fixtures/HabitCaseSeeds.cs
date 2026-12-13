@@ -83,11 +83,13 @@ internal static class HabitCaseSeeds
             foreach (var d in Days)
             {
                 var at = Now.AddDays(-d).AddHours(-1);
-                var values = defs.Select(m => m.Type switch
+                // La scala prima del Decimal: dalla 2.20 il servizio rende Decimal ogni campo con scala, e il ramo
+                // Decimal le dava 40–45 su una scala 1–5 (la riga leggeva «Molto buono · 40»). Valore vero in value_decimal.
+                var values = defs.Select(m => m switch
                 {
-                    MetricType.Seconds => new CompletionValue { MetricDefinitionId = m.Id, ValueSeconds = 1200 + 60 * d },
-                    MetricType.Decimal => new CompletionValue { MetricDefinitionId = m.Id, ValueDecimal = 40 + d % 3 * 2.5m },
-                    _ when m.ScaleTemplateId is not null => new CompletionValue { MetricDefinitionId = m.Id, ValueInteger = 1 + d % 5 },
+                    { ScaleTemplateId: not null } => new CompletionValue { MetricDefinitionId = m.Id, ValueDecimal = 1 + d % 5 },
+                    { Type: MetricType.Seconds } => new CompletionValue { MetricDefinitionId = m.Id, ValueSeconds = 1200 + 60 * d },
+                    { Type: MetricType.Decimal } => new CompletionValue { MetricDefinitionId = m.Id, ValueDecimal = 40 + d % 3 * 2.5m },
                     _ => new CompletionValue { MetricDefinitionId = m.Id, ValueInteger = 10 + d },
                 }).ToList();
                 await sp.GetRequiredService<ICompletionService>().RecordAsync(new Completion
