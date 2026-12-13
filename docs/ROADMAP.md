@@ -20,7 +20,12 @@
   `docs/superpowers/plans/2026-12-11-sessioni-con-durata.md`) a codice con review corretta e CI verde, **da provare sul
   Galaxy con l'autore** (dal PC Windows: l'app è firmata con la sua chiave). Il 2026-12-13, dal Mac (senza Android SDK),
   fatti TEL5-6 (didascalie della serie in giorni) e Task 11 (manifesto a 360 × 780, due difetti corretti). Restano 8
-  (notifica del timer), 9 (cartella SAF e backup dal telefono), 12 (chiusura); PNG del Task 11 da guardare con l'autore.
+  (notifica del timer), 9 (cartella SAF e backup dal telefono), 12 (chiusura); CI verde a `8049bbeb`.
+  **Si riprende dal PC Windows**: (1) APK sul Galaxy con `scripts/android/install-phone.ps1` (avvisare prima di
+  reinstallare) e prova con l'autore di sessioni con durata (Alan Wake 2 ricreato con «Sessioni con durata»: +1, ▶/■,
+  correzione, Libera), fogli rivisti nel Task 11, didascalie della serie (TEL5-6), barra in basso e pagina (TEL5-2/3);
+  (2) PNG del Task 11 (`phone-manifesto-*`) con l'autore, con la nota del nome dell'astinenza troncato a 360 px;
+  (3) Task 8 e 9, che sul PC si compilano anche nella parte Android.
 - **Prova dell'autore sul Galaxy (2026-12-10/11)**: tracker `TEL5-*`. TEL5-1/2/3 corretti (da provare sul Galaxy),
   TEL5-5 corretto per le sessioni (gli altri fogli nel Task 11), TEL5-7 verificato; TEL5-6 corretto il 2026-12-13;
   aperto TEL5-4 (tastiera).
