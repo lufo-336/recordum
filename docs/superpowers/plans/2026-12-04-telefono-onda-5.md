@@ -1109,10 +1109,10 @@ public sealed class AndroidClipboard(global::Android.Content.Context context) : 
   trovati: `ScaleMax` a 424 px nel foglio del valore (corretto con `MetricCellView.Stacked`, solo per le celle con scala,
   valori di base spostati negli stili perché un valore locale vinceva sullo stile; asserzione strutturale con rosso provato)
   e Salva del diario a 36 px (→ 40). PNG guardati da Claude. Suite UI: 1275/1278 sul Mac, i 3 rossi
-  (`DiaryEditorKeyboardTests`, undo con Ctrl) sono rossi anche senza le modifiche (piattaforma macOS). **Da vedere**:
-  Umore nella fixture `HabitCaseSeeds.State` mostra «Molto buono · 40» e valori 40–45 sulla riga (semina con
-  `ValueInteger` dopo la 2.20? o la riga?); astinenza: la riga dice «0:00:00» mentre il foglio dice «libero da 3h 0m»
-  (orologio fermo in headless?). Restano i PNG all'autore e la prova sul Galaxy.
+  (`DiaryEditorKeyboardTests`, undo con Ctrl) sono rossi anche senza le modifiche (piattaforma macOS). I due dubbi dei PNG
+  (Umore «Molto buono · 40», astinenza a 0:00:00 sulla riga) erano dei test, non dell'app: semina della scala finita
+  nel ramo Decimal e orologio della Home che in headless non batte, corretti nel commit successivo. Nota minore: a 360 px
+  il nome dell'astinenza si tronca («Smettere di f…») accanto all'orologio. Restano i PNG all'autore e la prova sul Galaxy.
 
 **Livello:** Sonnet per i test end-to-end headless e fix mirati; **Haiku / agy** per generazione fixture/PNG; Claude rivede
 tutti i PNG.
