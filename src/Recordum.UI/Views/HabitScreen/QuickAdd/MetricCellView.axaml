@@ -9,9 +9,36 @@
              x:DataType="qa:SeriesCellViewModel">
   <!-- Una cella per metrica: [nome] [ingresso] [unita]. L'ingresso e' scelto da Kind/Type; i rami non attivi sono
        IsVisible=False (qui non c'e' un template statico da materializzare: sono controlli leggeri). -->
-  <StackPanel Orientation="Horizontal" Margin="0,3,12,3" VerticalAlignment="Center">
-    <TextBlock Text="{CompiledBinding Name}" MinWidth="110" VerticalAlignment="Center" Margin="0,0,8,0"
+  <!-- Stacked (telefono): il nome va sopra e la scala prende tutta la larghezza; senza, il layout e' quello di sempre. -->
+  <!-- I valori di base stanno negli stili, non sugli elementi: un valore locale vincerebbe sullo stile "stacked". -->
+  <UserControl.Styles>
+    <Style Selector="StackPanel#Layout">
+      <Setter Property="Orientation" Value="Horizontal"/>
+    </Style>
+    <Style Selector="TextBlock.CellName">
+      <Setter Property="MinWidth" Value="110"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+    </Style>
+    <Style Selector="StackPanel#ScalePanel">
+      <Setter Property="MinWidth" Value="200"/>
+      <Setter Property="MaxWidth" Value="300"/>
+    </Style>
+    <Style Selector="StackPanel#Layout.stacked">
+      <Setter Property="Orientation" Value="Vertical"/>
+    </Style>
+    <Style Selector="StackPanel#Layout.stacked > TextBlock.CellName">
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+    </Style>
+    <Style Selector="StackPanel#Layout.stacked StackPanel#ScalePanel">
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="MaxWidth" Value="Infinity"/>
+    </Style>
+  </UserControl.Styles>
+  <StackPanel x:Name="Layout" Margin="0,3,12,3" VerticalAlignment="Center">
+    <TextBlock Classes="CellName" Text="{CompiledBinding Name}" VerticalAlignment="Center"
                Foreground="{DynamicResource Brush.TextMuted}"/>
+    <Grid x:Name="InputRow" ColumnDefinitions="Auto,Auto,Auto,Auto">
     <Panel VerticalAlignment="Center">
       <StackPanel x:Name="MeasuredPanel" Orientation="Horizontal"
                   IsVisible="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static qa:MetricInputKind.Measured}}">
@@ -29,7 +56,7 @@
       </StackPanel>
       <TextBox x:Name="TextBoxValue" Width="140" Text="{CompiledBinding TextValue, Mode=TwoWay}"
                IsVisible="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static qa:MetricInputKind.Text}}"/>
-      <StackPanel x:Name="ScalePanel" MinWidth="200" MaxWidth="300"
+      <StackPanel x:Name="ScalePanel"
                   IsVisible="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static qa:MetricInputKind.Scale}}">
         <TextBlock x:Name="ScaleCaption" Text="{CompiledBinding CurrentLabel}" HorizontalAlignment="Center"
                    Margin="0,0,0,2" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Accent}"/>
@@ -49,7 +76,7 @@
         </Grid>
       </StackPanel>
     </Panel>
-    <Button x:Name="ChronoButton" Width="28" Height="28" Padding="0" Margin="6,0,0,0" VerticalAlignment="Center"
+    <Button x:Name="ChronoButton" Grid.Column="1" Width="28" Height="28" Padding="0" Margin="6,0,0,0" VerticalAlignment="Center"
             Background="Transparent" BorderThickness="0" IsVisible="{CompiledBinding IsDuration}"
             Command="{CompiledBinding #Root.Host.ToggleChronoCommand}" CommandParameter="{CompiledBinding}"
             Classes.running="{CompiledBinding IsChronoRunning}">
@@ -73,10 +100,11 @@
               IsVisible="{CompiledBinding IsChronoRunning}"/>
       </Panel>
     </Button>
-    <TextBlock x:Name="ChronoDisplay" Margin="8,0,0,0" VerticalAlignment="Center" FontFamily="{DynamicResource Font.Default}" FontFeatures="+tnum"
+    <TextBlock x:Name="ChronoDisplay" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" FontFamily="{DynamicResource Font.Default}" FontFeatures="+tnum"
                Foreground="{DynamicResource Brush.Accent}" IsVisible="{CompiledBinding IsChronoRunning}"
                Text="{CompiledBinding #Root.Host.ChronoClock.Display}"/>
-    <TextBlock Text="{CompiledBinding UnitLabel}" Margin="6,0,0,0" VerticalAlignment="Center"
+    <TextBlock Grid.Column="3" Text="{CompiledBinding UnitLabel}" Margin="6,0,0,0" VerticalAlignment="Center"
                Foreground="{DynamicResource Brush.TextMuted}" IsVisible="{CompiledBinding ShowUnitLabel}"/>
+    </Grid>
   </StackPanel>
 </UserControl>

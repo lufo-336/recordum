@@ -86,7 +86,7 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="qa:SeriesCellViewModel">
-          <qav:MetricCellView Host="{CompiledBinding #Cells.((qa:CounterSeriesQuickAddViewModel)DataContext)}"/>
+          <qav:MetricCellView Stacked="True" Host="{CompiledBinding #Cells.((qa:CounterSeriesQuickAddViewModel)DataContext)}"/>
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>

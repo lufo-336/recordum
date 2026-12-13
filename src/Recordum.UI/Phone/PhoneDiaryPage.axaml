@@ -103,7 +103,7 @@
                    Foreground="{DynamicResource Brush.TextMuted}" FontFeatures="+tnum"
                    TextTrimming="CharacterEllipsis"/>
       </StackPanel>
-      <Button Grid.Column="2" x:Name="SaveButton" MinHeight="36" VerticalAlignment="Center"
+      <Button Grid.Column="2" x:Name="SaveButton" MinHeight="40" VerticalAlignment="Center"
               HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
               Content="{x:Static res:Strings.Diario_QuickEntry_Save}"/>
     </Grid>
