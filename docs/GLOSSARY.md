@@ -14,9 +14,9 @@ come proposte).
 | state | stato | tipo: un valore che dura finché non lo si cambia | |
 | group | gruppo | abitudini composte insieme | |
 | streak | di fila | giorni consecutivi riusciti: "3 giorni di fila" | streak, serie (in italiano) |
-| current streak | di fila ora | i giorni di fila in corso | serie attuale |
-| best streak | record di fila | il massimo raggiunto: "record: 12" | serie migliore |
-| goal streak | obiettivi di fila | obiettivi raggiunti uno dopo l'altro | serie obiettivo |
+| days in a row (current streak) | giorni di fila | i giorni di fila in corso; sotto la cifra si dice sempre l'unità (TEL5-6) | serie attuale, "di fila" senza unità |
+| best, days (best streak) | record, giorni | il massimo raggiunto: "record: 12" | serie migliore |
+| days on goal (goal streak) | giorni a obiettivo | giorni di fila con l'obiettivo raggiunto | serie obiettivo |
 | streak (in Configure) | Giorni di fila | la riga di Configura e il conteggio ("Conteggio dei giorni di fila") | Modalità streak |
 | sets | serie | unità della palestra: "3 serie da 10" | serie per lo streak |
 | series (chart) | serie | una linea o un gruppo di barre in un grafico | |

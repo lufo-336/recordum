@@ -81,6 +81,24 @@ public sealed class GlossaryGuardTests
         violations.Should().BeEmpty();
     }
 
+    /// <summary>TEL5-6: sotto una cifra della testa, "1 di fila" si leggeva "una registrazione". La serie conta
+    /// giorni, e la didascalia lo dice.</summary>
+    [Theory]
+    [InlineData("Strings.resx", "days")]
+    [InlineData("Strings.it.resx", "giorni")]
+    public void Streak_figure_captions_name_their_unit(string file, string unit)
+    {
+        var values = LoadResx(file);
+        string[] keys = ["Figures.CurrentStreak", "Figures.BestStreak", "Figures.GoalStreak", "Figures.Streak"];
+
+        var violations = keys
+            .Where(k => !values[k].Contains(unit, StringComparison.OrdinalIgnoreCase))
+            .Select(k => $"{k}: {values[k]}")
+            .ToList();
+
+        violations.Should().BeEmpty();
+    }
+
     [Fact]
     public void Every_key_exists_in_both_languages()
     {

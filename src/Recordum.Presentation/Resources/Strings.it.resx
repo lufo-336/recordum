@@ -1999,10 +1999,10 @@ Dettagli: {0}</value>
     <value>Se dimentichi la passphrase, i dati non si possono recuperare: è il prezzo della cifratura.</value>
   </data>
   <data name="Figures.CurrentStreak" xml:space="preserve">
-    <value>di fila ora</value>
+    <value>giorni di fila</value>
   </data>
   <data name="Figures.BestStreak" xml:space="preserve">
-    <value>record di fila</value>
+    <value>record, giorni</value>
   </data>
   <data name="Figures.Pct30" xml:space="preserve">
     <value>30 giorni</value>
@@ -2017,7 +2017,7 @@ Dettagli: {0}</value>
     <value>media 30 g</value>
   </data>
   <data name="Figures.GoalStreak" xml:space="preserve">
-    <value>obiettivi di fila</value>
+    <value>giorni a obiettivo</value>
   </data>
   <data name="Figures.Trend" xml:space="preserve">
     <value>andamento</value>
@@ -2029,7 +2029,7 @@ Dettagli: {0}</value>
     <value>voci della settimana</value>
   </data>
   <data name="Figures.Streak" xml:space="preserve">
-    <value>di fila</value>
+    <value>giorni di fila</value>
   </data>
   <data name="Figures.Entries" xml:space="preserve">
     <value>voci</value>

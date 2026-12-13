@@ -2013,10 +2013,10 @@ Details: {0}</value>
     <value>If you forget the passphrase, your data cannot be recovered: that is the price of encryption.</value>
   </data>
   <data name="Figures.CurrentStreak" xml:space="preserve">
-    <value>current streak</value>
+    <value>days in a row</value>
   </data>
   <data name="Figures.BestStreak" xml:space="preserve">
-    <value>best streak</value>
+    <value>best, days</value>
   </data>
   <data name="Figures.Pct30" xml:space="preserve">
     <value>last 30 days</value>
@@ -2031,7 +2031,7 @@ Details: {0}</value>
     <value>30-day average</value>
   </data>
   <data name="Figures.GoalStreak" xml:space="preserve">
-    <value>goal streak</value>
+    <value>days on goal</value>
   </data>
   <data name="Figures.Trend" xml:space="preserve">
     <value>trend</value>
@@ -2043,7 +2043,7 @@ Details: {0}</value>
     <value>entries this week</value>
   </data>
   <data name="Figures.Streak" xml:space="preserve">
-    <value>streak</value>
+    <value>days in a row</value>
   </data>
   <data name="Figures.Entries" xml:space="preserve">
     <value>entries</value>
