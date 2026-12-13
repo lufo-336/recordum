@@ -2871,7 +2871,7 @@ cronometro).
 - **TEL5-3 — la pagina dell'abitudine è troppo carica** · `fixed` (2026-12-11, `4ddf869a`: mockup P1, testa a tre cifre su una riga, scheda «Oggi» per i contatori a sessioni; da provare sul Galaxy) · "overwhelming", anche per testa e barra alte.
 - **TEL5-4 — la tastiera schiaccia o copre ovunque** · `reported` · aperta per un valore comprime la pagina; nel diario
   copre il testo (il diario a tutto schermo con la barra sopra la tastiera è il Task 7). Va trattata come difetto comune.
-- **TEL5-5 — aggiunta manuale impaginata male, × difficile da prendere** · `fixed` per le sessioni (2026-12-11, `PhoneSessionSheet`: Annulla/Salva testuali e larghi); gli altri fogli restano da rivedere col Task 11 dell'onda 5.
+- **TEL5-5 — aggiunta manuale impaginata male, × difficile da prendere** · `fixed` per le sessioni (2026-12-11, `PhoneSessionSheet`: Annulla/Salva testuali e larghi); gli altri fogli rivisti nel Task 11 (2026-12-13, `75564456`): scala del foglio del valore impilata (usciva a 424 px), Salva del diario a 40 px; da provare sul Galaxy.
 - **TEL5-6 — "1 di fila" in cima alla pagina si legge come "una registrazione"** · `fixed` (2026-12-13: le didascalie della serie dicono l'unità — «giorni di fila», «record, giorni», «giorni a obiettivo» / «days in a row», «best, days», «days on goal»; glossario aggiornato; guardia `Streak_figure_captions_name_their_unit`, rosso provato; da guardare sul Galaxy) · è la serie in giorni;
   con più registrazioni nello stesso giorno resta 1, e l'autore non capiva cosa avesse segnato.
 - **TEL5-7 — i suggerimenti `#tag` nel foglio Nota veloce non compaiono sul telefono** · `verified-fixed` (cacf55fa, provato dall'autore sul Galaxy il 2026-12-11: era l'ipotesi 1) · in headless

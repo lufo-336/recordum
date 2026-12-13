@@ -19,11 +19,11 @@
   2026-12-13: Task 1–7 e 10 fatti; il piano delle sessioni con durata (TEL5-1,
   `docs/superpowers/plans/2026-12-11-sessioni-con-durata.md`) a codice con review corretta e CI verde, **da provare sul
   Galaxy con l'autore** (dal PC Windows: l'app è firmata con la sua chiave). Il 2026-12-13, dal Mac (senza Android SDK),
-  si lavora a ciò che non chiede il telefono: Task 11 (giro visivo a 360 × 780 coi PNG) e TEL5-6. Restano 8 (notifica
-  del timer), 9 (cartella SAF e backup dal telefono), 12 (chiusura).
+  fatti TEL5-6 (didascalie della serie in giorni) e Task 11 (manifesto a 360 × 780, due difetti corretti). Restano 8
+  (notifica del timer), 9 (cartella SAF e backup dal telefono), 12 (chiusura); PNG del Task 11 da guardare con l'autore.
 - **Prova dell'autore sul Galaxy (2026-12-10/11)**: tracker `TEL5-*`. TEL5-1/2/3 corretti (da provare sul Galaxy),
-  TEL5-5 corretto per le sessioni (gli altri fogli nel Task 11), TEL5-7 verificato; aperti TEL5-4 (tastiera) e TEL5-6
-  («1 di fila» senza unità).
+  TEL5-5 corretto per le sessioni (gli altri fogli nel Task 11), TEL5-7 verificato; TEL5-6 corretto il 2026-12-13;
+  aperto TEL5-4 (tastiera).
 - **Il percorso è stato ridisegnato il 2026-11-10**
   (`docs/superpowers/specs/2026-11-10-v1-ux-review-and-path-design.md`, con le decisioni dell'autore al §6):
   la giornata prima delle schermate; **un APK Android nella v1.0** (l'autore userà l'app soprattutto dal telefono, il
