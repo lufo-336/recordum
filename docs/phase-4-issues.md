@@ -2901,7 +2901,7 @@ sessione» (+30 min salvato, cifre aggiornate). Il resto del modello TEL5-1 regg
   cronometro vivo ruba quasi tutto il posto del nome.
 - **TEL5-12 — «0 min oggi» con una sessione di 9 s** · `reported` · la testa della pagina arrotonda ai minuti, la lista
   sotto dice 0:09; sotto il minuto le due cifre si contraddicono.
-- **TEL5-13 — il secondo pulsante (▶/■) sposta tutta la Home** · `reported` · appena esiste un contatore a sessioni, la
+- **TEL5-13 — il secondo pulsante (▶/■) sposta tutta la Home** · `triaged` (2026-12-14, decisione dell'autore: **B′** dei mockup `docs/design/2026-12-14-tel5-13-home-sessioni/` — un solo pulsante ▶/■ per riga, il +1 secco si tocca sulla cella di oggi della striscia, che mostra il numero con un «+» piccolo (solo «+» a zero); area del tocco ~32 × 42 px oltre la cella disegnata; Annulla per 5 s come ora; la colonna dei comandi torna larga un pulsante su tutte le righe) · appena esiste un contatore a sessioni, la
   colonna dei comandi si allarga su **tutte** le righe (`HasSessionRows`): strisce e «+» delle altre abitudini scivolano a
   sinistra e a destra resta un vuoto dove loro non hanno ▶. L'autore: "fotte un po' l'UI della Home". Da ridisegnare
   con mockup (es. riservare lo spazio solo sulla riga a sessioni, o ▶/■ al posto della striscia).
