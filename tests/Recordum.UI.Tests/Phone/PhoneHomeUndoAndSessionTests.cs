@@ -88,6 +88,14 @@ public class PhoneHomeUndoAndSessionTests
             .OfType<Button>()
             .Single(b => b.Name == "QuickLog");
 
+    private static Button TodayIncrementOf(Control root, Guid habitId) =>
+        root.GetVisualDescendants()
+            .OfType<HabitRow>()
+            .Single(r => r.DataContext is HomeRowViewModel vm && vm.HabitNodeId == habitId)
+            .GetVisualDescendants()
+            .OfType<Button>()
+            .Single(b => b.Name == "TodayIncrement");
+
     private static Button SessionToggleOf(Control root, Guid habitId) =>
         root.GetVisualDescendants()
             .OfType<HabitRow>()
@@ -135,13 +143,11 @@ public class PhoneHomeUndoAndSessionTests
         var s = await ShowAsync(db);
         try
         {
-            var plusIcon = ResourceGeometry("Icon.Plus");
             var playIcon = ResourceGeometry("Icon.Play");
             var stopIcon = ResourceGeometry("Icon.Square");
 
-            var quickLog = QuickLogOf(s.Window, id);
-            quickLog.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data
-                .Should().BeSameAs(plusIcon);
+            QuickLogOf(s.Window, id).IsEffectivelyVisible.Should().BeFalse();
+            TodayIncrementOf(s.Window, id).IsEffectivelyVisible.Should().BeTrue();
 
             var sessionToggle = SessionToggleOf(s.Window, id);
             sessionToggle.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data
@@ -157,8 +163,7 @@ public class PhoneHomeUndoAndSessionTests
             s.Undo.IsVisible.Should().BeFalse();
             SessionToggleOf(s.Window, id).GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data
                 .Should().BeSameAs(stopIcon);
-            QuickLogOf(s.Window, id).GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data
-                .Should().BeSameAs(plusIcon);
+            TodayIncrementOf(s.Window, id).IsEffectivelyVisible.Should().BeTrue();
             var timerBar = s.Window.GetVisualDescendants().OfType<TimerStatusBarView>().Single();
             timerBar.IsEffectivelyVisible.Should().BeTrue();
 

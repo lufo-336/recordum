@@ -14,6 +14,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.Home;
@@ -30,8 +31,8 @@ using Xunit;
 
 namespace Recordum.UI.Tests.Phone;
 
-/// <summary>TEL5-1, Task 6 parte A: riga Home R1 a due pulsanti (+1 e ▶/■), cronometro live rosso, allineamento con
-/// DayHeader e riga Libera senza «x di y» né stile scolorito.</summary>
+/// <summary>TEL5-1 / TEL5-13 / TEL5-11: riga Home con il solo ▶/■ a destra, +1 sulla cella di oggi della striscia,
+/// cronometro live corto e rosso, allineamento con DayHeader e riga Libera senza «x di y» né stile scolorito.</summary>
 public class PhoneHomeSessionRowTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 28, 10, 0, 0, TimeSpan.Zero);
@@ -177,7 +178,7 @@ public class PhoneHomeSessionRowTests
     }
 
     [AvaloniaFact]
-    public async Task Session_row_has_two_touch_buttons_with_plus_one_left_of_play_inside_360px()
+    public async Task Session_row_has_play_in_commands_and_plus_one_on_today_cell_inside_360px()
     {
         using var _ = TestCulture.Pin();
         var db = NewDb();
@@ -188,25 +189,24 @@ public class PhoneHomeSessionRowTests
         {
             var quickLog = ButtonOf(s.Window, id, "QuickLog");
             var sessionToggle = ButtonOf(s.Window, id, "SessionToggle");
+            var todayIncrement = ButtonOf(s.Window, id, "TodayIncrement");
 
-            quickLog.IsEffectivelyVisible.Should().BeTrue();
+            quickLog.IsEffectivelyVisible.Should().BeFalse("la colonna a destra tiene un solo pulsante");
             sessionToggle.IsEffectivelyVisible.Should().BeTrue();
-            quickLog.Bounds.Width.Should().BeGreaterThanOrEqualTo(HomeRowsMetrics.TouchTarget);
-            quickLog.Bounds.Height.Should().BeGreaterThanOrEqualTo(HomeRowsMetrics.TouchTarget);
+            todayIncrement.IsEffectivelyVisible.Should().BeTrue();
+
             sessionToggle.Bounds.Width.Should().BeGreaterThanOrEqualTo(HomeRowsMetrics.TouchTarget);
             sessionToggle.Bounds.Height.Should().BeGreaterThanOrEqualTo(HomeRowsMetrics.TouchTarget);
+            todayIncrement.Bounds.Width.Should().BeGreaterThanOrEqualTo(32);
 
-            var qOrigin = quickLog.TranslatePoint(default, s.Window)!.Value;
+            var tOrigin = todayIncrement.TranslatePoint(default, s.Window)!.Value;
             var sOrigin = sessionToggle.TranslatePoint(default, s.Window)!.Value;
-            var qRight = qOrigin.X + quickLog.Bounds.Width;
             var sRight = sOrigin.X + sessionToggle.Bounds.Width;
 
-            qRight.Should().BeLessThanOrEqualTo(sOrigin.X + 0.5, "+1 sta a sinistra di ▶ senza sovrapposizioni");
-            qOrigin.X.Should().BeGreaterThanOrEqualTo(0);
+            tOrigin.X.Should().BeGreaterThanOrEqualTo(0);
+            tOrigin.X.Should().BeLessThan(sOrigin.X, "+1 sulla cella di oggi sta a sinistra di ▶");
             sRight.Should().BeLessThanOrEqualTo(360);
 
-            quickLog.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data
-                .Should().BeSameAs(ResourceGeometry("Icon.Plus"));
             sessionToggle.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data
                 .Should().BeSameAs(ResourceGeometry("Icon.Play"));
         }
@@ -243,13 +243,13 @@ public class PhoneHomeSessionRowTests
             var liveBlock = KeyFigureOf(s.Window, id);
             liveBlock.Classes.Should().Contain("live").And.NotContain("zero");
             var beforeText = liveBlock.Text;
-            beforeText.Should().Be("● 0:00:00");
+            beforeText.Should().Be("● 0:00");
 
             // Avanza IClock + tick
             db.Clock.Now += TimeSpan.FromSeconds(42);
             ticks.TickAll();
             Pump();
-            KeyFigureOf(s.Window, id).Text.Should().NotBe(beforeText).And.Be("● 0:00:42");
+            KeyFigureOf(s.Window, id).Text.Should().NotBe(beforeText).And.Be("● 0:42");
 
             // Ferma con ■ dopo 2m 05s totali
             db.Clock.Now += TimeSpan.FromSeconds(83);
@@ -279,7 +279,7 @@ public class PhoneHomeSessionRowTests
         var s = await ShowAsync(db);
         try
         {
-            Tap(s.Window, ButtonOf(s.Window, id, "QuickLog"));
+            Tap(s.Window, ButtonOf(s.Window, id, "TodayIncrement"));
             await WaitUntilAsync(() => s.Undo.IsVisible && s.Home.Rows.Single(r => r.HabitNodeId == id).KeyFigureText == "1");
 
             s.Timer.IsVisible.Should().BeFalse();
@@ -317,11 +317,15 @@ public class PhoneHomeSessionRowTests
             var actionRow = RowOf(s.Window, actionId);
 
             ButtonOf(s.Window, actionId, "SessionToggle").IsEffectivelyVisible.Should().BeFalse();
+            ButtonOf(s.Window, actionId, "TodayIncrement").IsEffectivelyVisible.Should().BeFalse();
             ButtonOf(s.Window, actionId, "QuickLog").IsEffectivelyVisible.Should().BeTrue();
+            ButtonOf(s.Window, sessionId, "QuickLog").IsEffectivelyVisible.Should().BeFalse();
+            ButtonOf(s.Window, sessionId, "SessionToggle").IsEffectivelyVisible.Should().BeTrue();
+            ButtonOf(s.Window, sessionId, "TodayIncrement").IsEffectivelyVisible.Should().BeTrue();
 
-            var sessionPlusX = ButtonOf(s.Window, sessionId, "QuickLog").TranslatePoint(default, s.Window)!.Value.X;
-            var actionPlusX = ButtonOf(s.Window, actionId, "QuickLog").TranslatePoint(default, s.Window)!.Value.X;
-            Math.Abs(sessionPlusX - actionPlusX).Should().BeLessThanOrEqualTo(0.5, "il +1 di ogni riga cade sotto il +1 della riga a sessioni");
+            var sessionCmdX = ButtonOf(s.Window, sessionId, "SessionToggle").TranslatePoint(default, s.Window)!.Value.X;
+            var actionCmdX = ButtonOf(s.Window, actionId, "QuickLog").TranslatePoint(default, s.Window)!.Value.X;
+            Math.Abs(sessionCmdX - actionCmdX).Should().BeLessThanOrEqualTo(0.5, "▶/■ occupa lo stesso posto del log rapido delle altre righe");
 
             var sessionStrip = sessionRow.GetVisualDescendants().OfType<HeatmapStrip>().Single();
             var actionStrip = actionRow.GetVisualDescendants().OfType<HeatmapStrip>().Single();
@@ -466,45 +470,169 @@ public class PhoneHomeSessionRowTests
         }
     }
 
-    // Copre punto 6 della review: dopo un filtro che nasconde le righe a sessioni TwoCommands torna falso e la colonna comandi torna singola.
     [AvaloniaFact]
-    public async Task Filtering_out_session_rows_restores_single_command_width_and_day_header_alignment()
+    public async Task Session_row_does_not_widen_other_rows()
+    {
+        using var _ = TestCulture.Pin();
+        var dbWithSession = NewDb();
+        dbWithSession.Clock.Now = Now;
+        var sessionId = await CreateSessionCounterAsync(dbWithSession, "Alan Wake 2");
+        Guid actionId;
+        using (var scope = dbWithSession.Provider.CreateScope())
+            actionId = await HabitCaseSeeds.SeedAsync(scope.ServiceProvider, HabitCase.Action);
+
+        var dbPlain = NewDb();
+        dbPlain.Clock.Now = Now;
+        Guid plainActionId;
+        using (var scope = dbPlain.Provider.CreateScope())
+            plainActionId = await HabitCaseSeeds.SeedAsync(scope.ServiceProvider, HabitCase.Action);
+
+        var sWith = await ShowAsync(dbWithSession);
+        var sPlain = await ShowAsync(dbPlain);
+        try
+        {
+            var actionCmdHost = RowOf(sWith.Window, actionId).GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "CommandsHost");
+            var plainCmdHost = RowOf(sPlain.Window, plainActionId).GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "CommandsHost");
+            actionCmdHost.Bounds.Width.Should().Be(plainCmdHost.Bounds.Width);
+
+            var sessionStrip = RowOf(sWith.Window, sessionId).GetVisualDescendants().OfType<HeatmapStrip>().Single();
+            var actionStrip = RowOf(sWith.Window, actionId).GetVisualDescendants().OfType<HeatmapStrip>().Single();
+            var sessionRight = sessionStrip.TranslatePoint(new Point(sessionStrip.Bounds.Width, 0), sWith.Window)!.Value.X;
+            var actionRight = actionStrip.TranslatePoint(new Point(actionStrip.Bounds.Width, 0), sWith.Window)!.Value.X;
+            Math.Abs(sessionRight - actionRight).Should().BeLessThanOrEqualTo(0.5);
+        }
+        finally
+        {
+            sWith.Window.Close();
+            sWith.Shell.Dispose();
+            sPlain.Window.Close();
+            sPlain.Shell.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Today_cell_adds_one_and_shows_undo()
     {
         using var _ = TestCulture.Pin();
         var db = NewDb();
         db.Clock.Now = Now;
-        await CreateSessionCounterAsync(db, "Alan Wake 2");
-        Guid actionId;
-        using (var scope = db.Provider.CreateScope())
-            actionId = await HabitCaseSeeds.SeedAsync(scope.ServiceProvider, HabitCase.Action);
+        var id = await CreateSessionCounterAsync(db, "Alan Wake 2");
         var s = await ShowAsync(db);
         try
         {
-            var homeView = s.Window.GetVisualDescendants().OfType<HomeView>().Single();
-            var metrics = HomeRowsMetrics.Of(homeView);
-            HomeRowsMetrics.GetTwoCommands(homeView).Should().BeTrue();
-            RowOf(s.Window, actionId).GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "CommandsHost")
-                .Bounds.Width.Should().Be(HomeRowsMetrics.CommandsWidth(metrics, twoCommands: true));
+            var row = () => s.Home.Rows.Single(r => r.HabitNodeId == id);
+            row().TodayIncrementIsEmpty.Should().BeTrue();
+            KeyFigureOf(s.Window, id).Text.Should().Be("0");
 
-            s.Home.ToggleTypeFilterCommand.Execute(HabitType.Action);
+            ButtonOf(s.Window, id, "TodayIncrement").Command!.Execute(null);
+            await WaitUntilAsync(() => s.Undo.IsVisible && row().KeyFigureText == "1");
+
+            s.Undo.IsVisible.Should().BeTrue();
+            row().TodayIncrementIsEmpty.Should().BeFalse();
+            KeyFigureOf(s.Window, id).Text.Should().Be("1");
+
+            using var scope = db.Provider.CreateScope();
+            var completions = await scope.ServiceProvider.GetRequiredService<ICompletionService>().ListByHabitAsync(id);
+            completions.Should().ContainSingle().Which.DurationSeconds.Should().BeNull();
+        }
+        finally
+        {
+            s.Window.Close();
+            s.Shell.Dispose();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(HomeRows.Compact)]
+    [InlineData(HomeRows.Marks)]
+    [InlineData(HomeRows.Comfortable)]
+    public async Task Today_cell_touch_area_is_at_least_32_by_row_height(HomeRows rows)
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        db.Clock.Now = Now;
+        await db.Provider.GetRequiredService<HomeRowsPreference>().SetAsync(rows);
+        var id = await CreateSessionCounterAsync(db, "Alan Wake 2");
+        var s = await ShowAsync(db);
+        try
+        {
+            HomeRowsMetrics.SetTouch(s.Shell, true);
             Pump();
 
-            HomeRowsMetrics.GetTwoCommands(homeView).Should().BeFalse();
-            RowOf(s.Window, actionId).GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "CommandsHost")
-                .Bounds.Width.Should().Be(HomeRowsMetrics.CommandsWidth(metrics, twoCommands: false));
+            var rowControl = RowOf(s.Window, id);
+            var menuHost = rowControl.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "MenuHost");
+            var todayIncrement = ButtonOf(s.Window, id, "TodayIncrement");
+            var box = todayIncrement.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "TodayIncrementBox");
+            var metrics = HomeRowsMetrics.Of(rowControl);
 
-            var actionStrip = RowOf(s.Window, actionId).GetVisualDescendants().OfType<HeatmapStrip>().Single();
-            var actionStripRight = actionStrip.TranslatePoint(new Point(actionStrip.Bounds.Width, 0), s.Window)!.Value.X;
-            var dayHeader = s.Window.GetVisualDescendants().OfType<DayHeaderView>().Single();
-            var lastDay = dayHeader.GetVisualDescendants().OfType<Button>().Last();
-            var lastDayRight = lastDay.TranslatePoint(new Point(lastDay.Bounds.Width, 0), s.Window)!.Value.X;
-            Math.Abs(actionStripRight - lastDayRight).Should().BeLessThanOrEqualTo(0.5);
+            todayIncrement.Bounds.Width.Should().BeGreaterThanOrEqualTo(32);
+            todayIncrement.Bounds.Height.Should().BeApproximately(menuHost.Bounds.Height, 0.5);
+            // Il bordo gira attorno alla cella, 2 px per lato fuori dal suo colore (review del 2026-12-14).
+            box.Bounds.Width.Should().Be(metrics.Column + 4);
+            box.Bounds.Height.Should().Be(metrics.CellHeight + 4);
 
-            s.Home.ClearFiltersCommand.Execute(null);
+            // La cella di oggi è l'ultima a destra della striscia: il riquadro le sta centrato sopra.
+            var strip = rowControl.GetVisualDescendants().OfType<HeatmapStrip>().Single();
+            var cellCenterX = strip.TranslatePoint(new Point(strip.Bounds.Width - metrics.Column / 2, 0), s.Window)!.Value.X;
+            var boxCenterX = box.TranslatePoint(new Point(box.Bounds.Width / 2, 0), s.Window)!.Value.X;
+            Math.Abs(cellCenterX - boxCenterX).Should().BeLessThanOrEqualTo(0.5);
+
+            // Col dito ▶/■ ha l'area di 40 px che comincia prima del suo bordo: il +1 non ci deve finire sotto.
+            var toggle = ButtonOf(s.Window, id, "SessionToggle");
+            var incrementRight = todayIncrement.TranslatePoint(new Point(todayIncrement.Bounds.Width, 0), s.Window)!.Value.X;
+            var toggleLeft = toggle.TranslatePoint(default, s.Window)!.Value.X;
+            incrementRight.Should().BeLessThanOrEqualTo(toggleLeft + 0.5);
+        }
+        finally
+        {
+            s.Window.Close();
+            s.Shell.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Past_day_shows_plain_plus_only()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        db.Clock.Now = Now;
+        var id = await CreateSessionCounterAsync(db, "Alan Wake 2");
+        var s = await ShowAsync(db);
+        try
+        {
+            s.Home.PreviousDayCommand.Execute(null);
             Pump();
-            HomeRowsMetrics.GetTwoCommands(homeView).Should().BeTrue();
-            RowOf(s.Window, actionId).GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "CommandsHost")
-                .Bounds.Width.Should().Be(HomeRowsMetrics.CommandsWidth(metrics, twoCommands: true));
+
+            ButtonOf(s.Window, id, "TodayIncrement").IsEffectivelyVisible.Should().BeFalse();
+            ButtonOf(s.Window, id, "SessionToggle").IsEffectivelyVisible.Should().BeFalse();
+            ButtonOf(s.Window, id, "QuickLog").IsEffectivelyVisible.Should().BeTrue();
+        }
+        finally
+        {
+            s.Window.Close();
+            s.Shell.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Running_session_row_keeps_at_least_120px_for_the_name_at_360px()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        db.Clock.Now = Now;
+        await db.Provider.GetRequiredService<HomeRowsPreference>().SetAsync(HomeRows.Compact);
+        var id = await CreateSessionCounterAsync(db, "Allenamento a tempo");
+        using (var scope = db.Provider.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IActiveTimerService>().StartAsync(id, TimerMode.Session);
+        db.Clock.Now += TimeSpan.FromMinutes(42) + TimeSpan.FromSeconds(17);
+
+        var s = await ShowAsync(db);
+        try
+        {
+            KeyFigureOf(s.Window, id).Text.Should().Be("● 42:17");
+            var nameBlock = RowOf(s.Window, id).GetVisualDescendants().OfType<TextBlock>()
+                .Single(t => t.Text == "Allenamento a tempo");
+            nameBlock.Bounds.Width.Should().BeGreaterThanOrEqualTo(120);
         }
         finally
         {

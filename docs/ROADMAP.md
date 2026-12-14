@@ -4,7 +4,7 @@
 > Qui non entra cronaca (sta in `docs/MILESTONES.md`) e non entrano checklist (stanno in `docs/CHECKLIST.md`).
 > Il *perché* del prodotto è in `docs/PRODUCT.md`; i finding nel tracker `docs/phase-4-issues.md`.
 
-## Dove siamo — 2026-12-13
+## Dove siamo — 2026-12-14
 
 - **In `main`** (`40c31c12`, fast-forward del 2026-11-17, CI verde): la shell Avalonia con Home, registrazione dei
   cinque tipi, creare e configurare, dati al sicuro (portachiavi, backup, ripristino), diario con tag e foto, SQLite3MC,
@@ -26,6 +26,7 @@
   correzione, Libera), fogli rivisti nel Task 11, didascalie della serie (TEL5-6), barra in basso e pagina (TEL5-2/3);
   (2) PNG del Task 11 (`phone-manifesto-*`) con l'autore, con la nota del nome dell'astinenza troncato a 360 px;
   (3) Task 8 e 9, che sul PC si compilano anche nella parte Android.
+- **2026-12-14, dal PC Windows**: APK sul Galaxy; Claude ha provato le sessioni con durata col telefono (TEL5-1 regge: ▶/■, +1, Annulla, pagina P1, correzione). Trovati TEL5-8…13; TEL5-13 deciso dall'autore (**B′**: un pulsante ▶/■, +1 sulla cella di oggi, mockup `docs/design/2026-12-14-tel5-13-home-sessioni/`). Piano `docs/superpowers/plans/2026-12-14-tel5-8-13.md` eseguito (agy scrive, Claude verifica e corregge la review): TEL5-8/10/11/12/13 a codice, APK installato. **Si riprende da**: (1) prova dell'autore sul Galaxy di quei cinque punti (ricreare Alan Wake II con «Sessioni con durata»); (2) TEL5-9 (fascia nera sopra la tastiera nel creatore) con TEL5-4, da cercare sul telefono; (3) PNG del Task 11; (4) Task 8, 9, poi 12 dell'onda 5.
 - **Prova dell'autore sul Galaxy (2026-12-10/11)**: tracker `TEL5-*`. TEL5-1/2/3 corretti (da provare sul Galaxy),
   TEL5-5 corretto per le sessioni (gli altri fogli nel Task 11), TEL5-7 verificato; TEL5-6 corretto il 2026-12-13;
   aperto TEL5-4 (tastiera).

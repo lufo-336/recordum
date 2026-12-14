@@ -732,4 +732,43 @@ public class PhoneHabitPageTests
         }
         finally { s.Window.Close(); }
     }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Configura_saved_open_does_not_become_the_initial_section(bool sessionCounter)
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = sessionCounter
+            ? await SeedSessionCounterAsync(db, "Alan Wake 2")
+            : await SeedCaseAsync(db, HabitCase.Measured);
+        using (var scope = db.Provider.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IHabitUiPrefsService>()
+                .UpdateAsync(id, p => p with { OpenColumns = ["Configura"] });
+        }
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var page = Top(s);
+            var vm = page.Subject.Screen;
+            var view = page.Content.Should().BeOfType<PhoneHabitView>().Subject;
+
+            vm.IsConfiguraOpen.Should().BeFalse();
+            vm.IsCronologiaOpen.Should().BeTrue();
+            if (sessionCounter)
+            {
+                Named<Border>(view, "SectionHost").Child.Should().BeOfType<PhoneSessionTodayView>();
+                Named<RadioButton>(view, "SegmentOggi").IsChecked.Should().BeTrue();
+            }
+            else
+            {
+                Named<Border>(view, "SectionHost").Child.Should().BeOfType<CronologiaColumnView>();
+                Named<RadioButton>(view, "SegmentCronologia").IsChecked.Should().BeTrue();
+            }
+        }
+        finally { s.Window.Close(); }
+    }
 }

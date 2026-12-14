@@ -26,7 +26,7 @@
   `QuitCommand` senza consumatori, nessun test che il ticker riparta dopo `Clear()` · `reported`
 - **R9-M1…M8** — i minori della review di R9 · `reported`
 
-**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · gli altri `reported`
+**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home · TEL5-1/2/3/5/6/8/10/11/12/13 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14; 8–13 da provare) · TEL5-4/9 `reported`
 
 **Trovati in F1 (sezione "Onda F1")**
 - **F1-PERF1** — la Home con 300 righe: era ≈ 3,8 s a caldo contro il budget di 500 ms (E9/E20); ora ≈ 115 ms in
@@ -2887,7 +2887,7 @@ nuovo «ProvaSessioni» creato con «Sessioni con durata»: ▶ accende il crono
 ■ registra la sessione con Annulla, +1 registra subito, riassunto «2 · 9s», pagina P1 con la lista e foglio «Correggi
 sessione» (+30 min salvato, cifre aggiornate). Il resto del modello TEL5-1 regge; restano i punti qui sotto.
 
-- **TEL5-8 — il creatore nasconde «Sessioni con durata»** · `reported` · «Come conti?» (Volte / Sessioni con durata /
+- **TEL5-8 — il creatore nasconde «Sessioni con durata»** · `fixed` (2026-12-14, piano `2026-12-14-tel5-8-13`; da provare sul Galaxy): «Come conti?» visibile da subito, nessun segmento acceso finché è un'azione, tolta la casella «Contatore a tap» (anche sul computer) · «Come conti?» (Volte / Sessioni con durata /
   Valori) compare solo dopo aver spuntato «Contatore a tap (+1, senza campi)», e scegliendo «Sessioni con durata» quella
   casella si toglie da sola: la strada passa da un'opzione che dice il contrario (senza campi, un tocco) e la scelta si
   perde facilmente — Alan Wake II è nato «Volte». In Configura il modo di contare non si cambia, quindi l'abitudine va
@@ -2895,13 +2895,13 @@ sessione» (+30 min salvato, cifre aggiornate). Il resto del modello TEL5-1 regg
 - **TEL5-9 — fascia nera fra il creatore e la tastiera** · `reported` · nel creatore, col nome in modifica, fra il
   contenuto e la tastiera resta una fascia nera vuota di ~220 px (su 1080 × 2400). Probabilmente lo stesso difetto
   comune di TEL5-4.
-- **TEL5-10 — la pagina si apre sull'ultima scheda di un'altra abitudine** · `reported` · aperta la pagina di Alan
+- **TEL5-10 — la pagina si apre sull'ultima scheda di un'altra abitudine** · `fixed` (2026-12-14, piano `2026-12-14-tel5-8-13`; da provare sul Galaxy): sul telefono «Configura» non è mai la scheda iniziale · aperta la pagina di Alan
   Wake II su «Configura», la pagina di ProvaSessioni si è aperta su «Configura» invece che su «Oggi».
-- **TEL5-11 — col cronometro acceso il nome sulla riga si tronca** · `reported` · «ProvaSe… ● 0:00:04»: a 360 px il
+- **TEL5-11 — col cronometro acceso il nome sulla riga si tronca** · `fixed` (2026-12-14, piano `2026-12-14-tel5-8-13`; da provare sul Galaxy): cifra viva corta «● 0:42», «● 42:17», «● 1h05» · «ProvaSe… ● 0:00:04»: a 360 px il
   cronometro vivo ruba quasi tutto il posto del nome.
-- **TEL5-12 — «0 min oggi» con una sessione di 9 s** · `reported` · la testa della pagina arrotonda ai minuti, la lista
+- **TEL5-12 — «0 min oggi» con una sessione di 9 s** · `fixed` (2026-12-14, piano `2026-12-14-tel5-8-13`; da provare sul Galaxy): sotto il minuto «9 s» · la testa della pagina arrotonda ai minuti, la lista
   sotto dice 0:09; sotto il minuto le due cifre si contraddicono.
-- **TEL5-13 — il secondo pulsante (▶/■) sposta tutta la Home** · `triaged` (2026-12-14, decisione dell'autore: **B′** dei mockup `docs/design/2026-12-14-tel5-13-home-sessioni/` — un solo pulsante ▶/■ per riga, il +1 secco si tocca sulla cella di oggi della striscia, che mostra il numero con un «+» piccolo (solo «+» a zero); area del tocco ~32 × 42 px oltre la cella disegnata; Annulla per 5 s come ora; la colonna dei comandi torna larga un pulsante su tutte le righe) · appena esiste un contatore a sessioni, la
+- **TEL5-13 — il secondo pulsante (▶/■) sposta tutta la Home** · `fixed` (2026-12-14, piano `2026-12-14-tel5-8-13`; da provare sul Galaxy); decisione dell'autore: **B′** dei mockup `docs/design/2026-12-14-tel5-13-home-sessioni/` — un solo pulsante ▶/■ per riga, il +1 secco si tocca sulla cella di oggi della striscia, che mostra il numero con un «+» piccolo (solo «+» a zero); area del tocco ~32 × 42 px oltre la cella disegnata; Annulla per 5 s come ora; la colonna dei comandi torna larga un pulsante su tutte le righe) · appena esiste un contatore a sessioni, la
   colonna dei comandi si allarga su **tutte** le righe (`HasSessionRows`): strisce e «+» delle altre abitudini scivolano a
   sinistra e a destra resta un vuoto dove loro non hanno ▶. L'autore: "fotte un po' l'UI della Home". Da ridisegnare
   con mockup (es. riservare lo spazio solo sulla riga a sessioni, o ▶/■ al posto della striscia).

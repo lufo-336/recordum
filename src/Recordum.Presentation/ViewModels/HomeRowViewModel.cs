@@ -43,6 +43,17 @@ public sealed partial class HomeRowViewModel : ObservableObject
     /// <summary>Vero quando il contatore a sessioni espone il gesto separato ▶/■ sulla riga (solo su oggi).</summary>
     public bool ShowSessionToggle => !IsGroup && HabitType == Core.Enums.HabitType.Counter && HasSessionTimer && RecordDay is null;
 
+    /// <summary>Vero quando il pulsante singolo a destra fa il log rapido (tutto tranne le righe a sessioni su oggi,
+    /// dove quel posto lo prende ▶/■ e il +1 sta sulla cella di oggi).</summary>
+    public bool ShowQuickLogButton => CanQuickAction && !ShowSessionToggle;
+
+    /// <summary>Vero quando il +1 si tocca sulla cella di oggi della striscia (riga a sessioni, giorno di oggi).</summary>
+    public bool ShowTodayIncrement => ShowSessionToggle && CanQuickAction;
+
+    /// <summary>Vero quando oggi ha zero sessioni registrate, o la striscia è nascosta da Configura: il +1 mostra il «+»
+    /// centrato su un fondo pieno invece del «+» piccolo sopra una cella che non c'è.</summary>
+    public bool TodayIncrementIsEmpty => _todaySessionCount == 0 || StripLength == HomeStrip.None;
+
     public bool CanSessionToggle => ShowSessionToggle && _quickActionSelector is not null;
 
     public QuickLogGlyph SessionToggleGlyph => IsSessionTimerRunning ? QuickLogGlyph.Stop : QuickLogGlyph.Play;
@@ -59,6 +70,8 @@ public sealed partial class HomeRowViewModel : ObservableObject
     {
         _quickActionSelector = selector;
         OnPropertyChanged(nameof(CanQuickAction));
+        OnPropertyChanged(nameof(ShowQuickLogButton));
+        OnPropertyChanged(nameof(ShowTodayIncrement));
         QuickActionCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanSessionToggle));
         SessionToggleCommand.NotifyCanExecuteChanged();
@@ -395,8 +408,12 @@ public sealed partial class HomeRowViewModel : ObservableObject
     {
         if (_sessionTimerStartedAtMs is not { } startedAtMs) return string.Empty;
         var referenceMs = _sessionTimerPausedAtMs ?? _clock?.UtcNowMs ?? startedAtMs;
-        var elapsed = TimeSpan.FromMilliseconds(Math.Max(0, referenceMs - startedAtMs - _sessionTimerAccumulatedPausedMs));
-        return $"● {DurationFormat.FormatStopwatch(elapsed)}";
+        var totalSeconds = Math.Max(0, referenceMs - startedAtMs - _sessionTimerAccumulatedPausedMs) / 1000;
+        long h = totalSeconds / 3600, m = totalSeconds % 3600 / 60, s = totalSeconds % 60;
+        var inv = CultureInfo.InvariantCulture;
+        return h > 0
+            ? string.Create(inv, $"● {h}h{m:00}")
+            : string.Create(inv, $"● {m}:{s:00}");
     }
 
     /// <summary>Il riassunto corto della riga Home (mockup R1, Task 5): «3 · 4h10», «2 · 40m», «1», «0». A 360 px la forma

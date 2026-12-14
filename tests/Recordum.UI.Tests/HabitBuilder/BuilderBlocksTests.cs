@@ -123,7 +123,7 @@ public class BuilderBlocksTests
         quantity.IsEnabled.Should().BeTrue();
         quantity.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Should().Contain(Strings.HabitBuilder_Tile_Quantity_Hint);
 
-        Click(o.Window, Named<CheckBox>(o.View, "CounterCheck"));
+        Click(o.Window, Named<RadioButton>(o.View, "CountHowTimes"));
         o.Vm.CountsOccurrences.Should().BeTrue();
 
         quantity.IsEnabled.Should().BeFalse();

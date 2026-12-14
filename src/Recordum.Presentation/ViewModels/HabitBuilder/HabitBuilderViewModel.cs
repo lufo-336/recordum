@@ -539,9 +539,63 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     public string DerivedTypeLine =>
         string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_DerivedType_Line.Replace("**", string.Empty, StringComparison.Ordinal), DerivedTypeWord);
 
-    /// <summary>True when the current composition allows the Counter block (empty canvas, no abstinence).
-    /// Bound to the Counter CheckBox <c>IsEnabled</c> so it can't be flipped into an invalid state.</summary>
+    /// <summary>True when the current composition allows the "Volte" counter mode (empty canvas, no abstinence).
+    /// Bound to the "Volte" segment <c>IsEnabled</c> so it can't be flipped into an invalid state.</summary>
     public bool CanEnableCounter => HabitCompositionRules.CanEnableCounter(Snapshot());
+
+    /// <summary>True when "Come conti?" is shown: the habit is or can become a Counter (Action or Counter,
+    /// with abstinence off).</summary>
+    public bool ShowCountHow => !Abstinence && DerivedType is HabitType.Action or HabitType.Counter;
+
+    private bool HasMeasuredField => Fields.Any(f => f.Nature is FieldNature.Quantity or FieldNature.Time);
+
+    private bool _valuesHintRequested;
+
+    /// <summary>True when "Valori" was chosen without any Quantity/Time field yet.</summary>
+    public bool ShowCountValuesHint =>
+        ShowCountHow && CounterMode == CounterCountingMode.Values && _valuesHintRequested && !HasMeasuredField;
+
+    /// <summary>True only when the composition derives Counter in Times mode.</summary>
+    public bool IsCountTimes
+    {
+        get => DerivedType == HabitType.Counter && CounterMode == CounterCountingMode.Times;
+        set
+        {
+            if (!value) return;
+            SelectCountMode(CounterCountingMode.Times);
+        }
+    }
+
+    /// <summary>True only when the composition derives Counter in Sessions mode.</summary>
+    public bool IsCountSessions
+    {
+        get => DerivedType == HabitType.Counter && CounterMode == CounterCountingMode.Sessions;
+        set
+        {
+            if (!value) return;
+            SelectCountMode(CounterCountingMode.Sessions);
+        }
+    }
+
+    /// <summary>True only when the composition derives Counter in Values mode.</summary>
+    public bool IsCountValues
+    {
+        get => DerivedType == HabitType.Counter && CounterMode == CounterCountingMode.Values;
+        set
+        {
+            if (!value) return;
+            SelectCountMode(CounterCountingMode.Values);
+        }
+    }
+
+    private void SelectCountMode(CounterCountingMode mode)
+    {
+        _valuesHintRequested = mode == CounterCountingMode.Values;
+        if (CounterMode != mode)
+            CounterMode = mode;
+        else
+            Recompute();
+    }
 
     /// <summary>True when the current composition allows the Abstinence block (no text field, no counter).</summary>
     public bool CanEnableAbstinence => HabitCompositionRules.CanEnableAbstinence(Snapshot());
@@ -560,17 +614,20 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
             switch (value)
             {
                 case CounterCountingMode.Times:
+                    _valuesHintRequested = false;
                     Sessions = false;
                     if (HabitCompositionRules.CanEnableCounter(Snapshot()))
                         CountsOccurrences = true;
                     break;
                 case CounterCountingMode.Sessions:
+                    _valuesHintRequested = false;
                     CountsOccurrences = false;
                     Abstinence = false;
                     RemoveIncompatibleSessionFields();
                     Sessions = true;
                     break;
                 case CounterCountingMode.Values:
+                    _valuesHintRequested = true;
                     CountsOccurrences = false;
                     Sessions = false;
                     break;
@@ -591,6 +648,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         {
             if (value)
             {
+                _valuesHintRequested = false;
                 Sessions = false;
                 CounterMode = CounterCountingMode.Times;
             }
@@ -614,6 +672,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         {
             if (value)
             {
+                _valuesHintRequested = false;
                 CountsOccurrences = false;
                 Abstinence = false;
                 RemoveIncompatibleSessionFields();
@@ -718,6 +777,8 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     {
         TemplateSaved = false;
         DerivedType = HabitCompositionRules.ResolveType(Snapshot());
+        if (HasMeasuredField || !ShowCountHow)
+            _valuesHintRequested = false;
         // GoalBrickViewModel.OnIsAvailableChanged forces HasGoal off when it goes false — the brick
         // switches itself off rather than leaving an orphaned goal in a draft that stopped deriving
         // Counter (e.g. adding a Text field flips it to Journal) or switched to Free schedule.
@@ -731,6 +792,11 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowStreak));
         OnPropertyChanged(nameof(CanEnableCounter));
         OnPropertyChanged(nameof(CanEnableAbstinence));
+        OnPropertyChanged(nameof(ShowCountHow));
+        OnPropertyChanged(nameof(IsCountTimes));
+        OnPropertyChanged(nameof(IsCountSessions));
+        OnPropertyChanged(nameof(IsCountValues));
+        OnPropertyChanged(nameof(ShowCountValuesHint));
         OnPropertyChanged(nameof(FieldsAllowed));
         OnPropertyChanged(nameof(ShowJournalGesture));
         OnPropertyChanged(nameof(DerivedTypeWord));

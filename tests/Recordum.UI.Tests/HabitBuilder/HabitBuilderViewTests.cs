@@ -620,9 +620,12 @@ public class HabitBuilderViewTests
         try
         {
             var countHow = Named<StackPanel>(o.View, "CountHowPanel");
-            countHow.IsEffectivelyVisible.Should().BeFalse("Action non è un contatore");
+            countHow.IsEffectivelyVisible.Should().BeTrue("Action può diventare un contatore");
+            Named<RadioButton>(o.View, "CountHowTimes").IsChecked.Should().NotBeTrue();
+            Named<RadioButton>(o.View, "CountHowSessions").IsChecked.Should().NotBeTrue();
+            Named<RadioButton>(o.View, "CountHowValues").IsChecked.Should().NotBeTrue();
 
-            // State (solo Scala) → ancora nascosto
+            // State (solo Scala) → nascosto
             Click(o.Window, Named<Button>(o.View, "AddScaleButton"));
             o.Vm.DerivedType.Should().Be(HabitType.State);
             countHow.IsEffectivelyVisible.Should().BeFalse();
@@ -642,12 +645,13 @@ public class HabitBuilderViewTests
             countHow.IsEffectivelyVisible.Should().BeFalse();
             Click(o.Window, VisibleNamed<Button>(o.View, "RemoveFieldButton"));
 
-            // Counter (+1) → visibile, Volte selezionato
-            Named<CheckBox>(o.View, "CounterCheck").IsChecked = true;
+            // Volte → Counter (+1), aiuto di Volte visibile
+            Named<RadioButton>(o.View, "CountHowTimes").IsChecked = true;
             Pump();
             o.Vm.DerivedType.Should().Be(HabitType.Counter);
             countHow.IsEffectivelyVisible.Should().BeTrue();
             Named<RadioButton>(o.View, "CountHowTimes").IsChecked.Should().BeTrue();
+            Named<TextBlock>(o.View, "CountHowTimesHelp").IsEffectivelyVisible.Should().BeTrue();
 
             // Passa a Sessioni con durata: tessera Tempo spenta con il suo suggerimento, A intervalli nascosto
             Named<RadioButton>(o.View, "CountHowSessions").IsChecked = true;
@@ -695,10 +699,48 @@ public class HabitBuilderViewTests
             times.IsEnabled.Should().BeFalse();
 
             Click(o.Window, VisibleNamed<Button>(o.View, "RemoveFieldButton"));
-            Named<CheckBox>(o.View, "CounterCheck").IsChecked = true;
-            Pump();
             times.IsEnabled.Should().BeTrue();
+            times.IsChecked = true;
+            Pump();
+            o.Vm.CountsOccurrences.Should().BeTrue();
             times.IsChecked.Should().BeTrue();
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Counter_checkbox_is_gone_and_count_how_is_visible_on_open()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync();
+        try
+        {
+            o.View.GetVisualDescendants().OfType<Control>().Should().NotContain(c => c.Name == "CounterCheck");
+            Named<StackPanel>(o.View, "CountHowPanel").IsEffectivelyVisible.Should().BeTrue();
+            var times = Named<RadioButton>(o.View, "CountHowTimes");
+            var sessions = Named<RadioButton>(o.View, "CountHowSessions");
+            var values = Named<RadioButton>(o.View, "CountHowValues");
+            times.IsChecked.Should().NotBeTrue();
+            sessions.IsChecked.Should().NotBeTrue();
+            values.IsChecked.Should().NotBeTrue();
+
+            var valuesHint = Named<TextBlock>(o.View, "CountHowValuesHint");
+            valuesHint.IsEffectivelyVisible.Should().BeFalse();
+            Named<TextBlock>(o.View, "CountHowTimesHelp").IsEffectivelyVisible.Should().BeFalse();
+            Named<TextBlock>(o.View, "CountHowHelp").IsEffectivelyVisible.Should().BeFalse();
+
+            // Scegliere Valori senza campi mostra il suggerimento senza accendere il segmento.
+            Click(o.Window, values);
+            o.Vm.DerivedType.Should().Be(HabitType.Action);
+            values.IsChecked.Should().NotBeTrue();
+            valuesHint.IsEffectivelyVisible.Should().BeTrue();
+            valuesHint.Text.Should().Be(Recordum.Presentation.Resources.Strings.HabitBuilder_CountHow_Values_Hint);
+
+            // Aggiungere Quantità accende Valori e nasconde il suggerimento.
+            Click(o.Window, Named<Button>(o.View, "AddQuantityButton"));
+            o.Vm.DerivedType.Should().Be(HabitType.Counter);
+            values.IsChecked.Should().BeTrue();
+            valuesHint.IsEffectivelyVisible.Should().BeFalse();
         }
         finally { o.Window.Close(); o.Scope.Dispose(); }
     }

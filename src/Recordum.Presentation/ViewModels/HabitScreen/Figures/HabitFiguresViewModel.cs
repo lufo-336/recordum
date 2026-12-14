@@ -425,10 +425,18 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
 
     private static string Int(int n) => n.ToString("N0", CultureInfo.CurrentCulture);
 
-    /// <summary>Una quantità, o un tempo in secondi scritto in minuti interi.</summary>
-    private static string Amount(decimal value, bool isTime) => isTime
-        ? Fmt(Strings.Figures_Value_Minutes, Int((int)Math.Round(value / 60m, MidpointRounding.AwayFromZero)))
-        : Dec(value);
+    /// <summary>Una quantità, o un tempo in secondi scritto in minuti interi (in secondi sotto il minuto).</summary>
+    private static string Amount(decimal value, bool isTime)
+    {
+        if (!isTime) return Dec(value);
+        if (value > 0m && value < 60m)
+        {
+            var secs = (int)Math.Round(value, MidpointRounding.AwayFromZero);
+            if (secs is > 0 and < 60)
+                return Fmt(Strings.Figures_Value_Seconds, Int(secs));
+        }
+        return Fmt(Strings.Figures_Value_Minutes, Int((int)Math.Round(value / 60m, MidpointRounding.AwayFromZero)));
+    }
 
     /// <summary>Secondi in ore: una cifra decimale sotto le 10 ore, intere da lì.</summary>
     private static string Hours(decimal seconds)

@@ -288,19 +288,17 @@ public sealed partial class PhoneHabitView : HabitCommandScope
 
     private static PhoneSection InitialSection(HabitScreenViewModel vm)
     {
-        // Un contatore a sessioni apre su «Oggi» (P1, Task 5), tranne quando tra le colonne salvate c'è Note o Configura senza Cronologia.
+        // Un contatore a sessioni apre su «Oggi» (P1, Task 5), tranne quando tra le colonne salvate c'è Note senza Cronologia;
+        // Configura è un'azione e non si apre mai da sola all'ingresso (TEL5-10).
         if (vm.HasSessions)
         {
-            if (!vm.IsCronologiaOpen)
-            {
-                if (vm.IsNoteOpen && IsApplicable(vm, PhoneSection.Note)) return PhoneSection.Note;
-                if (vm.IsConfiguraOpen && IsApplicable(vm, PhoneSection.Configura)) return PhoneSection.Configura;
-            }
+            if (!vm.IsCronologiaOpen && vm.IsNoteOpen && IsApplicable(vm, PhoneSection.Note))
+                return PhoneSection.Note;
             return PhoneSection.Oggi;
         }
         foreach (var section in SectionOrder)
         {
-            if (section == PhoneSection.Oggi) continue;
+            if (section is PhoneSection.Oggi or PhoneSection.Configura) continue;
             if (IsApplicable(vm, section) && IsFlagOpen(vm, UnderlyingColumn(section)))
                 return section;
         }

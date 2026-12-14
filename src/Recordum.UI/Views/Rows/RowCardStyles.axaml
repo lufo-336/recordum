@@ -19,11 +19,14 @@
             Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
     <Setter Property="Opacity" Value="{DynamicResource Opacity.RowTint}"/>
   </Style>
+  <Style Selector="Border.habitblock Border.todaytint">
+    <Setter Property="Opacity" Value="{DynamicResource Opacity.RowTint}"/>
+  </Style>
   <!-- L'intestazione di un gruppo non è una card: niente pannello sotto, solo la barra e il nome. -->
   <Style Selector="Border.habitblock.group">
     <Setter Property="Background" Value="Transparent"/>
   </Style>
-  <Style Selector="Border.habitblock.selected Border.tint, Border.habitblock.droptarget Border.tint">
+  <Style Selector="Border.habitblock.selected Border.tint, Border.habitblock.droptarget Border.tint, Border.habitblock.selected Border.todaytint, Border.habitblock.droptarget Border.todaytint">
     <Setter Property="Opacity" Value="{DynamicResource Opacity.RowTintSelected}"/>
   </Style>
   <Style Selector="Border.habitblock.selected" x:DataType="vm:HomeRowViewModel">
@@ -114,6 +117,33 @@
     <Setter Property="StrokeThickness" Value="2"/>
     <Setter Property="StrokeLineCap" Value="Round"/>
     <Setter Property="StrokeJoin" Value="Round"/>
+  </Style>
+
+  <!-- TEL5-13: +1 sopra la cella di oggi per i contatori a sessioni; l'area toccabile è >= 32 px × riga. -->
+  <Style Selector="Button.todayincrement">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.todayincrement:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Opacity" Value="0.85"/>
+  </Style>
+  <Style Selector="Button.todayincrement:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Opacity" Value="0.7"/>
   </Style>
 
   <!-- Cifra chiave: muta di default, smorzata a zero (2.1-bis, A13a), rossa col cronometro acceso (TEL5-1). -->

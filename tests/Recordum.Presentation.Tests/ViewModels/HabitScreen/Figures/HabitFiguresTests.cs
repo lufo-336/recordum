@@ -538,4 +538,21 @@ public sealed class HabitFiguresTests : IDisposable
         vm.Items[1].Caption.Should().Be("Ultima volta");
         vm.Items[1].Value.Should().Be("ieri");
     }
+
+    [Fact]
+    public async Task Session_under_one_minute_shows_seconds_and_zero_stays_minutes()
+    {
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Session, Boundary);
+        vm.Items[0].Value.Should().Be("0 min");
+
+        Record(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), 9);
+        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Session, Boundary);
+        vm.Items[0].Value.Should().Be("9 s");
+
+        _completions.Store.Clear();
+        Record(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), 90);
+        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Session, Boundary);
+        vm.Items[0].Value.Should().Be("2 min");
+    }
 }

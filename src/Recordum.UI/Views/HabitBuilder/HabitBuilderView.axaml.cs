@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Reactive;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Recordum.UI.Behaviors;
 using Avalonia.Data.Converters;
@@ -76,6 +77,16 @@ public partial class HabitBuilderView : UserControl
         CountHowTimes.GroupName = countHowGroup;
         CountHowSessions.GroupName = countHowGroup;
         CountHowValues.GroupName = countHowGroup;
+        // Finché il tipo resta Azione, toccare «Valori» mostra il suggerimento ma non lascia acceso il segmento.
+        CountHowValues.IsCheckedChanged += (_, _) =>
+        {
+            if (CountHowValues.IsChecked == true && DataContext is HabitBuilderViewModel { IsCountValues: false })
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (CountHowValues.IsChecked == true && DataContext is HabitBuilderViewModel { IsCountValues: false })
+                        CountHowValues.IsChecked = false;
+                });
+        };
         // Ciò che si salva è ciò che si vede: un testo rifiutato dal binding (altro separatore, raggruppamento)
         // svuota il valore, cosi' Lancia non salva quello vecchio mentre la casella mostra altro (come MetricCellView).
         RejectedTextGuard.Watch<HabitBuilderViewModel>(WeeklyTargetBox, this, vm => vm.Schedule.WeeklyTarget = null);

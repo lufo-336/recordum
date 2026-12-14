@@ -594,11 +594,12 @@ public class PhoneDogfoodingManifestoTests
             s.Shell.Sheet.IsOpen.Should().BeFalse();
 
             // Sessione: ▶ dalla riga, poi ■ dopo 2m 05s → una registrazione con durata.
-            AssertFingerTargets(RowOf(s.Window, sessionId), "allenamento: riga sessione", b => b.Name is "QuickLog" or "SessionToggle");
+            AssertFingerTargets(RowOf(s.Window, sessionId), "allenamento: riga sessione", b => b.Name is "QuickLog" or "SessionToggle" or "TodayIncrement");
             AssertNoTextBeyondTheEdge(s.Window, RowOf(s.Window, sessionId), "allenamento: riga sessione");
             Tap(s.Window, SessionToggleOf(s.Window, sessionId));
             await WaitUntilAsync(() => s.Timer.IsVisible && RowVm(s, sessionId)?.SessionToggleGlyph == QuickLogGlyph.Stop);
             s.Timer.IsVisible.Should().BeTrue("▶ avvia il cronometro");
+            AssertNoTextBeyondTheEdge(s.Window, RowOf(s.Window, sessionId), "allenamento: riga sessione accesa");
 
             db.Clock.Now += TimeSpan.FromSeconds(125);
             Tap(s.Window, SessionToggleOf(s.Window, sessionId));

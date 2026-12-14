@@ -7,6 +7,7 @@ using Recordum.Core.HomeRow;
 using Recordum.Core.Models;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels;
+using Recordum.Presentation.ViewModels.Quick;
 using Xunit;
 using Recordum.Core.Time;
 
@@ -531,12 +532,12 @@ public class HomeRowViewModelTests
                     SessionTimerPausedAtMs = null,
                 },
                 0, new FakeHabitNodeService(), new FakePurgeService(), clock: clock);
-            running.KeyFigureText.Should().Be("● 0:42:17");
+            running.KeyFigureText.Should().Be("● 42:17");
             running.IsSessionClock.Should().BeTrue();
 
             clock.Advance(TimeSpan.FromSeconds(3));
             running.RefreshClock();
-            running.KeyFigureText.Should().Be("● 0:42:20");
+            running.KeyFigureText.Should().Be("● 42:20");
         }
         finally
         {
@@ -563,11 +564,85 @@ public class HomeRowViewModelTests
 
         var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService(), clock: clock);
 
-        sut.KeyFigureText.Should().Be("● 0:01:15");
+        sut.KeyFigureText.Should().Be("● 1:15");
         sut.IsSessionClock.Should().BeFalse();
 
         clock.Advance(TimeSpan.FromMinutes(5));
         sut.RefreshClock();
-        sut.KeyFigureText.Should().Be("● 0:01:15");
+        sut.KeyFigureText.Should().Be("● 1:15");
+    }
+
+    // TEL5-13: la riga a sessioni sposta il +1 sulla cella di oggi e lascia il solo ▶/■ nella colonna a destra.
+    [Fact]
+    public void Quick_action_and_today_increment_visibility_follow_row_kind_and_day()
+    {
+        var selector = new QuickActionHandlerSelector([]);
+
+        var noSelector = new HomeRowViewModel(Sample(Guid.NewGuid(), type: HabitType.Action), 0,
+            new FakeHabitNodeService(), new FakePurgeService());
+        noSelector.ShowQuickLogButton.Should().BeFalse();
+        noSelector.ShowTodayIncrement.Should().BeFalse();
+
+        var normal = new HomeRowViewModel(Sample(Guid.NewGuid(), type: HabitType.Action), 0,
+            new FakeHabitNodeService(), new FakePurgeService());
+        normal.AttachQuickActionSelector(selector);
+        normal.ShowQuickLogButton.Should().BeTrue();
+        normal.ShowTodayIncrement.Should().BeFalse();
+        normal.ShowSessionToggle.Should().BeFalse();
+
+        var sessionRow = Sample(Guid.NewGuid(), type: HabitType.Counter) with { HasSessionTimer = true };
+        var sessionToday = new HomeRowViewModel(sessionRow, 0, new FakeHabitNodeService(), new FakePurgeService());
+        sessionToday.AttachQuickActionSelector(selector);
+        sessionToday.ShowQuickLogButton.Should().BeFalse();
+        sessionToday.ShowTodayIncrement.Should().BeTrue();
+        sessionToday.ShowSessionToggle.Should().BeTrue();
+
+        var sessionPast = new HomeRowViewModel(sessionRow, 0, new FakeHabitNodeService(), new FakePurgeService())
+            { RecordDay = new DateOnly(2026, 5, 20) };
+        sessionPast.AttachQuickActionSelector(selector);
+        sessionPast.ShowQuickLogButton.Should().BeTrue();
+        sessionPast.ShowTodayIncrement.Should().BeFalse();
+        sessionPast.ShowSessionToggle.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TodayIncrementIsEmpty_reflects_today_session_count()
+    {
+        var baseRow = Sample(Guid.NewGuid(), type: HabitType.Counter) with { HasSessionTimer = true };
+
+        var empty = new HomeRowViewModel(baseRow with { TodaySessionCount = 0 }, 0,
+            new FakeHabitNodeService(), new FakePurgeService());
+        empty.TodayIncrementIsEmpty.Should().BeTrue();
+
+        var withSessions = new HomeRowViewModel(baseRow with { TodaySessionCount = 2 }, 0,
+            new FakeHabitNodeService(), new FakePurgeService());
+        withSessions.TodayIncrementIsEmpty.Should().BeFalse();
+
+        // Striscia nascosta da Configura: niente cella sotto, quindi «+» centrato anche con sessioni (review 2026-12-14).
+        var noStrip = new HomeRowViewModel(baseRow with { TodaySessionCount = 2 }, 0,
+            new FakeHabitNodeService(), new FakePurgeService(), uiPrefs: new HabitUiPrefs { Strip = HomeStrip.None });
+        noStrip.TodayIncrementIsEmpty.Should().BeTrue();
+    }
+
+    // TEL5-11: sotto l'ora m:ss, da un'ora in su XhMM.
+    [Theory]
+    [InlineData(42, "● 0:42")]
+    [InlineData(42 * 60 + 17, "● 42:17")]
+    [InlineData(3600 + 5 * 60, "● 1h05")]
+    public void Session_clock_uses_short_format_under_and_over_one_hour(int elapsedSeconds, string expected)
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
+        var startMs = clock.UtcNowMs;
+        clock.Advance(TimeSpan.FromSeconds(elapsedSeconds));
+        var row = Sample(Guid.NewGuid(), type: HabitType.Counter) with
+        {
+            HasSessionTimer = true,
+            IsSessionTimerRunning = true,
+            SessionTimerStartedAtMs = startMs,
+        };
+
+        var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService(), clock: clock);
+
+        sut.KeyFigureText.Should().Be(expected);
     }
 }

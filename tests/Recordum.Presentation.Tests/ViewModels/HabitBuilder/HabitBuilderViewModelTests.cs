@@ -1469,4 +1469,63 @@ public class HabitBuilderViewModelTests
         req.Config!.HasIntegratedTimer.Should().BeTrue();
         req.Config.TimerMode.Should().Be(TimerMode.Stopwatch);
     }
+
+    [Fact]
+    public void Count_how_is_offered_before_any_counter_choice()
+    {
+        var sut = CreateVm();
+
+        sut.DerivedType.Should().Be(HabitType.Action);
+        sut.ShowCountHow.Should().BeTrue();
+        sut.IsCountTimes.Should().BeFalse();
+        sut.IsCountSessions.Should().BeFalse();
+        sut.IsCountValues.Should().BeFalse();
+        sut.ShowCountValuesHint.Should().BeFalse();
+
+        sut.IsCountSessions = true;
+
+        sut.DerivedType.Should().Be(HabitType.Counter);
+        sut.Sessions.Should().BeTrue();
+        sut.CountsOccurrences.Should().BeFalse();
+        sut.IsCountSessions.Should().BeTrue();
+        sut.IsCountTimes.Should().BeFalse();
+        sut.IsCountValues.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Count_how_is_hidden_for_abstinence_and_journal()
+    {
+        var sut = CreateVm();
+        sut.ShowCountHow.Should().BeTrue();
+
+        sut.Abstinence = true;
+        sut.DerivedType.Should().Be(HabitType.Resistance);
+        sut.ShowCountHow.Should().BeFalse();
+
+        sut.Abstinence = false;
+        sut.ShowCountHow.Should().BeTrue();
+
+        sut.AddFieldCommand.Execute(FieldNature.Text);
+        sut.DerivedType.Should().Be(HabitType.Journal);
+        sut.ShowCountHow.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Values_without_measured_field_shows_hint_and_stays_action()
+    {
+        var sut = CreateVm();
+        sut.ShowCountValuesHint.Should().BeFalse();
+
+        sut.IsCountValues = true;
+
+        sut.DerivedType.Should().Be(HabitType.Action);
+        sut.IsCountValues.Should().BeFalse();
+        sut.ShowCountValuesHint.Should().BeTrue();
+
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+
+        sut.DerivedType.Should().Be(HabitType.Counter);
+        sut.IsCountValues.Should().BeTrue();
+        sut.ShowCountValuesHint.Should().BeFalse();
+    }
 }
