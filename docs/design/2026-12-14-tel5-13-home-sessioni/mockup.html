@@ -1,0 +1,135 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TEL5-13 — ▶/■ sulla Home senza spostare le altre righe</title>
+<style>
+  body{background:#121212;margin:24px;font-family:Inter,"Segoe UI",system-ui,sans-serif;color:#ddd}
+  h2{font:600 18px Inter,system-ui;margin:0 0 4px}
+  p.lead{font-size:13px;color:#aaa;max-width:1560px;margin:0 0 18px}
+  .wrap{display:flex;gap:26px;align-items:flex-start}
+  .col{display:flex;flex-direction:column;gap:10px;width:360px}
+  .tag{font:600 15px Inter,system-ui;color:#eee}
+  .note{font-size:12px;color:#aaa;line-height:1.45;min-height:120px}
+  .note b{color:#7ee8d4;font-weight:600}.note em{color:#f08a7e;font-style:normal}
+  .ph{width:360px;background:#1d1d1d;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px #000a;position:relative;font-size:14px}
+  .cap{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#888;margin:2px 0 -4px 4px}
+  .head{padding:12px 14px 4px;display:flex;align-items:baseline;gap:8px}
+  .head b{font-size:22px;color:#eee}.head span{font-size:12px;color:#999}
+  .days{display:flex;justify-content:flex-end;gap:0;padding:6px 0 4px;font-size:12px;color:#999}
+  .days i{font-style:normal;width:22px;text-align:center}
+  .days i.t{border:1px solid #ddd;border-radius:6px;color:#eee}
+  .row{display:flex;align-items:center;height:42px;margin:0 2px 2px;border-radius:7px;background:var(--bg);border-left:3px solid var(--c)}
+  .teal{--c:#3fe8d2;--bg:#24423f}.gray{--c:#777;--bg:#2e2e2e}.amber{--c:#f0a640;--bg:#3a3022}
+  .n{flex:1;min-width:0;padding-left:9px;color:#eee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .k{font-size:12px;color:#aaa;margin:0 4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .k.live{color:#f26b5b;font-weight:600}
+  .strip{display:flex}
+  .strip i{font-style:normal;width:22px;text-align:center;font-size:12px;color:var(--c)}
+  .strip i.o{color:#888}
+  .strip i.t{background:color-mix(in srgb,var(--c) 35%,transparent);border-radius:5px;height:24px;line-height:24px;color:#eee}
+  .strip i.play{background:none;border:1.5px solid var(--c);border-radius:6px;height:22px;line-height:20px;font-size:10px;color:var(--c)}
+  .strip i.stop{background:#f26b5b;border-radius:6px;height:24px;line-height:24px;font-size:9px;color:#fff}
+  .cmds{display:flex;gap:4px;margin:0 4px 0 6px}
+  .b{width:34px;height:34px;border-radius:8px;border:1.5px solid var(--c);display:flex;align-items:center;justify-content:center;color:var(--c);font-size:18px;box-sizing:border-box}
+  .b.s{background:#777;border-color:#777;color:#111;font-size:13px}
+  .b.stop{background:#f26b5b;border-color:#f26b5b;color:#fff;font-size:12px}
+  .b.ghost{border:none}
+  .b.pen{font-size:14px}
+  .timer{margin:10px 8px 8px;padding:8px 12px;background:#2a2a2a;border-radius:9px;font-size:13px;display:flex;gap:10px;align-items:center}
+  .timer b{color:#eee}.timer span{color:#ccc;font-variant-numeric:tabular-nums}
+  .spacer{height:8px}
+  .warn{outline:2px dashed #f26b5b;outline-offset:-2px}
+  .good{outline:2px dashed #3fe8d2;outline-offset:-2px}
+</style>
+
+<h2>TEL5-13 — dove mettere ▶/■ senza spostare la Home</h2>
+<p class="lead">360 px, tema scuro, le righe della Home del Galaxy. <b>Alan Wake II</b> è il contatore a sessioni (+1 secco e ▶/■).
+Ogni colonna mostra la Home a cronometro fermo e, sotto, la stessa riga col cronometro acceso. Tratteggio rosso = ciò che
+non va; tratteggio verde = ciò che la strada sistema.</p>
+
+<div class="wrap">
+
+<!-- ===================== OGGI ===================== -->
+<div class="col">
+  <div class="tag">Oggi (build 547a5dba)</div>
+  <div class="ph">
+    <div class="head"><b>Oggi</b><span>Lunedì 14 Dicembre · 1 di 4</span></div>
+    <div class="days" style="padding-right:84px"><i>g</i><i>v</i><i>s</i><i>d</i><i class="t">l</i></div>
+    <div class="row teal warn"><div class="n">Alan Wake 2</div><div class="strip"><i class="o">0</i><i>·</i><i>1</i><i>·</i><i class="t">·</i></div><div class="cmds"><div class="b">+</div><div class="b ghost"></div></div></div>
+    <div class="row teal"><div class="n">Alan Wake II</div><div class="k">2 · 1h10</div><div class="strip"><i>·</i><i>·</i><i>·</i><i>·</i><i class="t">2</i></div><div class="cmds"><div class="b">+</div><div class="b s">▶</div></div></div>
+    <div class="row amber warn"><div class="n">Acqua</div><div class="strip"><i>6</i><i>8</i><i>5</i><i>7</i><i class="t">3</i></div><div class="cmds"><div class="b">+</div><div class="b ghost"></div></div></div>
+    <div class="row gray warn"><div class="n">Diario Prova</div><div class="strip"><i>✓</i><i>·</i><i>✓</i><i>·</i><i class="t">✓</i></div><div class="cmds"><div class="b pen">✎</div><div class="b ghost"></div></div></div>
+    <div class="spacer"></div>
+  </div>
+  <div class="cap">acceso</div>
+  <div class="ph">
+    <div class="row teal"><div class="n">Alan W…</div><div class="k live">● 0:42:17</div><div class="strip"><i>·</i><i>·</i><i>·</i><i>·</i><i class="t">2</i></div><div class="cmds"><div class="b">+</div><div class="b stop">■</div></div></div>
+  </div>
+  <div class="note">La colonna dei comandi è larga due pulsanti su <em>tutte</em> le righe appena esiste un contatore a sessioni:
+    strisce e «+» delle altre abitudini scivolano a sinistra e a destra resta un buco. Col cronometro acceso il nome sparisce (TEL5-11).</div>
+</div>
+
+<!-- ===================== A ===================== -->
+<div class="col">
+  <div class="tag">A · secondo pulsante solo su quella riga</div>
+  <div class="ph">
+    <div class="head"><b>Oggi</b><span>Lunedì 14 Dicembre · 1 di 4</span></div>
+    <div class="days" style="padding-right:46px"><i>g</i><i>v</i><i>s</i><i>d</i><i class="t">l</i></div>
+    <div class="row teal good"><div class="n">Alan Wake 2</div><div class="strip"><i class="o">0</i><i>·</i><i>1</i><i>·</i><i class="t">·</i></div><div class="cmds"><div class="b">+</div></div></div>
+    <div class="row teal warn"><div class="n">Alan Wake II</div><div class="k">2 · 1h10</div><div class="strip"><i>·</i><i>·</i><i class="t">2</i></div><div class="cmds"><div class="b">+</div><div class="b s">▶</div></div></div>
+    <div class="row amber good"><div class="n">Acqua</div><div class="strip"><i>6</i><i>8</i><i>5</i><i>7</i><i class="t">3</i></div><div class="cmds"><div class="b">+</div></div></div>
+    <div class="row gray good"><div class="n">Diario Prova</div><div class="strip"><i>✓</i><i>·</i><i>✓</i><i>·</i><i class="t">✓</i></div><div class="cmds"><div class="b pen">✎</div></div></div>
+    <div class="spacer"></div>
+  </div>
+  <div class="cap">acceso</div>
+  <div class="ph">
+    <div class="row teal"><div class="n">Alan…</div><div class="k live">● 0:42:17</div><div class="strip"><i>·</i><i>·</i><i class="t">2</i></div><div class="cmds"><div class="b">+</div><div class="b stop">■</div></div></div>
+  </div>
+  <div class="note">Le righe normali tornano come prima. La riga a sessioni paga lei il secondo pulsante: per restare in colonna
+    coi giorni <em>perde due giorni della striscia</em> (3 invece di 5) e il nome resta corto. Ogni riga a sessioni
+    ha una forma diversa dalle altre.</div>
+</div>
+
+<!-- ===================== B ===================== -->
+<div class="col">
+  <div class="tag">B · un pulsante solo, ▶/■; il +1 con pressione lunga</div>
+  <div class="ph">
+    <div class="head"><b>Oggi</b><span>Lunedì 14 Dicembre · 1 di 4</span></div>
+    <div class="days" style="padding-right:46px"><i>g</i><i>v</i><i>s</i><i>d</i><i class="t">l</i></div>
+    <div class="row teal good"><div class="n">Alan Wake 2</div><div class="strip"><i class="o">0</i><i>·</i><i>1</i><i>·</i><i class="t">·</i></div><div class="cmds"><div class="b">+</div></div></div>
+    <div class="row teal good"><div class="n">Alan Wake II</div><div class="k">2 · 1h10</div><div class="strip"><i>·</i><i>·</i><i>·</i><i>·</i><i class="t">2</i></div><div class="cmds"><div class="b s">▶</div></div></div>
+    <div class="row amber good"><div class="n">Acqua</div><div class="strip"><i>6</i><i>8</i><i>5</i><i>7</i><i class="t">3</i></div><div class="cmds"><div class="b">+</div></div></div>
+    <div class="row gray good"><div class="n">Diario Prova</div><div class="strip"><i>✓</i><i>·</i><i>✓</i><i>·</i><i class="t">✓</i></div><div class="cmds"><div class="b pen">✎</div></div></div>
+    <div class="spacer"></div>
+  </div>
+  <div class="cap">acceso</div>
+  <div class="ph">
+    <div class="row teal"><div class="n">Alan Wake II</div><div class="k live">● 0:42</div><div class="strip"><i>·</i><i>·</i><i>·</i><i>·</i><i class="t">2</i></div><div class="cmds"><div class="b stop">■</div></div></div>
+  </div>
+  <div class="note">Tutte le righe identiche, larghezza di prima. Il pulsante fa la cosa principale (▶/■); il <b>+1 secco</b>
+    passa alla <em>pressione lunga</em> sul pulsante (o al foglio della riga): due gesti diversi sullo stesso tasto,
+    il +1 non si vede più a colpo d'occhio.</div>
+</div>
+
+<!-- ===================== C ===================== -->
+<div class="col">
+  <div class="tag">C · ▶/■ nella cella di oggi della striscia</div>
+  <div class="ph">
+    <div class="head"><b>Oggi</b><span>Lunedì 14 Dicembre · 1 di 4</span></div>
+    <div class="days" style="padding-right:46px"><i>g</i><i>v</i><i>s</i><i>d</i><i class="t">l</i></div>
+    <div class="row teal good"><div class="n">Alan Wake 2</div><div class="strip"><i class="o">0</i><i>·</i><i>1</i><i>·</i><i class="t">·</i></div><div class="cmds"><div class="b">+</div></div></div>
+    <div class="row teal good"><div class="n">Alan Wake II</div><div class="k">2 · 1h10</div><div class="strip"><i>·</i><i>·</i><i>·</i><i>·</i><i class="play">▶</i></div><div class="cmds"><div class="b">+</div></div></div>
+    <div class="row amber good"><div class="n">Acqua</div><div class="strip"><i>6</i><i>8</i><i>5</i><i>7</i><i class="t">3</i></div><div class="cmds"><div class="b">+</div></div></div>
+    <div class="row gray good"><div class="n">Diario Prova</div><div class="strip"><i>✓</i><i>·</i><i>✓</i><i>·</i><i class="t">✓</i></div><div class="cmds"><div class="b pen">✎</div></div></div>
+    <div class="spacer"></div>
+  </div>
+  <div class="cap">acceso</div>
+  <div class="ph">
+    <div class="row teal"><div class="n">Alan Wake II</div><div class="k live">● 0:42</div><div class="strip"><i>·</i><i>·</i><i>·</i><i>·</i><i class="stop">■</i></div><div class="cmds"><div class="b">+</div></div></div>
+  </div>
+  <div class="note">Larghezze identiche e due tocchi diretti: <b>+</b> resta il +1, la cella di oggi diventa ▶ (fermo) o ■ rosso
+    (acceso). Il conteggio di oggi non si perde: lo dice già il riassunto «2 · 1h10». Contro: la cella è <em>più piccola</em>
+    di un pulsante (24 px: sotto i 40 px del bersaglio tattile se non si allarga l'area del tocco), e solo su queste righe
+    la striscia ha un tasto dentro.</div>
+</div>
+
+</div>
