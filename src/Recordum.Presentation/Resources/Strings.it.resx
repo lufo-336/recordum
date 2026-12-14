@@ -3271,9 +3271,18 @@ Dettagli: {0}</value>
     <value>+1 h</value>
   </data>
   <data name="HabitBuilder.CountHow.Help" xml:space="preserve">
-    <value>+1 e ▶/■ sulla riga; ogni sessione tiene la sua durata. Puoi aggiungere altri campi (es. capitolo).</value>
+    <value>▶/■ sulla riga; tocca il numero di oggi per +1. Ogni sessione tiene la sua durata. Puoi aggiungere altri campi (es. capitolo).</value>
   </data>
   <data name="Sessions.Edit.OutOfDay" xml:space="preserve">
     <value>Così la sessione finirebbe in un altro giorno.</value>
+  </data>
+  <data name="Figures.Value.Seconds" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="HabitBuilder.CountHow.Values.Hint" xml:space="preserve">
+    <value>Aggiungi un campo Quantità o Tempo in «Cosa registri».</value>
+  </data>
+  <data name="Home.TodayIncrement.Tip" xml:space="preserve">
+    <value>Aggiungi uno (+1)</value>
   </data>
 </root>

@@ -3285,9 +3285,18 @@ Details: {0}</value>
     <value>+1 h</value>
   </data>
   <data name="HabitBuilder.CountHow.Help" xml:space="preserve">
-    <value>+1 and ▶/■ on the row; each session keeps its own duration. You can add other fields (e.g. chapter).</value>
+    <value>▶/■ on the row; tap today's number for +1. Each session keeps its duration. You can add more fields (e.g. chapter).</value>
   </data>
   <data name="Sessions.Edit.OutOfDay" xml:space="preserve">
     <value>This change would move the session to another day.</value>
+  </data>
+  <data name="Figures.Value.Seconds" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="HabitBuilder.CountHow.Values.Hint" xml:space="preserve">
+    <value>Add a Quantity or Time field under &quot;What you record&quot;.</value>
+  </data>
+  <data name="Home.TodayIncrement.Tip" xml:space="preserve">
+    <value>Add one (+1)</value>
   </data>
 </root>

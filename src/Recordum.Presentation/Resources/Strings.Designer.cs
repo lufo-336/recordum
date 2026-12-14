@@ -795,6 +795,7 @@ public static class Strings
     public static string Figures_Longest => Get("Figures.Longest");
     public static string Figures_Lapses90 => Get("Figures.Lapses90");
     public static string Figures_CleanDays => Get("Figures.CleanDays");
+    public static string Figures_Value_Seconds => Get("Figures.Value.Seconds");
     public static string Figures_Value_Minutes => Get("Figures.Value.Minutes");
     public static string Figures_Value_Hours => Get("Figures.Value.Hours");
     public static string Figures_Value_Days => Get("Figures.Value.Days");
@@ -1130,6 +1131,8 @@ public static class Strings
     public static string Sessions_QuickDuration_Min30 => Get("Sessions.QuickDuration.Min30");
     public static string Sessions_QuickDuration_Hour1 => Get("Sessions.QuickDuration.Hour1");
     public static string HabitBuilder_CountHow_Help => Get("HabitBuilder.CountHow.Help");
+    public static string HabitBuilder_CountHow_Values_Hint => Get("HabitBuilder.CountHow.Values.Hint");
+    public static string Home_TodayIncrement_Tip => Get("Home.TodayIncrement.Tip");
     public static string HabitBuilder_CountHow => Get("HabitBuilder.CountHow");
     public static string HabitBuilder_CountHow_Times => Get("HabitBuilder.CountHow.Times");
     public static string HabitBuilder_CountHow_Sessions => Get("HabitBuilder.CountHow.Sessions");
