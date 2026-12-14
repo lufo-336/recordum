@@ -28,6 +28,10 @@
   .strip i.t{background:color-mix(in srgb,var(--c) 35%,transparent);border-radius:5px;height:24px;line-height:24px;color:#eee}
   .strip i.play{background:none;border:1.5px solid var(--c);border-radius:6px;height:22px;line-height:20px;font-size:10px;color:var(--c)}
   .strip i.stop{background:#f26b5b;border-radius:6px;height:24px;line-height:24px;font-size:9px;color:#fff}
+  .strip i.inc{position:relative;background:color-mix(in srgb,var(--c) 35%,transparent);border:1.5px solid var(--c);border-radius:5px;height:24px;line-height:22px;color:#eee;box-sizing:border-box;width:24px;margin-left:-2px}
+  .strip i.inc sup{position:absolute;top:-3px;right:1px;font-size:10px;font-weight:700;color:var(--c)}
+  .strip i.inc.z{background:none;font-size:15px;color:var(--c)}
+  .strip i.inc.hit::after{content:"";position:absolute;left:-5px;right:-5px;top:-10px;bottom:-10px;border:1.5px dashed #f0d060;border-radius:4px}
   .cmds{display:flex;gap:4px;margin:0 4px 0 6px}
   .b{width:34px;height:34px;border-radius:8px;border:1.5px solid var(--c);display:flex;align-items:center;justify-content:center;color:var(--c);font-size:18px;box-sizing:border-box}
   .b.s{background:#777;border-color:#777;color:#111;font-size:13px}
@@ -130,6 +134,36 @@ non va; tratteggio verde = ciò che la strada sistema.</p>
     (acceso). Il conteggio di oggi non si perde: lo dice già il riassunto «2 · 1h10». Contro: la cella è <em>più piccola</em>
     di un pulsante (24 px: sotto i 40 px del bersaglio tattile se non si allarga l'area del tocco), e solo su queste righe
     la striscia ha un tasto dentro.</div>
+</div>
+
+<!-- ===================== B' ===================== -->
+<div class="col">
+  <div class="tag">B′ · ▶/■ sul pulsante, +1 sulla cella di oggi</div>
+  <div class="ph">
+    <div class="head"><b>Oggi</b><span>Lunedì 14 Dicembre · 1 di 4</span></div>
+    <div class="days" style="padding-right:46px"><i>g</i><i>v</i><i>s</i><i>d</i><i class="t">l</i></div>
+    <div class="row teal good"><div class="n">Alan Wake 2</div><div class="strip"><i class="o">0</i><i>·</i><i>1</i><i>·</i><i class="t">·</i></div><div class="cmds"><div class="b">+</div></div></div>
+    <div class="row teal good"><div class="n">Alan Wake II</div><div class="k">2 · 1h10</div><div class="strip"><i>·</i><i>·</i><i>·</i><i>·</i><i class="inc">2<sup>+</sup></i></div><div class="cmds"><div class="b s">▶</div></div></div>
+    <div class="row amber good"><div class="n">Acqua</div><div class="strip"><i>6</i><i>8</i><i>5</i><i>7</i><i class="t">3</i></div><div class="cmds"><div class="b">+</div></div></div>
+    <div class="row gray good"><div class="n">Diario Prova</div><div class="strip"><i>✓</i><i>·</i><i>✓</i><i>·</i><i class="t">✓</i></div><div class="cmds"><div class="b pen">✎</div></div></div>
+    <div class="spacer"></div>
+  </div>
+  <div class="cap">nessuna sessione oggi</div>
+  <div class="ph">
+    <div class="row teal"><div class="n">Alan Wake II</div><div class="k">nessuna</div><div class="strip"><i>·</i><i>·</i><i>·</i><i>·</i><i class="inc z">+</i></div><div class="cmds"><div class="b s">▶</div></div></div>
+  </div>
+  <div class="cap">acceso</div>
+  <div class="ph">
+    <div class="row teal"><div class="n">Alan Wake II</div><div class="k live">● 0:42</div><div class="strip"><i>·</i><i>·</i><i>·</i><i>·</i><i class="inc">2<sup>+</sup></i></div><div class="cmds"><div class="b stop">■</div></div></div>
+  </div>
+  <div class="cap">area del tocco (tratteggio, non si vede)</div>
+  <div class="ph">
+    <div class="row teal"><div class="n">Alan Wake II</div><div class="k">2 · 1h10</div><div class="strip"><i>·</i><i>·</i><i>·</i><i>·</i><i class="inc hit">2<sup>+</sup></i></div><div class="cmds"><div class="b s">▶</div></div></div>
+  </div>
+  <div class="note">Proposta dell'autore. Righe tutte uguali, nome intero anche acceso, <b>due azioni a un tocco e a vista</b>:
+    il pulsante fa ▶/■, la cella di oggi col «+» fa il +1 (Annulla per 5 s come ora). La cella disegnata resta 24 px,
+    l'<b>area del tocco</b> si allarga a ~32 × 42 px. Contro: solo le righe a sessioni hanno la cella toccabile;
+    il «+» piccolo è il segnale.</div>
 </div>
 
 </div>
