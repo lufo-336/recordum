@@ -93,7 +93,7 @@
                    Foreground="{DynamicResource Brush.TextMuted}"/>
         <TextBox x:Name="TimeBox" Grid.Column="1"
                  Text="{CompiledBinding TimeText, Mode=TwoWay}"
-                 Watermark="HH:mm" MinHeight="42" VerticalContentAlignment="Center"
+                 Watermark="{x:Static res:Strings.Sessions_Edit_TimeHint}" MinHeight="42" VerticalContentAlignment="Center"
                  FontSize="{DynamicResource FontSize.Body}" FontFeatures="+tnum"/>
       </Grid>
 

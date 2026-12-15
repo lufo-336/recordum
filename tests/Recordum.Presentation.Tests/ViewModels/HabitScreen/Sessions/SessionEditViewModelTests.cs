@@ -56,6 +56,75 @@ public class SessionEditViewModelTests
     }
 
     [Fact]
+    public async Task Add_today_without_time_ends_now_and_started_duration_ago()
+    {
+        // TEL5-18: «+30 min» con «Ora» vuota alle 12:43 dava 12:43–13:13, nel futuro. Fatta dopo: 12:13–12:43.
+        var now = new DateTimeOffset(2026, 12, 15, 12, 43, 0, TimeSpan.Zero);
+        var completions = new FakeCompletionService();
+        var sut = SessionEditViewModel.ForAdd(Guid.NewGuid(), new DateOnly(2026, 12, 15), DayBoundary.Utc, completions, new FakeConfirmationDialog(), new FakeClock(now));
+
+        sut.DurationText = "30";
+        await sut.AddCommand.ExecuteAsync(null);
+
+        var c = completions.LastRecord!;
+        c.StartedAtMs.Should().Be(now.AddMinutes(-30).ToUnixTimeMilliseconds());
+        c.EndedAtMs.Should().Be(now.ToUnixTimeMilliseconds());
+        c.CompletedAtMs.Should().Be(now.ToUnixTimeMilliseconds());
+        c.StartedAt.Should().Be(now.AddMinutes(-30).UtcDateTime);
+        c.EndedAt.Should().Be(now.UtcDateTime);
+        c.DurationSeconds.Should().Be(1800);
+        c.IsRetroactive.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Add_with_time_starts_at_that_time_and_ends_after_the_duration()
+    {
+        var now = new DateTimeOffset(2026, 12, 15, 12, 43, 0, TimeSpan.Zero);
+        var completions = new FakeCompletionService();
+        var sut = SessionEditViewModel.ForAdd(Guid.NewGuid(), new DateOnly(2026, 12, 15), DayBoundary.Utc, completions, new FakeConfirmationDialog(), new FakeClock(now));
+
+        sut.DurationText = "30";
+        sut.TimeText = "9:30";
+        await sut.AddCommand.ExecuteAsync(null);
+
+        var c = completions.LastRecord!;
+        var start = new DateTimeOffset(2026, 12, 15, 9, 30, 0, TimeSpan.Zero);
+        c.StartedAtMs.Should().Be(start.ToUnixTimeMilliseconds());
+        c.EndedAtMs.Should().Be(start.AddMinutes(30).ToUnixTimeMilliseconds());
+        c.CompletedAtMs.Should().Be(start.AddMinutes(30).ToUnixTimeMilliseconds());
+    }
+
+    [Fact]
+    public async Task Add_with_time_whose_end_falls_on_the_next_day_is_refused()
+    {
+        var now = new DateTimeOffset(2026, 12, 15, 23, 50, 0, TimeSpan.Zero);
+        var completions = new FakeCompletionService();
+        var sut = SessionEditViewModel.ForAdd(Guid.NewGuid(), new DateOnly(2026, 12, 15), DayBoundary.Utc, completions, new FakeConfirmationDialog(), new FakeClock(now));
+
+        sut.DurationText = "60";
+        sut.TimeText = "23:30";
+        await sut.AddCommand.ExecuteAsync(null);
+
+        completions.LastRecord.Should().BeNull();
+        sut.ErrorMessage.Should().Be(Strings.Sessions_Edit_OutOfDay);
+    }
+
+    [Fact]
+    public async Task Add_without_duration_stays_a_point_in_time()
+    {
+        var now = new DateTimeOffset(2026, 12, 15, 12, 43, 0, TimeSpan.Zero);
+        var completions = new FakeCompletionService();
+        var sut = SessionEditViewModel.ForAdd(Guid.NewGuid(), new DateOnly(2026, 12, 15), DayBoundary.Utc, completions, new FakeConfirmationDialog(), new FakeClock(now));
+
+        await sut.AddCommand.ExecuteAsync(null);
+
+        var c = completions.LastRecord!;
+        c.StartedAtMs.Should().BeNull();
+        c.EndedAtMs.Should().BeNull();
+        c.CompletedAtMs.Should().Be(now.ToUnixTimeMilliseconds());
+    }
+
+    [Fact]
     public async Task Delete_requires_confirmation_before_calling_DeleteAsync()
     {
         var habitId = Guid.NewGuid();

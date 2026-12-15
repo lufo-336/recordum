@@ -3248,6 +3248,9 @@ Details: {0}</value>
   <data name="Sessions.Edit.DurationHint" xml:space="preserve">
     <value>minutes, or 1.30</value>
   </data>
+  <data name="Sessions.Edit.TimeHint" xml:space="preserve">
+    <value>start, e.g. 9:30</value>
+  </data>
   <data name="Sessions.Edit.Time" xml:space="preserve">
     <value>Time</value>
   </data>

@@ -2932,7 +2932,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
 - **TEL5-17 — la durata non si scrive** · `fixed` (2026-12-15, scelta dell'autore: numero nudo = minuti; `SessionDurationText`: «45» = 45 min, «90» = 1 h 30, ore e minuti con «.», «,», spazio o «:» e due cifre di minuti — «1.5» si rifiuta perché ambiguo —; il campo mostra «30 min» / «1 h 05 min» / «14 s» e li rilegge, segnaposto «minuti, o 1.30»; `DurationFormat.TryParse` resta mm:ss per la cella tempo; da provare sul Galaxy, anche che la tastiera numerica abbia «.» o «,») · fogli «Aggiungi sessione» / «Correggi sessione»: la tastiera
   numerica non ha «:» (né «h»), quindi «1:30» non si scrive; «45» diventa 45 **secondi** (0:45). Atteso: un numero nudo
   in minuti, e una tastiera che permetta ore e minuti.
-- **TEL5-18 — sessione aggiunta senza ora: parte adesso e finisce nel futuro** · `reported` · «+30 min» con «Ora» vuota
+- **TEL5-18 — sessione aggiunta senza ora: parte adesso e finisce nel futuro** · `fixed` (2026-12-15: dal foglio, con la durata, la sessione è un intervallo come quella del cronometro — senza ora, oggi, finisce adesso (12:13–12:43); con l'ora parte lì e finisce dopo la durata, rifiutata se esce dal giorno; senza durata, o giorno passato senza ora, resta un istante —; segnaposto «inizio, es. 9:30»; resta: un +1 a cui si aggiunge la durata dopo mostra ancora un solo orario; da provare sul Galaxy) · «+30 min» con «Ora» vuota
   alle 12:43 → riga «12:43 · 30:00» (12:43–13:13). Una durata aggiunta dopo il fatto dovrebbe finire adesso
   (12:13–12:43). In lista le sessioni nate da +1 o dal foglio mostrano solo l'inizio («12:35»), quelle del cronometro
   l'intervallo («12:36–12:36»). Il segnaposto «HH:mm» è tecnico.

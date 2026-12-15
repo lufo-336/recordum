@@ -322,14 +322,16 @@ public sealed partial class SessionEditViewModel : ObservableObject
         try
         {
             var (timestamp, ms, isRetroactive) = ResolveAddStamp();
-            await _completions.RecordAsync(new Completion
+            var draft = new Completion
             {
                 HabitNodeId = _habitNodeId,
                 CompletedAt = timestamp,
                 CompletedAtMs = ms,
                 DurationSeconds = DurationSeconds,
                 IsRetroactive = isRetroactive,
-            }, ct: ct).ConfigureAwait(true);
+            };
+            ApplyInterval(draft);
+            await _completions.RecordAsync(draft, ct: ct).ConfigureAwait(true);
             Completed?.Invoke(this, EventArgs.Empty);
         }
         catch (ArgumentOutOfRangeException)
@@ -371,6 +373,38 @@ public sealed partial class SessionEditViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>TEL5-18: una sessione aggiunta con la durata diventa un intervallo, come quella del cronometro
+    /// (<c>CompletedAt</c> = fine). Con l'ora: inizio a quell'ora, fine dopo la durata, che deve restare nel giorno.
+    /// Senza ora, oggi: fatta dopo, quindi finisce adesso. Senza durata, o su un giorno passato senza ora (mezzogiorno
+    /// stimato), resta un istante.</summary>
+    private void ApplyInterval(Completion draft)
+    {
+        if (DurationSeconds is not { } duration) return;
+        long startMs, endMs;
+        if (_timeEdited)
+        {
+            startMs = draft.CompletedAtMs;
+            endMs = startMs + duration * 1000L;
+            if (_boundary.DayOf(endMs) != _day)
+                throw new ArgumentOutOfRangeException(nameof(draft), "Session ends outside the selected day.");
+        }
+        else if (!draft.IsRetroactive)
+        {
+            endMs = draft.CompletedAtMs;
+            startMs = endMs - duration * 1000L;
+        }
+        else
+        {
+            return;
+        }
+        draft.StartedAtMs = startMs;
+        draft.StartedAt = DateTimeOffset.FromUnixTimeMilliseconds(startMs).UtcDateTime;
+        draft.EndedAtMs = endMs;
+        draft.EndedAt = DateTimeOffset.FromUnixTimeMilliseconds(endMs).UtcDateTime;
+        draft.CompletedAtMs = endMs;
+        draft.CompletedAt = draft.EndedAt.Value;
     }
 
     private (DateTime Timestamp, long Ms, bool IsRetroactive) ResolveAddStamp()
