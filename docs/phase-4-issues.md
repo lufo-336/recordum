@@ -26,7 +26,7 @@
   `QuitCommand` senza consumatori, nessun test che il ticker riparta dopo `Clear()` · `reported`
 - **R9-M1…M8** — i minori della review di R9 · `reported`
 
-**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-4/9 e TEL5-14…26 `reported`
+**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-9/14/15 `verified-fixed` il 2026-12-15 · TEL5-4 e TEL5-16…26 `reported`
 
 **Trovati in F1 (sezione "Onda F1")**
 - **F1-PERF1** — la Home con 300 righe: era ≈ 3,8 s a caldo contro il budget di 500 ms (E9/E20); ora ≈ 115 ms in
@@ -2892,7 +2892,7 @@ sessione» (+30 min salvato, cifre aggiornate). Il resto del modello TEL5-1 regg
   casella si toglie da sola: la strada passa da un'opzione che dice il contrario (senza campi, un tocco) e la scelta si
   perde facilmente — Alan Wake II è nato «Volte». In Configura il modo di contare non si cambia, quindi l'abitudine va
   ricreata.
-- **TEL5-9 — fascia nera fra il creatore e la tastiera** · `reported` · nel creatore, col nome in modifica, fra il
+- **TEL5-9 — fascia nera fra il creatore e la tastiera** · `verified-fixed` (2026-12-15, `be3d1719`, con TEL5-14: provato da Claude sul Galaxy, la barra Annulla/Crea poggia sulla tastiera e il campo Nome è intero) · nel creatore, col nome in modifica, fra il
   contenuto e la tastiera resta una fascia nera vuota di ~220 px (su 1080 × 2400). Probabilmente lo stesso difetto
   comune di TEL5-4.
 - **TEL5-10 — la pagina si apre sull'ultima scheda di un'altra abitudine** · `verified-fixed` (2026-12-14, piano `2026-12-14-tel5-8-13`; provato da Claude sul Galaxy il 2026-12-15): sul telefono «Configura» non è mai la scheda iniziale · aperta la pagina di Alan
@@ -2911,14 +2911,14 @@ reggono (sopra). Il giro largo ha trovato quanto segue; le misure sono in pixel 
 finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del cronometro: avviato, app chiusa con
 `am force-stop`, riaperta dopo 9 minuti → «● 9:01» e striscia corretti; pausa e ■ dalla riga funzionano.
 
-- **TEL5-14 — fasce vuote dei margini di sistema, ovunque** · `reported` · Home: fascia vuota di 80 px sotto la barra di
+- **TEL5-14 — fasce vuote dei margini di sistema, ovunque** · `verified-fixed` (2026-12-15, `be3d1719`; provato da Claude sul Galaxy: Home e pagina senza fasce, foglio fino alla barra di navigazione, creatore / foglio del diario / «Aggiungi sessione» appoggiati sulla tastiera). Causa (sorgente di Avalonia 12.1.2): `TopLevel.AutoSafeAreaPadding` (vero per default) imbottiva la radice `PhoneStartupHost._root` e i `PageNavigationHost` ridavano lo stesso bordo alle pagine; con la tastiera la cornice saliva per tutta la tastiera mentre la `TabbedPage` teneva il bordo in basso. Correzione: radice senza padding automatico; `KeyboardInsetTracker.PageHostMargin` (solo la tastiera oltre il bordo) per chi ospita pagine, `TrackContentPadding` (bordo e tastiera come padding) per velo, promemoria, attesa ed errore · Home: fascia vuota di 80 px sotto la barra di
   stato (y 80–160, nera nel tema scuro, bianca nel chiaro) e ~230 px sotto le schede (y 1950–2180) sopra la barra di
   navigazione; i fogli (Aggiungi sessione, conferme) finiscono sopra la stessa fascia. Con la tastiera aperta: creatore,
   foglio del diario e «Correggi sessione» lasciano ~220 px vuoti fra il loro fondo e la tastiera (nel foglio si vede la
   pagina sotto), e nel creatore anche la fascia nera delle schede nascoste. Ipotesi da verificare: un margine di sistema
   contato due volte (cornice `TabbedPage` + `KeyboardInsetTracker`/`SheetHost`, che misura la tastiera compresa la barra di
   navigazione). Probabile causa comune di **TEL5-2**, **TEL5-4** e **TEL5-9**.
-- **TEL5-15 — striscia morta sopra la barra «+1 / Inizia» della pagina** · `reported` · una fascia di ~100 px
+- **TEL5-15 — striscia morta sopra la barra «+1 / Inizia» della pagina** · `verified-fixed` per i tocchi (2026-12-15, `be3d1719`: era il bordo contato due volte; in Note «Elimina» ora mostra la conferma e la nota vuota è stata cancellata). Resta in Configura la riga di stato del salvataggio (`EditorPane`, Grid.Row 1) vuota e alta ~95 px sopra la barra: spazio da recuperare sul telefono · una fascia di ~100 px
   (y ≈ 1550–1650) sopra la barra dei comandi non passa né tocchi né scorrimenti: in Configura uno scorrimento che parte
   lì non muove niente (si vede una banda vuota), in Note i pulsanti Salva / Versioni / Elimina, che cadono a y 1556, non
   rispondono (Elimina non mostra la conferma sul posto, Versioni non apre niente).
