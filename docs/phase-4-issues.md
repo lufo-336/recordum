@@ -26,7 +26,7 @@
   `QuitCommand` senza consumatori, nessun test che il ticker riparta dopo `Clear()` · `reported`
 - **R9-M1…M8** — i minori della review di R9 · `reported`
 
-**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-9/14/15 `verified-fixed` il 2026-12-15 · TEL5-4 e TEL5-16…28 `reported`
+**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-9/14/15 `verified-fixed` il 2026-12-15 · TEL5-4 e TEL5-16…29 `reported`
 
 **Trovati in F1 (sezione "Onda F1")**
 - **F1-PERF1** — la Home con 300 righe: era ≈ 3,8 s a caldo contro il budget di 500 ms (E9/E20); ora ≈ 115 ms in
@@ -2976,3 +2976,6 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   accessibilità (`uiautomator dump`, quindi qualunque servizio di accessibilità installato) lo legge in chiaro: visto
   il 2026-12-15 sul Galaxy. Un campo con `PasswordChar`/`RevealPassword` falso non deve esporre `Text` all'automazione.
   Anche: l'anteprima del ripristino mostra solo «Schema: 2.21» (niente data, abitudini, dimensione).
+- **TEL5-29 — «Elimina» della cronologia backup: senza conferma, e il file resta** · `reported` · sul Galaxy (2026-12-15)
+  «Elimina» su una riga della cronologia la toglie subito, senza chiedere; il file `.recbak` su Drive resta (visto nel
+  selettore). Da decidere che cosa fa (solo la riga o anche il file) e dirlo nella conferma.
