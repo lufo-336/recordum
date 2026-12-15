@@ -270,6 +270,39 @@ public class PhoneHomeSessionRowTests
     }
 
     [AvaloniaFact]
+    public async Task Paused_session_clock_is_not_live_red()
+    {
+        // TEL5-25 (e): in pausa la riga mostrava lo stesso «● 9:10» rosso di quando corre.
+        using var _ = TestCulture.Pin();
+        var ticks = new ManualTickSourceFactory();
+        var db = NewDb(ticks);
+        db.Clock.Now = Now;
+        var id = await CreateSessionCounterAsync(db, "Alan Wake 2");
+        var s = await ShowAsync(db);
+        try
+        {
+            var row = () => s.Home.Rows.Single(r => r.HabitNodeId == id);
+            Tap(s.Window, ButtonOf(s.Window, id, "SessionToggle"));
+            await WaitUntilAsync(() => row().IsSessionTimerRunning);
+            db.Clock.Now += TimeSpan.FromSeconds(42);
+
+            await db.Provider.GetRequiredService<IActiveTimerService>().PauseAsync(id);
+            await s.Home.LoadCommand.ExecuteAsync(null);
+            await WaitUntilAsync(() => row().IsSessionTimerRunning && !row().IsSessionClock);
+            Pump();
+
+            var block = KeyFigureOf(s.Window, id);
+            block.Text.Should().Be("● 0:42");
+            block.Classes.Should().NotContain("live");
+        }
+        finally
+        {
+            s.Window.Close();
+            s.Shell.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Plus_one_adds_a_session_without_starting_the_timer()
     {
         using var _ = TestCulture.Pin();

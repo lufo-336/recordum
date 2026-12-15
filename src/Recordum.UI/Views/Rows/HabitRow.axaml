@@ -99,7 +99,7 @@
 
         <TextBlock Grid.Column="2" Classes="keyfigure"
                    Classes.zero="{CompiledBinding IsKeyFigureZero}"
-                   Classes.live="{CompiledBinding IsSessionTimerRunning}"
+                   Classes.live="{CompiledBinding IsSessionClock}"
                    Margin="8,0,8,0" VerticalAlignment="Center"
                    FontSize="{StaticResource FontSize.Small}" FontFeatures="+tnum"
                    Text="{CompiledBinding KeyFigureText}"
