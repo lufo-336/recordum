@@ -27,6 +27,7 @@ public sealed class PhoneHabitPage : ContentPage, IDisposable
         _ = title;
         _view = new PhoneHabitView { DataContext = subject.Screen };
         _view.DiaryRequested += OnDiaryRequested;
+        _view.NoteRequested += OnNoteRequested;
         Content = _view;
         subject.Screen.Panoramica.ChildSelected += OnChildSelected;
     }
@@ -39,8 +40,14 @@ public sealed class PhoneHabitPage : ContentPage, IDisposable
 
     private void OnChildSelected(object? sender, Guid id) => ChildSelected?.Invoke(this, id);
 
+    /// <summary>Richiesta di apertura della nota a tutto schermo (sezione Note sul telefono).</summary>
+    public event EventHandler? NoteRequested;
+
     private void OnDiaryRequested(object? sender, JournalEntryRowViewModel? entry) =>
         DiaryRequested?.Invoke(this, entry);
+
+    private void OnNoteRequested(object? sender, EventArgs e) =>
+        NoteRequested?.Invoke(this, EventArgs.Empty);
 
     public void Dispose()
     {
@@ -48,6 +55,7 @@ public sealed class PhoneHabitPage : ContentPage, IDisposable
         _disposed = true;
         Subject.Screen.Panoramica.ChildSelected -= OnChildSelected;
         _view.DiaryRequested -= OnDiaryRequested;
+        _view.NoteRequested -= OnNoteRequested;
         _view.Detach();
         Subject.Scope.Dispose();
     }

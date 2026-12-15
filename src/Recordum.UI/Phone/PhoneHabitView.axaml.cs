@@ -22,7 +22,6 @@ using Recordum.UI.Views.HabitScreen;
 using Recordum.UI.Views.HabitScreen.Group;
 using Recordum.UI.Views.HabitScreen.Head;
 using Recordum.UI.Views.HabitScreen.Journal;
-using Recordum.UI.Views.HabitScreen.Notes;
 
 namespace Recordum.UI.Phone;
 
@@ -77,6 +76,9 @@ public sealed partial class PhoneHabitView : HabitCommandScope
     /// <summary>Chiede alla cornice di aprire <see cref="PhoneDiaryPage"/> (nuova voce se argomento null, altrimenti modifica).</summary>
     public event EventHandler<JournalEntryRowViewModel?>? DiaryRequested;
 
+    /// <summary>Chiede alla cornice di aprire <see cref="PhoneNotePage"/> per la nota scelta (o la nuova) nella sezione Note.</summary>
+    public event EventHandler? NoteRequested;
+
     private Flyout OtherDayFlyout => (Flyout)OtherDayButton.Flyout!;
 
     public PhoneHabitView()
@@ -109,7 +111,7 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>Stacca gli ascoltatori, salva eventuali note in sospeso e libera la sezione costruita.</summary>
+    /// <summary>Stacca gli ascoltatori e libera la sezione costruita. Sul telefono la sezione Note non ha editor: la nota si salva alla chiusura di <c>PhoneNotePage</c>, non qui (una bozza vuota non va scartata mentre la pagina della nota copre questa).</summary>
     public void Detach()
     {
         if (_openSheet is { IsOpen: true } sheet && _openSheetScope is { } scope && sheet.IsVisualAncestorOf(scope))
@@ -120,7 +122,6 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         if (_timer is not null) _timer.SessionStopped -= OnSessionStopped;
         if (_strip is not null) _strip.PropertyChanged -= OnStripPropertyChanged;
         UnhookSessions();
-        if (SectionHost.Child is NotesColumnView) _vm?.Notes.SavePending();
         SectionHost.Child = null;
         CommandHost.Child = null;
         _currentSection = null;
@@ -136,7 +137,6 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         if (_timer is not null) _timer.SessionStopped -= OnSessionStopped;
         if (_strip is not null) _strip.PropertyChanged -= OnStripPropertyChanged;
         UnhookSessions();
-        if (SectionHost.Child is NotesColumnView) _vm?.Notes.SavePending();
         _vm = DataContext as HabitScreenViewModel;
         _strip = _vm?.TodayStrip;
         _timer = _vm?.TimerControl;
@@ -180,7 +180,6 @@ public sealed partial class PhoneHabitView : HabitCommandScope
             ApplyAccent();
             if (_vm.Node is null || _vm.Node.Id != _initializedNodeId)
             {
-                if (SectionHost.Child is NotesColumnView) _vm.Notes.SavePending();
                 _initializedNodeId = null;
                 _currentSection = null;
                 SectionHost.Child = null;
@@ -322,9 +321,6 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         _syncingSegments = true;
         try
         {
-            if (SectionHost.Child is NotesColumnView && section != PhoneSection.Note)
-                vm.Notes.SavePending();
-
             // Prima accendiamo la colonna sottostante scelta, poi spegniamo le altre: AllColumnsClosed non scatta mai.
             var targetCol = UnderlyingColumn(section);
             SetFlag(vm, targetCol, true);
@@ -356,7 +352,7 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         PhoneSection.Oggi => new PhoneSessionTodayView { DataContext = vm },
         PhoneSection.Diario => BuildDiarioHost(vm),
         PhoneSection.Cronologia => new CronologiaColumnView { DataContext = vm },
-        PhoneSection.Note => new NotesColumnView { DataContext = vm.Notes },
+        PhoneSection.Note => BuildNotesHost(vm),
         PhoneSection.Configura => new EditorPane { DataContext = vm.Editor, Group = vm.Panoramica },
         _ => new CronologiaColumnView { DataContext = vm },
     };
@@ -367,6 +363,15 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         host.DataTemplates.Add(new PhoneDiarioTemplate(row => DiaryRequested?.Invoke(this, row)));
         return host;
     }
+
+    private PhoneNotesSectionView BuildNotesHost(HabitScreenViewModel vm)
+    {
+        var view = new PhoneNotesSectionView { DataContext = vm.Notes };
+        view.NoteRequested += OnNoteSectionRequested;
+        return view;
+    }
+
+    private void OnNoteSectionRequested(object? sender, EventArgs e) => NoteRequested?.Invoke(this, EventArgs.Empty);
 
     private sealed class PhoneDiarioTemplate(Action<JournalEntryRowViewModel> onEdit) : IDataTemplate
     {

@@ -73,7 +73,11 @@ public sealed class PhoneStartupHost : IStartupHost
 
     public event EventHandler<IServiceProvider>? MainServicesReady;
 
-    public void NotifyPaused() => _lock?.OnPaused();
+    public void NotifyPaused()
+    {
+        _ = _shell?.FlushOpenNoteAsync();
+        _lock?.OnPaused();
+    }
 
     public Task NotifyResumedAsync() => _lock?.OnResumedAsync() ?? Task.CompletedTask;
 

@@ -2990,6 +2990,12 @@ Details: {0}</value>
   <data name="Phone.Diary.Placeholder" xml:space="preserve">
     <value>Write…</value>
   </data>
+  <data name="Phone.Note.Placeholder" xml:space="preserve">
+    <value>Write your note…</value>
+  </data>
+  <data name="Phone.Note.Back" xml:space="preserve">
+    <value>Back to notes</value>
+  </data>
   <data name="Phone.Diary.DraftSaved" xml:space="preserve">
     <value>{0} · draft saved</value>
   </data>

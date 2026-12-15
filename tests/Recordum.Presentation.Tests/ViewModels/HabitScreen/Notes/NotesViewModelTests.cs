@@ -154,6 +154,52 @@ public class NotesViewModelTests
         svc.Store[id].BodyMd.Should().Be("testo");
     }
 
+    // TEL5-16 (review): la pagina del telefono attende il salvataggio prima di chiudersi, e all'app in pausa salva senza
+    // scartare la bozza vuota che è ancora aperta.
+    [Fact]
+    public async Task SavePendingAsync_has_saved_when_it_returns()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var id = sut.SelectedNote!.Id;
+        sut.EditorMarkdown = "testo";
+
+        await sut.SavePendingAsync();
+
+        svc.Store[id].BodyMd.Should().Be("testo");
+    }
+
+    [Fact]
+    public async Task SavePendingAsync_has_discarded_a_blank_draft_when_it_returns()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+
+        await sut.SavePendingAsync();
+
+        svc.Store.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task FlushAsync_saves_the_text_but_never_discards_the_open_blank_draft()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var id = sut.SelectedNote!.Id;
+
+        await sut.FlushAsync();
+        svc.Store.Should().ContainKey(id);
+        sut.SelectedNote!.Id.Should().Be(id);
+
+        sut.EditorMarkdown = "a metà";
+        await sut.FlushAsync();
+        svc.Store[id].BodyMd.Should().Be("a metà");
+        sut.SelectedNote!.Id.Should().Be(id);
+    }
+
     [Fact]
     public void Setting_SelectedNote_loads_BodyMd_into_EditorMarkdown_and_discards_unsaved_edits()
     {

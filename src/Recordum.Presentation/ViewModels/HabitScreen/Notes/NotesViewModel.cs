@@ -217,44 +217,68 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
         else if (IsDirty) SaveLeftNote(SelectedNote!, EditorMarkdown);
     }
 
+    /// <summary>Salva o scarta la bozza vuota della nota scelta restituendo il task da attendere prima di chiudere.</summary>
+    public Task SavePendingAsync()
+    {
+        if (SelectedNote is { } row && IsBlankDraft(row)) return DiscardLeftNoteCoreAsync(row);
+        if (IsDirty) return SaveLeftNoteCoreAsync(SelectedNote!, EditorMarkdown);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Salva le modifiche correnti senza scartare né cambiare selezione (app in pausa con nota aperta).</summary>
+    public Task FlushAsync() =>
+        SelectedNote is { } row && IsDirty
+            ? PersistAsync(row, EditorMarkdown, CancellationToken.None)
+            : Task.CompletedTask;
+
     // TEL5-16: «+» crea la nota subito (le foto hanno bisogno del suo id); una nota lasciata senza testo e senza foto
     // non è una nota, è un tocco: si toglie invece di restare «Senza titolo» nell'elenco.
     private bool IsBlankDraft(NoteRowViewModel row) =>
         string.IsNullOrWhiteSpace(row.Note.BodyMd) && string.IsNullOrWhiteSpace(EditorMarkdown);
 
+    private async Task DiscardLeftNoteCoreAsync(NoteRowViewModel row)
+    {
+        await Task.Yield();   // dopo il cambio di nota, come SaveLeftNote
+        var photos = await _attachments.ListByNoteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
+        if (photos.Count > 0) return;
+        await _notes.DeleteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
+        _all.RemoveAll(n => n.Id == row.Id);
+        if (Notes.FirstOrDefault(r => r.Id == row.Id) is not { } shown) return;
+        var wasSelected = SelectedNote?.Id == row.Id;
+        _rebuilding = true;
+        try
+        {
+            Notes.Remove(shown);
+            if (wasSelected) SelectedNote = null;
+        }
+        finally { _rebuilding = false; }
+        if (wasSelected) ApplySelection(null);
+    }
+
     private async void DiscardLeftNote(NoteRowViewModel row)
     {
         try
         {
-            await Task.Yield();   // dopo il cambio di nota, come SaveLeftNote
-            var photos = await _attachments.ListByNoteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
-            if (photos.Count > 0) return;
-            await _notes.DeleteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
-            _all.RemoveAll(n => n.Id == row.Id);
-            if (Notes.FirstOrDefault(r => r.Id == row.Id) is not { } shown) return;
-            var wasSelected = SelectedNote?.Id == row.Id;
-            _rebuilding = true;
-            try
-            {
-                Notes.Remove(shown);
-                if (wasSelected) SelectedNote = null;
-            }
-            finally { _rebuilding = false; }
-            if (wasSelected) ApplySelection(null);
+            await DiscardLeftNoteCoreAsync(row).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // fire-and-forget da un setter: l'errore si registra, non deve abbattere l'app
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"DiscardLeftNote failed: {ex}"); }
 #pragma warning restore CA1031
     }
 
+    private async Task SaveLeftNoteCoreAsync(NoteRowViewModel row, string body)
+    {
+        // Dopo il cambio di nota, non dentro: il bus pubblica NoteUpdated in modo sincrono e la rilettura che ne segue
+        // vedrebbe ancora la vecchia selezione a metà del setter (misurato: la selezione finiva a null).
+        await Task.Yield();
+        await PersistAsync(row, body, CancellationToken.None).ConfigureAwait(true);
+    }
+
     private async void SaveLeftNote(NoteRowViewModel row, string body)
     {
         try
         {
-            // Dopo il cambio di nota, non dentro: il bus pubblica NoteUpdated in modo sincrono e la rilettura che ne segue
-            // vedrebbe ancora la vecchia selezione a metà del setter (misurato: la selezione finiva a null).
-            await Task.Yield();
-            await PersistAsync(row, body, CancellationToken.None).ConfigureAwait(true);
+            await SaveLeftNoteCoreAsync(row, body).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // fire-and-forget da un setter: l'errore si registra, non deve abbattere l'app
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"SaveLeftNote failed: {ex}"); }
