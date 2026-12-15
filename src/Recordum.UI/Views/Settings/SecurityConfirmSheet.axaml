@@ -1,4 +1,5 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:sec="using:Recordum.UI.Controls"
+             xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:settings="using:Recordum.Presentation.ViewModels.Settings"
              xmlns:res="using:Recordum.Presentation.Resources"
@@ -20,13 +21,13 @@
                FontSize="{StaticResource FontSize.Small}"
                Foreground="{DynamicResource Brush.TextMuted}"/>
 
-    <TextBox Name="ConfirmPassphraseBox"
+    <sec:SecretTextBox Name="ConfirmPassphraseBox"
              PasswordChar="•"
              Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}">
-      <TextBox.KeyBindings>
+      <sec:SecretTextBox.KeyBindings>
         <KeyBinding Gesture="Enter" Command="{CompiledBinding ConfirmPassphraseCommand}"/>
-      </TextBox.KeyBindings>
-    </TextBox>
+      </sec:SecretTextBox.KeyBindings>
+    </sec:SecretTextBox>
 
     <TextBlock Name="ConfirmErrorText"
                Text="{CompiledBinding ConfirmErrorMessage}"

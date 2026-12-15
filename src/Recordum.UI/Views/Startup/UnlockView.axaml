@@ -1,4 +1,5 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:sec="using:Recordum.UI.Controls"
+             xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:svm="using:Recordum.Presentation.ViewModels.Startup"
              xmlns:res="using:Recordum.Presentation.Resources"
@@ -42,12 +43,12 @@
     <TextBlock Text="{x:Static res:Strings.Unlock_PassphraseLabel}"
                Foreground="{DynamicResource Brush.TextMuted}"
                FontSize="{DynamicResource FontSize.Small}"/>
-    <TextBox Name="PassphraseBox" PasswordChar="•" Text="{Binding Passphrase, Mode=TwoWay}"/>
+    <sec:SecretTextBox Name="PassphraseBox" PasswordChar="•" Text="{Binding Passphrase, Mode=TwoWay}"/>
     <StackPanel Name="ConfirmBlock" Spacing="12" IsVisible="{Binding RequiresConfirmation}">
       <TextBlock Text="{x:Static res:Strings.Unlock_ConfirmLabel}"
                  Foreground="{DynamicResource Brush.TextMuted}"
                  FontSize="{DynamicResource FontSize.Small}"/>
-      <TextBox Name="ConfirmBox" PasswordChar="•" Text="{Binding Confirmation, Mode=TwoWay}"/>
+      <sec:SecretTextBox Name="ConfirmBox" PasswordChar="•" Text="{Binding Confirmation, Mode=TwoWay}"/>
     </StackPanel>
     <CheckBox Name="RememberBox"
               AutomationProperties.Name="{Binding RememberLabel}"

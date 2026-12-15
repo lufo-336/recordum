@@ -1,4 +1,5 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:sec="using:Recordum.UI.Controls"
+             xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:startup="using:Recordum.Presentation.ViewModels.Startup"
              xmlns:res="using:Recordum.Presentation.Resources"
@@ -39,13 +40,13 @@
                  Foreground="{DynamicResource Brush.TextMuted}"
                  FontSize="{DynamicResource FontSize.Small}"
                  Margin="0,8,0,0"/>
-      <TextBox Name="LockPassphraseBox"
+      <sec:SecretTextBox Name="LockPassphraseBox"
                PasswordChar="•"
                Text="{CompiledBinding Passphrase, Mode=TwoWay}">
-        <TextBox.KeyBindings>
+        <sec:SecretTextBox.KeyBindings>
           <KeyBinding Gesture="Enter" Command="{CompiledBinding UnlockWithPassphraseCommand}"/>
-        </TextBox.KeyBindings>
-      </TextBox>
+        </sec:SecretTextBox.KeyBindings>
+      </sec:SecretTextBox>
 
       <TextBlock Name="LockErrorText"
                  Text="{CompiledBinding ErrorMessage}"
