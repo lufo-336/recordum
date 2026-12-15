@@ -24,7 +24,6 @@ using Recordum.UI.Views.HabitEditor;
 using Recordum.UI.Views.HabitScreen;
 using Recordum.UI.Views.HabitScreen.Group;
 using Recordum.UI.Views.HabitScreen.Head;
-using Recordum.UI.Views.HabitScreen.Notes;
 using Xunit;
 
 namespace Recordum.UI.Tests.Phone;
@@ -194,7 +193,7 @@ public class PhoneHabitPageTests
             vm.IsCronologiaOpen.Should().BeFalse();
             vm.IsConfiguraOpen.Should().BeFalse();
             vm.IsDettaglioOpen.Should().BeFalse();
-            Named<Border>(view, "SectionHost").Child.Should().BeOfType<NotesColumnView>();
+            Named<Border>(view, "SectionHost").Child.Should().BeOfType<PhoneNotesSectionView>();
 
             Named<RadioButton>(view, "SegmentConfigura").IsChecked = true;
             await PumpAsync();
@@ -210,7 +209,7 @@ public class PhoneHabitPageTests
             await PumpAsync();
             vm.IsNoteOpen.Should().BeTrue();
             vm.IsConfiguraOpen.Should().BeFalse();
-            Named<Border>(view, "SectionHost").Child.Should().BeOfType<NotesColumnView>();
+            Named<Border>(view, "SectionHost").Child.Should().BeOfType<PhoneNotesSectionView>();
 
             allClosed.Should().Be(0);
         }
@@ -489,9 +488,9 @@ public class PhoneHabitPageTests
 
             vm.IsNoteOpen.Should().BeTrue();
             vm.IsConfiguraOpen.Should().BeFalse();
-            Named<Border>(view, "SectionHost").Child.Should().BeOfType<NotesColumnView>();
+            Named<Border>(view, "SectionHost").Child.Should().BeOfType<PhoneNotesSectionView>();
             Named<RadioButton>(view, "SegmentNote").IsChecked.Should().BeTrue();
-            assignments.Should().ContainSingle().Which.Should().Be(typeof(NotesColumnView));
+            assignments.Should().ContainSingle().Which.Should().Be(typeof(PhoneNotesSectionView));
         }
         finally { s.Window.Close(); }
     }
@@ -625,9 +624,9 @@ public class PhoneHabitPageTests
             var notePage = Top(s);
             var noteView = notePage.Content.Should().BeOfType<PhoneHabitView>().Subject;
             notePage.Subject.Screen.IsNoteOpen.Should().BeTrue();
-            Named<Border>(noteView, "SectionHost").Child.Should().BeOfType<NotesColumnView>();
+            Named<Border>(noteView, "SectionHost").Child.Should().BeOfType<PhoneNotesSectionView>();
             Named<RadioButton>(noteView, "SegmentNote").IsChecked.Should().BeTrue();
-            assignments.Should().ContainSingle().Which.Should().Be(typeof(NotesColumnView));
+            assignments.Should().ContainSingle().Which.Should().Be(typeof(PhoneNotesSectionView));
 
             await s.Shell.Today.PopAsync();
             await PumpAsync();

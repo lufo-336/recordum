@@ -154,6 +154,101 @@ public class NotesViewModelTests
         svc.Store[id].BodyMd.Should().Be("testo");
     }
 
+    // TEL5-16 (review): la pagina del telefono attende il salvataggio prima di chiudersi, e all'app in pausa salva senza
+    // scartare la bozza vuota che è ancora aperta.
+    [Fact]
+    public async Task SavePendingAsync_has_saved_when_it_returns()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var id = sut.SelectedNote!.Id;
+        sut.EditorMarkdown = "testo";
+
+        await sut.SavePendingAsync();
+
+        svc.Store[id].BodyMd.Should().Be("testo");
+    }
+
+    [Fact]
+    public async Task SavePendingAsync_has_discarded_a_blank_draft_when_it_returns()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+
+        await sut.SavePendingAsync();
+
+        svc.Store.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task FlushAsync_saves_the_text_but_never_discards_the_open_blank_draft()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var id = sut.SelectedNote!.Id;
+
+        await sut.FlushAsync();
+        svc.Store.Should().ContainKey(id);
+        sut.SelectedNote!.Id.Should().Be(id);
+
+        sut.EditorMarkdown = "a metà";
+        await sut.FlushAsync();
+        svc.Store[id].BodyMd.Should().Be("a metà");
+        sut.SelectedNote!.Id.Should().Be(id);
+    }
+
+    // TEL5-16: sul telefono la nota scatta con la fotocamera come il diario, oltre a scegliere dalla galleria.
+    private static NotesViewModel CreateWithCamera(FakeCameraCapture? camera, out FakeNoteService notes, out FakeAttachmentService attachments)
+    {
+        notes = new FakeNoteService();
+        attachments = new FakeAttachmentService();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 22, 10, 0, 0, TimeSpan.Zero));
+        return new NotesViewModel(notes, new FakeEventBus(), clock, new FakeEditorAvailability(available: true), attachments,
+            new FakePhotoImporter(), new FakeOpenFileDialog(), new FakeConfirmationDialog(), camera);
+    }
+
+    [Fact]
+    public async Task TakePhoto_adds_the_shot_to_the_note_and_wipes_the_temporary_file()
+    {
+        var camera = new FakeCameraCapture();
+        var sut = CreateWithCamera(camera, out _, out var attachments);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var noteId = sut.SelectedNote!.Id;
+        var temp = camera.CaptureToNewTempFile();
+
+        sut.CanCapturePhoto.Should().BeTrue();
+        await sut.TakePhotoCommand.ExecuteAsync(null);
+
+        attachments.AddCalls.Should().ContainSingle().Which.NoteId.Should().Be(noteId);
+        sut.Attachments.Should().ContainSingle();
+        File.Exists(temp).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TakePhoto_cancelled_adds_nothing()
+    {
+        var camera = new FakeCameraCapture();
+        var sut = CreateWithCamera(camera, out _, out var attachments);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+
+        await sut.TakePhotoCommand.ExecuteAsync(null);
+
+        camera.Calls.Should().Be(1);
+        attachments.AddCalls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Without_a_camera_the_note_cannot_take_photos()
+    {
+        CreateWithCamera(null, out _, out _).CanCapturePhoto.Should().BeFalse();
+        CreateWithCamera(new FakeCameraCapture(isAvailable: false), out _, out _).CanCapturePhoto.Should().BeFalse();
+    }
+
     [Fact]
     public void Setting_SelectedNote_loads_BodyMd_into_EditorMarkdown_and_discards_unsaved_edits()
     {

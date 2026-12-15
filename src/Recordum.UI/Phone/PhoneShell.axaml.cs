@@ -33,6 +33,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private readonly IServiceScopeFactory? _scopes;
     private readonly List<PhoneHabitPage> _pushedPages = [];
     private readonly List<PhoneDiaryPage> _pushedDiaryPages = [];
+    private readonly List<PhoneNotePage> _pushedNotePages = [];
     private readonly List<Page> _pushedCreationPages = [];
     private readonly List<PhoneSettingsCategoryPage> _pushedSettingsPages = [];
     private readonly List<Page> _pushedBackupPages = [];
@@ -286,6 +287,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         var page = new PhoneHabitPage(subject, title, habitNodeId);
         page.ChildSelected += OnRowOpened;
         page.DiaryRequested += OnHabitDiaryRequested;
+        page.NoteRequested += OnHabitNoteRequested;
         _pushedPages.Add(page);
         try
         {
@@ -307,6 +309,100 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private bool IsAlive(PhoneHabitPage page) => !_disposed && _pushedPages.Contains(page);
 
     private bool IsDiaryAlive(PhoneDiaryPage page) => !_disposed && _pushedDiaryPages.Contains(page);
+
+    private bool IsNoteAlive(PhoneNotePage page) => !_disposed && _pushedNotePages.Contains(page);
+
+    private async void OnHabitNoteRequested(object? sender, EventArgs e)
+    {
+        try
+        {
+            if (sender is not PhoneHabitPage page || !IsAlive(page)) return;
+            await PushNoteAsync(page.Subject).ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // gestore async void: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneShell.OpenNote", ex);
+        }
+    }
+
+    /// <summary>Spinge la nota a tutto schermo su Oggi (TEL5-16), riusando il <c>NotesViewModel</c> già caricato della
+    /// pagina abitudine: nessuno scope nuovo.</summary>
+    public async Task<PhoneNotePage?> PushNoteAsync(SubjectScreen subject)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        if (_disposed) return null;
+        if (!ReferenceEquals(Tabs.SelectedPage, Today)) Tabs.SelectedIndex = 0;
+        if (Today.IsNavigating) return null;
+        if (Today.CurrentPage is PhoneNotePage current) return current;
+
+        var page = new PhoneNotePage(subject.Screen.Notes, subject.Screen.Name);
+        page.CloseRequested += OnNoteCloseRequested;
+        _pushedNotePages.Add(page);
+        try
+        {
+            await Today.PushAsync(page).ConfigureAwait(true);
+            return IsNoteAlive(page) ? page : null;
+        }
+        catch
+        {
+            if (_pushedNotePages.Remove(page))
+            {
+                page.CloseRequested -= OnNoteCloseRequested;
+                page.Dispose();
+            }
+            throw;
+        }
+    }
+
+    private void OnNoteCloseRequested(object? sender, EventArgs e)
+    {
+        if (sender is PhoneNotePage note)
+            _ = CloseNoteAndLogAsync(note);
+    }
+
+    private async Task CloseNoteAndLogAsync(PhoneNotePage note)
+    {
+        try
+        {
+            if (_disposed || !IsNoteAlive(note)) return;
+            await note.PrepareCloseAsync().ConfigureAwait(true);
+            await WaitForTodayIdleAsync().ConfigureAwait(true);
+            if (_disposed || !IsNoteAlive(note)) return;
+            if (ReferenceEquals(Today.CurrentPage, note))
+                await Today.PopAsync().ConfigureAwait(true);
+            else if (Today.NavigationStack.Contains(note))
+                Today.RemovePage(note);
+            Release(note);
+        }
+#pragma warning disable CA1031 // chiusura asincrona dal tasto Indietro o ←: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneShell.CloseNote", ex);
+        }
+    }
+
+    /// <summary>Salva eventuali modifiche delle note aperte senza chiuderle (pausa dell'app).</summary>
+    public async Task FlushOpenNoteAsync()
+    {
+        if (_disposed || _pushedNotePages.Count == 0) return;
+        foreach (var page in _pushedNotePages.ToArray())
+        {
+            if (_disposed || !_pushedNotePages.Contains(page)) continue;
+            try
+            {
+                await page.FlushAsync().ConfigureAwait(true);
+            }
+#pragma warning disable CA1031 // pausa dell'app: un guasto nel salvataggio si registra senza interrompere
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                CrashLogger.Log("PhoneShell.FlushNote", ex);
+            }
+        }
+    }
 
     private async void OnHabitDiaryRequested(object? sender, JournalEntryRowViewModel? entry)
     {
@@ -522,7 +618,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     private bool _keyboardOpen;
 
     /// <summary>La barra delle schede si nasconde con la tastiera aperta (non ruba spazio sopra la tastiera, TEL5-4) e sotto
-    /// il diario a tutto schermo (cornice.html, schermo 4). È la parte <c>PART_TabStrip</c> del template di
+    /// il diario o la nota a tutto schermo (cornice.html, schermo 4). È la parte <c>PART_TabStrip</c> del template di
     /// <see cref="TabbedPage"/>: <see cref="TabbedPage"/> non ha una proprietà per nasconderla.</summary>
     private void UpdateTabStrip()
     {
@@ -538,8 +634,8 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             };
         }
         ApplyTabStripHeight(strip);
-        var diaryOnTop = ReferenceEquals(Tabs.SelectedPage, Today) && Today.CurrentPage is PhoneDiaryPage;
-        var visible = !_keyboardOpen && !diaryOnTop;
+        var fullScreenOnTop = ReferenceEquals(Tabs.SelectedPage, Today) && Today.CurrentPage is PhoneDiaryPage or PhoneNotePage;
+        var visible = !_keyboardOpen && !fullScreenOnTop;
         if (strip.IsVisible != visible) strip.IsVisible = visible;
     }
 
@@ -777,6 +873,12 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             if (nav.IsNavigating) return true;
             if (nav.CurrentPage is PhoneBackupPage { IsRunning: true } or PhoneRestorePage { IsRunning: true })
                 return true;
+            if (nav.CurrentPage is PhoneNotePage note)
+            {
+                if (note.IsBusy) return true;
+                if (!note.HandleBack()) _ = CloseNoteAndLogAsync(note);
+                return true;
+            }
             if (nav.CurrentPage is PhoneDiaryPage diary)
             {
                 if (diary.IsSaveInProgress) return true;
@@ -817,6 +919,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         {
             habit.ChildSelected -= OnRowOpened;
             habit.DiaryRequested -= OnHabitDiaryRequested;
+            habit.NoteRequested -= OnHabitNoteRequested;
             habit.Dispose();
             if (_pushedPages.Count == 0 && _home.SelectedRow is { IsGroup: true } selected && selected.HabitNodeId == habit.HabitNodeId)
                 _home.SelectedRow = null;
@@ -828,15 +931,25 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             diary.Dispose();
             return;
         }
+        if (page is PhoneNotePage note && _pushedNotePages.Remove(note))
+        {
+            note.CloseRequested -= OnNoteCloseRequested;
+            note.PrepareClose();
+            note.Dispose();
+            return;
+        }
         if (page is (PhoneTemplatePickerPage or PhoneCreatorPage) && _pushedCreationPages.Remove(page))
             ((IDisposable)page).Dispose();
     }
 
     private void ReleaseMissing()
     {
-        foreach (var page in _pushedPages.Where(p => !Today.NavigationStack.Contains(p)).ToList())
+        // Prima la nota: usa il ViewModel della PhoneHabitPage, il cui scope si chiude al rilascio di quest'ultima.
+        foreach (var page in _pushedNotePages.Where(p => !Today.NavigationStack.Contains(p)).ToList())
             Release(page);
         foreach (var page in _pushedDiaryPages.Where(p => !Today.NavigationStack.Contains(p)).ToList())
+            Release(page);
+        foreach (var page in _pushedPages.Where(p => !Today.NavigationStack.Contains(p)).ToList())
             Release(page);
         foreach (var page in _pushedCreationPages.Where(p => !Today.NavigationStack.Contains(p)).ToList())
             Release(page);
@@ -961,6 +1074,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         {
             page.ChildSelected -= OnRowOpened;
             page.DiaryRequested -= OnHabitDiaryRequested;
+            page.NoteRequested -= OnHabitNoteRequested;
             page.Dispose();
         }
         _pushedPages.Clear();
@@ -973,6 +1087,14 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         }
         _pushedDiaryPages.Clear();
         foreach (var page in Today.NavigationStack.OfType<PhoneDiaryPage>())
+            page.Dispose();
+        foreach (var page in _pushedNotePages)
+        {
+            page.CloseRequested -= OnNoteCloseRequested;
+            page.Dispose();
+        }
+        _pushedNotePages.Clear();
+        foreach (var page in Today.NavigationStack.OfType<PhoneNotePage>())
             page.Dispose();
         foreach (var page in _pushedCreationPages)
             ((IDisposable)page).Dispose();

@@ -27,6 +27,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
     private readonly IOpenFileDialog _dialog;
     private readonly IConfirmationDialog _confirm;
     private readonly IClock _clock;
+    private readonly ICameraCapture? _camera;
     private readonly List<IDisposable> _subs = [];
     private Guid _habitNodeId;
     private List<Note> _all = [];
@@ -93,7 +94,8 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
         IAttachmentService attachments,
         IPhotoImporter photoImporter,
         IOpenFileDialog dialog,
-        IConfirmationDialog confirm)
+        IConfirmationDialog confirm,
+        ICameraCapture? camera = null)
     {
         ArgumentNullException.ThrowIfNull(notes);
         ArgumentNullException.ThrowIfNull(events);
@@ -109,6 +111,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
         _photoImporter = photoImporter;
         _dialog = dialog;
         _confirm = confirm;
+        _camera = camera;
         Availability = availability;
         History = new NoteHistoryViewModel(notes);
         History.Restored += (_, _) => IsShowingHistory = false;
@@ -217,44 +220,68 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
         else if (IsDirty) SaveLeftNote(SelectedNote!, EditorMarkdown);
     }
 
+    /// <summary>Salva o scarta la bozza vuota della nota scelta restituendo il task da attendere prima di chiudere.</summary>
+    public Task SavePendingAsync()
+    {
+        if (SelectedNote is { } row && IsBlankDraft(row)) return DiscardLeftNoteCoreAsync(row);
+        if (IsDirty) return SaveLeftNoteCoreAsync(SelectedNote!, EditorMarkdown);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Salva le modifiche correnti senza scartare né cambiare selezione (app in pausa con nota aperta).</summary>
+    public Task FlushAsync() =>
+        SelectedNote is { } row && IsDirty
+            ? PersistAsync(row, EditorMarkdown, CancellationToken.None)
+            : Task.CompletedTask;
+
     // TEL5-16: «+» crea la nota subito (le foto hanno bisogno del suo id); una nota lasciata senza testo e senza foto
     // non è una nota, è un tocco: si toglie invece di restare «Senza titolo» nell'elenco.
     private bool IsBlankDraft(NoteRowViewModel row) =>
         string.IsNullOrWhiteSpace(row.Note.BodyMd) && string.IsNullOrWhiteSpace(EditorMarkdown);
 
+    private async Task DiscardLeftNoteCoreAsync(NoteRowViewModel row)
+    {
+        await Task.Yield();   // dopo il cambio di nota, come SaveLeftNote
+        var photos = await _attachments.ListByNoteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
+        if (photos.Count > 0) return;
+        await _notes.DeleteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
+        _all.RemoveAll(n => n.Id == row.Id);
+        if (Notes.FirstOrDefault(r => r.Id == row.Id) is not { } shown) return;
+        var wasSelected = SelectedNote?.Id == row.Id;
+        _rebuilding = true;
+        try
+        {
+            Notes.Remove(shown);
+            if (wasSelected) SelectedNote = null;
+        }
+        finally { _rebuilding = false; }
+        if (wasSelected) ApplySelection(null);
+    }
+
     private async void DiscardLeftNote(NoteRowViewModel row)
     {
         try
         {
-            await Task.Yield();   // dopo il cambio di nota, come SaveLeftNote
-            var photos = await _attachments.ListByNoteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
-            if (photos.Count > 0) return;
-            await _notes.DeleteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
-            _all.RemoveAll(n => n.Id == row.Id);
-            if (Notes.FirstOrDefault(r => r.Id == row.Id) is not { } shown) return;
-            var wasSelected = SelectedNote?.Id == row.Id;
-            _rebuilding = true;
-            try
-            {
-                Notes.Remove(shown);
-                if (wasSelected) SelectedNote = null;
-            }
-            finally { _rebuilding = false; }
-            if (wasSelected) ApplySelection(null);
+            await DiscardLeftNoteCoreAsync(row).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // fire-and-forget da un setter: l'errore si registra, non deve abbattere l'app
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"DiscardLeftNote failed: {ex}"); }
 #pragma warning restore CA1031
     }
 
+    private async Task SaveLeftNoteCoreAsync(NoteRowViewModel row, string body)
+    {
+        // Dopo il cambio di nota, non dentro: il bus pubblica NoteUpdated in modo sincrono e la rilettura che ne segue
+        // vedrebbe ancora la vecchia selezione a metà del setter (misurato: la selezione finiva a null).
+        await Task.Yield();
+        await PersistAsync(row, body, CancellationToken.None).ConfigureAwait(true);
+    }
+
     private async void SaveLeftNote(NoteRowViewModel row, string body)
     {
         try
         {
-            // Dopo il cambio di nota, non dentro: il bus pubblica NoteUpdated in modo sincrono e la rilettura che ne segue
-            // vedrebbe ancora la vecchia selezione a metà del setter (misurato: la selezione finiva a null).
-            await Task.Yield();
-            await PersistAsync(row, body, CancellationToken.None).ConfigureAwait(true);
+            await SaveLeftNoteCoreAsync(row, body).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // fire-and-forget da un setter: l'errore si registra, non deve abbattere l'app
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"SaveLeftNote failed: {ex}"); }
@@ -365,6 +392,33 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
                 // work adds the richer UI); skipping the failed file and continuing is acceptable here.
             }
         }
+    }
+
+    /// <summary>Il dispositivo ha una fotocamera (telefono): la nota può scattare oltre che scegliere dalla galleria.</summary>
+    public bool CanCapturePhoto => _camera?.IsAvailable == true;
+
+    /// <summary>Scatta con la fotocamera e aggiunge la foto alla nota scelta; il file temporaneo si cancella sempre.</summary>
+    [RelayCommand]
+    private async Task TakePhoto(CancellationToken ct)
+    {
+        if (SelectedNote is not { } row || !CanCapturePhoto) return;
+        var noteId = row.Id;
+        var result = await _camera!.CaptureAsync(ct).ConfigureAwait(true);
+        if (result.Status != CameraCaptureStatus.Captured || result.TempFilePath is not { } path) return;
+        try
+        {
+            var photo = await _photoImporter.ImportAsync(path, ct).ConfigureAwait(true);
+            var attachment = await _attachments.AddAsync(noteId, photo, ct).ConfigureAwait(true);
+            if (SelectedNote?.Id == noteId)
+                Attachments.Add(new AttachmentViewModel(attachment, photo.Thumbnail));
+        }
+#pragma warning disable CA1031 // come AddAttachment: uno scatto illeggibile non abbatte la pagina (niente superficie d'errore qui)
+        catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            System.Diagnostics.Debug.WriteLine($"TakePhoto failed: {ex}");
+        }
+        finally { Recordum.Data.Backup.SecureWipe.DeleteFile(path); }
     }
 
     [RelayCommand]

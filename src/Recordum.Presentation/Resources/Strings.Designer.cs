@@ -665,6 +665,8 @@ public static class Strings
     public static string Phone_Restore_ChooseFile => Get("Phone.Restore.ChooseFile");
     public static string Phone_Restore_NoFile => Get("Phone.Restore.NoFile");
     public static string Phone_Diary_Placeholder => Get("Phone.Diary.Placeholder");
+    public static string Phone_Note_Placeholder => Get("Phone.Note.Placeholder");
+    public static string Phone_Note_Back => Get("Phone.Note.Back");
     public static string Phone_Diary_DraftSaved => Get("Phone.Diary.DraftSaved");
     public static string Phone_Diary_DraftSaving => Get("Phone.Diary.DraftSaving");
     public static string Phone_Diary_Toolbar_Heading => Get("Phone.Diary.Toolbar.Heading");
