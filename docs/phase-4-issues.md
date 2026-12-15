@@ -2922,7 +2922,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   (y ≈ 1550–1650) sopra la barra dei comandi non passa né tocchi né scorrimenti: in Configura uno scorrimento che parte
   lì non muove niente (si vede una banda vuota), in Note i pulsanti Salva / Versioni / Elimina, che cadono a y 1556, non
   rispondono (Elimina non mostra la conferma sul posto, Versioni non apre niente).
-- **TEL5-16 — le note della pagina sul telefono non si usano** · `reported` · (1) un tocco su «+ Nuova nota» crea e
+- **TEL5-16 — le note della pagina sul telefono non si usano** · `in-progress` (2026-12-15, `47374387`: nota vuota lasciata si cancella, orari nel fuso locale, «Scrivine una con +»; restano editor minuscolo / a zero con la tastiera ed eliminazione, in attesa della scelta fra i mockup A pagina / B foglio / C in linea) · (1) un tocco su «+ Nuova nota» crea e
   salva subito una nota vuota «(senza titolo)» (dopo l'uscita dalla pagina resta: sul Galaxy ce n'è una su ProvaSessioni
   che non si riesce a eliminare, vedi TEL5-15); (2) l'ora della nota è in UTC: «15 Dic 2026 11:45» alle 12:45 locali;
   (3) l'editor è alto ~150 px fra la riga e «Allegati», l'etichetta «Allegati» si sovrappone a «Salva» appena aperta, e
