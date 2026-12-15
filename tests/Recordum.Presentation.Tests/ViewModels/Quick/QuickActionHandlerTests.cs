@@ -241,6 +241,8 @@ public class CounterQuickActionHandlerTests
         cs.LastRecord.CompletedAt.Should().Be(noon.UtcDateTime);
         cs.LastRecord.IsRetroactive.Should().BeTrue();
         cs.LastValues.Should().BeNull();
+        recorded.IsRetroactive.Should().BeTrue();
+        recorded.Day.Should().Be(new DateOnly(2026, 5, 20));   // TEL5-25 (b): il foglietto dice il conteggio di quel giorno
     }
 
     [Fact]

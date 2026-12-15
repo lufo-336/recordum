@@ -819,6 +819,7 @@ public static class Strings
     public static string Undo_Action => Get("Undo.Action");
     public static string Undo_Checked => Get("Undo.Checked");
     public static string Undo_Counter => Get("Undo.Counter");
+    public static string Undo_CounterOnDay => Get("Undo.CounterOnDay");
     public static string Undo_Session => Get("Undo.Session");
     public static string Undo_AbstinenceStarted => Get("Undo.AbstinenceStarted");
     public static string Sheet_Today => Get("Sheet.Today");

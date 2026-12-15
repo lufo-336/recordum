@@ -35,7 +35,8 @@ public sealed record QuickActionResult(
     QuickActionUndoToken? Undo = null,
     int? TodayCount = null,
     int? DurationSeconds = null,
-    bool IsRetroactive = false)
+    bool IsRetroactive = false,
+    DateOnly? Day = null)
 {
     /// <summary>Vero se il tocco è bastato; falso se serve il foglio o la schermata.</summary>
     public bool Handled => Kind != QuickActionOutcomeKind.OpenSheetOrScreen;

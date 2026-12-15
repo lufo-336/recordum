@@ -210,7 +210,7 @@ public class QuickActionResultTests
 
     // Copre punto 8 della review: il toast del +1 su un giorno passato non dice "oggi" ma l'Annulla resta.
     [Fact]
-    public async Task Retroactive_plus_one_keeps_undo_without_today_count()
+    public async Task Retroactive_plus_one_keeps_undo_and_says_the_count_of_that_day()
     {
         var rig = Counter(new QuickActionOptions(SessionTimerFromHome: true), TimerMode.Stopwatch);
         var toast = new UndoToastViewModel(rig.Completions, new FakeAbstinenceService(), rig.Timers, new FakeClock(Now));
@@ -220,7 +220,11 @@ public class QuickActionResultTests
 
         result.Kind.Should().Be(QuickActionOutcomeKind.CounterIncremented);
         toast.IsVisible.Should().BeTrue();
-        toast.Message.Should().Be(string.Format(System.Globalization.CultureInfo.CurrentCulture, Recordum.Presentation.Resources.Strings.Undo_Checked, "Lettura"));
+        // TEL5-25 (b): non «oggi», ma il conteggio del giorno toccato.
+        var day = Today.AddDays(-1);
+        toast.Message.Should().Be(string.Format(System.Globalization.CultureInfo.CurrentCulture, Recordum.Presentation.Resources.Strings.Undo_CounterOnDay,
+            "Lettura", result.TodayCount, day.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)));
+        result.TodayCount.Should().Be(1);
     }
 
     // Copre punto 9 della review: ToggleTimerAsync cattura TimerAlreadyActiveException e ActiveTimerNotFoundException risincronizzando lo stato.

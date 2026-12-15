@@ -3146,6 +3146,9 @@ Details: {0}</value>
   <data name="Undo.Counter" xml:space="preserve">
     <value>{0} · {1} today</value>
   </data>
+  <data name="Undo.CounterOnDay" xml:space="preserve">
+    <value>{0} · {1} on {2}</value>
+  </data>
   <data name="Undo.Session" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>

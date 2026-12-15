@@ -134,9 +134,13 @@ public sealed partial class UndoToastViewModel : ObservableObject, IDisposable
     private static string? FormatMessage(string habitName, QuickActionResult result)
     {
 #pragma warning disable CA1863 // stringhe localizzate con cultura corrente
-        // Un +1 su un giorno passato: «{1} oggi» mentirebbe, ma l'Annulla resta (testo neutro «· fatto»).
+        // Un +1 su un giorno passato: «{1} oggi» mentirebbe; col giorno noto dice il conteggio di quel giorno
+        // (TEL5-25 b, «· 2 il 13 dic»), senza resta il testo neutro «· fatto».
         if (result.Kind == QuickActionOutcomeKind.CounterIncremented && result.IsRetroactive)
-            return string.Format(CultureInfo.CurrentCulture, Strings.Undo_Checked, habitName);
+            return result.Day is { } day
+                ? string.Format(CultureInfo.CurrentCulture, Strings.Undo_CounterOnDay, habitName, result.TodayCount ?? 0,
+                    day.ToString("d MMM", CultureInfo.CurrentCulture))
+                : string.Format(CultureInfo.CurrentCulture, Strings.Undo_Checked, habitName);
         return result.Kind switch
         {
             QuickActionOutcomeKind.Checked => string.Format(CultureInfo.CurrentCulture, Strings.Undo_Checked, habitName),

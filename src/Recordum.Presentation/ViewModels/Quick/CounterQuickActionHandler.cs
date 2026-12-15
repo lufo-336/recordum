@@ -47,7 +47,8 @@ public sealed class CounterQuickActionHandler(
             QuickActionOutcomeKind.CounterIncremented,
             new CompletionUndoToken(habitNodeId, id),
             TodayCount: count,
-            IsRetroactive: stamp.IsRetroactive);
+            IsRetroactive: stamp.IsRetroactive,
+            Day: target);
     }
 
     /// <summary>▶/■ del contatore a sessioni dalla riga (TEL5-1): avvia, o ferma registrando la sessione con la sua durata.

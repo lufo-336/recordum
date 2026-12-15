@@ -42,6 +42,30 @@ public class UndoToastViewModelTests
         new(QuickActionOutcomeKind.CounterIncremented, new CompletionUndoToken(habit, completion), TodayCount: count);
 
     [Fact]
+    public void A_plus_one_on_a_past_day_says_the_count_of_that_day()
+    {
+        // TEL5-25 (b): il +1 retroattivo diceva «ProvaSessioni · fatto» invece del conteggio.
+        var rig = new Rig();
+        var day = new DateOnly(2026, 12, 13);
+
+        rig.Sut.Show("ProvaSessioni", new QuickActionResult(QuickActionOutcomeKind.CounterIncremented,
+            new CompletionUndoToken(Guid.NewGuid(), Guid.NewGuid()), TodayCount: 2, IsRetroactive: true, Day: day));
+
+        rig.Sut.Message.Should().Be(F(Strings.Undo_CounterOnDay, "ProvaSessioni", 2, day.ToString("d MMM", CultureInfo.CurrentCulture)));
+    }
+
+    [Fact]
+    public void A_past_day_plus_one_without_its_day_stays_neutral()
+    {
+        var rig = new Rig();
+
+        rig.Sut.Show("ProvaSessioni", new QuickActionResult(QuickActionOutcomeKind.CounterIncremented,
+            new CompletionUndoToken(Guid.NewGuid(), Guid.NewGuid()), TodayCount: 2, IsRetroactive: true));
+
+        rig.Sut.Message.Should().Be(F(Strings.Undo_Checked, "ProvaSessioni"));
+    }
+
+    [Fact]
     public void Show_makes_the_toast_visible_with_the_words_of_the_tap()
     {
         var rig = new Rig();
