@@ -26,7 +26,7 @@
   `QuitCommand` senza consumatori, nessun test che il ticker riparta dopo `Clear()` · `reported`
 - **R9-M1…M8** — i minori della review di R9 · `reported`
 
-**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-4/9 `reported`
+**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-4/9 e TEL5-14…26 `reported`
 
 **Trovati in F1 (sezione "Onda F1")**
 - **F1-PERF1** — la Home con 300 righe: era ≈ 3,8 s a caldo contro il budget di 500 ms (E9/E20); ora ≈ 115 ms in
@@ -2905,3 +2905,65 @@ sessione» (+30 min salvato, cifre aggiornate). Il resto del modello TEL5-1 regg
   colonna dei comandi si allarga su **tutte** le righe (`HasSessionRows`): strisce e «+» delle altre abitudini scivolano a
   sinistra e a destra resta un vuoto dove loro non hanno ▶. L'autore: "fotte un po' l'UI della Home". Da ridisegnare
   con mockup (es. riservare lo spazio solo sulla riga a sessioni, o ▶/■ al posto della striscia).
+
+**Prova di Claude sul Galaxy del 2026-12-15** (adb, autorizzata; APK di `041df281`, tema scuro, 1080 × 2400). TEL5-8…13
+reggono (sopra). Il giro largo ha trovato quanto segue; le misure sono in pixel del telefono (2400 di altezza, la
+finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del cronometro: avviato, app chiusa con
+`am force-stop`, riaperta dopo 9 minuti → «● 9:01» e striscia corretti; pausa e ■ dalla riga funzionano.
+
+- **TEL5-14 — fasce vuote dei margini di sistema, ovunque** · `reported` · Home: fascia vuota di 80 px sotto la barra di
+  stato (y 80–160, nera nel tema scuro, bianca nel chiaro) e ~230 px sotto le schede (y 1950–2180) sopra la barra di
+  navigazione; i fogli (Aggiungi sessione, conferme) finiscono sopra la stessa fascia. Con la tastiera aperta: creatore,
+  foglio del diario e «Correggi sessione» lasciano ~220 px vuoti fra il loro fondo e la tastiera (nel foglio si vede la
+  pagina sotto), e nel creatore anche la fascia nera delle schede nascoste. Ipotesi da verificare: un margine di sistema
+  contato due volte (cornice `TabbedPage` + `KeyboardInsetTracker`/`SheetHost`, che misura la tastiera compresa la barra di
+  navigazione). Probabile causa comune di **TEL5-2**, **TEL5-4** e **TEL5-9**.
+- **TEL5-15 — striscia morta sopra la barra «+1 / Inizia» della pagina** · `reported` · una fascia di ~100 px
+  (y ≈ 1550–1650) sopra la barra dei comandi non passa né tocchi né scorrimenti: in Configura uno scorrimento che parte
+  lì non muove niente (si vede una banda vuota), in Note i pulsanti Salva / Versioni / Elimina, che cadono a y 1556, non
+  rispondono (Elimina non mostra la conferma sul posto, Versioni non apre niente).
+- **TEL5-16 — le note della pagina sul telefono non si usano** · `reported` · (1) un tocco su «+ Nuova nota» crea e
+  salva subito una nota vuota «(senza titolo)» (dopo l'uscita dalla pagina resta: sul Galaxy ce n'è una su ProvaSessioni
+  che non si riesce a eliminare, vedi TEL5-15); (2) l'ora della nota è in UTC: «15 Dic 2026 11:45» alle 12:45 locali;
+  (3) l'editor è alto ~150 px fra la riga e «Allegati», l'etichetta «Allegati» si sovrappone a «Salva» appena aperta, e
+  con la tastiera aperta l'editor ha altezza zero (testa + barra «+1 / Inizia» prendono tutto): una nota non si scrive;
+  (4) «Click + per scriverne una.» (parola del computer) resta visibile anche con una nota in elenco; (5) uno scorrimento
+  sull'area dell'editor apre la tastiera.
+- **TEL5-17 — la durata non si scrive** · `reported` · fogli «Aggiungi sessione» / «Correggi sessione»: la tastiera
+  numerica non ha «:» (né «h»), quindi «1:30» non si scrive; «45» diventa 45 **secondi** (0:45). Atteso: un numero nudo
+  in minuti, e una tastiera che permetta ore e minuti.
+- **TEL5-18 — sessione aggiunta senza ora: parte adesso e finisce nel futuro** · `reported` · «+30 min» con «Ora» vuota
+  alle 12:43 → riga «12:43 · 30:00» (12:43–13:13). Una durata aggiunta dopo il fatto dovrebbe finire adesso
+  (12:13–12:43). In lista le sessioni nate da +1 o dal foglio mostrano solo l'inizio («12:35»), quelle del cronometro
+  l'intervallo («12:36–12:36»). Il segnaposto «HH:mm» è tecnico.
+- **TEL5-19 — la durata ha cinque formati** · `reported` · testa «30 min» / «14 s», lista «30:00» / «0:14» (30:00 si legge
+  come un orario), riga Home «2 · 14s» (senza spazio), campo «30:00», striscia «09:10». Da decidere un formato unico.
+- **TEL5-20 — Cronologia del contatore a sessioni senza durate** · `reported` · il giorno elenca solo gli orari (12:36,
+  12:35) e la lista «Cronologia» «Lun 14 Dic 02:24» due volte, senza durata; la testa della pagina non si ritira, quindi
+  il contenuto ha circa un terzo dello schermo; il selettore del periodo va a capo («Tutto» da solo sulla seconda riga) e
+  «Dal… al…» è troncato.
+- **TEL5-21 — il creatore si chiude col tasto Indietro senza chiedere** · `reported` · col nome già scritto, il secondo
+  Indietro di sistema (il primo chiude la tastiera) esce e butta via quanto scritto.
+- **TEL5-22 — accessibilità (TalkBack)** · `reported` · i pulsanti a sola icona espongono come testo
+  «Avalonia.Controls.Shapes.Path» (▶/■ della riga non ha nome), le schede del creatore «Avalonia.Controls.StackPanel», le
+  celle della mappa «Avalonia.Controls.Panel», le righe delle note
+  «Recordum.Presentation.ViewModels.HabitScreen.Notes.NoteRowViewModel»; le descrizioni portano le scorciatoie del computer
+  («Log rapido (Spazio)», «(Ctrl+N)», «Giorno prima (←)»); in inglese «Tab 1 of 4: Oggi», «Line up/Page down» delle barre
+  di scorrimento e «Manual» (testo del menu dell'ordine accanto a «Manuale»).
+- **TEL5-23 — tema chiaro** · `reported` · la barra di navigazione di Android resta grigio scuro sotto l'app chiara; le
+  fasce di TEL5-14 sono bianco puro, staccate dal fondo; il «+» e la cella di oggi color ciano (Alan Wake) su fondo chiaro
+  hanno pochissimo contrasto.
+- **TEL5-24 — col colore grigio i pulsanti principali sembrano spenti** · `reported` · ProvaSessioni e Diario Prova sono
+  grigi: «Inizia» della pagina e «Salva» del foglio del diario hanno lo stesso aspetto vuoti e pronti, e sembrano
+  disattivati anche quando funzionano.
+- **TEL5-25 — minori** · `reported` · (a) Home: dopo «Giorno prima» le frecce si spostano (x 799 → 908) perché
+  l'etichetta della data si allunga («… · ieri»): il secondo tocco va a vuoto; (b) +1 retroattivo su un contatore: il
+  foglietto dice «ProvaSessioni · fatto» invece del conteggio («· 2 oggi» come oggi); (c) il menu «…» si chiama
+  «Archivio, cestino e tag» ma offre solo Attive / Archiviate / Cestino, e si apre sotto il menu dell'ordine; (d) tornati
+  dalla pagina, la riga resta evidenziata (bordo di selezione, senza significato sul telefono); (e) cronometro in pausa:
+  la riga mostra lo stesso «● 9:10» rosso di quando corre; (f) conferma «Elimina registrazione»: «Elimina» è il pulsante
+  chiaro principale (non distruttivo) e dice «registrazione» dove la pagina dice «sessione»; (g) Configura › Orario di
+  reset: etichetta «(HH:mm, vuoto = ereditato)» e un'icona d'avviso gialla senza spiegazione finché non si apre.
+- **TEL5-26 — i dati del telefono non hanno backup** · `reported` · Impostazioni › Backup sul Galaxy: «Nessun backup
+  ancora», e sul telefono non c'è backup automatico. Rischio concreto per il dogfooding (da fare subito a mano; il
+  backup automatico è da decidere).
