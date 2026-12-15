@@ -63,7 +63,7 @@
                    Foreground="{DynamicResource Brush.TextMuted}"/>
         <TextBox x:Name="DurationBox" Grid.Column="1"
                  Text="{CompiledBinding DurationText, Mode=TwoWay}"
-                 Watermark="0:00" MinHeight="42" VerticalContentAlignment="Center"
+                 Watermark="{x:Static res:Strings.Sessions_Edit_DurationHint}" MinHeight="42" VerticalContentAlignment="Center"
                  FontSize="{DynamicResource FontSize.Body}" FontFeatures="+tnum"
                  TextInputOptions.ContentType="Number"/>
       </Grid>

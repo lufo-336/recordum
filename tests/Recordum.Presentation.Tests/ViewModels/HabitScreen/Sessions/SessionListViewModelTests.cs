@@ -134,7 +134,7 @@ public class SessionListViewModelTests
         sut.ActiveEdit.Should().NotBeNull();
         sut.ActiveEdit!.CompletionId.Should().Be(c.Id);
 
-        sut.ActiveEdit.DurationText = "30:00";
+        sut.ActiveEdit.DurationText = "30";   // TEL5-17: minuti
         await sut.ActiveEdit.SaveCommand.ExecuteAsync(null);
         sut.ActiveEdit.Should().BeNull();
         completions.CorrectSessionCalls.Should().ContainSingle().Which.DurationSeconds.Should().Be(1800);

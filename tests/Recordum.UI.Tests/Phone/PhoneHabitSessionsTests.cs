@@ -283,7 +283,7 @@ public class PhoneHabitSessionsTests
 
             Click(Named<Button>(sheet, "Add30Button"));
             await PumpAsync();
-            Named<TextBox>(sheet, "DurationBox").Text.Should().Be("30:00");
+            Named<TextBox>(sheet, "DurationBox").Text.Should().Be("30 min");
 
             Click(Named<Button>(sheet, "SaveButton"));
             await WaitUntilAsync(() => !s.Shell.Sheet.IsOpen && vm.Sessions is { Rows.Count: >= 3 } && !vm.Sessions.Rows[2].NeedsDuration);

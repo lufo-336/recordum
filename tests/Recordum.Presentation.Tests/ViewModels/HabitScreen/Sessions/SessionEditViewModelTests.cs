@@ -22,12 +22,37 @@ public class SessionEditViewModelTests
         var row = new SessionRowViewModel(completionId, new DateOnly(2026, 5, 21), 2, "10:00–10:25", 1500, "25:00", false, new TimeOnly(10, 0), true);
         var sut = SessionEditViewModel.ForEdit(habitId, row, DayBoundary.Utc, completions, confirm, clock);
 
-        sut.DurationText = "40:00";
+        sut.DurationText = "40";   // TEL5-17: numero nudo = minuti
         sut.TimeText = "11:15";
         await sut.SaveCommand.ExecuteAsync(null);
 
         completions.CorrectSessionCalls.Should().ContainSingle().Which
             .Should().Be((completionId, 2400, new TimeOnly(11, 15)));
+    }
+
+    [Theory]
+    [InlineData("45", 2700)]     // TEL5-17: prima erano 45 secondi
+    [InlineData("1.30", 5400)]   // ore e minuti dalla tastiera numerica del telefono
+    public async Task Add_reads_a_bare_number_as_minutes(string typed, int expectedSeconds)
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 15, 0, 0, TimeSpan.Zero));
+        var completions = new FakeCompletionService();
+        var sut = SessionEditViewModel.ForAdd(Guid.NewGuid(), new DateOnly(2026, 5, 21), DayBoundary.Utc, completions, new FakeConfirmationDialog(), clock);
+
+        sut.DurationText = typed;
+        await sut.AddCommand.ExecuteAsync(null);
+
+        completions.LastRecord!.DurationSeconds.Should().Be(expectedSeconds);
+    }
+
+    [Fact]
+    public void Edit_shows_the_existing_duration_in_words()
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 15, 0, 0, TimeSpan.Zero));
+        var row = new SessionRowViewModel(Guid.NewGuid(), new DateOnly(2026, 5, 21), 1, "10:00", 14, "0:14", false, new TimeOnly(10, 0), true);
+        var sut = SessionEditViewModel.ForEdit(Guid.NewGuid(), row, DayBoundary.Utc, new FakeCompletionService(), new FakeConfirmationDialog(), clock);
+
+        sut.DurationText.Should().Be("14 s");   // «0:14» ora si leggerebbe 0 h 14 min
     }
 
     [Fact]
@@ -61,7 +86,7 @@ public class SessionEditViewModelTests
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 0, 30, 0, TimeSpan.Zero), Rome);
         var completions = new FakeCompletionService();
         var sut = SessionEditViewModel.ForAdd(habitId, new DateOnly(2026, 5, 19), boundary, completions, new FakeConfirmationDialog(), clock);
-        sut.DurationText = "25:00";
+        sut.DurationText = "25";
 
         await sut.AddCommand.ExecuteAsync(null);
 
@@ -99,16 +124,16 @@ public class SessionEditViewModelTests
 
         sut.AddMinutesCommand.Execute(30);
         sut.DurationSeconds.Should().Be(1800);
-        sut.DurationText.Should().Be("30:00");
+        sut.DurationText.Should().Be("30 min");
         sut.IsDurationValid.Should().BeTrue();
 
         sut.AddMinutesCommand.Execute("15");
         sut.DurationSeconds.Should().Be(2700);
-        sut.DurationText.Should().Be("45:00");
+        sut.DurationText.Should().Be("45 min");
 
         sut.AddMinutesCommand.Execute(60);
         sut.DurationSeconds.Should().Be(6300);
-        sut.DurationText.Should().Be("1:45:00");
+        sut.DurationText.Should().Be("1 h 45 min");
     }
 
     // Copre punto 1 della review: ArgumentOutOfRangeException da Salva/Aggiungi mostra Strings.Sessions_Edit_OutOfDay e lascia il foglio aperto.

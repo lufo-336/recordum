@@ -1123,6 +1123,7 @@ public static class Strings
     public static string Sessions_AddDuration => Get("Sessions.AddDuration");
     public static string Sessions_Edit_Title => Get("Sessions.Edit.Title");
     public static string Sessions_Edit_Duration => Get("Sessions.Edit.Duration");
+    public static string Sessions_Edit_DurationHint => Get("Sessions.Edit.DurationHint");
     public static string Sessions_Edit_Time => Get("Sessions.Edit.Time");
     public static string Sessions_Edit_Delete => Get("Sessions.Edit.Delete");
     public static string Sessions_Add => Get("Sessions.Add");

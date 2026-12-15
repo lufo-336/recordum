@@ -2929,7 +2929,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   con la tastiera aperta l'editor ha altezza zero (testa + barra «+1 / Inizia» prendono tutto): una nota non si scrive;
   (4) «Click + per scriverne una.» (parola del computer) resta visibile anche con una nota in elenco; (5) uno scorrimento
   sull'area dell'editor apre la tastiera.
-- **TEL5-17 — la durata non si scrive** · `reported` · fogli «Aggiungi sessione» / «Correggi sessione»: la tastiera
+- **TEL5-17 — la durata non si scrive** · `fixed` (2026-12-15, scelta dell'autore: numero nudo = minuti; `SessionDurationText`: «45» = 45 min, «90» = 1 h 30, ore e minuti con «.», «,», spazio o «:» e due cifre di minuti — «1.5» si rifiuta perché ambiguo —; il campo mostra «30 min» / «1 h 05 min» / «14 s» e li rilegge, segnaposto «minuti, o 1.30»; `DurationFormat.TryParse` resta mm:ss per la cella tempo; da provare sul Galaxy, anche che la tastiera numerica abbia «.» o «,») · fogli «Aggiungi sessione» / «Correggi sessione»: la tastiera
   numerica non ha «:» (né «h»), quindi «1:30» non si scrive; «45» diventa 45 **secondi** (0:45). Atteso: un numero nudo
   in minuti, e una tastiera che permetta ore e minuti.
 - **TEL5-18 — sessione aggiunta senza ora: parte adesso e finisce nel futuro** · `reported` · «+30 min» con «Ora» vuota

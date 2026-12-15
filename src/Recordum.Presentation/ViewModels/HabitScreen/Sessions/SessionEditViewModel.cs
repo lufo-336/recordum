@@ -94,7 +94,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
             try
             {
                 IsDurationValid = true;
-                DurationText = DurationFormat.Format(next);
+                DurationText = SessionDurationText.Format(next);
             }
             finally
             {
@@ -133,7 +133,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
         try
         {
             _durationSeconds = initialDurationSeconds;
-            _durationText = initialDurationSeconds is { } sec ? DurationFormat.Format(sec) : string.Empty;
+            _durationText = initialDurationSeconds is { } sec ? SessionDurationText.Format(sec) : string.Empty;
             _time = initialTime;
             _timeText = initialTime is { } t ? t.ToString("HH:mm", CultureInfo.InvariantCulture) : string.Empty;
         }
@@ -189,7 +189,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
                 IsDurationValid = !_hadInitialDuration;
                 DurationSeconds = null;
             }
-            else if (DurationFormat.TryParse(value, out var sec))
+            else if (SessionDurationText.TryParse(value, out var sec))
             {
                 IsDurationValid = true;
                 DurationSeconds = sec;
@@ -221,7 +221,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
             else
             {
                 IsDurationValid = true;
-                DurationText = value is { } s ? DurationFormat.Format(s) : string.Empty;
+                DurationText = value is { } s ? SessionDurationText.Format(s) : string.Empty;
             }
         }
         finally
