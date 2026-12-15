@@ -32,9 +32,15 @@ public sealed partial class NoteRowViewModel(Note note, DayBoundary day) : Obser
             ? Recordum.Presentation.Resources.Strings.Notes_Untitled
             : FirstNonEmptyLine();
 
+    // TEL5-16: gli orari si mostrano nel fuso del giorno dell'abitudine (quello del dispositivo), mai in UTC.
+    private DateTime Local(long unixMs) =>
+        TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(unixMs), day.TimeZone).DateTime;
+
+    private DateTime Local(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), day.TimeZone);
+
     public string UpdatedAtDisplay =>
-        DateTimeOffset.FromUnixTimeMilliseconds(Note.UpdatedAtMs)
-            .UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        Local(Note.UpdatedAtMs).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
     private long CreatedAtMs =>
         new DateTimeOffset(DateTime.SpecifyKind(Note.CreatedAt, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
@@ -48,8 +54,7 @@ public sealed partial class NoteRowViewModel(Note note, DayBoundary day) : Obser
 
     /// <summary>Time-of-day the note was written (HH:mm), from CreatedAt.</summary>
     public string CreatedAtTimeDisplay =>
-        DateTime.SpecifyKind(Note.CreatedAt, DateTimeKind.Utc)
-            .ToString("HH:mm", CultureInfo.InvariantCulture);
+        Local(Note.CreatedAt).ToString("HH:mm", CultureInfo.InvariantCulture);
 
     /// <summary>True once the note has been edited after creation (1s tolerance for clock granularity).</summary>
     public bool WasModified => Note.UpdatedAtMs > CreatedAtMs + 1000;
@@ -58,8 +63,7 @@ public sealed partial class NoteRowViewModel(Note note, DayBoundary day) : Obser
     public string ModifiedAtDisplay => string.Format(
         CultureInfo.CurrentCulture,
         Recordum.Presentation.Resources.Strings.Notes_ModifiedAt,
-        DateTimeOffset.FromUnixTimeMilliseconds(Note.UpdatedAtMs).UtcDateTime
-            .ToString("d MMM yyyy HH:mm", CultureInfo.CurrentCulture));
+        Local(Note.UpdatedAtMs).ToString("d MMM yyyy HH:mm", CultureInfo.CurrentCulture));
 #pragma warning restore CA1863
 
     public void Refresh()

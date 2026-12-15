@@ -879,7 +879,7 @@ Dettagli: {0}</value>
     <value>Nessuna nota.</value>
   </data>
   <data name="Notes.EmptyHint" xml:space="preserve">
-    <value>Click + per scriverne una.</value>
+    <value>Scrivine una con +.</value>
   </data>
   <data name="Notes.Untitled" xml:space="preserve">
     <value>(senza titolo)</value>

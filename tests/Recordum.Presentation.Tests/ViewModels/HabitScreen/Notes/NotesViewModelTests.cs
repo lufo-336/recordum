@@ -85,6 +85,75 @@ public class NotesViewModelTests
         sut.EditorMarkdown.Should().Be(string.Empty);
     }
 
+    // TEL5-16: «+» crea subito la nota; lasciarla vuota non deve lasciare una nota «Senza titolo» che resta per sempre.
+    private static async Task SettleAsync()
+    {
+        for (var i = 0; i < 5; i++) await Task.Yield();
+        await Task.Delay(20);
+    }
+
+    [Fact]
+    public async Task A_new_note_left_empty_is_discarded_when_another_note_is_selected()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        var habitId = Guid.NewGuid();
+        var other = new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "altra", UpdatedAtMs = 1 };
+        svc.Store[other.Id] = other;
+        await sut.LoadAsync(habitId, DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var emptyId = sut.SelectedNote!.Id;
+
+        sut.SelectedNote = sut.Notes.Single(r => r.Id == other.Id);
+        await SettleAsync();
+
+        svc.Store.Should().NotContainKey(emptyId);
+        sut.Notes.Select(r => r.Id).Should().Equal(other.Id);
+    }
+
+    [Fact]
+    public async Task A_new_note_left_empty_is_discarded_by_SavePending()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        sut.EditorMarkdown = "   \n";
+
+        sut.SavePending();
+        await SettleAsync();
+
+        svc.Store.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task An_empty_note_with_a_photo_is_kept_when_left()
+    {
+        var sut = CreateSut(out var svc, out _, out _, out var attachments, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var id = sut.SelectedNote!.Id;
+        attachments.Store[Guid.NewGuid()] = new Attachment { Id = Guid.NewGuid(), NoteId = id, Filename = "a.jpg" };
+
+        sut.SavePending();
+        await SettleAsync();
+
+        svc.Store.Should().ContainKey(id);
+    }
+
+    [Fact]
+    public async Task A_note_with_text_is_saved_not_discarded_when_left()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var id = sut.SelectedNote!.Id;
+        sut.EditorMarkdown = "testo";
+
+        sut.SavePending();
+        await SettleAsync();
+
+        svc.Store[id].BodyMd.Should().Be("testo");
+    }
+
     [Fact]
     public void Setting_SelectedNote_loads_BodyMd_into_EditorMarkdown_and_discards_unsaved_edits()
     {

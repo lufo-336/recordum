@@ -204,14 +204,47 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
     /// <summary>Cambiare nota non perde il testo: la nota lasciata con modifiche si salva (non c'è una domanda da fare).</summary>
     partial void OnSelectedNoteChanging(NoteRowViewModel? oldValue, NoteRowViewModel? newValue)
     {
-        if (_rebuilding || oldValue is null || EditorMarkdown == oldValue.Note.BodyMd) return;
+        if (_rebuilding || oldValue is null) return;
+        if (IsBlankDraft(oldValue)) { DiscardLeftNote(oldValue); return; }
+        if (EditorMarkdown == oldValue.Note.BodyMd) return;
         SaveLeftNote(oldValue, EditorMarkdown);
     }
 
     /// <summary>Salva le modifiche in sospeso della nota scelta (la colonna che si chiude). No-op senza modifiche.</summary>
     public void SavePending()
     {
-        if (IsDirty) SaveLeftNote(SelectedNote!, EditorMarkdown);
+        if (SelectedNote is { } row && IsBlankDraft(row)) DiscardLeftNote(row);
+        else if (IsDirty) SaveLeftNote(SelectedNote!, EditorMarkdown);
+    }
+
+    // TEL5-16: «+» crea la nota subito (le foto hanno bisogno del suo id); una nota lasciata senza testo e senza foto
+    // non è una nota, è un tocco: si toglie invece di restare «Senza titolo» nell'elenco.
+    private bool IsBlankDraft(NoteRowViewModel row) =>
+        string.IsNullOrWhiteSpace(row.Note.BodyMd) && string.IsNullOrWhiteSpace(EditorMarkdown);
+
+    private async void DiscardLeftNote(NoteRowViewModel row)
+    {
+        try
+        {
+            await Task.Yield();   // dopo il cambio di nota, come SaveLeftNote
+            var photos = await _attachments.ListByNoteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
+            if (photos.Count > 0) return;
+            await _notes.DeleteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
+            _all.RemoveAll(n => n.Id == row.Id);
+            if (Notes.FirstOrDefault(r => r.Id == row.Id) is not { } shown) return;
+            var wasSelected = SelectedNote?.Id == row.Id;
+            _rebuilding = true;
+            try
+            {
+                Notes.Remove(shown);
+                if (wasSelected) SelectedNote = null;
+            }
+            finally { _rebuilding = false; }
+            if (wasSelected) ApplySelection(null);
+        }
+#pragma warning disable CA1031 // fire-and-forget da un setter: l'errore si registra, non deve abbattere l'app
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"DiscardLeftNote failed: {ex}"); }
+#pragma warning restore CA1031
     }
 
     private async void SaveLeftNote(NoteRowViewModel row, string body)

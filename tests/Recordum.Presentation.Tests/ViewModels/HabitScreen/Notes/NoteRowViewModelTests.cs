@@ -120,4 +120,22 @@ public class NoteRowViewModelTests
 
         row.CreatedAtTimeDisplay.Should().Be("08:05");
     }
+
+    // TEL5-16 / TEL5-27: gli orari della nota si leggono nel fuso del giorno dell'abitudine, non in UTC.
+    private static readonly DayBoundary PlusOne =
+        new(TimeZoneInfo.CreateCustomTimeZone("T+1", TimeSpan.FromHours(1), "T+1", "T+1"), TimeOnly.MinValue);
+
+    [Fact]
+    public void Times_are_shown_in_the_day_time_zone_not_in_UTC()
+    {
+        var created = new DateTime(2026, 12, 15, 11, 45, 0, DateTimeKind.Utc);
+        var row = new NoteRowViewModel(new Note
+        {
+            BodyMd = "x", CreatedAt = created, UpdatedAtMs = Ms(created.AddMinutes(10)),
+        }, PlusOne);
+
+        row.CreatedAtTimeDisplay.Should().Be("12:45");
+        row.UpdatedAtDisplay.Should().Be("2026-12-15 12:55");
+        row.ModifiedAtDisplay.Should().Contain("12:55");
+    }
 }
