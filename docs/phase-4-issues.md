@@ -2967,7 +2967,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
 - **TEL5-26 — i dati del telefono non hanno backup** · `reported` · Impostazioni › Backup sul Galaxy: «Nessun backup
   ancora», e sul telefono non c'è backup automatico. Rischio concreto per il dogfooding (da fare subito a mano; il
   backup automatico è da decidere).
-- **TEL5-27 — orari in UTC sul telefono** · `reported` · alle 14:00 locali (UTC+1) il backup creato dal telefono si chiama
+- **TEL5-27 — orari in UTC sul telefono** · `fixed` (2026-12-15: nome proposto del backup e cronologia in ora locale da `IClock.LocalTimeZone`, test rossi provati con fuso UTC+1; la nota era già a posto con TEL5-16; l'estensione doppia era già corretta in `PhoneBackupSaveFileDialog`, il file del 30-11 è precedente; restano in UTC, voluto, i nomi interni `auto-`/`pre-restore-`/`pre-sync-join-` e la Diagnostica che dice «UTC»; da provare sul Galaxy) · alle 14:00 locali (UTC+1) il backup creato dal telefono si chiama
   `recordum-20261215-1300.recbak` e la cronologia dice «2026-12-15 13:00»; la nota creata alle 12:45 dice 11:45
   (TEL5-16). Mai `UtcNow` per ciò che si mostra o si propone come nome: ora locale da `IClock`. Visto anche: in Drive un
   vecchio `recordum-20261130-1533.recbak.recbak` (estensione doppia, da controllare se il nome proposto la riaggiunge).

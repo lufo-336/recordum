@@ -41,6 +41,20 @@ public class BackupDialogViewModelTests
     }
 
     [Fact]
+    public void Browse_suggests_a_filename_in_local_time_not_UTC()
+    {
+        // TEL5-27: alle 14:00 locali (UTC+1) il nome proposto diceva 1300.
+        var plusOne = TimeZoneInfo.CreateCustomTimeZone("Test+1", TimeSpan.FromHours(1), "Test+1", "Test+1");
+        var dlg = new FakeBackupSaveFileDialog { Result = "C:/tmp/x.recbak" };
+        var clock = new FakeClock(new DateTimeOffset(2026, 12, 15, 13, 0, 0, TimeSpan.Zero), plusOne);
+        var vm = new BackupDialogViewModel(new FakeBackupService(), dlg, clock);
+
+        vm.BrowseCommand.Execute(null);
+
+        dlg.LastSuggestedName.Should().Be("recordum-20261215-1400.recbak");
+    }
+
+    [Fact]
     public void RunCommand_disabled_when_passphrases_do_not_match()
     {
         var vm = new BackupDialogViewModel(new FakeBackupService(), new FakeBackupSaveFileDialog(), new FakeClock());

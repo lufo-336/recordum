@@ -2,12 +2,13 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Presentation.Services;
 
 namespace Recordum.Presentation.ViewModels.Backup;
 
-public sealed partial class BackupHistoryViewModel(IBackupLogService log, IFolderOpener folderOpener) : ObservableObject
+public sealed partial class BackupHistoryViewModel(IBackupLogService log, IFolderOpener folderOpener, IClock clock) : ObservableObject
 {
     public bool CanOpenFolder => folderOpener.IsAvailable;
 
@@ -17,7 +18,7 @@ public sealed partial class BackupHistoryViewModel(IBackupLogService log, IFolde
     {
         Rows.Clear();
         foreach (var r in await log.ListAsync(50, ct).ConfigureAwait(true))
-            Rows.Add(new BackupHistoryRowViewModel(r));
+            Rows.Add(new BackupHistoryRowViewModel(r, clock.LocalTimeZone));
     }
 
     [RelayCommand]

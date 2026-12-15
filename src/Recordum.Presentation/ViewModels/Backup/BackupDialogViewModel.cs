@@ -55,7 +55,9 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
     private async Task BrowseAsync()
     {
         if (IsRunning) return;   // ExecuteAsync non consulta CanExecute
-        var target = await saveDialog.PromptAsync($"recordum-{clock.UtcNow.UtcDateTime:yyyyMMdd-HHmm}.recbak", Strings.Backup_FileFilter);
+        // Nome in ora locale (TEL5-27): e' cio' che l'utente vede nella cartella.
+        var local = TimeZoneInfo.ConvertTime(clock.UtcNow, clock.LocalTimeZone);
+        var target = await saveDialog.PromptAsync($"recordum-{local:yyyyMMdd-HHmm}.recbak", Strings.Backup_FileFilter);
         if (target is null) return;
         if (IsRunning)
         {

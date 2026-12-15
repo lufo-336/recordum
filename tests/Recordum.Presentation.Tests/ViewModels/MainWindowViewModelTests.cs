@@ -525,7 +525,7 @@ public class MainWindowViewModelTests
         var sut = new MainWindowViewModel(home, settings,
             new TimerStatusBarViewModel(new FakeActiveTimerService(), clock, nodes, new FakeEventBus(), NullTickSourceFactory.Instance),
             workspace, charts, new FakeExportDialogLauncher(), new FakeBackupDialogLauncher(),
-            new BackupHistoryViewModel(new FakeBackupLogService(), new FakeFolderOpener()), new FakeSettingsWindowLauncher(),
+            new BackupHistoryViewModel(new FakeBackupLogService(), new FakeFolderOpener(), new FakeClock()), new FakeSettingsWindowLauncher(),
             new FakeApplicationLifetime());
         await sut.InitializeAsync();
         return new DaySut(sut, id, handler);
@@ -579,7 +579,7 @@ public class MainWindowViewModelTests
         var exportLauncher = new FakeExportDialogLauncher();
         var backupLauncher = new FakeBackupDialogLauncher();
         var backupLog = new FakeBackupLogService();
-        var backupHistory = new BackupHistoryViewModel(backupLog, new FakeFolderOpener());
+        var backupHistory = new BackupHistoryViewModel(backupLog, new FakeFolderOpener(), new FakeClock());
         var settingsLauncher = new FakeSettingsWindowLauncher();
         var sut = new MainWindowViewModel(home, settings, timerStatusBar, workspace, charts, exportLauncher, backupLauncher, backupHistory, settingsLauncher, new FakeApplicationLifetime());
         return (sut, new Parts(query, nodes, home, workspace, settings, exportLauncher, settingsLauncher));
