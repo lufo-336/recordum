@@ -1,4 +1,5 @@
-<v:RecordumWindow xmlns="https://github.com/avaloniaui"
+<v:RecordumWindow xmlns:sec="using:Recordum.UI.Controls"
+             xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="using:Recordum.UI.Views"
         xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
@@ -18,7 +19,7 @@
       <TextBox Name="SourceBox" Text="{CompiledBinding SourcePath, Mode=TwoWay}"
                AutomationProperties.Name="{x:Static res:Strings.Restore_Title}"/>
     </DockPanel>
-    <TextBox Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Passphrase, Mode=TwoWay}"
+    <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Passphrase, Mode=TwoWay}"
              AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"
              Watermark="{x:Static res:Strings.Backup_Create_Passphrase}"/>
     <Button Name="PreviewButton" Content="{x:Static res:Strings.Restore_Preview}"

@@ -1,4 +1,5 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:sec="using:Recordum.UI.Controls"
+             xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
              xmlns:res="using:Recordum.Presentation.Resources"
@@ -43,10 +44,10 @@
                   Command="{CompiledBinding Settings.BrowseFolderCommand}"/>
         </Grid>
         <TextBlock Text="{x:Static res:Strings.Backup_Create_Passphrase}"/>
-        <TextBox Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Settings.NewPassphrase, Mode=TwoWay}"
+        <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Settings.NewPassphrase, Mode=TwoWay}"
                  AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
         <TextBlock Text="{x:Static res:Strings.Backup_Create_Confirm}"/>
-        <TextBox Name="ConfirmBox" PasswordChar="●" Text="{CompiledBinding Settings.ConfirmPassphrase, Mode=TwoWay}"
+        <sec:SecretTextBox Name="ConfirmBox" PasswordChar="●" Text="{CompiledBinding Settings.ConfirmPassphrase, Mode=TwoWay}"
                  AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
         <TextBlock Name="OffWarning" TextWrapping="Wrap" IsVisible="{CompiledBinding AutoBackupOffWarning}"
                    Foreground="{DynamicResource Brush.Danger}" Text="{CompiledBinding AutoBackupOffText}"/>

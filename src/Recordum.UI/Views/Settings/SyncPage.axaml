@@ -1,4 +1,5 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:sec="using:Recordum.UI.Controls"
+             xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Recordum.Presentation.ViewModels.Settings"
              xmlns:res="using:Recordum.Presentation.Resources"
@@ -59,10 +60,10 @@
 
       <!-- 5. Frase dell'unione -->
       <TextBlock FontWeight="SemiBold" Margin="0,12,0,0" Text="{x:Static res:Strings.Sync_Passphrase_Label}"/>
-      <TextBox x:Name="NewPassphraseBox" PasswordChar="●" Text="{CompiledBinding NewPassphrase, Mode=TwoWay}"
+      <sec:SecretTextBox x:Name="NewPassphraseBox" PasswordChar="●" Text="{CompiledBinding NewPassphrase, Mode=TwoWay}"
                PlaceholderText="{x:Static res:Strings.Backup_Create_Passphrase}"
                AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
-      <TextBox x:Name="ConfirmPassphraseBox" PasswordChar="●" Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}"
+      <sec:SecretTextBox x:Name="ConfirmPassphraseBox" PasswordChar="●" Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}"
                PlaceholderText="{x:Static res:Strings.Backup_Create_Confirm}"
                AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
       <Button x:Name="SetPassphraseButton" HorizontalAlignment="Left"
@@ -75,7 +76,7 @@
 
       <!-- 6. Apri in chiaro / Ricifra -->
       <TextBlock FontWeight="SemiBold" Margin="0,12,0,0" Text="{x:Static res:Strings.Sync_Plain_Label}"/>
-      <TextBox x:Name="PlainPassphraseBox" PasswordChar="●" Text="{CompiledBinding PlainPassphrase, Mode=TwoWay}"
+      <sec:SecretTextBox x:Name="PlainPassphraseBox" PasswordChar="●" Text="{CompiledBinding PlainPassphrase, Mode=TwoWay}"
                PlaceholderText="{x:Static res:Strings.Backup_Create_Passphrase}"
                AutomationProperties.Name="{x:Static res:Strings.Sync_Plain_Label}"/>
       <WrapPanel Orientation="Horizontal">
