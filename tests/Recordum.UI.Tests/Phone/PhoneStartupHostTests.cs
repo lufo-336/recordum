@@ -302,13 +302,13 @@ public class PhoneStartupHostTests
 
             host.ApplyKeyboardInsetForTest(InputPaneState.Open, new Rect(0, 497, 360, 283));
             PrivateDbHost.Pump();
-            overlay.Margin.Bottom.Should().Be(283);
-            reminder.Margin.Bottom.Should().Be(283);
+            overlay.Padding.Bottom.Should().Be(283);
+            reminder.Padding.Bottom.Should().Be(283);
 
             host.ApplyKeyboardInsetForTest(InputPaneState.Closed, default);
             PrivateDbHost.Pump();
-            overlay.Margin.Bottom.Should().Be(0);
-            reminder.Margin.Bottom.Should().Be(0);
+            overlay.Padding.Bottom.Should().Be(0);
+            reminder.Padding.Bottom.Should().Be(0);
 
             // RebuildShell sgancia i vecchi controlli e aggancia quelli nuovi.
             host.RebuildShell();
@@ -316,14 +316,14 @@ public class PhoneStartupHostTests
             host.ApplyKeyboardInsetForTest(InputPaneState.Open, new Rect(0, 497, 360, 283));
             PrivateDbHost.Pump();
 
-            overlay.Margin.Bottom.Should().Be(0);
-            reminder.Margin.Bottom.Should().Be(0);
+            overlay.Padding.Bottom.Should().Be(0);
+            reminder.Padding.Bottom.Should().Be(0);
             var newOverlay = window.GetVisualDescendants().OfType<LockOverlay>().Should().ContainSingle().Subject;
             var newReminder = window.GetVisualDescendants().OfType<PassphraseReminderPage>().Should().ContainSingle().Subject;
             newOverlay.Should().NotBeSameAs(overlay);
             newReminder.Should().NotBeSameAs(reminder);
-            newOverlay.Margin.Bottom.Should().Be(283);
-            newReminder.Margin.Bottom.Should().Be(283);
+            newOverlay.Padding.Bottom.Should().Be(283);
+            newReminder.Padding.Bottom.Should().Be(283);
         }
         finally
         {

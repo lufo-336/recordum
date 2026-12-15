@@ -54,6 +54,10 @@ public sealed class PhoneStartupHost : IStartupHost
         _copyToClipboard = copyToClipboard;
         _root = new ContentControl();
         _root[!ContentControl.BackgroundProperty] = new DynamicResourceExtension("Brush.Background");
+        // TEL5-14: i margini di sistema li mette una parte sola. Le pagine li ricevono dal PageNavigationHost (che vuole
+        // la finestra edge-to-edge e conta di essere il figlio del TopLevel); gli strati che non sono pagine li prendono
+        // da KeyboardInsetTracker.TrackContentPadding. Con la radice imbottita contavano due volte.
+        TopLevel.SetAutoSafeAreaPadding(_root, false);
         attach(_root);
     }
 
@@ -80,7 +84,7 @@ public sealed class PhoneStartupHost : IStartupHost
         if (!ReferenceEquals(_root.Content, _waitingView))
         {
             ClearReminderTracker();
-            SetRootContent(_waitingView);
+            SetRootContent(_waitingView, KeyboardInsetTracker.TrackContentPadding(_waitingView));
         }
     }
 
@@ -95,7 +99,7 @@ public sealed class PhoneStartupHost : IStartupHost
                 Content = new UnlockView { DataContext = viewModel },
             },
         };
-        SetRootContent(host, KeyboardInsetTracker.TrackMargin(host));
+        SetRootContent(host, KeyboardInsetTracker.TrackPageHostMargin(host));
         // Sul telefono non c'e' il pulsante chiudi sulla vista di sblocco: Result non si annulla.
         return await viewModel.Result.ConfigureAwait(true);
     }
@@ -171,7 +175,7 @@ public sealed class PhoneStartupHost : IStartupHost
         scroll[!ScrollViewer.BackgroundProperty] = new DynamicResourceExtension("Brush.Background");
         scroll[!ScrollViewer.FontFamilyProperty] = new DynamicResourceExtension("Font.Default");
         ClearReminderTracker();
-        SetRootContent(scroll);
+        SetRootContent(scroll, KeyboardInsetTracker.TrackContentPadding(scroll));
     }
 
     public void ShowMain(IServiceProvider services)
@@ -215,7 +219,7 @@ public sealed class PhoneStartupHost : IStartupHost
         if (_activeReminder is not null)
         {
             reminderPage = new PassphraseReminderPage { DataContext = _activeReminder };
-            _reminderTracker = KeyboardInsetTracker.TrackMargin(reminderPage);
+            _reminderTracker = KeyboardInsetTracker.TrackContentPadding(reminderPage);
         }
         _reminderHost = new ContentControl
         {
@@ -229,7 +233,7 @@ public sealed class PhoneStartupHost : IStartupHost
             {
                 Children = { _shell, _reminderHost, _lockOverlay },
             },
-            KeyboardInsetTracker.TrackMargin(_lockOverlay));
+            KeyboardInsetTracker.TrackContentPadding(_lockOverlay));
         ApplyLockState();
         _services.GetRequiredService<PhoneNavigator>().Shell = _shell;
         // Dopo lo stacco: le pagine aperte della cornice vecchia perdono lo scope quando non sono più a schermo.
@@ -346,7 +350,7 @@ public sealed class PhoneStartupHost : IStartupHost
         {
             ClearReminderTracker();
             var page = new PassphraseReminderPage { DataContext = vm };
-            _reminderTracker = KeyboardInsetTracker.TrackMargin(page);
+            _reminderTracker = KeyboardInsetTracker.TrackContentPadding(page);
             _reminderHost.Content = page;
             _reminderHost.IsVisible = true;
         }

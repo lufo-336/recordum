@@ -617,6 +617,23 @@ public class PhoneDiaryPageTests
     }
 
     [AvaloniaFact]
+    public async Task The_shell_keyboard_margin_leaves_out_the_safe_bottom_the_pages_already_pad()
+    {
+        using var culture = TestCulture.Pin();
+        var db = NewDb(withCamera: true, out _);
+        await SeedDiaryAsync(db);
+        var s = await ShowAsync(db);
+        try
+        {
+            s.Shell.ApplyKeyboardInsetForTest(InputPaneState.Open, new Rect(0, 497, 360, 283), new Thickness(0, 27, 0, 75));
+            await PumpAsync(5);
+            s.Shell.NavigationHost.Margin.Should().Be(new Thickness(0, 0, 0, 208),
+                "la TabbedPage mette già i 75 del bordo sicuro: contarli anche qui lascia una fascia vuota sopra la tastiera (TEL5-14)");
+        }
+        finally { s.Window.Close(); s.Shell.Dispose(); }
+    }
+
+    [AvaloniaFact]
     public async Task Keyboard_inset_applies_once_and_places_toolbar_and_tag_tray_above_keyboard()
     {
         using var culture = TestCulture.Pin();

@@ -148,9 +148,11 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         // sopra la tastiera; con un foglio aperto il margine lo mette il foglio, quindi quello della cornice resta 0.
         // Il margine va sulle pagine, non sulla cornice: la cornice (e il foglio sopra) restano a tutta vista, e
         // l'altezza si legge dalla finestra, nelle stesse coordinate di OccludedRect (review Argon del Task 6).
-        _keyboardTracker = new KeyboardInsetTracker(this, inset =>
+        // TEL5-14: le pagine (TabbedPage compresa) mettono già il bordo sicuro in basso; la cornice sale solo per la
+        // parte di tastiera oltre quel bordo, altrimenti sopra la tastiera resta una fascia vuota alta quanto il bordo.
+        _keyboardTracker = new KeyboardInsetTracker(this, (inset, safe) =>
         {
-            var margin = new Thickness(0, 0, 0, Sheet.IsOpen ? 0 : inset);
+            var margin = Sheet.IsOpen ? default : KeyboardInsetTracker.PageHostMargin(inset, safe);
             if (NavigationHost.Margin != margin) NavigationHost.Margin = margin;
             _keyboardOpen = inset > 0;
             UpdateTabStrip();
@@ -911,6 +913,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 
     internal void ApplyKeyboardInsetForTest(InputPaneState state, Rect occluded) =>
         _keyboardTracker.Apply(state, occluded);
+
+    internal void ApplyKeyboardInsetForTest(InputPaneState state, Rect occluded, Thickness safe) =>
+        _keyboardTracker.Apply(state, occluded, safe);
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
