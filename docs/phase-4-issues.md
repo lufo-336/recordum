@@ -2971,7 +2971,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   `recordum-20261215-1300.recbak` e la cronologia dice «2026-12-15 13:00»; la nota creata alle 12:45 dice 11:45
   (TEL5-16). Mai `UtcNow` per ciò che si mostra o si propone come nome: ora locale da `IClock`. Visto anche: in Drive un
   vecchio `recordum-20261130-1533.recbak.recbak` (estensione doppia, da controllare se il nome proposto la riaggiunge).
-- **TEL5-28 — la passphrase in chiaro all'accessibilità** · `reported` · sicurezza · nei campi passphrase (Ripristina
+- **TEL5-28 — la passphrase in chiaro all'accessibilità** · `fixed` (2026-12-15, `41edb468` su `fix/tel5-28-passphrase-a11y`: causa in Avalonia 12.1.2, `TextBoxAutomationPeer.Value => Owner.Text` e su Android `nodeInfo.Text = provider.Value`; `SecretTextBox` espone solo la copertura, 16 campi convertiti, guardia sui `.axaml`; da provare sul Galaxy con `uiautomator dump`) · sicurezza · nei campi passphrase (Ripristina
   backup, e da controllare in Crea backup, sblocco e promemoria) il testo è coperto a schermo ma l'albero di
   accessibilità (`uiautomator dump`, quindi qualunque servizio di accessibilità installato) lo legge in chiaro: visto
   il 2026-12-15 sul Galaxy. Un campo con `PasswordChar`/`RevealPassword` falso non deve esporre `Text` all'automazione.
