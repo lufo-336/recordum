@@ -885,6 +885,13 @@ public sealed partial class PhoneShell : UserControl, IDisposable
                 _ = CloseDiaryAndLogAsync(diary);
                 return true;
             }
+            if (nav.CurrentPage is PhoneCreatorPage creator)
+            {
+                // TEL5-21: con qualcosa di scritto chiede prima di buttarlo; l'esito passa da Completion e la
+                // pagina la toglie PushCreatorCoreAsync, come per Annulla.
+                _ = RequestCreatorCloseAndLogAsync(creator);
+                return true;
+            }
             if (nav.StackDepth > 1)
             {
                 _ = PopAndLogAsync(nav);
@@ -897,6 +904,20 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             return true;
         }
         return false;
+    }
+
+    private static async Task RequestCreatorCloseAndLogAsync(PhoneCreatorPage creator)
+    {
+        try
+        {
+            await creator.RequestCloseAsync().ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // fire-and-forget dal tasto Indietro: un guasto non deve uscire sul dispatcher
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneShell.CloseCreator", ex);
+        }
     }
 
     private static async Task PopAndLogAsync(NavigationPage nav)

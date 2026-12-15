@@ -32,6 +32,43 @@ public class HabitBuilderViewModelTests
     private static HabitBuilderViewModel CreateVm() => NewSut();
 
     [Fact]
+    public async Task HasUnsavedEdits_follows_what_the_user_changed_after_MarkPristine()
+    {
+        // TEL5-21: l'Indietro del telefono chiede conferma solo se c'e' qualcosa da perdere.
+        var sut = NewSut();
+        await sut.InitializeAsync();
+        sut.MarkPristine();
+        sut.HasUnsavedEdits.Should().BeFalse();
+
+        sut.Name = "Corsa";
+        sut.HasUnsavedEdits.Should().BeTrue();
+
+        sut.Name = "  ";
+        sut.HasUnsavedEdits.Should().BeFalse("un nome di soli spazi non e' un nome");
+
+        sut.Description = "al parco";
+        sut.HasUnsavedEdits.Should().BeTrue();
+        sut.Description = null;
+
+        sut.Color = "#123456";
+        sut.HasUnsavedEdits.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task HasUnsavedEdits_is_false_once_the_habit_is_created()
+    {
+        var sut = NewSut();
+        await sut.InitializeAsync();
+        sut.MarkPristine();
+        sut.Name = "Corsa";
+
+        await sut.LaunchCommand.ExecuteAsync(null);
+
+        sut.CreatedHabitNodeId.Should().NotBeNull();
+        sut.HasUnsavedEdits.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task InitializeAsync_loads_recent_colors()
     {
         var store = new RecentColorStore(new FakeAppSettingService());

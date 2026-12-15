@@ -2942,7 +2942,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   12:35) e la lista «Cronologia» «Lun 14 Dic 02:24» due volte, senza durata; la testa della pagina non si ritira, quindi
   il contenuto ha circa un terzo dello schermo; il selettore del periodo va a capo («Tutto» da solo sulla seconda riga) e
   «Dal… al…» è troncato.
-- **TEL5-21 — il creatore si chiude col tasto Indietro senza chiedere** · `reported` · col nome già scritto, il secondo
+- **TEL5-21 — il creatore si chiude col tasto Indietro senza chiedere** · `fixed` (2026-12-15: `HabitBuilderViewModel.MarkPristine`/`HasUnsavedEdits` — fotografia del payload del modello più la descrizione, presa all'apertura, anche da modello —; l'Indietro di sistema sul creatore chiede «Scartare la nuova abitudine?» solo se è cambiato qualcosa, altrimenti chiude come prima; il pulsante Annulla resta senza conferma; test rosso provato col vecchio `HandleBack`; da provare sul Galaxy) · col nome già scritto, il secondo
   Indietro di sistema (il primo chiude la tastiera) esce e butta via quanto scritto.
 - **TEL5-22 — accessibilità (TalkBack)** · `reported` · i pulsanti a sola icona espongono come testo
   «Avalonia.Controls.Shapes.Path» (▶/■ della riga non ha nome), le schede del creatore «Avalonia.Controls.StackPanel», le

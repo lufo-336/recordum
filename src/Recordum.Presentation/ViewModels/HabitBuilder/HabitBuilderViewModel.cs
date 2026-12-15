@@ -297,6 +297,32 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
 
     public void SetParent(Guid? parentId) => _parentId = parentId;
 
+    private string? _pristine;
+
+    /// <summary>Fotografa la composizione di adesso (vuota o caricata da un modello): da qui in poi
+    /// <see cref="HasUnsavedEdits"/> dice se l'utente ha cambiato qualcosa (TEL5-21).</summary>
+    public void MarkPristine() => _pristine = EditSnapshot();
+
+    /// <summary>Vero se, dopo <see cref="MarkPristine"/>, la composizione e' cambiata e l'abitudine non e' ancora
+    /// stata creata: chi chiude il creatore senza il pulsante Annulla chiede conferma.</summary>
+    public bool HasUnsavedEdits => _pristine is not null && CreatedHabitNodeId is null && EditSnapshot() != _pristine;
+
+    // La stessa forma del modello salvato (nome, tipo, colore, icona, campi, programma, obiettivo, sessione) piu'
+    // la descrizione, che il modello non porta. Una composizione a meta' che non si lascia serializzare conta come cambiata.
+    private string EditSnapshot()
+    {
+        try
+        {
+            return BuildTemplatePayloadJson() + "\u001f" + (Description ?? string.Empty).Trim();
+        }
+#pragma warning disable CA1031 // stato intermedio non serializzabile: meglio chiedere che perdere
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return Guid.NewGuid().ToString();
+        }
+    }
+
 
     /// <summary>Riempie il creatore dal modello <paramref name="templateId"/>: l'inverso di
     /// <see cref="BuildTemplatePayloadJson"/>, e per la parte che il creatore sa comporre lo stesso risultato di

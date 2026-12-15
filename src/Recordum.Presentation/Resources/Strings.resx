@@ -405,6 +405,12 @@ Details: {0}</value>
   <data name="HabitBuilder.Title" xml:space="preserve">
     <value>New habit</value>
   </data>
+  <data name="HabitBuilder.Discard.Title" xml:space="preserve">
+    <value>Discard the new habit?</value>
+  </data>
+  <data name="HabitBuilder.Discard.Message" xml:space="preserve">
+    <value>What you have written so far will be lost.</value>
+  </data>
   <data name="HabitBuilder.SaveAsTemplate" xml:space="preserve">
     <value>Save as template</value>
   </data>

@@ -386,6 +386,12 @@ Dettagli: {0}</value>
   <data name="HabitBuilder.Title" xml:space="preserve">
     <value>Nuova abitudine</value>
   </data>
+  <data name="HabitBuilder.Discard.Title" xml:space="preserve">
+    <value>Scartare la nuova abitudine?</value>
+  </data>
+  <data name="HabitBuilder.Discard.Message" xml:space="preserve">
+    <value>Quello che hai scritto finora andrà perso.</value>
+  </data>
   <data name="HabitBuilder.SaveAsTemplate" xml:space="preserve">
     <value>Salva come modello</value>
   </data>

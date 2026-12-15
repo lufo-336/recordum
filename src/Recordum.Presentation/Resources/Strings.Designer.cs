@@ -293,6 +293,8 @@ public static class Strings
 
     // Habit Builder (block-first composer)
     public static string HabitBuilder_Title => Get("HabitBuilder.Title");
+    public static string HabitBuilder_Discard_Title => Get("HabitBuilder.Discard.Title");
+    public static string HabitBuilder_Discard_Message => Get("HabitBuilder.Discard.Message");
     public static string HabitBuilder_SaveAsTemplate => Get("HabitBuilder.SaveAsTemplate");
     public static string HabitBuilder_Launch => Get("HabitBuilder.Launch");
     public static string HabitBuilder_Cancel => Get("HabitBuilder.Cancel");

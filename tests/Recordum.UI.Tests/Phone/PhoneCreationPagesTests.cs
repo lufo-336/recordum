@@ -86,6 +86,15 @@ public class PhoneCreationPagesTests
         return page;
     }
 
+    private static async Task<Button> SheetButtonAsync(Shown s, string label)
+    {
+        Button? Find() => s.Shell.Sheet.IsOpen
+            ? s.Shell.Sheet.GetVisualDescendants().OfType<Button>().SingleOrDefault(b => Equals(b.Content, label) && b.IsEffectivelyVisible)
+            : null;
+        await UntilAsync(() => Find() is not null);
+        return Find()!;
+    }
+
     private static async Task WaitForRootAsync(Shown s)
     {
         await UntilAsync(() => s.Shell.Today.StackDepth == 1 && !s.Shell.Today.IsNavigating);
@@ -268,6 +277,66 @@ public class PhoneCreationPagesTests
             creatorPage.IsDisposed.Should().BeTrue();
             s.Shell.Today.StackDepth.Should().Be(1);
             (await CountNodesAsync(db)).Should().Be(countBefore);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Back_from_the_creator_with_a_name_asks_before_discarding()
+    {
+        // TEL5-21: col nome scritto, l'Indietro di sistema usciva e buttava via tutto.
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var countBefore = await CountNodesAsync(db);
+        var s = await ShowAsync(db);
+        try
+        {
+            var launchTask = s.Navigator.LaunchAsync();
+            var creatorPage = await WaitForCreatorPageAsync(s);
+            var vm = (HabitBuilderViewModel)((HabitBuilderView)creatorPage.Content!).DataContext!;
+            vm.Name = "Corsa";
+            PrivateDbHost.Pump();
+
+            // 1. Indietro -> conferma; Annulla lascia il creatore aperto e il nome intatto
+            s.Shell.HandleBack().Should().BeTrue();
+            Tap(s.Window, await SheetButtonAsync(s, Recordum.Presentation.Resources.Strings.Dialog_Cancel));
+            await UntilAsync(() => !s.Shell.Sheet.IsOpen);
+            PrivateDbHost.Pump();
+            s.Shell.Today.CurrentPage.Should().BeSameAs(creatorPage);
+            launchTask.IsCompleted.Should().BeFalse();
+            vm.Name.Should().Be("Corsa");
+
+            // 2. Indietro -> conferma; Scarta chiude senza creare
+            s.Shell.HandleBack().Should().BeTrue();
+            Tap(s.Window, await SheetButtonAsync(s, Recordum.Presentation.Resources.Strings.Confirm_Discard));
+            var result = await launchTask.WaitAsync(TimeSpan.FromSeconds(5));
+            await WaitForRootAsync(s);
+
+            result.Should().BeNull();
+            creatorPage.IsDisposed.Should().BeTrue();
+            (await CountNodesAsync(db)).Should().Be(countBefore);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Back_from_an_untouched_creator_closes_without_asking()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var s = await ShowAsync(db);
+        try
+        {
+            var launchTask = s.Navigator.LaunchAsync();
+            var creatorPage = await WaitForCreatorPageAsync(s);
+
+            s.Shell.HandleBack().Should().BeTrue();
+            var result = await launchTask.WaitAsync(TimeSpan.FromSeconds(5));
+            await WaitForRootAsync(s);
+
+            s.Shell.Sheet.IsOpen.Should().BeFalse();
+            result.Should().BeNull();
+            creatorPage.IsDisposed.Should().BeTrue();
         }
         finally { s.Window.Close(); }
     }

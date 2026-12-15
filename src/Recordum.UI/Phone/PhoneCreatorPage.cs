@@ -2,6 +2,7 @@ using Recordum.UI.Controls;
 using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitBuilder;
@@ -19,6 +20,7 @@ public sealed class PhoneCreatorPage : ContentPage, IDisposable
     private HabitBuilderViewModel? _vm;
     private HabitBuilderView? _view;
     private bool _disposed;
+    private bool _confirming;
 
     public Task<Guid?> Completion => _tcs.Task;
 
@@ -55,6 +57,7 @@ public sealed class PhoneCreatorPage : ContentPage, IDisposable
             _vm = vm;
             _view = view;
             Content = view;
+            vm.MarkPristine();
         }
 #pragma warning disable CA1031 // caricamento asincrono della pagina: evita eccezioni non osservate sul dispatcher
         catch (Exception ex)
@@ -73,6 +76,31 @@ public sealed class PhoneCreatorPage : ContentPage, IDisposable
     }
 
     private void OnCancelClick(object? sender, RoutedEventArgs e) => _tcs.TrySetResult(null);
+
+    /// <summary>Indietro di sistema (TEL5-21): se l'utente ha scritto qualcosa chiede conferma sul foglio della
+    /// cornice; altrimenti, o confermato, chiude come Annulla (chi ha aperto il creatore toglie la pagina).</summary>
+    internal async Task RequestCloseAsync()
+    {
+        if (_disposed || _confirming) return;
+        if (_vm is { HasUnsavedEdits: true })
+        {
+            _confirming = true;
+            try
+            {
+                var dialog = new PhoneConfirmationDialog(() => this.FindAncestorOfType<PhoneShell>()?.Sheet);
+                var ok = await dialog.ConfirmAsync(
+                    Strings.HabitBuilder_Discard_Title,
+                    Strings.HabitBuilder_Discard_Message,
+                    Strings.Confirm_Discard).ConfigureAwait(true);
+                if (!ok || _disposed) return;
+            }
+            finally
+            {
+                _confirming = false;
+            }
+        }
+        _tcs.TrySetResult(null);
+    }
 
     public void Dispose()
     {
