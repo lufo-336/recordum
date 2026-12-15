@@ -773,7 +773,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             new CompletionListViewModel(completions, metrics, refData, diary, confirmationDialog),
             new AbstinencePeriodListViewModel(abstinence, confirmationDialog, clock, ticks), clock);
         TimerControl = new TimerControlViewModel(timers, configs, clock, ticks, events);
-        Notes = new NotesViewModel(noteService, events, clock, availability, attachments, photoImporter, openFileDialog, confirmationDialog);
+        Notes = new NotesViewModel(noteService, events, clock, availability, attachments, photoImporter, openFileDialog, confirmationDialog, camera);
         Detail = new DetailViewModel(goals, streaks, trend, hourly, completions, metrics, refData, ramp, configs, abstinence, clock, events, ticks);
         // Le figlie segnabili come nella Home: servono la query dei giorni del gruppo e il servizio di cestino delle righe.
         Panoramica = groupHistory is not null && purge is not null

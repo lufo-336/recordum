@@ -168,14 +168,24 @@
           </ItemsControl>
         </ScrollViewer>
 
-        <!-- Barra degli strumenti: foto · cronologia · elimina. Tutti Focusable=False: toccarli non chiude la tastiera. -->
+        <!-- Barra degli strumenti: scatta · galleria · cronologia · elimina. Tutti Focusable=False: toccarli non chiude la tastiera. -->
         <Border x:Name="ToolbarBar" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0"
                 Background="{DynamicResource Brush.Pane}" IsVisible="{CompiledBinding !IsConfirmingDelete}">
           <UniformGrid Rows="1">
+            <!-- Come il diario: scatta (se il dispositivo ha la fotocamera) e scegli dalla galleria, due tocchi distinti. -->
+            <Button x:Name="TakePhotoButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                    Command="{CompiledBinding TakePhotoCommand}"
+                    IsVisible="{CompiledBinding CanCapturePhoto}"
+                    ToolTip.Tip="{x:Static res:Strings.Diario_QuickEntry_TakePhoto}"
+                    AutomationProperties.Name="{x:Static res:Strings.Diario_QuickEntry_TakePhoto}">
+              <Path Data="{StaticResource Icon.Camera}" Width="18" Height="18" Stretch="Uniform"
+                    Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
+                    StrokeLineCap="Round" StrokeJoin="Round"/>
+            </Button>
             <Button x:Name="AddPhotoButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
                     Command="{CompiledBinding AddAttachmentCommand}"
-                    ToolTip.Tip="{x:Static res:Strings.Notes_Column_AddPhoto}"
-                    AutomationProperties.Name="{x:Static res:Strings.Notes_Column_AddPhoto}">
+                    ToolTip.Tip="{x:Static res:Strings.Diario_QuickEntry_FromGallery}"
+                    AutomationProperties.Name="{x:Static res:Strings.Diario_QuickEntry_FromGallery}">
               <Path Data="{StaticResource Icon.Image}" Width="18" Height="18" Stretch="Uniform"
                     Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
                     StrokeLineCap="Round" StrokeJoin="Round"/>

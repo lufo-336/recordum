@@ -52,7 +52,8 @@ public sealed partial class PhoneNotePage : ContentPage, IDisposable
     internal bool IsBusy =>
         _deleting
         || _vm?.SaveCommand.IsRunning == true
-        || _vm?.AddAttachmentCommand.IsRunning == true;
+        || _vm?.AddAttachmentCommand.IsRunning == true
+        || _vm?.TakePhotoCommand.IsRunning == true;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {

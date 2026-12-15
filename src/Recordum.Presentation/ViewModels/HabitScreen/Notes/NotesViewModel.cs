@@ -27,6 +27,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
     private readonly IOpenFileDialog _dialog;
     private readonly IConfirmationDialog _confirm;
     private readonly IClock _clock;
+    private readonly ICameraCapture? _camera;
     private readonly List<IDisposable> _subs = [];
     private Guid _habitNodeId;
     private List<Note> _all = [];
@@ -93,7 +94,8 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
         IAttachmentService attachments,
         IPhotoImporter photoImporter,
         IOpenFileDialog dialog,
-        IConfirmationDialog confirm)
+        IConfirmationDialog confirm,
+        ICameraCapture? camera = null)
     {
         ArgumentNullException.ThrowIfNull(notes);
         ArgumentNullException.ThrowIfNull(events);
@@ -109,6 +111,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
         _photoImporter = photoImporter;
         _dialog = dialog;
         _confirm = confirm;
+        _camera = camera;
         Availability = availability;
         History = new NoteHistoryViewModel(notes);
         History.Restored += (_, _) => IsShowingHistory = false;
@@ -389,6 +392,33 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
                 // work adds the richer UI); skipping the failed file and continuing is acceptable here.
             }
         }
+    }
+
+    /// <summary>Il dispositivo ha una fotocamera (telefono): la nota può scattare oltre che scegliere dalla galleria.</summary>
+    public bool CanCapturePhoto => _camera?.IsAvailable == true;
+
+    /// <summary>Scatta con la fotocamera e aggiunge la foto alla nota scelta; il file temporaneo si cancella sempre.</summary>
+    [RelayCommand]
+    private async Task TakePhoto(CancellationToken ct)
+    {
+        if (SelectedNote is not { } row || !CanCapturePhoto) return;
+        var noteId = row.Id;
+        var result = await _camera!.CaptureAsync(ct).ConfigureAwait(true);
+        if (result.Status != CameraCaptureStatus.Captured || result.TempFilePath is not { } path) return;
+        try
+        {
+            var photo = await _photoImporter.ImportAsync(path, ct).ConfigureAwait(true);
+            var attachment = await _attachments.AddAsync(noteId, photo, ct).ConfigureAwait(true);
+            if (SelectedNote?.Id == noteId)
+                Attachments.Add(new AttachmentViewModel(attachment, photo.Thumbnail));
+        }
+#pragma warning disable CA1031 // come AddAttachment: uno scatto illeggibile non abbatte la pagina (niente superficie d'errore qui)
+        catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            System.Diagnostics.Debug.WriteLine($"TakePhoto failed: {ex}");
+        }
+        finally { Recordum.Data.Backup.SecureWipe.DeleteFile(path); }
     }
 
     [RelayCommand]

@@ -436,4 +436,38 @@ public class PhoneNotePageTests
         }
         finally { s.Window.Close(); }
     }
+
+    // ---- fotocamera (richiesta dell'autore, 2026-12-15): scatta e galleria sono due tocchi distinti, come nel diario ----
+
+    private sealed class AvailableCamera : ICameraCapture
+    {
+        public bool IsAvailable => true;
+        public Task<CameraCaptureResult> CaptureAsync(CancellationToken ct = default) =>
+            Task.FromResult(new CameraCaptureResult(CameraCaptureStatus.Cancelled));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_camera_button_shows_only_when_the_device_has_a_camera(bool withCamera)
+    {
+        using var culture = TestCulture.Pin();
+        var db = new PrivateDbHost("phonenote", sc =>
+        {
+            sc.AddRecordumPhoneShell();
+            if (withCamera) sc.AddSingleton<ICameraCapture>(new AvailableCamera());
+        });
+        var id = await SeedCaseAsync(db, HabitCase.Measured);
+        var s = await ShowAsync(db);
+        try
+        {
+            var notes = await OpenNotesSectionAsync(s, id);
+            await TapNewNoteAsync(s, notes);
+            var page = NotePage(s);
+
+            Named<Button>(page, "TakePhotoButton").IsVisible.Should().Be(withCamera);
+            Named<Button>(page, "AddPhotoButton").IsVisible.Should().BeTrue();
+        }
+        finally { s.Window.Close(); }
+    }
 }

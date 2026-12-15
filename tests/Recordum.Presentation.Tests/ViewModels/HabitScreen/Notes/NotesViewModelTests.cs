@@ -200,6 +200,55 @@ public class NotesViewModelTests
         sut.SelectedNote!.Id.Should().Be(id);
     }
 
+    // TEL5-16: sul telefono la nota scatta con la fotocamera come il diario, oltre a scegliere dalla galleria.
+    private static NotesViewModel CreateWithCamera(FakeCameraCapture? camera, out FakeNoteService notes, out FakeAttachmentService attachments)
+    {
+        notes = new FakeNoteService();
+        attachments = new FakeAttachmentService();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 22, 10, 0, 0, TimeSpan.Zero));
+        return new NotesViewModel(notes, new FakeEventBus(), clock, new FakeEditorAvailability(available: true), attachments,
+            new FakePhotoImporter(), new FakeOpenFileDialog(), new FakeConfirmationDialog(), camera);
+    }
+
+    [Fact]
+    public async Task TakePhoto_adds_the_shot_to_the_note_and_wipes_the_temporary_file()
+    {
+        var camera = new FakeCameraCapture();
+        var sut = CreateWithCamera(camera, out _, out var attachments);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var noteId = sut.SelectedNote!.Id;
+        var temp = camera.CaptureToNewTempFile();
+
+        sut.CanCapturePhoto.Should().BeTrue();
+        await sut.TakePhotoCommand.ExecuteAsync(null);
+
+        attachments.AddCalls.Should().ContainSingle().Which.NoteId.Should().Be(noteId);
+        sut.Attachments.Should().ContainSingle();
+        File.Exists(temp).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TakePhoto_cancelled_adds_nothing()
+    {
+        var camera = new FakeCameraCapture();
+        var sut = CreateWithCamera(camera, out _, out var attachments);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+
+        await sut.TakePhotoCommand.ExecuteAsync(null);
+
+        camera.Calls.Should().Be(1);
+        attachments.AddCalls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Without_a_camera_the_note_cannot_take_photos()
+    {
+        CreateWithCamera(null, out _, out _).CanCapturePhoto.Should().BeFalse();
+        CreateWithCamera(new FakeCameraCapture(isAvailable: false), out _, out _).CanCapturePhoto.Should().BeFalse();
+    }
+
     [Fact]
     public void Setting_SelectedNote_loads_BodyMd_into_EditorMarkdown_and_discards_unsaved_edits()
     {
