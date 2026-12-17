@@ -45,7 +45,16 @@ public sealed partial class CompletionRowViewModel : ObservableObject
     public string DayLabel => _day.DayOf(Completion.CompletedAtMs).ToString("ddd d MMM", System.Globalization.CultureInfo.CurrentCulture);
 
     /// <summary>L'ora di parete nel formato breve della cultura.</summary>
-    public string TimeLabel => ToWallTime(CompletedAt).ToString("t", System.Globalization.CultureInfo.CurrentCulture);
+    /// <summary>Per una sessione con inizio e fine (cronometro, o aggiunta con la durata) l'intervallo «12:13–12:43»
+    /// (TEL5-20); altrimenti l'ora della registrazione.</summary>
+    public string TimeLabel => Completion is { StartedAt: { } start, EndedAt: { } end }
+        ? $"{ToWallTime(start).ToString("t", System.Globalization.CultureInfo.CurrentCulture)}–{ToWallTime(end).ToString("t", System.Globalization.CultureInfo.CurrentCulture)}"
+        : ToWallTime(CompletedAt).ToString("t", System.Globalization.CultureInfo.CurrentCulture);
+
+    /// <summary>La durata registrata in parole («30 min», «1 h 05 min»), o null (TEL5-20).</summary>
+    public string? DurationLabel => Completion.DurationSeconds is { } seconds ? Formatting.DurationFormat.FormatWords(seconds) : null;
+
+    public bool HasDuration => DurationLabel is not null;
 
     /// <summary>La prima riga non vuota della nota, senza i segni Markdown di titolo, elenco, citazione ed enfasi.</summary>
     public string? Preview
