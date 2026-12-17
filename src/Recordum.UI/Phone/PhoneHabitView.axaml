@@ -203,6 +203,7 @@
         <StackPanel x:Name="DefaultCommandStack" Spacing="4" IsVisible="{CompiledBinding !HasSessions}">
           <Border x:Name="CommandHost" HorizontalAlignment="Stretch"/>
           <Button x:Name="RecordButton" Classes="record" HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{x:Static res:Strings.Phone_Habit_Record}"
                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="44"
                   Click="OnRecordClick">
             <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">

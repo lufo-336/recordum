@@ -12,7 +12,12 @@ public sealed partial class ActionQuickAddViewModel(ICompletionService completio
 {
     /// <summary>Il giorno di <see cref="QuickAddViewModelBase.CompletionDate"/> ha già una registrazione (il comando in
     /// testa è un interruttore: "Fatto oggi" / togli).</summary>
-    [ObservableProperty] private bool _isDone;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RecordName))]
+    private bool _isDone;
+
+    /// <summary>Quello che legge l'accessibilità per il pulsante (TEL5-22): lo stesso testo che si vede.</summary>
+    public string RecordName => IsDone ? Resources.Strings.Head_Action_DoneToday : Resources.Strings.Head_Action_Done;
 
     /// <summary>Rilegge <see cref="IsDone"/> per il giorno di <see cref="QuickAddViewModelBase.CompletionDate"/>, nella
     /// finestra del confine dell'abitudine.</summary>

@@ -156,6 +156,61 @@ public class PhoneNotePageTests
     }
 
     [AvaloniaFact]
+    public async Task No_control_in_the_notes_section_or_note_page_exposes_a_type_name_to_accessibility()
+    {
+        // TEL5-22: le righe delle note si leggevano «Recordum.Presentation.ViewModels.HabitScreen.Notes.NoteRowViewModel».
+        using var culture = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedCaseAsync(db, HabitCase.Measured);
+        await SeedNoteAsync(db, id, "Una nota");
+        var s = await ShowAsync(db);
+        try
+        {
+            var notes = await OpenNotesSectionAsync(s, id);
+            var offenders = AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Note " + o).ToList();
+
+            await OpenFirstRowAsync(s, notes);
+            offenders.AddRange(AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Pagina " + o));
+
+            offenders.Distinct().Should().BeEmpty(string.Join(" | ", offenders.Distinct()));
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(HabitCase.Action)]
+    [InlineData(HabitCase.CounterTap)]
+    [InlineData(HabitCase.Measured)]
+    [InlineData(HabitCase.Series)]
+    [InlineData(HabitCase.Session)]
+    [InlineData(HabitCase.State)]
+    [InlineData(HabitCase.Abstinence)]
+    [InlineData(HabitCase.Journal)]
+    public async Task No_section_of_the_habit_page_exposes_a_type_name_to_accessibility(HabitCase kind)
+    {
+        // TEL5-22, per ogni tipo e ogni sezione del telefono.
+        using var culture = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedCaseAsync(db, kind);
+        var s = await ShowAsync(db);
+        try
+        {
+            var offenders = AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Home " + o).ToList();
+            var view = await OpenHabitAsync(s, id);
+            foreach (var segment in new[] { "SegmentPanoramica", "SegmentOggi", "SegmentDiario", "SegmentCronologia", "SegmentNote", "SegmentConfigura" })
+            {
+                var radio = Named<RadioButton>(view, segment);
+                if (!radio.IsEffectivelyVisible) continue;
+                radio.IsChecked = true;
+                await PumpAsync();
+                offenders.AddRange(AccessibilityProbe.TypeNamedControls(s.Window).Select(o => $"{segment} {o}"));
+            }
+            offenders.Distinct().Should().BeEmpty(string.Join(" | ", offenders.Distinct()));
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task New_note_pushes_the_full_screen_page_and_typing_enables_save()
     {
         using var culture = TestCulture.Pin();

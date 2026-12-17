@@ -8,6 +8,7 @@
   <!-- Azione: un interruttore sul giorno scelto. Spuntato = il giorno ha una registrazione; un clic la toglie. -->
   <StackPanel HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment}">
     <ToggleButton x:Name="RecordButton" Classes="record" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+            AutomationProperties.Name="{CompiledBinding RecordName}"
                   IsChecked="{CompiledBinding IsDone, Mode=OneWay}"
                   Command="{CompiledBinding ToggleCommand}">
       <StackPanel Orientation="Horizontal" Spacing="6">

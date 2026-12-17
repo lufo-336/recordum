@@ -39,6 +39,7 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="12,10,12,12" Spacing="8">
       <Button x:Name="NewNoteButton" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+              AutomationProperties.Name="{x:Static res:Strings.Notes_Column_New}"
               VerticalContentAlignment="Center" IsVisible="{CompiledBinding !IsReadOnlyLegacy}">
         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
           <Path Data="{StaticResource Icon.Plus}" Width="14" Height="14" Stretch="Uniform"
@@ -55,7 +56,8 @@
       <ItemsControl x:Name="NotesList" ItemsSource="{CompiledBinding Notes}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:NoteRowViewModel">
-            <Button Classes="note-row" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
+            <Button Classes="note-row" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1"
+                    AutomationProperties.Name="{CompiledBinding AccessibleName, Mode=OneWay}">
               <StackPanel Spacing="3">
                 <TextBlock Classes="meta">
                   <Run Text="{CompiledBinding AnchorDateDisplay, Mode=OneWay}"/>

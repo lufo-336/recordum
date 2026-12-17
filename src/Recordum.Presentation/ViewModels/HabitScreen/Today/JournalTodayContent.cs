@@ -37,7 +37,14 @@ public sealed partial class JournalTodayContent : ObservableObject, ITodayConten
         Gesture = prefs.JournalGesture ?? JournalPrimaryGesture.Diary;
     }
 
-    partial void OnGestureChanged(JournalPrimaryGesture value) => OnPropertyChanged(nameof(IsQuickNote));
+    partial void OnGestureChanged(JournalPrimaryGesture value)
+    {
+        OnPropertyChanged(nameof(IsQuickNote));
+        OnPropertyChanged(nameof(PrimaryName));
+    }
+
+    /// <summary>Quello che legge l'accessibilità per il pulsante principale (TEL5-22): lo stesso testo che si vede.</summary>
+    public string PrimaryName => IsQuickNote ? Resources.Strings.Today_Journal_QuickNote : Resources.Strings.Today_Journal_WriteEntry;
 
     [RelayCommand]
     private void Primary()

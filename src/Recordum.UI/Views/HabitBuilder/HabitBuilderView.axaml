@@ -138,6 +138,7 @@
             <!-- Le quattro tessere: spente (con il perche') quando CanAddField lo vieta. -->
             <UniformGrid x:Name="TilesGrid" Columns="4" Margin="0,0,-8,-8">
               <Button x:Name="AddQuantityButton" Classes="tile" IsEnabled="{CompiledBinding QuantityTile.IsEnabled}"
+                      AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_AddQuantity}"
                       Command="{CompiledBinding AddFieldCommand}" CommandParameter="{x:Static core:FieldNature.Quantity}">
                 <StackPanel Spacing="4">
                   <Grid ColumnDefinitions="Auto,*,Auto">
@@ -149,6 +150,7 @@
                 </StackPanel>
               </Button>
               <Button x:Name="AddTimeButton" Classes="tile" IsEnabled="{CompiledBinding TimeTile.IsEnabled}"
+                      AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_AddTime}"
                       Command="{CompiledBinding AddFieldCommand}" CommandParameter="{x:Static core:FieldNature.Time}">
                 <StackPanel Spacing="4">
                   <Grid ColumnDefinitions="Auto,*,Auto">
@@ -160,6 +162,7 @@
                 </StackPanel>
               </Button>
               <Button x:Name="AddScaleButton" Classes="tile" IsEnabled="{CompiledBinding ScaleTile.IsEnabled}"
+                      AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_AddScale}"
                       Command="{CompiledBinding AddFieldCommand}" CommandParameter="{x:Static core:FieldNature.Scale}">
                 <StackPanel Spacing="4">
                   <Grid ColumnDefinitions="Auto,*,Auto">
@@ -171,6 +174,7 @@
                 </StackPanel>
               </Button>
               <Button x:Name="AddTextButton" Classes="tile" IsEnabled="{CompiledBinding TextTile.IsEnabled}"
+                      AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_AddText}"
                       Command="{CompiledBinding AddFieldCommand}" CommandParameter="{x:Static core:FieldNature.Text}">
                 <StackPanel Spacing="4">
                   <Grid ColumnDefinitions="Auto,*,Auto">

@@ -58,6 +58,12 @@ public sealed partial class HomeRowViewModel : ObservableObject
 
     public QuickLogGlyph SessionToggleGlyph => IsSessionTimerRunning ? QuickLogGlyph.Stop : QuickLogGlyph.Play;
 
+    /// <summary>Il nome del log rapido della riga per l'accessibilità (TEL5-22): senza, TalkBack leggeva il tipo dell'icona.</summary>
+    public static string QuickLogName => Strings.Home_QuickAction;
+
+    /// <summary>Il nome che legge l'accessibilità per ▶/■ (TEL5-22: senza, TalkBack leggeva il tipo dell'icona).</summary>
+    public string SessionToggleName => IsSessionTimerRunning ? Strings.Sessions_Toggle_Stop : Strings.Sessions_Toggle_Start;
+
     private IRowSelectionHost? _selectionHost;
     public void AttachSelectionHost(IRowSelectionHost host) => _selectionHost = host;
 

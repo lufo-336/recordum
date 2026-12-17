@@ -710,6 +710,31 @@ public class PhoneHabitPageTests
         finally { s.Window.Close(); }
     }
 
+    [AvaloniaFact]
+    public async Task No_control_on_home_or_session_page_exposes_a_type_name_to_accessibility()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedSessionCounterAsync(db, "Lettura", withSession: true);
+        var s = await ShowAsync(db);
+        try
+        {
+            var offenders = AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Home " + o).ToList();
+
+            await TapAsync(s, id);
+            var view = Top(s).Content.Should().BeOfType<PhoneHabitView>().Subject;
+            await PumpAsync();
+            offenders.AddRange(AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Oggi " + o));
+
+            Named<RadioButton>(view, "SegmentCronologia").IsChecked = true;
+            await PumpAsync();
+            offenders.AddRange(AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Cronologia " + o));
+
+            offenders.Distinct().Should().BeEmpty(string.Join(" | ", offenders.Distinct()));
+        }
+        finally { s.Window.Close(); }
+    }
+
     // Copre punto 5 della review: Detach() chiude sia l'overlay di conferma eliminazione sia PhoneSessionSheet.
     [AvaloniaFact]
     public async Task Popping_session_page_closes_session_sheet_and_delete_confirmation_overlay()

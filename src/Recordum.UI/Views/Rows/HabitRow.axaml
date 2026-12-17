@@ -161,6 +161,7 @@
 
         <Grid x:Name="CommandsHost" Grid.Column="4" VerticalAlignment="Center">
           <Button x:Name="QuickLog" Classes="quicklog" Classes.done="{CompiledBinding IsQuickLogDone}"
+                  AutomationProperties.Name="{x:Static vm:HomeRowViewModel.QuickLogName}"
                   VerticalAlignment="Center" HorizontalAlignment="Left"
                   ToolTip.Tip="{x:Static res:Strings.Home_QuickAction_Tip}"
                   Command="{CompiledBinding QuickActionCommand}"
@@ -170,6 +171,7 @@
           </Button>
           <Button x:Name="SessionToggle" Classes="quicklog sessiontoggle"
                   VerticalAlignment="Center" HorizontalAlignment="Left"
+                  AutomationProperties.Name="{CompiledBinding SessionToggleName}"
                   Command="{CompiledBinding SessionToggleCommand}"
                   IsVisible="{CompiledBinding ShowSessionToggle}">
             <Path Data="{CompiledBinding SessionToggleGlyph, Converter={x:Static conv:QuickLogIconConverter.Instance}}"

@@ -6,6 +6,7 @@
              x:DataType="tvm:JournalTodayContent">
   <!-- Diario: il gesto configurato (scrivi la voce / nota veloce) apre la colonna Diario. -->
   <Button x:Name="PrimaryButton" Classes="record" Command="{CompiledBinding PrimaryCommand}"
+          AutomationProperties.Name="{CompiledBinding PrimaryName}"
           HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment}"
           HorizontalContentAlignment="Center">
     <StackPanel Orientation="Horizontal" Spacing="6">

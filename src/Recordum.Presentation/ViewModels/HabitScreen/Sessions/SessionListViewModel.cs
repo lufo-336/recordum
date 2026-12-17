@@ -23,7 +23,11 @@ public sealed record SessionRowViewModel(
     string DurationText,
     bool NeedsDuration,
     TimeOnly InitialTime,
-    bool IsTimed);
+    bool IsTimed)
+{
+    /// <summary>Quello che legge l'accessibilità per la riga (TEL5-22): «2. 12:13–12:43 · 30:00».</summary>
+    public string AccessibleName => $"{Number}. {TimeRangeText} · {DurationText}";
+}
 
 /// <summary>Elenco delle sessioni del giorno selezionato per un contatore a sessioni (TEL5-1): ordinate
 /// cronologicamente, numerate, con ora/intervallo e durata (o «aggiungi durata»), totale del giorno e apertura

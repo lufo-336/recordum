@@ -342,6 +342,25 @@ public class PhoneCreationPagesTests
     }
 
     [AvaloniaFact]
+    public async Task No_control_in_the_picker_or_creator_exposes_a_type_name_to_accessibility()
+    {
+        // TEL5-22: le schede del creatore si leggevano «Avalonia.Controls.StackPanel».
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var s = await ShowAsync(db);
+        try
+        {
+            var launchTask = s.Navigator.LaunchAsync();
+            await WaitForCreatorPageAsync(s);
+            var offenders = AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Creatore " + o).ToList();
+            offenders.Distinct().Should().BeEmpty(string.Join(" | ", offenders.Distinct()));
+            s.Shell.HandleBack();
+            await launchTask.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task Customize_opens_the_creator_filled_from_the_template()
     {
         using var _ = TestCulture.Pin();

@@ -7,6 +7,7 @@
   <Border Padding="14,10">
     <!-- Un solo pulsante: etichetta e azione seguono il gesto configurato (scrivi la voce / nota veloce). -->
     <Button x:Name="PrimaryButton" Command="{CompiledBinding PrimaryCommand}" Padding="14,7"
+            AutomationProperties.Name="{CompiledBinding PrimaryName}"
             HorizontalAlignment="Left" VerticalAlignment="Center">
       <Panel>
         <TextBlock Text="{x:Static res:Strings.Today_Journal_WriteEntry}" IsVisible="{CompiledBinding !IsQuickNote}"/>

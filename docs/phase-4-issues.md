@@ -2944,7 +2944,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   «Dal… al…» è troncato.
 - **TEL5-21 — il creatore si chiude col tasto Indietro senza chiedere** · `fixed` (2026-12-15: `HabitBuilderViewModel.MarkPristine`/`HasUnsavedEdits` — fotografia del payload del modello più la descrizione, presa all'apertura, anche da modello —; l'Indietro di sistema sul creatore chiede «Scartare la nuova abitudine?» solo se è cambiato qualcosa, altrimenti chiude come prima; il pulsante Annulla resta senza conferma; test rosso provato col vecchio `HandleBack`; da provare sul Galaxy) · col nome già scritto, il secondo
   Indietro di sistema (il primo chiude la tastiera) esce e butta via quanto scritto.
-- **TEL5-22 — accessibilità (TalkBack)** · `reported` · i pulsanti a sola icona espongono come testo
+- **TEL5-22 — accessibilità (TalkBack)** · `in-progress` (2026-12-17: **fixed** i nomi di tipo — guardia `AccessibilityProbe` che chiede a ogni peer di automazione il nome che legge TalkBack, su Home, creatore, nota e ogni sezione della pagina per gli otto tipi: ▶/■ «Avvia/Ferma sessione», log rapido, righe delle sessioni e delle note, celle della mappa, «Aggiungi sessione», «Nuova nota», «Registra», «Fatto», pulsante del diario, tessere del creatore; **resta**: le scorciatoie del computer nelle descrizioni, «Tab 1 of 4», «Line up/Page down» delle barre e «Manual» nel menu dell'ordine) · i pulsanti a sola icona espongono come testo
   «Avalonia.Controls.Shapes.Path» (▶/■ della riga non ha nome), le schede del creatore «Avalonia.Controls.StackPanel», le
   celle della mappa «Avalonia.Controls.Panel», le righe delle note
   «Recordum.Presentation.ViewModels.HabitScreen.Notes.NoteRowViewModel»; le descrizioni portano le scorciatoie del computer

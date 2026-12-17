@@ -66,9 +66,13 @@ public sealed partial class NoteRowViewModel(Note note, DayBoundary day) : Obser
         Local(Note.UpdatedAtMs).ToString("d MMM yyyy HH:mm", CultureInfo.CurrentCulture));
 #pragma warning restore CA1863
 
+    /// <summary>Quello che legge l'accessibilità per la riga (TEL5-22: senza, TalkBack leggeva il nome del tipo).</summary>
+    public string AccessibleName => $"{AnchorDateDisplay} · {CreatedAtTimeDisplay} · {Summary}";
+
     public void Refresh()
     {
         OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(AccessibleName));
         OnPropertyChanged(nameof(PreviewMarkdown));
         OnPropertyChanged(nameof(AnchorDateDisplay));
         OnPropertyChanged(nameof(WasModified));

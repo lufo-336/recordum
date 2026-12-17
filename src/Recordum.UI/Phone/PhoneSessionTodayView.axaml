@@ -60,6 +60,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="sess:SessionRowViewModel">
             <Button Classes="session-row" MinHeight="44"
+                    AutomationProperties.Name="{CompiledBinding AccessibleName}"
                     Command="{CompiledBinding #Root.((vm:HabitScreenViewModel)DataContext).Sessions.OpenEditCommand}"
                     CommandParameter="{CompiledBinding}">
               <Grid ColumnDefinitions="26,*,Auto,Auto" ColumnSpacing="8">
@@ -94,6 +95,7 @@
       </ItemsControl>
 
       <Button x:Name="AddSessionButton" Classes="session-add" MinHeight="44"
+              AutomationProperties.Name="{x:Static res:Strings.Sessions_Add}"
               Command="{CompiledBinding Sessions.OpenAddCommand}">
         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"

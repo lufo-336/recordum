@@ -85,7 +85,8 @@
             <Button Classes="day" Classes.fixed="{Binding !#Root.Selectable}" Classes.today="{CompiledBinding IsToday}" Classes.selected="{CompiledBinding IsSelected}"
                     IsEnabled="{CompiledBinding !IsFuture}" HorizontalAlignment="Stretch"
                     Command="{CompiledBinding #Root.((hvm:HistoryMapViewModel)DataContext).SelectCommand}" CommandParameter="{CompiledBinding}"
-                    ToolTip.Tip="{CompiledBinding Value}">
+                    ToolTip.Tip="{CompiledBinding Value}"
+                    AutomationProperties.Name="{CompiledBinding AccessibleName}">
               <Panel>
                 <!-- Fuori dal mese: solo il numero attenuato, nessuna cella. -->
                 <Border x:Name="CellBackground" CornerRadius="5" IsVisible="{CompiledBinding InRange}">

@@ -3269,6 +3269,12 @@ Details: {0}</value>
   <data name="Sessions.Add" xml:space="preserve">
     <value>Add session</value>
   </data>
+  <data name="Sessions.Toggle.Start" xml:space="preserve">
+    <value>Start session</value>
+  </data>
+  <data name="Sessions.Toggle.Stop" xml:space="preserve">
+    <value>Stop session</value>
+  </data>
   <data name="Sessions.Delete.Confirm" xml:space="preserve">
     <value>Delete this session?</value>
   </data>
