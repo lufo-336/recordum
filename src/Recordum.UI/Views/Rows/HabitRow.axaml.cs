@@ -33,6 +33,8 @@ public partial class HabitRow : UserControl
     {
         var m = HomeRowsMetrics.Of(this);
         var touch = HomeRowsMetrics.GetTouch(this);
+        // Sul telefono la selezione serve solo ad aprire la pagina: niente bordo di selezione (TEL5-25 d).
+        Block.Classes.Set("touch", touch);
         MenuHost.Height = m.RowHeight;
         CommandsHost.Width = HomeRowsMetrics.CommandsWidth(m);
 

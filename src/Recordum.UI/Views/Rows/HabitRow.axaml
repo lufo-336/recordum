@@ -51,7 +51,7 @@
 
   <Panel>
     <ctl:GroupFrames Slices="{CompiledBinding FrameSlices}"/>
-    <Border Classes="habitblock"
+    <Border x:Name="Block" Classes="habitblock"
             Margin="{CompiledBinding Converter={x:Static conv:RowCardMarginConverter.Instance}}"
             Classes.selected="{CompiledBinding IsSelected}"
             Classes.droptarget="{CompiledBinding IsDropTarget}"

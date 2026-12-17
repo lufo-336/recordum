@@ -26,10 +26,11 @@
   <Style Selector="Border.habitblock.group">
     <Setter Property="Background" Value="Transparent"/>
   </Style>
-  <Style Selector="Border.habitblock.selected Border.tint, Border.habitblock.droptarget Border.tint, Border.habitblock.selected Border.todaytint, Border.habitblock.droptarget Border.todaytint">
+  <Style Selector="Border.habitblock.selected:not(.touch) Border.tint, Border.habitblock.droptarget Border.tint, Border.habitblock.selected:not(.touch) Border.todaytint, Border.habitblock.droptarget Border.todaytint">
     <Setter Property="Opacity" Value="{DynamicResource Opacity.RowTintSelected}"/>
   </Style>
-  <Style Selector="Border.habitblock.selected" x:DataType="vm:HomeRowViewModel">
+  <!-- Sul telefono (.touch) la selezione non si disegna: serve solo ad aprire la pagina (TEL5-25 d). -->
+  <Style Selector="Border.habitblock.selected:not(.touch)" x:DataType="vm:HomeRowViewModel">
     <Setter Property="BorderBrush"
             Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
     <Setter Property="BorderThickness" Value="1.5"/>

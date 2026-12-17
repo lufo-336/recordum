@@ -36,7 +36,7 @@
        GroupFrames a fette, riga per riga (F1-PERF1). -->
   <Panel>
     <ctl:GroupFrames Slices="{CompiledBinding FrameSlices}"/>
-    <Border Classes="habitblock group"
+    <Border x:Name="Block" Classes="habitblock group"
             Margin="{CompiledBinding Converter={x:Static conv:RowCardMarginConverter.Instance}}"
             Classes.selected="{CompiledBinding IsSelected}"
             Classes.droptarget="{CompiledBinding IsDropTarget}"

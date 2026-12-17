@@ -263,6 +263,27 @@ public class PhoneShellTests
     }
 
     [AvaloniaFact]
+    public async Task Back_from_a_page_leaves_no_selection_border_on_the_row()
+    {
+        // TEL5-25 (d): tornati dalla pagina la riga restava evidenziata, un segno senza significato sul telefono.
+        var db = NewDb();
+        var id = await CreateHabitAsync(db, "Leggere");
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            await BackAsync(s);
+            await PumpAsync();
+
+            s.Home.Rows.Single(r => r.HabitNodeId == id).IsSelected.Should().BeTrue("la selezione resta: la usa SelectedRowClicked");
+            var block = s.Window.GetVisualDescendants().OfType<Border>()
+                .Single(b => b.Classes.Contains("habitblock") && b.DataContext is HomeRowViewModel { HabitNodeId: var h } && h == id);
+            block.BorderThickness.Should().Be(default(Thickness));
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task The_home_restoring_its_selection_does_not_open_a_page()
     {
         // GIO-11: dopo un filtro o una ricarica la Home rimette la selezione da sola; non è un tocco dell'utente.

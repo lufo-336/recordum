@@ -24,6 +24,7 @@ public partial class GroupRow : UserControl
         MenuHost.Height = HomeRowsMetrics.Of(this).RowHeight;
         // Sotto il dito la freccia ha 40 × 40 d'area.
         var touch = HomeRowsMetrics.GetTouch(this);
+        Block.Classes.Set("touch", touch);   // niente bordo di selezione sul telefono (TEL5-25 d)
         var size = touch ? HomeRowsMetrics.TouchTarget : 22;
         Chevron.Width = size;
         Chevron.Height = size;
