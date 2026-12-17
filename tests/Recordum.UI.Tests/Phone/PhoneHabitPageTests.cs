@@ -24,6 +24,7 @@ using Recordum.UI.Views.HabitEditor;
 using Recordum.UI.Views.HabitScreen;
 using Recordum.UI.Views.HabitScreen.Group;
 using Recordum.UI.Views.HabitScreen.Head;
+using Recordum.UI.Views.HabitScreen.History;
 using Xunit;
 
 namespace Recordum.UI.Tests.Phone;
@@ -651,6 +652,60 @@ public class PhoneHabitPageTests
             cronoVm.IsCronologiaOpen.Should().BeTrue();
             Named<Border>(cronoView, "SectionHost").Child.Should().BeOfType<CronologiaColumnView>();
             Named<RadioButton>(cronoView, "SegmentCronologia").IsChecked.Should().BeTrue();
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Cronologia_period_bar_fits_one_line_at_360px()
+    {
+        // TEL5-20: a 360 px il selettore del periodo andava a capo («Tutto» da solo sulla seconda riga).
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var id = await SeedSessionCounterAsync(db, "Lettura");
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var view = Top(s).Content.Should().BeOfType<PhoneHabitView>().Subject;
+            Named<RadioButton>(view, "SegmentCronologia").IsChecked = true;
+            await PumpAsync();
+
+            var bar = view.GetVisualDescendants().OfType<PeriodBarView>().Single();
+            var periods = new[] { "WeekPeriod", "MonthPeriod", "ThreeMonthsPeriod", "YearPeriod", "AllPeriod" }
+                .Select(n => Named<RadioButton>(bar, n)).ToList();
+            var tops = periods.Select(p => p.TranslatePoint(default, s.Window)!.Value.Y).Distinct().ToList();
+            tops.Should().ContainSingle("i cinque periodi stanno su una riga");
+            foreach (var p in periods)
+            {
+                var right = p.TranslatePoint(new Point(p.Bounds.Width, 0), s.Window)!.Value.X;
+                right.Should().BeLessThanOrEqualTo(360);
+                // L'etichetta intera, in grassetto come quando è scelta, sta nel segmento (misurata, non dedotta).
+                var probe = new TextBlock { Text = (string)p.Content!, FontSize = p.FontSize, FontFamily = p.FontFamily, FontWeight = Avalonia.Media.FontWeight.SemiBold };
+                probe.Measure(Size.Infinity);
+                (probe.DesiredSize.Width + p.Padding.Left + p.Padding.Right)
+                    .Should().BeLessThanOrEqualTo(p.Bounds.Width, $"«{p.Content}» non va tagliata");
+            }
+
+            // «Dal… al…» e «Oggi» interi e dentro lo schermo.
+            foreach (var b in new[] { Named<Button>(bar, "CustomButton"), Named<Button>(bar, "TodayButton") })
+            {
+                var right = b.TranslatePoint(new Point(b.Bounds.Width, 0), s.Window)!.Value.X;
+                right.Should().BeLessThanOrEqualTo(360, $"«{b.Content}» sta nello schermo");
+                var probe = new TextBlock { Text = (string)b.Content!, FontSize = b.FontSize, FontFamily = b.FontFamily };
+                probe.Measure(Size.Infinity);
+                (probe.DesiredSize.Width + b.Padding.Left + b.Padding.Right)
+                    .Should().BeLessThanOrEqualTo(b.Bounds.Width + 0.5, $"«{b.Content}» non va tagliata");
+            }
+
+            // Il riquadro di «Dal… al…» (due date) entra in 360 px meno i margini del riquadro.
+            var custom = Named<Button>(bar, "CustomButton");
+            custom.Flyout!.ShowAt(custom);
+            await PumpAsync();
+            var content = (Control)((Flyout)custom.Flyout).Content!;
+            content.Measure(Size.Infinity);
+            content.DesiredSize.Width.Should().BeGreaterThan(150).And.BeLessThanOrEqualTo(320, "il riquadro delle date non va tagliato a 360 px");
+            custom.Flyout.Hide();
         }
         finally { s.Window.Close(); }
     }

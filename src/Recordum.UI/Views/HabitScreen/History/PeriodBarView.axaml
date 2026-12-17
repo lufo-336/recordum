@@ -5,6 +5,13 @@
              x:Class="Recordum.UI.Views.HabitScreen.History.PeriodBarView"
              x:DataType="hvm:HistoryPeriodViewModel">
   <!-- Il periodo che comanda mappa ed elenco (direzione visiva §6.1): cinque periodi, ‹ etichetta ›, "Dal… al…", "Oggi". -->
+  <UserControl.Styles>
+    <!-- TEL5-20: col margine interno comune (11 px) a 360 px «Tutto» andava a capo; con 7 i cinque periodi stanno su una
+         riga e nessuna etichetta si taglia (misurato in PhoneHabitPageTests). Su schermi ancora più stretti va a capo. -->
+    <Style Selector="WrapPanel#Periods > RadioButton.segment">
+      <Setter Property="Padding" Value="7,4"/>
+    </Style>
+  </UserControl.Styles>
   <StackPanel Spacing="6">
     <WrapPanel x:Name="Periods" Orientation="Horizontal">
       <RadioButton Classes="segment" GroupName="period" x:Name="WeekPeriod" Content="{x:Static res:Strings.History_Period_Week}"

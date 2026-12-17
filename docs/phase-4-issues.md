@@ -2938,7 +2938,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   l'intervallo («12:36–12:36»). Il segnaposto «HH:mm» è tecnico.
 - **TEL5-19 — la durata ha cinque formati** · `reported` · testa «30 min» / «14 s», lista «30:00» / «0:14» (30:00 si legge
   come un orario), riga Home «2 · 14s» (senza spazio), campo «30:00», striscia «09:10». Da decidere un formato unico.
-- **TEL5-20 — Cronologia del contatore a sessioni senza durate** · `reported` · il giorno elenca solo gli orari (12:36,
+- **TEL5-20 — Cronologia del contatore a sessioni senza durate** · `in-progress` (2026-12-17: **fixed** la durata in parole «· 30 min» e l'intervallo «12:13–12:43» sulle righe della Cronologia e del giorno scelto (`CompletionRowViewModel.DurationLabel`/`TimeLabel`, fa89e516); **fixed** il selettore del periodo su una riga a 360 px (margine dei segmenti 7 invece di 11, misurato: nessuna etichetta tagliata); «Dal… al…» **non riprodotto** a 360 px in headless — bottone, «Oggi» e riquadro delle date entrano — probabile carattere di sistema più grande sul Galaxy, da guardare lì; **resta** la testa della pagina che non si ritira (da decidere: come si ritira) ·  il giorno elenca solo gli orari (12:36,
   12:35) e la lista «Cronologia» «Lun 14 Dic 02:24» due volte, senza durata; la testa della pagina non si ritira, quindi
   il contenuto ha circa un terzo dello schermo; il selettore del periodo va a capo («Tutto» da solo sulla seconda riga) e
   «Dal… al…» è troncato.
