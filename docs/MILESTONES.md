@@ -867,3 +867,18 @@ per migrazione e review finale), review per task che hanno trovato cinque difett
 *Non consegnato*: la heatmap dell'export, i grafici e la mappa annuale di WPF sommano ancora le letture di uno Stato
 (F6/F7); la modifica di una scala ricava di nuovo tutti i tag dal nome (da rivedere con la gestione dei tag).
 
+## Telefono, onda 5 — giro di correzioni dal Galaxy (2026-12-15/17, branch `telefono-onda5`)
+
+Dodici correzioni dai finding TEL5 del giro largo via adb, scritte da Claude (agy non disponibile), una per commit,
+ognuna col suo test provato rosso sul codice di prima: orari locali nel backup (TEL5-27), durata in minuti nei fogli
+sessione (TEL5-17, scelta dell'autore), sessione aggiunta come intervallo che finisce adesso (TEL5-18), Cronologia con
+durate e periodo su una riga (TEL5-20), conferma all'Indietro sul creatore (TEL5-21), nomi per l'accessibilità
+(TEL5-22), quattro minori della Home (TEL5-25 a/b/d/e).
+*Cosa ha insegnato*: un difetto di impaginazione si misura — l'idea ovvia (cinque segmenti uguali) tagliava «Settimana»
+di 10 px, visto solo misurando la larghezza naturale dell'etichetta; TalkBack legge il nome del peer di automazione, e
+senza `AutomationProperties.Name` Avalonia ripiega sul `ToString()` del contenuto: una guardia che interroga i peer
+(`AccessibilityProbe`) ne ha trovati quindici in un colpo; un test con un fuso diverso da UTC è l'unico che distingue
+l'ora locale (col default UTC del `FakeClock` il codice sbagliato passava).
+*Non consegnato*: le decisioni rimandate (TEL5-19, testa della pagina in TEL5-20, TEL5-25 c/f/g, TEL5-29) e la prova sul
+Galaxy di tutto il giro.
+
