@@ -284,6 +284,30 @@ public class PhoneShellTests
     }
 
     [AvaloniaFact]
+    public async Task The_day_arrows_do_not_move_when_the_date_label_grows()
+    {
+        // TEL5-25 (a): dopo «Giorno prima» l'etichetta diventa «… · ieri» e le frecce si spostavano: il secondo tocco andava a vuoto.
+        var db = NewDb();
+        await CreateHabitAsync(db, "Leggere");
+        var s = await ShowAsync(db);
+        try
+        {
+            Button Arrow(string name) => s.Window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+            double X(string name) => Arrow(name).TranslatePoint(default, s.Window)!.Value.X;
+            await PumpAsync();
+            var prevBefore = X("PrevDayButton");
+            var nextBefore = X("NextDayButton");
+
+            s.Home.PreviousDayCommand.Execute(null);
+            await PumpAsync();
+
+            X("PrevDayButton").Should().Be(prevBefore);
+            X("NextDayButton").Should().Be(nextBefore);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task The_home_restoring_its_selection_does_not_open_a_page()
     {
         // GIO-11: dopo un filtro o una ricarica la Home rimette la selezione da sola; non è un tocco dell'utente.

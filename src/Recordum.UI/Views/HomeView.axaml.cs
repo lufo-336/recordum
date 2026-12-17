@@ -374,7 +374,9 @@ public sealed class HomeHeadPanel : Panel
         }
         else
         {
-            lead.Arrange(new Rect(0, 0, Math.Min(lead.DesiredSize.Width, finalSize.Width), lead.DesiredSize.Height));
+            // A tutta larghezza: le frecce del giorno, ancorate a destra nel blocco, non si spostano quando l'etichetta
+            // della data si allunga («… · ieri»), sennò il secondo tocco va a vuoto (TEL5-25 a).
+            lead.Arrange(new Rect(0, 0, finalSize.Width, lead.DesiredSize.Height));
             var toolsX = Math.Max(0, finalSize.Width - tools.DesiredSize.Width);
             tools.Arrange(new Rect(toolsX, lead.DesiredSize.Height + RowGap, tools.DesiredSize.Width, tools.DesiredSize.Height));
         }
