@@ -154,7 +154,7 @@ public class KeyringStartupIntegrationTests
             var launcher = (AvaloniaBackupDialogLauncher)sp.GetRequiredService<IBackupDialogLauncher>();
             Avalonia.Controls.Window? shown = null;
             launcher.WindowCreatedForTests += w => shown = w;
-            var page = ActivatorUtilities.CreateInstance<DataAndBackupPageViewModel>(sp, true);
+            var page = sp.GetRequiredService<DataAndBackupPageViewModel>();
             await page.LoadAsync();
 
             // Impostazioni -> "Backup ora"

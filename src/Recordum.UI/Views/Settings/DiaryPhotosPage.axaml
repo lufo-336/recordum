@@ -23,7 +23,10 @@
       <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_Photos_Mode_KeepOriginal}"/>
     </RadioButton>
     <Border x:Name="PhotoGpsWarning" Classes="settingsnote warning" IsVisible="{CompiledBinding ShowsGpsWarning}">
-      <TextBlock Text="{x:Static res:Strings.Settings_Photos_GpsWarning}"/>
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <Path Classes="menuicon" VerticalAlignment="Top" Margin="0,1,0,0" Data="{StaticResource Icon.AlertTriangle}"/>
+        <TextBlock Grid.Column="1" Text="{x:Static res:Strings.Settings_Photos_GpsWarning}"/>
+      </Grid>
     </Border>
     <TextBlock x:Name="PhotoError" Classes="settingserror" Margin="0,8,0,0"
                IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"

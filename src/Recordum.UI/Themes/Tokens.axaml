@@ -107,6 +107,14 @@
         <StaticResource x:Key="TextControlBorderBrush" ResourceKey="Brush.FieldBorder"/>
         <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="Brush.FieldBorder"/>
         <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="Brush.Ink"/>
+        <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="Brush.Surface"/>
+        <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="Brush.TextMuted"/>
+        <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="Brush.Border"/>
+        <StaticResource x:Key="TextControlPlaceholderForegroundDisabled" ResourceKey="Brush.TextFaint"/>
+        <!-- L'interruttore: pomello sopra l'inchiostro; bianco fisso, in scuro spariva sul riempimento chiaro. -->
+        <StaticResource x:Key="ToggleSwitchKnobFillOn" ResourceKey="Brush.OnInk"/>
+        <StaticResource x:Key="ToggleSwitchKnobFillOnPointerOver" ResourceKey="Brush.OnInk"/>
+        <StaticResource x:Key="ToggleSwitchKnobFillOnPressed" ResourceKey="Brush.OnInk"/>
         <!-- Il colore dell'abitudine per il comando che registra (Button.record): la schermata dell'abitudine li
              riscrive nelle sue risorse (HabitScreenView.ApplyAccent); fuori di lì valgono questi. -->
         <StaticResource x:Key="Brush.Habit" ResourceKey="Brush.Ink"/>
@@ -183,6 +191,14 @@
         <StaticResource x:Key="TextControlBorderBrush" ResourceKey="Brush.FieldBorder"/>
         <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="Brush.FieldBorder"/>
         <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="Brush.Ink"/>
+        <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="Brush.Surface"/>
+        <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="Brush.TextMuted"/>
+        <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="Brush.Border"/>
+        <StaticResource x:Key="TextControlPlaceholderForegroundDisabled" ResourceKey="Brush.TextFaint"/>
+        <!-- L'interruttore: pomello sopra l'inchiostro; bianco fisso, in scuro spariva sul riempimento chiaro. -->
+        <StaticResource x:Key="ToggleSwitchKnobFillOn" ResourceKey="Brush.OnInk"/>
+        <StaticResource x:Key="ToggleSwitchKnobFillOnPointerOver" ResourceKey="Brush.OnInk"/>
+        <StaticResource x:Key="ToggleSwitchKnobFillOnPressed" ResourceKey="Brush.OnInk"/>
         <!-- Il colore dell'abitudine per il comando che registra (Button.record): la schermata dell'abitudine li
              riscrive nelle sue risorse (HabitScreenView.ApplyAccent); fuori di lì valgono questi. -->
         <StaticResource x:Key="Brush.Habit" ResourceKey="Brush.Ink"/>

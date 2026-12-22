@@ -131,7 +131,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         await BackupHistory.LoadAsync();
     }
 
-    [RelayCommand] private Task BackupCreateAsync() => _backupLauncher.ShowBackupAsync();
+    [RelayCommand] private async Task BackupCreateAsync() => await _backupLauncher.ShowBackupAsync().ConfigureAwait(true);
     [RelayCommand] private async Task BackupRestoreAsync() => await _backupLauncher.ShowRestoreAsync().ConfigureAwait(true);
     [RelayCommand] private Task BackupSettingsAsync() => _settingsLauncher.ShowAsync(SettingsCategoryId.Backup);
     [RelayCommand] private Task ShowSettingsAsync() => _settingsLauncher.ShowAsync();

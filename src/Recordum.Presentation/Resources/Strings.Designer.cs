@@ -466,11 +466,6 @@ public static class Strings
 
     // Backup / Restore
     public static string Workspace_Backup => Get("Workspace.Backup");
-    public static string Backup_Workspace => Get("Backup.Workspace");
-    public static string Backup_Menu_Create => Get("Backup.Menu.Create");
-    public static string Backup_Menu_Restore => Get("Backup.Menu.Restore");
-    public static string Backup_Menu_History => Get("Backup.Menu.History");
-    public static string Backup_Menu_Settings => Get("Backup.Menu.Settings");
     public static string Backup_Create_Title => Get("Backup.Create.Title");
     public static string Backup_Create_Path => Get("Backup.Create.Path");
     public static string Backup_Create_Passphrase => Get("Backup.Create.Passphrase");
@@ -478,15 +473,10 @@ public static class Strings
     public static string Backup_Create_Run => Get("Backup.Create.Run");
     public static string Backup_Create_Cancel => Get("Backup.Create.Cancel");
     public static string Backup_Create_Success => Get("Backup.Create.Success");
-    public static string Backup_Strength_Weak => Get("Backup.Strength.Weak");
-    public static string Backup_Strength_Ok => Get("Backup.Strength.Ok");
-    public static string Backup_Strength_Strong => Get("Backup.Strength.Strong");
     public static string Backup_Errors_DestinationNotWritable => Get("Backup.Errors.DestinationNotWritable");
     public static string Backup_Errors_DbBusy => Get("Backup.Errors.DbBusy");
-    public static string Backup_Errors_PassphraseMismatch => Get("Backup.Errors.PassphraseMismatch");
     public static string Restore_Title => Get("Restore.Title");
     public static string Restore_Preview => Get("Restore.Preview");
-    public static string Restore_Warning => Get("Restore.Warning");
     public static string Restore_Run => Get("Restore.Run");
     public static string Restore_Cancel => Get("Restore.Cancel");
     public static string Restore_Errors_InvalidFormat => Get("Restore.Errors.InvalidFormat");
@@ -504,22 +494,12 @@ public static class Strings
     public static string Backup_Kind_PreRestore => Get("Backup.Kind.PreRestore");
     public static string Backup_History_Title => Get("Backup.History.Title");
     public static string Backup_History_Empty => Get("Backup.History.Empty");
-    public static string Backup_History_Restore => Get("Backup.History.Restore");
     public static string Backup_History_Delete => Get("Backup.History.Delete");
     public static string Backup_History_OpenFolder => Get("Backup.History.OpenFolder");
-    public static string Backup_History_Column_Date => Get("Backup.History.Column.Date");
-    public static string Backup_History_Column_Kind => Get("Backup.History.Column.Kind");
-    public static string Backup_History_Column_Path => Get("Backup.History.Column.Path");
-    public static string Backup_History_Column_Size => Get("Backup.History.Column.Size");
-    public static string Backup_History_Column_Schema => Get("Backup.History.Column.Schema");
-    public static string Backup_Settings_Title => Get("Backup.Settings.Title");
     public static string Backup_Settings_Enabled => Get("Backup.Settings.Enabled");
     public static string Backup_Settings_Frequency => Get("Backup.Settings.Frequency");
     public static string Backup_Settings_Retention => Get("Backup.Settings.Retention");
     public static string Backup_Settings_Folder => Get("Backup.Settings.Folder");
-    public static string Backup_Settings_Test => Get("Backup.Settings.Test");
-    public static string Backup_Settings_Save => Get("Backup.Settings.Save");
-    public static string Backup_Settings_PassphraseRequired => Get("Backup.Settings.PassphraseRequired");
     public static string Backup_Settings_InertWarning => Get("Backup.Settings.InertWarning");
 
     // Export
@@ -709,7 +689,6 @@ public static class Strings
     public static string Unlock_StoredKeyRejected => Get("Unlock.StoredKeyRejected");
     public static string Backup_Settings_SelfDisabledWarning => Get("Backup.Settings.SelfDisabledWarning");
     public static string Backup_Settings_TestDisabled => Get("Backup.Settings.TestDisabled");
-    public static string Backup_Settings_TestNotDue => Get("Backup.Settings.TestNotDue");
     public static string Backup_Settings_TestCreated => Get("Backup.Settings.TestCreated");
     public static string Backup_Settings_KeyringUnavailable => Get("Backup.Settings.KeyringUnavailable");
     public static string Backup_Settings_PassphraseTooShort => Get("Backup.Settings.PassphraseTooShort");
@@ -1168,6 +1147,57 @@ public static class Strings
     public static string Shortcut_Back => Get("Shortcut.Back");
     public static string Shortcut_BoldItalic => Get("Shortcut.BoldItalic");
     public static string Settings_Photos_Hint => Get("Settings.Photos.Hint");
+    public static string Backup_Lead => Get("Backup.Lead");
+    public static string Backup_Settings_Enabled_Hint => Get("Backup.Settings.Enabled.Hint");
+    public static string Backup_Settings_Retention_Hint => Get("Backup.Settings.Retention.Hint");
+    public static string Backup_Settings_Folder_Hint => Get("Backup.Settings.Folder.Hint");
+    public static string Backup_Settings_Folder_Error => Get("Backup.Settings.Folder.Error");
+    public static string Backup_Settings_Passphrase => Get("Backup.Settings.Passphrase");
+    public static string Backup_Settings_Passphrase_Hint => Get("Backup.Settings.Passphrase.Hint");
+    public static string Backup_Settings_Passphrase_Set => Get("Backup.Settings.Passphrase.Set");
+    public static string Backup_Settings_Passphrase_Change => Get("Backup.Settings.Passphrase.Change");
+    public static string Backup_Settings_LastFailed_Folder => Get("Backup.Settings.LastFailed.Folder");
+    public static string Backup_Settings_LastFailed_Other => Get("Backup.Settings.LastFailed.Other");
+    public static string Backup_Settings_Try => Get("Backup.Settings.Try");
+    public static string Backup_Settings_Try_Hint => Get("Backup.Settings.Try.Hint");
+    public static string Backup_Settings_Try_Button => Get("Backup.Settings.Try.Button");
+    public static string Backup_Now => Get("Backup.Now");
+    public static string Backup_Now_Hint => Get("Backup.Now.Hint");
+    public static string Backup_Now_Button => Get("Backup.Now.Button");
+    public static string Backup_Restore => Get("Backup.Restore");
+    public static string Backup_Restore_Hint => Get("Backup.Restore.Hint");
+    public static string Backup_Restore_Button => Get("Backup.Restore.Button");
+    public static string Backup_Create_Lead => Get("Backup.Create.Lead");
+    public static string Backup_Create_Running => Get("Backup.Create.Running");
+    public static string Backup_Create_Exists => Get("Backup.Create.Exists");
+    public static string Backup_Create_Path_Error => Get("Backup.Create.Path.Error");
+    public static string Backup_Passphrase_Lead => Get("Backup.Passphrase.Lead");
+    public static string Backup_Passphrase_ChangeNote => Get("Backup.Passphrase.ChangeNote");
+    public static string Backup_Passphrase_Save => Get("Backup.Passphrase.Save");
+    public static string Passphrase_TooShort => Get("Passphrase.TooShort");
+    public static string Passphrase_Mismatch => Get("Passphrase.Mismatch");
+    public static string Passphrase_Ok => Get("Passphrase.Ok");
+    public static string Passphrase_Strong => Get("Passphrase.Strong");
+    public static string Restore_Lead => Get("Restore.Lead");
+    public static string Restore_File => Get("Restore.File");
+    public static string Restore_Passphrase => Get("Restore.Passphrase");
+    public static string Restore_Preview_Made => Get("Restore.Preview.Made");
+    public static string Restore_Preview_Habits => Get("Restore.Preview.Habits");
+    public static string Restore_Preview_Records => Get("Restore.Preview.Records");
+    public static string Restore_Preview_Notes => Get("Restore.Preview.Notes");
+    public static string Restore_Preview_Photos => Get("Restore.Preview.Photos");
+    public static string Restore_Preview_Size => Get("Restore.Preview.Size");
+    public static string Restore_Running => Get("Restore.Running");
+    public static string Restore_Done => Get("Restore.Done");
+    public static string Restore_Done_Button => Get("Restore.Done.Button");
+    public static string Settings_SaveFailed => Get("Settings.SaveFailed");
+    public static string Backup_History_Delete_Title => Get("Backup.History.Delete.Title");
+    public static string Backup_History_Delete_Message => Get("Backup.History.Delete.Message");
+    public static string Backup_History_Delete_RowOnly => Get("Backup.History.Delete.RowOnly");
+    public static string Backup_History_Delete_Failed => Get("Backup.History.Delete.Failed");
+    public static string Backup_History_Delete_Missing => Get("Backup.History.Delete.Missing");
+    public static string Restore_Errors_Unreadable => Get("Restore.Errors.Unreadable");
+    public static string Backup_History_FolderGone => Get("Backup.History.FolderGone");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

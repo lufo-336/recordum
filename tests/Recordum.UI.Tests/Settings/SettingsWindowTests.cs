@@ -168,6 +168,31 @@ public class SettingsWindowTests
     }
 
     [AvaloniaTheory]
+    [InlineData("0", "00:00")]
+    [InlineData("0.00", "00:00")]
+    [InlineData("25:99", "25:99")]
+    public async Task Leaving_a_field_shows_what_was_understood_even_when_nothing_changed(string typed, string shown)
+    {
+        // Il valore capito è quello che c'era già: per il binding non è cambiato niente, e a schermo restava «0».
+        var host = new PrivateDbHost("set-understood");
+        var (window, closed) = await OpenAsync(host.Provider, SettingsCategoryId.General);
+        try
+        {
+            var box = Find<TextBox>(window, "DayStartBox");
+            box.Text.Should().Be("00:00");
+            box.Focus();
+            box.SelectAll();
+            window.KeyTextInput(typed);
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            PrivateDbHost.Pump();
+
+            box.IsFocused.Should().BeFalse();
+            box.Text.Should().Be(shown);
+        }
+        finally { await CloseAsync(window, closed); }
+    }
+
+    [AvaloniaTheory]
     [MemberData(nameof(Pages))]
     public async Task At_its_smallest_nothing_sticks_out(SettingsCategoryId id, Type page)
     {

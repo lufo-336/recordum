@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Recordum.Core.Backup;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.Backup;
@@ -66,15 +67,100 @@ public class BackupDialogViewModelTests
     }
 
     [Theory]
-    [InlineData("short", PassphraseStrength.Weak)]
-    [InlineData("medium-pp", PassphraseStrength.Ok)]
-    [InlineData("a-long-and-strong-passphrase", PassphraseStrength.Strong)]
-    public void Strength_classifies_by_length(string pass, PassphraseStrength expected)
+    [InlineData("", false)]
+    [InlineData("undici-cara", false)]
+    [InlineData("dodici-carat", true)]
+    [InlineData("a-long-and-strong-passphrase", true)]
+    public void The_hint_and_the_button_agree(string passphrase, bool enough)
     {
-        var vm = new BackupDialogViewModel(new FakeBackupService(), new FakeBackupSaveFileDialog(), new FakeClock());
-        vm.Passphrase = pass;
-        vm.Strength.Should().Be(expected);
+        // Prima a 8–11 caratteri diceva «Sufficiente» col pulsante spento: chi scrive non capiva perché.
+        var vm = new BackupDialogViewModel(new FakeBackupService(), new FakeBackupSaveFileDialog(), new FakeClock())
+        {
+            Destination = Whole("x.recbak"), Passphrase = passphrase, ConfirmPassphrase = passphrase,
+        };
+
+        vm.RunCommand.CanExecute(null).Should().Be(enough);
+        if (passphrase.Length == 0) vm.PassphraseHint.Should().BeEmpty();
+        else if (!enough) vm.PassphraseHint.Should().Contain(passphrase.Length.ToString(System.Globalization.CultureInfo.CurrentCulture)).And.Contain("12");
+        else vm.PassphraseHint.Should().BeOneOf(Strings.Passphrase_Ok, Strings.Passphrase_Strong);
+
+        vm.ConfirmPassphrase = passphrase + "?";
+        vm.RunCommand.CanExecute(null).Should().BeFalse();
+        if (enough) vm.PassphraseHint.Should().Be(Strings.Passphrase_Mismatch);
     }
+
+    private static string Whole(string name) => Path.Combine(Path.GetTempPath(), "recordum-" + Guid.NewGuid().ToString("N"), name);
+
+    private static BackupDialogViewModel TypedVm(FakeBackupService backup, string destination, FakeBackupSaveFileDialog? dlg = null) =>
+        new(backup, dlg ?? new FakeBackupSaveFileDialog(), new FakeClock())
+        {
+            Destination = destination, Passphrase = "passphrase-1234567890", ConfirmPassphrase = "passphrase-1234567890",
+        };
+
+    [Fact]
+    public async Task A_file_already_there_is_not_overwritten_unless_the_system_dialog_asked()
+    {
+        var dir = Directory.CreateTempSubdirectory("recordum-bk-").FullName;
+        try
+        {
+            var file = Path.Combine(dir, "x.recbak");
+            await File.WriteAllTextAsync(file, "il backup di ieri");
+            var backup = new FakeBackupService();
+            var vm = TypedVm(backup, file, new FakeBackupSaveFileDialog { Result = file });
+
+            await vm.RunCommand.ExecuteAsync(null);
+
+            backup.Calls.Should().BeEmpty("scritto a mano, nessuno ha chiesto «sostituire?»");
+            vm.DestinationError.Should().Be(Strings.Backup_Create_Exists);
+            vm.SuccessPath.Should().BeNull();
+
+            vm.BrowseCommand.Execute(null);
+            vm.DestinationError.Should().BeNull();
+            await vm.RunCommand.ExecuteAsync(null);
+            backup.Calls.Should().ContainSingle("la finestra di sistema l'ha già chiesto");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Fact]
+    public async Task A_destination_written_by_hand_needs_its_whole_path()
+    {
+        var backup = new FakeBackupService();
+        var vm = TypedVm(backup, "backup.recbak");
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        backup.Calls.Should().BeEmpty("finirebbe nella cartella da cui è partita l'app");
+        vm.DestinationError.Should().Be(Strings.Backup_Create_Path_Error);
+        vm.Destination = Whole("backup.recbak");
+        vm.DestinationError.Should().BeNull("lo sta correggendo");
+    }
+
+    [Fact]
+    public async Task A_name_without_the_extension_gets_it()
+    {
+        // Senza .recbak la finestra che apre i backup non lo mostrerebbe.
+        var backup = new FakeBackupService();
+        var destination = Whole("prima delle ferie");
+
+        await TypedVm(backup, $" {destination} ").RunCommand.ExecuteAsync(null);
+
+        backup.Calls.Should().ContainSingle().Which.Path.Should().Be(destination + ".recbak");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_folder_that_is_not_there_or_not_ours_is_explained_in_plain_words(bool missing)
+    {
+        var backup = new FakeBackupService { Throws = missing ? new DirectoryNotFoundException("Could not find a part of the path") : new UnauthorizedAccessException("Access to the path is denied") };
+        var vm = TypedVm(backup, Whole("x.recbak"));
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        vm.ErrorMessage.Should().Be(Strings.Backup_Errors_DestinationNotWritable);
+    }
+
     // Task 9 (telefono): il documento scelto col selettore di Android non è un percorso. Il backup si scrive nella copia
     // del bersaglio, poi si consegna; lo storico e il messaggio dicono dove l'utente l'ha messo.
     private sealed class DeferredTarget
@@ -134,13 +220,14 @@ public class BackupDialogViewModelTests
         var target = new DeferredTarget();
         var vm = ReadyVm(backup, new FakeBackupSaveFileDialog { Target = target.Target });
 
-        vm.Destination = "C:/elsewhere/y.recbak";
+        var elsewhere = Whole("y.recbak");
+        vm.Destination = elsewhere;
         target.Log.Should().Equal("discard");
         await vm.RunCommand.ExecuteAsync(null);
 
-        backup.Calls.Should().ContainSingle().Which.Path.Should().Be("C:/elsewhere/y.recbak");
+        backup.Calls.Should().ContainSingle().Which.Path.Should().Be(elsewhere);
         target.Log.Should().Equal(["discard"], "il bersaglio abbandonato non si consegna");
-        vm.SuccessPath.Should().Be("C:/elsewhere/y.recbak");
+        vm.SuccessPath.Should().Be(elsewhere);
     }
 
     [Fact]
@@ -248,9 +335,10 @@ public class BackupDialogViewModelTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var dlg = new FakeBackupSaveFileDialog { Result = "C:/tmp/other.recbak" };
+        var first = Whole("first.recbak");
         var vm = new BackupDialogViewModel(new BlockingBackupService(entered, gate), dlg, new FakeClock())
         {
-            Destination = "C:/tmp/first.recbak",
+            Destination = first,
             Passphrase = "passphrase-1234567890",
             ConfirmPassphrase = "passphrase-1234567890",
         };
@@ -263,7 +351,7 @@ public class BackupDialogViewModelTests
         vm.BrowseCommand.CanExecute(null).Should().BeFalse();
         await vm.BrowseCommand.ExecuteAsync(null);
         dlg.LastSuggestedName.Should().BeNull("ExecuteAsync non consulta CanExecute: serve la guardia nel metodo");
-        vm.Destination.Should().Be("C:/tmp/first.recbak");
+        vm.Destination.Should().Be(first);
 
         gate.SetResult();
         await run;

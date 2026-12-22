@@ -93,11 +93,8 @@
         </StackPanel>
         <ToggleSwitch Name="HideInRecentsToggle"
                       Grid.Column="1"
+                      Classes="settingsswitch"
                       VerticalAlignment="Center"
-                      MinWidth="0"
-                      Padding="0"
-                      OnContent=""
-                      OffContent=""
                       AutomationProperties.Name="{x:Static res:Strings.Security_HideInRecents}"
                       IsChecked="{CompiledBinding HideInRecents, Mode=TwoWay}"/>
       </Grid>

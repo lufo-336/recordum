@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Backup;
@@ -8,13 +9,14 @@ using Xunit;
 
 namespace Recordum.Presentation.Tests.ViewModels.Backup;
 
+[Collection(ProcessGlobalCultureCollection.Name)]
 public class RestoreDialogViewModelTests
 {
     [Fact]
     public async Task PreviewCommand_populates_manifest_summary()
     {
         var restore = new FakeRestoreService();
-        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog { Result = "x.recbak" });
+        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog { Result = "x.recbak" }, new FakeClock());
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
 
@@ -27,9 +29,91 @@ public class RestoreDialogViewModelTests
     }
 
     [Fact]
+    public async Task The_preview_says_when_it_was_made_and_what_is_inside()
+    {
+        var before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("it-IT");
+        var file = Path.Combine(Path.GetTempPath(), $"recordum-{Guid.NewGuid():N}.recbak");
+        try
+        {
+            await File.WriteAllBytesAsync(file, new byte[3 * 1024 * 1024]);
+            var plusOne = TimeZoneInfo.CreateCustomTimeZone("Test+1", TimeSpan.FromHours(1), "Test+1", "Test+1");
+            var restore = new FakeRestoreService { CreatedAtUtc = new DateTime(2026, 12, 15, 13, 0, 0, DateTimeKind.Utc), Counts = new BackupCounts(12, 3456, 7, 1) };
+            var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog(), new FakeClock(localTimeZone: plusOne)) { SourcePath = file, Passphrase = "a-passphrase-long" };
+            vm.PreviewTitle.Should().BeNull();
+            vm.PreviewRows.Should().BeEmpty();
+
+            await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
+
+            vm.PreviewTitle.Should().Be(string.Format(CultureInfo.CurrentCulture, Strings.Restore_Preview_Made, "15/12/2026 14:00"));
+            vm.PreviewRows.Should().Equal(
+                new RestorePreviewRow(Strings.Restore_Preview_Habits, "12"),
+                new RestorePreviewRow(Strings.Restore_Preview_Records, "3.456"),
+                new RestorePreviewRow(Strings.Restore_Preview_Notes, "7"),
+                new RestorePreviewRow(Strings.Restore_Preview_Photos, "1"),
+                new RestorePreviewRow(Strings.Restore_Preview_Size, "3,0 MB"));
+
+            vm.Passphrase = "another-passphrase";
+            vm.PreviewTitle.Should().BeNull("è un'altra passphrase: quello che si vedeva non vale più");
+            vm.PreviewRows.Should().BeEmpty();
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+            File.Delete(file);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_file_that_cannot_be_read_is_a_sentence_not_a_crash(bool preview)
+    {
+        // Prima un errore di lettura usciva dal comando: la finestra moriva, e con lei l'app.
+        var denied = new UnauthorizedAccessException("Access to the path is denied");
+        var restore = new FakeRestoreService { PreviewThrows = preview ? denied : null, RestoreThrows = preview ? null : denied };
+        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog(), new FakeClock()) { SourcePath = "x.recbak", Passphrase = "a-passphrase-long" };
+
+        await vm.PreviewCommand.ExecuteAsync(null);
+        if (!preview) await vm.RunCommand.ExecuteAsync(null);
+
+        vm.ErrorMessage.Should().Be(Strings.Restore_Errors_Unreadable);
+        vm.IsCompleted.Should().BeFalse();
+        vm.IsRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Any_other_failure_of_the_restore_is_said_too()
+    {
+        var restore = new FakeRestoreService { RestoreThrows = new InvalidOperationException("boom") };
+        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog(), new FakeClock()) { SourcePath = "x.recbak", Passphrase = "a-passphrase-long" };
+        await vm.PreviewCommand.ExecuteAsync(null);
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        vm.ErrorMessage.Should().Be(string.Format(CultureInfo.CurrentCulture, Strings.Restore_Errors_Failed, "boom"));
+        vm.IsRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Once_restored_nothing_can_be_started_again()
+    {
+        var vm = new RestoreDialogViewModel(new FakeRestoreService(), new FakeOpenFileDialog(), new FakeClock()) { SourcePath = "x.recbak", Passphrase = "a-passphrase-long" };
+        vm.CanEdit.Should().BeTrue();
+        await vm.PreviewCommand.ExecuteAsync(null);
+        await vm.RunCommand.ExecuteAsync(null);
+
+        vm.IsCompleted.Should().BeTrue();
+        vm.CanEdit.Should().BeFalse("il database è già cambiato: resta solo da chiudere Recordum");
+        (vm.BrowseCommand.CanExecute(null), vm.PreviewCommand.CanExecute(null), vm.RunCommand.CanExecute(null)).Should().Be((false, false, false));
+        vm.Passphrase = "another-passphrase";
+        vm.IsCompleted.Should().BeTrue("un tasto premuto dopo non può far dimenticare che i dati sono cambiati");
+    }
+
+    [Fact]
     public async Task RunCommand_disabled_until_preview_loaded()
     {
-        var vm = new RestoreDialogViewModel(new FakeRestoreService(), new FakeOpenFileDialog { Result = "x.recbak" });
+        var vm = new RestoreDialogViewModel(new FakeRestoreService(), new FakeOpenFileDialog { Result = "x.recbak" }, new FakeClock());
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
 
@@ -42,7 +126,7 @@ public class RestoreDialogViewModelTests
     public async Task RunCommand_surfaces_unavailable_plugins()
     {
         var restore = new FakeRestoreService { Unavailable = ["io.example.missing"] };
-        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog { Result = "x.recbak" });
+        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog { Result = "x.recbak" }, new FakeClock());
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
         await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
@@ -59,7 +143,7 @@ public class RestoreDialogViewModelTests
     public async Task RunCommand_turns_a_busy_or_failed_swap_into_a_readable_message(string code)
     {
         var restore = new FakeRestoreService { RestoreThrows = new RestoreException(code, "raw detail") };
-        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog { Result = "x.recbak" });
+        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog { Result = "x.recbak" }, new FakeClock());
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
         await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
@@ -76,7 +160,7 @@ public class RestoreDialogViewModelTests
     public async Task RestoreConfirmationMentionsSyncWhenActive(SyncJoinState state, bool expectedMention)
     {
         var sync = new StubSyncService(state);
-        var vm = new RestoreDialogViewModel(new FakeRestoreService(), new FakeOpenFileDialog { Result = "x.recbak" }, sync);
+        var vm = new RestoreDialogViewModel(new FakeRestoreService(), new FakeOpenFileDialog { Result = "x.recbak" }, new FakeClock(), sync);
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
 
@@ -92,7 +176,7 @@ public class RestoreDialogViewModelTests
     [Fact]
     public async Task SyncServiceFailureDoesNotBreakRestorePreview()
     {
-        var vm = new RestoreDialogViewModel(new FakeRestoreService(), new FakeOpenFileDialog { Result = "x.recbak" }, new StubSyncService(SyncJoinState.Joined, throws: true));
+        var vm = new RestoreDialogViewModel(new FakeRestoreService(), new FakeOpenFileDialog { Result = "x.recbak" }, new FakeClock(), new StubSyncService(SyncJoinState.Joined, throws: true));
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
 
@@ -141,7 +225,7 @@ public class RestoreDialogViewModelTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var dlg = new FakeOpenFileDialog { Result = "other.recbak" };
-        var vm = new RestoreDialogViewModel(new BlockingRestoreService(entered, gate), dlg)
+        var vm = new RestoreDialogViewModel(new BlockingRestoreService(entered, gate), dlg, new FakeClock())
         {
             SourcePath = "first.recbak",
             Passphrase = "a-passphrase-long",
@@ -158,9 +242,9 @@ public class RestoreDialogViewModelTests
         dlg.LastFilter.Should().BeNull("ExecuteAsync non consulta CanExecute: serve la guardia nel metodo");
         vm.SourcePath.Should().Be("first.recbak");
 
-        gate.SetResult();
+        gate.SetException(new RestoreException("busy"));
         await run;
-        vm.BrowseCommand.CanExecute(null).Should().BeTrue();
+        vm.BrowseCommand.CanExecute(null).Should().BeTrue("non è riuscito: si può scegliere un altro file");
     }
 
     private sealed class BlockingPreviewRestoreService(TaskCompletionSource entered, TaskCompletionSource<RestorePreview> gate) : IRestoreService
@@ -183,7 +267,7 @@ public class RestoreDialogViewModelTests
     {
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var gate = new TaskCompletionSource<RestorePreview>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var vm = new RestoreDialogViewModel(new BlockingPreviewRestoreService(entered, gate), new FakeOpenFileDialog())
+        var vm = new RestoreDialogViewModel(new BlockingPreviewRestoreService(entered, gate), new FakeOpenFileDialog(), new FakeClock())
         {
             SourcePath = "first.recbak",
             Passphrase = "a-passphrase-long",
@@ -212,7 +296,7 @@ public class RestoreDialogViewModelTests
     {
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var gate = new TaskCompletionSource<RestorePreview>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var vm = new RestoreDialogViewModel(new BlockingPreviewRestoreService(entered, gate), new FakeOpenFileDialog())
+        var vm = new RestoreDialogViewModel(new BlockingPreviewRestoreService(entered, gate), new FakeOpenFileDialog(), new FakeClock())
         {
             SourcePath = "first.recbak",
             Passphrase = "a-passphrase-long",
@@ -242,7 +326,7 @@ public class RestoreDialogViewModelTests
         var restore = new BlockingPreviewRestoreService(
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
             new TaskCompletionSource<RestorePreview>(TaskCreationOptions.RunContinuationsAsynchronously));
-        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog())
+        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog(), new FakeClock())
         {
             SourcePath = "first.recbak",
             Passphrase = "short",

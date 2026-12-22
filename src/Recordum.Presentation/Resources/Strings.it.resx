@@ -1211,26 +1211,11 @@ Dettagli: {0}</value>
   <data name="Workspace.Backup" xml:space="preserve">
     <value>Backup</value>
   </data>
-  <data name="Backup.Workspace" xml:space="preserve">
-    <value>Backup</value>
-  </data>
-  <data name="Backup.Menu.Create" xml:space="preserve">
-    <value>Crea backup…</value>
-  </data>
-  <data name="Backup.Menu.Restore" xml:space="preserve">
-    <value>Ripristina backup…</value>
-  </data>
-  <data name="Backup.Menu.History" xml:space="preserve">
-    <value>Cronologia backup</value>
-  </data>
-  <data name="Backup.Menu.Settings" xml:space="preserve">
-    <value>Impostazioni backup automatico…</value>
-  </data>
   <data name="Backup.Create.Title" xml:space="preserve">
-    <value>Crea backup</value>
+    <value>Fai un backup</value>
   </data>
   <data name="Backup.Create.Path" xml:space="preserve">
-    <value>Destinazione</value>
+    <value>Dove salvarlo</value>
   </data>
   <data name="Backup.Create.Passphrase" xml:space="preserve">
     <value>Passphrase</value>
@@ -1239,40 +1224,25 @@ Dettagli: {0}</value>
     <value>Conferma passphrase</value>
   </data>
   <data name="Backup.Create.Run" xml:space="preserve">
-    <value>Crea</value>
+    <value>Crea backup</value>
   </data>
   <data name="Backup.Create.Cancel" xml:space="preserve">
     <value>Annulla</value>
   </data>
   <data name="Backup.Create.Success" xml:space="preserve">
-    <value>Backup salvato in {0}</value>
-  </data>
-  <data name="Backup.Strength.Weak" xml:space="preserve">
-    <value>Debole</value>
-  </data>
-  <data name="Backup.Strength.Ok" xml:space="preserve">
-    <value>Sufficiente</value>
-  </data>
-  <data name="Backup.Strength.Strong" xml:space="preserve">
-    <value>Forte</value>
+    <value>Backup salvato: {0}</value>
   </data>
   <data name="Backup.Errors.DestinationNotWritable" xml:space="preserve">
-    <value>La destinazione selezionata non è scrivibile.</value>
+    <value>Recordum non riesce a scrivere lì. Controlla che la cartella esista e che il disco non sia pieno, o scegli un altro posto.</value>
   </data>
   <data name="Backup.Errors.DbBusy" xml:space="preserve">
     <value>Il database è occupato — riprova tra un momento.</value>
   </data>
-  <data name="Backup.Errors.PassphraseMismatch" xml:space="preserve">
-    <value>Le passphrase non corrispondono.</value>
-  </data>
   <data name="Restore.Title" xml:space="preserve">
-    <value>Ripristina backup</value>
+    <value>Ripristina un backup</value>
   </data>
   <data name="Restore.Preview" xml:space="preserve">
     <value>Anteprima</value>
-  </data>
-  <data name="Restore.Warning" xml:space="preserve">
-    <value>Questa operazione sostituirà tutti i tuoi dati attuali. Verrà creata una copia di sicurezza in {0}.</value>
   </data>
   <data name="Restore.Run" xml:space="preserve">
     <value>Ripristina</value>
@@ -1325,56 +1295,26 @@ Dettagli: {0}</value>
   <data name="Backup.History.Empty" xml:space="preserve">
     <value>Nessun backup ancora.</value>
   </data>
-  <data name="Backup.History.Restore" xml:space="preserve">
-    <value>Ripristina</value>
-  </data>
-  <data name="Backup.History.Column.Date" xml:space="preserve">
-    <value>Data</value>
-  </data>
-  <data name="Backup.History.Column.Kind" xml:space="preserve">
-    <value>Tipo</value>
-  </data>
-  <data name="Backup.History.Column.Path" xml:space="preserve">
-    <value>Percorso</value>
-  </data>
-  <data name="Backup.History.Column.Size" xml:space="preserve">
-    <value>Dimensione</value>
-  </data>
-  <data name="Backup.History.Column.Schema" xml:space="preserve">
-    <value>Schema</value>
-  </data>
   <data name="Backup.History.Delete" xml:space="preserve">
     <value>Elimina</value>
   </data>
   <data name="Backup.History.OpenFolder" xml:space="preserve">
     <value>Apri cartella</value>
   </data>
-  <data name="Backup.Settings.Title" xml:space="preserve">
-    <value>Impostazioni backup automatico</value>
-  </data>
   <data name="Backup.Settings.Enabled" xml:space="preserve">
-    <value>Backup automatico abilitato</value>
+    <value>Backup automatico</value>
   </data>
   <data name="Backup.Settings.Frequency" xml:space="preserve">
-    <value>Frequenza (giorni)</value>
+    <value>Ogni quanti giorni</value>
   </data>
   <data name="Backup.Settings.Retention" xml:space="preserve">
-    <value>Mantieni gli ultimi N backup</value>
+    <value>Backup da tenere</value>
   </data>
   <data name="Backup.Settings.Folder" xml:space="preserve">
-    <value>Cartella backup</value>
-  </data>
-  <data name="Backup.Settings.Test" xml:space="preserve">
-    <value>Testa backup automatico ora</value>
-  </data>
-  <data name="Backup.Settings.Save" xml:space="preserve">
-    <value>Salva</value>
-  </data>
-  <data name="Backup.Settings.PassphraseRequired" xml:space="preserve">
-    <value>È necessaria una passphrase per abilitare il backup automatico.</value>
+    <value>Dove salvarli</value>
   </data>
   <data name="Backup.Settings.InertWarning" xml:space="preserve">
-    <value>Il backup automatico è abilitato ma non è impostata nessuna passphrase — non verrà eseguito finché non ne fornisci una.</value>
+    <value>Il backup automatico è acceso ma non parte finché non imposti una passphrase.</value>
   </data>
   <data name="Workspace.Help" xml:space="preserve">
     <value>Aiuto</value>
@@ -1783,16 +1723,13 @@ Dettagli: {0}</value>
     <value>Qui si possono usare solo file memorizzati su questo computer.</value>
   </data>
   <data name="Backup.Settings.SelfDisabledWarning" xml:space="preserve">
-    <value>Il backup automatico si è spento perché la sua passphrase non era leggibile. Impostala di nuovo per riaccenderlo.</value>
+    <value>Il backup automatico è fermo: manca la sua passphrase. Impostala e i backup ripartono da soli.</value>
   </data>
   <data name="Backup.Settings.TestDisabled" xml:space="preserve">
     <value>Il backup automatico è spento: non è stato creato niente.</value>
   </data>
-  <data name="Backup.Settings.TestNotDue" xml:space="preserve">
-    <value>Nessun backup è ancora dovuto: il prossimo partirà come previsto.</value>
-  </data>
   <data name="Backup.Settings.TestCreated" xml:space="preserve">
-    <value>Backup automatico creato.</value>
+    <value>Fatto. Lo trovi nella cronologia qui sotto.</value>
   </data>
   <data name="Backup.Settings.KeyringUnavailable" xml:space="preserve">
     <value>Il portachiavi di sistema non è raggiungibile. Riprova, oppure controlla che sia sbloccato.</value>
@@ -3368,5 +3305,158 @@ Dettagli: {0}</value>
   </data>
   <data name="Settings.Photos.Hint" xml:space="preserve">
     <value>Come si conservano le foto che aggiungi alle voci del diario.</value>
+  </data>
+  <data name="Backup.Lead" xml:space="preserve">
+    <value>I tuoi dati restano su questo dispositivo, cifrati. I backup sono file .recbak protetti da una passphrase tua.</value>
+  </data>
+  <data name="Backup.Settings.Enabled.Hint" xml:space="preserve">
+    <value>Un backup cifrato a intervalli regolari, senza che tu debba pensarci.</value>
+  </data>
+  <data name="Backup.Settings.Retention.Hint" xml:space="preserve">
+    <value>I più vecchi si cancellano da soli.</value>
+  </data>
+  <data name="Backup.Settings.Folder.Hint" xml:space="preserve">
+    <value>Su un altro disco, o in una cartella che viene copiata altrove, sono più al sicuro.</value>
+  </data>
+  <data name="Backup.Settings.Folder.Error" xml:space="preserve">
+    <value>Scrivi il percorso intero, oppure scegli la cartella con Sfoglia.</value>
+  </data>
+  <data name="Backup.Settings.Passphrase" xml:space="preserve">
+    <value>Passphrase dei backup</value>
+  </data>
+  <data name="Backup.Settings.Passphrase.Hint" xml:space="preserve">
+    <value>Serve per ripristinare su un altro computer. Se la perdi, i backup non si aprono.</value>
+  </data>
+  <data name="Backup.Settings.Passphrase.Set" xml:space="preserve">
+    <value>Imposta…</value>
+  </data>
+  <data name="Backup.Settings.Passphrase.Change" xml:space="preserve">
+    <value>Cambia…</value>
+  </data>
+  <data name="Backup.Settings.LastFailed.Folder" xml:space="preserve">
+    <value>L'ultimo backup automatico non è riuscito: Recordum non riesce a scrivere in quella cartella. Controlla che ci sia ancora e che il disco non sia pieno, o scegline un'altra.</value>
+  </data>
+  <data name="Backup.Settings.LastFailed.Other" xml:space="preserve">
+    <value>L'ultimo backup automatico non è riuscito. Recordum riprova al prossimo controllo.</value>
+  </data>
+  <data name="Backup.Settings.Try" xml:space="preserve">
+    <value>Provalo</value>
+  </data>
+  <data name="Backup.Settings.Try.Hint" xml:space="preserve">
+    <value>Fa subito un backup automatico, per vedere che funzioni.</value>
+  </data>
+  <data name="Backup.Settings.Try.Button" xml:space="preserve">
+    <value>Prova adesso</value>
+  </data>
+  <data name="Backup.Now" xml:space="preserve">
+    <value>Fai un backup</value>
+  </data>
+  <data name="Backup.Now.Hint" xml:space="preserve">
+    <value>Salva subito una copia cifrata dove scegli tu.</value>
+  </data>
+  <data name="Backup.Now.Button" xml:space="preserve">
+    <value>Backup ora…</value>
+  </data>
+  <data name="Backup.Restore" xml:space="preserve">
+    <value>Ripristina</value>
+  </data>
+  <data name="Backup.Restore.Hint" xml:space="preserve">
+    <value>Sostituisce i dati di adesso con quelli di un backup. Prima ne fa una copia di sicurezza.</value>
+  </data>
+  <data name="Backup.Restore.Button" xml:space="preserve">
+    <value>Ripristina…</value>
+  </data>
+  <data name="Backup.Create.Lead" xml:space="preserve">
+    <value>Una copia cifrata di tutti i dati, da conservare dove vuoi.</value>
+  </data>
+  <data name="Backup.Create.Running" xml:space="preserve">
+    <value>Sto facendo il backup…</value>
+  </data>
+  <data name="Backup.Create.Exists" xml:space="preserve">
+    <value>C'è già un file con questo nome. Scegline un altro.</value>
+  </data>
+  <data name="Backup.Create.Path.Error" xml:space="preserve">
+    <value>Scrivi il percorso intero, oppure scegli dove con Sfoglia.</value>
+  </data>
+  <data name="Backup.Passphrase.Lead" xml:space="preserve">
+    <value>Protegge i backup automatici. Scrivila in un posto sicuro: Recordum non può recuperarla.</value>
+  </data>
+  <data name="Backup.Passphrase.ChangeNote" xml:space="preserve">
+    <value>I backup già fatti si aprono ancora con quella di prima.</value>
+  </data>
+  <data name="Backup.Passphrase.Save" xml:space="preserve">
+    <value>Imposta passphrase</value>
+  </data>
+  <data name="Passphrase.TooShort" xml:space="preserve">
+    <value>Almeno 12 caratteri ({0} su 12).</value>
+  </data>
+  <data name="Passphrase.Mismatch" xml:space="preserve">
+    <value>Le due passphrase non coincidono ancora.</value>
+  </data>
+  <data name="Passphrase.Ok" xml:space="preserve">
+    <value>È abbastanza lunga. Più lo è, più protegge.</value>
+  </data>
+  <data name="Passphrase.Strong" xml:space="preserve">
+    <value>Una buona lunghezza.</value>
+  </data>
+  <data name="Restore.Lead" xml:space="preserve">
+    <value>Prima guarda cosa contiene. I dati di adesso finiscono in una copia di sicurezza.</value>
+  </data>
+  <data name="Restore.File" xml:space="preserve">
+    <value>File del backup</value>
+  </data>
+  <data name="Restore.Passphrase" xml:space="preserve">
+    <value>La passphrase di questo backup</value>
+  </data>
+  <data name="Restore.Preview.Made" xml:space="preserve">
+    <value>Backup fatto il {0}</value>
+  </data>
+  <data name="Restore.Preview.Habits" xml:space="preserve">
+    <value>Abitudini</value>
+  </data>
+  <data name="Restore.Preview.Records" xml:space="preserve">
+    <value>Registrazioni</value>
+  </data>
+  <data name="Restore.Preview.Notes" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="Restore.Preview.Photos" xml:space="preserve">
+    <value>Foto</value>
+  </data>
+  <data name="Restore.Preview.Size" xml:space="preserve">
+    <value>Dimensione del file</value>
+  </data>
+  <data name="Restore.Running" xml:space="preserve">
+    <value>Sto ripristinando il backup…</value>
+  </data>
+  <data name="Restore.Done" xml:space="preserve">
+    <value>Fatto. Ora Recordum si chiude: riaprilo e trovi i dati ripristinati.</value>
+  </data>
+  <data name="Restore.Done.Button" xml:space="preserve">
+    <value>Chiudi Recordum</value>
+  </data>
+  <data name="Settings.SaveFailed" xml:space="preserve">
+    <value>Non è stato possibile salvare questa scelta. Riprova.</value>
+  </data>
+  <data name="Backup.History.Delete.Title" xml:space="preserve">
+    <value>Eliminare questo backup?</value>
+  </data>
+  <data name="Backup.History.Delete.Message" xml:space="preserve">
+    <value>{0} viene cancellato dal disco e non si può recuperare.</value>
+  </data>
+  <data name="Backup.History.Delete.RowOnly" xml:space="preserve">
+    <value>Sparisce da questo elenco; il file resta dove l'hai salvato.</value>
+  </data>
+  <data name="Backup.History.Delete.Failed" xml:space="preserve">
+    <value>Recordum non è riuscito a cancellare il file: resta nell'elenco.</value>
+  </data>
+  <data name="Backup.History.Delete.Missing" xml:space="preserve">
+    <value>Il file non c'è più: sparisce solo la riga da questo elenco.</value>
+  </data>
+  <data name="Restore.Errors.Unreadable" xml:space="preserve">
+    <value>Recordum non riesce a leggere questo file. Controlla che ci sia ancora e che tu possa aprirlo.</value>
+  </data>
+  <data name="Backup.History.FolderGone" xml:space="preserve">
+    <value>Quella cartella non c'è più, o il suo disco non è collegato.</value>
   </data>
 </root>

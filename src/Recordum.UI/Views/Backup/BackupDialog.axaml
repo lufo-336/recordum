@@ -1,7 +1,7 @@
-<v:RecordumWindow xmlns:sec="using:Recordum.UI.Controls"
-             xmlns="https://github.com/avaloniaui"
+<v:RecordumWindow xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="using:Recordum.UI.Views"
+        xmlns:sec="using:Recordum.UI.Controls"
         xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
         xmlns:res="using:Recordum.Presentation.Resources"
         x:Class="Recordum.UI.Views.Backup.BackupDialog"
@@ -9,30 +9,47 @@
         Title="{x:Static res:Strings.Backup_Create_Title}"
         Width="520" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner">
-  <!-- Gemella di BackupDialog.xaml (WPF). Le passphrase sono TextBox con PasswordChar: restano nel ViewModel, mai in un log. -->
-  <StackPanel Margin="16" Spacing="6">
-    <TextBlock Text="{x:Static res:Strings.Backup_Create_Path}"/>
-    <DockPanel>
-      <Button Name="BrowseButton" DockPanel.Dock="Right" Content="…" Width="32" Margin="6,0,0,0"
-              Command="{CompiledBinding BrowseCommand}"
-              AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Path}"
-              ToolTip.Tip="{x:Static res:Strings.Backup_Create_Path}"/>
-      <TextBox Name="DestinationBox" Text="{CompiledBinding Destination, Mode=TwoWay}"
-               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Path}"/>
-    </DockPanel>
-    <TextBlock Text="{x:Static res:Strings.Backup_Create_Passphrase}" Margin="0,8,0,0"/>
-    <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Passphrase, Mode=TwoWay}"
-             AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
-    <TextBlock Text="{x:Static res:Strings.Backup_Create_Confirm}"/>
-    <sec:SecretTextBox Name="ConfirmBox" PasswordChar="●" Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}"
-             AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
-    <TextBlock Text="{CompiledBinding StrengthLabel}" Foreground="{DynamicResource Brush.TextMuted}"/>
-    <TextBlock Name="ErrorText" Text="{CompiledBinding ErrorMessage}" TextWrapping="Wrap"
-               Foreground="{DynamicResource Brush.Danger}"/>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
-      <Button Name="CancelButton" Content="{x:Static res:Strings.Backup_Create_Cancel}" MinWidth="96" Click="OnCancel"/>
-      <Button Name="RunButton" Classes="primary" Content="{x:Static res:Strings.Backup_Create_Run}" MinWidth="96"
-              Command="{CompiledBinding RunCommand}" IsDefault="True"/>
+  <!-- Fai un backup: dove, con quale passphrase. Le passphrase restano nel ViewModel, mai in un log. -->
+  <StackPanel Margin="24,20">
+    <TextBlock Classes="dialogtitle" Text="{x:Static res:Strings.Backup_Create_Title}"/>
+    <TextBlock Classes="settingslead" Text="{x:Static res:Strings.Backup_Create_Lead}"/>
+
+    <StackPanel IsEnabled="{CompiledBinding !IsRunning}">
+      <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Backup_Create_Path}"/>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBox x:Name="DestinationBox" Text="{CompiledBinding Destination, Mode=TwoWay}"
+                 AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Path}"/>
+        <Button x:Name="BrowseButton" Grid.Column="1" Content="{x:Static res:Strings.Backup_Settings_Browse}" Command="{CompiledBinding BrowseCommand}"/>
+      </Grid>
+      <TextBlock x:Name="DestinationErrorText" Classes="settingserror" Margin="0,4,0,0" AutomationProperties.LiveSetting="Assertive"
+                 IsVisible="{CompiledBinding DestinationError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 Text="{CompiledBinding DestinationError}"/>
+
+      <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Backup_Create_Passphrase}"/>
+      <sec:SecretTextBox x:Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Passphrase, Mode=TwoWay}"
+                         AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
+      <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Backup_Create_Confirm}"/>
+      <sec:SecretTextBox x:Name="ConfirmBox" PasswordChar="●" Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}"
+                         AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
+      <!-- Una riga sempre occupata: il suggerimento compare mentre si scrive e non deve spostare i campi. -->
+      <TextBlock x:Name="HintText" Classes="settingshint" Margin="0,6,0,0" MinHeight="17" AutomationProperties.LiveSetting="Polite"
+                 Text="{CompiledBinding PassphraseHint}"/>
     </StackPanel>
+
+    <TextBlock x:Name="ErrorText" Classes="settingserror" Margin="0,6,0,0" AutomationProperties.LiveSetting="Assertive"
+               IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+               Text="{CompiledBinding ErrorMessage}"/>
+
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,16,0,0">
+      <StackPanel x:Name="RunningPanel" IsVisible="{CompiledBinding IsRunning}" VerticalAlignment="Center" Spacing="6">
+        <TextBlock Classes="settingshint" AutomationProperties.LiveSetting="Polite" Text="{x:Static res:Strings.Backup_Create_Running}"/>
+        <ProgressBar IsIndeterminate="{CompiledBinding IsRunning}" Height="3" MinHeight="3" MinWidth="0"
+                     Foreground="{DynamicResource Brush.Ink}" AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Running}"/>
+      </StackPanel>
+      <Button x:Name="CancelButton" Grid.Column="1" Classes="ghost" IsCancel="True" IsEnabled="{CompiledBinding !IsRunning}"
+              Content="{x:Static res:Strings.Backup_Create_Cancel}" Click="OnCancel"/>
+      <Button x:Name="RunButton" Grid.Column="2" Classes="primary" IsDefault="True"
+              Content="{x:Static res:Strings.Backup_Create_Run}" Command="{CompiledBinding RunCommand}"/>
+    </Grid>
   </StackPanel>
 </v:RecordumWindow>

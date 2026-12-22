@@ -20,6 +20,7 @@ public partial class SettingsWindow : RecordumWindow
     {
         InitializeComponent();
         CommitOnEnter.Watch(PageBody);
+        CommitOnEnter.ShowWhatWasUnderstood(PageBody);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

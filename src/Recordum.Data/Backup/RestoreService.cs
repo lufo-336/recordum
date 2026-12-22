@@ -40,7 +40,7 @@ public sealed class RestoreService(
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(passphrase);
         if (!File.Exists(sourcePath))
-            throw new RestoreException("invalid_format", $"Backup file not found: {sourcePath}");
+            throw new RestoreException("unreadable", $"Backup file not found: {sourcePath}");
 
         Directory.CreateDirectory(paths.TempDirectory);   // può mancare se qualcuno l'ha svuotata ad app aperta
         var tempZip = Path.Combine(paths.TempDirectory, $"recordum-rs-{Guid.NewGuid():N}.zip");

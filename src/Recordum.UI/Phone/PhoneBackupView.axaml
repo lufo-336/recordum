@@ -7,7 +7,8 @@
              x:DataType="vm:BackupDialogViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="16" Spacing="8">
-      <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{x:Static res:Strings.Backup_Create_Path}"/>
+      <TextBlock Classes="settingslead" Text="{x:Static res:Strings.Backup_Create_Lead}"/>
+      <TextBlock Classes="fieldlabel" Margin="0,8,0,0" Text="{x:Static res:Strings.Backup_Create_Path}"/>
       <TextBlock Name="DestinationText" TextWrapping="Wrap"
                  Text="{CompiledBinding Destination}"
                  IsVisible="{CompiledBinding Destination, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
@@ -23,18 +24,17 @@
               VerticalContentAlignment="Center"
               MinHeight="44"/>
 
-      <TextBlock Text="{x:Static res:Strings.Backup_Create_Passphrase}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+      <TextBlock Classes="fieldlabel" Margin="0,8,0,0" Text="{x:Static res:Strings.Backup_Create_Passphrase}"/>
       <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●"
                Text="{CompiledBinding Passphrase, Mode=TwoWay}"
                AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
-      <TextBlock Text="{x:Static res:Strings.Backup_Create_Confirm}" TextWrapping="Wrap"/>
+      <TextBlock Classes="fieldlabel" Margin="0,4,0,0" Text="{x:Static res:Strings.Backup_Create_Confirm}"/>
       <sec:SecretTextBox Name="ConfirmBox" PasswordChar="●"
                Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}"
                AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
-      <TextBlock Name="StrengthText" TextWrapping="Wrap"
-                 Foreground="{DynamicResource Brush.TextMuted}"
-                 Text="{CompiledBinding StrengthLabel}"
-                 IsVisible="{CompiledBinding StrengthLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      <TextBlock Name="HintText" Classes="settingshint" AutomationProperties.LiveSetting="Polite"
+                 Text="{CompiledBinding PassphraseHint}"
+                 IsVisible="{CompiledBinding PassphraseHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
       <TextBlock Name="ErrorText" TextWrapping="Wrap"
                  Foreground="{DynamicResource Brush.Danger}"
                  Text="{CompiledBinding ErrorMessage}"
@@ -46,6 +46,8 @@
               HorizontalContentAlignment="Center"
               VerticalContentAlignment="Center"
               MinHeight="44"/>
+      <TextBlock Name="RunningText" Classes="settingshint" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{CompiledBinding IsRunning}" Text="{x:Static res:Strings.Backup_Create_Running}"/>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

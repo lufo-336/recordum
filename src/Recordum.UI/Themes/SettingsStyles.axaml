@@ -16,9 +16,11 @@
                          Foreground="{DynamicResource Brush.Text}" TextWrapping="Wrap"/>
               <TextBlock Text="{TemplateBinding Hint}" FontSize="{StaticResource FontSize.Small}"
                          Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap"
+                         AutomationProperties.LiveSetting="Polite"
                          IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
               <TextBlock Text="{TemplateBinding Error}" FontSize="{StaticResource FontSize.Small}"
                          Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
+                         AutomationProperties.LiveSetting="Assertive"
                          IsVisible="{TemplateBinding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             </StackPanel>
             <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
@@ -59,7 +61,7 @@
     <Setter Property="Padding" Value="12,10"/>
     <Setter Property="Margin" Value="0,12,0,0"/>
   </Style>
-  <Style Selector="Border.settingsnote > TextBlock">
+  <Style Selector="Border.settingsnote TextBlock">
     <Setter Property="FontSize" Value="{StaticResource FontSize.Label}"/>
     <Setter Property="TextWrapping" Value="Wrap"/>
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
@@ -67,8 +69,28 @@
   <Style Selector="Border.settingsnote.warning">
     <Setter Property="Background" Value="{DynamicResource Brush.WarningSurface}"/>
   </Style>
-  <Style Selector="Border.settingsnote.warning > TextBlock">
+  <Style Selector="Border.settingsnote.warning TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}"/>
+  </Style>
+  <Style Selector="Border.settingsnote.warning Path.menuicon">
+    <Setter Property="Stroke" Value="{DynamicResource Brush.Warning}"/>
+  </Style>
+
+  <!-- Le finestrelle (fai un backup, ripristina, passphrase): titolo, frase, campi con la loro etichetta sopra. -->
+  <Style Selector="TextBlock.dialogtitle">
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Title}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="Margin" Value="0,0,0,4"/>
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1"/>
+  </Style>
+  <Style Selector="TextBlock.fieldlabel">
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Label}"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="Margin" Value="0,14,0,4"/>
   </Style>
 
   <!-- Una scelta fra poche, ognuna con la sua spiegazione. -->
@@ -77,5 +99,15 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     <Setter Property="Margin" Value="0,0,0,8"/>
     <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+
+  <!-- L'interruttore di una riga: niente «On/Off» accanto (lo dice la riga), e finisce dove finiscono gli altri comandi:
+       il posto di quella scritta, vuoto, sono 12 px a destra. -->
+  <Style Selector="ToggleSwitch.settingsswitch">
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Margin" Value="0,0,-12,0"/>
+    <Setter Property="OnContent" Value=""/>
+    <Setter Property="OffContent" Value=""/>
   </Style>
 </Styles>

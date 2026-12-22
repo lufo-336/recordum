@@ -164,6 +164,7 @@ public sealed class BackupCompositionTests : IDisposable
     private sealed class ThreadRecorder(List<int> threads) : IBackupScheduler
     {
         public Task<BackupRunOutcome> RunDueAsync(CancellationToken ct = default) { lock (threads) threads.Add(Environment.CurrentManagedThreadId); return Task.FromResult(BackupRunOutcome.NotDue); }
+        public Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public DateTime? NextRunUtc => null;
         public bool IsEnabled => true;
     }

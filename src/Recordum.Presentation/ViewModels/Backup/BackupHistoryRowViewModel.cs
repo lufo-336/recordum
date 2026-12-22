@@ -22,8 +22,6 @@ public sealed class BackupHistoryRowViewModel(BackupLog row, TimeZoneInfo zone)
     public string SchemaVersion => row.SchemaVersion;
     /// <summary>Ora locale del dispositivo (TEL5-27): <c>CreatedAt</c> e' UTC.</summary>
     public string CreatedAtDisplay => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc), zone)
-        .ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-    public string SizeDisplay => row.SizeBytes < 1024 ? $"{row.SizeBytes} B"
-        : row.SizeBytes < 1024 * 1024 ? $"{row.SizeBytes / 1024.0:F1} KB"
-        : $"{row.SizeBytes / 1048576.0:F1} MB";
+        .ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+    public string SizeDisplay => FileSize.Display(row.SizeBytes);
 }

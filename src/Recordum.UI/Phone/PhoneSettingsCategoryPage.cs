@@ -46,8 +46,11 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
         LoadingTask = LoadAsync(category);
     }
 
-    private static Style ThumbSized<T>() where T : Control =>
-        new(x => x.OfType<T>()) { Setters = { new Setter(MinHeightProperty, 44d) } };
+    private static Style ThumbSized<T>() where T : ContentControl =>
+        new(x => x.OfType<T>())
+        {
+            Setters = { new Setter(MinHeightProperty, 44d), new Setter(ContentControl.VerticalContentAlignmentProperty, Avalonia.Layout.VerticalAlignment.Center) },
+        };
 
     private async Task LoadAsync(SettingsCategory category)
     {
@@ -68,6 +71,7 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
             {
                 view.Margin = new Thickness(16, 12, 16, 24);
                 CommitOnEnter.Watch(view);
+                CommitOnEnter.ShowWhatWasUnderstood(view);
             }
 
             Content = new ScrollViewer

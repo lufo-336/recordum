@@ -10,13 +10,18 @@ namespace Recordum.UI.Phone;
 /// Dopo un ripristino riuscito ferma lo scheduler e chiude l'app, come fa la finestra sul computer.</summary>
 public sealed class PhoneBackupLauncher(IServiceProvider services, Func<PhoneShell?> shell) : IBackupDialogLauncher
 {
-    public async Task ShowBackupAsync()
+    public async Task<string?> ShowBackupAsync()
     {
-        if (shell() is not { } s) return;
-        if (await s.PushBackupPageAsync().ConfigureAwait(true) is not { } page) return;
-        await page.Completion.ConfigureAwait(true);
+        if (shell() is not { } s) return null;
+        if (await s.PushBackupPageAsync().ConfigureAwait(true) is not { } page) return null;
+        var done = await page.Completion.ConfigureAwait(true);
+        var savedTo = page.ViewModel.SuccessPath;
         await s.PopBackupPageAsync(page).ConfigureAwait(true);
+        return done ? savedTo : null;
     }
+
+    // Sul telefono i backup automatici non ci sono (Impostazioni non mostra la loro parte): niente da impostare.
+    public Task<bool> ShowAutoBackupPassphraseAsync(bool replacesOne) => Task.FromResult(false);
 
     public async Task<bool> ShowRestoreAsync()
     {

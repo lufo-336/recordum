@@ -34,7 +34,7 @@ public sealed class BackupLocalizationTests : IDisposable
     [Fact]
     public async Task Restore_preview_names_an_inactive_plugin_in_the_user_language()
     {
-        var vm = new RestoreDialogViewModel(new FakeRestoreService { InactivePlugins = ["io.example.charts"] }, new FakeOpenFileDialog { Result = "x.recbak" });
+        var vm = new RestoreDialogViewModel(new FakeRestoreService { InactivePlugins = ["io.example.charts"] }, new FakeOpenFileDialog { Result = "x.recbak" }, new FakeClock());
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
 
@@ -46,7 +46,7 @@ public sealed class BackupLocalizationTests : IDisposable
     [Fact]
     public async Task An_unknown_restore_code_is_wrapped_in_a_sentence_not_shown_raw()
     {
-        var vm = new RestoreDialogViewModel(new FakeRestoreService { RestoreThrows = new RestoreException("weird_code") }, new FakeOpenFileDialog { Result = "x.recbak" });
+        var vm = new RestoreDialogViewModel(new FakeRestoreService { RestoreThrows = new RestoreException("weird_code") }, new FakeOpenFileDialog { Result = "x.recbak" }, new FakeClock());
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
         await vm.PreviewCommand.ExecuteAsync(null);
@@ -78,7 +78,7 @@ public sealed class BackupLocalizationTests : IDisposable
         var save = new FakeBackupSaveFileDialog();
         new BackupDialogViewModel(new FakeBackupService(), save, new FakeClock()).BrowseCommand.Execute(null);
         var open = new FakeOpenFileDialog();
-        new RestoreDialogViewModel(new FakeRestoreService(), open).BrowseCommand.Execute(null);
+        new RestoreDialogViewModel(new FakeRestoreService(), open, new FakeClock()).BrowseCommand.Execute(null);
 
         save.LastFilter.Should().Be("Backup di Recordum (*.recbak)|*.recbak");
         open.LastFilter.Should().Be("Backup di Recordum (*.recbak)|*.recbak");

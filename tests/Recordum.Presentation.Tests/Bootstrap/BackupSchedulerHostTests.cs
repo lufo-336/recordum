@@ -14,6 +14,7 @@ public class BackupSchedulerHostTests
     {
         private int _runDueCount;
         public int RunDueCount => Volatile.Read(ref _runDueCount);
+        public Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default) => throw new NotSupportedException("il giro a tempo guarda se è dovuto");
         public Task<BackupRunOutcome> RunDueAsync(CancellationToken ct = default)
         {
             Interlocked.Increment(ref _runDueCount);

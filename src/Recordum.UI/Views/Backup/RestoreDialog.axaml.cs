@@ -1,21 +1,14 @@
-using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Recordum.Presentation.ViewModels.Backup;
 
 namespace Recordum.UI.Views.Backup;
 
-/// <summary>Gemella di <c>Recordum.WPF.Views.Backup.RestoreDialog</c>: si chiude da sola a restore riuscito.</summary>
+/// <summary>Ripristina un backup. A ripristino riuscito resta aperta e lo dice: sparire di colpo con tutta l'app sembrava un
+/// guasto. Chiusa la finestra, il launcher chiude Recordum.</summary>
 public partial class RestoreDialog : RecordumWindow
 {
-    public RestoreDialog()
-    {
-        InitializeComponent();
-        DataContextChanged += (_, _) =>
-        {
-            if (DataContext is RestoreDialogViewModel vm) vm.PropertyChanged += OnVmChanged;
-        };
-    }
+    public RestoreDialog() => InitializeComponent();
 
     // Chiudere mentre l'operazione gira lascerebbe il lanciatore senza risultato e l'app su un database sostituito.
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -24,13 +17,5 @@ public partial class RestoreDialog : RecordumWindow
         base.OnClosing(e);
     }
 
-    private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        // IsCompleted sale dentro il try, IsRunning scende nel finally: si chiude quando entrambe sono a posto.
-        if (e.PropertyName is nameof(RestoreDialogViewModel.IsCompleted) or nameof(RestoreDialogViewModel.IsRunning)
-            && sender is RestoreDialogViewModel { IsCompleted: true, IsRunning: false })
-            Close();
-    }
-
-    private void OnCancel(object? sender, RoutedEventArgs e) => Close();
+    private void OnClose(object? sender, RoutedEventArgs e) => Close();
 }

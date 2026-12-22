@@ -284,6 +284,18 @@ public class PhoneBackupPagesTests
         }
     }
 
+    private sealed class PreviewOnlyRestoreService : IRestoreService
+    {
+        public Task<RestorePreview> PreviewAsync(string sourcePath, string passphrase, CancellationToken ct = default) =>
+            Task.FromResult(new RestorePreview(
+                new BackupManifest("2.21", "1.0.0", new DateTime(2026, 3, 15, 12, 0, 0, DateTimeKind.Utc), BackupKind.Manual, 0,
+                    new BackupCounts(12, 3456, 7, 41), Array.Empty<PluginManifestSnapshot>(),
+                    new PermissionState(new Dictionary<string, IReadOnlyList<string>>())), []));
+
+        public Task<RestoreResult> RestoreAsync(string sourcePath, string passphrase, RestoreOptions options, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+    }
+
     private sealed class CountingLifetime : IApplicationLifetime
     {
         public int Shutdowns { get; private set; }
@@ -400,7 +412,7 @@ public class PhoneBackupPagesTests
         var app = Application.Current!;
         var before = app.RequestedThemeVariant;
         app.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
-        var s = await ShowAsync(NewDb());
+        var s = await ShowAsync(NewDb(services => services.AddSingleton<IRestoreService>(new PreviewOnlyRestoreService())));
         try
         {
             var page = await s.Shell.PushRestorePageAsync();
@@ -409,8 +421,19 @@ public class PhoneBackupPagesTests
             PrivateDbHost.Pump();
 
             AssertPageLayout(s.Window, page!);
-            Named<Button>(page!, "RunButton").Bounds.Width.Should().BeGreaterThanOrEqualTo(300);
+            Named<Button>(page!, "PreviewButton").Bounds.Width.Should().BeGreaterThanOrEqualTo(300);
+            Named<Button>(page!, "RunButton").IsEffectivelyVisible.Should().BeFalse("prima si guarda che cosa c'è dentro");
             ScreenshotProbeTests.Capture(s.Window, $"phone-restore-{theme}");
+
+            page!.ViewModel.SourcePath = "/storage/recordum-20260315-1200.recbak";
+            page.ViewModel.Passphrase = "correct horse battery";
+            await page.ViewModel.PreviewCommand.ExecuteAsync(null);
+            PrivateDbHost.Pump();
+            AssertPageLayout(s.Window, page);
+            Named<Button>(page, "PreviewButton").IsEffectivelyVisible.Should().BeFalse();
+            Named<Button>(page, "RunButton").Bounds.Width.Should().BeGreaterThanOrEqualTo(300);
+            page.GetVisualDescendants().OfType<Recordum.UI.Views.Backup.RestorePreviewView>().Single().IsEffectivelyVisible.Should().BeTrue();
+            ScreenshotProbeTests.Capture(s.Window, $"phone-restore-preview-{theme}");
         }
         finally
         {

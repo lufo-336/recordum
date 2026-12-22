@@ -469,7 +469,16 @@ public class PhoneSettingsPagesTests
     public async Task No_control_wider_than_the_screen()
     {
         using var _ = TestCulture.Pin();
-        var s = await ShowAsync(NewDb());
+        var db = NewDb();
+        using (var scope = db.Provider.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IBackupLogService>().RecordAsync(new BackupLog
+            {
+                Id = Guid.NewGuid(), Kind = "Manual", Path = "recordum-20260315-1200-la-copia-prima-di-cambiare-telefono-a-marzo.recbak",
+                SizeBytes = 2_310_144, SchemaVersion = "2.21", AppVersion = "1.0.0",
+            });
+        }
+        var s = await ShowAsync(db);
         try
         {
             AssertPageLayout(s.Window, s.SettingsPage);
@@ -483,10 +492,15 @@ public class PhoneSettingsPagesTests
 
             Tap(s.Window, Row(s, SettingsCategoryId.Backup));
             var backup = await WaitForCategoryPageAsync(s);
-            backup.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "FolderBox").PlaceholderText =
-                @"C:\Users\runneradmin\AppData\Local\Temp\recordum-ui-set-fit-3f2a9c1e7b4d4e0f9a8b6c5d4e3f2a1b\Backups";
-            PrivateDbHost.Pump();
+            backup.GetVisualDescendants().OfType<TextBox>().Should().BeEmpty("sul telefono i backup automatici non ci sono");
+            backup.GetVisualDescendants().OfType<TextBlock>().Should().ContainSingle(t => t.Name == "PathText" && t.IsEffectivelyVisible);
             AssertPageLayout(s.Window, backup);
+            var restore = backup.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RestoreButton");
+            restore.Bounds.Height.Should().BeGreaterThanOrEqualTo(44);
+            var label = restore.GetVisualDescendants().OfType<TextBlock>().Single();
+            // La riga di testo, non il riquadro: quello riempie il pulsante anche quando la scritta è disegnata in alto.
+            (label.TranslatePoint(default, restore)!.Value.Y + label.TextLayout.Height / 2).Should().BeApproximately(restore.Bounds.Height / 2, 1.5, "la scritta sta in mezzo");
+            ScreenshotProbeTests.Capture(s.Window, "phone-settings-backup-light");
         }
         finally { s.Window.Close(); }
     }

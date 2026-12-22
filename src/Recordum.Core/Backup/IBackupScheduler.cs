@@ -5,6 +5,9 @@ public interface IBackupScheduler
     /// <summary>Fa il backup automatico se e' dovuto, e dice com'e' andata: chi lo prova a mano (Impostazioni) deve
     /// poterlo dire all'utente, non solo "controllo finito" (F2c-8).</summary>
     Task<BackupRunOutcome> RunDueAsync(CancellationToken ct = default);
+    /// <summary>Come <see cref="RunDueAsync"/> ma adesso, anche se non e' ancora il momento: chi preme «Prova adesso»
+    /// vuole vedere un backup, non sapere quando sarebbe il prossimo.</summary>
+    Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default);
     DateTime? NextRunUtc { get; }
     bool IsEnabled { get; }
 }

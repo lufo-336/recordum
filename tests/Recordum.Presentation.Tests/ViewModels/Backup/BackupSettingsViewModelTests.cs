@@ -1,298 +1,385 @@
 using FluentAssertions;
+using Recordum.Core.Abstractions.Security;
+using Recordum.Core.Backup;
+using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.Backup;
 using Xunit;
 
 namespace Recordum.Presentation.Tests.ViewModels.Backup;
 
+/// <summary>Il backup automatico nelle Impostazioni: niente «Salva», ogni scelta si scrive quando si fa.</summary>
 public class BackupSettingsViewModelTests
 {
-    [Fact]
-    public async Task LoadAsync_reads_settings()
-    {
-        var settings = new FakeAppSettingService();
-        settings.Store["backup.auto.enabled"] = "true";
-        settings.Store["backup.auto.frequency_days"] = "7";
-        settings.Store["backup.auto.retention_count"] = "8";
-        settings.Store["backup.auto.path"] = "";
-        var keyStore = new FakeAutoBackupKeyStore { Has = true };
-        var vm = new BackupSettingsViewModel(settings, keyStore, new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths());
-        await vm.LoadAsync();
+    private const string Reason = Recordum.Data.Backup.BackupScheduler.DisabledReasonKey;
+    private const string LastError = Recordum.Data.Backup.BackupScheduler.LastErrorKey;
 
-        vm.IsEnabled.Should().BeTrue();
-        vm.FrequencyDays.Should().Be(7);
-        vm.RetentionCount.Should().Be(8);
-        vm.HasPassphrase.Should().BeTrue();
-        vm.InertWarning.Should().BeFalse();
+    private sealed record Sut(BackupSettingsViewModel Vm, FakeAppSettingService Settings, FakeBackupDialogLauncher Dialogs, FakeBackupSchedulerRunner Runner)
+    {
+        public string? Saved(string key) => Settings.Store.GetValueOrDefault(key);
     }
 
-    [Fact]
-    public async Task SaveAsync_writes_passphrase_when_provided_and_persists_settings()
+    private static Sut Create(
+        IAutoBackupKeyStore? keys = null, IBackupSchedulerRunner? runner = null, IFolderPicker? picker = null, bool enabled = true,
+        string? reason = null, string? lastError = null)
     {
-        var settings = new FakeAppSettingService();
-        settings.Store["backup.auto.enabled"] = "false";
-        settings.Store["backup.auto.frequency_days"] = "7";
-        settings.Store["backup.auto.retention_count"] = "8";
-        settings.Store["backup.auto.path"] = "";
-        var keyStore = new FakeAutoBackupKeyStore();
-        var vm = new BackupSettingsViewModel(settings, keyStore, new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths());
-        await vm.LoadAsync();
-        vm.IsEnabled = true;
-        vm.FrequencyDays = 14;
-        vm.RetentionCount = 4;
-        vm.NewPassphrase = "passphrase-1234567890";
-        vm.ConfirmPassphrase = "passphrase-1234567890";
-
-        await vm.SaveCommand.ExecuteAsync(null);
-
-        keyStore.Written.Should().Be("passphrase-1234567890");
-        settings.Store["backup.auto.enabled"].Should().Be("true");
-        settings.Store["backup.auto.frequency_days"].Should().Be("14");
-        settings.Store["backup.auto.retention_count"].Should().Be("4");
-    }
-
-    [Fact]
-    public async Task InertWarning_true_when_enabled_but_no_key()
-    {
-        var settings = new FakeAppSettingService();
-        settings.Store["backup.auto.enabled"] = "true";
-        settings.Store["backup.auto.frequency_days"] = "7";
-        settings.Store["backup.auto.retention_count"] = "8";
-        settings.Store["backup.auto.path"] = "";
-        var keyStore = new FakeAutoBackupKeyStore { Has = false };
-        var vm = new BackupSettingsViewModel(settings, keyStore, new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths());
-        await vm.LoadAsync();
-
-        vm.InertWarning.Should().BeTrue();
-    }
-
-    private sealed class BlockingKeyStore : Recordum.Core.Abstractions.Security.IAutoBackupKeyStore
-    {
-        public readonly ManualResetEventSlim Gate = new(false);
-        public int HasKeyThread, WriteThread;
-        public bool HasKey() { HasKeyThread = Environment.CurrentManagedThreadId; Gate.Wait(TimeSpan.FromSeconds(5)); return true; }
-        public void WriteKey(string passphrase) { WriteThread = Environment.CurrentManagedThreadId; Gate.Wait(TimeSpan.FromSeconds(5)); }
-        public void DeleteKey() { }
-        public string? ReadKey() => null;
-    }
-
-    [Fact]
-    public async Task LoadAsync_never_waits_for_the_keyring_on_the_calling_thread()
-    {
-        var store = new BlockingKeyStore();
-        var vm = new BackupSettingsViewModel(new FakeAppSettingService(), store, new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths());
-        var me = Environment.CurrentManagedThreadId;
-
-        var load = vm.LoadAsync();   // col codice rotto resta qui 5 s sul thread del chiamante
-
-        Environment.CurrentManagedThreadId.Should().Be(me);
-        load.IsCompleted.Should().BeFalse();
-        store.Gate.Set();
-        await load;
-        store.HasKeyThread.Should().NotBe(me);
-        vm.HasPassphrase.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task SaveAsync_never_writes_to_the_keyring_on_the_calling_thread()
-    {
-        var store = new BlockingKeyStore();
-        store.Gate.Set();
-        var vm = new BackupSettingsViewModel(new FakeAppSettingService(), store, new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths())
+        var settings = new FakeAppSettingService
         {
-            NewPassphrase = "passphrase-1234567890",
-            ConfirmPassphrase = "passphrase-1234567890",
+            Store =
+            {
+                ["backup.auto.enabled"] = enabled ? "true" : "false", ["backup.auto.frequency_days"] = "7",
+                ["backup.auto.retention_count"] = "8", ["backup.auto.path"] = string.Empty,
+            },
         };
-
-        await vm.SaveCommand.ExecuteAsync(null);
-
-        store.WriteThread.Should().NotBe(0).And.NotBe(Environment.CurrentManagedThreadId);
+        if (reason is not null) settings.Store[Reason] = reason;
+        if (lastError is not null) settings.Store[LastError] = lastError;
+        var dialogs = new FakeBackupDialogLauncher();
+        var fakeRunner = new FakeBackupSchedulerRunner();
+        return new Sut(new BackupSettingsViewModel(settings, keys ?? new FakeAutoBackupKeyStore(), runner ?? fakeRunner,
+            picker ?? new FakeFolderPicker(), new FakeBackupStoragePaths(), dialogs), settings, dialogs, fakeRunner);
     }
 
-    private sealed class ThrowingKeyStore(Exception ex) : Recordum.Core.Abstractions.Security.IAutoBackupKeyStore
+    private static async Task<Sut> LoadedAsync(
+        IAutoBackupKeyStore? keys = null, IBackupSchedulerRunner? runner = null, IFolderPicker? picker = null, bool enabled = true,
+        string? reason = null, string? lastError = null)
     {
-        public bool HasKey() => throw ex;
-        public void WriteKey(string passphrase) => throw ex;
-        public void DeleteKey() { }
-        public string? ReadKey() => throw ex;
-    }
-
-    private sealed class BlockingRunner : IBackupSchedulerRunner
-    {
-        public readonly ManualResetEventSlim Gate = new(false);
-        public int Thread;
-        public Exception? Throw;
-        public Task<Recordum.Core.Backup.BackupRunOutcome> RunNowAsync(CancellationToken ct = default)
-        {
-            Thread = Environment.CurrentManagedThreadId;
-            Gate.Wait(TimeSpan.FromSeconds(5));   // come ReadKey() sul portachiavi: sincrono
-            if (Throw is not null) throw Throw;
-            return Task.FromResult(Recordum.Core.Backup.BackupRunOutcome.Created);
-        }
+        var s = Create(keys, runner, picker, enabled, reason, lastError);
+        await s.Vm.LoadAsync();
+        return s;
     }
 
     [Fact]
-    public async Task TestAsync_never_runs_the_scheduler_on_the_calling_thread()
+    public async Task Opening_the_page_shows_what_is_saved_and_writes_nothing()
     {
-        var runner = new BlockingRunner();
-        var vm = new BackupSettingsViewModel(new FakeAppSettingService(), new FakeAutoBackupKeyStore(), runner, new FakeFolderPicker(), new FakeBackupStoragePaths());
-        var me = Environment.CurrentManagedThreadId;
+        var s = await LoadedAsync(new FakeAutoBackupKeyStore { Has = true });
 
-        var test = vm.TestCommand.ExecuteAsync(null);   // col codice rotto resta qui 5 s sul thread del chiamante
-
-        Environment.CurrentManagedThreadId.Should().Be(me);
-        test.IsCompleted.Should().BeFalse();
-        runner.Gate.Set();
-        await test;
-        runner.Thread.Should().NotBe(me);
-        vm.TestResultMessage.Should().Be(Recordum.Presentation.Resources.Strings.Backup_Settings_TestCreated);
+        (s.Vm.IsEnabled, s.Vm.FrequencyDays, s.Vm.RetentionCount, s.Vm.Folder, s.Vm.HasPassphrase).Should().Be((true, "7", "8", "", true));
+        s.Vm.Warning.Should().BeNull();
+        await s.Vm.PendingWrite;
+        s.Settings.SetCount.Should().Be(0);
     }
 
     [Fact]
-    public async Task TestAsync_shows_a_localized_message_for_an_unavailable_keyring_never_the_raw_one()
+    public async Task Every_choice_is_written_when_it_is_made_and_only_once()
     {
-        var runner = new BlockingRunner { Throw = new Recordum.Core.Abstractions.Security.SecretStoreUnavailableException("GLib: raw english detail") };
-        runner.Gate.Set();
-        var vm = new BackupSettingsViewModel(new FakeAppSettingService(), new FakeAutoBackupKeyStore(), runner, new FakeFolderPicker(), new FakeBackupStoragePaths());
+        var s = await LoadedAsync(enabled: false);
 
-        await vm.TestCommand.ExecuteAsync(null);
+        s.Vm.IsEnabled = true;
+        await s.Vm.PendingWrite;
+        s.Saved("backup.auto.enabled").Should().Be("true");
+        s.Vm.FrequencyDays = "14";
+        await s.Vm.PendingWrite;
+        s.Saved("backup.auto.frequency_days").Should().Be("14");
+        s.Vm.RetentionCount = " 4 ";
+        await s.Vm.PendingWrite;
+        s.Saved("backup.auto.retention_count").Should().Be("4");
+        s.Vm.RetentionCount.Should().Be("4");
 
-        vm.TestResultMessage.Should().Be(Recordum.Presentation.Resources.Strings.Backup_Settings_KeyringUnavailable);
-    }
-
-    [Fact]
-    public async Task SaveAsync_shows_a_localized_message_when_the_keyring_refuses_the_write()
-    {
-        var store = new ThrowingKeyStore(new Recordum.Core.Abstractions.Security.SecretStoreUnavailableException("GLib: raw"));
-        var vm = new BackupSettingsViewModel(new FakeAppSettingService(), store, new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths())
-        { NewPassphrase = "passphrase-1234567890", ConfirmPassphrase = "passphrase-1234567890" };
-
-        await vm.SaveCommand.ExecuteAsync(null);
-
-        vm.TestResultMessage.Should().Be(Recordum.Presentation.Resources.Strings.Backup_Settings_KeyringUnavailable);
-    }
-
-    [Fact]
-    public async Task LoadAsync_survives_an_unavailable_keyring()
-    {
-        var store = new ThrowingKeyStore(new Recordum.Core.Abstractions.Security.SecretStoreUnavailableException("x"));
-        var vm = new BackupSettingsViewModel(new FakeAppSettingService(), store, new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths());
-
-        await vm.LoadAsync();
-
-        vm.HasPassphrase.Should().BeFalse();
-    }
-
-    private static BackupSettingsViewModel NewVm(FakeAppSettingService settings, FakeAutoBackupKeyStore keys, FakeFolderPicker? picker = null) =>
-        new(settings, keys, new FakeBackupSchedulerRunner(), picker ?? new FakeFolderPicker(), new FakeBackupStoragePaths());
-
-    [Fact]
-    public async Task BrowseFolder_writes_the_picked_path_and_a_cancel_changes_nothing()
-    {
-        var picker = new FakeFolderPicker { Result = "/home/x/Backups" };
-        var vm = NewVm(new FakeAppSettingService(), new FakeAutoBackupKeyStore(), picker);
-
-        await vm.BrowseFolderCommand.ExecuteAsync(null);
-        vm.Folder.Should().Be("/home/x/Backups");
-        picker.AskedInitial.Should().Be(vm.DefaultFolder, "folder vuota: il selettore parte dalla cartella predefinita");
-
-        picker.Result = null;
-        await vm.BrowseFolderCommand.ExecuteAsync(null);
-        vm.Folder.Should().Be("/home/x/Backups");
-        picker.AskedInitial.Should().Be("/home/x/Backups");
-    }
-
-    [Fact]
-    public void DefaultFolder_is_the_scheduler_default()
-    {
-        NewVm(new FakeAppSettingService(), new FakeAutoBackupKeyStore()).DefaultFolder.Should().Be(new FakeBackupStoragePaths().BackupsDirectory);
+        s.Settings.SetCount.Should().Be(3);
+        s.Vm.FrequencyDays = "14";
+        await s.Vm.PendingWrite;
+        s.Settings.SetCount.Should().Be(3, "riscrivere lo stesso numero non è una scelta");
     }
 
     [Theory]
-    [InlineData("short-pass", "short-pass", "PassphraseTooShort")]
-    [InlineData("passphrase-1234567890", "passphrase-OTHER-1234", "PassphraseMismatch")]
-    public async Task SaveAsync_with_an_invalid_passphrase_says_why_and_writes_nothing(string pass, string confirm, string expected)
+    [InlineData("", "7")]
+    [InlineData("sette", "7")]
+    [InlineData("0", "1")]
+    [InlineData("-3", "1")]
+    [InlineData("400", "365")]
+    [InlineData("99999999999999", "7")]
+    public async Task A_number_of_days_that_makes_no_sense_goes_back_or_stops_at_the_limit(string written, string shown)
     {
-        var settings = new FakeAppSettingService();
-        settings.Store["backup.auto.enabled"] = "false";
-        var keys = new FakeAutoBackupKeyStore();
-        var vm = NewVm(settings, keys);
-        await vm.LoadAsync();
-        vm.IsEnabled = true;
-        vm.NewPassphrase = pass;
-        vm.ConfirmPassphrase = confirm;
+        var s = await LoadedAsync();
 
-        await vm.SaveCommand.ExecuteAsync(null);
+        s.Vm.FrequencyDays = written;
+        await s.Vm.PendingWrite;
 
-        vm.TestResultMessage.Should().Be(expected == "PassphraseTooShort"
-            ? Recordum.Presentation.Resources.Strings.Backup_Settings_PassphraseTooShort
-            : Recordum.Presentation.Resources.Strings.Backup_Settings_PassphraseMismatch);
-        keys.Written.Should().BeNull();
-        settings.Store["backup.auto.enabled"].Should().Be("false");
+        s.Vm.FrequencyDays.Should().Be(shown);
+        s.Saved("backup.auto.frequency_days").Should().Be(shown);
+    }
+
+    [Theory]
+    [InlineData("0", "1")]
+    [InlineData("100", "99")]
+    [InlineData("tanti", "8")]
+    public async Task Backups_to_keep_stay_between_1_and_99(string written, string shown)
+    {
+        var s = await LoadedAsync();
+
+        s.Vm.RetentionCount = written;
+        await s.Vm.PendingWrite;
+
+        s.Vm.RetentionCount.Should().Be(shown);
+        s.Saved("backup.auto.retention_count").Should().Be(shown, "con zero la pulizia dei vecchi non parte e la cartella cresce per sempre");
     }
 
     [Fact]
-    public async Task SaveAsync_success_says_saved_and_writes_the_key()
+    public async Task A_folder_needs_its_whole_path()
     {
-        var keys = new FakeAutoBackupKeyStore();
-        var vm = NewVm(new FakeAppSettingService(), keys);
-        vm.NewPassphrase = vm.ConfirmPassphrase = "passphrase-1234567890";
+        var s = await LoadedAsync();
 
-        await vm.SaveCommand.ExecuteAsync(null);
+        s.Vm.Folder = "Backup";
+        await s.Vm.PendingWrite;
+        s.Vm.FolderError.Should().Be(Strings.Backup_Settings_Folder_Error);
+        s.Settings.SetCount.Should().Be(0);
 
-        vm.TestResultMessage.Should().Be(Recordum.Presentation.Resources.Strings.Backup_Settings_Saved);
-        keys.Written.Should().Be("passphrase-1234567890");
+        var whole = Path.Combine(Path.GetTempPath(), "Backup");
+        s.Vm.Folder = $"  {whole} ";
+        await s.Vm.PendingWrite;
+        s.Vm.FolderError.Should().BeNull();
+        s.Vm.Folder.Should().Be(whole);
+        s.Saved("backup.auto.path").Should().Be(whole);
+
+        s.Vm.Folder = string.Empty;
+        await s.Vm.PendingWrite;
+        s.Vm.FolderError.Should().BeNull("vuota vuol dire la cartella predefinita");
+        s.Saved("backup.auto.path").Should().BeEmpty();
     }
 
-    private sealed class UnreachableKeyStore : Recordum.Core.Abstractions.Security.IAutoBackupKeyStore
+    [Fact]
+    public async Task Browsing_starts_from_the_current_folder_and_saves_the_picked_one()
     {
-        public bool HasKey() => throw new Recordum.Core.Abstractions.Security.SecretStoreUnavailableException("locked");
-        public void WriteKey(string passphrase) { }
+        var picked = Path.Combine(Path.GetTempPath(), "Backups");
+        var picker = new FakeFolderPicker { Result = picked };
+        var s = await LoadedAsync(picker: picker);
+
+        await s.Vm.BrowseFolderCommand.ExecuteAsync(null);
+        await s.Vm.PendingWrite;
+        s.Saved("backup.auto.path").Should().Be(picked);
+        picker.AskedInitial.Should().Be(s.Vm.DefaultFolder, "folder vuota: il selettore parte dalla cartella predefinita");
+        s.Vm.DefaultFolder.Should().Be(new FakeBackupStoragePaths().BackupsDirectory);
+
+        picker.Result = null;
+        await s.Vm.BrowseFolderCommand.ExecuteAsync(null);
+        s.Vm.Folder.Should().Be(picked, "annullare non cambia niente");
+        picker.AskedInitial.Should().Be(picked);
+    }
+
+    [Fact]
+    public async Task On_without_a_passphrase_it_says_it_will_not_start_and_setting_one_clears_it()
+    {
+        var s = await LoadedAsync();
+        s.Vm.Warning.Should().Be(Strings.Backup_Settings_InertWarning);
+        s.Vm.PassphraseButton.Should().Be(Strings.Backup_Settings_Passphrase_Set);
+        s.Vm.CanTry.Should().BeFalse();
+
+        s.Dialogs.PassphraseSet = false;
+        await s.Vm.SetPassphraseCommand.ExecuteAsync(null);
+        s.Vm.HasPassphrase.Should().BeFalse("ha annullato");
+
+        s.Dialogs.PassphraseSet = true;
+        await s.Vm.SetPassphraseCommand.ExecuteAsync(null);
+        s.Vm.HasPassphrase.Should().BeTrue();
+        s.Vm.Warning.Should().BeNull();
+        s.Vm.PassphraseButton.Should().Be(Strings.Backup_Settings_Passphrase_Change);
+        s.Vm.CanTry.Should().BeTrue();
+        s.Dialogs.AskedWhileOneExists.Should().Equal(false, false);
+    }
+
+    [Fact]
+    public async Task Off_it_warns_about_nothing_and_hides_its_details()
+    {
+        var s = await LoadedAsync(enabled: false);
+        s.Vm.Warning.Should().BeNull("l'ha spento l'utente");
+        s.Vm.ShowsDetails.Should().BeFalse();
+        s.Vm.IsEnabled = true;
+        s.Vm.ShowsDetails.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Switched_off_by_itself_it_says_why_and_the_passphrase_turns_it_back_on()
+    {
+        var s = await LoadedAsync(enabled: false, reason: "no_passphrase");
+        s.Vm.Warning.Should().Be(Strings.Backup_Settings_SelfDisabledWarning);
+        s.Vm.ShowsDetails.Should().BeTrue("la passphrase da impostare sta lì");
+
+        s.Dialogs.PassphraseSet = true;
+        await s.Vm.SetPassphraseCommand.ExecuteAsync(null);
+        await s.Vm.PendingWrite;
+
+        s.Vm.IsEnabled.Should().BeTrue("l'utente non l'aveva mai spento");
+        s.Saved("backup.auto.enabled").Should().Be("true");
+        s.Saved(Reason).Should().BeEmpty();
+        s.Vm.Warning.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Once_the_user_decides_the_old_reason_is_forgotten()
+    {
+        var s = await LoadedAsync(enabled: false, reason: "no_passphrase");
+
+        s.Vm.IsEnabled = true;
+        s.Vm.Warning.Should().Be(Strings.Backup_Settings_InertWarning);
+        s.Vm.IsEnabled = false;
+        await s.Vm.PendingWrite;
+
+        s.Vm.Warning.Should().BeNull("adesso è spento per scelta");
+        s.Saved(Reason).Should().BeEmpty();
+        s.Saved("backup.auto.enabled").Should().Be("false");
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("failed")]
+    public async Task A_backup_that_did_not_work_is_said_on_the_page(string code)
+    {
+        var s = await LoadedAsync(new FakeAutoBackupKeyStore { Has = true }, lastError: code);
+        s.Vm.Warning.Should().Be(code == "folder" ? Strings.Backup_Settings_LastFailed_Folder : Strings.Backup_Settings_LastFailed_Other);
+
+        (await LoadedAsync(new FakeAutoBackupKeyStore { Has = true }, lastError: string.Empty)).Vm.Warning.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("folder", true)]
+    [InlineData("failed", false)]
+    public async Task Choosing_another_folder_answers_the_warning_about_the_old_one(string code, bool answered)
+    {
+        var s = await LoadedAsync(new FakeAutoBackupKeyStore { Has = true }, lastError: code);
+
+        s.Vm.Folder = Path.Combine(Path.GetTempPath(), "Altrove");
+        await s.Vm.PendingWrite;
+
+        (s.Vm.Warning is null).Should().Be(answered);
+        s.Saved(LastError).Should().Be(answered ? string.Empty : code, "riaprendo la pagina deve dire la stessa cosa");
+    }
+
+    private sealed class ThrowingKeyStore : IAutoBackupKeyStore
+    {
+        public bool HasKey() => throw new SecretStoreUnavailableException("GLib: raw english detail");
+        public void WriteKey(string passphrase) => throw new SecretStoreUnavailableException("x");
         public void DeleteKey() { }
-        public string? ReadKey() => throw new Recordum.Core.Abstractions.Security.SecretStoreUnavailableException("locked");
+        public string? ReadKey() => throw new SecretStoreUnavailableException("x");
     }
 
     [Fact]
     public async Task With_the_keyring_unreachable_the_page_says_so_and_does_not_claim_the_passphrase_is_missing()
     {
         // F2c-8: prima diceva "nessuna passphrase, non partira'" anche quando il portachiavi semplicemente non rispondeva.
-        var settings = new FakeAppSettingService();
-        settings.Store["backup.auto.enabled"] = "true";
-        var vm = new BackupSettingsViewModel(settings, new UnreachableKeyStore(), new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths());
+        var s = await LoadedAsync(new ThrowingKeyStore());
 
-        await vm.LoadAsync();
+        s.Vm.IsEnabled.Should().BeTrue();
+        s.Vm.KeyringUnavailable.Should().BeTrue();
+        s.Vm.Warning.Should().Be(Strings.Backup_Settings_KeyringUnavailable);
 
-        vm.IsEnabled.Should().BeTrue();
-        vm.KeyringUnavailable.Should().BeTrue();
-        vm.InertWarning.Should().BeFalse();
-        vm.TestResultMessage.Should().Be(Recordum.Presentation.Resources.Strings.Backup_Settings_KeyringUnavailable);
+        (await LoadedAsync(new ThrowingKeyStore(), enabled: false)).Vm.Warning.Should().BeNull("da spento il portachiavi non serve");
+    }
+
+    private sealed class BlockingKeyStore : IAutoBackupKeyStore
+    {
+        public readonly ManualResetEventSlim Gate = new(false);
+        public int HasKeyThread;
+        public bool HasKey() { HasKeyThread = Environment.CurrentManagedThreadId; Gate.Wait(TimeSpan.FromSeconds(5)); return true; }
+        public void WriteKey(string passphrase) { }
+        public void DeleteKey() { }
+        public string? ReadKey() => null;
+    }
+
+    [Fact]
+    public async Task Loading_never_waits_for_the_keyring_on_the_calling_thread()
+    {
+        var store = new BlockingKeyStore();
+        var s = Create(store);
+        var me = Environment.CurrentManagedThreadId;
+
+        var load = s.Vm.LoadAsync();   // col codice rotto resta qui 5 s sul thread del chiamante
+
+        Environment.CurrentManagedThreadId.Should().Be(me);
+        load.IsCompleted.Should().BeFalse();
+        store.Gate.Set();
+        await load;
+        store.HasKeyThread.Should().NotBe(me);
+        s.Vm.HasPassphrase.Should().BeTrue();
+    }
+
+    private sealed class ScriptedRunner : IBackupSchedulerRunner
+    {
+        public readonly ManualResetEventSlim Gate = new(false);
+        public int Thread;
+        public Exception? Throw;
+        public Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default)
+        {
+            Thread = Environment.CurrentManagedThreadId;
+            Gate.Wait(TimeSpan.FromSeconds(5));   // come ReadKey() sul portachiavi: sincrono
+            if (Throw is not null) throw Throw;
+            return Task.FromResult(BackupRunOutcome.Created);
+        }
+    }
+
+    [Fact]
+    public async Task Trying_never_runs_the_scheduler_on_the_calling_thread()
+    {
+        var runner = new ScriptedRunner();
+        var s = await LoadedAsync(new FakeAutoBackupKeyStore { Has = true }, runner);
+        var me = Environment.CurrentManagedThreadId;
+
+        var trying = s.Vm.TryNowAsync();
+
+        trying.IsCompleted.Should().BeFalse();
+        s.Vm.TryResult.Should().Be(Strings.Backup_Create_Running, "un backup con molte foto dura: si deve vedere che lavora");
+        runner.Gate.Set();
+        await trying;
+        runner.Thread.Should().NotBe(me);
+        s.Vm.TryResult.Should().Be(Strings.Backup_Settings_TestCreated);
     }
 
     [Theory]
-    [InlineData(Recordum.Core.Backup.BackupRunOutcome.Disabled)]
-    [InlineData(Recordum.Core.Backup.BackupRunOutcome.NotDue)]
-    [InlineData(Recordum.Core.Backup.BackupRunOutcome.Created)]
-    [InlineData(Recordum.Core.Backup.BackupRunOutcome.KeyringUnavailable)]
-    [InlineData(Recordum.Core.Backup.BackupRunOutcome.SwitchedOff)]
-    public async Task Test_says_what_the_scheduler_actually_did(Recordum.Core.Backup.BackupRunOutcome outcome)
+    [InlineData(BackupRunOutcome.Disabled)]
+    [InlineData(BackupRunOutcome.Created)]
+    [InlineData(BackupRunOutcome.KeyringUnavailable)]
+    [InlineData(BackupRunOutcome.SwitchedOff)]
+    public async Task Trying_says_what_the_scheduler_actually_did(BackupRunOutcome outcome)
     {
-        // F2c-8: prima ogni giro, anche saltato per il portachiavi, diceva "controllo finito".
-        var settings = new FakeAppSettingService();
-        settings.Store["backup.auto.enabled"] = "true";
-        var vm = new BackupSettingsViewModel(settings, new FakeAutoBackupKeyStore { Has = true }, new FakeBackupSchedulerRunner { Outcome = outcome }, new FakeFolderPicker(), new FakeBackupStoragePaths());
-        await vm.LoadAsync();
+        var s = await LoadedAsync(new FakeAutoBackupKeyStore { Has = true }, lastError: "folder");
+        s.Runner.Outcome = outcome;
 
-        await vm.TestCommand.ExecuteAsync(null);
+        await s.Vm.TryNowAsync();
 
-        vm.TestResultMessage.Should().Be(outcome switch
+        s.Vm.TryResult.Should().Be(outcome switch
         {
-            Recordum.Core.Backup.BackupRunOutcome.Disabled => Recordum.Presentation.Resources.Strings.Backup_Settings_TestDisabled,
-            Recordum.Core.Backup.BackupRunOutcome.NotDue => Recordum.Presentation.Resources.Strings.Backup_Settings_TestNotDue,
-            Recordum.Core.Backup.BackupRunOutcome.Created => Recordum.Presentation.Resources.Strings.Backup_Settings_TestCreated,
-            Recordum.Core.Backup.BackupRunOutcome.KeyringUnavailable => Recordum.Presentation.Resources.Strings.Backup_Settings_KeyringUnavailable,
-            _ => Recordum.Presentation.Resources.Strings.Backup_Settings_SelfDisabledWarning,
+            BackupRunOutcome.Disabled => Strings.Backup_Settings_TestDisabled,
+            BackupRunOutcome.Created => Strings.Backup_Settings_TestCreated,
+            BackupRunOutcome.KeyringUnavailable => Strings.Backup_Settings_KeyringUnavailable,
+            _ => null,
         });
-        vm.IsEnabled.Should().Be(outcome != Recordum.Core.Backup.BackupRunOutcome.SwitchedOff, "spento dallo scheduler: la casella lo segue");
-        vm.SelfDisabled.Should().Be(outcome == Recordum.Core.Backup.BackupRunOutcome.SwitchedOff);
+        var switchedOff = outcome == BackupRunOutcome.SwitchedOff;
+        s.Vm.IsEnabled.Should().Be(!switchedOff, "spento dallo scheduler: l'interruttore lo segue");
+        s.Vm.SelfDisabled.Should().Be(switchedOff);
+        if (switchedOff) s.Vm.Warning.Should().Be(Strings.Backup_Settings_SelfDisabledWarning);
+        if (outcome == BackupRunOutcome.Created) s.Vm.Warning.Should().BeNull("è riuscito: l'errore di prima è superato");
+        await s.Vm.PendingWrite;
+        s.Settings.SetCount.Should().Be(0, "quello che è successo l'ha già scritto lo scheduler");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Trying_with_a_folder_that_cannot_be_written_says_so_and_never_shows_the_raw_error(bool folder)
+    {
+        var runner = new ScriptedRunner { Throw = folder ? new UnauthorizedAccessException("Access to the path is denied") : new InvalidOperationException("raw") };
+        runner.Gate.Set();
+        var s = await LoadedAsync(new FakeAutoBackupKeyStore { Has = true }, runner);
+
+        await s.Vm.TryNowAsync();
+
+        s.Vm.TryResult.Should().BeNull();
+        s.Vm.Warning.Should().Be(folder ? Strings.Backup_Settings_LastFailed_Folder : Strings.Backup_Settings_LastFailed_Other);
+    }
+
+    [Fact]
+    public async Task A_choice_that_could_not_be_saved_is_said_and_does_not_block_the_next_one()
+    {
+        var s = await LoadedAsync();
+        s.Settings.ThrowOnSet = new InvalidOperationException("database is locked");
+        s.Vm.FrequencyDays = "10";
+        await s.Vm.PendingWrite;
+        s.Vm.SaveFailed.Should().BeTrue();
+
+        s.Settings.ThrowOnSet = null;
+        s.Vm.FrequencyDays = "11";
+        await s.Vm.PendingWrite;
+        s.Vm.SaveFailed.Should().BeFalse();
+        s.Saved("backup.auto.frequency_days").Should().Be("11");
     }
 }

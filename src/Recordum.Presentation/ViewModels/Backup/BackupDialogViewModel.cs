@@ -8,41 +8,35 @@ using Recordum.Presentation.Services;
 
 namespace Recordum.Presentation.ViewModels.Backup;
 
-public enum PassphraseStrength { None, Weak, Ok, Strong }
-
 public sealed partial class BackupDialogViewModel(IBackupService backup, IBackupSaveFileDialog saveDialog, IClock clock) : ObservableObject, IDisposable
 {
+    private const string Extension = ".recbak";
     private BackupSaveTarget? _target;
     private bool _settingFromTarget;
 
     [ObservableProperty] private string _destination = string.Empty;
-    [ObservableProperty] private string _passphrase = string.Empty;
-    [ObservableProperty] private string _confirmPassphrase = string.Empty;
+    /// <summary>Perché quello scritto in <see cref="Destination"/> non va bene; null appena lo si corregge.</summary>
+    [ObservableProperty] private string? _destinationError;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PassphraseHint))]
+    [NotifyCanExecuteChangedFor(nameof(RunCommand))]
+    private string _passphrase = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PassphraseHint))]
+    [NotifyCanExecuteChangedFor(nameof(RunCommand))]
+    private string _confirmPassphrase = string.Empty;
+
     [ObservableProperty] private string? _successPath;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private bool _isRunning;
 
-    public PassphraseStrength Strength => Passphrase.Length switch
-    {
-        0 => PassphraseStrength.None,
-        < 8 => PassphraseStrength.Weak,
-        < 16 => PassphraseStrength.Ok,
-        _ => PassphraseStrength.Strong,
-    };
-
-    public string StrengthLabel => Strength switch
-    {
-        PassphraseStrength.Weak => Strings.Backup_Strength_Weak,
-        PassphraseStrength.Ok => Strings.Backup_Strength_Ok,
-        PassphraseStrength.Strong => Strings.Backup_Strength_Strong,
-        _ => string.Empty,
-    };
-
-    partial void OnPassphraseChanged(string value) { OnPropertyChanged(nameof(Strength)); OnPropertyChanged(nameof(StrengthLabel)); RunCommand.NotifyCanExecuteChanged(); }
-    partial void OnConfirmPassphraseChanged(string value) => RunCommand.NotifyCanExecuteChanged();
+    public string PassphraseHint => NewPassphrase.Hint(Passphrase, ConfirmPassphrase);
 
     partial void OnDestinationChanged(string value)
     {
+        DestinationError = null;
         if (!_settingFromTarget && _target is not null && !string.Equals(value, _target.DisplayLocation, StringComparison.Ordinal))
         {
             _target.Discard();
@@ -57,7 +51,7 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
         if (IsRunning) return;   // ExecuteAsync non consulta CanExecute
         // Nome in ora locale (TEL5-27): e' cio' che l'utente vede nella cartella.
         var local = TimeZoneInfo.ConvertTime(clock.UtcNow, clock.LocalTimeZone);
-        var target = await saveDialog.PromptAsync($"recordum-{local:yyyyMMdd-HHmm}.recbak", Strings.Backup_FileFilter);
+        var target = await saveDialog.PromptAsync($"recordum-{local:yyyyMMdd-HHmm}{Extension}", Strings.Backup_FileFilter);
         if (target is null) return;
         if (IsRunning)
         {
@@ -69,6 +63,7 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
         _settingFromTarget = true;
         try { Destination = target.DisplayLocation; }
         finally { _settingFromTarget = false; }
+        DestinationError = null;   // lo stesso file di prima non è un cambio, ma adesso il sistema ha chiesto
     }
 
     private bool CanBrowse() => !IsRunning;
@@ -76,8 +71,9 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
     [RelayCommand(CanExecute = nameof(CanRun))]
     private async Task RunAsync()
     {
-        if (IsRunning) return;   // ExecuteAsync non consulta CanExecute: un secondo clic non lancia un secondo backup
+        if (!CanRun()) return;   // ExecuteAsync non consulta CanExecute: un secondo clic non lancia un secondo backup
         var target = _target;
+        if (target is null && !AcceptTypedDestination()) return;
         IsRunning = true;
         RunCommand.NotifyCanExecuteChanged();
         BrowseCommand.NotifyCanExecuteChanged();
@@ -86,9 +82,7 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
         try
         {
             var path = target?.Path ?? Destination;
-            var loggedPath = target is not null && !string.Equals(target.DisplayLocation, target.Path, StringComparison.Ordinal)
-                ? target.DisplayLocation
-                : null;
+            var loggedPath = target is not null && IsCopy(target) ? target.DisplayLocation : null;
             var result = await backup.CreateAsync(path, Passphrase,
                 new BackupOptions(BackupKind.Manual, loggedPath, target is null ? null : target.CommitAsync));
             SuccessPath = target?.DisplayLocation ?? result.Path;
@@ -99,16 +93,21 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
             ErrorMessage = ex.Code == "db_busy_retry_later" ? Strings.Backup_Errors_DbBusy
                 : string.Format(CultureInfo.CurrentCulture, Strings.Backup_Errors_Failed, ex.Code);
         }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or UnauthorizedAccessException)
+        {
+            ErrorMessage = Strings.Backup_Errors_DestinationNotWritable;
+        }
         catch (Exception ex) { ErrorMessage = string.Format(CultureInfo.CurrentCulture, Strings.Backup_Errors_Failed, ex.Message); }
 #pragma warning restore CA1863
         finally
         {
-            if (target is not null)
+            // Un percorso vero resta scelto dopo un errore (riprovare non deve richiedere «sostituire?»); un documento
+            // consegnato o scartato no, va scelto di nuovo.
+            if (target is not null && (SuccessPath is not null || IsCopy(target)))
             {
                 target.Discard();
                 _target = null;
-                if (SuccessPath is null && !string.Equals(target.Path, target.DisplayLocation, StringComparison.Ordinal))
-                    Destination = string.Empty;
+                if (SuccessPath is null) Destination = string.Empty;
             }
             IsRunning = false;
             RunCommand.NotifyCanExecuteChanged();
@@ -119,8 +118,28 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
     private bool CanRun() =>
         !IsRunning
         && !string.IsNullOrWhiteSpace(Destination)
-        && Passphrase.Length >= 12
-        && Passphrase == ConfirmPassphrase;
+        && NewPassphrase.IsValid(Passphrase, ConfirmPassphrase);
+
+    /// <summary>Un documento da consegnare (telefono): si scrive in una copia, e il suo posto non è un percorso.</summary>
+    private static bool IsCopy(BackupSaveTarget target) => !string.Equals(target.Path, target.DisplayLocation, StringComparison.Ordinal);
+
+    /// <summary>Un percorso scritto a mano: intero, con l'estensione dei backup, e mai sopra un file che c'è già. La
+    /// finestra di sistema chiede «sostituire?», un campo di testo no.</summary>
+    private bool AcceptTypedDestination()
+    {
+        var path = Destination.Trim();
+        if (!Path.IsPathFullyQualified(path) || string.IsNullOrEmpty(Path.GetFileName(path)))
+        {
+            DestinationError = Strings.Backup_Create_Path_Error;
+            return false;
+        }
+
+        if (!string.Equals(Path.GetExtension(path), Extension, StringComparison.OrdinalIgnoreCase)) path += Extension;
+        Destination = path;
+        if (!File.Exists(path)) return true;
+        DestinationError = Strings.Backup_Create_Exists;
+        return false;
+    }
 
     public void Dispose()
     {

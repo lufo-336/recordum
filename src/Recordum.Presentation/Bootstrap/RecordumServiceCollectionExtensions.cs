@@ -204,7 +204,7 @@ public static class RecordumServiceCollectionExtensions
             sp.GetRequiredService<IBackupLogService>(),
             sp.GetRequiredService<IPluginManager>(),
             sp.GetRequiredService<IClock>(),
-            appVersion: "3.10.0"));
+            appVersion: AppBuild.Current.Version));
         services.AddScoped<IRestoreService>(sp => new RestoreService(
             sp.GetRequiredService<IDbContextFactory<RecordumDbContext>>(),
             sp.GetRequiredService<IDbKeyProvider>(),
@@ -227,7 +227,7 @@ public static class RecordumServiceCollectionExtensions
             sp.GetRequiredService<SyncRunState>(),
             sp.GetRequiredService<IClock>(),
             sp.GetRequiredService<DeviceIdentity>(),
-            appVersion: "3.10.0",
+            appVersion: AppBuild.Current.Version,
             logger: sp.GetService<ILogger<SyncService>>()));
         services.AddScoped<IBackupScheduler>(sp => new BackupScheduler(
             sp.GetRequiredService<IDbContextFactory<RecordumDbContext>>(),
@@ -238,6 +238,7 @@ public static class RecordumServiceCollectionExtensions
             sp.GetRequiredService<IClock>()));
         services.AddTransient<BackupDialogViewModel>();
         services.AddTransient<RestoreDialogViewModel>();
+        services.AddTransient<AutoBackupPassphraseViewModel>();
         services.AddTransient<BackupHistoryViewModel>();
         services.AddTransient<BackupSettingsViewModel>();
         services.AddTransient<PhotoImportSettingsViewModel>();
