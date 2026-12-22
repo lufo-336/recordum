@@ -503,4 +503,71 @@ public sealed class SecuritySettingsViewModelTests : IDisposable
         s.Vm.ErrorMessage.Should().Be("Couldn't change how Recordum opens. Nothing was changed; try again.");
         raised.Should().Contain((int)DeviceUnlockMode.ScreenLock);
     }
+
+    // ---- Impostazioni › Sicurezza sul computer (piano 2026-12-22, task 1) ----
+
+    private static async Task<SecuritySettingsViewModel> OnTheComputerAsync(DeviceUnlockMode mode, params DeviceUnlockMode[] supported)
+    {
+        var clock = new FakeClock(Now);
+        var vm = new SecuritySettingsViewModel(
+            new FakeDeviceKeyAccess(supported) { Mode = mode, CanHideInRecents = false },
+            new SecurityPreferences(new FakeAppSettingService(), clock), new FakePassphraseCheck(Right), new PassphraseAttempts(clock),
+            SecuritySurface.Computer);
+        await vm.InitializeAsync();
+        return vm;
+    }
+
+    [Fact]
+    public async Task On_the_computer_the_page_offers_only_how_Recordum_opens()
+    {
+        // Il blocco al rientro, le app recenti e il ripasso li applica la testa del telefono: qui sarebbero scelte senza effetto.
+        var vm = await OnTheComputerAsync(DeviceUnlockMode.PassphraseEachTime, DeviceUnlockMode.Remembered, DeviceUnlockMode.PassphraseEachTime);
+
+        vm.ShowsWhileUsing.Should().BeFalse();
+        vm.ShowsRelock.Should().BeFalse();
+        vm.ShowsHideInRecents.Should().BeFalse();
+        vm.OpeningNote.Should().BeNull("si può scegliere");
+        vm.Opening.Choices.Select(c => c.Value).Should().Equal((int)DeviceUnlockMode.Remembered, (int)DeviceUnlockMode.PassphraseEachTime);
+        vm.ConfirmsOnPage.Should().BeTrue("il computer non ha il foglio dal basso");
+    }
+
+    [Theory]
+    [InlineData("en-US", "phone")]
+    [InlineData("it-IT", "telefono")]
+    public async Task On_the_computer_no_line_talks_about_a_phone(string culture, string word)
+    {
+        Strings.Culture = CultureInfo.GetCultureInfo(culture);
+        var vm = await OnTheComputerAsync(DeviceUnlockMode.Remembered, DeviceUnlockMode.Remembered, DeviceUnlockMode.PassphraseEachTime);
+
+        vm.Opening.Choices.Select(c => $"{c.Title} {c.Hint}").Should().NotContain(t => t.Contains(word, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task On_Windows_a_line_says_that_the_account_opens_the_data()
+    {
+        var vm = await OnTheComputerAsync(DeviceUnlockMode.PassphraseEachTime);   // DPAPI: nessun modo da scegliere
+
+        vm.Opening.Choices.Should().BeEmpty();
+        vm.OpeningNote.Should().Be(Strings.Security_Opening_WindowsAccount);
+    }
+
+    [Fact]
+    public async Task Without_a_keyring_the_page_says_why_there_is_nothing_to_choose()
+    {
+        var vm = await OnTheComputerAsync(DeviceUnlockMode.PassphraseEachTime, DeviceUnlockMode.PassphraseEachTime);
+
+        vm.Opening.Choices.Should().BeEmpty("una scelta sola non è una scelta");
+        vm.OpeningNote.Should().Be(Strings.Security_Opening_NoKeyring);
+    }
+
+    [Fact]
+    public async Task On_the_phone_the_page_stays_whole()
+    {
+        var (vm, _, _, _) = await CreateAsync(DeviceUnlockMode.ScreenLock);
+
+        vm.ShowsWhileUsing.Should().BeTrue();
+        vm.ShowsRelock.Should().BeTrue();
+        vm.OpeningNote.Should().BeNull();
+        vm.ConfirmsOnPage.Should().BeFalse("sul telefono c'è il foglio dal basso");
+    }
 }

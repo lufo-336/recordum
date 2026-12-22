@@ -8,6 +8,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Backup;
+using Recordum.Presentation.ViewModels.Settings;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Services;
 using Recordum.UI.Tests.Fixtures;
@@ -108,11 +109,12 @@ public class KeyringStartupIntegrationTests
 
             var second = await StartAsync(dir, RememberChoice.LeaveAsIs, s => s.AddSingleton<IConfirmationDialog>(new YesDialog()));
             second.UnlockWindowShown.Should().BeFalse("la chiave ricordata apre il database");
-            var page = ActivatorUtilities.CreateInstance<DataAndBackupPageViewModel>(second.Services, true);
-            await page.LoadAsync();
-            page.IsDeviceKeyRemembered.Should().BeTrue();
-            await page.ForgetDeviceKeyCommand.ExecuteAsync(null);
-            page.IsDeviceKeyRemembered.Should().BeFalse();
+            var security = second.Services.GetRequiredService<SecuritySettingsViewModel>();
+            await security.InitializeAsync();
+            security.CurrentMode.Should().Be(DeviceUnlockMode.Remembered);
+            await security.Opening.SelectCommand.ExecuteAsync(
+                security.Opening.Choices.Single(c => c.Value == (int)DeviceUnlockMode.PassphraseEachTime));
+            security.CurrentMode.Should().Be(DeviceUnlockMode.PassphraseEachTime);
             await StopAsync(second);
 
             var third = await StartAsync(dir, RememberChoice.LeaveAsIs);

@@ -1,12 +1,14 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Presentation.Resources;
-using Recordum.Presentation.ViewModels;
-using Recordum.Presentation.ViewModels.Backup;
 using Recordum.Presentation.ViewModels.Settings;
+using Recordum.UI.Behaviors;
 using Recordum.UI.Controls;
 using Recordum.UI.Diagnostics;
 using Recordum.UI.Views.Settings;
@@ -34,49 +36,38 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
         ArgumentNullException.ThrowIfNull(scopes);
         CategoryId = id;
         this.SetResourceReference(BackgroundProperty, "Brush.Background");
-        Header = id switch
-        {
-            SettingsCategoryId.Appearance => Strings.Settings_Category_Appearance,
-            SettingsCategoryId.Backup => Strings.Settings_Category_Backup,
-            SettingsCategoryId.Security => Strings.Settings_Category_Security,
-            _ => id.ToString(),
-        };
+        // Le pagine sono quelle del computer: qui i comandi si toccano col pollice, come nel resto del telefono.
+        Styles.Add(ThumbSized<Button>());
+        Styles.Add(ThumbSized<RadioButton>());
+        Styles.Add(ThumbSized<CheckBox>());
         _scope = scopes.CreateScope();
-        LoadingTask = LoadAsync();
+        var category = _scope.ServiceProvider.GetRequiredService<SettingsWindowViewModel>().Categories.Single(c => c.Id == id);
+        Header = category.Name;
+        LoadingTask = LoadAsync(category);
     }
 
-    private async Task LoadAsync()
+    private static Style ThumbSized<T>() where T : Control =>
+        new(x => x.OfType<T>()) { Setters = { new Setter(MinHeightProperty, 44d) } };
+
+    private async Task LoadAsync(SettingsCategory category)
     {
         try
         {
-            Control view;
-            switch (CategoryId)
+            var viewModel = await category.OpenAsync().ConfigureAwait(true);
+            if (_disposed) return;
+            var view = SettingsPageFactory.Create(viewModel);
+            if (view is SecurityPage securityPage)
             {
-                case SettingsCategoryId.Appearance:
-                    var appearance = _scope.ServiceProvider.GetRequiredService<SettingsViewModel>();
-                    await appearance.InitializeAsync().ConfigureAwait(true);
-                    if (_disposed) return;
-                    view = new AppearancePage { DataContext = appearance };
-                    break;
-                case SettingsCategoryId.Backup:
-                    var backup = _scope.ServiceProvider.GetRequiredService<DataAndBackupPageViewModel>();
-                    await backup.LoadAsync().ConfigureAwait(true);
-                    if (_disposed) return;
-                    view = new DataAndBackupPage { DataContext = backup };
-                    break;
-                case SettingsCategoryId.Security:
-                    var security = _scope.ServiceProvider.GetRequiredService<SecuritySettingsViewModel>();
-                    await security.InitializeAsync().ConfigureAwait(true);
-                    if (_disposed) return;
-                    var securityPage = new SecurityPage { DataContext = security };
-                    securityPage.ChoiceRequested += OnSecurityChoiceRequested;
-                    security.PropertyChanged += OnSecurityPropertyChanged;
-                    _securityPage = securityPage;
-                    _securityVm = security;
-                    view = securityPage;
-                    break;
-                default:
-                    return;
+                // Le righe di Sicurezza arrivano ai bordi dello schermo: il margine ce l'hanno dentro.
+                _securityPage = securityPage;
+                _securityVm = (SecuritySettingsViewModel)viewModel;
+                securityPage.ChoiceRequested += OnSecurityChoiceRequested;
+                _securityVm.PropertyChanged += OnSecurityPropertyChanged;
+            }
+            else
+            {
+                view.Margin = new Thickness(16, 12, 16, 24);
+                CommitOnEnter.Watch(view);
             }
 
             Content = new ScrollViewer
@@ -90,8 +81,14 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            if (!_disposed)
-                CrashLogger.Log("PhoneSettingsCategoryPage.LoadAsync", ex);
+            if (_disposed) return;
+            CrashLogger.Log("PhoneSettingsCategoryPage.LoadAsync", ex);
+            Content = new TextBlock
+            {
+                Text = Strings.Settings_LoadFailed,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(16),
+            };
         }
     }
 

@@ -115,20 +115,16 @@ public class SecurityPageTests
     }
 
     [AvaloniaFact]
-    public void Phone_settings_have_Security_and_the_computer_does_not()
+    public void The_phone_has_the_whole_Security_page_and_the_computer_only_how_it_opens()
     {
-        // Spec §8.6: l'onda 4 non tocca le Impostazioni del computer.
+        // Il blocco al rientro, le app recenti e il ripasso li applica solo la testa del telefono.
         var phoneDb = NewDb(new FakeKeys(AuthorPhone));
         using (var scope = phoneDb.Provider.CreateScope())
-            scope.ServiceProvider.GetRequiredService<SettingsWindowViewModel>().Categories
-                .Should().Contain(c => c.Id == SettingsCategoryId.Security && c.IsEnabled);
+            scope.ServiceProvider.GetRequiredService<SecuritySettingsViewModel>().ShowsWhileUsing.Should().BeTrue();
 
         var desktopDb = new PrivateDbHost("desktopsecurity");
         using (var scope = desktopDb.Provider.CreateScope())
-            scope.ServiceProvider.GetRequiredService<SettingsWindowViewModel>().Categories
-                .Should().NotContain(c => c.Id == SettingsCategoryId.Security);
-
-        PhoneShell.IsOpenableSettingsCategory(SettingsCategoryId.Security).Should().BeTrue();
+            scope.ServiceProvider.GetRequiredService<SecuritySettingsViewModel>().ShowsWhileUsing.Should().BeFalse();
     }
 
     [AvaloniaFact]

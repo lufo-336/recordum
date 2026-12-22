@@ -27,7 +27,6 @@ using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Backup;
 using Recordum.Presentation.ViewModels.Charts;
-using Recordum.Presentation.ViewModels.DiagnosticInfo;
 using Recordum.Presentation.ViewModels.Export;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
@@ -163,7 +162,7 @@ public static class RecordumServiceCollectionExtensions
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<Recordum.Presentation.ViewModels.Settings.GeneralSettingsViewModel>();
         services.AddTransient<Recordum.Presentation.ViewModels.Settings.SyncSettingsViewModel>();
-        services.AddTransient<Recordum.Presentation.ViewModels.Settings.SettingsWindowViewModel>();
+        services.AddTransient<Recordum.Presentation.ViewModels.Settings.AboutViewModel>();
         services.AddTransient<HabitEditorViewModel>();
         services.AddTransient<HabitTemplatePickerViewModel>();
         services.AddTransient<HabitBuilderViewModel>();
@@ -190,7 +189,6 @@ public static class RecordumServiceCollectionExtensions
         services.AddTransient<ChartsWorkspaceViewModel>();
 
         services.AddTransient<ExportDialogViewModel>();
-        services.AddTransient<DiagnosticInfoViewModel>();
 
         // Backup / Restore.
         services.AddScoped<IBackupLogService, BackupLogService>();
@@ -243,6 +241,7 @@ public static class RecordumServiceCollectionExtensions
         services.AddTransient<BackupHistoryViewModel>();
         services.AddTransient<BackupSettingsViewModel>();
         services.AddTransient<PhotoImportSettingsViewModel>();
+        services.AddTransient<DataAndBackupPageViewModel>();
         services.AddSingleton(new BackupSchedulerOptions());
         services.AddSingleton<BackupSchedulerHost>();
         services.AddSingleton<SyncSchedulerHost>();

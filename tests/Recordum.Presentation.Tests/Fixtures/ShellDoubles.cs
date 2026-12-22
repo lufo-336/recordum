@@ -3,6 +3,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Theming;
 using Recordum.Presentation.Services;
+using Recordum.Presentation.ViewModels.Settings;
 using Recordum.Presentation.ViewModels.Backup;
 using Recordum.Presentation.ViewModels.Export;
 using Recordum.Presentation.ViewModels.HabitBuilder;
@@ -36,6 +37,7 @@ public static class ShellDoubles
         services.AddSingleton<ICameraCapture, StubCameraCapture>();
         services.AddSingleton<IHabitNavigator, StubHabitNavigator>();
         services.AddSingleton<IClipboard, StubClipboard>();
+        services.AddSingleton(ShortcutList.None);
         services.AddSingleton<IScreenColorPicker, FakeScreenColorPicker>();
         services.AddSingleton<IAutoBackupKeyStore, FakeAutoBackupKeyStore>();
         services.AddSingleton<IEditorAvailability>(new FakeEditorAvailability(available: false));

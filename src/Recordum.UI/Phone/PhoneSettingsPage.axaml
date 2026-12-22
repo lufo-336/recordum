@@ -56,6 +56,7 @@
                              Foreground="{DynamicResource Brush.Text}"/>
                   <TextBlock x:Name="StatusText"
                              Text="{CompiledBinding Status}"
+                             IsVisible="{CompiledBinding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                              FontSize="{StaticResource FontSize.Small}"
                              TextTrimming="CharacterEllipsis"
                              Foreground="{DynamicResource Brush.TextMuted}"/>

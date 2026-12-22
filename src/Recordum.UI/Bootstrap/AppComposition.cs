@@ -1,10 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
-using Recordum.Presentation.ViewModels.Backup;
+using Recordum.Presentation.ViewModels.Settings;
 using Recordum.UI.Diagnostics;
 using Recordum.UI.Views;
 
@@ -50,8 +51,8 @@ public static class AppComposition
         return services.BuildServiceProvider();
     }
 
-    /// <summary>Registrazioni che dipendono da una scelta della testa: densità predefinita della Home e visibilità
-    /// della riga chiave dispositivo nella pagina Dati e backup.</summary>
+    /// <summary>Registrazioni che dipendono da una scelta della testa: densità predefinita della Home e quali categorie
+    /// delle Impostazioni si aprono.</summary>
     public static void AddHeadDependentServices(IServiceCollection services, IAppHead head)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -59,14 +60,8 @@ public static class AppComposition
 
         services.AddSingleton(sp => new HomeRowsPreference(
             sp.GetRequiredService<IAppSettingService>(), head.DefaultHomeRows));
-        services.AddTransient(sp => new DataAndBackupPageViewModel(
-            sp.GetRequiredService<BackupSettingsViewModel>(),
-            sp.GetRequiredService<BackupHistoryViewModel>(),
-            sp.GetRequiredService<IBackupDialogLauncher>(),
-            sp.GetRequiredService<ISecretStore>(),
-            sp.GetRequiredService<IConfirmationDialog>(),
-            sp.GetRequiredService<PhotoImportSettingsViewModel>(),
-            showDeviceKey: head.ShowsDeviceKeyInBackupPage));
+        services.AddTransient(sp => new SettingsWindowViewModel(
+            SettingsCategories.Create(sp, head.RunsSync), sp.GetService<ILogger<SettingsWindowViewModel>>()));
     }
 
     /// <summary>Dove vive la passphrase dell'auto-backup: DPAPI su Windows (come WPF), il portachiavi altrove.</summary>

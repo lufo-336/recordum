@@ -7,11 +7,13 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Theming;
+using Recordum.Data.Security;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Backup;
 using Recordum.Presentation.ViewModels.Export;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
+using Recordum.Presentation.ViewModels.Settings;
 using Recordum.UI.Services;
 using Recordum.UI.Services.Null;
 
@@ -66,12 +68,21 @@ public static class AvaloniaShellServices
         services.AddSingleton<IOpenFileDialog>(_ => new AvaloniaOpenFileDialog(TopmostWindow));
         services.AddSingleton<IFolderPicker>(_ => new AvaloniaFolderPicker(TopmostWindow));
         services.AddSingleton<IFolderOpener>(_ => new AvaloniaFolderOpener(TopmostWindow));
-        services.AddSingleton<IClipboard, NullClipboard>();
+        services.AddSingleton<IClipboard>(_ => new AvaloniaClipboard(TopmostWindow));
+        services.AddSingleton(_ => DesktopShortcuts.Create());   // una fabbrica: le parole si leggono dopo aver scelto la lingua
         services.TryAddSingleton<ICameraCapture, NullCameraCapture>();
         services.AddSingleton<IDeviceKeyAccess>(sp => new DesktopDeviceKeyAccess(
             sp.GetRequiredService<ISecretStore>(),
             sp.GetRequiredService<IDbKeyProvider>(),
             sp.GetService<IAppHead>()?.UsesWindowsDpapi ?? OperatingSystem.IsWindows()));
+
+        // Impostazioni › Sicurezza sul computer: come si apre Recordum. Il blocco al rientro è solo del telefono.
+        services.AddSingleton<SecurityPreferences>();
+        services.AddSingleton<IPassphraseCheck, PassphraseCheck>();
+        services.AddSingleton<PassphraseAttempts>();
+        services.AddTransient(sp => new SecuritySettingsViewModel(
+            sp.GetRequiredService<IDeviceKeyAccess>(), sp.GetRequiredService<SecurityPreferences>(),
+            sp.GetRequiredService<IPassphraseCheck>(), sp.GetRequiredService<PassphraseAttempts>(), SecuritySurface.Computer));
 
         return services;
     }

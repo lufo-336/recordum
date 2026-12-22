@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
-using Recordum.Presentation.ViewModels.Backup;
+using Recordum.Presentation.ViewModels.Settings;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Tests.Fixtures;
 using Xunit;
@@ -39,28 +39,23 @@ public sealed class AppCompositionTests : IDisposable
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task DataAndBackupPageViewModel_reads_device_key_only_when_head_shows_it(bool showsDeviceKey)
+    public async Task The_head_decides_whether_Sync_opens_and_only_Security_reads_the_device_key(bool runsSync)
     {
         var options = RecordumOptions.Resolve([RecordumOptions.DataDirectoryArgument, _dir], _ => null);
         var secrets = new CountingSecretStore();
-        var head = new FakeAppHead
-        {
-            UsesWindowsDpapi = false,
-            ShowsDeviceKeyInBackupPage = showsDeviceKey,
-        };
-
-        using var sp = AppComposition.BuildServices(options, new FixedKey(), secrets, head);
+        using var sp = AppComposition.BuildServices(options, new FixedKey(), secrets, new FakeAppHead { UsesWindowsDpapi = false, RunsSync = runsSync });
         await AppComposition.InitializeAsync(sp);
 
-        var vm = sp.GetRequiredService<DataAndBackupPageViewModel>();
-        vm.ShowDeviceKey.Should().Be(showsDeviceKey);
+        await using var scope = sp.CreateAsyncScope();
+        var settings = scope.ServiceProvider.GetRequiredService<SettingsWindowViewModel>();
+        settings.Categories.Single(c => c.Id == SettingsCategoryId.Sync).IsEnabled.Should().Be(runsSync);
 
-        await vm.LoadAsync(TestContext.Current.CancellationToken);
+        await settings.SelectAsync(SettingsCategoryId.General);
+        await settings.SelectAsync(SettingsCategoryId.Backup);
+        secrets.Reads.Should().NotContain(SecretKind.DbKey, "chi guarda un'altra categoria non deve vedere il portachiavi aprirsi");
 
-        if (showsDeviceKey)
-            secrets.Reads.Should().ContainSingle(k => k == SecretKind.DbKey);
-        else
-            secrets.Reads.Should().NotContain(SecretKind.DbKey);
+        await settings.SelectAsync(SettingsCategoryId.Security);
+        settings.Page.Should().BeOfType<SecuritySettingsViewModel>();
     }
 
     public void Dispose()

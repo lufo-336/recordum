@@ -17,12 +17,6 @@
       <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
-    <Style Selector="RadioButton.opening">
-      <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-      <Setter Property="Margin" Value="0,0,0,8"/>
-      <Setter Property="Cursor" Value="Hand"/>
-    </Style>
     <Style Selector="Button.settingsrow">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
@@ -53,40 +47,7 @@
   </UserControl.Styles>
 
   <StackPanel Spacing="0" Margin="0,16,0,24">
-    <StackPanel Margin="16,0,16,16" Spacing="8">
-      <TextBlock Classes="group" Text="{x:Static res:Strings.Security_Group_Opening}"/>
-
-      <ItemsControl ItemsSource="{CompiledBinding Opening.Choices}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="settings:SecurityChoice">
-            <RadioButton Classes="opening"
-                         GroupName="Opening"
-                         local:SecurityPage.OpeningModeValue="{CompiledBinding Value}"
-                         IsChecked="{CompiledBinding IsSelected, Mode=OneWay}"
-                         Command="{CompiledBinding $parent[ItemsControl].((settings:SecuritySettingsViewModel)DataContext).Opening.SelectCommand}"
-                         CommandParameter="{CompiledBinding}">
-              <StackPanel Spacing="2">
-                <TextBlock FontWeight="SemiBold"
-                           FontSize="{StaticResource FontSize.Body}"
-                           Foreground="{DynamicResource Brush.Text}"
-                           TextWrapping="Wrap"
-                           Text="{CompiledBinding Title}"/>
-                <TextBlock Classes="hint"
-                           IsVisible="{CompiledBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}"
-                           Text="{CompiledBinding Hint}"/>
-              </StackPanel>
-            </RadioButton>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-
-      <TextBlock Name="OpeningErrorText"
-                 IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                 Foreground="{DynamicResource Brush.Danger}"
-                 FontSize="{StaticResource FontSize.Small}"
-                 TextWrapping="Wrap"
-                 Text="{CompiledBinding ErrorMessage}"/>
-    </StackPanel>
+    <local:SecurityOpeningView Margin="16,0,16,16"/>
 
     <Border Height="1" Background="{DynamicResource Brush.Border}" Margin="0,0,0,16"/>
 
@@ -96,6 +57,8 @@
 
     <Button Name="RelockRow"
             Classes="settingsrow"
+            AutomationProperties.Name="{x:Static res:Strings.Security_Relock}"
+            AutomationProperties.HelpText="{CompiledBinding RelockSummary}"
             IsVisible="{CompiledBinding ShowsRelock}"
             Click="OnRelockClick">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
@@ -143,6 +106,8 @@
 
     <Button Name="ReminderRow"
             Classes="settingsrow"
+            AutomationProperties.Name="{x:Static res:Strings.Security_Reminder}"
+            AutomationProperties.HelpText="{CompiledBinding ReminderSummary}"
             Click="OnReminderClick">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
         <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
@@ -163,6 +128,8 @@
 
     <Button Name="ChangePassphraseRow"
             Classes="settingsrow"
+            AutomationProperties.Name="{x:Static res:Strings.Security_ChangePassphrase}"
+            AutomationProperties.HelpText="{x:Static res:Strings.Settings_ComingSoon}"
             IsEnabled="{CompiledBinding CanChangePassphrase}"
             Opacity="0.5">
       <StackPanel VerticalAlignment="Center" Spacing="2">

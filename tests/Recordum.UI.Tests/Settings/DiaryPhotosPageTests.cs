@@ -11,7 +11,8 @@ using Xunit;
 
 namespace Recordum.UI.Tests.Settings;
 
-public class DataAndBackupPagePhotoTests
+/// <summary>Impostazioni › Diario e foto: come si conservano le foto (D10).</summary>
+public class DiaryPhotosPageTests
 {
     private static readonly PrivateDbHost Host = new("recordum-ui-photos-page");
 
@@ -24,9 +25,9 @@ public class DataAndBackupPagePhotoTests
     public async Task The_photo_section_has_three_choices_and_the_gps_warning_only_for_the_original()
     {
         using var scope = Host.Provider.CreateScope();
-        var vm = scope.ServiceProvider.GetRequiredService<DataAndBackupPageViewModel>();
+        var vm = scope.ServiceProvider.GetRequiredService<PhotoImportSettingsViewModel>();
         await vm.LoadAsync();
-        var window = new Window { Width = 640, Height = 900, Content = new DataAndBackupPage { DataContext = vm } };
+        var window = new Window { Width = 640, Height = 900, Content = new DiaryPhotosPage { DataContext = vm } };
         window.Show();
         PrivateDbHost.Pump();
         try
@@ -34,17 +35,17 @@ public class DataAndBackupPagePhotoTests
             var radios = PhotoRadios
                 .Select(n => Find<RadioButton>(window, n)).ToList();
             radios.Select(r => r.IsChecked == true).Should().Equal([true, false, false], "il predefinito e' Ridimensiona e pulisci");
-            Find<TextBlock>(window, "PhotoGpsWarning").IsEffectivelyVisible.Should().BeFalse();
+            Find<Border>(window, "PhotoGpsWarning").IsEffectivelyVisible.Should().BeFalse();
 
             radios[2].IsChecked = true;
             PrivateDbHost.Pump();
-            vm.Photos.Mode.Should().Be(PhotoImportMode.KeepOriginal);
-            Find<TextBlock>(window, "PhotoGpsWarning").IsEffectivelyVisible.Should().BeTrue();
+            vm.Mode.Should().Be(PhotoImportMode.KeepOriginal);
+            Find<Border>(window, "PhotoGpsWarning").IsEffectivelyVisible.Should().BeTrue();
 
             radios[1].IsChecked = true;
             PrivateDbHost.Pump();
-            vm.Photos.Mode.Should().Be(PhotoImportMode.CleanOnly);
-            Find<TextBlock>(window, "PhotoGpsWarning").IsEffectivelyVisible.Should().BeFalse();
+            vm.Mode.Should().Be(PhotoImportMode.CleanOnly);
+            Find<Border>(window, "PhotoGpsWarning").IsEffectivelyVisible.Should().BeFalse();
         }
         finally { window.Close(); }
     }
@@ -53,14 +54,14 @@ public class DataAndBackupPagePhotoTests
     public async Task A_failed_save_of_the_setting_is_shown_on_the_page()
     {
         using var scope = Host.Provider.CreateScope();
-        var vm = scope.ServiceProvider.GetRequiredService<DataAndBackupPageViewModel>();
+        var vm = scope.ServiceProvider.GetRequiredService<PhotoImportSettingsViewModel>();
         await vm.LoadAsync();
-        var window = new Window { Width = 640, Height = 900, Content = new DataAndBackupPage { DataContext = vm } };
+        var window = new Window { Width = 640, Height = 900, Content = new DiaryPhotosPage { DataContext = vm } };
         window.Show();
         try
         {
             Find<TextBlock>(window, "PhotoError").IsEffectivelyVisible.Should().BeFalse();
-            vm.Photos.ErrorMessage = "boom";
+            vm.ErrorMessage = "boom";
             PrivateDbHost.Pump();
             var error = Find<TextBlock>(window, "PhotoError");
             error.IsEffectivelyVisible.Should().BeTrue();

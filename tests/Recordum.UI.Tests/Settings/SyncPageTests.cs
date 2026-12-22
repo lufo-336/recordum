@@ -11,10 +11,10 @@ using Recordum.Core.Abstractions.Theming;
 using Recordum.Core.Enums;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Settings;
-using Recordum.UI.Services;
 using Recordum.UI.Tests.Fixtures;
 using Recordum.UI.Views.Settings;
 using Xunit;
+using static Recordum.UI.Tests.Settings.SettingsHarness;
 
 namespace Recordum.UI.Tests.Settings;
 
@@ -73,25 +73,8 @@ public class SyncPageTests
             s.AddSingleton<ISyncService>(new FakeSyncService(joinState));
         });
 
-    private static async Task<(SettingsWindow Window, Task Shown)> OpenAsync(
-        PrivateDbHost host, ThemeVariant? variant = null)
-    {
-        var launcher = new AvaloniaSettingsWindowLauncher(host.Provider, () => null);
-        SettingsWindow? created = null;
-        launcher.WindowCreatedForTests += w =>
-        {
-            created = (SettingsWindow)w;
-            if (variant is not null) w.RequestedThemeVariant = variant;
-        };
-        var shown = launcher.ShowAsync(SettingsCategoryId.Sync);
-        for (var i = 0; i < 200 && created is not { IsVisible: true }; i++) { await Task.Delay(25); PrivateDbHost.Pump(); }
-        created.Should().NotBeNull();
-        PrivateDbHost.Pump();
-        return (created!, shown);
-    }
-
-    private static T Find<T>(Control root, string name) where T : Control =>
-        root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    private static Task<(SettingsWindow Window, Task Shown)> OpenAsync(PrivateDbHost host, ThemeVariant? variant = null) =>
+        SettingsHarness.OpenAsync(host.Provider, SettingsCategoryId.Sync, variant, width: 640);
 
     [AvaloniaFact]
     public async Task SyncPageShowsEveryItemWithExplanation()
@@ -100,8 +83,7 @@ public class SyncPageTests
         var (window, shown) = await OpenAsync(NewHost("sync-items", SyncJoinState.NeedsChoice));
         try
         {
-            Find<RadioButton>(window, "SyncTab").IsChecked.Should().BeTrue();
-            var page = Find<SyncPage>(window, "SyncPage");
+            var page = Page<SyncPage>(window);
             page.IsVisible.Should().BeTrue();
 
             string[] hintNames =
@@ -161,7 +143,7 @@ public class SyncPageTests
         var (window, shown) = await OpenAsync(NewHost("sync-joined", SyncJoinState.Joined));
         try
         {
-            var page = Find<SyncPage>(window, "SyncPage");
+            var page = Page<SyncPage>(window);
             Find<Border>(page, "JoinSection").IsVisible.Should().BeFalse();
         }
         finally
@@ -182,7 +164,7 @@ public class SyncPageTests
             variant == "dark" ? ThemeVariant.Dark : ThemeVariant.Light);
         try
         {
-            var page = Find<SyncPage>(window, "SyncPage");
+            var page = Page<SyncPage>(window);
             page.IsVisible.Should().BeTrue();
             Find<TextBlock>(page, "AutoMergeHint").Bounds.Height.Should().BeGreaterThan(0);
             Find<ItemsControl>(page, "StatusList").Items.Count.Should().BeGreaterThan(0);
@@ -251,7 +233,7 @@ public class SyncPageTests
         var (window, shown) = await OpenAsync(host, variant == "dark" ? ThemeVariant.Dark : ThemeVariant.Light);
         try
         {
-            var page = Find<SyncPage>(window, "SyncPage");
+            var page = Page<SyncPage>(window);
             var section = Find<StackPanel>(page, "ItemsToFixSection");
             section.IsVisible.Should().BeTrue();
 
@@ -314,7 +296,7 @@ public class SyncPageTests
         var (window, shown) = await OpenAsync(host);
         try
         {
-            var page = Find<SyncPage>(window, "SyncPage");
+            var page = Page<SyncPage>(window);
             Find<Button>(page, "ItemsToFixToggle").Command!.Execute(null);
             PrivateDbHost.Pump();
 

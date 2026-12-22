@@ -6,6 +6,25 @@
              x:Class="Recordum.UI.Views.Settings.SecurityConfirmSheet"
              x:DataType="settings:SecuritySettingsViewModel"
              FontFamily="{DynamicResource Font.Default}">
+  <UserControl.Styles>
+    <!-- Sul telefono due bottoni larghi, uno sopra l'altro, a portata di pollice; dentro una pagina del computer
+         (classe "inline") affiancati a destra, come nelle altre finestre. -->
+    <Style Selector="ReversibleStackPanel#Actions > Button">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="44"/>
+    </Style>
+    <Style Selector=":is(UserControl).inline ReversibleStackPanel#Actions">
+      <Setter Property="Orientation" Value="Horizontal"/>
+      <Setter Property="ReverseOrder" Value="True"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+    </Style>
+    <Style Selector=":is(UserControl).inline ReversibleStackPanel#Actions > Button">
+      <Setter Property="MinHeight" Value="0"/>
+    </Style>
+  </UserControl.Styles>
+
   <StackPanel Spacing="10">
     <TextBlock Text="{x:Static res:Strings.Security_Confirm_Title}"
                FontSize="17"
@@ -36,21 +55,15 @@
                Foreground="{DynamicResource Brush.Danger}"
                FontSize="{StaticResource FontSize.Small}"/>
 
-    <Button Name="ConfirmPassphraseButton"
-            Classes="primary"
-            HorizontalAlignment="Stretch"
-            HorizontalContentAlignment="Center"
-            VerticalContentAlignment="Center"
-            MinHeight="44"
-            Command="{CompiledBinding ConfirmPassphraseCommand}"
-            Content="{x:Static res:Strings.Security_Confirm_Submit}"/>
+    <ReversibleStackPanel Name="Actions" Spacing="10">
+      <Button Name="ConfirmPassphraseButton"
+              Classes="primary"
+              Command="{CompiledBinding ConfirmPassphraseCommand}"
+              Content="{x:Static res:Strings.Security_Confirm_Submit}"/>
 
-    <Button Name="ConfirmCancelButton"
-            HorizontalAlignment="Stretch"
-            HorizontalContentAlignment="Center"
-            VerticalContentAlignment="Center"
-            MinHeight="44"
-            Command="{CompiledBinding CancelConfirmCommand}"
-            Content="{x:Static res:Strings.Dialog_Cancel}"/>
+      <Button Name="ConfirmCancelButton"
+              Command="{CompiledBinding CancelConfirmCommand}"
+              Content="{x:Static res:Strings.Dialog_Cancel}"/>
+    </ReversibleStackPanel>
   </StackPanel>
 </UserControl>

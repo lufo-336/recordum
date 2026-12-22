@@ -54,6 +54,7 @@ public static class PhoneShellServices
             sp.GetRequiredService<RecordumOptions>().TempDirectory));
         services.AddSingleton<IFolderPicker, NullFolderPicker>();
         services.AddSingleton<IFolderOpener, NullFolderOpener>();
+        services.AddSingleton(ShortcutList.None);
 
         services.AddSingleton<SecurityPreferences>();
         services.AddSingleton<IPassphraseCheck, PassphraseCheck>();

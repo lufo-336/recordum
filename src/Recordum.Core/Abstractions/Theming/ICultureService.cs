@@ -1,3 +1,4 @@
+using System.Globalization;
 using Recordum.Core.Enums;
 
 namespace Recordum.Core.Abstractions.Theming;
@@ -17,6 +18,14 @@ public interface ICultureService
     /// <summary>Which culture formats dates and numbers — and therefore which decimal separator the
     /// numeric fields accept.</summary>
     AppCulture Format { get; }
+
+    /// <summary>True while the saved choices would read differently from what the process started with: the only case in
+    /// which "restart to see it" is worth saying. Choosing by name what the system already speaks changes nothing.</summary>
+    bool RestartNeeded { get; }
+
+    /// <summary>The culture a format choice stands for. <see cref="AppCulture.System"/> is the operating system's own, not
+    /// the one currently applied to the process.</summary>
+    CultureInfo ResolveFormat(AppCulture choice);
 
     ValueTask InitializeAsync(CancellationToken ct = default);
 

@@ -57,14 +57,6 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public async Task ShowDiagnosticInfo_opens_settings_window_at_diagnostics_category()
-    {
-        var (sut, parts) = CreateSut();
-        await sut.ShowDiagnosticInfoCommand.ExecuteAsync(null);
-        parts.SettingsLauncher.ShowCalls.Should().Equal(SettingsCategoryId.Diagnostics);
-    }
-
-    [Fact]
     public async Task ShowSettings_opens_settings_window_at_default_category()
     {
         var (sut, parts) = CreateSut();

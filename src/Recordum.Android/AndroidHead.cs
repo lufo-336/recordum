@@ -35,8 +35,6 @@ public sealed class AndroidHead : IAppHead
 
     public bool UsesWindowsDpapi => false;
 
-    public bool ShowsDeviceKeyInBackupPage => false;
-
     public HomeRows DefaultHomeRows => HomeRows.Compact;
 
     public bool RunsSync => false;

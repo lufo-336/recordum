@@ -51,10 +51,9 @@ public sealed class HeadCompositionTests : IDisposable
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Dpapi_heads_hide_the_device_key_and_keep_the_auto_backup_passphrase_in_dpapi(bool dpapi)
+    public void Dpapi_heads_keep_the_auto_backup_passphrase_in_dpapi(bool dpapi)
     {
         using var sp = Build(new FakeAppHead { UsesWindowsDpapi = dpapi });
-        sp.GetRequiredService<DataAndBackupPageViewModel>().ShowDeviceKey.Should().Be(!dpapi);
         var store = sp.GetRequiredService<IAutoBackupKeyStore>();
 #pragma warning disable CA1416 // solo il tipo, non lo si usa: DPAPI non viene chiamata
         if (dpapi) store.Should().BeOfType<DpapiAutoBackupKeyStore>();

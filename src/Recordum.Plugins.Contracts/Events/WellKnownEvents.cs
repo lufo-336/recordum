@@ -28,4 +28,5 @@ public static class WellKnownEvents
 
     public static readonly EventName AppThemeChanged = new("app.theme.changed");
     public static readonly EventName AppLocaleChanged = new("app.locale.changed");
+    public static readonly EventName AppDayStartChanged = new("app.day_start.changed");
 }

@@ -193,6 +193,8 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         Track(events?.SubscribeOnUi(WellKnownEvents.TimerPaused, OnRowsInvalidated));
         Track(events?.SubscribeOnUi(WellKnownEvents.TimerResumed, OnRowsInvalidated));
         Track(events?.SubscribeOnUi(WellKnownEvents.TimerStopped, OnRowsInvalidated));
+        // Impostazioni › Generale: con un altro inizio della giornata "oggi" può essere un altro giorno.
+        Track(events?.SubscribeOnUi(WellKnownEvents.AppDayStartChanged, OnRowsInvalidated));
     }
 
     private readonly bool _sessionToggleFromHome;

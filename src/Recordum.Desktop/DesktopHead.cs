@@ -32,8 +32,6 @@ public sealed class DesktopHead(IReadOnlyList<string> args) : IAppHead
 
     public bool UsesWindowsDpapi => OperatingSystem.IsWindows();
 
-    public bool ShowsDeviceKeyInBackupPage => !UsesWindowsDpapi;
-
     public HomeRows DefaultHomeRows => HomeRows.Comfortable;
 
     public bool RunsSync => true;

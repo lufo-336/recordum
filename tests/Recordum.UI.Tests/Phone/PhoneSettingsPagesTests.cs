@@ -33,7 +33,9 @@ public class PhoneSettingsPagesTests
 {
     private sealed record Shown(Window Window, PhoneShell Shell, PhoneSettingsPage SettingsPage, PhoneNavigator Navigator);
 
-    private static PrivateDbHost NewDb() => new("phonesettings", s => s.AddRecordumPhoneShell());
+    // La testa del telefono: non unisce, e la sua Home parte compatta.
+    private static PrivateDbHost NewDb() => new("phonesettings", s => s.AddRecordumPhoneShell(),
+        new FakeAppHead { RunsSync = false, DefaultHomeRows = HomeRows.Compact });
 
     private static async Task<Shown> ShowAsync(PrivateDbHost db, bool openSettingsTab = true)
     {
@@ -136,7 +138,9 @@ public class PhoneSettingsPagesTests
                 var status = button.GetVisualDescendants().OfType<TextBlock>()
                     .Single(t => t.Name == "StatusText");
 
-                if (category.Id is SettingsCategoryId.Appearance or SettingsCategoryId.Backup or SettingsCategoryId.Security)
+                category.IsEnabled.Should().Be(category.Id != SettingsCategoryId.Sync, "sul telefono manca solo Unisci");
+                status.IsVisible.Should().Be(!string.IsNullOrEmpty(status.Text), "una riga vuota sotto il nome lo sposterebbe dal centro");
+                if (category.IsEnabled)
                 {
                     button.Opacity.Should().Be(1.0);
                     chevron.IsVisible.Should().BeTrue();
@@ -148,6 +152,87 @@ public class PhoneSettingsPagesTests
                     status.Text.Should().Be(Strings.Settings_ComingSoon);
                 }
             }
+        }
+        finally { s.Window.Close(); }
+    }
+
+    public static TheoryData<SettingsCategoryId, Type> OpenCategories => new()
+    {
+        { SettingsCategoryId.General, typeof(GeneralPage) },
+        { SettingsCategoryId.Appearance, typeof(AppearancePage) },
+        { SettingsCategoryId.Diary, typeof(DiaryPhotosPage) },
+        { SettingsCategoryId.Backup, typeof(DataAndBackupPage) },
+        { SettingsCategoryId.Security, typeof(SecurityPage) },
+        { SettingsCategoryId.About, typeof(AboutPage) },
+    };
+
+    [AvaloniaTheory]
+    [MemberData(nameof(OpenCategories))]
+    public async Task Every_open_category_has_its_page_within_the_screen(SettingsCategoryId id, Type page)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Application.Current!;
+        var before = app.RequestedThemeVariant;
+        try
+        {
+            foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            {
+                app.RequestedThemeVariant = variant;
+                var s = await ShowAsync(NewDb());
+                try
+                {
+                    Tap(s.Window, Row(s, id));
+                    var opened = await WaitForCategoryPageAsync(s);
+
+                    opened.GetVisualDescendants().OfType<Control>().Single(page.IsInstanceOfType).Bounds.Width.Should().BeGreaterThan(300);
+                    AssertPageLayout(s.Window, opened);
+                    AccessibilityProbe.TypeNamedControls(opened).Should().BeEmpty("ogni comando ha un nome vero per TalkBack");
+                    opened.GetVisualDescendants().OfType<Button>()
+                        .Where(b => b is not Avalonia.Controls.RepeatButton && b.TemplatedParent is null && b.IsEffectivelyVisible)
+                        .Where(b => b.FindAncestorOfType<DayHeaderView>() is null)   // l'anteprima è un disegno, non si tocca
+                        .Where(b => b is not ToggleSwitch && b.Bounds.Height < 44)
+                        .Select(b => $"{b.Name} {b.Bounds.Height}").Should().BeEmpty("si tocca col pollice");
+                    opened.GetVisualDescendants().OfType<DayHeaderView>().Where(h => h.Bounds.Height > 34).Should().BeEmpty("l'anteprima resta com'è nella Home");
+                    ScreenshotProbeTests.Capture(s.Window, $"phone-category-{id}-{variant}".ToLowerInvariant());
+                }
+                finally { s.Window.Close(); }
+            }
+        }
+        finally { app.RequestedThemeVariant = before; }
+    }
+
+    [AvaloniaFact]
+    public async Task On_the_phone_About_has_no_folder_to_open_and_no_shortcuts()
+    {
+        using var _ = TestCulture.Pin();
+        var s = await ShowAsync(NewDb());
+        try
+        {
+            Tap(s.Window, Row(s, SettingsCategoryId.About));
+            var opened = await WaitForCategoryPageAsync(s);
+            var seen = opened.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).Select(c => c.Name).ToList();
+            seen.Should().NotContain("OpenDataFolderButton").And.NotContain("ShortcutRows");
+            opened.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CopyDetailsButton").IsEffectivelyVisible.Should().BeTrue();
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task A_category_that_cannot_be_read_says_so_instead_of_staying_empty()
+    {
+        using var _ = TestCulture.Pin();
+        var db = new PrivateDbHost("phonesettingsbroken", s =>
+        {
+            s.AddRecordumPhoneShell();
+            s.AddTransient(_ => new SettingsWindowViewModel([new SettingsCategory(SettingsCategoryId.General, "Rotta", "Icon.Settings",
+                _ => throw new InvalidOperationException("boom"))]));
+        });
+        var s = await ShowAsync(db);
+        try
+        {
+            Tap(s.Window, Row(s, SettingsCategoryId.General));
+            var opened = await WaitForCategoryPageAsync(s);
+            opened.GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.IsEffectivelyVisible && t.Text == Strings.Settings_LoadFailed);
         }
         finally { s.Window.Close(); }
     }

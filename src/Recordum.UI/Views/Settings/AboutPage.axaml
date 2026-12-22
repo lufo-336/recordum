@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.Settings"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:ctl="using:Recordum.UI.Controls"
+             x:Class="Recordum.UI.Views.Settings.AboutPage"
+             x:DataType="vm:AboutViewModel">
+  <!-- Impostazioni › Informazioni: che versione è, dove stanno i dati, le scorciatoie, i dettagli per una segnalazione. -->
+  <StackPanel>
+    <TextBlock Text="Recordum" FontFamily="{DynamicResource Font.Serif}" FontSize="28" FontWeight="SemiBold"
+               Foreground="{DynamicResource Brush.Text}" Margin="0,6,0,2"/>
+    <SelectableTextBlock x:Name="VersionText" FontSize="{StaticResource FontSize.Label}" TextWrapping="Wrap"
+                         Foreground="{DynamicResource Brush.TextMuted}" Text="{CompiledBinding VersionText}"/>
+    <TextBlock Classes="settingslead" Margin="0,8,0,8" Text="{x:Static res:Strings.About_License}"/>
+
+    <ctl:SettingRow Title="{x:Static res:Strings.About_DataFolder}" Hint="{CompiledBinding DataFolder}"
+                    IsVisible="{CompiledBinding CanOpenDataFolder}">
+      <Button x:Name="OpenDataFolderButton" Content="{x:Static res:Strings.Backup_History_OpenFolder}"
+              Command="{CompiledBinding OpenDataFolderCommand}"/>
+    </ctl:SettingRow>
+
+    <StackPanel IsVisible="{CompiledBinding HasShortcuts}">
+      <TextBlock Classes="settingssection" Text="{x:Static res:Strings.About_Shortcuts}"/>
+      <ItemsControl x:Name="ShortcutRows" ItemsSource="{CompiledBinding Shortcuts}" Focusable="False">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ShortcutRow">
+            <Grid ColumnDefinitions="150,*" ColumnSpacing="16" Margin="0,4">
+              <TextBlock FontSize="{StaticResource FontSize.Label}" FontWeight="Medium" TextWrapping="Wrap"
+                         Foreground="{DynamicResource Brush.Text}" Text="{CompiledBinding Keys}"/>
+              <TextBlock Grid.Column="1" FontSize="{StaticResource FontSize.Label}" TextWrapping="Wrap"
+                         Foreground="{DynamicResource Brush.TextMuted}" Text="{CompiledBinding Description}"/>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <TextBlock Classes="settingssection" Text="{x:Static res:Strings.About_Details}"/>
+    <TextBlock Classes="settingshint" Text="{x:Static res:Strings.About_Details_Hint}"/>
+    <Border Background="{DynamicResource Brush.Surface}" CornerRadius="6" Padding="12,8" Margin="0,8,0,10">
+      <ItemsControl x:Name="DetailRows" ItemsSource="{CompiledBinding Details}" Focusable="False">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:DetailRow">
+            <Grid ColumnDefinitions="138,*" ColumnSpacing="12" Margin="0,2">
+              <TextBlock FontSize="{StaticResource FontSize.Small}" TextWrapping="Wrap"
+                         Foreground="{DynamicResource Brush.TextMuted}" Text="{CompiledBinding Label}"/>
+              <TextBlock Grid.Column="1" FontSize="{StaticResource FontSize.Small}" TextWrapping="Wrap"
+                         Foreground="{DynamicResource Brush.Text}" Text="{CompiledBinding Value}"/>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+    <WrapPanel ItemSpacing="10">
+      <Button x:Name="CopyDetailsButton" Content="{x:Static res:Strings.About_Details_Copy}"
+              Command="{CompiledBinding CopyDetailsCommand}"/>
+      <TextBlock x:Name="DetailsCopiedText" Classes="settingshint" VerticalAlignment="Center"
+                 AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{CompiledBinding DetailsCopied}" Text="{x:Static res:Strings.About_Details_Copied}"/>
+    </WrapPanel>
+  </StackPanel>
+</UserControl>

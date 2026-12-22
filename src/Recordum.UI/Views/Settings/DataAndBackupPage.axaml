@@ -3,14 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
              xmlns:res="using:Recordum.Presentation.Resources"
-             xmlns:conv="using:Recordum.UI.Converters"
-             xmlns:enums="using:Recordum.Core.Enums"
              x:Class="Recordum.UI.Views.Settings.DataAndBackupPage"
              x:DataType="vm:DataAndBackupPageViewModel">
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="24" Spacing="6">
-      <TextBlock Classes="h1" FontFamily="{DynamicResource Font.Serif}" FontSize="22" Margin="0,0,0,8"
-                 TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_DataAndBackup}"/>
+  <StackPanel>
+    <StackPanel Spacing="6">
 
       <!-- Backup automatico -->
       <StackPanel Name="AutoBackupPanel" Spacing="6" IsVisible="{CompiledBinding Settings.CanPickFolder}">
@@ -98,37 +94,6 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-
-      <!-- Foto: come si conservano quelle scelte per le voci del diario (D10) -->
-      <StackPanel Name="PhotosPanel" Spacing="4" Margin="0,16,0,0">
-        <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.Settings_Photos_Title}"/>
-        <RadioButton Name="PhotoModeResizeAndClean" GroupName="PhotoMode"
-                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.ResizeAndClean}}">
-          <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_Photos_Mode_ResizeAndClean}"/>
-        </RadioButton>
-        <RadioButton Name="PhotoModeCleanOnly" GroupName="PhotoMode"
-                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.CleanOnly}}">
-          <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_Photos_Mode_CleanOnly}"/>
-        </RadioButton>
-        <RadioButton Name="PhotoModeKeepOriginal" GroupName="PhotoMode"
-                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.KeepOriginal}}">
-          <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_Photos_Mode_KeepOriginal}"/>
-        </RadioButton>
-        <TextBlock Name="PhotoGpsWarning" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
-                   IsVisible="{CompiledBinding Photos.ShowsGpsWarning}" Text="{x:Static res:Strings.Settings_Photos_GpsWarning}"/>
-        <TextBlock Name="PhotoError" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
-                   IsVisible="{CompiledBinding Photos.ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                   Text="{CompiledBinding Photos.ErrorMessage}"/>
-      </StackPanel>
-
-      <!-- Chiave del dispositivo: solo dove c'e' un portachiavi (la decide la composizione) -->
-      <StackPanel Name="DeviceKeyPanel" Spacing="6" Margin="0,16,0,0" IsVisible="{CompiledBinding ShowDeviceKey}">
-        <TextBlock Name="DeviceKeyText" TextWrapping="Wrap" Text="{CompiledBinding DeviceKeyText}"/>
-        <Button Name="ForgetButton" HorizontalAlignment="Left" Content="{x:Static res:Strings.Settings_DeviceKey_Forget}"
-                IsEnabled="{CompiledBinding IsDeviceKeyRemembered}" Command="{CompiledBinding ForgetDeviceKeyCommand}"/>
-        <TextBlock Name="DeviceKeyError" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
-                   Text="{CompiledBinding DeviceKeyError}"/>
-      </StackPanel>
     </StackPanel>
-  </ScrollViewer>
+  </StackPanel>
 </UserControl>

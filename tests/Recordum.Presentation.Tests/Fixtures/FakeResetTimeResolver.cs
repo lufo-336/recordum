@@ -8,7 +8,8 @@ namespace Recordum.Presentation.Tests.Fixtures;
 /// scritti prima di R9 restano veri senza toccarli.</summary>
 public sealed class FakeResetTimeResolver(DayBoundary? boundary = null) : IResetTimeResolver
 {
-    private readonly DayBoundary _boundary = boundary ?? DayBoundary.Utc;
+    /// <summary>Il confine di chi non ne ha uno suo; si cambia a metà test per provare un nuovo inizio della giornata.</summary>
+    public DayBoundary Boundary { get; set; } = boundary ?? DayBoundary.Utc;
 
     /// <summary>Confini per singola abitudine, quando un test deve distinguere due soggetti — è
     /// l'unico modo di provare che un pannello ha ricevuto il confine del soggetto GIUSTO invece di
@@ -16,7 +17,7 @@ public sealed class FakeResetTimeResolver(DayBoundary? boundary = null) : IReset
     public Dictionary<Guid, DayBoundary> PerHabit { get; } = [];
 
     private DayBoundary For(Guid habitNodeId)
-        => PerHabit.TryGetValue(habitNodeId, out var b) ? b : _boundary;
+        => PerHabit.TryGetValue(habitNodeId, out var b) ? b : Boundary;
 
     public ValueTask<TimeOnly> GetEffectiveResetTimeAsync(Guid habitNodeId, CancellationToken ct = default)
         => ValueTask.FromResult(For(habitNodeId).ResetTime);
@@ -34,5 +35,5 @@ public sealed class FakeResetTimeResolver(DayBoundary? boundary = null) : IReset
     }
 
     public ValueTask<DayBoundary> GetAppDayBoundaryAsync(CancellationToken ct = default)
-        => ValueTask.FromResult(_boundary);
+        => ValueTask.FromResult(Boundary);
 }

@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Recordum.Presentation.ViewModels.Settings"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:local="using:Recordum.UI.Views.Settings"
+             x:Class="Recordum.UI.Views.Settings.SecurityOpeningView"
+             x:DataType="settings:SecuritySettingsViewModel">
+  <!-- Come si apre Recordum: le scelte del dispositivo o, dove non c'è scelta, perché. Sul telefono e sul computer. -->
+  <StackPanel Spacing="8">
+    <TextBlock FontSize="{StaticResource FontSize.Small}" FontWeight="SemiBold"
+               Foreground="{DynamicResource Brush.TextMuted}" Text="{x:Static res:Strings.Security_Group_Opening}"/>
+
+    <TextBlock Name="OpeningNoteText" Classes="settingslead"
+               IsVisible="{CompiledBinding OpeningNote, Converter={x:Static ObjectConverters.IsNotNull}}"
+               Text="{CompiledBinding OpeningNote}"/>
+
+    <ItemsControl ItemsSource="{CompiledBinding Opening.Choices}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="settings:SecurityChoice">
+          <RadioButton Classes="settingschoice"
+                       GroupName="Opening"
+                       local:SecurityOpeningView.OpeningModeValue="{CompiledBinding Value}"
+                       IsChecked="{CompiledBinding IsSelected, Mode=OneWay}"
+                       Command="{CompiledBinding $parent[ItemsControl].((settings:SecuritySettingsViewModel)DataContext).Opening.SelectCommand}"
+                       CommandParameter="{CompiledBinding}"
+                       AutomationProperties.Name="{CompiledBinding Title}"
+                       AutomationProperties.HelpText="{CompiledBinding Hint}">
+            <StackPanel Spacing="2">
+              <TextBlock FontWeight="SemiBold"
+                         FontSize="{StaticResource FontSize.Body}"
+                         Foreground="{DynamicResource Brush.Text}"
+                         TextWrapping="Wrap"
+                         Text="{CompiledBinding Title}"/>
+              <TextBlock Classes="settingshint"
+                         IsVisible="{CompiledBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}"
+                         Text="{CompiledBinding Hint}"/>
+            </StackPanel>
+          </RadioButton>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <TextBlock Name="OpeningErrorText" Classes="settingserror"
+               IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+               Text="{CompiledBinding ErrorMessage}"/>
+  </StackPanel>
+</UserControl>

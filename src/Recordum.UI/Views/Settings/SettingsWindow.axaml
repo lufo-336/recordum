@@ -2,29 +2,66 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="using:Recordum.UI.Views"
         xmlns:s="using:Recordum.UI.Views.Settings"
-        xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
+        xmlns:vm="using:Recordum.Presentation.ViewModels.Settings"
+        xmlns:conv="using:Recordum.UI.Converters"
         xmlns:res="using:Recordum.Presentation.Resources"
         x:Class="Recordum.UI.Views.Settings.SettingsWindow"
-        x:DataType="vm:DataAndBackupPageViewModel"
+        x:DataType="vm:SettingsWindowViewModel"
         Title="{x:Static res:Strings.Settings_Title}"
-        Width="640" Height="680" MinWidth="480" MinHeight="400"
+        Width="860" Height="640" MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterOwner">
-  <!-- Due pagine scelte da un segmento in testa: il minimo prima delle categorie a sinistra di 3b. La finestra ha per
-       DataContext la pagina Dati e backup; Aspetto riceve il suo ViewModel da Appearance (senza, il segmento non c'e'). -->
-  <DockPanel>
-    <StackPanel x:Name="PageTabs" DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="24,16,24,0" IsVisible="False">
-      <RadioButton x:Name="AppearanceTab" Classes="segment" GroupName="settingspage"
-                   Content="{x:Static res:Strings.Settings_Category_Appearance}"/>
-      <RadioButton x:Name="DataTab" Classes="segment" GroupName="settingspage" IsChecked="True"
-                   Content="{x:Static res:Strings.Settings_DataAndBackup}"/>
-      <RadioButton x:Name="SyncTab" Classes="segment" GroupName="settingspage" IsVisible="False"
-                   Content="{x:Static res:Strings.Settings_Category_Sync}"/>
-    </StackPanel>
-    <Panel>
-      <!-- DataContext nullo finche' non arriva il suo: non eredita quello della finestra, che e' di un altro tipo. -->
-      <s:AppearancePage x:Name="AppearancePage" DataContext="{x:Null}" IsVisible="{Binding #AppearanceTab.IsChecked}"/>
-      <s:DataAndBackupPage Name="Page" IsVisible="{Binding #DataTab.IsChecked}"/>
-      <s:SyncPage x:Name="SyncPage" DataContext="{x:Null}" IsVisible="{Binding #SyncTab.IsChecked}"/>
-    </Panel>
-  </DockPanel>
+  <!-- Impostazioni (spec 7.3, mockup impostazioni.html): le categorie a sinistra, la pagina a destra. -->
+  <Grid ColumnDefinitions="210,*">
+    <Border Background="{DynamicResource Brush.Background}" BorderBrush="{DynamicResource Brush.Border}"
+            BorderThickness="0,0,1,0" Padding="8,14">
+      <ListBox x:Name="CategoryList" Background="Transparent" BorderThickness="0" Padding="0"
+               ItemsSource="{CompiledBinding Categories}"
+               SelectedItem="{CompiledBinding SelectedCategory, Mode=TwoWay}"
+               AutomationProperties.Name="{x:Static res:Strings.Settings_Title}">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem" x:DataType="vm:SettingsCategory">
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="IsEnabled" Value="{CompiledBinding IsEnabled}"/>
+            <Setter Property="AutomationProperties.Name" Value="{CompiledBinding Name}"/>
+          </Style>
+          <Style Selector="ListBoxItem:disabled">
+            <Setter Property="Opacity" Value="0.5"/>
+          </Style>
+          <Style Selector="ListBoxItem:selected TextBlock">
+            <Setter Property="FontWeight" Value="Medium"/>
+          </Style>
+          <Style Selector="ListBoxItem:selected Path">
+            <Setter Property="Stroke" Value="{DynamicResource Brush.Text}"/>
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:SettingsCategory">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+              <Path Classes="menuicon" VerticalAlignment="Center"
+                    Data="{CompiledBinding IconKey, Converter={x:Static conv:IconKeyToGeometryConverter.Instance}}"/>
+              <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="{StaticResource FontSize.Body}"
+                         TextTrimming="CharacterEllipsis" Text="{CompiledBinding Name}"/>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <Border Grid.Column="1" Background="{DynamicResource Brush.Pane}">
+      <ScrollViewer x:Name="PageScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="PageBody" Margin="32,22" MaxWidth="640" HorizontalAlignment="Stretch">
+          <TextBlock x:Name="PageTitle" FontSize="{StaticResource FontSize.Title}" FontWeight="SemiBold" TextWrapping="Wrap"
+                     Margin="0,0,0,8" AutomationProperties.HeadingLevel="1"
+                     Text="{CompiledBinding SelectedCategory.Name, FallbackValue={x:Null}}"/>
+          <TextBlock x:Name="LoadingText" Classes="settingslead" IsVisible="False" Text="{x:Static res:Strings.Settings_Loading}"/>
+          <TextBlock x:Name="ErrorText" Classes="settingslead" Text="{CompiledBinding ErrorMessage}"
+                     IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+          <ContentControl x:Name="PageHost" Focusable="False" HorizontalContentAlignment="Stretch"
+                          Content="{CompiledBinding Page}" ContentTemplate="{x:Static s:SettingsPageFactory.Instance}"/>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
 </v:RecordumWindow>

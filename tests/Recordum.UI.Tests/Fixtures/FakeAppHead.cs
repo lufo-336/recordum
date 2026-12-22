@@ -19,12 +19,6 @@ public sealed class FakeAppHead : IAppHead
         OperatingSystem.IsLinux() ? RememberUnavailableReason.NoKeyring : RememberUnavailableReason.NotSupported;
     public TimeSpan StoredKeyCap { get; init; } = StoredKeyUnlock.DefaultCap;
     public bool UsesWindowsDpapi { get; init; } = OperatingSystem.IsWindows();
-    private bool? _showsDeviceKeyInBackupPage;
-    public bool ShowsDeviceKeyInBackupPage
-    {
-        get => _showsDeviceKeyInBackupPage ?? !UsesWindowsDpapi;
-        init => _showsDeviceKeyInBackupPage = value;
-    }
     public HomeRows DefaultHomeRows { get; init; } = HomeRows.Comfortable;
     public bool RunsSync { get; init; } = true;
     public int ShellServicesCalls { get; private set; }

@@ -8,13 +8,18 @@ using Recordum.Presentation.ViewModels.Startup;
 
 namespace Recordum.Presentation.ViewModels.Settings;
 
-/// <summary>Impostazioni › Sicurezza (schermi 2a e 2b della spec §8.4).</summary>
+/// <summary>Dove si mostra la pagina Sicurezza. Il blocco al rientro, le app recenti e il ripasso della passphrase li
+/// applica solo la testa del telefono: sul computer sarebbero scelte senza effetto e non si mostrano.</summary>
+public enum SecuritySurface { Phone, Computer }
+
+/// <summary>Impostazioni › Sicurezza (schermi 2a e 2b della spec §8.4; sul computer la sola apertura, spec UX §7.3).</summary>
 public sealed partial class SecuritySettingsViewModel : ObservableObject
 {
     private readonly IDeviceKeyAccess _keys;
     private readonly SecurityPreferences _prefs;
     private readonly IPassphraseCheck _check;
     private readonly PassphraseAttempts _attempts;
+    private readonly SecuritySurface _surface;
     private bool _initializing;
     private TaskCompletionSource<bool>? _confirmTcs;
 
@@ -43,6 +48,10 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
     [ObservableProperty]
     private string? _errorMessage;
 
+    /// <summary>Al posto delle scelte, dove non c'è niente da scegliere: perché, e che cosa succede all'apertura.</summary>
+    [ObservableProperty]
+    private string? _openingNote;
+
     [ObservableProperty]
     private bool _isConfirmingPassphrase;
 
@@ -60,7 +69,8 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
         IDeviceKeyAccess keys,
         SecurityPreferences prefs,
         IPassphraseCheck check,
-        PassphraseAttempts attempts)
+        PassphraseAttempts attempts,
+        SecuritySurface surface = SecuritySurface.Phone)
     {
         ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(prefs);
@@ -71,6 +81,7 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
         _prefs = prefs;
         _check = check;
         _attempts = attempts;
+        _surface = surface;
         _opening = new SecurityChoiceList(Strings.Security_Group_Opening, null, [], SelectOpeningAsync);
         _relock = new SecurityChoiceList(Strings.Security_Relock, Strings.Security_Relock_Hint, [], SelectRelockAsync);
         _reminder = new SecurityChoiceList(Strings.Security_Reminder, null, [], SelectReminderAsync);
@@ -78,7 +89,13 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
 
     public Task PendingWrite { get; private set; } = Task.CompletedTask;
 
-    public bool ShowsRelock => CurrentMode != DeviceUnlockMode.Remembered;
+    /// <summary>Le voci "Mentre la usi": blocco al rientro, app recenti, ripasso, cambio della passphrase.</summary>
+    public bool ShowsWhileUsing => _surface == SecuritySurface.Phone;
+
+    /// <summary>La conferma con la passphrase sta nella pagina; sul telefono è il foglio dal basso.</summary>
+    public bool ConfirmsOnPage => _surface == SecuritySurface.Computer;
+
+    public bool ShowsRelock => ShowsWhileUsing && CurrentMode != DeviceUnlockMode.Remembered;
 
     public bool ShowsHideInRecents => _keys.CanHideInRecents;
 
@@ -94,10 +111,18 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
             await _prefs.InitializeAsync();
             CurrentMode = await _keys.GetModeAsync();
 
+            // Sul computer chiedere i modi interroga il portachiavi, che può aspettare un suo riquadro: mai sul thread dell'interfaccia.
+            var modes = _surface == SecuritySurface.Computer ? await Task.Run(() => _keys.SupportedModes) : _keys.SupportedModes;
+            OpeningNote = _surface == SecuritySurface.Phone ? null : modes.Count switch
+            {
+                0 => Strings.Security_Opening_WindowsAccount,
+                1 => Strings.Security_Opening_NoKeyring,
+                _ => null,
+            };
             Opening = new SecurityChoiceList(
                 Strings.Security_Group_Opening,
                 null,
-                _keys.SupportedModes.Select(BuildOpeningChoice),
+                OpeningNote is null ? modes.Select(BuildOpeningChoice) : [],
                 SelectOpeningAsync);
             Opening.Mark((int)CurrentMode);
 
@@ -273,7 +298,7 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
         return true;
     }
 
-    private static SecurityChoice BuildOpeningChoice(DeviceUnlockMode mode) => mode switch
+    private SecurityChoice BuildOpeningChoice(DeviceUnlockMode mode) => mode switch
     {
         DeviceUnlockMode.Biometric => new SecurityChoice
         {
@@ -291,7 +316,8 @@ public sealed partial class SecuritySettingsViewModel : ObservableObject
         {
             Value = (int)mode,
             Title = Strings.Security_Mode_Remembered,
-            Hint = Strings.Security_Mode_Remembered_Hint,
+            Hint = _surface == SecuritySurface.Computer
+                ? Strings.Security_Mode_Remembered_Computer_Hint : Strings.Security_Mode_Remembered_Hint,
         },
         _ => new SecurityChoice
         {

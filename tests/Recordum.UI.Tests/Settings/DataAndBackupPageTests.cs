@@ -64,59 +64,27 @@ public class DataAndBackupPageTests
         });
 
     private static async Task<(SettingsWindow Window, DataAndBackupPageViewModel Vm)> OpenAsync(
-        IServiceProvider scopeProvider, bool? showDeviceKey = null, ThemeVariant? variant = null, double width = 640)
+        IServiceProvider services, ThemeVariant? variant = null, double width = 640)
     {
-        var real = scopeProvider.GetRequiredService<DataAndBackupPageViewModel>();
-        var vm = showDeviceKey is null || showDeviceKey == real.ShowDeviceKey ? real
-            : new DataAndBackupPageViewModel(real.Settings, real.History, scopeProvider.GetRequiredService<IBackupDialogLauncher>(),
-                scopeProvider.GetRequiredService<ISecretStore>(), scopeProvider.GetRequiredService<IConfirmationDialog>(), real.Photos, showDeviceKey.Value);
-        await vm.LoadAsync();
-        var window = new SettingsWindow { DataContext = vm, Width = width };
-        if (variant is not null) window.RequestedThemeVariant = variant;
-        window.Show();
-        PrivateDbHost.Pump();
-        return (window, vm);
+        var (window, _) = await SettingsHarness.OpenAsync(services, SettingsCategoryId.Backup, variant, width);
+        return (window, (DataAndBackupPageViewModel)SettingsHarness.ViewModel(window).Page!);
     }
 
     private static T Find<T>(Window w, string name) where T : Control =>
         w.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
     [AvaloniaFact]
-    public async Task Page_shows_the_four_parts_and_the_device_key_row_follows_the_composition()
+    public async Task Page_shows_the_automatic_backup_the_two_commands_and_the_history()
     {
         var host = NewHost("set-parts", new FakeSecrets(true));
         await using var scope = host.Provider.CreateAsyncScope();
-        var (window, _) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
+        var (window, _) = await OpenAsync(scope.ServiceProvider);
         try
         {
             Find<CheckBox>(window, "EnabledBox").IsVisible.Should().BeTrue();
             Find<Button>(window, "BackupNowButton").IsVisible.Should().BeTrue();
             Find<Button>(window, "RestoreButton").IsVisible.Should().BeTrue();
             Find<ItemsControl>(window, "HistoryList").IsVisible.Should().BeTrue();
-            Find<StackPanel>(window, "DeviceKeyPanel").IsEffectivelyVisible.Should().BeTrue();
-        }
-        finally { window.Close(); }
-
-        var (windows, _) = await OpenAsync(scope.ServiceProvider, showDeviceKey: false);
-        try { Find<StackPanel>(windows, "DeviceKeyPanel").IsEffectivelyVisible.Should().BeFalse(); }
-        finally { windows.Close(); }
-    }
-
-    [AvaloniaFact]
-    public async Task Forget_turns_the_remembered_line_into_not_remembered_and_deletes_the_key()
-    {
-        var secrets = new FakeSecrets(true);
-        var host = NewHost("set-forget", secrets);
-        await using var scope = host.Provider.CreateAsyncScope();
-        var (window, vm) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
-        try
-        {
-            Find<Button>(window, "ForgetButton").IsEnabled.Should().BeTrue();
-            await vm.ForgetDeviceKeyCommand.ExecuteAsync(null);
-            PrivateDbHost.Pump();
-            secrets.DbKeyPresent.Should().BeFalse();
-            Find<TextBlock>(window, "DeviceKeyText").Text.Should().Be(Recordum.Presentation.Resources.Strings.Settings_DeviceKey_NotRemembered);
-            Find<Button>(window, "ForgetButton").IsEnabled.Should().BeFalse();
         }
         finally { window.Close(); }
     }
@@ -126,7 +94,7 @@ public class DataAndBackupPageTests
     {
         var host = NewHost("set-warn", new FakeSecrets(false));
         await using var scope = host.Provider.CreateAsyncScope();
-        var (window, vm) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
+        var (window, vm) = await OpenAsync(scope.ServiceProvider);
         try
         {
             vm.Settings.IsEnabled = false;
@@ -144,7 +112,7 @@ public class DataAndBackupPageTests
     {
         var host = NewHost("set-a11y", new FakeSecrets(false));
         await using var scope = host.Provider.CreateAsyncScope();
-        var (window, _) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
+        var (window, _) = await OpenAsync(scope.ServiceProvider);
         try
         {
             AutomationProperties.GetName(Find<TextBox>(window, "PassphraseBox")).Should().Be(Recordum.Presentation.Resources.Strings.Backup_Create_Passphrase);
@@ -159,7 +127,7 @@ public class DataAndBackupPageTests
     {
         var host = NewHost("set-browse", new FakeSecrets(false), s => s.AddSingleton<IFolderPicker>(new FixedFolder("/data/mine")));
         await using var scope = host.Provider.CreateAsyncScope();
-        var (window, vm) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
+        var (window, vm) = await OpenAsync(scope.ServiceProvider);
         try
         {
             var button = Find<Button>(window, "BrowseFolderButton");
@@ -190,7 +158,7 @@ public class DataAndBackupPageTests
             Id = Guid.NewGuid(), CreatedAt = new DateTime(2026, 10, 19, 12, 0, 0, DateTimeKind.Utc), Kind = "Manual",
             Path = Path.Combine(dir, "a.recbak"), SizeBytes = 1, SchemaVersion = "2.19", AppVersion = "1.0.0",
         });
-        var (window, vm) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
+        var (window, vm) = await OpenAsync(scope.ServiceProvider);
         try
         {
             var button = Find<Button>(window, "OpenFolderButton");
@@ -218,7 +186,7 @@ public class DataAndBackupPageTests
     {
         var host = NewHost("set-fit-" + variant, new FakeSecrets(true));
         await using var scope = host.Provider.CreateAsyncScope();
-        var (window, _) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true,
+        var (window, _) = await OpenAsync(scope.ServiceProvider,
             variant: variant == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
         try
         {
@@ -227,15 +195,7 @@ public class DataAndBackupPageTests
             // 39260061925), su Linux il percorso del test è corto. Lo si fissa lungo per provarlo ovunque.
             Find<TextBox>(window, "FolderBox").PlaceholderText = @"C:\Users\runneradmin\AppData\Local\Temp\recordum-ui-set-fit-3f2a9c1e7b4d4e0f9a8b6c5d4e3f2a1b\Backups";
             PrivateDbHost.Pump();
-            var controls = window.GetVisualDescendants().Where(c => c is TextBlock or Button or TextBox or CheckBox or ItemsControl)
-                .Cast<Control>().Where(c => c.IsEffectivelyVisible && c.Bounds.Width > 0).ToList();
-            controls.Should().NotBeEmpty();
-            foreach (var c in controls)
-            {
-                var origin = c.TranslatePoint(default, window)!.Value;
-                origin.X.Should().BeGreaterThanOrEqualTo(-0.5, $"{c.GetType().Name} {c.Name}");
-                (origin.X + c.Bounds.Width).Should().BeLessThanOrEqualTo(640.5, $"{c.GetType().Name} {c.Name}");
-            }
+            SettingsHarness.NothingSticksOut(window);
             ScreenshotProbeTests.Capture(window, "settings-data-backup-" + variant.ToLowerInvariant());
         }
         finally { window.Close(); }

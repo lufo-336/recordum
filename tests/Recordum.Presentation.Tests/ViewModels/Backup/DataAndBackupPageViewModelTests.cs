@@ -1,5 +1,4 @@
 using FluentAssertions;
-using Recordum.Core.Abstractions.Security;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.Backup;
 using Xunit;
@@ -8,85 +7,27 @@ namespace Recordum.Presentation.Tests.ViewModels.Backup;
 
 public class DataAndBackupPageViewModelTests
 {
-    private sealed class FakeSecrets(bool dbKeyPresent) : ISecretStore
-    {
-        public bool DbKeyPresent { get; private set; } = dbKeyPresent;
-        public int DbKeyReads { get; private set; }
-        public bool IsAvailable => true;
-        public string? TryRead(SecretKind kind)
-        {
-            if (kind == SecretKind.DbKey) DbKeyReads++;
-            return kind == SecretKind.DbKey && DbKeyPresent ? "k" : null;
-        }
-        public void Write(SecretKind kind, string value) { }
-        public void Delete(SecretKind kind) { if (kind == SecretKind.DbKey) DbKeyPresent = false; }
-    }
-
-    private static (DataAndBackupPageViewModel Page, FakeSecrets Secrets, FakeConfirmationDialog Confirm,
-        FakeAutoBackupKeyStore Keys, FakeBackupDialogLauncher Launcher, FakeAppSettingService Settings) Build(
-        bool dbKey = true, bool showDeviceKey = true, bool autoBackupKey = false, bool enabled = false)
+    private static (DataAndBackupPageViewModel Page, FakeAutoBackupKeyStore Keys, FakeBackupDialogLauncher Launcher, FakeAppSettingService Settings) Build(
+        bool autoBackupKey = false, bool enabled = false)
     {
         var settings = new FakeAppSettingService();
         settings.Store["backup.auto.enabled"] = enabled ? "true" : "false";
         var keys = new FakeAutoBackupKeyStore { Has = autoBackupKey };
-        var secrets = new FakeSecrets(dbKey);
-        var confirm = new FakeConfirmationDialog();
         var launcher = new FakeBackupDialogLauncher();
         var page = new DataAndBackupPageViewModel(
             new BackupSettingsViewModel(settings, keys, new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths()),
-            new BackupHistoryViewModel(new FakeBackupLogService(), new FakeFolderOpener(), new FakeClock()), launcher, secrets, confirm, new PhotoImportSettingsViewModel(settings), showDeviceKey);
-        return (page, secrets, confirm, keys, launcher, settings);
+            new BackupHistoryViewModel(new FakeBackupLogService(), new FakeFolderOpener(), new FakeClock()), launcher);
+        return (page, keys, launcher, settings);
     }
 
     [Fact]
-    public async Task ShowDeviceKey_is_what_the_composition_says_in_both_directions()
+    public async Task The_two_commands_open_their_dialogs()
     {
-        var shown = Build(showDeviceKey: true);
-        await shown.Page.LoadAsync();
-        shown.Page.ShowDeviceKey.Should().BeTrue();
-        shown.Secrets.DbKeyReads.Should().Be(1);
-
-        var hidden = Build(showDeviceKey: false);
-        await hidden.Page.LoadAsync();
-        hidden.Page.ShowDeviceKey.Should().BeFalse();
-        hidden.Secrets.DbKeyReads.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task Load_reflects_the_remembered_key_and_the_button_commands_open_the_dialogs()
-    {
-        var b = Build(dbKey: true);
+        var b = Build();
         await b.Page.LoadAsync();
-        b.Page.IsDeviceKeyRemembered.Should().BeTrue();
         await b.Page.BackupNowCommand.ExecuteAsync(null);
         await b.Page.RestoreCommand.ExecuteAsync(null);
         (b.Launcher.BackupShown, b.Launcher.RestoreShown).Should().Be((1, 1));
-
-        var none = Build(dbKey: false);
-        await none.Page.LoadAsync();
-        none.Page.IsDeviceKeyRemembered.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Forget_confirmed_deletes_the_db_key_and_the_state_turns_to_not_remembered()
-    {
-        var b = Build();
-        await b.Page.LoadAsync();
-        await b.Page.ForgetDeviceKeyCommand.ExecuteAsync(null);
-        b.Confirm.Calls.Should().Be(1);
-        b.Secrets.DbKeyPresent.Should().BeFalse();
-        b.Page.IsDeviceKeyRemembered.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Forget_declined_leaves_the_key_alone()
-    {
-        var b = Build();
-        b.Confirm.Result = false;
-        await b.Page.LoadAsync();
-        await b.Page.ForgetDeviceKeyCommand.ExecuteAsync(null);
-        b.Secrets.DbKeyPresent.Should().BeTrue();
-        b.Page.IsDeviceKeyRemembered.Should().BeTrue();
     }
 
     [Fact]
@@ -137,7 +78,7 @@ public class DataAndBackupPageViewModelTests
         var launcher = new FakeBackupDialogLauncher { Restored = restored };
         var page = new DataAndBackupPageViewModel(
             new BackupSettingsViewModel(new FakeAppSettingService(), new FakeAutoBackupKeyStore(), new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths()),
-            new BackupHistoryViewModel(log, new FakeFolderOpener(), new FakeClock()), launcher, new FakeSecrets(true), new FakeConfirmationDialog(), new PhotoImportSettingsViewModel(new FakeAppSettingService()), true);
+            new BackupHistoryViewModel(log, new FakeFolderOpener(), new FakeClock()), launcher);
         await page.LoadAsync();
         log.Rows.Add(new Recordum.Core.Models.BackupLog { Id = Guid.NewGuid(), CreatedAt = DateTime.UtcNow, Kind = "PreRestore", Path = "/x", SizeBytes = 1, SchemaVersion = "2.19", AppVersion = "1.0.0" });
 

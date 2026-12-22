@@ -1,67 +1,78 @@
+using System.ComponentModel;
+using Avalonia.Controls;
+using Avalonia.Threading;
 using Recordum.Presentation.ViewModels.Settings;
-using Recordum.Presentation.ViewModels;
+using Recordum.UI.Behaviors;
 
 namespace Recordum.UI.Views.Settings;
 
-/// <summary>Finestra Impostazioni di Avalonia: Aspetto e Dati e backup, scelte da un segmento in testa.</summary>
+/// <summary>La finestra Impostazioni del computer: categorie a sinistra, pagina a destra.</summary>
 public partial class SettingsWindow : RecordumWindow
 {
-    public SettingsWindow() => InitializeComponent();
+    private SettingsWindowViewModel? _viewModel;
+    private SyncSettingsViewModel? _sync;
+    private IDisposable? _loadingTimer;
 
-    /// <summary>Il ViewModel della pagina Aspetto. Impostato, il segmento compare e la finestra apre su Aspetto.</summary>
-    public SettingsViewModel? Appearance
+    /// <summary>Dopo quanto la pagina dice "un momento": sotto un quarto di secondo sarebbe solo uno sfarfallio.</summary>
+    internal TimeSpan SlowPage { get; set; } = TimeSpan.FromMilliseconds(250);
+
+    public SettingsWindow()
     {
-        get => AppearancePage.DataContext as SettingsViewModel;
-        set
-        {
-            AppearancePage.DataContext = value;
-            UpdateTabsVisibility();
-            ShowPage(null);
-        }
+        InitializeComponent();
+        CommitOnEnter.Watch(PageBody);
     }
 
-    /// <summary>Il ViewModel della pagina Unisci. Impostato, compare il terzo segmento.</summary>
-    public SyncSettingsViewModel? Sync
+    protected override void OnDataContextChanged(EventArgs e)
     {
-        get => SyncPage.DataContext as SyncSettingsViewModel;
-        set
-        {
-            if (SyncPage.DataContext is SyncSettingsViewModel previous)
-                previous.CloseRequested -= OnSyncCloseRequested;
-            SyncPage.DataContext = value;
-            if (value is not null)
-                value.CloseRequested += OnSyncCloseRequested;
-            SyncTab.IsVisible = value is not null;
-            UpdateTabsVisibility();
-            ShowPage(null);
-        }
+        base.OnDataContextChanged(e);
+        if (_viewModel is not null) _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _viewModel = DataContext as SettingsWindowViewModel;
+        if (_viewModel is not null) _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        FollowLoading();
+        FollowPage();
     }
 
-    private void OnSyncCloseRequested(object? sender, EventArgs e) => Close();
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        // Un campo si scrive quando perde il fuoco: chiudendo con la X il fuoco sarebbe ancora lì.
+        PageBody.Focus();
+        base.OnClosing(e);
+    }
 
     protected override void OnClosed(EventArgs e)
     {
-        if (SyncPage.DataContext is SyncSettingsViewModel current)
-            current.CloseRequested -= OnSyncCloseRequested;
+        _loadingTimer?.Dispose();
+        if (_viewModel is not null) _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        if (_sync is not null) _sync.CloseRequested -= OnCloseRequested;
         base.OnClosed(e);
     }
 
-    private void UpdateTabsVisibility() => PageTabs.IsVisible = Appearance is not null || Sync is not null;
-
-    /// <summary>La pagina della categoria: Backup apre Dati e backup, Sync apre Unisci, e cosi' la diagnostica
-    /// che non ha ancora una pagina; il resto apre Aspetto, se c'e'.</summary>
-    public void ShowPage(SettingsCategoryId? category)
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (category == SettingsCategoryId.Sync && Sync is not null)
+        switch (e.PropertyName)
         {
-            SyncTab.IsChecked = true;
-            DataTab.IsChecked = false;
-            AppearanceTab.IsChecked = false;
-            return;
+            case nameof(SettingsWindowViewModel.IsLoading): FollowLoading(); break;
+            case nameof(SettingsWindowViewModel.Page): FollowPage(); break;
+            case nameof(SettingsWindowViewModel.SelectedCategory): PageScroll.Offset = default; break;
         }
-        var data = Appearance is null || category is SettingsCategoryId.Backup or SettingsCategoryId.Diagnostics;
-        DataTab.IsChecked = data;
-        AppearanceTab.IsChecked = !data;
-        SyncTab.IsChecked = false;
     }
+
+    private void FollowLoading()
+    {
+        _loadingTimer?.Dispose();
+        _loadingTimer = null;
+        LoadingText.IsVisible = false;
+        if (_viewModel is { IsLoading: true })
+            _loadingTimer = DispatcherTimer.RunOnce(() => LoadingText.IsVisible = _viewModel is { IsLoading: true }, SlowPage);
+    }
+
+    // Unisci chiude la finestra quando porta l'utente su una voce da sistemare.
+    private void FollowPage()
+    {
+        if (_sync is not null) _sync.CloseRequested -= OnCloseRequested;
+        _sync = _viewModel?.Page as SyncSettingsViewModel;
+        if (_sync is not null) _sync.CloseRequested += OnCloseRequested;
+    }
+
+    private void OnCloseRequested(object? sender, EventArgs e) => Close();
 }

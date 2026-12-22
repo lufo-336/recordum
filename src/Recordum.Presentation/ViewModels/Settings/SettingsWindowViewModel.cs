@@ -1,48 +1,65 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Extensions.Logging;
 using Recordum.Presentation.Resources;
-using Recordum.Presentation.ViewModels.Backup;
-using Recordum.Presentation.ViewModels.DiagnosticInfo;
 
 namespace Recordum.Presentation.ViewModels.Settings;
 
-/// <summary>Obsidian-style unified settings window: a fixed, ordered list of categories whose
-/// content panes reuse the per-area viewmodels. Disabled categories carry ComingSoonContent.</summary>
-public sealed partial class SettingsWindowViewModel : ObservableObject
+/// <summary>Le Impostazioni (spec 7.3): le categorie a sinistra e, a destra, la pagina di quella scelta. La finestra si
+/// apre subito; ogni categoria si legge la prima volta che la si apre.</summary>
+public sealed partial class SettingsWindowViewModel(
+    IReadOnlyList<SettingsCategory> categories, ILogger<SettingsWindowViewModel>? logger = null) : ObservableObject
 {
+    [LoggerMessage(EventId = 1, Level = LogLevel.Error, Message = "Settings category {Category} could not be read")]
+    private static partial void LogOpenFailed(ILogger logger, Exception exception, SettingsCategoryId category);
+
+    public IReadOnlyList<SettingsCategory> Categories { get; } = categories;
+
     [ObservableProperty] private SettingsCategory? _selectedCategory;
 
-    public ObservableCollection<SettingsCategory> Categories { get; }
+    /// <summary>Il ViewModel della categoria aperta; null mentre si legge o se non si è riusciti a leggerla.</summary>
+    [ObservableProperty] private object? _page;
 
-    public SettingsWindowViewModel(
-        SettingsViewModel appearance,
-        GeneralSettingsViewModel general,
-        BackupSettingsViewModel backup,
-        DiagnosticInfoViewModel diagnostics,
-        SecuritySettingsViewModel? security = null)
+    [ObservableProperty] private bool _isLoading;
+
+    [ObservableProperty] private string? _errorMessage;
+
+    /// <summary>L'apertura in corso (o l'ultima): la scelta nell'elenco scrive una proprietà, che non si può attendere.</summary>
+    public Task Opening { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Apre la categoria richiesta; senza richiesta, o se quella voce è chiusa o non c'è, apre la prima.</summary>
+    public Task SelectAsync(SettingsCategoryId? id)
     {
-        Categories = new ObservableCollection<SettingsCategory>
-        {
-            new(SettingsCategoryId.Appearance,  Strings.Settings_Category_Appearance,  "Icon.Palette",           true,  appearance),
-            new(SettingsCategoryId.General,     Strings.Settings_Category_General,     "Icon.SlidersHorizontal", true,  general),
-            new(SettingsCategoryId.Backup,      Strings.Settings_Category_Backup,      "Icon.LifeBuoy",          true,  backup),
-            new(SettingsCategoryId.Diagnostics, Strings.Settings_Category_Diagnostics, "Icon.Info",              true,  diagnostics),
-            new(SettingsCategoryId.Sync,        Strings.Settings_Category_Sync,        "Icon.RefreshCw",         false, new ComingSoonContent(Strings.Settings_ComingSoon_Sync)),
-            new(SettingsCategoryId.Plugins,     Strings.Settings_Category_Plugins,     "Icon.Puzzle",            false, new ComingSoonContent(Strings.Settings_ComingSoon_Plugins)),
-            new(SettingsCategoryId.Ai,          Strings.Settings_Category_Ai,          "Icon.Sparkles",          false, new ComingSoonContent(Strings.Settings_ComingSoon_Ai)),
-        };
-
-        if (security is not null)
-        {
-            Categories.Insert(5, new(SettingsCategoryId.Security, Strings.Settings_Category_Security, "Icon.ShieldCheck", true, security));
-        }
+        SelectedCategory = Categories.FirstOrDefault(c => c.Id == id && c.IsEnabled) ?? Categories.First(c => c.IsEnabled);
+        return Opening;
     }
 
-    /// <summary>Selects the requested category (launcher deep-link); disabled or null requests
-    /// fall back to Appearance.</summary>
-    public void SelectInitial(SettingsCategoryId? id)
+    partial void OnSelectedCategoryChanged(SettingsCategory? value)
     {
-        var match = id is { } i ? Categories.FirstOrDefault(c => c.Id == i && c.IsEnabled) : null;
-        SelectedCategory = match ?? Categories[0];
+        if (value is not null) Opening = OpenAsync(value);
+    }
+
+    private async Task OpenAsync(SettingsCategory category)
+    {
+        ErrorMessage = null;
+        Page = null;
+        IsLoading = true;
+        object? content = null;
+        string? error = null;
+        try
+        {
+            content = await category.OpenAsync().ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // una categoria che non si legge (portachiavi, disco) non chiude la finestra: lo dice la pagina
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            if (logger is not null) LogOpenFailed(logger, ex, category.Id);
+            error = Strings.Settings_LoadFailed;
+        }
+
+        if (!ReferenceEquals(SelectedCategory, category)) return;   // nel frattempo si è passati a un'altra
+        Page = content;
+        ErrorMessage = error;
+        IsLoading = false;
     }
 }

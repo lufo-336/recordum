@@ -263,10 +263,10 @@ Dettagli: {0}</value>
   </data>
   <!-- F0-6: lingua dell'interfaccia e formato regionale, due manopole distinte. -->
   <data name="Settings.Language" xml:space="preserve">
-    <value>Lingua dell'interfaccia</value>
+    <value>Lingua</value>
   </data>
   <data name="Settings.Format" xml:space="preserve">
-    <value>Formato di date e numeri</value>
+    <value>Date e numeri</value>
   </data>
   <data name="Settings.Culture.System" xml:space="preserve">
     <value>Come il sistema</value>
@@ -278,13 +278,10 @@ Dettagli: {0}</value>
     <value>Italiano</value>
   </data>
   <data name="Settings.Format.Preview" xml:space="preserve">
-    <value>Con questa scelta una data si legge {0} e un numero decimale si legge {1}.</value>
+    <value>Oggi si scrive {0}, due e mezzo si scrive {1}.</value>
   </data>
   <data name="Settings.Culture.RestartNotice" xml:space="preserve">
-    <value>Lingua e formato hanno effetto al prossimo avvio di Recordum.</value>
-  </data>
-  <data name="Settings.About" xml:space="preserve">
-    <value>Informazioni su Recordum</value>
+    <value>Chiudi e riapri Recordum per vedere la lingua e il formato nuovi.</value>
   </data>
   <data name="Settings.Quit" xml:space="preserve">
     <value>Esci</value>
@@ -345,37 +342,19 @@ Dettagli: {0}</value>
     <value>Generale</value>
   </data>
   <data name="Settings.Category.Backup" xml:space="preserve">
-    <value>Backup</value>
-  </data>
-  <data name="Settings.Category.Diagnostics" xml:space="preserve">
-    <value>Diagnostica</value>
+    <value>Dati e backup</value>
   </data>
   <data name="Settings.Category.Sync" xml:space="preserve">
     <value>Unisci</value>
   </data>
-  <data name="Settings.Category.Plugins" xml:space="preserve">
-    <value>Plugin</value>
-  </data>
-  <data name="Settings.Category.Ai" xml:space="preserve">
-    <value>AI</value>
-  </data>
   <data name="Settings.ComingSoon" xml:space="preserve">
     <value>In arrivo</value>
   </data>
-  <data name="Settings.ComingSoon.Sync" xml:space="preserve">
-    <value>Sincronizzazione cloud opzionale tramite provider terzi. I tuoi dati non passano mai da un server Recordum.</value>
-  </data>
-  <data name="Settings.ComingSoon.Plugins" xml:space="preserve">
-    <value>Installa e gestisci plugin che estendono Recordum con nuovi grafici, formati di export e altro.</value>
-  </data>
-  <data name="Settings.ComingSoon.Ai" xml:space="preserve">
-    <value>Insight e correlazioni AI opt-in. Disabilitata di default: nulla lascia il tuo dispositivo senza consenso.</value>
-  </data>
   <data name="Settings.General.DailyResetTime" xml:space="preserve">
-    <value>Orario di reset giornaliero</value>
+    <value>Inizio della giornata</value>
   </data>
   <data name="Settings.General.DailyResetTime.Hint" xml:space="preserve">
-    <value>L'orario in cui inizia un nuovo giorno per le abitudini (HH:mm). Abitudini e gruppi possono sovrascriverlo.</value>
+    <value>Quello che registri prima di quest'ora conta per il giorno prima. Cambiarla rilegge anche i giorni passati. Un'abitudine o un gruppo possono avere la loro.</value>
   </data>
   <data name="HabitTemplatePicker.Rename" xml:space="preserve">
     <value>Rinomina</value>
@@ -1400,29 +1379,8 @@ Dettagli: {0}</value>
   <data name="Workspace.Help" xml:space="preserve">
     <value>Aiuto</value>
   </data>
-  <data name="Diagnostic.Menu.Open" xml:space="preserve">
-    <value>Informazioni diagnostiche…</value>
-  </data>
-  <data name="Diagnostic.Title" xml:space="preserve">
-    <value>Informazioni diagnostiche</value>
-  </data>
-  <data name="Diagnostic.Copy" xml:space="preserve">
-    <value>Copia negli appunti</value>
-  </data>
-  <data name="Diagnostic.Copied" xml:space="preserve">
-    <value>Copiato!</value>
-  </data>
-  <data name="Diagnostic.Close" xml:space="preserve">
-    <value>Chiudi</value>
-  </data>
-  <data name="Diagnostic.NoBackups" xml:space="preserve">
-    <value>(nessun backup)</value>
-  </data>
   <data name="Diagnostic.NotAvailable" xml:space="preserve">
     <value>(non disponibile)</value>
-  </data>
-  <data name="Diagnostic.NotGitCheckout" xml:space="preserve">
-    <value>(non un checkout git)</value>
   </data>
   <data name="Editor.Section.Scheduling" xml:space="preserve">
     <value>Programma</value>
@@ -1823,21 +1781,6 @@ Dettagli: {0}</value>
   </data>
   <data name="Dialog.NotLocalFile" xml:space="preserve">
     <value>Qui si possono usare solo file memorizzati su questo computer.</value>
-  </data>
-  <data name="Settings.DataAndBackup" xml:space="preserve">
-    <value>Dati e backup</value>
-  </data>
-  <data name="Settings.DeviceKey.Remembered" xml:space="preserve">
-    <value>La chiave del database è ricordata su questo dispositivo.</value>
-  </data>
-  <data name="Settings.DeviceKey.NotRemembered" xml:space="preserve">
-    <value>La chiave del database non è ricordata: Recordum chiede la passphrase a ogni avvio.</value>
-  </data>
-  <data name="Settings.DeviceKey.Forget" xml:space="preserve">
-    <value>Dimentica su questo dispositivo</value>
-  </data>
-  <data name="Settings.DeviceKey.ForgetConfirm" xml:space="preserve">
-    <value>Dimenticare la chiave del database su questo dispositivo? Recordum chiederà la passphrase a ogni avvio.</value>
   </data>
   <data name="Backup.Settings.SelfDisabledWarning" xml:space="preserve">
     <value>Il backup automatico si è spento perché la sua passphrase non era leggibile. Impostala di nuovo per riaccenderlo.</value>
@@ -2904,9 +2847,6 @@ Dettagli: {0}</value>
   <data name="Confirm.Uncheck" xml:space="preserve">
     <value>Togli la spunta</value>
   </data>
-  <data name="Confirm.Forget" xml:space="preserve">
-    <value>Dimentica</value>
-  </data>
   <data name="Confirm.Disconnect" xml:space="preserve">
     <value>Scollega</value>
   </data>
@@ -3311,5 +3251,122 @@ Dettagli: {0}</value>
   </data>
   <data name="Home.TodayIncrement.Tip" xml:space="preserve">
     <value>Aggiungi uno (+1)</value>
+  </data>
+  <data name="Settings.Category.Diary" xml:space="preserve">
+    <value>Diario e foto</value>
+  </data>
+  <data name="Settings.Category.About" xml:space="preserve">
+    <value>Informazioni</value>
+  </data>
+  <data name="Settings.Loading" xml:space="preserve">
+    <value>Un momento…</value>
+  </data>
+  <data name="Settings.LoadFailed" xml:space="preserve">
+    <value>Non sono riuscito a leggere queste impostazioni. Apri un'altra pagina e torna qui per riprovare.</value>
+  </data>
+  <data name="Settings.Language.Hint" xml:space="preserve">
+    <value>Le parole dell'app. Quello che scrivi tu resta com'è.</value>
+  </data>
+  <data name="Settings.General.DailyResetTime.Error" xml:space="preserve">
+    <value>Scrivi un'ora fra 00:00 e 23:59, per esempio 04:30.</value>
+  </data>
+  <data name="Security.Opening.WindowsAccount" xml:space="preserve">
+    <value>I dati sono cifrati e si aprono col tuo account di Windows: Recordum non chiede una passphrase. Per portarli su un altro computer usa un backup.</value>
+  </data>
+  <data name="Security.Opening.NoKeyring" xml:space="preserve">
+    <value>Questo computer non ha un portachiavi dove tenere la chiave: Recordum chiede la passphrase a ogni apertura.</value>
+  </data>
+  <data name="Security.Mode.Remembered.Computer.Hint" xml:space="preserve">
+    <value>Basta il tuo account del computer. I dati restano cifrati sul disco.</value>
+  </data>
+  <data name="About.Version" xml:space="preserve">
+    <value>Versione {0}</value>
+  </data>
+  <data name="About.Version.Commit" xml:space="preserve">
+    <value>Versione {0} · build {1}</value>
+  </data>
+  <data name="About.License" xml:space="preserve">
+    <value>Open source, licenza MIT. Nessun account e nessun server: quello che registri resta tuo.</value>
+  </data>
+  <data name="About.DataFolder" xml:space="preserve">
+    <value>Cartella dei dati</value>
+  </data>
+  <data name="About.Shortcuts" xml:space="preserve">
+    <value>Scorciatoie da tastiera</value>
+  </data>
+  <data name="About.Details" xml:space="preserve">
+    <value>Dettagli tecnici</value>
+  </data>
+  <data name="About.Details.Hint" xml:space="preserve">
+    <value>Servono a segnalare un problema. Non contengono le tue abitudini né quello che hai scritto.</value>
+  </data>
+  <data name="About.Details.Copy" xml:space="preserve">
+    <value>Copia i dettagli</value>
+  </data>
+  <data name="About.Details.Copied" xml:space="preserve">
+    <value>Copiati</value>
+  </data>
+  <data name="Shortcut.Key.Space" xml:space="preserve">
+    <value>Spazio</value>
+  </data>
+  <data name="Shortcut.Key.Enter" xml:space="preserve">
+    <value>Invio</value>
+  </data>
+  <data name="Shortcut.Key.Delete" xml:space="preserve">
+    <value>Canc</value>
+  </data>
+  <data name="Shortcut.Key.CtrlClick" xml:space="preserve">
+    <value>Ctrl+clic</value>
+  </data>
+  <data name="Shortcut.MoveRows" xml:space="preserve">
+    <value>Passa da un'abitudine all'altra</value>
+  </data>
+  <data name="Shortcut.ChangeDay" xml:space="preserve">
+    <value>Vai al giorno prima o dopo</value>
+  </data>
+  <data name="Shortcut.Record" xml:space="preserve">
+    <value>Registra l'abitudine scelta</value>
+  </data>
+  <data name="Shortcut.Open" xml:space="preserve">
+    <value>Apri l'abitudine scelta</value>
+  </data>
+  <data name="Shortcut.New" xml:space="preserve">
+    <value>Nuova abitudine o gruppo</value>
+  </data>
+  <data name="Shortcut.Search" xml:space="preserve">
+    <value>Cerca fra le abitudini</value>
+  </data>
+  <data name="Shortcut.Select" xml:space="preserve">
+    <value>Scegli più abitudini</value>
+  </data>
+  <data name="Shortcut.Rename" xml:space="preserve">
+    <value>Rinomina</value>
+  </data>
+  <data name="Shortcut.Archive" xml:space="preserve">
+    <value>Archivia, o riporta dall'archivio</value>
+  </data>
+  <data name="Shortcut.Trash" xml:space="preserve">
+    <value>Sposta nel cestino</value>
+  </data>
+  <data name="Shortcut.Restore" xml:space="preserve">
+    <value>Ripristina dal cestino</value>
+  </data>
+  <data name="Shortcut.Views" xml:space="preserve">
+    <value>Attive, archivio, cestino</value>
+  </data>
+  <data name="Shortcut.CloseTab" xml:space="preserve">
+    <value>Chiudi la scheda aperta</value>
+  </data>
+  <data name="Shortcut.Settings" xml:space="preserve">
+    <value>Apri le impostazioni</value>
+  </data>
+  <data name="Shortcut.Back" xml:space="preserve">
+    <value>Un passo indietro: chiude l'ultima colonna o esce dalla vista piena</value>
+  </data>
+  <data name="Shortcut.BoldItalic" xml:space="preserve">
+    <value>Grassetto, corsivo (mentre scrivi)</value>
+  </data>
+  <data name="Settings.Photos.Hint" xml:space="preserve">
+    <value>Come si conservano le foto che aggiungi alle voci del diario.</value>
   </data>
 </root>

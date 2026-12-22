@@ -16,7 +16,7 @@ using Recordum.UI.Diagnostics;
 namespace Recordum.UI.Phone;
 
 /// <summary>Scheda Impostazioni del telefono: elenca le categorie di <see cref="SettingsWindowViewModel"/>
-/// con la rispettiva riga di stato; Aspetto e Backup aprono la loro pagina, le altre sono in arrivo.</summary>
+/// con la rispettiva riga di stato. Quelle che questa testa non sa aprire restano visibili, "in arrivo".</summary>
 public sealed partial class PhoneSettingsPage : ContentPage
 {
     public static readonly AttachedProperty<string?> RowNameProperty =
@@ -57,15 +57,14 @@ public sealed partial class PhoneSettingsPage : ContentPage
             for (var i = 0; i < vm.Categories.Count; i++)
             {
                 var category = vm.Categories[i];
-                var canOpen = PhoneShell.IsOpenableSettingsCategory(category.Id);
                 Rows.Add(new PhoneSettingsRow
                 {
                     Id = category.Id,
                     Name = category.Name,
                     IconKey = category.IconKey,
-                    CanOpen = canOpen,
+                    CanOpen = category.IsEnabled,
                     ShowSeparator = i < vm.Categories.Count - 1,
-                    Status = canOpen ? string.Empty : Strings.Settings_ComingSoon,
+                    Status = category.IsEnabled ? string.Empty : Strings.Settings_ComingSoon,
                 });
             }
         }

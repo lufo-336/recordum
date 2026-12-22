@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
@@ -12,10 +13,11 @@ using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Settings;
 using Recordum.UI.Controls;
-using Recordum.UI.Services;
 using Recordum.UI.Tests.Fixtures;
+using Recordum.UI.Views.Home;
 using Recordum.UI.Views.Settings;
 using Xunit;
+using static Recordum.UI.Tests.Settings.SettingsHarness;
 
 namespace Recordum.UI.Tests.Settings;
 
@@ -43,31 +45,8 @@ public class AppearancePageTests
     private static PrivateDbHost NewHost(string name, RecordingTheme theme) =>
         new(name, s => s.AddSingleton<IThemeService>(theme));
 
-    private static async Task<(SettingsWindow Window, Task Shown)> OpenAsync(
-        PrivateDbHost host, SettingsCategoryId? category = null, ThemeVariant? variant = null)
-    {
-        var launcher = new AvaloniaSettingsWindowLauncher(host.Provider, () => null);
-        SettingsWindow? created = null;
-        launcher.WindowCreatedForTests += w =>
-        {
-            created = (SettingsWindow)w;
-            if (variant is not null) w.RequestedThemeVariant = variant;
-        };
-        var shown = launcher.ShowAsync(category);
-        for (var i = 0; i < 200 && created is not { IsVisible: true }; i++) { await Task.Delay(25); PrivateDbHost.Pump(); }
-        created.Should().NotBeNull();
-        PrivateDbHost.Pump();
-        return (created!, shown);
-    }
-
-    private static async Task CloseAsync(SettingsWindow window, Task shown)
-    {
-        window.Close();
-        await shown;
-    }
-
-    private static T Find<T>(Control root, string name) where T : Control =>
-        root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    private static Task<(SettingsWindow Window, Task Shown)> OpenAsync(PrivateDbHost host, ThemeVariant? variant = null) =>
+        SettingsHarness.OpenAsync(host.Provider, SettingsCategoryId.Appearance, variant);
 
     private static HeatmapStrip Strip(RowPreview preview) => preview.GetVisualDescendants().OfType<HeatmapStrip>().Single();
 
@@ -162,27 +141,18 @@ public class AppearancePageTests
     }
 
     [AvaloniaFact]
-    public async Task Settings_open_on_appearance_and_backup_deep_link_still_works()
+    public async Task The_preview_is_a_picture_the_keyboard_and_the_screen_reader_skip()
     {
-        var host = NewHost("app-deeplink", new RecordingTheme());
-
-        var (window, shown) = await OpenAsync(host);
-        Find<StackPanel>(window, "PageTabs").IsVisible.Should().BeTrue();
-        Find<AppearancePage>(window, "AppearancePage").IsVisible.Should().BeTrue("senza categoria si apre Aspetto");
-        Find<DataAndBackupPage>(window, "Page").IsVisible.Should().BeFalse();
-
-        // Dal segmento si passa all'altra pagina.
-        Find<RadioButton>(window, "DataTab").IsChecked = true;
-        PrivateDbHost.Pump();
-        Find<AppearancePage>(window, "AppearancePage").IsVisible.Should().BeFalse();
-        Find<DataAndBackupPage>(window, "Page").IsVisible.Should().BeTrue();
-        await CloseAsync(window, shown);
-
-        var (backup, backupShown) = await OpenAsync(host, SettingsCategoryId.Backup);
-        Find<DataAndBackupPage>(backup, "Page").IsVisible.Should().BeTrue("il rimando al backup apre Dati e backup");
-        Find<AppearancePage>(backup, "AppearancePage").IsVisible.Should().BeFalse();
-        Find<RadioButton>(backup, "DataTab").IsChecked.Should().BeTrue();
-        await CloseAsync(backup, backupShown);
+        var (window, shown) = await OpenAsync(NewHost("app-preview", new RecordingTheme()));
+        try
+        {
+            var inPreview = Page<AppearancePage>(window).GetVisualDescendants().OfType<DayHeaderView>()
+                .SelectMany(h => h.GetVisualDescendants().OfType<Button>()).ToList();
+            inPreview.Should().NotBeEmpty();
+            inPreview.Should().OnlyContain(b => !b.Focusable);
+            inPreview.Should().OnlyContain(b => AutomationProperties.GetAccessibilityView(b) == AccessibilityView.Raw);
+        }
+        finally { window.Close(); await shown; }
     }
 
     [AvaloniaFact]
@@ -207,9 +177,9 @@ public class AppearancePageTests
     public async Task Png_settings_appearance(string variant)
     {
         using var culture = TestCulture.Pin();
-        var (window, shown) = await OpenAsync(NewHost($"app-png-{variant}", new RecordingTheme()), null,
+        var (window, shown) = await OpenAsync(NewHost($"app-png-{variant}", new RecordingTheme()),
             variant == "dark" ? ThemeVariant.Dark : ThemeVariant.Light);
-        Find<AppearancePage>(window, "AppearancePage").IsVisible.Should().BeTrue();
+        Page<AppearancePage>(window).IsVisible.Should().BeTrue();
         Find<RowPreview>(window, "PreviewMarks").Bounds.Width.Should().BeGreaterThan(0);
 
         ScreenshotProbeTests.Capture(window, $"settings-appearance-{variant}");

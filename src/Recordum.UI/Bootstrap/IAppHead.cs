@@ -28,10 +28,6 @@ public interface IAppHead
     /// <summary>Vero se la chiave del database e del backup automatico usa DPAPI di Windows (computer: su Windows; telefono: falso).</summary>
     bool UsesWindowsDpapi { get; }
 
-    /// <summary>Vero se la pagina Dati e backup mostra la riga "Chiave del dispositivo" (computer: fuori da Windows;
-    /// telefono: falso, la gestione della chiave sta in Impostazioni › Sicurezza).</summary>
-    bool ShowsDeviceKeyInBackupPage { get; }
-
     /// <summary>Densità predefinita delle righe della Home (computer: Larga; telefono: Compatta).</summary>
     HomeRows DefaultHomeRows { get; }
 

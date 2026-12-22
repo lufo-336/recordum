@@ -245,9 +245,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnWorkspaceExportRequested failed: {ex}"); }
     }
 
-    [RelayCommand]
-    private async Task ShowDiagnosticInfoAsync() => await _settingsLauncher.ShowAsync(SettingsCategoryId.Diagnostics).ConfigureAwait(true);
-
     /// <summary>Apre la scheda dell'abitudine e la porta sul giorno richiesto, salvo scrittura in corso.</summary>
     public async Task OpenHabitAtDayAsync(Guid habitNodeId, string title, DateOnly day)
     {

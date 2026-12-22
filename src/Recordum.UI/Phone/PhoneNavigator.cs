@@ -20,7 +20,7 @@ public sealed class PhoneNavigator :
     public Task ShowAsync(SettingsCategoryId? initialCategory = null)
     {
         if (Shell is not { } shell) return Task.CompletedTask;
-        if (initialCategory is { } category && PhoneShell.IsOpenableSettingsCategory(category))
+        if (initialCategory is { } category && shell.CanOpenSettingsCategory(category))
             return shell.PushSettingsCategoryAsync(category);
         shell.Tabs.SelectedIndex = 3;
         return Task.CompletedTask;

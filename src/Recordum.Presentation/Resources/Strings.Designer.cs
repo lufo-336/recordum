@@ -242,20 +242,13 @@ public static class Strings
     public static string Settings_Culture_Italian => Get("Settings.Culture.Italian");
     public static string Settings_Format_Preview => Get("Settings.Format.Preview");
     public static string Settings_Culture_RestartNotice => Get("Settings.Culture.RestartNotice");
-    public static string Settings_About => Get("Settings.About");
     public static string Settings_Quit => Get("Settings.Quit");
     public static string Settings_Category_Appearance => Get("Settings.Category.Appearance");
     public static string Settings_Category_General => Get("Settings.Category.General");
     public static string Settings_Category_Backup => Get("Settings.Category.Backup");
-    public static string Settings_Category_Diagnostics => Get("Settings.Category.Diagnostics");
     public static string Settings_Category_Sync => Get("Settings.Category.Sync");
-    public static string Settings_Category_Plugins => Get("Settings.Category.Plugins");
-    public static string Settings_Category_Ai => Get("Settings.Category.Ai");
     public static string Settings_Category_Security => Get("Settings.Category.Security");
     public static string Settings_ComingSoon => Get("Settings.ComingSoon");
-    public static string Settings_ComingSoon_Sync => Get("Settings.ComingSoon.Sync");
-    public static string Settings_ComingSoon_Plugins => Get("Settings.ComingSoon.Plugins");
-    public static string Settings_ComingSoon_Ai => Get("Settings.ComingSoon.Ai");
     public static string Settings_General_DailyResetTime => Get("Settings.General.DailyResetTime");
     public static string Settings_General_DailyResetTime_Hint => Get("Settings.General.DailyResetTime.Hint");
 
@@ -634,14 +627,7 @@ public static class Strings
 
     // Help menu + Diagnostic dialog
     public static string Workspace_Help => Get("Workspace.Help");
-    public static string Diagnostic_Menu_Open => Get("Diagnostic.Menu.Open");
-    public static string Diagnostic_Title => Get("Diagnostic.Title");
-    public static string Diagnostic_Copy => Get("Diagnostic.Copy");
-    public static string Diagnostic_Copied => Get("Diagnostic.Copied");
-    public static string Diagnostic_Close => Get("Diagnostic.Close");
-    public static string Diagnostic_NoBackups => Get("Diagnostic.NoBackups");
     public static string Diagnostic_NotAvailable => Get("Diagnostic.NotAvailable");
-    public static string Diagnostic_NotGitCheckout => Get("Diagnostic.NotGitCheckout");
 
     // Color picker
     public static string ColorPicker_Advanced => Get("ColorPicker.Advanced");
@@ -682,7 +668,6 @@ public static class Strings
     public static string Confirm_Delete => Get("Confirm.Delete");
     public static string Confirm_Discard => Get("Confirm.Discard");
     public static string Confirm_Uncheck => Get("Confirm.Uncheck");
-    public static string Confirm_Forget => Get("Confirm.Forget");
     public static string Confirm_Disconnect => Get("Confirm.Disconnect");
     public static string Confirm_UseTheirData => Get("Confirm.UseTheirData");
     public static string Dialog_Ok => Get("Dialog.Ok");
@@ -722,11 +707,6 @@ public static class Strings
     public static string Unlock_RememberTimedOut => Get("Unlock.RememberTimedOut");
     public static string Unlock_RememberNotSupported => Get("Unlock.RememberNotSupported");
     public static string Unlock_StoredKeyRejected => Get("Unlock.StoredKeyRejected");
-    public static string Settings_DataAndBackup => Get("Settings.DataAndBackup");
-    public static string Settings_DeviceKey_Remembered => Get("Settings.DeviceKey.Remembered");
-    public static string Settings_DeviceKey_NotRemembered => Get("Settings.DeviceKey.NotRemembered");
-    public static string Settings_DeviceKey_Forget => Get("Settings.DeviceKey.Forget");
-    public static string Settings_DeviceKey_ForgetConfirm => Get("Settings.DeviceKey.ForgetConfirm");
     public static string Backup_Settings_SelfDisabledWarning => Get("Backup.Settings.SelfDisabledWarning");
     public static string Backup_Settings_TestDisabled => Get("Backup.Settings.TestDisabled");
     public static string Backup_Settings_TestNotDue => Get("Backup.Settings.TestNotDue");
@@ -1149,6 +1129,45 @@ public static class Strings
     public static string HabitBuilder_Field_TimeInSessions_Hint => Get("HabitBuilder.Field.TimeInSessions.Hint");
     public static string Editor_HomeRow_KF_LastSeen => Get("Editor.HomeRow.KF.LastSeen");
     public static string Editor_HomeRow_KF_SessionsToday => Get("Editor.HomeRow.KF.SessionsToday");
+    public static string Settings_Category_Diary => Get("Settings.Category.Diary");
+    public static string Settings_Category_About => Get("Settings.Category.About");
+    public static string Settings_Loading => Get("Settings.Loading");
+    public static string Settings_LoadFailed => Get("Settings.LoadFailed");
+    public static string Settings_Language_Hint => Get("Settings.Language.Hint");
+    public static string Settings_General_DailyResetTime_Error => Get("Settings.General.DailyResetTime.Error");
+    public static string Security_Opening_WindowsAccount => Get("Security.Opening.WindowsAccount");
+    public static string Security_Opening_NoKeyring => Get("Security.Opening.NoKeyring");
+    public static string Security_Mode_Remembered_Computer_Hint => Get("Security.Mode.Remembered.Computer.Hint");
+    public static string About_Version => Get("About.Version");
+    public static string About_Version_Commit => Get("About.Version.Commit");
+    public static string About_License => Get("About.License");
+    public static string About_DataFolder => Get("About.DataFolder");
+    public static string About_Shortcuts => Get("About.Shortcuts");
+    public static string About_Details => Get("About.Details");
+    public static string About_Details_Hint => Get("About.Details.Hint");
+    public static string About_Details_Copy => Get("About.Details.Copy");
+    public static string About_Details_Copied => Get("About.Details.Copied");
+    public static string Shortcut_Key_Space => Get("Shortcut.Key.Space");
+    public static string Shortcut_Key_Enter => Get("Shortcut.Key.Enter");
+    public static string Shortcut_Key_Delete => Get("Shortcut.Key.Delete");
+    public static string Shortcut_Key_CtrlClick => Get("Shortcut.Key.CtrlClick");
+    public static string Shortcut_MoveRows => Get("Shortcut.MoveRows");
+    public static string Shortcut_ChangeDay => Get("Shortcut.ChangeDay");
+    public static string Shortcut_Record => Get("Shortcut.Record");
+    public static string Shortcut_Open => Get("Shortcut.Open");
+    public static string Shortcut_New => Get("Shortcut.New");
+    public static string Shortcut_Search => Get("Shortcut.Search");
+    public static string Shortcut_Select => Get("Shortcut.Select");
+    public static string Shortcut_Rename => Get("Shortcut.Rename");
+    public static string Shortcut_Archive => Get("Shortcut.Archive");
+    public static string Shortcut_Trash => Get("Shortcut.Trash");
+    public static string Shortcut_Restore => Get("Shortcut.Restore");
+    public static string Shortcut_Views => Get("Shortcut.Views");
+    public static string Shortcut_CloseTab => Get("Shortcut.CloseTab");
+    public static string Shortcut_Settings => Get("Shortcut.Settings");
+    public static string Shortcut_Back => Get("Shortcut.Back");
+    public static string Shortcut_BoldItalic => Get("Shortcut.BoldItalic");
+    public static string Settings_Photos_Hint => Get("Settings.Photos.Hint");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

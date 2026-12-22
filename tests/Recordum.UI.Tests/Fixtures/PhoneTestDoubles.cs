@@ -19,3 +19,9 @@ public static class PhoneTestDoubles
         return services;
     }
 }
+
+/// <summary>Gli appunti di un telefono che non c'è: si può scrivere, non succede niente.</summary>
+public sealed class NullClipboard : IClipboard
+{
+    public void SetText(string text) { }
+}

@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Recordum.Presentation.ViewModels.Settings"
+             xmlns:local="using:Recordum.UI.Views.Settings"
+             x:Class="Recordum.UI.Views.Settings.ComputerSecurityPage"
+             x:DataType="settings:SecuritySettingsViewModel">
+  <!-- Impostazioni › Sicurezza sul computer: solo l'apertura. La conferma con la passphrase sta sotto le scelte: una
+       finestra sopra la finestra delle Impostazioni nasconderebbe che cosa si sta confermando. -->
+  <StackPanel Margin="0,8,0,0" Spacing="12">
+    <local:SecurityOpeningView/>
+    <Border Name="ConfirmPanel" Background="{DynamicResource Brush.Surface}" CornerRadius="6" Padding="16,14"
+            MaxWidth="420" HorizontalAlignment="Left" IsVisible="{CompiledBinding IsConfirmingPassphrase}">
+      <local:SecurityConfirmSheet Name="ConfirmForm" Classes="inline"/>
+    </Border>
+  </StackPanel>
+</UserControl>

@@ -813,6 +813,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.AbstinenceStarted, OnAbstinenceEvent));
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.AbstinenceLapsed, OnAbstinenceEvent));
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.AbstinencePeriodDeleted, OnAbstinenceEvent));
+        _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.AppDayStartChanged, OnDayStartChanged));
     }
 
     public void Dispose()
@@ -1133,6 +1134,17 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             else if (a.HabitNodeId == node.Id) await ReloadAbstinenceAsync(node).ConfigureAwait(true);
         }
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnAbstinenceEvent failed: {ex}"); }
+    }
+
+    // L'inizio della giornata dell'app (Impostazioni › Generale) sposta il confine del giorno di tutta la schermata: si
+    // rifà il caricamento, come per l'inizio della giornata della singola abitudine. Un testo in corso resta sul suo giorno.
+    private async void OnDayStartChanged(EventEnvelope envelope)
+    {
+        try
+        {
+            if (Node is { } node && !HasWritingInProgress) await LoadAsync(node.Id).ConfigureAwait(true);
+        }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnDayStartChanged failed: {ex}"); }
     }
 
     /// <summary>Solo un evento di un'abitudine (o sottogruppo) del gruppo lo rilegge: su un gruppo grande costa.</summary>

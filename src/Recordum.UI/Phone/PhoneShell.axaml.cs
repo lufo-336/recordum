@@ -673,8 +673,13 @@ public sealed partial class PhoneShell : UserControl, IDisposable
 
     internal Func<bool?>? BackOverride { get; set; }
 
-    internal static bool IsOpenableSettingsCategory(SettingsCategoryId id) =>
-        id is SettingsCategoryId.Appearance or SettingsCategoryId.Backup or SettingsCategoryId.Security;
+    /// <summary>Se la categoria si apre qui lo dice l'elenco delle Impostazioni (Unisci sul telefono è ancora chiusa).</summary>
+    internal bool CanOpenSettingsCategory(SettingsCategoryId id)
+    {
+        if (_scopes is null) return false;
+        using var scope = _scopes.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<SettingsWindowViewModel>().Categories.Any(c => c.Id == id && c.IsEnabled);
+    }
 
     private async void OnSettingsCategoryRequested(object? sender, SettingsCategoryId id)
     {
@@ -706,7 +711,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     /// spinge la sua pagina (una sola: se è già in cima non fa niente; se ce n'è un'altra la toglie prima).</summary>
     public async Task<PhoneSettingsCategoryPage?> PushSettingsCategoryAsync(SettingsCategoryId id)
     {
-        if (_disposed || _scopes is null || !IsOpenableSettingsCategory(id)) return null;
+        if (_disposed || _scopes is null || !CanOpenSettingsCategory(id)) return null;
 
         if (!ReferenceEquals(Tabs.SelectedPage, Settings))
             Tabs.SelectedIndex = 3;
