@@ -350,17 +350,17 @@ public class WorkspaceViewModelTests
     }
 
     [Fact]
-    public async Task A_tabs_ExportRequested_bubbles_up_with_the_subject_id()
+    public async Task A_tab_that_asks_to_export_says_which_one_it_is()
     {
         var (sut, _, _) = WorkspaceViewModelFactory.CreateWithScreens();
         var id = Guid.NewGuid();
         await sut.OpenSubjectAsync(id, WorkspaceTabKind.Habit, "Corsa", pin: true);
-        Guid? exported = null;
-        sut.ExportRequested += (_, sid) => exported = sid;
+        SubjectTabViewModel? exported = null;
+        sut.ExportRequested += (_, tab) => exported = tab;
 
         sut.Tabs[0].Screen.RaiseExportRequestedForTest();
 
-        exported.Should().Be(id);
+        exported.Should().BeSameAs(sut.Tabs[0]).And.Match<SubjectTabViewModel>(t => t.SubjectId == id);
     }
 
     [Fact]

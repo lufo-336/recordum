@@ -156,12 +156,20 @@ public class MainWindowViewModelTests
         Assert.False(sut.IsHomeWorkspace);
     }
 
-    [Fact]
-    public async Task ExportLibrary_invokes_the_launcher()
+    [Theory]
+    [InlineData(WorkspaceTabKind.Habit, false)]
+    [InlineData(WorkspaceTabKind.Group, true)]
+    public async Task A_tab_is_exported_by_its_own_name_even_without_a_row_in_the_home(WorkspaceTabKind kind, bool isGroup)
     {
         var (sut, parts) = CreateSut();
-        await sut.ExportLibraryCommand.ExecuteAsync(null);
-        Assert.Equal(1, parts.ExportLauncher.LibraryCount);
+        var id = Guid.NewGuid();
+        parts.Screens.Known.Add(new HabitNode { Id = id, Name = "Corsa lenta", NodeType = isGroup ? NodeType.Group : NodeType.Habit });
+        await sut.Workspace.OpenSubjectAsync(id, kind, "Corsa", pin: true);
+
+        sut.Workspace.Tabs[0].Screen.RaiseExportRequestedForTest();
+
+        Assert.Empty(sut.Home.Rows);
+        Assert.Equal((id, "Corsa lenta", isGroup), parts.ExportLauncher.Nodes.Single());
     }
 
     [Fact]
@@ -562,7 +570,8 @@ public class MainWindowViewModelTests
         var clock = new FakeClock();
         var ats = new FakeActiveTimerService();
         var timerStatusBar = new TimerStatusBarViewModel(ats, clock, nodes, new FakeEventBus(), NullTickSourceFactory.Instance);
-        var workspace = new WorkspaceViewModel(new FakeSubjectScreenFactory(), settings);
+        var screens = new FakeSubjectScreenFactory();
+        var workspace = new WorkspaceViewModel(screens, settings);
         var charts = new ChartsWorkspaceViewModel(
             new FakeChartService(), new FakeChartQueryService(),
             new ExtensionPointRegistry(),
@@ -574,7 +583,7 @@ public class MainWindowViewModelTests
         var backupHistory = new BackupHistoryViewModel(backupLog, new FakeFolderOpener(), new FakeClock(), new FakeConfirmationDialog());
         var settingsLauncher = new FakeSettingsWindowLauncher();
         var sut = new MainWindowViewModel(home, settings, timerStatusBar, workspace, charts, exportLauncher, backupLauncher, backupHistory, settingsLauncher, new FakeApplicationLifetime());
-        return (sut, new Parts(query, nodes, home, workspace, settings, exportLauncher, settingsLauncher));
+        return (sut, new Parts(query, nodes, home, workspace, settings, exportLauncher, settingsLauncher, screens));
     }
 
     private sealed record Parts(
@@ -584,5 +593,6 @@ public class MainWindowViewModelTests
         WorkspaceViewModel Workspace,
         FakeAppSettingService AppSettings,
         FakeExportDialogLauncher ExportLauncher,
-        FakeSettingsWindowLauncher SettingsLauncher);
+        FakeSettingsWindowLauncher SettingsLauncher,
+        FakeSubjectScreenFactory Screens);
 }

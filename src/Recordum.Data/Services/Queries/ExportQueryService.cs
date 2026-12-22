@@ -1,273 +1,383 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Recordum.Core;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
+using Recordum.Core.Formatting;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Time;
 using Recordum.Plugins.Contracts.Export;
 
 namespace Recordum.Data.Services.Queries;
 
+/// <summary>Raccoglie quello che un export contiene, come dati: ogni valore di ogni registrazione, note e voci del
+/// periodo, cifre. Gli istanti escono nel fuso dell'utente e ogni riga porta il giorno dell'abitudine. Le parole le
+/// aggiunge chi conosce la lingua (<see cref="ExportModel.Reading"/>).</summary>
 public sealed class ExportQueryService(
     IDbContextFactory<RecordumDbContext> dbFactory,
     IClock clock,
     ICompletionService completions,
     INoteService notes,
+    IDiaryService diary,
     IMetricDefinitionService metrics,
     IGoalService goals,
     IHabitConfigService configs,
-    IIntensityRampResolver ramp,
     IStreakAggregator streaks,
     IAbstinenceService abstinence,
     IAttachmentService attachments,
     IReferenceDataQueryService refData,
-    IResetTimeResolver resetTimes) : IExportQueryService
+    IResetTimeResolver resetTimes,
+    IHabitStartQueryService starts,
+    IScheduleEvaluator scheduler) : IExportQueryService
 {
-    private const int HeatmapCols = 53;
-    private const int HeatmapRows = 7;
+    private const int MapWeeks = 53;
+
+    /// <summary>Un nodo da esportare, coi nomi dei gruppi in cui vive.</summary>
+    private sealed record Subject(HabitNode Node, IReadOnlyList<string> Groups, bool Archived);
+
+    /// <summary>Ciò che vale per tutto l'export e si legge una volta sola.</summary>
+    private sealed record Shared(
+        ExportRequest Request, Dictionary<Guid, UnitOfMeasure> Units, Dictionary<Guid, ScaleTemplate> Scales,
+        ILookup<Guid, Attachment> Photos);
 
     public async ValueTask<ExportModel> BuildAsync(ExportRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var generatedAt = clock.UtcNow;
+        var generatedAt = Local(clock.UtcNow);
+        var (subjects, title) = await SelectAsync(request, ct).ConfigureAwait(false);
+        var shared = new Shared(request,
+            (await refData.ListUnitsAsync(ct).ConfigureAwait(false)).ToDictionary(u => u.Id),
+            (await refData.ListScalesAsync(ct).ConfigureAwait(false)).ToDictionary(s => s.Id),
+            (request.Layout.Notes ? await attachments.ListAllAsync(ct).ConfigureAwait(false) : []).ToLookup(a => a.NoteId));
 
-        var habits = new List<ExportHabitModel>();
-        if (request.Subject == ExportSubject.SingleHabit)
-        {
-            await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-            var node = request.HabitNodeId is { } id
-                ? await db.HabitNodes.AsNoTracking().FirstOrDefaultAsync(n => n.Id == id, ct).ConfigureAwait(false)
-                : null;
-            if (node is { NodeType: NodeType.Habit })
-                habits.Add(await BuildHabitAsync(node, request, ct).ConfigureAwait(false));
-        }
-        else
-        {
-            await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-            var nodes = await db.HabitNodes.AsNoTracking()
-                .Where(n => n.NodeType == NodeType.Habit)
-                .OrderBy(n => n.Name)
-                .ToListAsync(ct).ConfigureAwait(false);
-            foreach (var node in nodes)
-                habits.Add(await BuildHabitAsync(node, request, ct).ConfigureAwait(false));
-        }
+        var habits = new List<ExportHabitModel>(subjects.Count);
+        foreach (var subject in subjects)
+            habits.Add(await BuildHabitAsync(subject, shared, ct).ConfigureAwait(false));
 
-        var title = request.Subject == ExportSubject.SingleHabit
-            ? habits.FirstOrDefault()?.Name ?? ""
-            : "Recordum Library";
-        return new ExportModel(request.Subject, title, request.From, request.To, generatedAt, habits);
+        var from = request.From ?? (habits.Count == 0 ? request.To : habits.Min(h => h.From));
+        return new ExportModel(request.Subject, title, from, request.To, generatedAt, habits);
     }
 
-    private async Task<ExportHabitModel> BuildHabitAsync(HabitNode node, ExportRequest request, CancellationToken ct)
+    // ---- che cosa ----
+
+    /// <summary>Le abitudini nell'ordine della Home. Un gruppo esce come lo si vede, senza le archiviate; «tutto» è tutto.</summary>
+    private async Task<(List<Subject> Subjects, string Title)> SelectAsync(ExportRequest request, CancellationToken ct)
     {
-        // Il confine e' quello dell'abitudine esportata, risolto qui dentro e non una volta per tutte:
-        // un export di libreria copre abitudini con reset_time diversi, ed e' tutto il punto della cascata.
+        await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        var nodes = await db.HabitNodes.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
+        var byParent = nodes.OrderBy(n => n.SortOrder).ThenBy(n => n.CreatedAt).ToLookup(n => n.ParentId);
+        var byId = nodes.ToDictionary(n => n.Id);
+
+        var found = new List<Subject>();
+        void Walk(HabitNode node, IReadOnlyList<string> groups, bool archived, bool withArchived)
+        {
+            archived |= node.IsArchived;
+            if (archived && !withArchived) return;
+            if (node.NodeType == NodeType.Habit) { found.Add(new Subject(node, groups, archived)); return; }
+            IReadOnlyList<string> inside = [.. groups, node.Name];
+            foreach (var child in byParent[node.Id]) Walk(child, inside, archived, withArchived);
+        }
+
+        if (request.Subject == ExportSubject.Library)
+        {
+            foreach (var root in byParent[null]) Walk(root, [], archived: false, withArchived: true);
+            return (found, "Recordum");
+        }
+
+        if (request.HabitNodeId is not { } id || !byId.TryGetValue(id, out var chosen)) return (found, "");
+        if (request.Subject == ExportSubject.SingleHabit && chosen.NodeType != NodeType.Habit) return (found, "");
+        var above = new List<string>();
+        for (var p = chosen.ParentId; p is { } pid && byId.TryGetValue(pid, out var parent); p = parent.ParentId) above.Insert(0, parent.Name);
+        if (chosen.NodeType == NodeType.Habit) found.Add(new Subject(chosen, above, chosen.IsArchived));
+        else foreach (var child in byParent[chosen.Id]) Walk(child, [.. above, chosen.Name], archived: false, withArchived: false);
+        return (found, chosen.Name);
+    }
+
+    // ---- una abitudine ----
+
+    private async Task<ExportHabitModel> BuildHabitAsync(Subject subject, Shared shared, CancellationToken ct)
+    {
+        var node = subject.Node;
+        var request = shared.Request;
+        // Il confine è quello dell'abitudine esportata, risolto qui dentro e non una volta per tutte:
+        // un export di libreria copre abitudini con reset_time diversi, ed è tutto il punto della cascata.
         var day = await resetTimes.GetDayBoundaryAsync(node.Id, ct).ConfigureAwait(false);
-        var (fromUtc, toExclusive) = day.RangeOf(request.From, request.To);
-        // ListByHabitAsync ha il limite superiore inclusivo: l'ultimo istante che appartiene ancora
-        // alla finestra semiaperta e' un tick prima del suo estremo.
-        var toUtc = toExclusive.AddTicks(-1);
+        var today = day.Today(clock);
+        var start = await starts.GetStartDayAsync(node.Id, ct).ConfigureAwait(false);
+        var from = request.From is { } asked && asked > start ? asked : start;
+        var config = await configs.GetAsync(node.Id, ct).ConfigureAwait(false);
+        var isAbstinence = node.HabitType == HabitType.Resistance;
 
-        var isResistance = node.HabitType == HabitType.Resistance;
-        List<ExportPeriodRow> periodRows = [];
-        if (isResistance)
-        {
-            var periods = await abstinence.ListPeriodsAsync(node.Id, request.From, request.To, ct).ConfigureAwait(false);
-            var now = clock.UtcNow;
-            periodRows = periods
-                .OrderByDescending(p => p.StartedAtMs)
-                .Select(p =>
-                {
-                    var start = DateTimeOffset.FromUnixTimeMilliseconds(p.StartedAtMs);
-                    DateTimeOffset? end = p.EndedAtMs is { } e ? DateTimeOffset.FromUnixTimeMilliseconds(e) : null;
-                    return new ExportPeriodRow(start, end, (end ?? now) - start, end is null);
-                })
-                .ToList();
-        }
+        var fields = (await metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(false)).OrderBy(m => m.SortOrder).ToList();
+        var records = isAbstinence ? [] : await RecordsAsync(node.Id, day, from, request.To, ct).ConfigureAwait(false);
+        var rows = Rows(records, fields, SeriesNames(config), shared.Units, day, request.Layout.Notes);
+        var periods = isAbstinence ? await PeriodsAsync(node.Id, day, request, ct).ConfigureAwait(false) : [];
+        var done = isAbstinence ? FreeDays(periods, day, from, Min(request.To, today)) : rows.Select(r => r.Day).ToHashSet();
 
-        var metricList = await metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(false);
-        var metricNames = metricList.ToDictionary(m => m.Id, m => m.Name);
-        var units = await refData.ListUnitsAsync(ct).ConfigureAwait(false);
-        var metricUnits = metricList.ToDictionary(
-            m => m.Id,
-            m => m.UnitOfMeasureId is { } uid ? units.FirstOrDefault(u => u.Id == uid)?.Code : null);
+        var noteRows = request.Layout.Notes ? await NotesAsync(node.Id, day, records, shared, ct).ConfigureAwait(false) : [];
+        if (request.From is null && noteRows.Count > 0 && noteRows[0].Day < from) from = noteRows[0].Day;
 
-        var completionRows = (!isResistance && request.Layout.Completions)
-            ? (await completions.ListByHabitAsync(node.Id, fromUtc, toUtc, take: null, ct).ConfigureAwait(false))
-                .Select(c =>
-                {
-                    var primaryValue = c.Values.FirstOrDefault();
-                    var declaredUnit = primaryValue is null ? null : metricUnits.GetValueOrDefault(primaryValue.MetricDefinitionId);
-                    decimal? value = primaryValue is null
-                        ? null
-                        : primaryValue.ValueDecimal
-                            ?? (primaryValue.ValueInteger.HasValue ? (decimal?)primaryValue.ValueInteger.Value : null)
-                            ?? (primaryValue.ValueSeconds.HasValue
-                                ? (Recordum.Core.Formatting.SecondsDisplay.ConvertToUnit(
-                                       primaryValue.ValueSeconds.Value,
-                                       declaredUnit)
-                                   ?? primaryValue.ValueSeconds.Value)
-                                : null);
-                    // Name the unit the exported number is actually in. A duration with no time unit
-                    // to convert into stays a second count, whatever the metric declares.
-                    var valueUnit = primaryValue?.ValueSeconds.HasValue == true
-                                    && !Recordum.Core.Formatting.SecondsDisplay.IsTimeUnit(declaredUnit)
-                        ? "seconds"
-                        : declaredUnit;
-                    return new ExportCompletionRow(
-                        new DateTimeOffset(DateTime.SpecifyKind(c.CompletedAt, DateTimeKind.Utc), TimeSpan.Zero),
-                        value,
-                        primaryValue is null ? null : metricNames.GetValueOrDefault(primaryValue.MetricDefinitionId),
-                        c.IsRetroactive)
-                    {
-                        Unit = valueUnit,
-                    };
-                })
-                .ToList()
-            : [];
-
-        var noteRows = new List<ExportNoteRow>();
-        if (request.Layout.Notes)
-        {
-            foreach (var n in await notes.ListByHabitAsync(node.Id, ct).ConfigureAwait(false))
+        return new ExportHabitModel(node.Id, node.Name, node.HabitType ?? HabitType.Action, node.Color,
+            await SummaryAsync(node, config, fields, shared, day, start, from, today, done,
+                isAbstinence ? periods.Count : records.Count, ct).ConfigureAwait(false) with
             {
-                var noteAttachments = await attachments.ListByNoteAsync(n.Id, ct).ConfigureAwait(false);
-                var attachmentRefs = new List<ExportAttachmentRef>();
-                foreach (var a in noteAttachments)
-                    attachmentRefs.Add(new ExportAttachmentRef(a.Id, a.Filename, a.MimeType, ExportImagePath(a))
-                    {
-                        Content = await attachments.ReadContentAsync(a.Id, ct).ConfigureAwait(false),
-                    });
-                // Ora locale, non UTC: le intestazioni dell'export mostrano l'ora che l'utente ha vissuto (M1).
-                noteRows.Add(new ExportNoteRow(
-                    TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(n.UpdatedAtMs), clock.LocalTimeZone), n.BodyMd)
-                {
-                    Attachments = attachmentRefs,
-                });
-            }
+                TotalSeconds = records.Any(c => c.DurationSeconds is not null) ? records.Sum(c => (long)(c.DurationSeconds ?? 0)) : null,
+            },
+            request.Layout.Completions ? rows : [], noteRows,
+            request.Layout.Heatmap ? Map(node, fields, shared, rows, done, from, Min(request.To, today)) : null)
+        {
+            From = from,
+            Groups = subject.Groups,
+            Archived = subject.Archived,
+            Description = string.IsNullOrWhiteSpace(node.Description) ? null : node.Description,
+            Measures = fields.Select(f => Measure(f, rows, shared.Units)).ToList(),
+            Periods = periods.Select(p => new ExportPeriodRow(p.Start, p.End, (p.End ?? Local(clock.UtcNow)) - p.Start, p.End is null)).ToList(),
+        };
+    }
+
+    private async Task<List<Completion>> RecordsAsync(Guid habitId, DayBoundary day, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        if (from > to) return [];
+        // ListByHabitAsync ha il limite superiore inclusivo: l'ultimo istante che appartiene ancora
+        // alla finestra semiaperta è un tick prima del suo estremo.
+        var (fromUtc, toExclusive) = day.RangeOf(from, to);
+        var list = await completions.ListByHabitAsync(habitId, fromUtc, toExclusive.AddTicks(-1), take: null, ct).ConfigureAwait(false);
+        return [.. list.OrderBy(c => c.CompletedAtMs)];
+    }
+
+    /// <param name="withNotes">Falso: neanche le note delle registrazioni, non solo quelle dell'abitudine. Chi le toglie
+    /// prima di dare il file a qualcuno intende tutto ciò che ha scritto.</param>
+    private List<ExportCompletionRow> Rows(List<Completion> records, List<MetricDefinition> fields, string[] seriesNames,
+        Dictionary<Guid, UnitOfMeasure> units, DayBoundary day, bool withNotes)
+    {
+        var order = fields.Select((f, i) => (f.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        return records.Select(c => new ExportCompletionRow(day.DayOf(c.CompletedAtMs), Local(c.CompletedAtMs), c.IsRetroactive)
+        {
+            StartedAt = c.StartedAtMs is { } s ? Local(s) : null,
+            EndedAt = c.EndedAtMs is { } e ? Local(e) : null,
+            DurationSeconds = c.DurationSeconds,
+            Note = !withNotes || string.IsNullOrWhiteSpace(c.Notes) ? null : c.Notes,
+            Values = c.Values.Where(v => order.ContainsKey(v.MetricDefinitionId))
+                .OrderBy(v => v.SeriesIndex).ThenBy(v => order[v.MetricDefinitionId])
+                .Select(v => Value(v, fields[order[v.MetricDefinitionId]], seriesNames, units)).ToList(),
+        }).ToList();
+    }
+
+    private static ExportValueRow Value(CompletionValue v, MetricDefinition field, string[] seriesNames, Dictionary<Guid, UnitOfMeasure> units)
+    {
+        var declared = UnitCode(field, units);
+        var name = v.SeriesIndex < seriesNames.Length && !string.IsNullOrWhiteSpace(seriesNames[v.SeriesIndex]) ? seriesNames[v.SeriesIndex] : null;
+        var (number, unit) = v switch
+        {
+            { ValueDecimal: { } d } => ((decimal?)d, declared),
+            { ValueInteger: { } i } => (i, declared),
+            // Name the unit the exported number is actually in. A duration with no time unit
+            // to convert into stays a second count, whatever the metric declares.
+            { ValueSeconds: { } s } => (SecondsDisplay.ConvertToUnit(s, declared) ?? s, DurationUnit(declared)),
+            _ => (null, null),
+        };
+        return new ExportValueRow(field.Id, field.Name, v.SeriesIndex, number, unit)
+        {
+            SeriesName = name,
+            Seconds = v.ValueSeconds,
+            Text = v.ValueText,
+        };
+    }
+
+    private static ExportMeasure Measure(MetricDefinition field, List<ExportCompletionRow> rows, Dictionary<Guid, UnitOfMeasure> units)
+    {
+        var values = rows.SelectMany(r => r.Values).Where(v => v.MeasureId == field.Id && v.Value is not null).ToList();
+        var declared = UnitCode(field, units);
+        var measure = new ExportMeasure(field.Id, field.Name, field.Type,
+            field.Type == MetricType.Seconds ? DurationUnit(declared) : values.FirstOrDefault()?.Unit ?? declared)
+        {
+            UnitId = field.UnitOfMeasureId,
+            ScaleId = field.ScaleTemplateId,
+            Count = values.Count,
+        };
+        return values.Count == 0 ? measure : measure with
+        {
+            Total = values.Sum(v => v.Value!.Value),
+            Average = Math.Round(values.Average(v => v.Value!.Value), 4),
+            Minimum = values.Min(v => v.Value!.Value),
+            Maximum = values.Max(v => v.Value!.Value),
+        };
+    }
+
+    private static string? UnitCode(MetricDefinition field, Dictionary<Guid, UnitOfMeasure> units)
+        => field.UnitOfMeasureId is { } id && units.TryGetValue(id, out var unit) ? unit.Code : null;
+
+    private static string DurationUnit(string? declared) => SecondsDisplay.IsTimeUnit(declared) ? declared! : "seconds";
+
+    private static string[] SeriesNames(HabitConfig? config)
+    {
+        if (string.IsNullOrWhiteSpace(config?.SeriesLabelsJson)) return [];
+        try { return JsonSerializer.Deserialize<string[]>(config.SeriesLabelsJson) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
+    // ---- astinenza ----
+
+    private sealed record Period(DateTimeOffset Start, DateTimeOffset? End);
+
+    private async Task<List<Period>> PeriodsAsync(Guid habitId, DayBoundary day, ExportRequest request, CancellationToken ct)
+    {
+        var list = await abstinence.ListPeriodsAsync(habitId, request.From ?? DateOnly.MinValue, request.To, ct).ConfigureAwait(false);
+        return list.Where(p => p.EndedAtMs != p.StartedAtMs)   // durata zero = riparazione dell'unione, non un periodo vissuto
+            .OrderBy(p => p.StartedAtMs)
+            .Select(p => new Period(Local(p.StartedAtMs), p.EndedAtMs is { } e ? Local(e) : null)).ToList();
+    }
+
+    /// <summary>I giorni liberi della finestra: quelli dentro un periodo, non quello in cui è finito.</summary>
+    private static HashSet<DateOnly> FreeDays(List<Period> periods, DayBoundary day, DateOnly from, DateOnly to)
+    {
+        var free = new HashSet<DateOnly>();
+        foreach (var p in periods)
+        {
+            var first = day.DayOf(p.Start);
+            var last = p.End is { } end ? day.DayOf(end).AddDays(-1) : to;
+            for (var d = first < from ? from : first; d <= last && d <= to; d = d.AddDays(1)) free.Add(d);
         }
+        // Una ricaduta e una ripresa nello stesso giorno: il giorno della ricaduta resta non libero.
+        free.ExceptWith(periods.Where(p => p.End is not null).Select(p => day.DayOf(p.End!.Value)));
+        return free;
+    }
 
-        var summary = await BuildSummaryAsync(node, request, metricList, metricUnits, day, ct).ConfigureAwait(false);
-        if (isResistance) summary = summary with { TotalCompletions = periodRows.Count };
-        var heatmap = request.Layout.Heatmap
-            ? await BuildHeatmapAsync(node, day, ct).ConfigureAwait(false)
-            : new List<ExportHeatmapCell>();
+    // ---- note ----
 
-        return new ExportHabitModel(node.Id, node.Name, node.HabitType?.ToString() ?? "", node.Color,
-            summary, completionRows, noteRows, heatmap) { Periods = periodRows };
+    private async Task<List<ExportNoteRow>> NotesAsync(Guid habitId, DayBoundary day, List<Completion> records, Shared shared, CancellationToken ct)
+    {
+        var request = shared.Request;
+        var list = (await notes.ListByHabitAsync(habitId, ct).ConfigureAwait(false))
+            .Select(n => (Note: n, Day: NoteAnchor.For(n, day)))
+            .Where(n => n.Day <= request.To && (request.From is null || n.Day >= request.From))
+            .OrderBy(n => n.Day).ThenBy(n => n.Note.CreatedAt).ToList();
+        var tags = await diary.GetEntryTagsAsync(list.Select(n => n.Note.Id).ToList(), ct).ConfigureAwait(false);
+        var times = records.Where(c => !c.IsRetroactive).ToDictionary(c => c.Id, c => c.CompletedAtMs);
+
+        var rows = new List<ExportNoteRow>(list.Count);
+        foreach (var (note, noteDay) in list)
+        {
+            var photos = new List<ExportAttachmentRef>();
+            foreach (var a in shared.Photos[note.Id])
+                photos.Add(new ExportAttachmentRef(a.Id, a.Filename, a.MimeType, ImagePath(a))
+                {
+                    Content = request.Layout.Photos ? await attachments.ReadContentAsync(a.Id, ct).ConfigureAwait(false) : null,
+                });
+            rows.Add(new ExportNoteRow(noteDay,
+                note.CompletionId is { } cid && times.TryGetValue(cid, out var ms) ? Local(ms) : null,
+                note.Category == NoteCategory.Diario, note.BodyMd)
+            {
+                Tags = (tags.GetValueOrDefault(note.Id) ?? []).Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                Attachments = photos,
+            });
+        }
+        return rows;
     }
 
     /// <summary>Where an exported photo lives next to the document: <c>images/&lt;id:N&gt;.&lt;ext&gt;</c>. The id keeps
     /// two photos named <c>IMG_0001.jpg</c> apart.</summary>
-    private static string ExportImagePath(Recordum.Core.Models.Attachment a)
+    private static string ImagePath(Attachment a)
     {
         var ext = Path.GetExtension(a.Filename).TrimStart('.').ToLowerInvariant();
         return $"images/{a.Id:N}.{(string.IsNullOrEmpty(ext) ? "bin" : ext)}";
     }
 
-    private async Task<ExportSummary> BuildSummaryAsync(
-        HabitNode node,
-        ExportRequest request,
-        IReadOnlyList<MetricDefinition> metricList,
-        IReadOnlyDictionary<Guid, string?> metricUnits,
-        DayBoundary day,
-        CancellationToken ct)
+    // ---- cifre ----
+
+    private async Task<ExportSummary> SummaryAsync(HabitNode node, HabitConfig? config, List<MetricDefinition> fields, Shared shared,
+        DayBoundary day, DateOnly start, DateOnly from, DateOnly today, HashSet<DateOnly> done, int records, CancellationToken ct)
     {
-        var runs = await streaks.GetHistoryAsync(node.Id, request.From, request.To, ct).ConfigureAwait(false);
-        var current = runs.FirstOrDefault(r => r.IsCurrent)?.Length ?? 0;
-        var longest = runs.Count == 0 ? 0 : runs.Max(r => r.Length);
-
-        var (fromUtc, toExclusive) = day.RangeOf(request.From, request.To);
-        var total = (await completions.ListByHabitAsync(node.Id, fromUtc, toExclusive.AddTicks(-1), take: null, ct).ConfigureAwait(false)).Count;
-
-        var goal = await goals.GetActiveAsync(node.Id, ct).ConfigureAwait(false);
-        decimal? target = goal?.TargetValue;
-        decimal? actual = null;
-        string? goalUnit = null;
-        if (goal is not null)
+        // I giorni di fila sono quelli dell'abitudine, non quelli della finestra: esportare gli ultimi 30 giorni
+        // non accorcia una fila di 90.
+        var runs = await streaks.GetHistoryAsync(node.Id, start, today, ct).ConfigureAwait(false);
+        var schedule = node.HabitType == HabitType.Resistance ? null : ScheduleAdherence.Between(scheduler, new ScheduledRules(
+            config?.ScheduleType ?? ScheduleType.Daily, config?.ScheduleDaysJson, config?.ScheduleWeeklyTarget,
+            config?.ScheduleEveryXDays, config?.ScheduleMonthlyDaysJson, start), from, shared.Request.To, done, today);
+        var summary = new ExportSummary(runs.FirstOrDefault(r => r.IsCurrent)?.Length ?? 0, runs.Count == 0 ? 0 : runs.Max(r => r.Length), records, null, null)
         {
-            if (goal.MetricDefinitionId is { } mid)
-            {
-                var raw = (await completions.GetDailySumAsync(node.Id, mid, request.From, request.To, ct).ConfigureAwait(false)).Sum(r => r.Sum);
-                // A duration metric sums value_seconds, but the target was typed in the metric's unit —
-                // report both in the same unit, or a 7.5-hour night reads as 27000 against a target of 10.
-                var isDuration = metricList.FirstOrDefault(m => m.Id == mid)?.Type == MetricType.Seconds;
-                var declaredUnit = metricUnits.GetValueOrDefault(mid);
-                actual = Recordum.Core.Formatting.SecondsDisplay.ConvertTotal(raw, isDuration, declaredUnit);
-                // Same rule as the completion rows: name the unit the pair is actually in, which for
-                // a duration with no time unit to convert into is still seconds.
-                goalUnit = isDuration && !Recordum.Core.Formatting.SecondsDisplay.IsTimeUnit(declaredUnit)
-                    ? "seconds"
-                    : declaredUnit;
-            }
-            else
-            {
-                // A goal with no metric counts completions: nothing to name.
-                actual = total;
-            }
-        }
-        return new ExportSummary(current, longest, total, actual, target) { GoalUnit = goalUnit };
-    }
+            StreakInWeeks = config?.StreakMode == StreakMode.Weekly,
+            DaysDone = done.Count,
+            DaysExpected = schedule?.Expected,
+            ExpectedDaysDone = schedule?.Done,
+        };
 
-    private async Task<IReadOnlyList<ExportHeatmapCell>> BuildHeatmapAsync(HabitNode node, DayBoundary day, CancellationToken ct)
-    {
-        var today = day.Today(clock);
-        var mondayOfTodayWeek = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
-        var anchor = mondayOfTodayWeek.AddDays(-(HeatmapCols - 1) * HeatmapRows);
-
-        if (node.HabitType == HabitType.Resistance)
+        if (node.HabitType == HabitType.Resistance || await goals.GetActiveAsync(node.Id, ct).ConfigureAwait(false) is not { } goal) return summary;
+        // L'obiettivo si misura sul suo periodo, qualunque sia quello esportato.
+        var (goalFrom, goalTo) = GoalWindow.Of(goal, start, today);
+        decimal actual;
+        string? unit = null;
+        if (goal.MetricDefinitionId is { } metricId)
         {
-            var periods = await abstinence.ListPeriodsAsync(node.Id, anchor, today, ct).ConfigureAwait(false);
-            var clean = new HashSet<DateOnly>();
-            foreach (var p in periods)
-            {
-                if (p.EndedAtMs == p.StartedAtMs) continue;
-                var s = day.DayOf(p.StartedAtMs);
-                var isOpen = p.EndedAtMs is null;
-                var e = p.EndedAtMs is { } end ? day.DayOf(end) : today;
-                // Closed period: the relapse end-day is NOT a clean day (mirrors YearHeatmapViewModel.LoadAbstinenceAsync / Cronologia calendar).
-                var lastClean = isOpen ? e : e.AddDays(-1);
-                for (var d = s < anchor ? anchor : s; d <= lastClean && d <= today; d = d.AddDays(1)) clean.Add(d);
-            }
-            var resistanceCells = new List<ExportHeatmapCell>();
-            for (int i = 0; i < HeatmapCols * HeatmapRows; i++)
-            {
-                var d = anchor.AddDays(i);
-                if (d > today) continue;
-                if (clean.Contains(d)) resistanceCells.Add(new ExportHeatmapCell(i / HeatmapRows, i % HeatmapRows, 4));
-            }
-            return resistanceCells;
-        }
-
-        Dictionary<DateOnly, decimal> values;
-        // Resistance already returned above (line 160-183) — never reachable here.
-        if (node.HabitType is HabitType.Counter or HabitType.State)
-        {
-            var primary = (await metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(false))
-                .OrderBy(m => m.SortOrder).FirstOrDefault();
-            values = primary is not null
-                ? (await completions.GetDailySumAsync(node.Id, primary.Id, anchor, today, ct).ConfigureAwait(false)).ToDictionary(r => r.Date, r => r.Sum)
-                : (await completions.GetHeatmapAsync(node.Id, anchor, today, ct).ConfigureAwait(false)).ToDictionary(c => c.Date, c => (decimal)c.Count);
+            var sum = (await completions.GetDailySumAsync(node.Id, metricId, goalFrom, goalTo, ct).ConfigureAwait(false)).Sum(r => r.Sum);
+            // A duration metric sums value_seconds, but the target was typed in the metric's unit —
+            // report both in the same unit, or a 7.5-hour night reads as 27000 against a target of 10.
+            var field = fields.FirstOrDefault(m => m.Id == metricId);
+            var isDuration = field?.Type == MetricType.Seconds;
+            var declared = field is null ? null : UnitCode(field, shared.Units);
+            actual = SecondsDisplay.ConvertTotal(sum, isDuration, declared);
+            unit = isDuration ? DurationUnit(declared) : declared;
         }
         else
         {
-            values = (await completions.GetHeatmapAsync(node.Id, anchor, today, ct).ConfigureAwait(false)).ToDictionary(c => c.Date, c => (decimal)c.Count);
+            // A goal with no metric counts completions: nothing to name.
+            actual = (await RecordsAsync(node.Id, day, goalFrom, goalTo, ct).ConfigureAwait(false)).Count;
         }
-
-        var config = await configs.GetAsync(node.Id, ct).ConfigureAwait(false);
-        var goal = await goals.GetActiveAsync(node.Id, ct).ConfigureAwait(false);
-        var rampSteps = ramp.Resolve(node, config, goal);
-
-        var cells = new List<ExportHeatmapCell>(HeatmapCols * HeatmapRows);
-        for (int i = 0; i < HeatmapCols * HeatmapRows; i++)
+        return summary with
         {
-            var d = anchor.AddDays(i);
-            if (d > today) continue;
-            var v = values.GetValueOrDefault(d, 0m);
-            int step = v <= 0 ? 0 : v < rampSteps.Step1 ? 1 : v < rampSteps.Step2 ? 2 : v < rampSteps.Step3 ? 3 : 4;
-            if (step > 0) cells.Add(new ExportHeatmapCell(i / HeatmapRows, i % HeatmapRows, step));
-        }
-        return cells;
+            GoalActual = actual,
+            GoalTarget = goal.TargetValue,
+            GoalUnit = unit,
+            GoalMeasureId = goal.MetricDefinitionId,
+            GoalName = string.IsNullOrWhiteSpace(goal.Name) ? null : goal.Name,
+        };
     }
+
+    // ---- mappa dei giorni ----
+
+    /// <summary>Le settimane fino alla fine del periodo, al massimo un anno; un periodo più corto dà meno colonne, così un
+    /// export di 30 giorni non mostra niente degli altri undici mesi.</summary>
+    private static ExportHeatmap? Map(HabitNode node, List<MetricDefinition> fields, Shared shared, List<ExportCompletionRow> rows,
+        HashSet<DateOnly> done, DateOnly from, DateOnly to)
+    {
+        if (from > to) return null;
+        var lastMonday = Monday(to);
+        var first = lastMonday.AddDays(-(MapWeeks - 1) * 7);
+        if (from > first) first = from;
+        var firstMonday = Monday(first);
+
+        var type = node.HabitType ?? HabitType.Action;
+        var scale = fields.FirstOrDefault()?.ScaleTemplateId is { } id && shared.Scales.TryGetValue(id, out var s) ? s : null;
+        var values = type == HabitType.Resistance ? done.ToDictionary(d => d, _ => 1m)
+            : rows.GroupBy(r => r.Day).ToDictionary(g => g.Key, g => DayValue(type, fields, [.. g]));
+        var shown = values.Where(v => v.Key >= first && v.Key <= to).OrderBy(v => v.Key).ToList();
+        var max = shown.Count == 0 ? 0m : shown.Max(v => v.Value);
+        return new ExportHeatmap(firstMonday, (lastMonday.DayNumber - firstMonday.DayNumber) / 7 + 1, shown.Select(v =>
+        {
+            var at = v.Key.DayNumber - firstMonday.DayNumber;
+            decimal? fraction = type == HabitType.State && scale is not null && scale.MaxValue > scale.MinValue
+                ? Math.Clamp((v.Value - scale.MinValue) / (scale.MaxValue - scale.MinValue), 0m, 1m) : null;
+            return new ExportHeatmapCell(at / 7, at % 7, DayIntensity.Step(type, v.Value, max, fraction));
+        }).ToList());
+    }
+
+    /// <summary>Quanto vale un giorno: uno Stato la sua ultima lettura, una misura la somma, una sessione il tempo,
+    /// il resto quante volte.</summary>
+    private static decimal DayValue(HabitType type, List<MetricDefinition> fields, List<ExportCompletionRow> rows)
+    {
+        if (type is HabitType.Counter or HabitType.State && fields.FirstOrDefault() is { Type: not MetricType.Text } first)
+        {
+            var values = rows.SelectMany(r => r.Values).Where(v => v.MeasureId == first.Id && v.Value is not null).Select(v => v.Value!.Value).ToList();
+            if (values.Count > 0) return type == HabitType.State ? values[^1] : values.Sum();
+        }
+        var seconds = rows.Sum(r => r.DurationSeconds ?? 0);
+        return seconds > 0 ? seconds : rows.Count;
+    }
+
+    private static DateOnly Monday(DateOnly d) => d.AddDays(-(((int)d.DayOfWeek + 6) % 7));
+    private static DateOnly Min(DateOnly a, DateOnly b) => a < b ? a : b;
+    private DateTimeOffset Local(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, clock.LocalTimeZone);
+    private DateTimeOffset Local(long unixMs) => Local(DateTimeOffset.FromUnixTimeMilliseconds(unixMs));
 }

@@ -83,7 +83,7 @@ public class DataAndBackupPageTests
         w.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
     [AvaloniaFact]
-    public async Task Page_shows_the_automatic_backup_the_two_commands_and_the_history()
+    public async Task Page_shows_the_automatic_backup_the_three_commands_and_the_history()
     {
         var host = NewHost("set-parts", new FakeSecrets(true));
         await using var scope = host.Provider.CreateAsyncScope();
@@ -93,6 +93,7 @@ public class DataAndBackupPageTests
             Find<ToggleSwitch>(window, "EnabledBox").IsVisible.Should().BeTrue();
             Find<Button>(window, "BackupNowButton").IsVisible.Should().BeTrue();
             Find<Button>(window, "RestoreButton").IsVisible.Should().BeTrue();
+            Find<Button>(window, "ExportAllButton").IsEffectivelyVisible.Should().BeTrue();
             Find<ItemsControl>(window, "HistoryList").IsVisible.Should().BeTrue();
         }
         finally { window.Close(); }

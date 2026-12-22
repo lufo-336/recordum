@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
@@ -14,6 +15,7 @@ using Recordum.Presentation.ViewModels.Export;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
 using Recordum.Presentation.ViewModels.Settings;
+using Recordum.UI.Diagnostics;
 using Recordum.UI.Services;
 using Recordum.UI.Services.Null;
 
@@ -27,6 +29,7 @@ public static class AvaloniaShellServices
     /// <summary>Servizi Avalonia indipendenti dalla testa: tick, tema, impostazioni comuni e segnaposto Null.</summary>
     public static IServiceCollection AddRecordumAvaloniaCommon(this IServiceCollection services)
     {
+        services.AddSingleton<ILoggerProvider, CrashLoggerProvider>();
         services.AddSingleton<ITickSourceFactory, DispatcherTickSourceFactory>();
         services.AddSingleton<IThemeService>(sp =>
             new AvaloniaThemeService(sp.GetRequiredService<IAppSettingService>(), Application.Current!));
@@ -35,8 +38,6 @@ public static class AvaloniaShellServices
         services.AddTransient(sp => new Presentation.ViewModels.SettingsViewModel(
             sp.GetRequiredService<IThemeService>(), sp.GetRequiredService<IAppFontService>(), sp.GetRequiredService<HomeRowsPreference>()));
 
-        services.AddSingleton<IExportDialogLauncher, NullExportDialogLauncher>();
-        services.AddSingleton<ISaveFileDialog, NullSaveFileDialog>();
         services.AddSingleton<IScreenColorPicker, NullScreenColorPicker>();
         services.AddSingleton<IEditorAvailability, NullEditorAvailability>();
 
@@ -65,6 +66,8 @@ public static class AvaloniaShellServices
 
         services.AddSingleton<IBackupDialogLauncher>(sp => new AvaloniaBackupDialogLauncher(sp, TopmostWindow));
         services.AddSingleton<IBackupSaveFileDialog>(_ => new AvaloniaBackupSaveFileDialog(TopmostWindow));
+        services.AddSingleton<IExportDialogLauncher>(sp => new AvaloniaExportDialogLauncher(sp, TopmostWindow));
+        services.AddSingleton<ISaveFileDialog>(_ => new AvaloniaSaveFileDialog(TopmostWindow));
         services.AddSingleton<IOpenFileDialog>(_ => new AvaloniaOpenFileDialog(TopmostWindow));
         services.AddSingleton<IFolderPicker>(_ => new AvaloniaFolderPicker(TopmostWindow));
         services.AddSingleton<IFolderOpener>(_ => new AvaloniaFolderOpener(TopmostWindow));

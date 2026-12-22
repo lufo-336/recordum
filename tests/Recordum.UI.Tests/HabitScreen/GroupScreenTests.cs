@@ -419,4 +419,18 @@ public class GroupScreenTests(ITestOutputHelper output)
             t.Width.Should().BeLessThanOrEqualTo(TogetherGrid.MaxCell, $"'{label}' sta sulla sua cella");
         }
     }
+
+    [AvaloniaFact]
+    public async Task The_menu_of_the_head_asks_to_export_the_group()
+    {
+        using var o = await OpenAsync();
+        var asked = 0;
+        o.Vm.ExportRequested += (_, _) => asked++;
+        var button = o.Head.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MenuButton");
+        button.IsEffectivelyVisible.Should().BeTrue();
+        button.Flyout!.ShowAt(button);
+        PrivateDbHost.Pump();
+        ((MenuFlyout)button.Flyout).Items.OfType<MenuItem>().Single(i => i.Name == "ExportItem").Command!.Execute(null);
+        asked.Should().Be(1);
+    }
 }

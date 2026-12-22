@@ -1,25 +1,22 @@
-using System;
-using System.Collections.Generic;
 using System.Text.RegularExpressions;
-using Recordum.Core.Text;
 
-namespace Recordum.UI.Controls;
+namespace Recordum.Core.Text;
 
 /// <summary>Il tipo di blocco di una riga: decide il marcatore iniziale e il suo aspetto.</summary>
-internal enum DiaryBlock { Paragraph, Heading, Bullet, Numbered, Quote }
+public enum DiaryBlock { Paragraph, Heading, Bullet, Numbered, Quote }
 
 /// <summary>Che cosa prende il posto di un marcatore fuori dalla riga del cursore.</summary>
-internal enum DiaryMarkerKind { Hidden, Bullet, QuoteBar, Photo }
+public enum DiaryMarkerKind { Hidden, Bullet, QuoteBar, Photo }
 
 /// <summary>Un tratto della riga che il generatore sostituisce. Offset relativi all'inizio della riga.</summary>
-internal readonly record struct DiaryMarker(int Start, int Length, DiaryMarkerKind Kind, Guid PhotoId = default);
+public readonly record struct DiaryMarker(int Start, int Length, DiaryMarkerKind Kind, Guid PhotoId = default);
 
 /// <summary>Il CONTENUTO di un grassetto o corsivo (senza marcatori), offset relativi all'inizio della riga.</summary>
-internal readonly record struct InlineSpan(int Start, int End, bool IsBold);
+public readonly record struct InlineSpan(int Start, int End, bool IsBold);
 
 /// <param name="Level">Livello del titolo (1-3) o numero della voce numerata; 0 altrimenti.</param>
 /// <param name="MarkerLength">Lunghezza del marcatore di blocco (<c>"# "</c>, <c>"- "</c>, <c>"12. "</c>, <c>"> "</c>).</param>
-internal sealed record DiaryLine(
+public sealed record DiaryLine(
     DiaryBlock Block,
     int Level,
     int MarkerLength,
@@ -28,15 +25,14 @@ internal sealed record DiaryLine(
     IReadOnlyList<DiaryMarker> Markers);
 
 /// <summary>
-/// Legge UNA riga del diario. È la fonte unica di "che cosa è marcatura" per i due consumer che devono restare
-/// d'accordo: <see cref="DiaryColorizer"/> (stile) e <see cref="DiaryElementGenerator"/> (che cosa sostituire), e
-/// per la tastiera di <see cref="DiaryEditor"/> (Invio su una voce d'elenco).
+/// Legge UNA riga del diario. È la fonte unica di "che cosa è marcatura": per l'editor (stile, che cosa sostituire,
+/// Invio su una voce d'elenco) e per i documenti esportati, che devono rendere lo stesso testo allo stesso modo.
 /// <para>Perimetro della decisione 9: titoli 1-3, elenchi, citazioni, grassetto/corsivo non annidati, <c>#tag</c>
 /// (stessa regola di <see cref="InlineTags"/>), immagini (<see cref="PhotoRefs"/>).</para>
 /// </summary>
 // ponytail: una riga alla volta, quindi un blocco ``` su più righe non maschera i #tag che contiene (il salvataggio
 // sì). Il blocco di codice è fuori dal perimetro dell'editor; se entra, il colorizer deve vedere il documento.
-internal static partial class DiaryLineScanner
+public static partial class DiaryLineScanner
 {
     [GeneratedRegex(@"^(#{1,3}) +")]
     private static partial Regex Heading();

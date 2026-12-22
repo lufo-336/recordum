@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Recordum.Core.Enums;
 using Recordum.Core.HomeRow;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitBuilder.Preview;
 using Recordum.Presentation.ViewModels.HabitScreen.Today;
@@ -73,7 +74,7 @@ public class SamplePreviewFactoryTests
     {
         var preview = Factory().Build(Input(HabitType.Resistance));
 
-        preview.HomeRow.KeyFigure.Should().Be("20g 4:12");
+        preview.HomeRow.KeyFigure.Should().Be($"{DurationFormat.FormatDays(20)} 4:12", "i giorni nella lingua dell'app: «20g» o «20d»");
         preview.HomeRow.StripStyle.Should().Be(StripStyle.Band);
         // Resistance is the one type whose strip defaults to 14 days (HomeRowPresentation).
         preview.HomeRow.Counts.Should().HaveCount(14);

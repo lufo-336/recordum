@@ -3,12 +3,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
+using Recordum.Presentation.ViewModels.Export;
 
 namespace Recordum.Presentation.ViewModels.Backup;
 
-/// <summary>Impostazioni › Dati e backup: il backup automatico, «Backup ora», «Ripristina» e la cronologia.</summary>
+/// <summary>Impostazioni › Dati e backup: il backup automatico, «Backup ora», «Ripristina», «Esporta tutto» e la cronologia.</summary>
 public sealed partial class DataAndBackupPageViewModel(
-    BackupSettingsViewModel settings, BackupHistoryViewModel history, IBackupDialogLauncher launcher) : ObservableObject
+    BackupSettingsViewModel settings, BackupHistoryViewModel history, IBackupDialogLauncher launcher, IExportDialogLauncher export) : ObservableObject
 {
     public BackupSettingsViewModel Settings { get; } = settings;
     public BackupHistoryViewModel History { get; } = history;
@@ -37,6 +38,11 @@ public sealed partial class DataAndBackupPageViewModel(
 #pragma warning restore CA1863
         await History.LoadAsync().ConfigureAwait(true);
     }
+
+    public bool CanExport => export.IsAvailable;
+
+    [RelayCommand]
+    private Task ExportAllAsync() => export.ShowForLibraryAsync();
 
     [RelayCommand]
     private async Task TryNowAsync()

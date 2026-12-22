@@ -226,7 +226,7 @@ public class HabitScreenColumnsTests
 
             Named<Border>(view, "CronologiaColumn").IsVisible.Should().BeFalse();
             Named<Border>(view, "ConfiguraColumn").IsVisible.Should().BeTrue();
-            Named<WrapPanel>(view, "ColumnButtons").IsVisible.Should().BeFalse();
+            Named<WrapPanel>(view, "ColumnButtons").IsEffectivelyVisible.Should().BeFalse();
             var exit = Named<Button>(view, "ExitFocusButton");
             exit.IsVisible.Should().BeTrue();
             var scroll = Named<ScrollViewer>(view, "ColumnsScroll");
@@ -235,7 +235,7 @@ public class HabitScreenColumnsTests
             exit.Command!.Execute(exit.CommandParameter);
             PrivateDbHost.Pump();
             Named<Border>(view, "CronologiaColumn").IsVisible.Should().BeTrue();
-            Named<WrapPanel>(view, "ColumnButtons").IsVisible.Should().BeTrue();
+            Named<WrapPanel>(view, "ColumnButtons").IsEffectivelyVisible.Should().BeTrue();
         }
         finally { w.Close(); scope.Dispose(); }
     }

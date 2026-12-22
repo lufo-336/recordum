@@ -2,10 +2,12 @@ using Recordum.Presentation.ViewModels.Export;
 
 namespace Recordum.UI.Services.Null;
 
-/// <summary>La dialog di export resta con la sua vista al di là di F1 (F6).</summary>
+/// <summary>Sul telefono l'esportazione non c'è ancora: <see cref="IsAvailable"/> toglie le sue porte.</summary>
 public sealed class NullExportDialogLauncher : IExportDialogLauncher
 {
-    public Task ShowForHabitAsync(Guid habitNodeId, string habitName) => Task.CompletedTask;
+    public bool IsAvailable => false;
+
+    public Task ShowForNodeAsync(Guid nodeId, string name, bool isGroup) => Task.CompletedTask;
 
     public Task ShowForLibraryAsync() => Task.CompletedTask;
 }

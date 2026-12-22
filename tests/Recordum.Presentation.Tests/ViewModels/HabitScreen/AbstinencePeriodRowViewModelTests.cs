@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Xunit;
@@ -24,7 +25,7 @@ public class AbstinencePeriodRowViewModelTests
         var sut = new AbstinencePeriodRowViewModel(p, new FakeAbstinenceService(), new FakeConfirmationDialog(), clock, DayBoundary.Utc);
 
         sut.IsCurrent.Should().BeFalse();
-        sut.DurationDisplay.Should().Be("2g 0:00:00"); // 05-10 00:00 → 05-12 00:00 = exactly 2 days elapsed (interval, not a day count)
+        sut.DurationDisplay.Should().Be(DurationFormat.FormatStopwatch(TimeSpan.FromDays(2))); // 05-10 00:00 → 05-12 00:00 = exactly 2 days elapsed (interval, not a day count)
         sut.RelapsedOnDisplay.Should().NotBeEmpty();
         sut.SinceDisplay.Should().NotBeEmpty();
     }
@@ -54,7 +55,7 @@ public class AbstinencePeriodRowViewModelTests
         var sut = new AbstinencePeriodRowViewModel(p, new FakeAbstinenceService(), new FakeConfirmationDialog(), clock, DayBoundary.Utc);
 
         sut.IsCurrent.Should().BeTrue();
-        sut.Clock.Display.Should().Be("1g 6:00:00");
+        sut.Clock.Display.Should().Be(DurationFormat.FormatStopwatch(new TimeSpan(1, 6, 0, 0)));
     }
 
     [Fact]

@@ -341,7 +341,7 @@ public class AbstinenceQuickAddViewModelTests
         {
             var (vm, _, _, _) = await AbstainingSinceAsync(TimeSpan.FromDays(23) + TimeSpan.FromHours(4));
 
-            vm.FreeForDisplay.Should().Be("free for 23g 4h");
+            vm.FreeForDisplay.Should().Be("free for 23d 4h");
         }
         finally
         {

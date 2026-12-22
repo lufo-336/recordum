@@ -5,6 +5,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.HomeRow;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Templates;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.Today;
@@ -22,7 +23,7 @@ public sealed class SamplePreviewFactory(IClock clock)
     /// that invents different numbers on every keystroke reads as a bug, not as a sample.</summary>
     private const int SampleStreak = 5;
     private const decimal SampleValue = 2m;
-    private const string SampleCleanStreak = "20g 4:12";
+    private static string SampleCleanStreak => $"{DurationFormat.FormatDays(20)} 4:12";
     private static readonly int[] DayPattern = [1, 0, 1, 1, 0, 1, 1];
 
     private readonly IClock _clock = clock;

@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
 using Recordum.Presentation.Resources;
+using Recordum.Core.Text;
 
 namespace Recordum.UI.Controls;
 

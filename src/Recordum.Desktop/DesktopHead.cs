@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
+using Recordum.Plugins.ChartEngine;
+using Recordum.Plugins.ExportEngine;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Home;
@@ -36,8 +38,13 @@ public sealed class DesktopHead(IReadOnlyList<string> args) : IAppHead
 
     public bool RunsSync => true;
 
-    public void AddShellServices(IServiceCollection services) =>
+    public void AddShellServices(IServiceCollection services)
+    {
         services.AddRecordumDesktopShell();
+        services.AddSingleton<IChartEngineActivator, ChartEngineActivator>();
+        services.AddSingleton<IExportEngineActivator, ExportEngineActivator>();
+        services.AddSingleton<IStartupStep, FirstPartyEnginesStep>();
+    }
 
     public TimeSpan ElapsedSinceProcessStart() => Stopwatch.GetElapsedTime(_start);
 

@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen;
 
@@ -17,7 +18,7 @@ public class LiveElapsedClockTests
 
         sut.Start(startedMs); // elapsed = 1 day 6 hours
 
-        sut.Display.Should().Be("1g 6:00:00");
+        sut.Display.Should().Be(DurationFormat.FormatStopwatch(new TimeSpan(1, 6, 0, 0)));
     }
 
     [Fact]

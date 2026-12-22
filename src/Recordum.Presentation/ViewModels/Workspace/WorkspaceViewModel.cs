@@ -56,7 +56,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Raised when a tab asks to export its subject (bubbled from the tab's screen).</summary>
-    public event EventHandler<Guid>? ExportRequested;
+    public event EventHandler<SubjectTabViewModel>? ExportRequested;
     /// <summary>Raised when something inside a tab (e.g. a Panoramica child row) asks to open another subject.</summary>
     public event EventHandler<Guid>? SubjectActivationRequested;
 
@@ -129,7 +129,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
         var created = _screenFactory.Create();
         var tab = new SubjectTabViewModel(subjectId, kind, title, created.Screen, created.Scope, isPreview: !pin);
         tab.AllColumnsClosed += (_, _) => CloseTab(tab);
-        tab.ExportRequested += (_, _) => ExportRequested?.Invoke(this, tab.SubjectId);
+        tab.ExportRequested += (_, _) => ExportRequested?.Invoke(this, tab);
         tab.ChildSelected += (_, id) => SubjectActivationRequested?.Invoke(this, id);
 
         var previewIdx = !pin && _previewTab is not null ? Tabs.IndexOf(_previewTab) : -1;

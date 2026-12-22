@@ -22,31 +22,14 @@ public class AttachmentEndToEndTests
 {
     private const string Pass = "passphrase-1234567890";
 
-    private sealed class StubAggregator : Core.Abstractions.Services.IStreakAggregator
-    {
-        public ValueTask<IReadOnlyList<Core.Abstractions.Services.StreakRun>> GetHistoryAsync(
-            Guid habitNodeId, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default)
-            => ValueTask.FromResult<IReadOnlyList<Core.Abstractions.Services.StreakRun>>([]);
-    }
-
     private static ExportQueryService BuildExportService(EncryptedDbFixture fixture, AttachmentService attachments)
     {
-        var bus = new RecordingEventBus();
         var resetTimes = new ResetTimeResolver(
             fixture.DbFactory,
             new AppSettingService(fixture.DbFactory, fixture.Clock, NullLogger<AppSettingService>.Instance),
             fixture.Clock,
             NullLogger<ResetTimeResolver>.Instance);
-        var completions = new CompletionService(fixture.DbFactory, fixture.Clock, NullLogger<CompletionService>.Instance, bus, resetTimes);
-        var notes = new NoteService(fixture.DbFactory, fixture.Clock, NullLogger<NoteService>.Instance, bus, resetTimes);
-        var metrics = new MetricDefinitionService(fixture.DbFactory, fixture.Clock, NullLogger<MetricDefinitionService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var goals = new GoalService(fixture.DbFactory, fixture.Clock, NullLogger<GoalService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var configs = new HabitConfigService(fixture.DbFactory, fixture.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var ramp = new Recordum.Core.Services.IntensityRampResolver();
-        var abstinence = new AbstinenceService(fixture.DbFactory, fixture.Clock, new RecordingEventBus(), resetTimes);
-        var refData = new ReferenceDataQueryService(fixture.DbFactory);
-        return new ExportQueryService(fixture.DbFactory, fixture.Clock, completions, notes, metrics, goals, configs,
-            ramp, new StubAggregator(), abstinence, attachments, refData, resetTimes);
+        return ExportServices.Create(fixture.DbFactory, fixture.Clock, resetTimes, attachments);
     }
 
     [Fact]

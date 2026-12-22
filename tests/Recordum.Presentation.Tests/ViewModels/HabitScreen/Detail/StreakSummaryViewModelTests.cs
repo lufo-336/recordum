@@ -2,6 +2,7 @@ using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen.Detail;
@@ -78,7 +79,7 @@ public sealed class StreakSummaryViewModelTests
         aggr.Runs.Add(new StreakRun(today.AddDays(-770), today, 771)); // 771 days
         var nodeId = Guid.NewGuid();
         var abstinence = new FakeAbstinenceService();
-        // abstaining since exactly 771 days ago → FormatStopwatch gives "771g 0:00:00"
+        // abstaining since exactly 771 days ago → 771 days on the stopwatch
         var currentStart = clock.UtcNow.AddDays(-771);
         abstinence.States[nodeId] = new AbstinenceState(AbstinenceStatus.Abstaining, currentStart.ToUnixTimeMilliseconds(), null);
 
@@ -90,7 +91,7 @@ public sealed class StreakSummaryViewModelTests
             CreatedAt = clock.UtcNow.AddYears(-3).UtcDateTime,
         }, DayBoundary.Utc);
 
-        Assert.Equal("771g 0:00:00", vm.CurrentDisplay);
+        Assert.Equal(DurationFormat.FormatStopwatch(TimeSpan.FromDays(771)), vm.CurrentDisplay);
     }
 
     [Fact]
@@ -147,7 +148,7 @@ public sealed class StreakSummaryViewModelTests
             CreatedAt = clock.UtcNow.AddDays(-100).UtcDateTime,
         }, DayBoundary.Utc);
 
-        var expectedDisplay = Recordum.Presentation.Formatting.DurationFormat.FormatStopwatch(clock.UtcNow - currentStart);
+        var expectedDisplay = DurationFormat.FormatStopwatch(clock.UtcNow - currentStart);
         vm.CurrentDisplay.Should().Be(expectedDisplay);
         vm.RunsCaption.Should().Be(Recordum.Presentation.Resources.Strings.Detail_Streak_Lapses90);
     }
@@ -223,7 +224,7 @@ public sealed class StreakSummaryViewModelTests
 
         await vm.LoadAsync(node, DayBoundary.Utc);
 
-        vm.CurrentDisplay.Should().Be("3g 6:00:00");
+        vm.CurrentDisplay.Should().Be(DurationFormat.FormatStopwatch(new TimeSpan(3, 6, 0, 0)));
     }
 
     [Fact]
@@ -243,7 +244,7 @@ public sealed class StreakSummaryViewModelTests
 
         await vm.LoadAsync(node, DayBoundary.Utc);
 
-        vm.CurrentDisplay.Should().Be("10g 0:00:00");
+        vm.CurrentDisplay.Should().Be(DurationFormat.FormatStopwatch(TimeSpan.FromDays(10)));
     }
 
     [Fact]
@@ -293,7 +294,7 @@ public sealed class StreakSummaryViewModelTests
     [Fact]
     public async Task Resistance_current_display_is_stopwatch_from_start()
     {
-        // clock "now" minus 1 day 6h as the abstinence start -> "1g 6:00:00"
+        // clock "now" minus 1 day 6h as the abstinence start
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 12, 0, 0, TimeSpan.Zero));
         var startMs = new DateTimeOffset(2026, 5, 20, 6, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
         var abstinence = new FakeAbstinenceService();
@@ -303,7 +304,7 @@ public sealed class StreakSummaryViewModelTests
 
         await sut.LoadAsync(node, DayBoundary.Utc);
 
-        sut.CurrentDisplay.Should().Be("1g 6:00:00");
+        sut.CurrentDisplay.Should().Be(DurationFormat.FormatStopwatch(new TimeSpan(1, 6, 0, 0)));
     }
 
     [Fact]

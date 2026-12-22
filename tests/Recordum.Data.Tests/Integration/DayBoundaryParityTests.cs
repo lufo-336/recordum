@@ -128,17 +128,7 @@ public class DayBoundaryParityTests
 
     private static async Task<int> ExportedRowsAsync(DbFixture fx, Guid habitId, DateOnly day)
     {
-        var bus = new RecordingEventBus();
-        var export = new ExportQueryService(
-            fx.Factory, fx.Clock, Completions(fx),
-            new NoteService(fx.Factory, fx.Clock, NullLogger<NoteService>.Instance, bus, fx.ResetTimes),
-            new MetricDefinitionService(fx.Factory, fx.Clock, NullLogger<MetricDefinitionService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus()),
-            new GoalService(fx.Factory, fx.Clock, NullLogger<GoalService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus()),
-            new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus()),
-            new IntensityRampResolver(), Aggregator(fx),
-            new AbstinenceService(fx.Factory, fx.Clock, bus, fx.ResetTimes),
-            new AttachmentService(fx.Factory, fx.Clock, fx.PluginContext),
-            new ReferenceDataQueryService(fx.Factory), fx.ResetTimes);
+        var export = ExportServices.Create(fx, Aggregator(fx));
         var model = await export.BuildAsync(
             new ExportRequest(ExportSubject.SingleHabit, habitId, day, day, new ExportLayout()));
         return model.Habits.Single().Completions.Count;

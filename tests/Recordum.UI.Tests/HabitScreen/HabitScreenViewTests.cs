@@ -18,6 +18,7 @@ using Recordum.Core.Models;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.UI.Tests.Fixtures;
 using Recordum.UI.Views.HabitScreen;
+using Recordum.UI.Views.HabitScreen.Head;
 using Recordum.UI.Views.HabitScreen.Today;
 using Xunit;
 
@@ -189,7 +190,27 @@ public class HabitScreenViewTests
         var chips = view.GetVisualDescendants().OfType<ToggleButton>().Where(c => c.Classes.Contains("column")).ToList();
         chips.Should().HaveCount(4);
         chips.Where(c => c.IsVisible).Select(c => c.Name).Should().Equal("ChipCronologia", "ChipNote", "ChipConfigura");
-        view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ExportButton").IsVisible.Should().BeFalse();
+        w.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_menu_of_the_head_asks_to_export_this_habit()
+    {
+        var id = await CreateHabitAsync("Da esportare", Red);
+        var (vm, view, w) = await OpenAsync(id);
+        var asked = 0;
+        vm.ExportRequested += (_, _) => asked++;
+        var menu = view.GetVisualDescendants().OfType<HeadMenuButton>().Single(m => m.IsEffectivelyVisible);
+        var button = menu.FindControl<Button>("MenuButton")!;
+        Avalonia.Automation.AutomationProperties.GetName(button).Should().Be(Recordum.Presentation.Resources.Strings.Head_More);
+
+        button.Flyout!.ShowAt(button);
+        Pump();
+        var item = ((MenuFlyout)button.Flyout).Items.OfType<MenuItem>().Single(i => i.Name == "ExportItem");
+        item.Header.Should().Be(Recordum.Presentation.Resources.Strings.Export_Run);
+        item.IsEffectivelyEnabled.Should().BeTrue();
+        item.Command!.Execute(null);
+        asked.Should().Be(1);
         w.Close();
     }
 

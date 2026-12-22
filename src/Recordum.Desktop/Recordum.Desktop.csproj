@@ -14,5 +14,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../Recordum.UI/Recordum.UI.csproj" />
+    <!-- I plugin di casa li porta solo il computer: QuestPDF ha i suoi nativi, e l'APK non esporta ancora. -->
+    <ProjectReference Include="../Recordum.Plugins.ChartEngine/Recordum.Plugins.ChartEngine.csproj" />
+    <ProjectReference Include="../Recordum.Plugins.ExportEngine/Recordum.Plugins.ExportEngine.csproj" />
   </ItemGroup>
 </Project>

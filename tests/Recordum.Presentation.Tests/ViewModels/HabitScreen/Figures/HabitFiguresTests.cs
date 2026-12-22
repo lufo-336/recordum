@@ -124,6 +124,30 @@ public sealed class HabitFiguresTests : IDisposable
     }
 
     [Fact]
+    public async Task Three_times_a_week_kept_is_a_hundred_percent()
+    {
+        // «3 volte a settimana» rispettato per un mese: prima la testa diceva 43%, come se chiedesse tutti i giorni.
+        Heat(Days(Today.AddDays(-35), Today).Where(d => d.Item1.DayOfWeek is DayOfWeek.Tuesday or DayOfWeek.Thursday or DayOfWeek.Saturday).ToArray());
+
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Action), new HabitConfig { ScheduleType = ScheduleType.WeeklyX, ScheduleWeeklyTarget = 3 }, HabitCase.Action, Boundary);
+
+        vm.Items[2].Value.Should().Be("100%");
+    }
+
+    [Fact]
+    public async Task A_day_still_open_does_not_lower_the_percentage()
+    {
+        // Ventinove giorni su ventinove, oggi non ancora: la mattina la testa non deve dire 97%.
+        Heat(Days(Today.AddDays(-29), Today.AddDays(-1)).ToArray());
+
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Action), Daily(), HabitCase.Action, Boundary);
+
+        vm.Items[2].Value.Should().Be("100%");
+    }
+
+    [Fact]
     public async Task Action_pct_counts_only_scheduled_days()
     {
         Heat(Days(Today.AddDays(-29), Today).Where(d => d.Item1.DayOfWeek is DayOfWeek.Monday or DayOfWeek.Wednesday or DayOfWeek.Friday).ToArray());

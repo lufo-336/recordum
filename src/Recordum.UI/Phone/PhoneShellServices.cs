@@ -6,6 +6,7 @@ using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Backup;
+using Recordum.Presentation.ViewModels.Export;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
 using Recordum.Presentation.ViewModels.Home;
@@ -18,7 +19,7 @@ using Recordum.UI.Services.Null;
 namespace Recordum.UI.Bootstrap;
 
 /// <summary>Registrazioni della testa telefono: servizi Avalonia comuni, <see cref="PhoneNavigator"/>,
-/// selettori di sistema e pagine di backup/ripristino; restano Null i selettori di cartelle (onda 5).</summary>
+/// selettori di sistema e pagine di backup/ripristino; restano Null i selettori di cartelle (onda 5) e l'esportazione.</summary>
 public static class PhoneShellServices
 {
     public static IServiceCollection AddRecordumPhoneShell(this IServiceCollection services)
@@ -52,6 +53,8 @@ public static class PhoneShellServices
                 ? OpenAsync(provider, options)
                 : Task.FromResult<IReadOnlyList<IPickedDocument>>([]),
             sp.GetRequiredService<RecordumOptions>().TempDirectory));
+        services.AddSingleton<IExportDialogLauncher, NullExportDialogLauncher>();
+        services.AddSingleton<ISaveFileDialog, NullSaveFileDialog>();
         services.AddSingleton<IFolderPicker, NullFolderPicker>();
         services.AddSingleton<IFolderOpener, NullFolderOpener>();
         services.AddSingleton(ShortcutList.None);

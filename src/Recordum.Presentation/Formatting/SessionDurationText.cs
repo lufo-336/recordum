@@ -63,7 +63,7 @@ public static partial class SessionDurationText
     [GeneratedRegex(@"^(?<h>[0-9]{1,9})(?:\s*[.,:]\s*|\s+|\s*h\s*)(?<m>[0-9]{2})(?::(?<s>[0-9]{2}))?$", RegexOptions.IgnoreCase)]
     private static partial Regex HoursMinutes();
 
-    // «1g 2h», «1 h», «1 h 05 min», «20 min 30 s», «14 s»
-    [GeneratedRegex(@"^(?:(?<d>[0-9]{1,9})\s*g\s*)?(?:(?<h>[0-9]{1,9})\s*h\s*)?(?:(?<m>[0-9]{1,9})\s*min\s*)?(?:(?<s>[0-9]{1,9})\s*s)?$", RegexOptions.IgnoreCase)]
+    // «1g 2h» (in inglese «1d 2h»: valgono sempre tutt'e due), «1 h», «1 h 05 min», «20 min 30 s», «14 s»
+    [GeneratedRegex(@"^(?:(?<d>[0-9]{1,9})\s*[gd]\s*)?(?:(?<h>[0-9]{1,9})\s*h\s*)?(?:(?<m>[0-9]{1,9})\s*min\s*)?(?:(?<s>[0-9]{1,9})\s*s)?$", RegexOptions.IgnoreCase)]
     private static partial Regex Words();
 }

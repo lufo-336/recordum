@@ -5,7 +5,7 @@
              xmlns:ctl="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.Settings.DataAndBackupPage"
              x:DataType="vm:DataAndBackupPageViewModel">
-  <!-- Impostazioni › Dati e backup (mockup impostazioni.html): il backup automatico, i due gesti, la cronologia. Niente
+  <!-- Impostazioni › Dati e backup (mockup impostazioni.html): il backup automatico, i tre gesti, la cronologia. Niente
        «Salva»: ogni scelta vale subito. Sul telefono la prima parte non c'è. -->
   <StackPanel>
     <TextBlock x:Name="Lead" Classes="settingslead" Text="{x:Static res:Strings.Backup_Lead}"/>
@@ -76,6 +76,10 @@
     </ctl:SettingRow>
     <ctl:SettingRow Title="{x:Static res:Strings.Backup_Restore}" Hint="{x:Static res:Strings.Backup_Restore_Hint}">
       <Button x:Name="RestoreButton" Content="{x:Static res:Strings.Backup_Restore_Button}" Command="{CompiledBinding RestoreCommand}"/>
+    </ctl:SettingRow>
+    <ctl:SettingRow x:Name="ExportRow" Title="{x:Static res:Strings.Export_Title_All}" Hint="{x:Static res:Strings.Export_Everything_Hint}"
+                    IsVisible="{CompiledBinding CanExport}">
+      <Button x:Name="ExportAllButton" Content="{x:Static res:Strings.Export_Run}" Command="{CompiledBinding ExportAllCommand}"/>
     </ctl:SettingRow>
 
     <TextBlock Classes="settingssection" Text="{x:Static res:Strings.Backup_History_Title}"/>

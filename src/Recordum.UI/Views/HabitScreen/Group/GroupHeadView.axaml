@@ -60,25 +60,28 @@
 
     <head:FiguresView x:Name="Figures" Margin="0,12,0,0" Items="{CompiledBinding GroupFigures.Items}" HabitColor="{CompiledBinding Node.Color}"/>
 
-    <WrapPanel x:Name="ColumnButtons" Orientation="Horizontal" Margin="0,10,0,0">
-      <ToggleButton x:Name="ChipPanoramica" Classes="column" IsChecked="{CompiledBinding IsPanoramicaOpen, Mode=TwoWay}">
-        <StackPanel Orientation="Horizontal">
-          <Path Classes="column-glyph" Data="{StaticResource Icon.LayoutList}"/>
-          <TextBlock Text="{x:Static res:Strings.HabitScreen_Column_Panoramica}"/>
-        </StackPanel>
-      </ToggleButton>
-      <ToggleButton x:Name="ChipNote" Classes="column" IsChecked="{CompiledBinding IsNoteOpen, Mode=TwoWay}">
-        <StackPanel Orientation="Horizontal">
-          <Path Classes="column-glyph" Data="{StaticResource Icon.BookOpen}"/>
-          <TextBlock Text="{x:Static res:Strings.HabitScreen_Tab_Notes}"/>
-        </StackPanel>
-      </ToggleButton>
-      <ToggleButton x:Name="ChipConfigura" Classes="column" IsChecked="{CompiledBinding IsConfiguraOpen, Mode=TwoWay}">
-        <StackPanel Orientation="Horizontal">
-          <Path Classes="column-glyph" Data="{StaticResource Icon.SlidersHorizontal}"/>
-          <TextBlock Text="{x:Static res:Strings.HabitScreen_Configure}"/>
-        </StackPanel>
-      </ToggleButton>
-    </WrapPanel>
+    <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+      <WrapPanel x:Name="ColumnButtons" Orientation="Horizontal">
+        <ToggleButton x:Name="ChipPanoramica" Classes="column" IsChecked="{CompiledBinding IsPanoramicaOpen, Mode=TwoWay}">
+          <StackPanel Orientation="Horizontal">
+            <Path Classes="column-glyph" Data="{StaticResource Icon.LayoutList}"/>
+            <TextBlock Text="{x:Static res:Strings.HabitScreen_Column_Panoramica}"/>
+          </StackPanel>
+        </ToggleButton>
+        <ToggleButton x:Name="ChipNote" Classes="column" IsChecked="{CompiledBinding IsNoteOpen, Mode=TwoWay}">
+          <StackPanel Orientation="Horizontal">
+            <Path Classes="column-glyph" Data="{StaticResource Icon.BookOpen}"/>
+            <TextBlock Text="{x:Static res:Strings.HabitScreen_Tab_Notes}"/>
+          </StackPanel>
+        </ToggleButton>
+        <ToggleButton x:Name="ChipConfigura" Classes="column" IsChecked="{CompiledBinding IsConfiguraOpen, Mode=TwoWay}">
+          <StackPanel Orientation="Horizontal">
+            <Path Classes="column-glyph" Data="{StaticResource Icon.SlidersHorizontal}"/>
+            <TextBlock Text="{x:Static res:Strings.HabitScreen_Configure}"/>
+          </StackPanel>
+        </ToggleButton>
+      </WrapPanel>
+      <head:HeadMenuButton x:Name="Menu" Grid.Column="1" VerticalAlignment="Top"/>
+    </Grid>
   </StackPanel>
 </UserControl>

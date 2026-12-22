@@ -38,7 +38,7 @@ internal static class SettingsHarness
         condition().Should().BeTrue("l'attesa è finita senza arrivare allo stato atteso");
     }
 
-    public static async Task CloseAsync(SettingsWindow window, Task shown)
+    public static async Task CloseAsync(Window window, Task shown)
     {
         window.Close();
         await shown;

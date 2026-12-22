@@ -4,6 +4,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
 using Recordum.Presentation.Formatting;
@@ -1427,15 +1428,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private static int TintStepFor(HabitType type, decimal mag, decimal monthMax, bool hasCompletion, ScaleTemplate? stateScale = null)
     {
         if (!hasCompletion) return 0; // only a note that day, no completion → no tint
-        if (type is HabitType.Action or HabitType.Journal) return 4; // binario: fatto = pieno
-        // State: the intensity is the scale's own fraction; a recorded 0 still gets the lowest step (CR5).
-        if (stateScale is not null) return Math.Clamp((int)Math.Ceiling(ScaleText.Fraction(stateScale, mag) * 4), 1, 4);
-        // A recorded day always gets at least the lowest non-empty step. State on a 0-based (or
-        // negative) scale can legitimately record mag <= 0 yet must still show as filled (CR5);
-        // Counter/Resistance always floor at 1.
-        if (monthMax <= 0 || mag <= 0) return 1;
-        var step = (int)Math.Ceiling((double)(mag / monthMax) * 4);
-        return Math.Clamp(step, 1, 4);
+        return DayIntensity.Step(type, mag, monthMax, stateScale is null ? null : (decimal)ScaleText.Fraction(stateScale, mag));
     }
 
     private static string? NumberFor(HabitType type, decimal mag, bool hasCompletion)

@@ -571,6 +571,7 @@ public class PhoneSettingsPagesTests
             var backup = page.GetVisualDescendants().OfType<DataAndBackupPage>().Should().ContainSingle().Subject;
             backup.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "BackupNowButton")
                 .Bounds.Width.Should().BeGreaterThan(0);
+            backup.FindControl<Recordum.UI.Controls.SettingRow>("ExportRow")!.IsVisible.Should().BeFalse("sul telefono non si esporta ancora");
             ScreenshotProbeTests.Capture(s.Window, $"phone-settings-backup-{theme}");
         }
         finally

@@ -57,7 +57,7 @@ public sealed partial class GoalProgressCardViewModel(
         IsEmpty = false;
         Name = goal.Name;
         Target = goal.TargetValue;
-        var (from, to) = ResolveRange(goal, node, day, clock);
+        var (from, to) = GoalWindow.Of(goal, day.DayOf(node.CreatedAt), day.Today(clock));
         DaysLeft = ResolveDaysLeft(goal, day, clock);
         PeriodLabel = ResolveLabel(goal);
 
@@ -97,17 +97,6 @@ public sealed partial class GoalProgressCardViewModel(
         if (metric?.UnitOfMeasureId is not { } uid) return null;
         var units = await refData.ListUnitsAsync(ct).ConfigureAwait(true);
         return units.FirstOrDefault(u => u.Id == uid)?.Code;
-    }
-
-    private static (DateOnly from, DateOnly to) ResolveRange(Goal goal, HabitNode node, DayBoundary day, IClock clock)
-    {
-        var today = day.Today(clock);
-        return goal.PeriodType switch
-        {
-            GoalPeriodType.Fixed => (goal.PeriodStart ?? today, (goal.PeriodEnd ?? today) < today ? goal.PeriodEnd!.Value : today),
-            GoalPeriodType.Rolling => (today.AddDays(-((goal.RollingDays ?? 1) - 1)), today),
-            _ => (day.DayOf(node.CreatedAt), today),
-        };
     }
 
     private static int? ResolveDaysLeft(Goal goal, DayBoundary day, IClock clock)

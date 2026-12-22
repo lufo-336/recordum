@@ -104,8 +104,8 @@ public sealed class GroupFiguresTests : IDisposable
     [Fact]
     public async Task Pct30_is_on_days_with_something_scheduled()
     {
-        // 4 giorni previsti (21, 22, 27, 28), 2 completi, oggi incluso come in Action.
-        Child("a", 1, Set(21, 22, 27, 28), Set(21, 27));
+        // Previsti 20, 21, 22, 27 e oggi (28); completi due. Oggi è ancora aperto: pesa solo quando è fatto.
+        Child("a", 1, Set(20, 21, 22, 27, 28), Set(21, 27));
 
         var vm = await LoadAsync();
 

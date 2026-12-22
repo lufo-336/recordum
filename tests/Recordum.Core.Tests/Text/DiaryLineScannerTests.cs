@@ -1,9 +1,7 @@
 using FluentAssertions;
 using Recordum.Core.Text;
-using Recordum.UI.Controls;
-using Xunit;
 
-namespace Recordum.UI.Tests.Controls;
+namespace Recordum.Core.Tests.Text;
 
 public class DiaryLineScannerTests
 {

@@ -16,57 +16,14 @@ public sealed class ExportQueryServiceTests
     private static readonly Guid HoursUnitId = Guid.Parse("00000001-0000-0000-0000-000000000009");
     private static readonly Guid LitreUnitId = Guid.Parse("00000001-0000-0000-0000-000000000006");
 
-    private sealed class StubAggregator : IStreakAggregator
-    {
-        public ValueTask<IReadOnlyList<StreakRun>> GetHistoryAsync(Guid habitNodeId, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default)
-            => ValueTask.FromResult<IReadOnlyList<StreakRun>>([]);
-    }
-
-    private static ExportQueryService Build(DbFixture fx) => Build(fx, new StubAggregator());
-
-    private static ExportQueryService Build(DbFixture fx, IStreakAggregator streaks)
-    {
-        var bus = new RecordingEventBus();
-        var completions = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, bus, fx.ResetTimes);
-        var notes = new NoteService(fx.Factory, fx.Clock, NullLogger<NoteService>.Instance, bus, fx.ResetTimes);
-        var metrics = new MetricDefinitionService(fx.Factory, fx.Clock, NullLogger<MetricDefinitionService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var goals = new GoalService(fx.Factory, fx.Clock, NullLogger<GoalService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var configs = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var ramp = new Recordum.Core.Services.IntensityRampResolver();
-        var abstinence = new AbstinenceService(fx.Factory, fx.Clock, new RecordingEventBus(), fx.ResetTimes);
-        var refData = new ReferenceDataQueryService(fx.Factory);
-        // Fresh temp dataRoot per Build() call: none of these tests except the attachment-specific
-        // one below ever exercise disk I/O through AttachmentService, so the directory need not exist.
-        var attachments = new AttachmentService(fx.Factory, fx.Clock, fx.PluginContext);
-        return new ExportQueryService(fx.Factory, fx.Clock, completions, notes, metrics, goals, configs, ramp, streaks, abstinence, attachments, refData, fx.ResetTimes);
-    }
+    private static ExportQueryService Build(DbFixture fx, IStreakAggregator? streaks = null) => ExportServices.Create(fx, streaks);
 
     private static readonly TimeZoneInfo Plus2 =
         TimeZoneInfo.CreateCustomTimeZone("Test+2", TimeSpan.FromHours(2), "Test+2", "Test+2");
 
     /// <summary>Il motore streak vero, non lo stub: serve ai test che confrontano il summary
     /// dell'export con cio' che il Dettaglio mostra sugli stessi dati.</summary>
-    private static IStreakAggregator RealAggregator(DbFixture fx)
-    {
-        var bus = new RecordingEventBus();
-        var nodes = new HabitNodeService(fx.Factory, fx.Clock, fx.PluginContext, NullLogger<HabitNodeService>.Instance, new RecordingEventBus());
-        var configs = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var completions = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, bus, fx.ResetTimes);
-        var pauses = new StreakPauseService(fx.Factory, fx.Clock, NullLogger<StreakPauseService>.Instance);
-        var abstinence = new AbstinenceService(fx.Factory, fx.Clock, bus, fx.ResetTimes);
-        var dailyEval = new Recordum.Data.Services.Evaluators.DailyStreakModeEvaluator();
-        var weeklyEval = new Recordum.Data.Services.Evaluators.WeeklyStreakModeEvaluator();
-        return new Recordum.Data.Services.Aggregators.SchedulingAwareStreakAggregator(
-            nodes, configs, completions, pauses, new Recordum.Data.Services.Evaluators.ScheduleEvaluator(),
-            dailyEval, weeklyEval,
-            new Recordum.Data.Services.Evaluators.OccurrencesStreakModeEvaluator(),
-            new Recordum.Data.Services.Evaluators.BothStreakModeEvaluator(dailyEval, weeklyEval),
-            new Recordum.Data.Services.Policies.NoneStreakRecoveryPolicy(),
-            new Recordum.Data.Services.Policies.GraceDayStreakRecoveryPolicy(),
-            new Recordum.Data.Services.Policies.ManualStreakRecoveryPolicy(),
-            new Recordum.Data.Services.Policies.RetroactiveStreakRecoveryPolicy(),
-            abstinence, fx.Clock, fx.ResetTimes);
-    }
+    private static IStreakAggregator RealAggregator(DbFixture fx) => ExportServices.Aggregator(fx);
 
     private static async Task<Guid> SeedDailyActionAsync(DbFixture fx, DateTimeOffset createdUtc)
     {
@@ -177,7 +134,7 @@ public sealed class ExportQueryServiceTests
         var model = await Build(fx).BuildAsync(new ExportRequest(
             ExportSubject.SingleHabit, habitId,
             new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31), new ExportLayout()));
-        return model.Habits[0].Heatmap.Count;
+        return model.Habits[0].Heatmap!.Cells.Count;
     }
 
     [Fact]
@@ -277,25 +234,7 @@ public sealed class ExportQueryServiceTests
         var habit = Assert.Single((await Build(fx).BuildAsync(request)).Habits);
         Assert.Empty(habit.Completions);
         Assert.Empty(habit.Notes);
-        Assert.Empty(habit.Heatmap);
-        await fx.DisposeAsync();
-    }
-
-    [Fact]
-    public async Task Note_times_are_exported_in_the_local_time_zone_not_utc()
-    {
-        var fx = new DbFixture(new FakeClock(new DateTimeOffset(2026, 8, 20, 20, 30, 0, TimeSpan.Zero), Plus2));
-        var habitId = Guid.NewGuid();
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Journal, Name = "Diary" });
-            // UpdatedAtMs lo compila il TimestampInterceptor dal clock: 20:30 UTC = 22:30 a +2
-            db.Notes.Add(new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "sera" });
-            await db.SaveChangesAsync();
-        }
-        var request = new ExportRequest(ExportSubject.SingleHabit, habitId, new DateOnly(2026, 1, 1), new DateOnly(2026, 8, 21), new ExportLayout());
-        var note = Assert.Single(Assert.Single((await Build(fx).BuildAsync(request)).Habits).Notes);
-        Assert.Equal("2026-08-20 22:30", note.UpdatedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Null(habit.Heatmap);
         await fx.DisposeAsync();
     }
 
@@ -316,21 +255,9 @@ public sealed class ExportQueryServiceTests
         var attachment = await attachmentService.AddAsync(
             noteId, new ImportedPhoto(Guid.NewGuid(), "photo.jpg", "image/jpeg", "fake image data"u8.ToArray(), [1]), default);
 
-        var bus = new RecordingEventBus();
-        var completions = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, bus, fx.ResetTimes);
-        var notes = new NoteService(fx.Factory, fx.Clock, NullLogger<NoteService>.Instance, bus, fx.ResetTimes);
-        var metrics = new MetricDefinitionService(fx.Factory, fx.Clock, NullLogger<MetricDefinitionService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var goals = new GoalService(fx.Factory, fx.Clock, NullLogger<GoalService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var configs = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var ramp = new Recordum.Core.Services.IntensityRampResolver();
-        var abstinence = new AbstinenceService(fx.Factory, fx.Clock, new RecordingEventBus(), fx.ResetTimes);
-        var refData = new ReferenceDataQueryService(fx.Factory);
-        var query = new ExportQueryService(fx.Factory, fx.Clock, completions, notes, metrics, goals, configs, ramp,
-            new StubAggregator(), abstinence, attachmentService, refData, fx.ResetTimes);
-
         var request = new ExportRequest(ExportSubject.SingleHabit, habitId,
             new DateOnly(2026, 1, 1), new DateOnly(2026, 5, 25), new ExportLayout());
-        var model = await query.BuildAsync(request);
+        var model = await Build(fx).BuildAsync(request);
 
         var habit = Assert.Single(model.Habits);
         var note = Assert.Single(habit.Notes);
@@ -358,7 +285,7 @@ public sealed class ExportQueryServiceTests
         var request = new ExportRequest(ExportSubject.Library, null, new DateOnly(2026, 1, 1), new DateOnly(2026, 5, 25), new ExportLayout());
         var model = await Build(fx).BuildAsync(request);
         Assert.Equal(ExportSubject.Library, model.Subject);
-        Assert.Equal("Recordum Library", model.Title);
+        Assert.Equal("Recordum", model.Title);
         Assert.Equal(ExpectedLibraryNames, model.Habits.Select(h => h.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
         await fx.DisposeAsync();
     }
@@ -376,9 +303,9 @@ public sealed class ExportQueryServiceTests
         }
         var request = new ExportRequest(ExportSubject.SingleHabit, habitId, new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 25), new ExportLayout());
         var habit = Assert.Single((await Build(fx).BuildAsync(request)).Habits);
-        Assert.Contains(habit.Heatmap, c => c.Step >= 1);
-        Assert.All(habit.Heatmap, c => Assert.InRange(c.Week, 0, 52));
-        Assert.All(habit.Heatmap, c => Assert.InRange(c.Weekday, 0, 6));
+        Assert.Contains(habit.Heatmap!.Cells, c => c.Step >= 1);
+        Assert.All(habit.Heatmap.Cells, c => Assert.InRange(c.Week, 0, 52));
+        Assert.All(habit.Heatmap.Cells, c => Assert.InRange(c.Weekday, 0, 6));
         await fx.DisposeAsync();
     }
 
@@ -403,8 +330,8 @@ public sealed class ExportQueryServiceTests
         var request = new ExportRequest(ExportSubject.SingleHabit, habitId, new DateOnly(2026, 1, 1), new DateOnly(2026, 5, 25), new ExportLayout());
         var model = await Build(fx).BuildAsync(request);
         var habit = Assert.Single(model.Habits);
-        var row = Assert.Single(habit.Completions);
-        Assert.Equal("Pagine", row.Metric);
+        var row = Assert.Single(Assert.Single(habit.Completions).Values);
+        Assert.Equal("Pagine", row.Measure);
         await fx.DisposeAsync();
     }
 
@@ -430,15 +357,15 @@ public sealed class ExportQueryServiceTests
         var request = new ExportRequest(ExportSubject.SingleHabit, habitId, new DateOnly(2026, 1, 1), new DateOnly(2026, 5, 25), new ExportLayout());
         var model = await Build(fx).BuildAsync(request);
         var habit = Assert.Single(model.Habits);
-        var row = Assert.Single(habit.Completions);
-        Assert.Equal("Hours slept", row.Metric);
+        var row = Assert.Single(Assert.Single(habit.Completions).Values);
+        Assert.Equal("Hours slept", row.Measure);
         Assert.Equal(7.5m, row.Value);
         await fx.DisposeAsync();
     }
 
     /// <summary>Seeds one Counter habit with one metric and one completion value, and returns the
     /// exported completion row — the shared shape for the unit-labelling tests below.</summary>
-    private static async Task<ExportCompletionRow> ExportOneValueRowAsync(
+    private static async Task<ExportValueRow> ExportOneValueRowAsync(
         MetricType type, Guid? unitId, int? valueSeconds = null, decimal? valueDecimal = null)
     {
         var fx = new DbFixture(new FakeClock(new DateTimeOffset(2026, 5, 25, 12, 0, 0, TimeSpan.Zero)));
@@ -469,7 +396,7 @@ public sealed class ExportQueryServiceTests
 
         var request = new ExportRequest(ExportSubject.SingleHabit, habitId, new DateOnly(2026, 1, 1), new DateOnly(2026, 5, 25), new ExportLayout());
         var model = await Build(fx).BuildAsync(request);
-        var row = Assert.Single(Assert.Single(model.Habits).Completions);
+        var row = Assert.Single(Assert.Single(Assert.Single(model.Habits).Completions).Values);
         await fx.DisposeAsync();
         return row;
     }
@@ -674,7 +601,7 @@ public sealed class ExportQueryServiceTests
         Assert.Equal(2, habit.Summary.TotalCompletions);
         // Closed period May 1-4: clean days are May 1-3 (3 days) — May 4 is the relapse day, excluded.
         // Open period May 5 onward: clean through "today" (May 11) inclusive — 7 days. Total: 10.
-        Assert.Equal(10, habit.Heatmap.Count);
+        Assert.Equal(10, habit.Heatmap!.Cells.Count);
         await fx.DisposeAsync();
     }
 
@@ -703,7 +630,7 @@ public sealed class ExportQueryServiceTests
         // Started and relapsed on the same calendar day: zero clean days, so zero heatmap cells —
         // an off-by-one that counts the relapse day as clean would emit exactly 1 cell here.
         var habit = Assert.Single(model.Habits);
-        Assert.Empty(habit.Heatmap);
+        Assert.Empty(habit.Heatmap!.Cells);
         await fx.DisposeAsync();
     }
 }

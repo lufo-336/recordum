@@ -7,6 +7,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Composition;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Time;
 using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
@@ -129,16 +130,9 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
             ];
         }
         var (current, best) = await StreaksAsync(c, ct).ConfigureAwait(true);
-        var start = c.WindowStart(30);
-        var scheduled = 0;
-        var done = 0;
-        for (var d = start; d <= c.Today; d = d.AddDays(1))
-        {
-            if (!IsScheduled(c, d)) continue;
-            scheduled++;
-            if (counts.ContainsKey(d)) done++;
-        }
-        var pct = scheduled == 0 ? 0 : (int)Math.Round(100.0 * done / scheduled, MidpointRounding.AwayFromZero);
+        var (expected, done) = ScheduleAdherence.Between(
+            _scheduler, Rules(c), c.WindowStart(30), c.Today, counts.Keys.ToHashSet(), c.Today) ?? (0, 0);
+        var pct = expected == 0 ? 0 : (int)Math.Round(100.0 * done / expected, MidpointRounding.AwayFromZero);
         return
         [
             new(Int(current), Strings.Figures_CurrentStreak),
@@ -390,13 +384,9 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         return (runs.FirstOrDefault(r => r.IsCurrent)?.Length ?? 0, runs.Count == 0 ? 0 : runs.Max(r => r.Length));
     }
 
-    private bool IsScheduled(Ctx c, DateOnly d)
-    {
-        var cfg = c.Config;
-        return _scheduler.IsScheduled(d, new ScheduledRules(
-            cfg?.ScheduleType ?? ScheduleType.Daily, cfg?.ScheduleDaysJson, cfg?.ScheduleWeeklyTarget,
-            cfg?.ScheduleEveryXDays, cfg?.ScheduleMonthlyDaysJson, c.Created));
-    }
+    private static ScheduledRules Rules(Ctx c) => new(
+        c.Config?.ScheduleType ?? ScheduleType.Daily, c.Config?.ScheduleDaysJson, c.Config?.ScheduleWeeklyTarget,
+        c.Config?.ScheduleEveryXDays, c.Config?.ScheduleMonthlyDaysJson, c.Created);
 
     private async Task<(MetricDefinition? Metric, ScaleTemplate? Scale)> ScaleAsync(Guid habitId, CancellationToken ct)
     {

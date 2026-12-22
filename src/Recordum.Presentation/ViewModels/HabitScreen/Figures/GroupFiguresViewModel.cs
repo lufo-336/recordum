@@ -57,7 +57,7 @@ public sealed partial class GroupFiguresViewModel(IGroupHistoryQueryService hist
         }
 
         var start = Max(today.AddDays(-(Window - 1)), created);
-        var inWindow = runs.Where(r => r.Day >= start).ToList();
+        var inWindow = runs.Where(r => r.Day >= start && (r.Complete || r.Day != today)).ToList();   // e nemmeno abbassa la percentuale
         var pct = inWindow.Count == 0 ? 0
             : (int)Math.Round(100.0 * inWindow.Count(r => r.Complete) / inWindow.Count, MidpointRounding.AwayFromZero);
 

@@ -1172,41 +1172,11 @@ Dettagli: {0}</value>
   <data name="Charts.Kind.Pie" xml:space="preserve">
     <value>Torta</value>
   </data>
-  <data name="Export.Title" xml:space="preserve">
-    <value>Esporta</value>
-  </data>
-  <data name="Export.Button" xml:space="preserve">
-    <value>Esporta</value>
-  </data>
-  <data name="Export.Library" xml:space="preserve">
-    <value>Esporta libreria</value>
-  </data>
   <data name="Export.Format" xml:space="preserve">
     <value>Formato</value>
   </data>
-  <data name="Export.Template" xml:space="preserve">
-    <value>Modello</value>
-  </data>
-  <data name="Export.Sections" xml:space="preserve">
-    <value>Sezioni</value>
-  </data>
-  <data name="Export.Section.Summary" xml:space="preserve">
-    <value>Riepilogo</value>
-  </data>
-  <data name="Export.Section.Heatmap" xml:space="preserve">
-    <value>Mappa di calore</value>
-  </data>
-  <data name="Export.Section.Completions" xml:space="preserve">
-    <value>Completamenti</value>
-  </data>
-  <data name="Export.Section.Notes" xml:space="preserve">
-    <value>Note</value>
-  </data>
   <data name="Export.Run" xml:space="preserve">
-    <value>Esporta</value>
-  </data>
-  <data name="Export.Cancel" xml:space="preserve">
-    <value>Annulla</value>
+    <value>Esporta…</value>
   </data>
   <data name="Workspace.Backup" xml:space="preserve">
     <value>Backup</value>
@@ -3458,5 +3428,317 @@ Dettagli: {0}</value>
   </data>
   <data name="Backup.History.FolderGone" xml:space="preserve">
     <value>Quella cartella non c'è più, o il suo disco non è collegato.</value>
+  </data>
+  <data name="Duration.DayLetter" xml:space="preserve">
+    <value>g</value>
+  </data>
+  <data name="Duration.YearLetter" xml:space="preserve">
+    <value>a</value>
+  </data>
+  <data name="Duration.JustNow" xml:space="preserve">
+    <value>appena ora</value>
+  </data>
+  <data name="Count.Days.One" xml:space="preserve">
+    <value>1 giorno</value>
+  </data>
+  <data name="Count.Days.Many" xml:space="preserve">
+    <value>{0} giorni</value>
+  </data>
+  <data name="Count.Weeks.One" xml:space="preserve">
+    <value>1 settimana</value>
+  </data>
+  <data name="Count.Weeks.Many" xml:space="preserve">
+    <value>{0} settimane</value>
+  </data>
+  <data name="ExportDoc.AllHabits" xml:space="preserve">
+    <value>Tutte le abitudini</value>
+  </data>
+  <data name="ExportDoc.Generated" xml:space="preserve">
+    <value>Esportato con Recordum · {0}</value>
+  </data>
+  <data name="ExportDoc.Archived" xml:space="preserve">
+    <value>archiviata</value>
+  </data>
+  <data name="ExportDoc.Empty" xml:space="preserve">
+    <value>Nessuna registrazione in questo periodo.</value>
+  </data>
+  <data name="ExportDoc.Page" xml:space="preserve">
+    <value>Pagina {0} di {1}</value>
+  </data>
+  <data name="ExportDoc.MissingPhoto" xml:space="preserve">
+    <value>[foto non disponibile: {0}]</value>
+  </data>
+  <data name="ExportDoc.Fact.DaysDone" xml:space="preserve">
+    <value>Giorni fatti</value>
+  </data>
+  <data name="ExportDoc.Fact.DaysMarked" xml:space="preserve">
+    <value>Giorni segnati</value>
+  </data>
+  <data name="ExportDoc.Fact.DaysOf" xml:space="preserve">
+    <value>{0} su {1} ({2}%)</value>
+  </data>
+  <data name="ExportDoc.Fact.Records" xml:space="preserve">
+    <value>Registrazioni</value>
+  </data>
+  <data name="ExportDoc.Fact.Entries" xml:space="preserve">
+    <value>Voci</value>
+  </data>
+  <data name="ExportDoc.Fact.Total" xml:space="preserve">
+    <value>In tutto</value>
+  </data>
+  <data name="ExportDoc.Fact.PerDay" xml:space="preserve">
+    <value>Media al giorno</value>
+  </data>
+  <data name="ExportDoc.Fact.Average" xml:space="preserve">
+    <value>Media</value>
+  </data>
+  <data name="ExportDoc.Fact.Range" xml:space="preserve">
+    <value>Minimo e massimo</value>
+  </data>
+  <data name="ExportDoc.Fact.RangeValue" xml:space="preserve">
+    <value>da {0} a {1}</value>
+  </data>
+  <data name="ExportDoc.Fact.Several" xml:space="preserve">
+    <value>media {0}, {1}</value>
+  </data>
+  <data name="ExportDoc.Fact.Scale" xml:space="preserve">
+    <value>Scala</value>
+  </data>
+  <data name="ExportDoc.Fact.Sessions" xml:space="preserve">
+    <value>Sedute</value>
+  </data>
+  <data name="ExportDoc.Fact.FreeDays" xml:space="preserve">
+    <value>Giorni liberi</value>
+  </data>
+  <data name="ExportDoc.Fact.Relapses" xml:space="preserve">
+    <value>Ricadute</value>
+  </data>
+  <data name="ExportDoc.Fact.LongestPeriod" xml:space="preserve">
+    <value>Periodo più lungo</value>
+  </data>
+  <data name="ExportDoc.Fact.Goal" xml:space="preserve">
+    <value>Obiettivo</value>
+  </data>
+  <data name="ExportDoc.Table.Day" xml:space="preserve">
+    <value>Giorno</value>
+  </data>
+  <data name="ExportDoc.Table.Time" xml:space="preserve">
+    <value>Ora</value>
+  </data>
+  <data name="ExportDoc.Table.Set" xml:space="preserve">
+    <value>Serie</value>
+  </data>
+  <data name="ExportDoc.Table.Duration" xml:space="preserve">
+    <value>Durata</value>
+  </data>
+  <data name="ExportDoc.Table.Note" xml:space="preserve">
+    <value>Nota</value>
+  </data>
+  <data name="ExportDoc.Table.Times" xml:space="preserve">
+    <value>Volte</value>
+  </data>
+  <data name="ExportDoc.Table.At" xml:space="preserve">
+    <value>Alle</value>
+  </data>
+  <data name="ExportDoc.Table.From" xml:space="preserve">
+    <value>Dal</value>
+  </data>
+  <data name="ExportDoc.Section.Records" xml:space="preserve">
+    <value>Registrazioni</value>
+  </data>
+  <data name="ExportDoc.Section.Periods" xml:space="preserve">
+    <value>Periodi</value>
+  </data>
+  <data name="ExportDoc.Section.Entries" xml:space="preserve">
+    <value>Voci</value>
+  </data>
+  <data name="ExportDoc.Section.Notes" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="ExportDoc.QuickNote" xml:space="preserve">
+    <value>{0} · nota</value>
+  </data>
+  <data name="ExportDoc.Map" xml:space="preserve">
+    <value>Mappa dei giorni</value>
+  </data>
+  <data name="ExportDoc.Map.Less" xml:space="preserve">
+    <value>meno</value>
+  </data>
+  <data name="ExportDoc.Map.More" xml:space="preserve">
+    <value>più</value>
+  </data>
+  <data name="ExportSheet.Habit" xml:space="preserve">
+    <value>Abitudine</value>
+  </data>
+  <data name="ExportSheet.Group" xml:space="preserve">
+    <value>Gruppo</value>
+  </data>
+  <data name="ExportSheet.Type" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="ExportSheet.Day" xml:space="preserve">
+    <value>Giorno</value>
+  </data>
+  <data name="ExportSheet.Time" xml:space="preserve">
+    <value>Ora</value>
+  </data>
+  <data name="ExportSheet.Field" xml:space="preserve">
+    <value>Misura</value>
+  </data>
+  <data name="ExportSheet.Value" xml:space="preserve">
+    <value>Valore</value>
+  </data>
+  <data name="ExportSheet.Unit" xml:space="preserve">
+    <value>Unità</value>
+  </data>
+  <data name="ExportSheet.Mark" xml:space="preserve">
+    <value>Scaglione</value>
+  </data>
+  <data name="ExportSheet.Set" xml:space="preserve">
+    <value>Serie</value>
+  </data>
+  <data name="ExportSheet.Text" xml:space="preserve">
+    <value>Testo</value>
+  </data>
+  <data name="ExportSheet.Tags" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="ExportSheet.AddedLater" xml:space="preserve">
+    <value>Aggiunta dopo</value>
+  </data>
+  <data name="ExportSheet.Yes" xml:space="preserve">
+    <value>sì</value>
+  </data>
+  <data name="ExportSheet.FreeTime" xml:space="preserve">
+    <value>Tempo libero da ricadute</value>
+  </data>
+  <data name="ExportSheet.Days" xml:space="preserve">
+    <value>giorni</value>
+  </data>
+  <data name="ExportSheet.InProgress" xml:space="preserve">
+    <value>in corso</value>
+  </data>
+  <data name="ExportSheet.Minutes" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="ExportDoc.Fact.SeveralTotal" xml:space="preserve">
+    <value>{0} in tutto, media {1}</value>
+  </data>
+  <data name="ExportDoc.Fact.AverageOnly" xml:space="preserve">
+    <value>media {0}</value>
+  </data>
+  <data name="ExportDoc.Fact.GoalOf" xml:space="preserve">
+    <value>{0} di {1}</value>
+  </data>
+  <data name="ExportDoc.Fact.DaysOfMore" xml:space="preserve">
+    <value>{0} su {1} ({2}%), {3} in più</value>
+  </data>
+  <data name="ExportDoc.Contents" xml:space="preserve">
+    <value>Abitudini</value>
+  </data>
+  <data name="Export.Title.One" xml:space="preserve">
+    <value>Esporta «{0}»</value>
+  </data>
+  <data name="Export.Title.All" xml:space="preserve">
+    <value>Esporta tutto</value>
+  </data>
+  <data name="Export.Lead" xml:space="preserve">
+    <value>Una copia da leggere o da portare altrove. I tuoi dati restano dove sono.</value>
+  </data>
+  <data name="Export.Format.Pdf" xml:space="preserve">
+    <value>PDF</value>
+  </data>
+  <data name="Export.Format.Pdf.Hint" xml:space="preserve">
+    <value>Da leggere, stampare o far vedere a un medico.</value>
+  </data>
+  <data name="Export.Format.Html" xml:space="preserve">
+    <value>Pagina web (HTML)</value>
+  </data>
+  <data name="Export.Format.Html.Hint" xml:space="preserve">
+    <value>Un file solo, che si apre in ogni browser, anche sul telefono.</value>
+  </data>
+  <data name="Export.Format.Markdown" xml:space="preserve">
+    <value>Testo (Markdown)</value>
+  </data>
+  <data name="Export.Format.Markdown.Hint" xml:space="preserve">
+    <value>Per Obsidian e gli altri programmi di note. Con le foto diventa una cartella.</value>
+  </data>
+  <data name="Export.Format.Csv" xml:space="preserve">
+    <value>Foglio di calcolo (CSV)</value>
+  </data>
+  <data name="Export.Format.Csv.Hint" xml:space="preserve">
+    <value>Una riga per ogni valore, per Excel o LibreOffice.</value>
+  </data>
+  <data name="Export.Format.Json" xml:space="preserve">
+    <value>Dati (JSON)</value>
+  </data>
+  <data name="Export.Format.Json.Hint" xml:space="preserve">
+    <value>Per altri programmi: i valori come sono, senza arrotondare.</value>
+  </data>
+  <data name="Export.Period" xml:space="preserve">
+    <value>Periodo</value>
+  </data>
+  <data name="Export.Period.All" xml:space="preserve">
+    <value>Tutto</value>
+  </data>
+  <data name="Export.Period.Year" xml:space="preserve">
+    <value>Un anno</value>
+  </data>
+  <data name="Export.Period.Days90" xml:space="preserve">
+    <value>90 giorni</value>
+  </data>
+  <data name="Export.Period.Days30" xml:space="preserve">
+    <value>30 giorni</value>
+  </data>
+  <data name="Export.Include" xml:space="preserve">
+    <value>Che cosa ci va dentro</value>
+  </data>
+  <data name="Export.Include.Figures" xml:space="preserve">
+    <value>Cifre</value>
+  </data>
+  <data name="Export.Include.Map" xml:space="preserve">
+    <value>Mappa dei giorni</value>
+  </data>
+  <data name="Export.Include.Records" xml:space="preserve">
+    <value>Registrazioni</value>
+  </data>
+  <data name="Export.Include.Notes" xml:space="preserve">
+    <value>Note e diario</value>
+  </data>
+  <data name="Export.Include.Photos" xml:space="preserve">
+    <value>Foto</value>
+  </data>
+  <data name="Export.NotEncrypted" xml:space="preserve">
+    <value>Il file non è cifrato: chi lo apre può leggerlo.</value>
+  </data>
+  <data name="Export.Stop" xml:space="preserve">
+    <value>Interrompi</value>
+  </data>
+  <data name="Export.Running" xml:space="preserve">
+    <value>Scrittura del file in corso…</value>
+  </data>
+  <data name="Export.Saved" xml:space="preserve">
+    <value>Salvato in {0} ({1})</value>
+  </data>
+  <data name="Export.Error.Engine" xml:space="preserve">
+    <value>Recordum non è riuscito ad avviare l'esportazione. Chiudilo, riaprilo e riprova.</value>
+  </data>
+  <data name="Export.Error.Folder" xml:space="preserve">
+    <value>In quella cartella non si può scrivere. Scegline un'altra.</value>
+  </data>
+  <data name="Export.Error.Taken" xml:space="preserve">
+    <value>Quel file non si può sostituire: forse è aperto in un altro programma. Chiudilo, o scegli un altro nome.</value>
+  </data>
+  <data name="Export.Error.Space" xml:space="preserve">
+    <value>Su quel disco non c'è abbastanza spazio. Non è stato scritto niente.</value>
+  </data>
+  <data name="Export.Error.Failed" xml:space="preserve">
+    <value>L'esportazione non è riuscita: {0}</value>
+  </data>
+  <data name="Export.Everything.Hint" xml:space="preserve">
+    <value>Una copia da leggere o da aprire con altri programmi. Non sostituisce un backup: da lì Recordum non può ripartire.</value>
+  </data>
+  <data name="Head.More" xml:space="preserve">
+    <value>Altre azioni</value>
   </data>
 </root>

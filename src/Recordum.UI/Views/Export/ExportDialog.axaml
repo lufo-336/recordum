@@ -1,0 +1,132 @@
+<v:RecordumWindow xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:Recordum.UI.Views"
+        xmlns:vm="using:Recordum.Presentation.ViewModels.Export"
+        xmlns:enums="using:Recordum.Core.Enums"
+        xmlns:res="using:Recordum.Presentation.Resources"
+        xmlns:conv="using:Recordum.UI.Converters"
+        x:Class="Recordum.UI.Views.Export.ExportDialog"
+        x:DataType="vm:ExportDialogViewModel"
+        Title="{CompiledBinding Title}"
+        Width="520" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <v:RecordumWindow.Styles>
+    <!-- Cinque formati con la loro spiegazione: più vicini delle scelte delle Impostazioni, o i pulsanti finiscono sotto. -->
+    <Style Selector="RadioButton.settingschoice">
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="Padding" Value="8,3,0,3"/>
+      <Setter Property="MinHeight" Value="0"/>
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="Padding" Value="8,0,0,0"/>
+      <Setter Property="MinHeight" Value="28"/>
+    </Style>
+  </v:RecordumWindow.Styles>
+
+  <!-- Esporta (piano desktop, Task 3): in che formato, di che periodo, che cosa ci va dentro. Dopo aver scritto resta aperta
+       e dice dove: di solito si vuole aprire la cartella, a volte lo stesso in un altro formato. -->
+  <StackPanel Margin="24,20">
+    <TextBlock Classes="dialogtitle" Text="{CompiledBinding Title}"/>
+    <TextBlock Classes="settingslead" Text="{x:Static res:Strings.Export_Lead}"/>
+
+    <StackPanel x:Name="Choices" IsEnabled="{CompiledBinding !IsBusy}">
+      <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Export_Format}"/>
+      <StackPanel Spacing="2">
+        <RadioButton x:Name="PdfChoice" Classes="settingschoice" GroupName="exportformat"
+                     AutomationProperties.Name="{x:Static res:Strings.Export_Format_Pdf}" AutomationProperties.HelpText="{x:Static res:Strings.Export_Format_Pdf_Hint}"
+                     IsChecked="{CompiledBinding Format, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:ExportFormat.Pdf}}">
+          <StackPanel>
+            <TextBlock Text="{x:Static res:Strings.Export_Format_Pdf}"/>
+            <TextBlock Classes="settingshint" Text="{x:Static res:Strings.Export_Format_Pdf_Hint}"/>
+          </StackPanel>
+        </RadioButton>
+        <RadioButton x:Name="HtmlChoice" Classes="settingschoice" GroupName="exportformat"
+                     AutomationProperties.Name="{x:Static res:Strings.Export_Format_Html}" AutomationProperties.HelpText="{x:Static res:Strings.Export_Format_Html_Hint}"
+                     IsChecked="{CompiledBinding Format, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:ExportFormat.Html}}">
+          <StackPanel>
+            <TextBlock Text="{x:Static res:Strings.Export_Format_Html}"/>
+            <TextBlock Classes="settingshint" Text="{x:Static res:Strings.Export_Format_Html_Hint}"/>
+          </StackPanel>
+        </RadioButton>
+        <RadioButton x:Name="MarkdownChoice" Classes="settingschoice" GroupName="exportformat"
+                     AutomationProperties.Name="{x:Static res:Strings.Export_Format_Markdown}" AutomationProperties.HelpText="{x:Static res:Strings.Export_Format_Markdown_Hint}"
+                     IsChecked="{CompiledBinding Format, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:ExportFormat.Markdown}}">
+          <StackPanel>
+            <TextBlock Text="{x:Static res:Strings.Export_Format_Markdown}"/>
+            <TextBlock Classes="settingshint" Text="{x:Static res:Strings.Export_Format_Markdown_Hint}"/>
+          </StackPanel>
+        </RadioButton>
+        <RadioButton x:Name="CsvChoice" Classes="settingschoice" GroupName="exportformat"
+                     AutomationProperties.Name="{x:Static res:Strings.Export_Format_Csv}" AutomationProperties.HelpText="{x:Static res:Strings.Export_Format_Csv_Hint}"
+                     IsChecked="{CompiledBinding Format, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:ExportFormat.Csv}}">
+          <StackPanel>
+            <TextBlock Text="{x:Static res:Strings.Export_Format_Csv}"/>
+            <TextBlock Classes="settingshint" Text="{x:Static res:Strings.Export_Format_Csv_Hint}"/>
+          </StackPanel>
+        </RadioButton>
+        <RadioButton x:Name="JsonChoice" Classes="settingschoice" GroupName="exportformat"
+                     AutomationProperties.Name="{x:Static res:Strings.Export_Format_Json}" AutomationProperties.HelpText="{x:Static res:Strings.Export_Format_Json_Hint}"
+                     IsChecked="{CompiledBinding Format, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:ExportFormat.Json}}">
+          <StackPanel>
+            <TextBlock Text="{x:Static res:Strings.Export_Format_Json}"/>
+            <TextBlock Classes="settingshint" Text="{x:Static res:Strings.Export_Format_Json_Hint}"/>
+          </StackPanel>
+        </RadioButton>
+      </StackPanel>
+
+      <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Export_Period}"/>
+      <WrapPanel ItemSpacing="4" LineSpacing="4">
+        <RadioButton x:Name="PeriodAll" Classes="segment" GroupName="exportperiod" Content="{x:Static res:Strings.Export_Period_All}"
+                     IsChecked="{CompiledBinding Period, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:ExportPeriod.All}}"/>
+        <RadioButton x:Name="PeriodYear" Classes="segment" GroupName="exportperiod" Content="{x:Static res:Strings.Export_Period_Year}"
+                     IsChecked="{CompiledBinding Period, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:ExportPeriod.Year}}"/>
+        <RadioButton x:Name="PeriodDays90" Classes="segment" GroupName="exportperiod" Content="{x:Static res:Strings.Export_Period_Days90}"
+                     IsChecked="{CompiledBinding Period, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:ExportPeriod.Days90}}"/>
+        <RadioButton x:Name="PeriodDays30" Classes="segment" GroupName="exportperiod" Content="{x:Static res:Strings.Export_Period_Days30}"
+                     IsChecked="{CompiledBinding Period, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:ExportPeriod.Days30}}"/>
+      </WrapPanel>
+
+      <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Export_Include}"/>
+      <WrapPanel ItemSpacing="20">
+        <CheckBox x:Name="IncludeFigures" Content="{x:Static res:Strings.Export_Include_Figures}"
+                  IsVisible="{CompiledBinding OffersFigures}" IsChecked="{CompiledBinding IncludeFigures}"/>
+        <CheckBox x:Name="IncludeMap" Content="{x:Static res:Strings.Export_Include_Map}"
+                  IsVisible="{CompiledBinding OffersMap}" IsChecked="{CompiledBinding IncludeMap}"/>
+        <CheckBox x:Name="IncludeRecords" Content="{x:Static res:Strings.Export_Include_Records}"
+                  IsVisible="{CompiledBinding OffersRecords}" IsChecked="{CompiledBinding IncludeRecords}"/>
+        <CheckBox x:Name="IncludeNotes" Content="{x:Static res:Strings.Export_Include_Notes}" IsChecked="{CompiledBinding IncludeNotes}"/>
+        <CheckBox x:Name="IncludePhotos" Content="{x:Static res:Strings.Export_Include_Photos}"
+                  IsVisible="{CompiledBinding OffersPhotos}" IsChecked="{CompiledBinding IncludePhotos}"/>
+      </WrapPanel>
+    </StackPanel>
+
+    <TextBlock x:Name="NotEncryptedText" Classes="settingshint" Margin="0,12,0,0" Text="{x:Static res:Strings.Export_NotEncrypted}"/>
+
+    <TextBlock x:Name="ErrorText" Classes="settingserror" Margin="0,10,0,0" AutomationProperties.LiveSetting="Assertive"
+               IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+               Text="{CompiledBinding ErrorMessage}"/>
+    <Border x:Name="SavedPanel" Classes="settingsnote"
+            IsVisible="{CompiledBinding SavedMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock x:Name="SavedText" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{CompiledBinding SavedMessage}"/>
+        <Button x:Name="OpenFolderButton" Grid.Column="1" VerticalAlignment="Center" Content="{x:Static res:Strings.Backup_History_OpenFolder}"
+                Command="{CompiledBinding OpenFolderCommand}" IsVisible="{CompiledBinding CanOpenFolder}"/>
+      </Grid>
+    </Border>
+
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,16,0,0">
+      <StackPanel x:Name="RunningPanel" IsVisible="{CompiledBinding IsBusy}" VerticalAlignment="Center" Spacing="6">
+        <TextBlock Classes="settingshint" AutomationProperties.LiveSetting="Polite" Text="{x:Static res:Strings.Export_Running}"/>
+        <ProgressBar IsIndeterminate="{CompiledBinding IsBusy}" Height="3" MinHeight="3" MinWidth="0"
+                     Foreground="{DynamicResource Brush.Ink}" AutomationProperties.Name="{x:Static res:Strings.Export_Running}"/>
+      </StackPanel>
+      <!-- IsCancel guarda l'IsVisible del pulsante: Esc ferma mentre scrive, chiude altrimenti. -->
+      <Button x:Name="StopButton" Grid.Column="1" Classes="ghost" IsCancel="True" IsVisible="{CompiledBinding IsBusy}"
+              Content="{x:Static res:Strings.Export_Stop}" Command="{CompiledBinding StopCommand}"/>
+      <Button x:Name="CloseButton" Grid.Column="1" Classes="ghost" IsCancel="True" IsVisible="{CompiledBinding !IsBusy}"
+              Content="{x:Static res:Strings.Window_Close}" Click="OnClose"/>
+      <Button x:Name="RunButton" Grid.Column="2" Classes="primary" IsDefault="True"
+              Content="{x:Static res:Strings.Export_Run}" Command="{CompiledBinding ExportCommand}"/>
+    </Grid>
+  </StackPanel>
+</v:RecordumWindow>

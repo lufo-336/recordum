@@ -26,6 +26,7 @@ public class SessionDurationTextTests
     [InlineData("20 min 30 s", 1230)]
     [InlineData("14 s", 14)]
     [InlineData("1g 2h", 93600)]
+    [InlineData("1d 2h", 93600)]         // la stessa cosa in inglese
     public void Parses(string text, int expectedSeconds)
     {
         SessionDurationText.TryParse(text, out var s).Should().BeTrue();
@@ -52,6 +53,7 @@ public class SessionDurationTextTests
     [InlineData(1800)]
     [InlineData(3600)]
     [InlineData(3900)]
+    [InlineData(93600)]                  // con la lettera dei giorni della lingua in uso
     public void What_the_field_shows_parses_back(int seconds)
     {
         var text = SessionDurationText.Format(seconds);

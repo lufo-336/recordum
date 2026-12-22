@@ -10,7 +10,7 @@ namespace Recordum.Presentation.Tests.ViewModels.Backup;
 
 public class DataAndBackupPageViewModelTests
 {
-    private sealed record Sut(DataAndBackupPageViewModel Page, FakeBackupDialogLauncher Launcher, FakeBackupLogService Log)
+    private sealed record Sut(DataAndBackupPageViewModel Page, FakeBackupDialogLauncher Launcher, FakeBackupLogService Log, FakeExportDialogLauncher Export)
     {
         public void ABackupAppears(string kind = "Manual") => Log.Rows.Add(new BackupLog
         {
@@ -23,12 +23,13 @@ public class DataAndBackupPageViewModelTests
         var settings = new FakeAppSettingService { Store = { ["backup.auto.enabled"] = "true" } };
         var launcher = new FakeBackupDialogLauncher { Restored = restored };
         var log = new FakeBackupLogService();
+        var export = new FakeExportDialogLauncher();
         var page = new DataAndBackupPageViewModel(
             new BackupSettingsViewModel(settings, new FakeAutoBackupKeyStore { Has = true }, new FakeBackupSchedulerRunner(),
                 new FakeFolderPicker(), new FakeBackupStoragePaths(), launcher),
-            new BackupHistoryViewModel(log, new FakeFolderOpener(), new FakeClock(), new FakeConfirmationDialog()), launcher);
+            new BackupHistoryViewModel(log, new FakeFolderOpener(), new FakeClock(), new FakeConfirmationDialog()), launcher, export);
         await page.LoadAsync();
-        return new Sut(page, launcher, log);
+        return new Sut(page, launcher, log, export);
     }
 
     [Fact]
@@ -59,6 +60,18 @@ public class DataAndBackupPageViewModelTests
 
         s.Page.Settings.TryResult.Should().Be(Strings.Backup_Settings_TestCreated, "dice di guardare nella cronologia: dev'esserci");
         s.Page.History.Rows.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Everything_can_be_exported_from_here_where_exporting_exists()
+    {
+        var s = await LoadedAsync();
+        s.Page.CanExport.Should().BeTrue();
+        await s.Page.ExportAllCommand.ExecuteAsync(null);
+        s.Export.LibraryCount.Should().Be(1);
+
+        s.Export.IsAvailable = false;
+        s.Page.CanExport.Should().BeFalse();
     }
 
     [Theory]

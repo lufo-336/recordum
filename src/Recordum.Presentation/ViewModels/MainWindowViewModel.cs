@@ -231,16 +231,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnHomeGroupCreated failed: {ex}"); }
     }
 
-    [RelayCommand]
-    private async Task ExportLibraryAsync() => await _exportLauncher.ShowForLibraryAsync().ConfigureAwait(true);
-
-    // A tab asked to export its subject: resolve the display name from its Home row.
-    private async void OnWorkspaceExportRequested(object? sender, Guid subjectId)
+    // Il nome lo dice la schermata: la riga della Home può non esserci (gruppo chiuso, filtro) o avere ancora quello vecchio.
+    private async void OnWorkspaceExportRequested(object? sender, SubjectTabViewModel tab)
     {
         try
         {
-            var row = Home.Rows.FirstOrDefault(r => r.HabitNodeId == subjectId);
-            await _exportLauncher.ShowForHabitAsync(subjectId, row?.Name ?? string.Empty).ConfigureAwait(true);
+            await _exportLauncher.ShowForNodeAsync(tab.SubjectId, tab.Screen.Name, tab.Kind == WorkspaceTabKind.Group).ConfigureAwait(true);
         }
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnWorkspaceExportRequested failed: {ex}"); }
     }

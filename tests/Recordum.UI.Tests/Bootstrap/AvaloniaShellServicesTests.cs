@@ -75,13 +75,14 @@ public class AvaloniaShellServicesTests
         sp.GetRequiredService<IHabitNavigator>().Should().BeOfType<AvaloniaHabitNavigator>();
     }
 
-    [Fact]
-    public async Task Export_dialog_launcher_resolves_and_completes_both_members()
+    [AvaloniaFact]
+    public async Task Export_window_and_its_file_picker_resolve_to_the_real_ones_not_the_null()
     {
         var sp = BuildProvider();
-        var launcher = sp.GetRequiredService<IExportDialogLauncher>();
-        await launcher.ShowForHabitAsync(Guid.NewGuid(), "Reading");
-        await launcher.ShowForLibraryAsync();
+        sp.GetRequiredService<IExportDialogLauncher>().Should().BeOfType<AvaloniaExportDialogLauncher>().Which.IsAvailable.Should().BeTrue();
+        var picker = sp.GetRequiredService<ISaveFileDialog>();
+        picker.Should().BeOfType<AvaloniaSaveFileDialog>();
+        (await picker.PromptAsync("export.pdf", Recordum.Core.Enums.ExportFormat.Pdf)).Should().BeNull("senza una finestra sotto è come annullato");
     }
 
     [AvaloniaFact]
@@ -93,14 +94,6 @@ public class AvaloniaShellServicesTests
         sp.GetRequiredService<IOpenFileDialog>().Should().BeOfType<AvaloniaOpenFileDialog>();
         sp.GetRequiredService<IFolderPicker>().Should().BeOfType<AvaloniaFolderPicker>();
         sp.GetRequiredService<IFolderOpener>().Should().BeOfType<AvaloniaFolderOpener>();
-    }
-
-    [Fact]
-    public void Save_file_dialog_resolves_and_returns_no_path()
-    {
-        var sp = BuildProvider();
-        var dialog = sp.GetRequiredService<ISaveFileDialog>();
-        dialog.Prompt("export.pdf", Recordum.Core.Enums.ExportFormat.Pdf).Should().BeNull();
     }
 
     [AvaloniaFact]

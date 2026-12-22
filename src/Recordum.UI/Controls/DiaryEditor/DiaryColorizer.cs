@@ -2,6 +2,7 @@ using System;
 using Avalonia.Media;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
+using Recordum.Core.Text;
 
 namespace Recordum.UI.Controls;
 
