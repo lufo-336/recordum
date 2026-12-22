@@ -60,7 +60,7 @@ public sealed class ChartComposerTests : IDisposable
         => new() { Id = Guid.NewGuid(), HabitNodeId = habit.Id, MetricDefinitionId = field?.Id, Label = label, Color = color };
 
     private Task<ChartPicture> ComposeAsync(ChartKind kind, ChartConfig config, params ChartSeries[] lines)
-        => Composer().ComposeAsync(new Chart { Name = "g", ChartType = ChartKindParser.ToToken(kind), ConfigJson = config.ToJson() }, lines);
+        => Composer().ComposeAsync(new Chart { Name = "g", ChartType = ChartKindParser.ToToken(kind), ConfigJson = config.ToJson() }, [.. lines.Select((l, i) => { l.SortOrder = i; return l; })]);
 
     private static readonly ChartConfig Weekly = new(Bucket: "weekly");
 
@@ -104,6 +104,28 @@ public sealed class ChartComposerTests : IDisposable
             .XAxis.Should().Match<ChartAxisModel>(a => a.From == new DateOnly(2026, 6, 1).DayNumber && a.To == new DateOnly(2026, 8, 31).DayNumber);
     }
 
+    [Theory]
+    [InlineData(ChartKind.Bar, "30d", "daily", "23 nov – 22 dic 2026, giorno per giorno")]
+    [InlineData(ChartKind.Line, "90d", "weekly", "24 set – 22 dic 2026, settimana per settimana")]
+    [InlineData(ChartKind.Area, "1y", "monthly", "23 dic 2025 – 22 dic 2026, mese per mese")]
+    [InlineData(ChartKind.Pie, "90d", "weekly", "24 set – 22 dic 2026")]
+    public async Task The_period_is_written_out(ChartKind kind, string range, string bucket, string caption)
+        => (await ComposeAsync(kind, new ChartConfig(range, Bucket: bucket), Line(Habit("Acqua", HabitType.Counter)))).Caption.Should().Be(caption);
+
+    [Fact]
+    public async Task A_picture_with_nothing_to_draw_says_why()
+    {
+        (await ComposeAsync(ChartKind.Bar, Weekly, Line(Habit("Acqua", HabitType.Counter)))).Problem.Should().BeNull("un periodo vuoto è comunque un grafico");
+
+        var mood = Habit("Umore", HabitType.State);
+        var level = Field(mood, "Umore", scale: _mood);
+        (await ComposeAsync(ChartKind.Pie, Weekly, Line(mood, level))).Problem.Should().Be("Quello che hai scelto non si somma: prova con linee, barre, area o punti.");
+
+        _nodes.Store.Remove(mood.Id);
+        (await ComposeAsync(ChartKind.Pie, Weekly, Line(mood, level))).Problem.Should().StartWith("Le abitudini di questo grafico non ci sono più.");
+        (await ComposeAsync(ChartKind.Bar, Weekly)).Problem.Should().StartWith("Le abitudini di questo grafico non ci sono più.");
+    }
+
     // ---- i riquadri ----
 
     [Fact]
@@ -121,6 +143,8 @@ public sealed class ChartComposerTests : IDisposable
         picture.Panels[0].Series.Select(s => s.Label).Should().Equal("Corsa · Distanza", "Bici · Distanza");
         picture.Panels[1].Series.Select(s => s.Label).Should().Equal("Umore");
         picture.Panels[1].XAxis.Should().Be(picture.Panels[0].XAxis);
+        picture.Panels[0].AlignedWith.Single().YAxis.Should().Be(picture.Panels[1].YAxis, "gli stessi giorni stanno in colonna");
+        picture.Panels[1].AlignedWith.Single().YAxis.Should().Be(picture.Panels[0].YAxis);
         picture.Panels.Should().OnlyContain(p => p.Kind == ChartKind.Line && !p.ShowLegend);
     }
 
@@ -175,6 +199,7 @@ public sealed class ChartComposerTests : IDisposable
 
         var pie = picture.Panels.Should().ContainSingle().Subject;
         pie.Series.Select(s => (s.Label, s.Points.Single().Y, s.Points.Single().Reading)).Should().Equal(("Lettura", 3d, "3 volte"), ("Corsa", 1d, "1 volta"));
+        picture.Lines.Take(2).Select(l => l.Text).Should().Equal("75% · in tutto 3 volte", "25% · in tutto 1 volta");
         picture.Lines[2].Should().Match<ChartLine>(l => l.Name == "Umore" && !l.IsDrawn && l.Text == "non si somma: in questo tipo di grafico non c'è");
     }
 
@@ -232,7 +257,7 @@ public sealed class ChartComposerTests : IDisposable
         _nodes.Store.Remove(habit.Id);
         var picture = await ComposeAsync(ChartKind.Line, Weekly, line, new ChartSeries { HabitNodeId = Guid.NewGuid() });
         picture.Panels.Should().BeEmpty();
-        picture.Lines.Select(l => (l.Name, l.Text)).Should().Equal(("La mia corsa", "la sua abitudine non c'è più"), ("—", "la sua abitudine non c'è più"));
+        picture.Lines.Select(l => (l.Name, l.Text)).Should().Equal(("La mia corsa", "la sua abitudine è nel cestino"), ("—", "la sua abitudine è nel cestino"));
     }
 
     // ---- nomi e colori ----
@@ -273,6 +298,18 @@ public sealed class ChartComposerTests : IDisposable
         await ComposeAsync(ChartKind.Bar, Weekly with { Measures = ["times"] }, Line(session));
         await ComposeAsync(ChartKind.Bar, Weekly with { Measures = ["una cosa di domani"] }, Line(session));
         _series.Asked.Select(a => a.What).Should().Equal(SeriesWhat.Duration, SeriesWhat.Times, SeriesWhat.Duration);
+    }
+
+    /// <summary>Eliminata per sempre un'abitudine, la sua riga sparisce dai grafici: le altre mostrano ancora ciò che mostravano.</summary>
+    [Fact]
+    public async Task When_a_line_is_gone_for_good_the_others_keep_what_they_showed()
+    {
+        var study = Habit("Studio", HabitType.Counter);
+        _configs.Store[study.Id] = new HabitConfig { HabitNodeId = study.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch };
+        var second = Line(study);
+        second.SortOrder = 1;
+        await Composer().ComposeAsync(new Chart { Name = "g", ChartType = "bar", ConfigJson = (Weekly with { Measures = ["days", "times"] }).ToJson() }, [second]);
+        _series.Asked.Single().What.Should().Be(SeriesWhat.Times);
     }
 
     [Fact]

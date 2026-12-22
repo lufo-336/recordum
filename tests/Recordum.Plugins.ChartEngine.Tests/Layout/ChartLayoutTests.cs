@@ -222,6 +222,22 @@ public sealed class ChartLayoutTests
         Assert.Equal(names[10].Text, scene.YTicks[^1].Text);
     }
 
+    /// <summary>L'umore sopra e le pagine sotto: lo stesso giorno sta nella stessa colonna, anche se a sinistra di uno ci sono scritte
+    /// lunghe e dell'altro solo cifre.</summary>
+    [Fact]
+    public void Charts_shown_together_keep_the_same_days_in_column()
+    {
+        var mood = Model(ChartKind.Line, S(P(0, 1), P(3, 4), P(6, 5))) with { YAxis = new ChartAxisModel { Ticks = [new ChartTick(1, "Molto basso"), new ChartTick(5, "Molto buono")] } };
+        var pages = Model(ChartKind.Line, S(P(0, 10), P(3, 12), P(6, 20))) with { YAxis = new ChartAxisModel("pagine al giorno") };
+        Assert.NotEqual(Arrange(mood).Plot.X, Arrange(pages).Plot.X);
+
+        var (above, below) = (Arrange(mood with { AlignedWith = [pages] }), Arrange(pages with { AlignedWith = [mood] }));
+        Assert.Equal(above.Stops.Select(s => s.X), below.Stops.Select(s => s.X));
+        Assert.Equal(Arrange(mood).Plot.X, above.Plot.X);
+        // Un vicino senza dati non sposta niente.
+        Assert.Equal(Arrange(mood).Plot, Arrange(mood with { AlignedWith = [Model(ChartKind.Line, S())] }).Plot);
+    }
+
     [Fact]
     public void A_goal_above_the_data_is_still_in_sight()
     {

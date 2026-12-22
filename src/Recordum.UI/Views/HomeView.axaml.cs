@@ -235,7 +235,8 @@ public partial class HomeView : UserControl
 
     private void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
-        if (DataContext is not HomeViewModel home) return;
+        // Coi grafici davanti (o un'altra pagina del telefono) la riga scelta non si vede: Canc non la butta, Spazio non la registra.
+        if (DataContext is not HomeViewModel home || !IsEffectivelyVisible) return;
 
         var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
         if (focused is Visual fv && !this.IsVisualAncestorOf(fv)) return;

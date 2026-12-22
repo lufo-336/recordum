@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Recordum.Plugins.ChartEngine.Layout;
 using Recordum.Plugins.Contracts.Charts;
+using Recordum.Presentation.Formatting;
 using Recordum.UI.Controls;
 using Recordum.UI.Theming;
 
@@ -139,10 +140,8 @@ public sealed class ChartPlot : Control
     {
         var part = Scene.Slices.FirstOrDefault(s => s.Series == series)?.Sweep / 360 ?? 0;
         var reading = model.Series[series].Points is { Count: > 0 } p ? p[0].Reading : "";
-        return string.IsNullOrEmpty(reading) ? Percent(part) : $"{reading} · {Percent(part)}";
+        return string.IsNullOrEmpty(reading) ? AmountText.Percent(part) : $"{reading} · {AmountText.Percent(part)}";
     }
-
-    private static string Percent(double part) => string.Create(CultureInfo.CurrentCulture, $"{Math.Round(part * 100, MidpointRounding.AwayFromZero):0}%");
 
     /// <summary>Quello che c'è scritto nel riquadro, una riga sotto l'altra; null quando non si sta leggendo niente.</summary>
     public string? Reading => Current() is { } r ? string.Join('\n', Phrases(r)) : null;

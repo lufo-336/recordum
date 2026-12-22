@@ -15,6 +15,10 @@ public sealed record ChartRenderModel(
     public IReadOnlyList<ChartReference> References { get; init; } = [];
 
     public bool ShowLegend { get; init; } = true;
+
+    /// <summary>I grafici che stanno sopra e sotto a questo, alti uguale: a sinistra si lascia a tutti lo stesso posto per le scritte,
+    /// così gli stessi giorni stanno in colonna.</summary>
+    public IReadOnlyList<ChartRenderModel> AlignedWith { get; init; } = [];
 }
 
 /// <param name="ColorHex">"#RRGGBB", o null per il colore dell'abitudine sulla cui schermata sta il grafico.</param>

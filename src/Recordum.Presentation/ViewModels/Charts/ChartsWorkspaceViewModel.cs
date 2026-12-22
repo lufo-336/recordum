@@ -28,7 +28,7 @@ public sealed partial class ChartsWorkspaceViewModel : ObservableObject
     private ChartListItemViewModel? _selected;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(ShowsChart))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(IsBrowsing), nameof(ShowsChart))]
     private bool _isBuilderOpen;
 
     [ObservableProperty]
@@ -36,10 +36,16 @@ public sealed partial class ChartsWorkspaceViewModel : ObservableObject
     private bool _isLoaded;
 
     [ObservableProperty] private ChartPicture? _picture;
-    [ObservableProperty] private string? _errorMessage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(IsBrowsing))]
+    private string? _errorMessage;
 
     /// <summary>Nessun grafico: si dice solo dopo aver guardato.</summary>
-    public bool IsEmpty => IsLoaded && Charts.Count == 0 && !IsBuilderOpen;
+    public bool IsEmpty => IsLoaded && Charts.Count == 0 && ErrorMessage is null && !IsBuilderOpen;
+
+    /// <summary>L'elenco col grafico scelto, o l'errore che lo sostituisce.</summary>
+    public bool IsBrowsing => !IsBuilderOpen && (Charts.Count > 0 || ErrorMessage is not null);
 
     public bool ShowsChart => Selected is not null && !IsBuilderOpen;
 
@@ -59,18 +65,35 @@ public sealed partial class ChartsWorkspaceViewModel : ObservableObject
 
     private async Task LoadAsync(Guid? wanted, CancellationToken ct = default)
     {
-        var all = (await _charts.ListAsync(ct).ConfigureAwait(true)).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).Select(c => new ChartListItemViewModel(c)).ToList();
-        // Svuotata la collezione, la ListBox scrive null nella scelta: si ignora e la si rimette.
+        List<ChartListItemViewModel> all;
+        try
+        {
+            all = (await _charts.ListAsync(ct).ConfigureAwait(true)).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).Select(c => new ChartListItemViewModel(c)).ToList();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Ciò che si vedeva resta: un elenco vuoto farebbe credere di aver perso i grafici.
+            System.Diagnostics.Debug.WriteLine($"Charts failed: {ex}");
+            ErrorMessage = Strings.Charts_ListError;
+            return;
+        }
+        // Svuotata la collezione, la ListBox scrive null nella scelta: si ignora e la si rimette. Un elenco uguale non si rifà:
+        // chi lo scorreva coi tasti perderebbe il punto.
         _refilling = true;
         try
         {
-            Charts.Clear();
-            foreach (var c in all) Charts.Add(c);
-            Selected = all.FirstOrDefault(c => c.ChartId == wanted) ?? all.FirstOrDefault();
+            if (!all.Select(c => (c.ChartId, c.Name, c.Kind)).SequenceEqual(Charts.Select(c => (c.ChartId, c.Name, c.Kind))))
+            {
+                Charts.Clear();
+                foreach (var c in all) Charts.Add(c);
+            }
+            Selected = Charts.FirstOrDefault(c => c.ChartId == wanted) ?? Charts.FirstOrDefault();
         }
         finally { _refilling = false; }
         IsLoaded = true;
+        ErrorMessage = null;
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(IsBrowsing));
         await (Pending = ShowAsync(ct)).ConfigureAwait(true);
     }
 

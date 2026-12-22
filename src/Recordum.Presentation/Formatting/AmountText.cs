@@ -9,6 +9,13 @@ public static class AmountText
     public static string Number(decimal n, int decimals = 4)
         => Math.Round(n, decimals, MidpointRounding.AwayFromZero).ToString("#,0.####", CultureInfo.CurrentCulture);
 
+    /// <summary>Che parte è, da 0 a 1: «40%». Una parte piccolissima resta «&lt;1%» e quasi tutto «&gt;99%»: 0 e 100 sono niente e tutto.</summary>
+    public static string Percent(double part)
+    {
+        var whole = Math.Round(part * 100, MidpointRounding.AwayFromZero);
+        return part > 0 && whole < 1 ? "<1%" : part < 1 && whole > 99 ? ">99%" : string.Create(CultureInfo.CurrentCulture, $"{whole:0}%");
+    }
+
     /// <summary>Una durata in parole; oltre il giorno restano ore («230 h»): di un totale non si dicono i giorni.</summary>
     public static string Span(long seconds)
     {

@@ -20,21 +20,22 @@ public static class ChartLayout
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(letters);
         if (width <= 0 || height <= 0) return ChartScene.Empty;
-        var values = model.Series
-            .SelectMany((s, i) => s.Points.Select((p, j) => new Value(i, j, p.X, p.Y)))
-            .Where(v => double.IsFinite(v.X) && double.IsFinite(v.Y))
-            .OrderBy(v => v.X).ThenBy(v => v.Series).ToList();
+        var values = ValuesOf(model);
         if (values.Count == 0) return ChartScene.Empty;
         return model.Kind == ChartKind.Pie ? Pie(values, width, height) : Plane(model, values, width, height, letters);
     }
 
+    private static List<Value> ValuesOf(ChartRenderModel model) => model.Series
+        .SelectMany((s, i) => s.Points.Select((p, j) => new Value(i, j, p.X, p.Y)))
+        .Where(v => double.IsFinite(v.X) && double.IsFinite(v.Y))
+        .OrderBy(v => v.X).ThenBy(v => v.Series).ToList();
+
     private static ChartScene Plane(ChartRenderModel model, List<Value> values, double width, double height, ChartLettering letters)
     {
         // ---- quanto resta al disegno ----
-        var top = letters.LineHeight / 2 + (string.IsNullOrEmpty(model.YAxis.Label) ? 0 : letters.LineHeight + 4);
-        var plotHeight = Math.Max(0, height - top - letters.LineHeight - AxisGap);
+        var (top, plotHeight) = Room(model, height, letters);
         var (low, high, marks) = Heights(model, values, plotHeight, letters);
-        var gutter = marks.Count == 0 ? 0 : marks.Max(m => letters.Width(m.Text)) + AxisGap;
+        var gutter = model.AlignedWith.Select(m => GutterOf(m, height, letters)).Append(Gutter(marks, letters)).Max();
         var plot = new ChartRect(Math.Min(gutter, width), top, Math.Max(0, width - gutter), plotHeight);
         double Down(double y) => plot.Bottom - (y - low) / (high - low) * plot.Height;
         var zero = Down(Math.Clamp(0, low, high));
@@ -70,6 +71,19 @@ public static class ChartLayout
                 return scene with { Strokes = strokes, Dots = dots };
         }
     }
+
+    private static (double Top, double Height) Room(ChartRenderModel model, double height, ChartLettering letters)
+    {
+        var top = letters.LineHeight / 2 + (string.IsNullOrEmpty(model.YAxis.Label) ? 0 : letters.LineHeight + 4);
+        return (top, Math.Max(0, height - top - letters.LineHeight - AxisGap));
+    }
+
+    private static double Gutter(IReadOnlyList<ChartTick> marks, ChartLettering letters) => marks.Count == 0 ? 0 : marks.Max(m => letters.Width(m.Text)) + AxisGap;
+
+    /// <summary>Quanto posto vogliono a sinistra le scritte di un grafico vicino, alto come questo.</summary>
+    private static double GutterOf(ChartRenderModel neighbour, double height, ChartLettering letters)
+        => neighbour.Kind != ChartKind.Pie && ValuesOf(neighbour) is { Count: > 0 } values
+            ? Gutter(Heights(neighbour, values, Room(neighbour, height, letters).Height, letters).Marks, letters) : 0;
 
     // ---- in verticale ----
 

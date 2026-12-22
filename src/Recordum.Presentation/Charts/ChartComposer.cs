@@ -6,6 +6,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Services;
 using Recordum.Plugins.Contracts.Charts;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.Charts;
@@ -15,7 +16,14 @@ public sealed record ChartLine(string Name, string? ColorHex, string Text, bool 
 
 /// <summary>Un grafico dell'utente pronto da disegnare: un riquadro per metro, uno sotto l'altro con gli stessi giorni. Umore e
 /// chilometri su un asse solo si schiaccerebbero a vicenda.</summary>
-public sealed record ChartPicture(IReadOnlyList<ChartRenderModel> Panels, IReadOnlyList<ChartLine> Lines);
+public sealed record ChartPicture(IReadOnlyList<ChartRenderModel> Panels, IReadOnlyList<ChartLine> Lines)
+{
+    /// <summary>«24 set – 22 dic 2026, settimana per settimana»: che cosa si sta guardando.</summary>
+    public string Caption { get; init; } = "";
+
+    /// <summary>Perché non c'è niente da disegnare, e che cosa fare; null se il grafico c'è.</summary>
+    public string? Problem { get; init; }
+}
 
 /// <summary>Dalle scelte dell'utente (salvate o no) a ciò che si disegna.</summary>
 public sealed class ChartComposer(
@@ -38,6 +46,15 @@ public sealed class ChartComposer(
     {
         ArgumentNullException.ThrowIfNull(measures);
         return measures.FirstOrDefault(m => m.FieldId == fieldId && m.Key == key) ?? measures.FirstOrDefault(m => m.FieldId == fieldId) ?? measures[0];
+    }
+
+    /// <summary>La lettura scelta per una riga: la dice il suo numero d'ordine, che resta suo anche quando un'altra riga se ne va con
+    /// la sua abitudine.</summary>
+    public static string? MeasureKey(ChartConfig config, ChartSeries row)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentNullException.ThrowIfNull(row);
+        return config.Measures?.ElementAtOrDefault(row.SortOrder);
     }
 
     /// <summary>Il nome che una serie ha finché l'utente non gliene dà uno.</summary>
@@ -66,6 +83,11 @@ public sealed class ChartComposer(
         var today = (await resetTimes.GetAppDayBoundaryAsync(ct).ConfigureAwait(false)).Today(clock);
         var (from, to) = Window(config, today, born.Values);
         var first = SeriesBuckets.StartOf(from, span);
+        var period = DayText.Range(from, to);
+        var caption = kind == ChartKind.Pie ? period : string.Format(CultureInfo.CurrentCulture, span switch
+        {
+            SeriesSpan.Week => Strings.Chart_Caption_Week, SeriesSpan.Month => Strings.Chart_Caption_Month, _ => Strings.Chart_Caption_Day,
+        }, period);
 
         var lines = new ChartLine[rows.Count];
         var drawn = new List<Drawn>();
@@ -74,7 +96,7 @@ public sealed class ChartComposer(
         {
             if (alive[i] is not { } node) { lines[i] = new ChartLine(rows[i].Label ?? "—", null, Strings.Chart_Line_Gone, false); continue; }
             var measures = await MeasuresOfAsync(node, ct).ConfigureAwait(false);
-            var measure = Pick(measures, rows[i].MetricDefinitionId, config.Measures?.ElementAtOrDefault(i));
+            var measure = Pick(measures, rows[i].MetricDefinitionId, MeasureKey(config, rows[i]));
             var line = new ChartLine(string.IsNullOrWhiteSpace(rows[i].Label) ? NameOf(node.Name, measure, measures.Count) : rows[i].Label!, rows[i].Color ?? node.Color, "", false);
             if (!measure.AddsUp && kind is ChartKind.Pie or ChartKind.StackedBar) { lines[i] = line with { Text = Strings.Chart_Line_NoSum }; continue; }
 
@@ -97,16 +119,25 @@ public sealed class ChartComposer(
             EmptyText = Strings.History_List_Empty, ShowLegend = false, Summary = summary,
         };
 
-        if (drawn.Count == 0) return new ChartPicture(undrawn is null ? [] : [Panel(undrawn, [], "")], lines);
+        if (drawn.Count == 0)
+            return new ChartPicture(undrawn is null ? [] : [Panel(undrawn, [], "")], lines)
+            {
+                Caption = caption, Problem = undrawn is not null ? null : alive.Any(n => n is not null) ? Strings.Charts_NoSum : Strings.Charts_NothingLeft,
+            };
         var panels = new List<ChartRenderModel>();
         foreach (var group in drawn.GroupBy(d => d.Measure.Yardstick))
         {
+            // Di una fetta interessa che parte è; la media al giorno, lì, è un numero in più.
+            if (kind == ChartKind.Pie && group.Sum(d => d.Points[0].Y) is > 0 and var whole)
+                foreach (var d in group)
+                    lines[d.Line] = lines[d.Line] with { Text = $"{AmountText.Percent(d.Points[0].Y / whole)} · {string.Format(CultureInfo.CurrentCulture, Strings.Chart_Line_Total, d.Points[0].Reading)}" };
             var taken = new List<string>();
             foreach (var d in group) lines[d.Line] = lines[d.Line] with { ColorHex = SeriesColors.Apart(lines[d.Line].ColorHex!, taken) };
             panels.Add(Panel(group.First().Measure, [.. group.Select(d => new ChartSeriesModel(lines[d.Line].Name, lines[d.Line].ColorHex, d.Points))],
                 string.Join(" ", group.Select(d => $"{lines[d.Line].Name}: {lines[d.Line].Text}."))));
         }
-        return new ChartPicture(panels, lines);
+        if (panels.Count > 1) panels = [.. panels.Select(p => p with { AlignedWith = [.. panels.Where(o => o != p)] })];
+        return new ChartPicture(panels, lines) { Caption = caption };
     }
 
     private static (DateOnly From, DateOnly To) Window(ChartConfig config, DateOnly today, IReadOnlyCollection<DateOnly> born)

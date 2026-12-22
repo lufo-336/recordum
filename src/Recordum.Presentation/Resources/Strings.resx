@@ -1097,40 +1097,34 @@ Details: {0}</value>
     <value>Delete</value>
   </data>
   <data name="Charts.Empty" xml:space="preserve">
-    <value>No charts yet — create one</value>
+    <value>A chart shows one or more habits over time: how far you run each month, or your mood next to your sleep.</value>
   </data>
   <data name="Charts.Builder.Name" xml:space="preserve">
-    <value>Name</value>
+    <value>Chart name</value>
   </data>
   <data name="Charts.Builder.Type" xml:space="preserve">
-    <value>Type</value>
+    <value>Kind of chart</value>
   </data>
   <data name="Charts.Builder.Range" xml:space="preserve">
     <value>Period</value>
   </data>
   <data name="Charts.Builder.Bucket" xml:space="preserve">
-    <value>Bucket</value>
+    <value>Group by</value>
   </data>
   <data name="Charts.Builder.Series" xml:space="preserve">
-    <value>Series</value>
+    <value>What to show</value>
   </data>
   <data name="Charts.Builder.AddSeries" xml:space="preserve">
-    <value>Add series</value>
+    <value>Add a habit</value>
   </data>
   <data name="Charts.Builder.Habit" xml:space="preserve">
     <value>Habit</value>
   </data>
   <data name="Charts.Builder.Metric" xml:space="preserve">
-    <value>Metric</value>
-  </data>
-  <data name="Charts.Builder.Color" xml:space="preserve">
-    <value>Color</value>
+    <value>What to count</value>
   </data>
   <data name="Charts.Builder.Save" xml:space="preserve">
     <value>Save</value>
-  </data>
-  <data name="Charts.Builder.CountMetric" xml:space="preserve">
-    <value>Count</value>
   </data>
   <data name="Charts.Builder.SaveError" xml:space="preserve">
     <value>The chart was not saved. Try again.</value>
@@ -1142,31 +1136,22 @@ Details: {0}</value>
     <value>Choose a habit…</value>
   </data>
   <data name="Charts.Builder.PreviewEmpty" xml:space="preserve">
-    <value>Pick a habit to preview</value>
-  </data>
-  <data name="Charts.Range.30d" xml:space="preserve">
-    <value>30 days</value>
-  </data>
-  <data name="Charts.Range.90d" xml:space="preserve">
-    <value>90 days</value>
-  </data>
-  <data name="Charts.Range.1y" xml:space="preserve">
-    <value>1 year</value>
+    <value>Choose a habit: the chart appears here.</value>
   </data>
   <data name="Charts.Kind.Line" xml:space="preserve">
     <value>Line</value>
   </data>
   <data name="Charts.Kind.Bar" xml:space="preserve">
-    <value>Bar</value>
+    <value>Bars</value>
   </data>
   <data name="Charts.Kind.Area" xml:space="preserve">
     <value>Area</value>
   </data>
   <data name="Charts.Kind.StackedBar" xml:space="preserve">
-    <value>Stacked bar</value>
+    <value>Stacked bars</value>
   </data>
   <data name="Charts.Kind.Scatter" xml:space="preserve">
-    <value>Scatter</value>
+    <value>Points</value>
   </data>
   <data name="Charts.Kind.Pie" xml:space="preserve">
     <value>Pie</value>
@@ -1840,9 +1825,6 @@ Details: {0}</value>
   </data>
   <data name="Rail.Diary.ComingSoon" xml:space="preserve">
     <value>Diary — coming soon</value>
-  </data>
-  <data name="Rail.Stats.ComingSoon" xml:space="preserve">
-    <value>Statistics — coming soon</value>
   </data>
   <data name="Unlock.LostPassphrase" xml:space="preserve">
     <value>If you forget the passphrase, your data cannot be recovered: that is the price of encryption.</value>
@@ -3858,7 +3840,7 @@ Details: {0}</value>
     <value>nothing in this period</value>
   </data>
   <data name="Chart.Line.Gone" xml:space="preserve">
-    <value>its habit is gone</value>
+    <value>its habit is in the trash</value>
   </data>
   <data name="Chart.Line.NoSum" xml:space="preserve">
     <value>it does not add up: it is not in this kind of chart</value>
@@ -3889,5 +3871,59 @@ Details: {0}</value>
   </data>
   <data name="Detail.Streak.EmptyWeeks" xml:space="preserve">
     <value>No weeks in a row yet.</value>
+  </data>
+  <data name="Rail.Stats" xml:space="preserve">
+    <value>Statistics</value>
+  </data>
+  <data name="Charts.Empty.Create" xml:space="preserve">
+    <value>Create a chart</value>
+  </data>
+  <data name="Charts.Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Charts.NothingLeft" xml:space="preserve">
+    <value>The habits of this chart are no longer here. Choose others with “Edit”, or delete the chart.</value>
+  </data>
+  <data name="Charts.List" xml:space="preserve">
+    <value>Your charts</value>
+  </data>
+  <data name="Charts.ListError" xml:space="preserve">
+    <value>Your charts could not be read. Try again in a moment.</value>
+  </data>
+  <data name="Charts.Builder.EditTitle" xml:space="preserve">
+    <value>Edit chart</value>
+  </data>
+  <data name="Charts.Builder.RemoveSeries" xml:space="preserve">
+    <value>Remove from the chart</value>
+  </data>
+  <data name="Charts.Builder.Label" xml:space="preserve">
+    <value>Name in the chart</value>
+  </data>
+  <data name="Charts.Builder.NoHabits" xml:space="preserve">
+    <value>There are no habits to show yet.</value>
+  </data>
+  <data name="Charts.Builder.Gone" xml:space="preserve">
+    <value>This habit is in the trash. Choose another one, or remove the line.</value>
+  </data>
+  <data name="Charts.Span.Day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="Charts.Span.Week" xml:space="preserve">
+    <value>Week</value>
+  </data>
+  <data name="Charts.Span.Month" xml:space="preserve">
+    <value>Month</value>
+  </data>
+  <data name="Chart.Caption.Day" xml:space="preserve">
+    <value>{0}, day by day</value>
+  </data>
+  <data name="Chart.Caption.Week" xml:space="preserve">
+    <value>{0}, week by week</value>
+  </data>
+  <data name="Chart.Caption.Month" xml:space="preserve">
+    <value>{0}, month by month</value>
+  </data>
+  <data name="Charts.NoSum" xml:space="preserve">
+    <value>What you chose does not add up: try lines, bars, an area or points.</value>
   </data>
 </root>

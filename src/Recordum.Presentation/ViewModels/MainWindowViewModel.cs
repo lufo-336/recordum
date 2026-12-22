@@ -113,6 +113,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Workspace.ToggleSidebar();
     }
 
+    /// <summary>Ctrl+W: chiude la scheda che si sta guardando; dalle Statistiche le schede non si vedono, e non se ne chiude una.</summary>
+    [RelayCommand]
+    private void CloseTab()
+    {
+        if (IsHomeWorkspace) Workspace.CloseActiveTabCommand.Execute(null);
+    }
+
     /// <summary>Title-bar ☰: show/hide the left icon ribbon.</summary>
     [RelayCommand]
     private void ToggleRibbon() => RibbonCollapsed = !RibbonCollapsed;
@@ -165,6 +172,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             var restoredOpenTab = Home.IsRestoringSelection && Workspace.Tabs.Any(t => t.SubjectId == row.HabitNodeId);
             var opened = recording || (_selectedSubject != row.HabitNodeId && !restoredOpenTab);
             _selectedSubject = row.HabitNodeId;
+            // Ctrl+N dalle Statistiche: ciò che l'utente ha appena creato si mostra, non resta dietro.
+            if (!Home.IsRestoringSelection) CurrentWorkspace = AppWorkspace.Home;
             await Workspace.OpenSubjectAsync(row.HabitNodeId, KindOf(row), row.Name).ConfigureAwait(true);
             if (opened) await LandOnHomeDayAsync(row, recording).ConfigureAwait(true);
         }

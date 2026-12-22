@@ -24,7 +24,7 @@ public class GroupHistoryQueryServiceTests
         /// <summary>Crea un nodo "il giorno <paramref name="createdDay"/>" (l'orologio si sposta e torna).</summary>
         public async Task<Guid> AddAsync(string name, NodeType nt, HabitType? type = HabitType.Action, Guid? parent = null,
             int createdDay = 20, int sort = 0, TimeOnly? reset = null, bool archived = false, bool deleted = false,
-            ScheduleType? schedule = null, string? days = null)
+            ScheduleType? schedule = null, string? days = null, int? weekly = null)
         {
             Clock.Set(At(createdDay, 12));
             var id = Guid.NewGuid();
@@ -37,7 +37,7 @@ public class GroupHistoryQueryServiceTests
                     DeletedAt = deleted ? Clock.UtcNow.UtcDateTime : null,
                 });
                 if (nt == NodeType.Habit && schedule is not null)
-                    db.HabitConfigs.Add(new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = id, ScheduleType = schedule.Value, ScheduleDaysJson = days });
+                    db.HabitConfigs.Add(new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = id, ScheduleType = schedule.Value, ScheduleDaysJson = days, ScheduleWeeklyTarget = weekly });
                 await db.SaveChangesAsync();
             }
             Clock.Set(At(28, 10));
@@ -116,6 +116,24 @@ public class GroupHistoryQueryServiceTests
         await e.AddAsync("mwf", NodeType.Habit, parent: g, createdDay: 1, schedule: ScheduleType.SpecificDays, days: """["Mon","Wed","Fri"]""");
         var rows = await e.Sut.GetAsync(g, D(19), D(25));   // lun 19 .. dom 25
         rows.Single().Scheduled.Should().BeEquivalentTo([D(19), D(21), D(23)]);
+    }
+
+    /// <summary>Prevista ogni giorno, «palestra 3 volte a settimana» rendeva incompleti quattro giorni su sette: i «giorni completi di
+    /// fila» del suo gruppo non partivano mai.</summary>
+    [Fact]
+    public async Task Three_times_a_week_is_not_scheduled_every_day()
+    {
+        await using var e = new Env();
+        var g = await e.AddAsync("G", NodeType.Group, null);
+        var gym = await e.AddAsync("palestra", NodeType.Habit, parent: g, createdDay: 1, schedule: ScheduleType.WeeklyX, weekly: 3);
+        foreach (var day in new[] { 12, 14, 19, 20, 23, 26 }) await e.RecordAsync(gym, At(day, 18));
+
+        // lun 12 .. dom 18: due su tre, la terza persa domenica; lun 19 .. dom 25: tre su tre; da lun 26 (oggi è mer 28) c'è ancora tempo.
+        (await e.Sut.GetAsync(g, D(12), D(28))).Single().Scheduled.Should().BeEquivalentTo([D(12), D(14), D(18), D(19), D(20), D(23), D(26)]);
+        // Una finestra che si apre giovedì sa che cosa è successo da lunedì, e non lo racconta.
+        var late = (await e.Sut.GetAsync(g, D(22), D(25))).Single();
+        late.Scheduled.Should().BeEquivalentTo([D(23)]);
+        late.Done.Should().BeEquivalentTo([D(23)]);
     }
 
     [Fact]

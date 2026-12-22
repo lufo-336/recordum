@@ -32,8 +32,14 @@ public sealed partial class ChartBuilderViewModel : ObservableObject, IDisposabl
     private int _generation;
 
     /// <summary>Il nome dato dall'utente; vuoto = <see cref="AutoName"/>.</summary>
-    [ObservableProperty] private string _name = "";
-    [ObservableProperty] private ChartKind _kind = ChartKind.Bar;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    private string _name = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UsesSpan))]
+    private ChartKind _kind = ChartKind.Bar;
+
     [ObservableProperty] private SeriesSpan _span = SeriesSpan.Week;
     [ObservableProperty] private DateOnly? _from;
     [ObservableProperty] private DateOnly? _to;
@@ -59,15 +65,25 @@ public sealed partial class ChartBuilderViewModel : ObservableObject, IDisposabl
 
     public ObservableCollection<ChartSeriesRowViewModel> Series { get; } = [];
 
-    /// <summary>Le abitudini, senza i gruppi.</summary>
-    public IReadOnlyList<HomeTreeRow> AvailableHabits { get; private set; } = [];
+    /// <summary>Le abitudini, senza i gruppi; null finché non si sono lette.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoHabits))]
+    private IReadOnlyList<HomeTreeRow>? _habits;
 
     public bool IsNew => !IsEditing;
+
+    /// <summary>Una torta dice il totale del periodo: giorni, settimane e mesi non c'entrano.</summary>
+    public bool UsesSpan => Kind != ChartKind.Pie;
+
+    public bool HasNoHabits => Habits is { Count: 0 };
     public bool IsCustom => Period == ChartPeriod.Custom;
     public bool CanRemoveSeries => Series.Count > 1;
 
     /// <summary>Il nome del grafico se l'utente non ne scrive uno: ciò che mostra.</summary>
     public string AutoName => string.Join(", ", Series.Select(r => string.IsNullOrWhiteSpace(r.Label) ? r.AutoName : r.Label.Trim()).Where(n => n.Length > 0).Distinct());
+
+    /// <summary>Come si chiamerà il grafico salvato adesso.</summary>
+    public string Title => string.IsNullOrWhiteSpace(Name) ? AutoName : Name.Trim();
 
     public bool CanSave => Series.Any(r => r.HasHabit);
 
@@ -110,15 +126,16 @@ public sealed partial class ChartBuilderViewModel : ObservableObject, IDisposabl
         try
         {
             _today = (await _resetTimes.GetAppDayBoundaryAsync(ct).ConfigureAwait(true)).Today(_clock);
-            AvailableHabits = [.. (await _tree.GetHomeTreeAsync(ct).ConfigureAwait(true)).Where(r => r.HabitType is not null)];
+            Habits = [.. (await _tree.GetHomeTreeAsync(ct).ConfigureAwait(true)).Where(r => r.HabitType is not null)];
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            Habits = null;
             ErrorMessage = Strings.Charts_Builder_HabitsLoadError;
             return;
         }
-        foreach (var row in Series) row.AvailableHabits = AvailableHabits;
-        for (var i = 0; i < saved.Count && i < Series.Count; i++) await Series[i].RestoreAsync(config.Measures?.ElementAtOrDefault(i)).ConfigureAwait(true);
+        foreach (var row in Series) row.AvailableHabits = Habits;
+        for (var i = 0; i < saved.Count && i < Series.Count; i++) await Series[i].RestoreAsync(ChartComposer.MeasureKey(config, saved[i])).ConfigureAwait(true);
     }
 
     private static DateOnly? Day(string? iso) => DateOnly.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
@@ -130,7 +147,7 @@ public sealed partial class ChartBuilderViewModel : ObservableObject, IDisposabl
 
     private void AddRow(ChartSeries? saved)
     {
-        var row = new ChartSeriesRowViewModel(AvailableHabits, _composer.MeasuresAsync, saved)
+        var row = new ChartSeriesRowViewModel(Habits ?? [], _composer.MeasuresAsync, saved)
         {
             Taken = me => Series.Where(r => r != me && r.SelectedHabit?.HabitNodeId == me.SelectedHabit?.HabitNodeId).Select(r => r.SelectedMeasure).OfType<ChartMeasure>(),
         };
@@ -152,6 +169,7 @@ public sealed partial class ChartBuilderViewModel : ObservableObject, IDisposabl
         // Un peso è un punto su una linea, i chilometri riempiono una barra: finché l'utente non sceglie, sceglie ciò che mostra.
         if (!_kindChosen && Series.Select(r => r.SelectedMeasure).FirstOrDefault(m => m is not null) is { } first) Propose(() => Kind = first.Kind);
         OnPropertyChanged(nameof(AutoName));
+        OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(CanRemoveSeries));
         OnPropertyChanged(nameof(CanSave));
         SaveCommand.NotifyCanExecuteChanged();
@@ -187,7 +205,7 @@ public sealed partial class ChartBuilderViewModel : ObservableObject, IDisposabl
 
     private Chart ToChart() => new()
     {
-        Name = string.IsNullOrWhiteSpace(Name) ? AutoName : Name.Trim(), ChartType = ChartKindParser.ToToken(Kind),
+        Name = Title, ChartType = ChartKindParser.ToToken(Kind),
         ConfigJson = new ChartConfig(
             ChartTokens.Of(Period), IsCustom ? Iso(From) : null, IsCustom ? Iso(To) : null, ChartTokens.Of(Span),
             Measures: [.. Series.Where(r => r.ToChartSeries(0) is not null).Select(r => r.SelectedMeasure?.Key)]).ToJson(),

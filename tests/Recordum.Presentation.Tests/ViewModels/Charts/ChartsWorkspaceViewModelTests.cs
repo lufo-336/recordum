@@ -104,6 +104,70 @@ public sealed class ChartsWorkspaceViewModelTests : IDisposable
         Vm.ErrorMessage.Should().BeNull();
     }
 
+    /// <summary>«Nessun grafico» quando l'elenco non si è letto farebbe credere di averli persi.</summary>
+    [Fact]
+    public async Task A_list_that_cannot_be_read_does_not_pass_for_an_empty_one()
+    {
+        _rig.Saved("Uno", _rig.Habit("Corsa"));
+        _rig.Charts.NextListException = new InvalidOperationException("disco");
+        await Vm.LoadAsync();
+        Vm.ErrorMessage.Should().NotBeNullOrEmpty();
+        Vm.IsEmpty.Should().BeFalse();
+        Vm.IsBrowsing.Should().BeTrue("l'errore si deve vedere da qualche parte");
+        await Vm.LoadAsync();
+        Vm.ErrorMessage.Should().BeNull();
+        Vm.Selected!.Name.Should().Be("Uno");
+    }
+
+    /// <summary>Si vede una cosa alla volta: il modulo, l'elenco, o l'invito a fare il primo grafico. Prima di aver letto, niente.</summary>
+    [Fact]
+    public async Task One_thing_at_a_time_is_on_screen()
+    {
+        (bool, bool, bool) Shown() => (Vm.IsBrowsing, Vm.IsEmpty, Vm.IsBuilderOpen);
+        Shown().Should().Be((false, false, false));
+        var told = new List<string?>();
+        Vm.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        await Vm.LoadAsync();
+        Shown().Should().Be((false, true, false));
+
+        _rig.Saved("Uno", _rig.Habit("Corsa"));
+        told.Clear();
+        await Vm.LoadAsync();
+        Shown().Should().Be((true, false, false));
+        told.Should().Contain(nameof(Vm.IsBrowsing)).And.Contain(nameof(Vm.IsEmpty));
+
+        told.Clear();
+        await Vm.NewCommand.ExecuteAsync(null);
+        Shown().Should().Be((false, false, true));
+        told.Should().Contain(nameof(Vm.IsBrowsing));
+    }
+
+    /// <summary>Tornando qui i numeri si rileggono; l'elenco, se è lo stesso, non si rifà: perderebbe il punto in cui si era.</summary>
+    [Fact]
+    public async Task Coming_back_to_the_same_charts_keeps_the_list()
+    {
+        var id = _rig.Saved("Uno", _rig.Habit("Corsa"));
+        await Vm.LoadAsync();
+        var (item, picture) = (Vm.Selected, Vm.Picture);
+        await Vm.LoadAsync();
+        Vm.Selected.Should().BeSameAs(item);
+        Vm.Picture.Should().NotBeNull().And.NotBeSameAs(picture);
+
+        _rig.Charts.Store[id].Name = "Due";
+        await Vm.LoadAsync();
+        Vm.Selected!.Name.Should().Be("Due");
+    }
+
+    [Fact]
+    public async Task A_chart_with_no_lines_left_says_what_to_do()
+    {
+        var id = _rig.Saved("Uno", _rig.Habit("Corsa"));
+        _rig.Charts.Store[id].Series = [];
+        await Vm.LoadAsync();
+        Vm.Picture!.Problem.Should().NotBeNullOrEmpty();
+        Vm.ErrorMessage.Should().BeNull();
+    }
+
     // ---- il modulo ----
 
     [Fact]

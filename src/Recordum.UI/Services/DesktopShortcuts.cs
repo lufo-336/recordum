@@ -21,6 +21,7 @@ internal static class DesktopShortcuts
         new(Strings.Shortcut_Key_Delete, Strings.Shortcut_Trash),
         new("Ctrl+R", Strings.Shortcut_Restore),
         new("Ctrl+1 Ctrl+2 Ctrl+3", Strings.Shortcut_Views),
+        new("Ctrl+4", Strings.Rail_Stats),
         new("Ctrl+W", Strings.Shortcut_CloseTab),
         new("Ctrl+,", Strings.Shortcut_Settings),
         new("Esc", Strings.Shortcut_Back),

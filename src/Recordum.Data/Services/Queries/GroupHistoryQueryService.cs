@@ -4,6 +4,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Time;
 
 namespace Recordum.Data.Services.Queries;
@@ -71,8 +72,10 @@ public sealed class GroupHistoryQueryService(
         var boundaries = await resetTimes.GetDayBoundariesAsync(ids, ct).ConfigureAwait(false);
         var starts = await StartsAsync(db, ids, resistanceIds, boundaries, ct).ConfigureAwait(false);
 
-        // Una query per le registrazioni di tutte le figlie nella finestra (unione delle finestre).
-        var ranges = boundaries.Values.Select(b => b.RangeOf(from, to)).ToList();
+        // Una query per le registrazioni di tutte le figlie nella finestra (unione delle finestre). Chi va a settimane ha bisogno
+        // anche dei giorni prima, dal lunedì: è da lì che si sa quante volte mancano.
+        var weekly = children.Any(c => TimesAWeek(c.Node) is not null);
+        var ranges = boundaries.Values.Select(b => b.RangeOf(weekly ? ScheduleAdherence.MondayOf(from) : from, to)).ToList();
         var fromMs = ranges.Min(r => r.From).ToUnixTimeMilliseconds();
         var toMs = ranges.Max(r => r.ToExclusive).ToUnixTimeMilliseconds();
         var plainIds = ids.Except(resistanceIds).ToList();
@@ -124,15 +127,15 @@ public sealed class GroupHistoryQueryService(
             }
             else
             {
-                var rules = (DateOnly day) => new ScheduledRules(
-                    n.ScheduleType ?? ScheduleType.Daily, n.DaysJson, n.WeeklyTarget, n.EveryXDays,
-                    n.MonthlyDaysJson, startsOn);
-                for (var d = first; d <= last; d = d.AddDays(1))
-                    if (scheduler.IsScheduled(d, rules(d))) scheduled.Add(d);
-                foreach (var r in recordsBy[n.Id])
+                var recorded = recordsBy[n.Id].Select(r => boundary.DayOf(r.CompletedAtMs)).ToHashSet();
+                done.UnionWith(recorded.Where(d => d >= from && d <= last));
+                if (TimesAWeek(n) is { } times) scheduled.UnionWith(ScheduleAdherence.WeeklyDays(times, startsOn, from, last, recorded));
+                else
                 {
-                    var d = boundary.DayOf(r.CompletedAtMs);
-                    if (d >= from && d <= last) done.Add(d);
+                    var rules = new ScheduledRules(
+                        n.ScheduleType ?? ScheduleType.Daily, n.DaysJson, n.WeeklyTarget, n.EveryXDays, n.MonthlyDaysJson, startsOn);
+                    for (var d = first; d <= last; d = d.AddDays(1))
+                        if (scheduler.IsScheduled(d, rules)) scheduled.Add(d);
                 }
             }
 
@@ -141,6 +144,10 @@ public sealed class GroupHistoryQueryService(
         }
         return result;
     }
+
+    /// <summary>«N volte a settimana»: non è prevista tutti i giorni, lo è nei giorni che dice <see cref="ScheduleAdherence.WeeklyDays"/>.</summary>
+    private static int? TimesAWeek(NodeRow n)
+        => n is { ScheduleType: ScheduleType.WeeklyX, WeeklyTarget: > 0 and var times } && n.HabitType != HabitType.Resistance ? times : null;
 
     /// <summary>Il giorno d'inizio per le abitudini che ne hanno uno: il più vecchio fra creazione e prima
     /// registrazione; per un'astinenza il primo periodo (mai iniziata = assente dal risultato).</summary>

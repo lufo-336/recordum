@@ -54,7 +54,7 @@ public sealed class ChartBuilderViewModelTests : IDisposable
         _rig.Habit("Corsa");
         _rig.Tree.HomeRows.Add(_rig.Tree.HomeRows[0] with { HabitNodeId = Guid.NewGuid(), Name = "Sport", HabitType = null });
         await NewAsync();
-        Vm.AvailableHabits.Select(h => h.Name).Should().Equal("Corsa");
+        Vm.Habits!.Select(h => h.Name).Should().Equal("Corsa");
     }
 
     [Fact]
@@ -131,6 +131,70 @@ public sealed class ChartBuilderViewModelTests : IDisposable
         Vm.Period = ChartPeriod.Custom;
         (Vm.From, Vm.To).Should().Be((new DateOnly(2026, 9, 24), new DateOnly(2026, 12, 22)));
         Vm.IsCustom.Should().BeTrue();
+    }
+
+    /// <summary>Il nome di una linea è una cosa rara: sta dietro un pulsante, finché l'utente non gliene ha dato uno.</summary>
+    [Fact]
+    public async Task The_name_of_a_line_is_asked_for_or_shown_when_there_is_one()
+    {
+        await NewAsync(_rig.Habit("Corsa"));
+        var row = Vm.Series.Single();
+        row.ShowsLabel.Should().BeFalse();
+        row.RenameCommand.Execute(null);
+        row.ShowsLabel.Should().BeTrue();
+        row.Label = "La mia corsa";
+        await Vm.SaveCommand.ExecuteAsync(null);
+
+        await Vm.LoadAsync(_rig.Charts.Store.Single().Key);
+        Vm.Series.Single().ShowsLabel.Should().BeTrue();
+        // Richiuso, il nome scritto non resta di nascosto.
+        Vm.Series.Single().RenameCommand.Execute(null);
+        Vm.Series.Single().ShowsLabel.Should().BeFalse();
+        Vm.Series.Single().Label.Should().BeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task The_preview_carries_the_name_the_chart_will_have()
+    {
+        await NewAsync(_rig.Habit("Corsa"), _rig.Habit("Umore"));
+        var told = new List<string?>();
+        Vm.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        Vm.Title.Should().Be("Corsa, Umore");
+        Vm.Name = "  Settimana  ";
+        Vm.Title.Should().Be("Settimana");
+        told.Should().Contain(nameof(Vm.Title));
+        told.Clear();
+        Vm.Name = "";
+        Vm.Series[0].Label = "Chilometri";
+        Vm.Title.Should().Be("Chilometri, Umore");
+        told.Count(t => t == nameof(Vm.Title)).Should().BeGreaterThan(1, "anche quando cambia una linea");
+    }
+
+    [Fact]
+    public async Task A_pie_is_one_total_and_is_not_split_by_day_or_week()
+    {
+        await NewAsync(_rig.Habit("Corsa"));
+        Vm.UsesSpan.Should().BeTrue();
+        var told = new List<string?>();
+        Vm.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        Vm.Kind = ChartKind.Pie;
+        Vm.UsesSpan.Should().BeFalse();
+        told.Should().Contain(nameof(Vm.UsesSpan));
+    }
+
+    [Fact]
+    public async Task Without_habits_it_says_so_and_only_when_it_knows()
+    {
+        Vm.HasNoHabits.Should().BeFalse("ancora non si sa");
+        await NewAsync();
+        Vm.HasNoHabits.Should().BeTrue();
+        _rig.Habit("Corsa");
+        await NewAsync();
+        Vm.HasNoHabits.Should().BeFalse();
+        _rig.Tree.HomeRows.Clear();
+        _rig.Tree.NextException = new InvalidOperationException("disco");
+        await NewAsync();
+        Vm.HasNoHabits.Should().BeFalse("non è riuscito a leggerle: lo dice l'errore");
     }
 
     // ---- salvare ----
@@ -224,6 +288,21 @@ public sealed class ChartBuilderViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_chart_that_lost_a_line_opens_with_the_others_as_they_were()
+    {
+        var (run, study) = (_rig.Habit("Corsa"), _rig.Habit("Studio", HabitType.Counter));
+        _rig.Configs.Store[study.HabitNodeId] = new HabitConfig { HabitNodeId = study.HabitNodeId, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch };
+        await NewAsync(run, study);
+        Vm.Series[1].SelectedMeasure = Vm.Series[1].Measures.Single(m => m.Name == "Sessioni");
+        await Vm.SaveCommand.ExecuteAsync(null);
+        var chart = _rig.Charts.Store.Single().Value;
+        chart.Series = [.. chart.Series.Skip(1)];
+
+        await Vm.LoadAsync(chart.Id);
+        Vm.Series.Select(r => r.SelectedMeasure!.Name).Should().Equal("Sessioni");
+    }
+
+    [Fact]
     public async Task A_save_that_fails_is_said_and_nothing_is_lost()
     {
         await NewAsync(_rig.Habit("Corsa"));
@@ -308,6 +387,7 @@ internal sealed class ChartRig
     public FakeHabitTreeQueryService Tree { get; } = new();
     public FakeHabitNodeService Nodes { get; } = new();
     public FakeMetricDefinitionService Metrics { get; } = new();
+    public FakeHabitConfigService Configs { get; } = new();
     public FakeChartService Charts { get; } = new();
     public FakeHabitSeriesQueryService Series { get; } = new();
     public FakeConfirmationDialog Confirm { get; } = new();
@@ -321,7 +401,7 @@ internal sealed class ChartRig
         refData.Units.Clear();
         refData.Units.AddRange(Recordum.Data.SeedData.UnitOfMeasureSeed.All);
         var clock = new FakeClock(new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero));
-        var composer = new ChartComposer(Nodes, new FakeHabitConfigService(), Metrics, refData, Series,
+        var composer = new ChartComposer(Nodes, Configs, Metrics, refData, Series,
             new FakeHabitStartQueryService { Start = new DateOnly(2026, 1, 1) }, new FakeResetTimeResolver(), clock);
         Builder = new ChartBuilderViewModel(Charts, Tree, composer, new FakeResetTimeResolver(), clock, Ticks);
         Workspace = new ChartsWorkspaceViewModel(Charts, composer, Builder, Confirm);

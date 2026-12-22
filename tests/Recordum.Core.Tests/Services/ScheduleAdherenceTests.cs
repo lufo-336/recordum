@@ -81,4 +81,53 @@ public sealed class ScheduleAdherenceTests
     [Fact]
     public void Seven_times_a_week_is_every_day()
         => Between(Rules(ScheduleType.WeeklyX, 7), 7, 13, December(7, 8)).Should().Be((7, 2));
+
+    private static int[] WeeklyDays(int target, int from, int to, HashSet<DateOnly> done, DateOnly? start = null)
+        => [.. ScheduleAdherence.WeeklyDays(target, start ?? Born, new DateOnly(2026, 12, from), new DateOnly(2026, 12, to), done).Select(d => d.Day)];
+
+    [Fact]
+    public void In_days_three_times_a_week_is_the_days_it_was_done_and_those_it_was_lost()
+    {
+        // Tre su tre: gli altri quattro giorni non chiedevano niente.
+        WeeklyDays(3, 7, 13, December(7, 9, 11)).Should().Equal(7, 9, 11);
+        // Due su tre: la terza è persa domenica, quando non c'è più un giorno per farla.
+        WeeklyDays(3, 7, 13, December(7, 9)).Should().Equal(7, 9, 13);
+        // Nessuna: tre perse, da venerdì in poi.
+        WeeklyDays(3, 7, 13, []).Should().Equal(11, 12, 13);
+        // Una in più è comunque un giorno in cui l'ha fatta.
+        WeeklyDays(3, 7, 13, December(7, 8, 9, 10)).Should().Equal(7, 8, 9, 10);
+    }
+
+    [Fact]
+    public void A_day_that_is_over_does_not_change_its_mind()
+    {
+        // A metà settimana non è perso niente, e ciò che si è perso venerdì resta di venerdì.
+        WeeklyDays(3, 7, 9, []).Should().BeEmpty();
+        WeeklyDays(3, 7, 11, []).Should().Equal(11);
+        WeeklyDays(3, 7, 13, December(12, 13)).Should().Equal(11, 12, 13);
+    }
+
+    [Fact]
+    public void A_window_that_opens_midweek_knows_what_was_done_before()
+        => WeeklyDays(3, 10, 13, December(7, 8, 9)).Should().BeEmpty();
+
+    [Fact]
+    public void The_week_a_habit_is_born_asks_for_its_part()
+        // Nata giovedì 10: quattro giorni su sette di «3 volte» → 2, non 3.
+        => WeeklyDays(3, 7, 13, December(10), new DateOnly(2026, 12, 10)).Should().Equal(10, 13);
+
+    [Fact]
+    public void The_days_and_the_count_tell_the_same_story()
+    {
+        var random = new Random(20261222);
+        for (var i = 0; i < 400; i++)
+        {
+            var target = random.Next(1, 9);
+            var today = new DateOnly(2026, 12, 7).AddDays(random.Next(0, 21));
+            var done = Enumerable.Range(0, 21).Select(d => new DateOnly(2026, 12, 7).AddDays(d)).Where(d => d <= today && random.Next(3) == 0).ToHashSet();
+            var days = ScheduleAdherence.WeeklyDays(target, Born, new DateOnly(2026, 12, 7), today, done).Where(d => d != today || done.Contains(d)).ToList();
+            var (expected, hit) = ScheduleAdherence.Between(new Evaluator(), Rules(ScheduleType.WeeklyX, target), new DateOnly(2026, 12, 7), today, done, today)!.Value;
+            days.Count(d => !done.Contains(d)).Should().Be(expected - hit, "{0} volte, fino al {1}: {2}", target, today, string.Join(' ', done.Select(d => d.Day)));
+        }
+    }
 }

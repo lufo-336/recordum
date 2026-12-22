@@ -21,8 +21,6 @@ public class DayDerivationGuardTests
             "solo la menzione dell'espressione vecchia dentro la doc, per dire da cosa viene",
         ["Recordum.Data/Maintenance/RetroactiveNoonBackfill.cs"] =
             "il giorno DICHIARATO da una riga già scritta va riletto come fu scritto (Task 11)",
-        ["Recordum.WPF/Converters/DateOnlyToDateTimeConverter.cs"] =
-            "presentazione: converte il DateTime del DatePicker, non un istante (A21/B19)",
         ["Recordum.Presentation/ViewModels/HabitScreen/QuickAdd/QuickAddViewModelBase.cs"] =
             "CompletionDate è il giorno che l'utente ha scelto sul picker, non un istante da bucketizzare",
         ["Recordum.Presentation/ViewModels/HabitScreen/QuickAdd/JournalQuickAddViewModel.cs"] =
@@ -37,8 +35,8 @@ public class DayDerivationGuardTests
             "presentazione: converte il DateTime del Calendar di \"per un altro giorno\" dentro un foglio del telefono, non un istante (telefono onda 5, Task 3)",
         ["Recordum.UI/Views/HabitScreen/History/PeriodBarView.axaml.cs"] =
             "presentazione: converte i DateTime dei CalendarDatePicker di \"Dal… al…\", non un istante (onda 2a)",
-        ["Recordum.UI/Views/HabitScreen/Notes/NotesColumnView.axaml.cs"] =
-            "presentazione: converte i DateTime dei CalendarDatePicker di \"Dal… al…\" della colonna Note (onda 2a)",
+        ["Recordum.UI/Converters/DayToDateConverter.cs"] =
+            "presentazione: converte i DateTime dei CalendarDatePicker di \"Dal… al…\" (colonna Note, periodo di un grafico), non un istante",
     };
 
     [Fact]

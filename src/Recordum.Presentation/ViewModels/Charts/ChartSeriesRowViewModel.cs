@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions.Services.Dtos;
 using Recordum.Core.Models;
 using Recordum.Presentation.Charts;
@@ -34,12 +35,24 @@ public sealed partial class ChartSeriesRowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(availableHabits);
         ArgumentNullException.ThrowIfNull(loadMeasures);
         (_availableHabits, _loadMeasures, _saved, _label, _color) = (availableHabits, loadMeasures, saved, saved?.Label, saved?.Color);
+        _showsLabel = !string.IsNullOrWhiteSpace(_label);
     }
 
     /// <summary>Le altre righe del modulo: due righe sulla stessa abitudine partono da due cose diverse.</summary>
     internal Func<ChartSeriesRowViewModel, IEnumerable<ChartMeasure>> Taken { get; set; } = _ => [];
 
     public bool HasSeveralMeasures => Measures.Count > 1;
+
+    /// <summary>Il campo col nome della linea: chiuso finché l'utente non lo chiede, aperto se un nome suo c'è già.</summary>
+    [ObservableProperty] private bool _showsLabel;
+
+    /// <summary>Apre il campo del nome; richiuderlo rimette quello automatico, così non ne resta uno scritto che non si vede.</summary>
+    [RelayCommand]
+    private void Rename()
+    {
+        ShowsLabel = !ShowsLabel;
+        if (!ShowsLabel) Label = null;
+    }
 
     /// <summary>La sua abitudine non c'è più (è nel cestino): la riga resta com'era finché l'utente non ne sceglie un'altra o la toglie.</summary>
     public bool IsGone => _saved is not null && SelectedHabit is null;

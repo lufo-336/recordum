@@ -69,10 +69,10 @@
                    IsVisible="{CompiledBinding SelectedPeriod, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:EntriesPeriod.Personalizzato}}">
           <TextBlock Text="{x:Static res:Strings.Period_From}" VerticalAlignment="Center" Margin="0,0,4,0"/>
           <CalendarDatePicker x:Name="CustomFrom" Margin="0,0,8,4"
-                              SelectedDate="{CompiledBinding CustomFrom, Converter={x:Static local:NotesColumnView.DayToDate}}"/>
+                              SelectedDate="{CompiledBinding CustomFrom, Converter={x:Static conv:DayToDateConverter.Instance}}"/>
           <TextBlock Text="{x:Static res:Strings.Period_To}" VerticalAlignment="Center" Margin="0,0,4,0"/>
           <CalendarDatePicker x:Name="CustomTo" Margin="0,0,0,4"
-                              SelectedDate="{CompiledBinding CustomTo, Converter={x:Static local:NotesColumnView.DayToDate}}"/>
+                              SelectedDate="{CompiledBinding CustomTo, Converter={x:Static conv:DayToDateConverter.Instance}}"/>
         </WrapPanel>
       </StackPanel>
 

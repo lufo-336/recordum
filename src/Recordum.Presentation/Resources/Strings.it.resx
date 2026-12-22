@@ -1077,40 +1077,34 @@ Dettagli: {0}</value>
     <value>Elimina</value>
   </data>
   <data name="Charts.Empty" xml:space="preserve">
-    <value>Nessun grafico — creane uno</value>
+    <value>Un grafico mostra una o più abitudini nel tempo: quanto corri ogni mese, o l'umore accanto al sonno.</value>
   </data>
   <data name="Charts.Builder.Name" xml:space="preserve">
-    <value>Nome</value>
+    <value>Nome del grafico</value>
   </data>
   <data name="Charts.Builder.Type" xml:space="preserve">
-    <value>Tipo</value>
+    <value>Tipo di grafico</value>
   </data>
   <data name="Charts.Builder.Range" xml:space="preserve">
     <value>Periodo</value>
   </data>
   <data name="Charts.Builder.Bucket" xml:space="preserve">
-    <value>Raggruppamento</value>
+    <value>Raggruppa per</value>
   </data>
   <data name="Charts.Builder.Series" xml:space="preserve">
-    <value>Serie</value>
+    <value>Che cosa mostrare</value>
   </data>
   <data name="Charts.Builder.AddSeries" xml:space="preserve">
-    <value>Aggiungi serie</value>
+    <value>Aggiungi un'abitudine</value>
   </data>
   <data name="Charts.Builder.Habit" xml:space="preserve">
     <value>Abitudine</value>
   </data>
   <data name="Charts.Builder.Metric" xml:space="preserve">
-    <value>Metrica</value>
-  </data>
-  <data name="Charts.Builder.Color" xml:space="preserve">
-    <value>Colore</value>
+    <value>Che cosa contare</value>
   </data>
   <data name="Charts.Builder.Save" xml:space="preserve">
     <value>Salva</value>
-  </data>
-  <data name="Charts.Builder.CountMetric" xml:space="preserve">
-    <value>Conteggio</value>
   </data>
   <data name="Charts.Builder.SaveError" xml:space="preserve">
     <value>Il grafico non è stato salvato. Riprova.</value>
@@ -1122,16 +1116,7 @@ Dettagli: {0}</value>
     <value>Scegli un'abitudine…</value>
   </data>
   <data name="Charts.Builder.PreviewEmpty" xml:space="preserve">
-    <value>Scegli un'abitudine per l'anteprima</value>
-  </data>
-  <data name="Charts.Range.30d" xml:space="preserve">
-    <value>30 giorni</value>
-  </data>
-  <data name="Charts.Range.90d" xml:space="preserve">
-    <value>90 giorni</value>
-  </data>
-  <data name="Charts.Range.1y" xml:space="preserve">
-    <value>1 anno</value>
+    <value>Scegli un'abitudine: il grafico compare qui.</value>
   </data>
   <data name="Charts.Kind.Line" xml:space="preserve">
     <value>Linea</value>
@@ -1146,7 +1131,7 @@ Dettagli: {0}</value>
     <value>Barre impilate</value>
   </data>
   <data name="Charts.Kind.Scatter" xml:space="preserve">
-    <value>Dispersione</value>
+    <value>Punti</value>
   </data>
   <data name="Charts.Kind.Pie" xml:space="preserve">
     <value>Torta</value>
@@ -1826,9 +1811,6 @@ Dettagli: {0}</value>
   </data>
   <data name="Rail.Diary.ComingSoon" xml:space="preserve">
     <value>Diario — in arrivo</value>
-  </data>
-  <data name="Rail.Stats.ComingSoon" xml:space="preserve">
-    <value>Statistiche — in arrivo</value>
   </data>
   <data name="Unlock.LostPassphrase" xml:space="preserve">
     <value>Se dimentichi la passphrase, i dati non si possono recuperare: è il prezzo della cifratura.</value>
@@ -3844,7 +3826,7 @@ Dettagli: {0}</value>
     <value>niente in questo periodo</value>
   </data>
   <data name="Chart.Line.Gone" xml:space="preserve">
-    <value>la sua abitudine non c'è più</value>
+    <value>la sua abitudine è nel cestino</value>
   </data>
   <data name="Chart.Line.NoSum" xml:space="preserve">
     <value>non si somma: in questo tipo di grafico non c'è</value>
@@ -3875,5 +3857,59 @@ Dettagli: {0}</value>
   </data>
   <data name="Detail.Streak.EmptyWeeks" xml:space="preserve">
     <value>Ancora nessuna settimana di fila.</value>
+  </data>
+  <data name="Rail.Stats" xml:space="preserve">
+    <value>Statistiche</value>
+  </data>
+  <data name="Charts.Empty.Create" xml:space="preserve">
+    <value>Crea un grafico</value>
+  </data>
+  <data name="Charts.Edit" xml:space="preserve">
+    <value>Modifica</value>
+  </data>
+  <data name="Charts.NothingLeft" xml:space="preserve">
+    <value>Le abitudini di questo grafico non ci sono più. Scegline altre con «Modifica», o elimina il grafico.</value>
+  </data>
+  <data name="Charts.List" xml:space="preserve">
+    <value>I tuoi grafici</value>
+  </data>
+  <data name="Charts.ListError" xml:space="preserve">
+    <value>Non è stato possibile leggere i grafici. Riprova fra poco.</value>
+  </data>
+  <data name="Charts.Builder.EditTitle" xml:space="preserve">
+    <value>Modifica il grafico</value>
+  </data>
+  <data name="Charts.Builder.RemoveSeries" xml:space="preserve">
+    <value>Togli dal grafico</value>
+  </data>
+  <data name="Charts.Builder.Label" xml:space="preserve">
+    <value>Nome nel grafico</value>
+  </data>
+  <data name="Charts.Builder.NoHabits" xml:space="preserve">
+    <value>Non ci sono ancora abitudini da mostrare.</value>
+  </data>
+  <data name="Charts.Builder.Gone" xml:space="preserve">
+    <value>Questa abitudine è nel cestino. Scegline un'altra, o togli la riga.</value>
+  </data>
+  <data name="Charts.Span.Day" xml:space="preserve">
+    <value>Giorno</value>
+  </data>
+  <data name="Charts.Span.Week" xml:space="preserve">
+    <value>Settimana</value>
+  </data>
+  <data name="Charts.Span.Month" xml:space="preserve">
+    <value>Mese</value>
+  </data>
+  <data name="Chart.Caption.Day" xml:space="preserve">
+    <value>{0}, giorno per giorno</value>
+  </data>
+  <data name="Chart.Caption.Week" xml:space="preserve">
+    <value>{0}, settimana per settimana</value>
+  </data>
+  <data name="Chart.Caption.Month" xml:space="preserve">
+    <value>{0}, mese per mese</value>
+  </data>
+  <data name="Charts.NoSum" xml:space="preserve">
+    <value>Quello che hai scelto non si somma: prova con linee, barre, area o punti.</value>
   </data>
 </root>

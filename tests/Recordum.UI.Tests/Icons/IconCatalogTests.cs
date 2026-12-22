@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Recordum.UI.Tests.Icons;
 
-/// <summary>Il catalogo delle 81 icone Lucide (Themes/Icons.axaml). Tre cose diverse possono andare
+/// <summary>Il catalogo delle 86 icone Lucide (Themes/Icons.axaml). Tre cose diverse possono andare
 /// storte e ognuna ha il proprio test: le chiavi (WPF le chiede per nome, una mancante è un Path
 /// vuoto muto), il parsing (una stringa malformata esplode alla prima richiesta, non al caricamento),
 /// e il SIGNIFICATO dei tratti (una stringa che si legge senza errori ma disegna la cosa sbagliata).</summary>
@@ -39,6 +39,8 @@ public class IconCatalogTests
         "Icon.Folder",
         // Unisci, Ruling 22: le righe delle "voci da sistemare" (nota, periodo doppio).
         "Icon.FileText", "Icon.Hourglass",
+        // Statistiche: i tipi di grafico (le barre sono Icon.BarChart3).
+        "Icon.ChartLine", "Icon.ChartArea", "Icon.ChartStacked", "Icon.ChartScatter", "Icon.ChartPie",
     ];
 
     /// <summary>Le stringhe dei path così come stanno nel file (incorporato nell'assembly di test, v. il
@@ -59,11 +61,11 @@ public class IconCatalogTests
         [.. PathGeometry.Parse(RawPaths()[key]).Figures!];
 
     [Fact]
-    public void The_catalog_holds_exactly_the_81_expected_keys()
+    public void The_catalog_holds_exactly_the_86_expected_keys()
     {
         var keys = RawPaths().Keys;
 
-        ExpectedKeys.Should().HaveCount(81);
+        ExpectedKeys.Should().HaveCount(86);
         keys.Should().BeEquivalentTo(ExpectedKeys, "una chiave in meno è un'icona d'abitudine che sparisce; "
             + "una in più è un'icona che nessun test guarda");
     }

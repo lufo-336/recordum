@@ -163,4 +163,11 @@
     <!-- file-text.svg e hourglass.svg (Unisci, "N voci da sistemare") -->
     <StreamGeometry x:Key="Icon.FileText">M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4 M10 9H8 M16 13H8 M16 17H8</StreamGeometry>
     <StreamGeometry x:Key="Icon.Hourglass">M5 22h14 M5 2h14 M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22 M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2</StreamGeometry>
+    <!-- I sei tipi di grafico (Statistiche): chart-line, chart-area, chart-column-stacked, chart-scatter, chart-pie; le barre
+         sono Icon.BarChart3. -->
+    <StreamGeometry x:Key="Icon.ChartLine">M3 3v16a2 2 0 0 0 2 2h16 M19 9l-5 5-4-4-3 3</StreamGeometry>
+    <StreamGeometry x:Key="Icon.ChartArea">M3 3v16a2 2 0 0 0 2 2h16 M7 11.207a.5.5 0 0 1 .146-.353l2-2a.5.5 0 0 1 .708 0l3.292 3.292a.5.5 0 0 0 .708 0l4.292-4.292a.5.5 0 0 1 .854.353V16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.ChartStacked">M11 13H7 M19 9h-4 M3 3v16a2 2 0 0 0 2 2h16 M16 5h2a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M8 8h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.ChartScatter">M3 3v16a2 2 0 0 0 2 2h16 M7 7.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0 M18 5.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0 M11 11.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0 M7 16.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0 M17 14.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0</StreamGeometry>
+    <StreamGeometry x:Key="Icon.ChartPie">M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z M21.21 15.89A10 10 0 1 1 8 2.83</StreamGeometry>
 </ResourceDictionary>

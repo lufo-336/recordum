@@ -85,10 +85,9 @@
             <Rectangle Width="2" HorizontalAlignment="Left" RadiusX="1" RadiusY="1"
                        Fill="{DynamicResource Brush.Accent}"
                        IsVisible="{Binding IsChartsWorkspace}"/>
-            <!-- Spento: ChartsView non e' portata, il workspace Grafici mostrerebbe il vuoto. Lo accende F7. -->
-            <Button Name="ChartsButton" Classes="rail" Command="{Binding ShowChartsCommand}" IsEnabled="False"
-                    ToolTip.Tip="{x:Static res:Strings.Rail_Stats_ComingSoon}" ToolTip.ShowOnDisabled="True"
-                    AutomationProperties.Name="{x:Static res:Strings.Rail_Stats_ComingSoon}">
+            <Button Name="ChartsButton" Classes="rail" Command="{Binding ShowChartsCommand}"
+                    ToolTip.Tip="{x:Static res:Strings.Rail_Stats}"
+                    AutomationProperties.Name="{x:Static res:Strings.Rail_Stats}">
               <Path Classes="railicon" Data="{StaticResource Icon.BarChart3}"/>
             </Button>
           </Grid>

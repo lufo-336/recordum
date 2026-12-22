@@ -156,6 +156,36 @@ public class MainWindowViewModelTests
         Assert.False(sut.IsHomeWorkspace);
     }
 
+    /// <summary>Ctrl+W chiude la scheda che si vede: dalle Statistiche non ne chiude una nascosta.</summary>
+    [Fact]
+    public async Task Closing_a_tab_does_nothing_while_the_tabs_are_not_on_screen()
+    {
+        var d = await CreateDaySutAsync(HabitType.Action);
+        await d.Sut.Workspace.OpenSubjectAsync(d.Id, WorkspaceTabKind.Habit, "x", pin: true);
+        await d.Sut.ShowChartsCommand.ExecuteAsync(null);
+        d.Sut.CloseTabCommand.Execute(null);
+        d.Sut.Workspace.Tabs.Should().ContainSingle();
+        d.Sut.ShowHomeCommand.Execute(null);
+        d.Sut.CloseTabCommand.Execute(null);
+        d.Sut.Workspace.Tabs.Should().BeEmpty();
+    }
+
+    /// <summary>Ctrl+N vale anche dalle Statistiche: l'abitudine appena creata si vede, non resta dietro.</summary>
+    [Fact]
+    public async Task Opening_a_habit_while_in_the_statistics_goes_to_it_and_a_reload_of_the_home_does_not()
+    {
+        var d = await CreateDaySutAsync(HabitType.Action);
+        await d.Sut.ShowChartsCommand.ExecuteAsync(null);
+        d.Home.SelectedRow = d.Row;
+        await Task.Delay(30);
+        d.Sut.CurrentWorkspace.Should().Be(AppWorkspace.Home);
+
+        await d.Sut.ShowChartsCommand.ExecuteAsync(null);
+        await d.Home.LoadCommand.ExecuteAsync(null);
+        await Task.Delay(30);
+        d.Sut.CurrentWorkspace.Should().Be(AppWorkspace.Charts, "la Home che si rifà non è un gesto dell'utente");
+    }
+
     [Theory]
     [InlineData(WorkspaceTabKind.Habit, false)]
     [InlineData(WorkspaceTabKind.Group, true)]

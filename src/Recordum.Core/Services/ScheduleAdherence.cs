@@ -25,6 +25,31 @@ public static class ScheduleAdherence
             : ByDay(scheduler, rules, from, to, done, today);
     }
 
+    /// <summary>«N volte a settimana» detto a giorni, per chi ragiona a giorni (il giorno completo di un gruppo): quelli in cui è
+    /// stata fatta e quelli in cui una volta è andata persa, perché la settimana non aveva più abbastanza giorni. Dipende solo da
+    /// ciò che è già successo: un giorno chiuso non cambia più.</summary>
+    /// <param name="start">Il primo giorno dell'abitudine: la settimana in cui nasce chiede solo la sua parte.</param>
+    /// <param name="done">I giorni fatti dal lunedì della settimana di <paramref name="from"/>.</param>
+    public static IEnumerable<DateOnly> WeeklyDays(int target, DateOnly start, DateOnly from, DateOnly to, IReadOnlySet<DateOnly> done)
+    {
+        ArgumentNullException.ThrowIfNull(done);
+        for (var monday = MondayOf(from); monday <= to; monday = monday.AddDays(7))
+        {
+            var sunday = monday.AddDays(6);
+            var first = monday < start ? start : monday;
+            var missing = (int)Math.Round(target * (sunday.DayNumber - first.DayNumber + 1) / 7.0, MidpointRounding.AwayFromZero);
+            for (var d = first; d <= sunday && d <= to; d = d.AddDays(1))
+            {
+                if (!done.Contains(d) && missing <= sunday.DayNumber - d.DayNumber) continue;
+                missing--;
+                if (d >= from) yield return d;
+            }
+        }
+    }
+
+    /// <summary>Le settimane di «N volte a settimana» vanno dal lunedì alla domenica, qualunque sia la lingua.</summary>
+    public static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+
     private static (int, int) ByDay(
         IScheduleEvaluator scheduler, ScheduledRules rules, DateOnly from, DateOnly to, IReadOnlySet<DateOnly> done, DateOnly today)
     {

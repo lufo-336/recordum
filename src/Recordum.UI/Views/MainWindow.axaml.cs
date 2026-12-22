@@ -10,6 +10,7 @@ using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Workspace;
 using Recordum.UI.Charts;
+using Recordum.UI.Views.Charts;
 
 namespace Recordum.UI.Views;
 
@@ -35,7 +36,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         FitToScreen();
         ChartHost.SetRegistry(this, extensions);   // ogni grafico qui dentro chiede al registro chi lo disegna
-        if (viewModel is not null) DataContext = viewModel;
+        if (viewModel is not null)
+        {
+            DataContext = viewModel;
+            viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        }
 
         MinButton.Click += (_, _) => WindowState = WindowState.Minimized;
         MaxButton.Click += (_, _) => ToggleMaximize();
@@ -126,6 +131,13 @@ public partial class MainWindow : Window
             ApplyColumns();
     }
 
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainWindowViewModel.CurrentWorkspace) || !_viewModel.IsChartsWorkspace) return;
+        ChartsHost.Content ??= new ChartsView { DataContext = _viewModel.Charts };
+        ((ChartsView)ChartsHost.Content).TakeFocus();
+    }
+
     /// <summary>Il caricamento iniziale lanciato da <c>Opened</c> (async void: nessuno puo' attenderlo). I test lo
     /// attendono per non correre contro il ripristino dello stato del workspace.</summary>
     internal Task Initialization { get; private set; } = Task.CompletedTask;
@@ -153,8 +165,9 @@ public partial class MainWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         Activated -= OnActivated;
-        if (_viewModel is not null)
-            _viewModel.Workspace.PropertyChanged -= OnWorkspacePropertyChanged;
+        if (_viewModel is null) return;
+        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _viewModel.Workspace.PropertyChanged -= OnWorkspacePropertyChanged;
     }
 
     /// <summary>D7. L'estensione dell'area client e' una RICHIESTA (XAML): su Windows la piattaforma
@@ -203,6 +216,9 @@ public partial class MainWindow : Window
         // primo e, se lo prendesse, la casella non lo riceverebbe mai e il nome scartato verrebbe salvato al
         // LostFocus (review F1, I3). Ctrl+1/2/3 restano globali, come in WPF.
         if (e.Key == Key.Escape && e.Source is TextBox) return;
+
+        // Fuori dalla Home le sue scelte e le sue schede non si vedono: Esc non ci mette mano, e non butta via il modulo di un grafico.
+        if (e.Key == Key.Escape && !_viewModel.IsHomeWorkspace) return;
 
         // Esc con una selezione multipla: la si annulla prima di ogni gestione di colonna.
         if (e.Key == Key.Escape && _viewModel.Home.HasMultiSelection)

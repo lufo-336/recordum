@@ -214,7 +214,6 @@ public static class Strings
     public static string Home_TagFilter_Clear => Get("Home.TagFilter.Clear");
     public static string Home_NewMenu_Label => Get("Home.NewMenu.Label");
     public static string Rail_Diary_ComingSoon => Get("Rail.Diary.ComingSoon");
-    public static string Rail_Stats_ComingSoon => Get("Rail.Stats.ComingSoon");
     public static string Unlock_LostPassphrase => Get("Unlock.LostPassphrase");
 
     // Settings
@@ -440,16 +439,11 @@ public static class Strings
     public static string Charts_Builder_AddSeries => Get("Charts.Builder.AddSeries");
     public static string Charts_Builder_Habit => Get("Charts.Builder.Habit");
     public static string Charts_Builder_Metric => Get("Charts.Builder.Metric");
-    public static string Charts_Builder_Color => Get("Charts.Builder.Color");
     public static string Charts_Builder_Save => Get("Charts.Builder.Save");
-    public static string Charts_Builder_CountMetric => Get("Charts.Builder.CountMetric");
     public static string Charts_Builder_SaveError => Get("Charts.Builder.SaveError");
     public static string Charts_Builder_HabitsLoadError => Get("Charts.Builder.HabitsLoadError");
     public static string Charts_Builder_PickHabit => Get("Charts.Builder.PickHabit");
     public static string Charts_Builder_PreviewEmpty => Get("Charts.Builder.PreviewEmpty");
-    public static string Charts_Range_30d => Get("Charts.Range.30d");
-    public static string Charts_Range_90d => Get("Charts.Range.90d");
-    public static string Charts_Range_1y => Get("Charts.Range.1y");
     public static string Charts_Kind_Line => Get("Charts.Kind.Line");
     public static string Charts_Kind_Bar => Get("Charts.Kind.Bar");
     public static string Charts_Kind_Area => Get("Charts.Kind.Area");
@@ -1337,6 +1331,24 @@ public static class Strings
     public static string Figures_TimesToday => Get("Figures.TimesToday");
     public static string Figures_TimesTotal => Get("Figures.TimesTotal");
     public static string Detail_Streak_EmptyWeeks => Get("Detail.Streak.EmptyWeeks");
+    public static string Rail_Stats => Get("Rail.Stats");
+    public static string Charts_Empty_Create => Get("Charts.Empty.Create");
+    public static string Charts_Edit => Get("Charts.Edit");
+    public static string Charts_NothingLeft => Get("Charts.NothingLeft");
+    public static string Charts_List => Get("Charts.List");
+    public static string Charts_ListError => Get("Charts.ListError");
+    public static string Charts_Builder_EditTitle => Get("Charts.Builder.EditTitle");
+    public static string Charts_Builder_RemoveSeries => Get("Charts.Builder.RemoveSeries");
+    public static string Charts_Builder_Label => Get("Charts.Builder.Label");
+    public static string Charts_Builder_NoHabits => Get("Charts.Builder.NoHabits");
+    public static string Charts_Builder_Gone => Get("Charts.Builder.Gone");
+    public static string Charts_Span_Day => Get("Charts.Span.Day");
+    public static string Charts_Span_Week => Get("Charts.Span.Week");
+    public static string Charts_Span_Month => Get("Charts.Span.Month");
+    public static string Chart_Caption_Day => Get("Chart.Caption.Day");
+    public static string Chart_Caption_Week => Get("Chart.Caption.Week");
+    public static string Chart_Caption_Month => Get("Chart.Caption.Month");
+    public static string Charts_NoSum => Get("Charts.NoSum");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }
