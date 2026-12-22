@@ -223,7 +223,7 @@ public class QuickActionResultTests
         // TEL5-25 (b): non «oggi», ma il conteggio del giorno toccato.
         var day = Today.AddDays(-1);
         toast.Message.Should().Be(string.Format(System.Globalization.CultureInfo.CurrentCulture, Recordum.Presentation.Resources.Strings.Undo_CounterOnDay,
-            "Lettura", result.TodayCount, day.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)));
+            "Lettura", result.TodayCount, Recordum.Presentation.Formatting.DayText.Short(day)));
         result.TodayCount.Should().Be(1);
     }
 

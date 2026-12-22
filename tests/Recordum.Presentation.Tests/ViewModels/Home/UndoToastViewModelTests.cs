@@ -3,6 +3,7 @@ using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.Home;
@@ -51,7 +52,7 @@ public class UndoToastViewModelTests
         rig.Sut.Show("ProvaSessioni", new QuickActionResult(QuickActionOutcomeKind.CounterIncremented,
             new CompletionUndoToken(Guid.NewGuid(), Guid.NewGuid()), TodayCount: 2, IsRetroactive: true, Day: day));
 
-        rig.Sut.Message.Should().Be(F(Strings.Undo_CounterOnDay, "ProvaSessioni", 2, day.ToString("d MMM", CultureInfo.CurrentCulture)));
+        rig.Sut.Message.Should().Be(F(Strings.Undo_CounterOnDay, "ProvaSessioni", 2, DayText.Short(day)));
     }
 
     [Fact]

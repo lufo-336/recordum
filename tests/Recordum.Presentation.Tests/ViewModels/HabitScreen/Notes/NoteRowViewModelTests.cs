@@ -2,6 +2,7 @@ using System.Globalization;
 using FluentAssertions;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen.Notes;
 using Xunit;
@@ -63,7 +64,7 @@ public class NoteRowViewModelTests
             CreatedAt = created, UpdatedAtMs = Ms(created),
             TargetDate = new DateOnly(2026, 5, 20),
         }, DayBoundary.Utc);
-        row.AnchorDateDisplay.Should().Be(new DateOnly(2026, 5, 20).ToString("d MMM yyyy", CultureInfo.CurrentCulture));
+        row.AnchorDateDisplay.Should().Be(DayText.ShortYear(new DateOnly(2026, 5, 20)));
     }
 
     [Fact]
@@ -71,7 +72,7 @@ public class NoteRowViewModelTests
     {
         var created = new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc);
         var row = new NoteRowViewModel(new Note { CreatedAt = created, UpdatedAtMs = Ms(created), TargetDate = null }, DayBoundary.Utc);
-        row.AnchorDateDisplay.Should().Be(new DateOnly(2026, 6, 1).ToString("d MMM yyyy", CultureInfo.CurrentCulture));
+        row.AnchorDateDisplay.Should().Be(DayText.ShortYear(new DateOnly(2026, 6, 1)));
     }
 
     [Fact]
