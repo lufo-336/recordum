@@ -269,6 +269,8 @@ public static class SyncSeed
             PeriodStart = new DateOnly(2026, 2, 1),
             PeriodEnd = new DateOnly(2026, 2, 28),
             RollingDays = 28,
+            CountedHabitsJson = Recordum.Core.Services.GroupGoalRule.WriteHabits([HabitNodeId]),
+            RequiredCount = 2,
             IsClosed = true,
             ClosedAt = t1,
             CreatedAt = t0,

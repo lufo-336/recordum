@@ -8,6 +8,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 
 namespace Recordum.Data.Services;
 
@@ -75,11 +76,11 @@ public sealed partial class HabitTemplateService(
 
         var payload = ParsePayload(tmpl.PayloadJson);
         // Un modello dell'utente si chiama come lo chiama l'utente: rinominato, dà il nome nuovo.
-        return await InstantiateTreeAsync(payload, tmpl.IsOfficial ? payload.Node?.Name ?? tmpl.Name : tmpl.Name, tmpl.Description, parentId, 0, ct);
+        return await InstantiateTreeAsync(payload, tmpl.IsOfficial ? payload.Node?.Name ?? tmpl.Name : tmpl.Name, tmpl.Description, parentId, 0, [], ct);
     }
 
     private async ValueTask<Guid> InstantiateTreeAsync(
-        TemplatePayload payload, string name, string? description, Guid? parentId, int sortOrder, CancellationToken ct)
+        TemplatePayload payload, string name, string? description, Guid? parentId, int sortOrder, List<Guid> habits, CancellationToken ct)
     {
         var node = new HabitNode
         {
@@ -99,9 +100,13 @@ public sealed partial class HabitTemplateService(
         try
         {
             await FillAsync(newId, node, payload, ct);
+            if (node.NodeType == NodeType.Habit) habits.Add(newId);
+            var before = habits.Count;
             var children = node.NodeType == NodeType.Group ? payload.Children ?? [] : [];
             for (var i = 0; i < children.Count; i++)
-                await InstantiateTreeAsync(children[i], children[i].Node?.Name ?? name, children[i].Node?.Description, newId, i, ct);
+                await InstantiateTreeAsync(children[i], children[i].Node?.Name ?? name, children[i].Node?.Description, newId, i, habits, ct);
+            if (node.NodeType == NodeType.Group && payload.Goal?.Habits is { } places)
+                await ChooseGoalHabitsAsync(newId, [.. places.Where(p => p >= 0 && p < habits.Count - before).Select(p => habits[before + p])], ct);
         }
         catch
         {
@@ -110,6 +115,15 @@ public sealed partial class HabitTemplateService(
             throw;
         }
         return newId;
+    }
+
+    // L'obiettivo di un gruppo nomina le sue abitudini, che nascono dopo di lui.
+    private async Task ChooseGoalHabitsAsync(Guid groupId, IReadOnlyCollection<Guid> chosen, CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        foreach (var goal in await db.Goals.Where(g => g.HabitNodeId == groupId).ToListAsync(ct))
+            goal.CountedHabitsJson = GroupGoalRule.WriteHabits(chosen);
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task FillAsync(Guid newId, HabitNode node, TemplatePayload payload, CancellationToken ct)
@@ -283,6 +297,7 @@ public sealed partial class HabitTemplateService(
                 TargetValue = g.Target,
                 PeriodType = ParseEnum(g.PeriodType, GoalPeriodType.Open),
                 RollingDays = g.RollingDays,
+                RequiredCount = g.Required,
             });
         }
 
@@ -404,6 +419,13 @@ public sealed partial class HabitTemplateService(
         /// l'obiettivo conta le registrazioni.</summary>
         public int? Metric { get; set; }
         internal const int NoMetric = -1;
+
+        /// <summary>Solo per un gruppo: i posti delle abitudini che contano, fra tutte quelle del gruppo contate in ordine
+        /// d'albero (i sottogruppi si attraversano); assente = tutte.</summary>
+        public List<int>? Habits { get; set; }
+
+        /// <summary>Solo per un gruppo: quante ne servono in un giorno; assente = tutte.</summary>
+        public int? Required { get; set; }
     }
 
     private sealed class NodePayload

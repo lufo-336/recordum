@@ -277,7 +277,7 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
 
         await using var scope = provider.CreateAsyncScope();
         var settings = scope.ServiceProvider.GetRequiredService<IAppSettingService>();
-        Assert.Equal("2.22", await settings.GetAsync("schema_version"));       // MigrateAsync ha girato
+        Assert.Equal("2.23", await settings.GetAsync("schema_version"));       // MigrateAsync ha girato
         Assert.Equal("true", await settings.GetAsync("maintenance.retro_noon_backfill_done")); // il backfill R9 ha girato
         Assert.Equal(1, steps.Calls);                                          // gli step opzionali, una volta
 
@@ -315,7 +315,7 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
 
         await using (var db = await factory.CreateDbContextAsync())
         {
-            Assert.Equal("2.22", await db.AppSettings.Where(s => s.Key == "schema_version").Select(s => s.Value).SingleAsync());
+            Assert.Equal("2.23", await db.AppSettings.Where(s => s.Key == "schema_version").Select(s => s.Value).SingleAsync());
             Assert.Contains("\"rolling_days\":1", (await db.HabitTemplates.SingleAsync(t => t.Name == "Water intake")).PayloadJson, StringComparison.Ordinal);
         }
     }

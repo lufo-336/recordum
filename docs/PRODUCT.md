@@ -49,9 +49,9 @@ Il primo utente è l'autore: Recordum deve diventare la sua app di tutti i giorn
 - **Diario** — testo e foto, come diario della giornata o come nota veloce.
 - **Stato** — un valore su una scala: umore da 1 a 5, dolore, energia.
 
-I **gruppi** raccolgono abitudini e possono avere un obiettivo proprio. Le esigenze complesse si risolvono componendo
-abitudini semplici, mai gonfiando la singola abitudine di opzioni. Ogni composizione dell'utente si può salvare come
-template, e ogni template ufficiale si può ricostruire a mano nel builder.
+I **gruppi** raccolgono abitudini e possono avere un obiettivo proprio (quali abitudini contano, quante in un giorno). Le
+esigenze complesse si risolvono componendo abitudini semplici, mai gonfiando la singola abitudine di opzioni. Ogni
+composizione dell'utente si può salvare come template, e ogni template ufficiale si può ricostruire a mano nel builder.
 
 ## Cosa Recordum non è
 

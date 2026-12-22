@@ -1430,6 +1430,31 @@ public static class Strings
     public static string Unit_None => Get("Unit.None");
     public static string HabitScreen_QuickAdd_SaveSeries_None => Get("HabitScreen.QuickAdd.SaveSeries.None");
     public static string HabitBuilder_Goal_Help => Get("HabitBuilder.Goal.Help");
+    public static string Editor_Goal_Group_Toggle => Get("Editor.Goal.Group.Toggle");
+    public static string Editor_Goal_Group_Help => Get("Editor.Goal.Group.Help");
+    public static string Editor_Goal_Habits => Get("Editor.Goal.Habits");
+    public static string Editor_Goal_Habits_NewIn => Get("Editor.Goal.Habits.NewIn");
+    public static string Editor_Goal_Habits_NewOut => Get("Editor.Goal.Habits.NewOut");
+    public static string Editor_Goal_Habits_Empty => Get("Editor.Goal.Habits.Empty");
+    public static string Editor_Goal_HowMany => Get("Editor.Goal.HowMany");
+    public static string Editor_Goal_HowMany_All => Get("Editor.Goal.HowMany.All");
+    public static string Editor_Goal_HowMany_AtLeast => Get("Editor.Goal.HowMany.AtLeast");
+    public static string Editor_Goal_HowMany_Help => Get("Editor.Goal.HowMany.Help");
+    public static string Editor_Goal_Day_One => Get("Editor.Goal.Day.One");
+    public static string Editor_Goal_Day_Many => Get("Editor.Goal.Day.Many");
+    public static string Editor_Goal_Rule_All => Get("Editor.Goal.Rule.All");
+    public static string Editor_Goal_Rule_AtLeast => Get("Editor.Goal.Rule.AtLeast");
+    public static string Editor_Goal_Rule_AtLeastChosen => Get("Editor.Goal.Rule.AtLeastChosen");
+    public static string Editor_Goal_Rule_Chosen => Get("Editor.Goal.Rule.Chosen");
+    public static string Editor_Goal_Rule_None => Get("Editor.Goal.Rule.None");
+    public static string Editor_Error_GoalHabits => Get("Editor.Error.GoalHabits");
+    public static string Group_Figures_GoalToday => Get("Group.Figures.GoalToday");
+    public static string Group_Figures_NothingToday => Get("Group.Figures.NothingToday");
+    public static string Group_Figures_GoalNoHabits => Get("Group.Figures.GoalNoHabits");
+    public static string Group_Figures_DaysWithOne => Get("Group.Figures.DaysWithOne");
+    public static string Group_Figures_DaysWithSome => Get("Group.Figures.DaysWithSome");
+    public static string Group_Figures_DaysWithChosen => Get("Group.Figures.DaysWithChosen");
+    public static string Group_Figures_DaysWith => Get("Group.Figures.DaysWith");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

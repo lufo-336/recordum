@@ -1,4 +1,4 @@
-# Recordum Sync Exchange File Format (`recordum-sync` 1.0)
+# Recordum Sync Exchange File Format (`recordum-sync` 1.1)
 
 This document defines the public contract for Recordum device synchronization files (`.rcsync`). The format is designed for long-term stability, independence from internal SQLite migrations, inspectability by users, and interoperability with external tools.
 
@@ -82,7 +82,7 @@ UTF-8 JSON object without BOM at the root of the ZIP:
 ```json
 {
   "format": "recordum-sync",
-  "format_version": "1.0",
+  "format_version": "1.1",
   "device_id": "2c8b06d9-4a8e-4c4e-9d8a-3e6b9f1c2a3b",
   "device_name": "Fedora Studio",
   "app_version": "1.0.0",
@@ -102,7 +102,7 @@ UTF-8 JSON object without BOM at the root of the ZIP:
 | Field | JSON Type | Meaning |
 |---|---|---|
 | `format` | `string` | Always `"recordum-sync"`. |
-| `format_version` | `string` | `"<major>.<minor>"` (currently `"1.0"`). |
+| `format_version` | `string` | `"<major>.<minor>"` (currently `"1.1"`; see [Versions](#7-versions)). |
 | `device_id` | `string` | Unique identifier of the writing device (from `sync_meta`). |
 | `device_name` | `string` | Human-readable name of the writing device. |
 | `app_version` | `string` | Recordum version that wrote the archive. |
@@ -355,6 +355,8 @@ Table: `goals` · Key: `id`.
 | `period_start` | `string?` | Plain | Start date (`yyyy-MM-dd`) for `Fixed` goals. |
 | `period_end` | `string?` | Plain | End date (`yyyy-MM-dd`) for `Fixed` goals. |
 | `rolling_days` | `integer?` | Plain | Window length in days for `Rolling` goals. |
+| `counted_habits_json` | `string?` | Plain | Since 1.1. Goal of a group: a JSON array of `habit_node.id` strings, the habits that count towards it. `null` = every planned habit of the group, including those added later. Ids that are no longer in the group are ignored. |
+| `required_count` | `integer?` | Plain | Since 1.1. Goal of a group: how many of those habits a day needs. `null` = all the ones planned that day. |
 | `is_closed` | `boolean` | Plain | Whether the goal has been closed. |
 | `closed_at` | `string?` | Plain | UTC timestamp when closed. |
 | `created_at` | `string` | Plain | UTC creation timestamp. |
@@ -674,3 +676,10 @@ Merging is **idempotent** and **convergent**:
 7. **Domain Invariants**:
    - Two open `abstinence_period` rows (`ended_at_ms == null`) on the same habit: the period with the earlier `started_at_ms` remains open; the later one is closed at its own `started_at_ms` (`ended_at_ms = started_at_ms`, duration zero) and counted among items to review.
    - Cycle in `habit_node.parent_id`: the more recent reparenting loses and reverts to its previous parent (or root `null` if the parent no longer exists).
+
+---
+
+## 7. Versions
+
+- **1.1** (Recordum 1.0, schema 2.23): `goal` gains `counted_habits_json` and `required_count`, for the goals of a group.
+- **1.0**: first version.

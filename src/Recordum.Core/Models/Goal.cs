@@ -13,6 +13,14 @@ public sealed class Goal
     public DateOnly? PeriodStart { get; set; }
     public DateOnly? PeriodEnd { get; set; }
     public int? RollingDays { get; set; }
+
+    /// <summary>Solo per un gruppo: le abitudini che contano, un elenco di id in JSON; null = tutte. Si legge con
+    /// <see cref="Services.GroupGoalRule"/>.</summary>
+    public string? CountedHabitsJson { get; set; }
+
+    /// <summary>Solo per un gruppo: quante di quelle servono perché un giorno valga; null = tutte.</summary>
+    public int? RequiredCount { get; set; }
+
     public bool IsClosed { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ClosedAt { get; set; }

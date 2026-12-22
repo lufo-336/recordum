@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 
 namespace Recordum.Data.Services;
 
@@ -104,6 +105,10 @@ public sealed partial class HabitTemplateService
                 PeriodType = goal.PeriodType.ToString(),
                 RollingDays = goal.RollingDays,
                 Metric = goal.MetricDefinitionId is { } id ? metrics.FindIndex(m => m.Id == id) : GoalPayload.NoMetric,
+                Required = goal.RequiredCount,
+                Habits = GroupGoalRule.ReadHabits(goal.CountedHabitsJson) is { } chosen
+                    ? [.. HabitsUnder(node.Id, childrenOf).Select((habit, place) => (habit, place)).Where(x => chosen.Contains(x.habit)).Select(x => x.place)]
+                    : null,
             };
 
         if (node.NodeType == NodeType.Group)
@@ -117,6 +122,10 @@ public sealed partial class HabitTemplateService
         }
         return payload;
     }
+
+    /// <summary>Le abitudini nell'ordine in cui il modello le farà nascere.</summary>
+    private static IEnumerable<Guid> HabitsUnder(Guid groupId, ILookup<Guid, HabitNode> childrenOf)
+        => childrenOf[groupId].SelectMany(c => c.NodeType == NodeType.Group ? HabitsUnder(c.Id, childrenOf) : [c.Id]);
 
     private static ConfigPayload Describe(HabitConfig c) => new()
     {

@@ -189,6 +189,26 @@ public class HabitScreenFiguresWiringTests
         rig.Vm.GroupFigures.Items.Last().Value.Should().MatchRegex("^0 \\S+ 9$");
     }
 
+    /// <summary>«Quali abitudini contano» sta in Configura, aperta accanto alla Panoramica: segue il gruppo mentre cambia.</summary>
+    [Fact]
+    public async Task The_habits_of_the_goal_follow_the_open_group()
+    {
+        var (rig, history, group, child) = GroupRig();
+        history.Children.Clear();
+        history.Children.Add(new GroupChildHistory(child, "corsa", "#112233", HabitType.Action, 0, new DateOnly(2026, 10, 20), [], []));
+        await rig.Vm.LoadAsync(group);
+        await rig.Vm.Editor.LoadAsync(group);
+        var habits = rig.Vm.Editor.Goal.Habits;
+        habits.Items.Select(h => h.Name).Should().Equal("corsa");
+
+        var added = Guid.NewGuid();
+        history.Children.Add(new GroupChildHistory(added, "yoga", "#112233", HabitType.Action, 0, new DateOnly(2026, 10, 28), [], []));
+        rig.Bus.Publish(new HabitCreatedPayload(added));
+        await WaitUntilAsync(() => habits.Items.Count == 2);
+
+        habits.Items.Select(h => (h.Name, h.Counts)).Should().Equal(("corsa", true), ("yoga", true));
+    }
+
     // Finding 3 (Ruling 4): "Tutto" su un gruppo comincia dal suo inizio — la più vecchia fra la creazione del
     // gruppo e l'inizio delle figlie con giorni previsti — non dall'anno di creazione del gruppo.
     [Fact]

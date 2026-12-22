@@ -321,7 +321,7 @@ namespace Recordum.Data.Migrations
                             Key = "schema_version",
                             UpdatedAt = new DateTime(2026, 12, 22, 0, 0, 0, 0, DateTimeKind.Utc),
                             UpdatedAtMs = 0L,
-                            Value = "2.22"
+                            Value = "2.23"
                         });
                 });
 
@@ -834,6 +834,10 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("closed_at");
 
+                    b.Property<string>("CountedHabitsJson")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("counted_habits_json");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
@@ -869,6 +873,10 @@ namespace Recordum.Data.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("TEXT")
                         .HasColumnName("period_type");
+
+                    b.Property<int?>("RequiredCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("required_count");
 
                     b.Property<int?>("RollingDays")
                         .HasColumnType("INTEGER")

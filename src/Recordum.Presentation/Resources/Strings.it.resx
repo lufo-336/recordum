@@ -4155,4 +4155,79 @@ Dettagli: {0}</value>
   <data name="HabitBuilder.Goal.Help" xml:space="preserve">
     <value>Un traguardo da raggiungere, per esempio 2 litri al giorno.</value>
   </data>
+  <data name="Editor.Goal.Group.Toggle" xml:space="preserve">
+    <value>Dai un obiettivo al gruppo</value>
+  </data>
+  <data name="Editor.Goal.Group.Help" xml:space="preserve">
+    <value>Un giorno conta quando hai fatto le abitudini che scegli qui.</value>
+  </data>
+  <data name="Editor.Goal.Habits" xml:space="preserve">
+    <value>Quali abitudini contano</value>
+  </data>
+  <data name="Editor.Goal.Habits.NewIn" xml:space="preserve">
+    <value>Conteranno anche le abitudini che aggiungerai.</value>
+  </data>
+  <data name="Editor.Goal.Habits.NewOut" xml:space="preserve">
+    <value>Quelle che aggiungerai restano fuori finché non le spunti.</value>
+  </data>
+  <data name="Editor.Goal.Habits.Empty" xml:space="preserve">
+    <value>Il gruppo non ha ancora abitudini: conteranno quelle che aggiungerai.</value>
+  </data>
+  <data name="Editor.Goal.HowMany" xml:space="preserve">
+    <value>Quante ne devi fare</value>
+  </data>
+  <data name="Editor.Goal.HowMany.All" xml:space="preserve">
+    <value>Tutte</value>
+  </data>
+  <data name="Editor.Goal.HowMany.AtLeast" xml:space="preserve">
+    <value>Almeno {0}</value>
+  </data>
+  <data name="Editor.Goal.HowMany.Help" xml:space="preserve">
+    <value>Nei giorni in cui ne hai in programma di meno, bastano quelle.</value>
+  </data>
+  <data name="Editor.Goal.Day.One" xml:space="preserve">
+    <value>giorno</value>
+  </data>
+  <data name="Editor.Goal.Day.Many" xml:space="preserve">
+    <value>giorni</value>
+  </data>
+  <data name="Editor.Goal.Rule.All" xml:space="preserve">
+    <value>tutte le abitudini</value>
+  </data>
+  <data name="Editor.Goal.Rule.AtLeast" xml:space="preserve">
+    <value>almeno {0} di {1}</value>
+  </data>
+  <data name="Editor.Goal.Rule.AtLeastChosen" xml:space="preserve">
+    <value>almeno {0} delle {1} scelte</value>
+  </data>
+  <data name="Editor.Goal.Rule.Chosen" xml:space="preserve">
+    <value>{0} abitudini scelte</value>
+  </data>
+  <data name="Editor.Goal.Rule.None" xml:space="preserve">
+    <value>nessuna abitudine scelta</value>
+  </data>
+  <data name="Editor.Error.GoalHabits" xml:space="preserve">
+    <value>Spunta almeno un'abitudine.</value>
+  </data>
+  <data name="Group.Figures.GoalToday" xml:space="preserve">
+    <value>obiettivo di oggi</value>
+  </data>
+  <data name="Group.Figures.NothingToday" xml:space="preserve">
+    <value>in programma oggi</value>
+  </data>
+  <data name="Group.Figures.GoalNoHabits" xml:space="preserve">
+    <value>obiettivo senza abitudini</value>
+  </data>
+  <data name="Group.Figures.DaysWithOne" xml:space="preserve">
+    <value>giorni con almeno una fatta</value>
+  </data>
+  <data name="Group.Figures.DaysWithSome" xml:space="preserve">
+    <value>giorni con almeno {0} fatte</value>
+  </data>
+  <data name="Group.Figures.DaysWithChosen" xml:space="preserve">
+    <value>giorni con le {0} scelte fatte</value>
+  </data>
+  <data name="Group.Figures.DaysWith" xml:space="preserve">
+    <value>giorni con {0}</value>
+  </data>
 </root>

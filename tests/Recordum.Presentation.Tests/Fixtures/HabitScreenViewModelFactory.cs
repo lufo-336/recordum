@@ -92,7 +92,7 @@ public static class HabitScreenViewModelFactory
         var editor = new HabitEditorViewModel(
             nodes, configService, goals, metrics, new FakeNotificationService(), new FakeTagService(),
             settings, refData, new RecentColorStore(settings), new FavoriteColorStore(settings),
-            new FakeScreenColorPicker(), uiPrefs, new FakeScaleTemplateService(refData, metrics));
+            new FakeScreenColorPicker(), uiPrefs, new FakeScaleTemplateService(refData, metrics), groups: groupHistory);
 
         var vm = new HabitScreenViewModel(
             nodes, completions, timers, metrics, refData, configService,

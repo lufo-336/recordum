@@ -5,6 +5,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Data.Services;
 using Recordum.Data.Tests.Fixtures;
 using Xunit;
@@ -170,6 +171,63 @@ public class GroupTemplateTests
         var goals = await after.Goals.AsNoTracking().Where(g => g.HabitNodeId == child.Id).ToListAsync();
         if (period == GoalPeriodType.Fixed) goals.Should().BeEmpty();
         else goals.Should().ContainSingle().Which.MetricDefinitionId.Should().BeNull();
+    }
+
+    private static async Task SetGoalAsync(DbFixture fx, Guid group, int? required, params string[]? counted)
+    {
+        await using var db = await fx.Factory.CreateDbContextAsync();
+        var ids = await db.HabitNodes.AsNoTracking().IgnoreQueryFilters().ToDictionaryAsync(n => n.Name, n => n.Id);
+        db.Goals.Add(new Goal
+        {
+            Id = Guid.NewGuid(), HabitNodeId = group, Name = "Allenarsi", TargetValue = 1, PeriodType = GoalPeriodType.Rolling, RollingDays = 1,
+            RequiredCount = required, CountedHabitsJson = counted is null ? null : GroupGoalRule.WriteHabits([.. counted.Select(n => ids[n])]),
+        });
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>L'obiettivo di un gruppo dice quali abitudini contano: nella copia sono le copie, non quelle di partenza.</summary>
+    [Fact]
+    public async Task The_goal_of_a_group_counts_the_habits_of_the_copy()
+    {
+        await using var fx = new DbFixture();
+        var gym = await SeedGymAsync(fx);
+        await SetGoalAsync(fx, gym.Id, 1, "Corda", "Panca", "Vecchia scheda");   // l'archiviata non entra nel modello
+        var sut = Sut(fx);
+        var template = await sut.CreateFromNodeAsync(gym.Id);
+
+        var copies = new[] { await sut.InstantiateAsync(template, parentId: null), await sut.InstantiateAsync(template, parentId: null) };
+
+        await using var db = await fx.Factory.CreateDbContextAsync();
+        foreach (var copy in copies)
+        {
+            var bench = await db.HabitNodes.AsNoTracking().SingleAsync(n => n.ParentId == copy && n.Name == "Panca");
+            var warm = await db.HabitNodes.AsNoTracking().SingleAsync(n => n.ParentId == copy && n.Name == "Riscaldamento");
+            var rope = await db.HabitNodes.AsNoTracking().SingleAsync(n => n.ParentId == warm.Id);
+            var goal = await db.Goals.AsNoTracking().SingleAsync(g => g.HabitNodeId == copy);
+            (goal.Name, goal.TargetValue, goal.RollingDays, goal.RequiredCount).Should().Be(("Allenarsi", 1m, 1, 1));
+            GroupGoalRule.ReadHabits(goal.CountedHabitsJson).Should().BeEquivalentTo([bench.Id, rope.Id]);
+        }
+    }
+
+    [Fact]
+    public async Task A_group_goal_without_choices_stays_without_them_and_a_subgroup_keeps_its_own()
+    {
+        await using var fx = new DbFixture();
+        var gym = await SeedGymAsync(fx);
+        await SetGoalAsync(fx, gym.Id, 2, null);
+        Guid warmId;
+        await using (var db = await fx.Factory.CreateDbContextAsync()) warmId = (await db.HabitNodes.SingleAsync(n => n.Name == "Riscaldamento")).Id;
+        await SetGoalAsync(fx, warmId, null, "Corda");
+        var sut = Sut(fx);
+
+        var copy = await sut.InstantiateAsync(await sut.CreateFromNodeAsync(gym.Id), parentId: null);
+
+        await using var after = await fx.Factory.CreateDbContextAsync();
+        var goal = await after.Goals.AsNoTracking().SingleAsync(g => g.HabitNodeId == copy);
+        (goal.RequiredCount, goal.CountedHabitsJson).Should().Be((2, null), "«tutte» resta «tutte», anche per quelle che si aggiungeranno");
+        var warm = await after.HabitNodes.AsNoTracking().SingleAsync(n => n.ParentId == copy && n.NodeType == NodeType.Group);
+        var rope = await after.HabitNodes.AsNoTracking().SingleAsync(n => n.ParentId == warm.Id);
+        GroupGoalRule.ReadHabits((await after.Goals.AsNoTracking().SingleAsync(g => g.HabitNodeId == warm.Id)).CountedHabitsJson).Should().Equal(rope.Id);
     }
 
     [Fact]

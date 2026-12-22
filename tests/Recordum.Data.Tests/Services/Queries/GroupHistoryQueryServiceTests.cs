@@ -24,7 +24,7 @@ public class GroupHistoryQueryServiceTests
         /// <summary>Crea un nodo "il giorno <paramref name="createdDay"/>" (l'orologio si sposta e torna).</summary>
         public async Task<Guid> AddAsync(string name, NodeType nt, HabitType? type = HabitType.Action, Guid? parent = null,
             int createdDay = 20, int sort = 0, TimeOnly? reset = null, bool archived = false, bool deleted = false,
-            ScheduleType? schedule = null, string? days = null, int? weekly = null)
+            ScheduleType? schedule = null, string? days = null, int? weekly = null, PinScope pin = PinScope.None)
         {
             Clock.Set(At(createdDay, 12));
             var id = Guid.NewGuid();
@@ -33,7 +33,7 @@ public class GroupHistoryQueryServiceTests
                 db.HabitNodes.Add(new HabitNode
                 {
                     Id = id, ParentId = parent, NodeType = nt, HabitType = type, Name = name, SortOrder = sort,
-                    ResetTime = reset, IsArchived = archived, Color = "#112233",
+                    ResetTime = reset, IsArchived = archived, Color = "#112233", PinScope = pin,
                     DeletedAt = deleted ? Clock.UtcNow.UtcDateTime : null,
                 });
                 if (nt == NodeType.Habit && schedule is not null)
@@ -69,6 +69,43 @@ public class GroupHistoryQueryServiceTests
         await using var e = new Env();
         var g = await e.AddAsync("G", NodeType.Group, null);
         (await e.Sut.GetAsync(g, D(1), D(28))).Should().BeEmpty();
+    }
+
+    /// <summary>L'elenco di Configura («Quali abitudini contano») e i conti della testa devono parlare delle stesse abitudini.</summary>
+    [Fact]
+    public async Task The_habits_alone_are_the_same_ones_in_the_same_order()
+    {
+        await using var e = new Env();
+        var g = await e.AddAsync("G", NodeType.Group, null);
+        var walk = await e.AddAsync("Passeggiata", NodeType.Habit, parent: g, sort: 3, schedule: ScheduleType.Free);
+        var evening = await e.AddAsync("Sera", NodeType.Group, null, parent: g, sort: 1);
+        var reading = await e.AddAsync("Lettura", NodeType.Habit, parent: evening);
+        var water = await e.AddAsync("Acqua", NodeType.Habit, HabitType.Counter, parent: g, sort: 0);
+        await e.AddAsync("Archiviata", NodeType.Habit, parent: g, sort: 4, archived: true);
+        await e.AddAsync("Buttata", NodeType.Habit, parent: g, sort: 5, deleted: true);
+
+        var habits = await e.Sut.ListHabitsAsync(g);
+
+        habits.Select(h => (h.HabitNodeId, h.Name, h.Subgroup, h.IsFree)).Should().Equal(
+            (water, "Acqua", null, false), (reading, "Lettura", "Sera", false), (walk, "Passeggiata", null, true));
+        habits.Should().OnlyContain(h => h.ColorHex == "#112233");
+        var history = await e.Sut.GetAsync(g, D(1), D(28));
+        history.Select(h => (h.HabitNodeId, h.IsFree)).Should().Equal(habits.Select(h => (h.HabitNodeId, h.IsFree)));
+        (await e.Sut.ListHabitsAsync(water)).Should().BeEmpty();
+    }
+
+    /// <summary>Un'abitudine nuova nasce a pari merito con le altre: nella Home a parità di posto si va per nome, e quella fissata
+    /// in cima al gruppo sta in cima. L'elenco di Configura e la mappa del gruppo le stanno accanto: stesso ordine.</summary>
+    [Fact]
+    public async Task Habits_nobody_has_moved_follow_the_order_of_the_home()
+    {
+        await using var e = new Env();
+        var g = await e.AddAsync("G", NodeType.Group, null);
+        foreach (var name in new[] { "Lettura", "acqua", "Corsa" }) await e.AddAsync(name, NodeType.Habit, parent: g);
+        await e.AddAsync("Yoga", NodeType.Habit, parent: g, sort: 2, pin: PinScope.Local);
+
+        (await e.Sut.ListHabitsAsync(g)).Select(h => h.Name).Should().Equal("Yoga", "acqua", "Corsa", "Lettura");
+        (await e.Sut.GetAsync(g, D(1), D(28))).Select(h => h.Name).Should().Equal("Yoga", "acqua", "Corsa", "Lettura");
     }
 
     [Fact]

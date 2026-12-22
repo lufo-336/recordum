@@ -286,33 +286,6 @@ public class GoalSectionViewModelTests
         sut.TargetUnit.Should().NotBe("km");
     }
 
-    /// <summary>L'obiettivo di un gruppo contava le registrazioni fatte sul gruppo, che non esistono: diceva sempre «0 di N».</summary>
-    [Fact]
-    public async Task A_group_counts_its_complete_days_over_a_window()
-    {
-        using var it = new CultureScope("it-IT");
-        var group = new HabitNode { Id = Guid.NewGuid(), NodeType = NodeType.Group, Name = "Mattina" };
-        var sut = new GoalSectionViewModel(_goals, _metrics, _refData);
-        await sut.LoadAsync(group);
-
-        sut.Periods.Should().Equal([GoalPeriodChoice.LastDays, GoalPeriodChoice.Dates, GoalPeriodChoice.AllTime], "un giorno completo «ogni giorno» non è un traguardo");
-        sut.ShowsMeasures.Should().BeFalse();
-        sut.TargetUnit.Should().Be("giorni completi");
-        sut.TargetValue = 5m;
-
-        await Task.Delay(20);
-        var saved = (await _goals.GetActiveAsync(group.Id))!;
-        (saved.PeriodType, saved.RollingDays, saved.MetricDefinitionId, saved.Name).Should().Be((GoalPeriodType.Rolling, 7, null, "Mattina"));
-        sut.Summary.Should().Be("5 giorni completi · ultimi 7 giorni");
-
-        saved.RollingDays = 1;
-        await sut.LoadAsync(group);
-        (sut.Period, sut.RollingDays).Should().Be((GoalPeriodChoice.LastDays, 1), "la voce «ogni giorno» per un gruppo non c'è");
-        await sut.LoadAsync(_node);
-        sut.Periods.Should().HaveCount(4);
-        sut.Period.Should().Be(GoalPeriodChoice.EachDay);
-    }
-
     [Fact]
     public void The_choice_box_cannot_empty_the_measure()
     {

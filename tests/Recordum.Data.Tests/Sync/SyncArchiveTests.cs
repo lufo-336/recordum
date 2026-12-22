@@ -38,7 +38,7 @@ public sealed class SyncArchiveTests
         using var snapshot = SyncArchiveReader.Open(zipStream);
 
         snapshot.Manifest.Format.Should().Be("recordum-sync");
-        snapshot.Manifest.FormatVersion.Should().Be("1.0");
+        snapshot.Manifest.FormatVersion.Should().Be("1.1");
         snapshot.Manifest.DeviceId.Should().Be("device-fedora-01");
         snapshot.Manifest.DeviceName.Should().Be("Fedora Studio");
         snapshot.Manifest.AppVersion.Should().Be("1.0.0");
@@ -702,7 +702,7 @@ public sealed class SyncArchiveTests
 
     private static Task ReplaceManifestVersionAsync(MemoryStream zipStream, string newVersion) =>
         EditManifestAsync(zipStream, json => json.Replace(
-            "\"format_version\":\"1.0\"", $"\"format_version\":\"{newVersion}\"", StringComparison.Ordinal));
+            $"\"format_version\":\"{SyncArchiveWriter.CurrentFormatVersion}\"", $"\"format_version\":\"{newVersion}\"", StringComparison.Ordinal));
 
     private static async Task EditManifestAsync(MemoryStream zipStream, Func<string, string> edit)
     {

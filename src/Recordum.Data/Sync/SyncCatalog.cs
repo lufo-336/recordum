@@ -329,6 +329,8 @@ public static class SyncCatalog
                 Plain("period_start"),
                 Plain("period_end"),
                 Plain("rolling_days"),
+                Plain("counted_habits_json"),
+                Plain("required_count"),
                 Plain("is_closed"),
                 Plain("closed_at"),
                 Plain("created_at"),

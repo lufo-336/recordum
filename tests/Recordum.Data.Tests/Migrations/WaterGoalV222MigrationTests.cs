@@ -50,7 +50,7 @@ public sealed class WaterGoalV222MigrationTests
 
         Goal(after.Single(t => t.Id == mine)).GetProperty("period_type").GetString().Should().Be("Open", "un modello dell'utente è suo");
         after.Where(t => t.Id != Water && t.Id != mine).Should().BeEquivalentTo(before.Where(t => t.Id != Water));
-        (await now.AppSettings.SingleAsync(s => s.Key == "schema_version")).Value.Should().Be("2.22");
+        (await now.AppSettings.SingleAsync(s => s.Key == "schema_version")).Value.Should().Be("2.23");
     }
 
     private static JsonElement Goal(HabitTemplate t) => JsonDocument.Parse(t.PayloadJson!).RootElement.GetProperty("goal");

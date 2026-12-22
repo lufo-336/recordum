@@ -4,6 +4,7 @@ using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Time;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen.Detail;
@@ -43,9 +44,38 @@ public sealed class GroupFiguresTests : IDisposable
 
     private static ImmutableHashSet<DateOnly> Range(int from, int to) => Set(Enumerable.Range(from, to - from + 1).ToArray());
 
-    private void Child(string name, int startsOn, ImmutableHashSet<DateOnly> scheduled, ImmutableHashSet<DateOnly> done)
-        => _history.Children.Add(new GroupChildHistory(
-            Guid.NewGuid(), name, "#112233", HabitType.Action, 0, D(startsOn), scheduled, done));
+    private Guid Child(string name, int startsOn, ImmutableHashSet<DateOnly> scheduled, ImmutableHashSet<DateOnly> done, bool free = false)
+    {
+        var id = Guid.NewGuid();
+        _history.Children.Add(new GroupChildHistory(id, name, "#112233", HabitType.Action, 0, D(startsOn), scheduled, done, free));
+        return id;
+    }
+
+    /// <summary>La testa di un gruppo con questo obiettivo.</summary>
+    private async Task<GroupFiguresViewModel> LoadWithAsync(Goal draft)
+    {
+        (draft.HabitNodeId, draft.Name) = (_group.Id, draft.Name.Length == 0 ? "G" : draft.Name);
+        var goals = new FakeGoalService();
+        await goals.CreateAsync(draft);
+        var goal = new GoalProgressCardViewModel(goals, new FakeCompletionService(), new FakeMetricDefinitionService(), new FakeReferenceData(), _clock);
+        await goal.LoadAsync(_group, Boundary);
+        return await LoadAsync(goal);
+    }
+
+    private static Goal EveryDay(int? required, params Guid[] counted) => new()
+    {
+        TargetValue = 1, PeriodType = GoalPeriodType.Rolling, RollingDays = 1, RequiredCount = required,
+        CountedHabitsJson = counted.Length == 0 ? null : GroupGoalRule.WriteHabits(counted),
+    };
+
+    private static Goal Last7(int? required, params Guid[] counted)
+    {
+        var goal = EveryDay(required, counted);
+        (goal.TargetValue, goal.RollingDays) = (5, 7);
+        return goal;
+    }
+
+    private static (string, string)[] Of(GroupFiguresViewModel vm) => [.. vm.Items.Select(f => (f.Value, f.Caption))];
 
     private async Task<GroupFiguresViewModel> LoadAsync(GoalProgressCardViewModel? goal = null)
     {
@@ -178,6 +208,103 @@ public sealed class GroupFiguresTests : IDisposable
         vm.Items[2].Value.Should().Be(value);
         vm.Items[2].Caption.Should().Be(caption ?? $"giorni completi · {Recordum.Presentation.Formatting.DayText.Range(D(19), D(22))}",
             "il nome del gruppo sta già in testa: qui si dice che cosa conta e in quanto tempo");
+    }
+
+    /// <summary>Con un obiettivo di ogni giorno il giorno buono è quello dell'obiettivo: i giorni di fila, la percentuale e oggi
+    /// parlano di lui, non del gruppo intero.</summary>
+    [Fact]
+    public async Task A_goal_of_every_day_sets_what_a_good_day_is()
+    {
+        Child("a", 20, Range(20, 28), Range(20, 28));
+        Child("b", 20, Range(20, 28), Set(20, 23, 24, 25, 26, 27));
+        Child("c", 20, Range(20, 28), Set(21));
+        (await LoadAsync()).Items[0].Value.Should().Be("0", "il gruppo intero non l'ha mai fatto nessuno");
+
+        var vm = await LoadWithAsync(EveryDay(2));
+
+        Of(vm)[..3].Should().Equal(
+            ("5", "giorni a obiettivo"),         // 23–27; il 22 una sola; oggi, a metà, non interrompe
+            ("88%", "30 giorni"),                // sette giorni chiusi su otto
+            ("1 di 2", "obiettivo di oggi"));
+        Of(await LoadWithAsync(new Goal { Name = "Risveglio", TargetValue = 1, PeriodType = GoalPeriodType.Rolling, RollingDays = 1 }))[2]
+            .Should().Be(("1 di 3", "Risveglio · oggi"));
+    }
+
+    [Fact]
+    public async Task Only_the_chosen_habits_make_the_day()
+    {
+        var a = Child("a", 20, Range(20, 28), Range(20, 28));
+        Child("b", 20, Range(20, 28), Set(20));
+
+        var vm = await LoadWithAsync(EveryDay(null, a));
+
+        Of(vm).Should().Equal(("9", "giorni a obiettivo"), ("100%", "30 giorni"), ("1 di 1", "obiettivo di oggi"), ("b", "la più saltata"));
+    }
+
+    /// <summary>Su un periodo la testa dice che cosa conta: «giorni completi» vale solo per l'obiettivo di tutto il gruppo.</summary>
+    [Fact]
+    public async Task Over_a_window_the_caption_says_what_makes_a_day_count()
+    {
+        var a = Child("Acqua", 20, Range(20, 28), Range(20, 28));
+        var b = Child("Lettura", 20, Range(20, 28), Set(24, 25, 26));
+        Child("Corsa", 20, Range(20, 28), Set(26, 27));
+
+        Of(await LoadWithAsync(Last7(null)))[2].Should().Be(("1 di 5", "giorni completi · ultimi 7 giorni"));
+        Of(await LoadWithAsync(Last7(2)))[2].Should().Be(("4 di 5", "giorni con almeno 2 fatte · ultimi 7 giorni"));
+        Of(await LoadWithAsync(Last7(1)))[2].Should().Be(("7 di 5", "giorni con almeno una fatta · ultimi 7 giorni"));
+        Of(await LoadWithAsync(Last7(null, a, b)))[2].Should().Be(("3 di 5", "giorni con le 2 scelte fatte · ultimi 7 giorni"));
+        Of(await LoadWithAsync(Last7(2, a, b)))[2].Should().Be(("3 di 5", "giorni con le 2 scelte fatte · ultimi 7 giorni"), "due su due è «tutte»");
+        Of(await LoadWithAsync(Last7(null, b)))[2].Should().Be(("3 di 5", "giorni con Lettura · ultimi 7 giorni"));
+        Of(await LoadWithAsync(Last7(null)))[0].Item2.Should().Be("giorni completi di fila", "i giorni di fila restano del gruppo intero");
+    }
+
+    [Fact]
+    public async Task A_day_with_nothing_planned_says_so_and_does_not_break_the_run()
+    {
+        Child("a", 20, Set(24, 25, 26, 27), Set(24, 25, 26, 27));
+        Child("b", 20, Set(24, 26), Set(24, 26));
+
+        var vm = await LoadWithAsync(EveryDay(2));
+
+        Of(vm).Should().Equal(("4", "giorni a obiettivo"), ("100%", "30 giorni"), ("0", "in programma oggi"));
+    }
+
+    [Fact]
+    public async Task Habits_without_a_plan_can_be_a_goal()
+    {
+        // Prima un gruppo di sole libere restava a zero qualunque cosa si facesse.
+        Child("nuoto", 1, [], Set(24, 28), free: true);
+        Child("corsa", 1, [], Set(25, 26), free: true);
+
+        var vm = await LoadWithAsync(Last7(1));
+
+        Of(vm)[2].Should().Be(("4 di 5", "giorni con almeno una fatta · ultimi 7 giorni"));
+        Of(await LoadWithAsync(EveryDay(1)))[..3].Should().Equal(("1", "giorni a obiettivo"), ("14%", "30 giorni"), ("1 di 1", "obiettivo di oggi"));
+    }
+
+    /// <summary>Una libera non ha giorni previsti, quindi da sola non porta indietro l'inizio del gruppo; se conta per
+    /// l'obiettivo sì, e i suoi giorni di prima contano.</summary>
+    [Fact]
+    public async Task A_chosen_habit_without_a_plan_can_be_older_than_the_group()
+    {
+        _group.CreatedAt = new DateTime(2026, 10, 27, 12, 0, 0, DateTimeKind.Utc);
+        Child("a", 27, Range(27, 28), Range(27, 28));
+        var swim = Child("nuoto", 20, [], Range(20, 28), free: true);
+
+        await LoadAsync();
+        _history.Calls.Should().ContainSingle().Which.From.Should().Be(D(27));
+
+        Of(await LoadWithAsync(EveryDay(null, swim)))[..2].Should().Equal(("9", "giorni a obiettivo"), ("100%", "30 giorni"));
+        _history.Calls[^1].From.Should().Be(D(20));
+    }
+
+    [Fact]
+    public async Task A_goal_whose_habits_are_gone_does_not_pretend_to_count()
+    {
+        Child("a", 20, Range(20, 28), Range(20, 28));
+        Of(await LoadWithAsync(EveryDay(null, Guid.NewGuid()))).Should().Equal(
+            ("9", "giorni completi di fila"), ("100%", "30 giorni"), ("—", "obiettivo senza abitudini"));
+        Of(await LoadWithAsync(Last7(1, Guid.NewGuid())))[2].Should().Be(("—", "obiettivo senza abitudini"));
     }
 
     [Fact]

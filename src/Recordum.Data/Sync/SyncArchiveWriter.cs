@@ -24,7 +24,7 @@ public sealed record SyncWriteOptions(
 public static class SyncArchiveWriter
 {
     public const string FormatName = "recordum-sync";
-    public const string CurrentFormatVersion = "1.0";
+    public const string CurrentFormatVersion = "1.1";
 
     private static readonly byte[] NewLine = [(byte)'\n'];
 

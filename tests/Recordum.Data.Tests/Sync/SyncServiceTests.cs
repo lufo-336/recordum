@@ -207,7 +207,7 @@ public sealed class SyncServiceTests : IDisposable
                 manifest = await reader.ReadToEndAsync();
             entry.Delete();
             await using var writer = new StreamWriter(archive.CreateEntry("manifest.json").Open(), new UTF8Encoding(false));
-            await writer.WriteAsync(manifest.Replace("\"format_version\":\"1.0\"", "\"format_version\":\"2.0\"", StringComparison.Ordinal));
+            await writer.WriteAsync(manifest.Replace($"\"format_version\":\"{SyncArchiveWriter.CurrentFormatVersion}\"", "\"format_version\":\"2.0\"", StringComparison.Ordinal));
         }
 
         plainZip.Position = 0;

@@ -100,7 +100,8 @@ public sealed partial class HabitEditorViewModel : ObservableObject
         IEventBus? events = null,
         IResetTimeResolver? resetTimes = null,
         IHabitTemplateService? templates = null,
-        IConfirmationDialog? confirm = null)
+        IConfirmationDialog? confirm = null,
+        IGroupHistoryQueryService? groups = null)
     {
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(configs);
@@ -121,7 +122,7 @@ public sealed partial class HabitEditorViewModel : ObservableObject
         Metrics = new MetricsSectionViewModel(metrics, refData, confirm);
         Scales = new ScalesSectionViewModel(metrics, refData, scaleTemplates);
         Registration = new RegistrationSectionViewModel(configs, uiPrefs);
-        Goal = new GoalSectionViewModel(goals, metrics, refData);
+        Goal = new GoalSectionViewModel(goals, metrics, refData, groups);
         Notifications = new NotificationsSectionViewModel(notifications);
         Notes = new NotesSectionViewModel(configs, recentColors, favoriteColors, _screenPicker);
         Tags = new TagsSectionViewModel(tags);

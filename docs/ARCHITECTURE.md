@@ -87,7 +87,10 @@ Two thin heads implement `IAppHead`: `Recordum.Desktop` (Windows, Linux: `Progra
 Everything is a **`HabitNode`** — both habits and groups — arranged in a recursive tree via
 `parent_id`.
 
-- A **group** aggregates children and can carry its own goal; it is not directly completable.
+- A **group** aggregates children and can carry its own goal; it is not directly completable. Its goal says which of its
+  habits count (`goals.counted_habits_json`, null = all of them, later ones included) and how many a day needs
+  (`goals.required_count`, null = all). `GroupGoalRule` (Core) is the only place that decides whether a day is kept: Configure
+  writes it, the figures in the group's head read it.
 - A **habit** has a `habit_type` and its own completion history, config, streak, goal, and
   notifications. The five types:
 

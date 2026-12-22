@@ -415,6 +415,70 @@ public class PhoneHabitPageTests
         finally { s.Window.Close(); }
     }
 
+    /// <summary>L'obiettivo di un gruppo a 360 px: le caselle hanno posto per il dito, un nome lungo si taglia e il sottogruppo
+    /// resta leggibile, niente esce dallo schermo.</summary>
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task The_goal_of_a_group_fits_a_phone(string theme)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var db = NewDb();
+        Guid group;
+        using (var scope = db.Provider.CreateScope())
+        {
+            var nodes = scope.ServiceProvider.GetRequiredService<IHabitNodeService>();
+            async Task<Guid> Add(string name, string color, Guid? parent, bool isGroup = false) => await nodes.CreateAsync(new HabitNode
+            {
+                NodeType = isGroup ? NodeType.Group : NodeType.Habit, HabitType = isGroup ? null : HabitType.Action, Name = name, Color = color, ParentId = parent,
+            });
+            group = await Add("Mattina", "#E11D48", null, isGroup: true);
+            await Add("Bere un bicchiere d'acqua", "#0EA5E9", group);
+            await Add("Corsa", "#E11D48", group);
+            await Add("Leggere almeno venti pagine di un romanzo", "#7C3AED", await Add("Sera con calma", "#7C3AED", group, isGroup: true));
+        }
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, group);
+            var view = Top(s).Content.Should().BeOfType<PhoneHabitView>().Subject;
+            Named<RadioButton>(view, "SegmentConfigura").IsChecked = true;
+            await PumpAsync();
+            var goal = Top(s).Subject.Screen.Editor.Goal;
+            goal.IsOn = true;
+            goal.Habits.HowMany = goal.Habits.HowManyOptions.Single(o => o.AtLeast == 2);
+            var row = view.GetVisualDescendants().OfType<ConfigRow>().Single(r => r.Name == "ChildrenGoalRow");
+            row.IsOpen = true;
+            await PumpAsync();
+            var host = Named<ScrollViewer>(view, "SectionsScroll");
+            host.Offset = new Vector(0, row.TranslatePoint(default, host)!.Value.Y);
+            await PumpAsync();
+            ScreenshotProbeTests.Capture(s.Window, $"phone-group-goal-{theme}");
+
+            var boxes = Named<ItemsControl>(view, "GoalHabitsList").GetVisualDescendants().OfType<CheckBox>().ToList();
+            boxes.Should().HaveCount(3);
+            foreach (var box in boxes.Append(Named<CheckBox>(view, "GroupGoalToggle")))
+            {
+                box.Bounds.Height.Should().BeGreaterThanOrEqualTo(40, "si tocca col dito");
+                box.TranslatePoint(new Point(box.Bounds.Width, 0), s.Window)!.Value.X.Should().BeLessThanOrEqualTo(360);
+                double Middle(Visual part) => part.TranslatePoint(new Point(0, part.Bounds.Height / 2), box)!.Value.Y;
+                Middle(Named<Border>(box, "NormalRectangle")).Should().BeApproximately(
+                    Middle(box.GetVisualDescendants().OfType<TextBlock>().First()), 1.5, "il quadratino sta all'altezza del suo testo");
+            }
+            var texts = boxes[2].GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).ToList();
+            texts.Select(t => t.Text).Should().Equal("Leggere almeno venti pagine di un romanzo", "Sera con calma");
+            texts[0].Bounds.Width.Should().BeGreaterThan(100, "il nome non sparisce per far posto al sottogruppo");
+        }
+        finally
+        {
+            s.Window.Close();
+            app.RequestedThemeVariant = before;
+        }
+    }
+
     [AvaloniaFact]
     public async Task New_group_created_from_home_opens_on_configura()
     {

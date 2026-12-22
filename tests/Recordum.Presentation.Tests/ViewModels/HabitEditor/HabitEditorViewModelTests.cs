@@ -51,7 +51,7 @@ public class HabitEditorViewModelTests
         await sut.SaveAsTemplateCommand.ExecuteAsync(null);
         _templates.SavedNodes.Should().Equal(id, id);
 
-        sut.Goal.TargetValue = 3;
+        sut.Goal.IsOn = true;
         sut.TemplateSaved.Should().BeFalse("anche l'obiettivo del gruppo fa parte del modello");
 
         await sut.SaveAsTemplateCommand.ExecuteAsync(null);

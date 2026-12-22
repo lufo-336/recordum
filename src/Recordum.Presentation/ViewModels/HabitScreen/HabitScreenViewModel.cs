@@ -548,7 +548,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         var generation = _loadGeneration;
         await Panoramica.LoadAsync(group, _dayBoundary, CancellationToken.None).ConfigureAwait(true);
         if (generation != _loadGeneration || Node?.Id != group.Id) return;
-        await Task.WhenAll(LoadGroupFiguresAsync(CancellationToken.None), ReloadHistoryAsync(CancellationToken.None)).ConfigureAwait(true);
+        await Task.WhenAll(LoadGroupFiguresAsync(CancellationToken.None), ReloadHistoryAsync(CancellationToken.None), Editor.Goal.RefreshHabitsAsync()).ConfigureAwait(true);
     }
 
     /// <summary>Dopo <c>Panoramica.LoadAsync</c>, che carica l'obiettivo del gruppo che il terzo numero legge.</summary>

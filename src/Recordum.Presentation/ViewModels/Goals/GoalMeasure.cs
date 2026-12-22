@@ -17,8 +17,13 @@ public sealed record GoalMeasure(Guid? MetricId, string Name, string? One, strin
 {
     public static GoalMeasure Times => new(null, Strings.Chart_Measure_Times, Strings.Editor_Goal_Time_One, Strings.Editor_Goal_Time_Many);
 
+    /// <summary>I giorni di un gruppo in cui è fatto tutto.</summary>
     public static GoalMeasure CompleteDays =>
         new(null, Strings.Editor_Goal_Measure_CompleteDays, Strings.Editor_Goal_CompleteDay_One, Strings.Editor_Goal_CompleteDay_Many);
+
+    /// <summary>I giorni di un gruppo che valgono secondo le scelte del suo obiettivo.</summary>
+    public static GoalMeasure Days =>
+        new(null, Strings.Editor_Goal_Measure_CompleteDays, Strings.Editor_Goal_Day_One, Strings.Editor_Goal_Day_Many);
 
     public static GoalMeasure Of(MetricDefinition field, UnitOfMeasure? unit)
     {

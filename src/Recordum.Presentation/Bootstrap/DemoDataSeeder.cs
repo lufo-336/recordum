@@ -131,7 +131,7 @@ public sealed class DemoDataSeeder(
             ScaleTemplateId = umoreScale,
         }, ct).ConfigureAwait(false);
 
-        // ---- goal ----
+        // ---- goals ----
         await goals.CreateAsync(new Goal
         {
             HabitNodeId = allenamento,
@@ -140,6 +140,16 @@ public sealed class DemoDataSeeder(
             TargetValue = 150,
             PeriodType = GoalPeriodType.Rolling,
             RollingDays = 7,
+        }, ct).ConfigureAwait(false);
+        // Un gruppo: ogni giorno almeno due fra lettura, diario e meditazione.
+        await goals.CreateAsync(new Goal
+        {
+            HabitNodeId = mente,
+            Name = "Mente",
+            TargetValue = 1,
+            PeriodType = GoalPeriodType.Rolling,
+            RollingDays = 1,
+            RequiredCount = 2,
         }, ct).ConfigureAwait(false);
 
         // ---- completions over the window ----

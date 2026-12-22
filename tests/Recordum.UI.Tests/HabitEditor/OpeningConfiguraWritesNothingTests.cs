@@ -163,7 +163,10 @@ public class OpeningConfiguraWritesNothingTests
                 (config.ScheduleType, config.ScheduleWeeklyTarget) = (ScheduleType.WeeklyX, 4);
                 break;
             case "Group":
-                Goal(GoalPeriodType.Rolling, null, days: 1);   // «ogni giorno», che a un gruppo oggi non si offre
+                // Un traguardo di due giorni e mezzo «ogni giorno», quattro abitudini chieste e l'unica scelta non è più qui.
+                Goal(GoalPeriodType.Rolling, null, days: 1);
+                var goal = db.Goals.Local.Single();
+                (goal.RequiredCount, goal.CountedHabitsJson) = (4, Recordum.Core.Services.GroupGoalRule.WriteHabits([Guid.NewGuid()]));
                 (config.ScheduleType, config.StreakMode) = (ScheduleType.Daily, StreakMode.Weekly);
                 break;
         }

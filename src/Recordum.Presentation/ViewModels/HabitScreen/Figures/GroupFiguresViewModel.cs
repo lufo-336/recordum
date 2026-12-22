@@ -3,7 +3,9 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Time;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitScreen.Detail;
@@ -12,7 +14,9 @@ namespace Recordum.Presentation.ViewModels.HabitScreen.Figures;
 
 /// <summary>I numeri della testa di un gruppo: giorni completi di fila, % a 30 giorni, l'obiettivo del gruppo e la figlia
 /// più saltata. Un giorno è completo quando ogni figlia prevista quel giorno è fatta; un giorno senza figlie previste non
-/// conta. I giorni previsti e fatti li dà <see cref="IGroupHistoryQueryService"/> (già nel confine di ciascuna figlia).</summary>
+/// conta. Con un obiettivo di ogni giorno il giorno buono è quello dell'obiettivo (<see cref="GroupGoalRule"/>), e i giorni di
+/// fila e la percentuale contano quello. I giorni previsti e fatti li dà <see cref="IGroupHistoryQueryService"/> (già nel
+/// confine di ciascuna figlia).</summary>
 public sealed partial class GroupFiguresViewModel(IGroupHistoryQueryService history, IClock clock) : ObservableObject
 {
     private const int Window = 30;
@@ -34,20 +38,24 @@ public sealed partial class GroupFiguresViewModel(IGroupHistoryQueryService hist
         if (created > today) created = today;
 
         var children = await history.GetAsync(group.Id, created, today, ct).ConfigureAwait(true);
-        // Una figlia nata prima del gruppo (spostata dentro): i suoi giorni vecchi non erano nella finestra, si rilegge.
-        var begin = children.Where(c => c.Scheduled.Count > 0).Select(c => c.StartsOn).DefaultIfEmpty(created).Min();
+        var active = goal.Active;
+        var rule = active is null ? null : GroupGoalRule.Of(active, children);
+        // Una figlia nata prima del gruppo (spostata dentro): i suoi giorni vecchi non erano nella finestra, si rilegge. Una
+        // libera non ha giorni previsti: porta indietro l'inizio solo se conta per l'obiettivo.
+        var begin = children.Where(c => c.Scheduled.Count > 0 || (c.IsFree && rule?.Counted.Contains(c) == true))
+            .Select(c => c.StartsOn).DefaultIfEmpty(created).Min();
         if (begin < created)
         {
             created = begin;
             children = await history.GetAsync(group.Id, created, today, ct).ConfigureAwait(true);
+            if (active is not null) rule = GroupGoalRule.Of(active, children);
         }
 
-        var runs = new List<(DateOnly Day, bool Complete)>();   // solo i giorni con almeno una figlia prevista
+        var isDaily = active is { PeriodType: GoalPeriodType.Rolling, RollingDays: null or <= 1 };
+        var goodDay = isDaily && rule is { Counted.Count: > 0 } ? rule : GroupGoalRule.Whole(children);
+        var runs = new List<(DateOnly Day, bool Complete)>();   // solo i giorni in cui c'era qualcosa da fare
         for (var d = created; d <= today; d = d.AddDays(1))
-        {
-            var due = children.Where(c => c.Scheduled.Contains(d)).ToList();
-            if (due.Count > 0) runs.Add((d, due.All(c => c.Done.Contains(d))));
-        }
+            if (goodDay.On(d) is { Counts: true } kept) runs.Add((d, kept.Met));
 
         var run = 0;
         for (var i = runs.Count - 1; i >= 0; i--)
@@ -63,18 +71,10 @@ public sealed partial class GroupFiguresViewModel(IGroupHistoryQueryService hist
 
         var figures = new List<HabitFigure>
         {
-            new(Int(run), Strings.Group_Figures_CompleteRun),
+            new(Int(run), goodDay == rule ? Strings.Figures_GoalStreak : Strings.Group_Figures_CompleteRun),
             new(string.Create(CultureInfo.CurrentCulture, $"{pct}%"), Strings.Figures_Pct30),
         };
-        if (goal.Active is { } active)
-        {
-            // Un gruppo non si registra: il suo obiettivo conta i giorni completi del periodo.
-            var (from, to) = GoalWindow.Of(active, created, today);
-            var reached = runs.Count(r => r.Complete && r.Day >= from && r.Day <= to);
-            var what = goal.Name.Length > 0 ? goal.Name : Strings.Editor_Goal_CompleteDay_Many;
-            figures.Add(new(Of(Int(reached), Dec(goal.Target)),
-                $"{what} · {char.ToLower(goal.PeriodLabel[0], CultureInfo.CurrentCulture)}{goal.PeriodLabel[1..]}"));
-        }
+        if (active is not null && rule is not null) figures.Add(GoalFigure(goal, active, rule, isDaily, created, today));
 
         // Oggi escluso: la giornata è aperta, non è ancora "saltata".
         var skipped = children
@@ -87,8 +87,37 @@ public sealed partial class GroupFiguresViewModel(IGroupHistoryQueryService hist
         Items = [.. figures];
     }
 
+    // Un gruppo non si registra: il suo obiettivo guarda oggi, o conta i giorni del periodo che valgono.
+    private static HabitFigure GoalFigure(GoalProgressCardViewModel goal, Goal active, GroupGoalRule rule, bool isDaily, DateOnly created, DateOnly today)
+    {
+        if (rule.IsChosen && rule.Counted.Count == 0) return new("—", Strings.Group_Figures_GoalNoHabits);
+        if (isDaily)
+        {
+            var now = rule.On(today);
+            return !now.Counts ? new(Int(0), Strings.Group_Figures_NothingToday)
+                : new(Of(Int(now.Done), Int(now.Needed)), goal.Name.Length > 0 ? $"{goal.Name} · {Strings.Figures_Today}" : Strings.Group_Figures_GoalToday);
+        }
+        var (from, to) = GoalWindow.Of(active, created, today);
+        var reached = 0;
+        for (var d = Max(from, created); d <= to; d = d.AddDays(1))
+            if (rule.On(d).Met) reached++;
+        var what = goal.Name.Length > 0 ? goal.Name : WhatCounts(rule);
+        return new(Of(Int(reached), Dec(goal.Target)), $"{what} · {char.ToLower(goal.PeriodLabel[0], CultureInfo.CurrentCulture)}{goal.PeriodLabel[1..]}");
+    }
+
+    /// <summary>I giorni che contano, a parole: «giorni con almeno 2 fatte».</summary>
+    private static string WhatCounts(GroupGoalRule rule) => rule switch
+    {
+        { Required: { } n } when n < rule.Counted.Count => n == 1 ? Strings.Group_Figures_DaysWithOne : Format(Strings.Group_Figures_DaysWithSome, Int(n)),
+        { IsChosen: false } => Strings.Editor_Goal_CompleteDay_Many,
+        { Counted: [var only] } => Format(Strings.Group_Figures_DaysWith, only.Name),
+        _ => Format(Strings.Group_Figures_DaysWithChosen, Int(rule.Counted.Count)),
+    };
+
+    private static string Of(string a, string b) => Format(Strings.Home_Group_Progress, a, b);
+
 #pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI strings
-    private static string Of(string a, string b) => string.Format(CultureInfo.CurrentCulture, Strings.Home_Group_Progress, a, b);
+    private static string Format(string format, params object[] args) => string.Format(CultureInfo.CurrentCulture, format, args);
 #pragma warning restore CA1863
 
     private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;

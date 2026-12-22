@@ -34,6 +34,8 @@ come proposte).
 | day | giorno | il giorno dell'abitudine, dal suo inizio della giornata | |
 | day start | inizio della giornata | l'ora in cui comincia il giorno (`daily_reset_time`) | |
 | goal | obiettivo | il traguardo di un periodo | |
+| goal of a group | obiettivo di un gruppo | quali abitudini del gruppo contano e quante ne servono in un giorno: "almeno 2 di 3" | |
+| complete day | giorno completo | un giorno in cui è fatto tutto quello che il gruppo aveva in programma | |
 | schedule | programma | i giorni in cui l'abitudine è prevista | Tipo di pianificazione |
 | template | modello | una composizione salvata da cui creare un'abitudine | |
 | column | colonna | un riquadro della schermata dell'abitudine | |
