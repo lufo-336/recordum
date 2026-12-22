@@ -43,10 +43,12 @@ public class BackupHistoryViewModelTests
         s.Vm.Rows.Should().ContainSingle().Which.Kind.Should().Be("Manual");
     }
 
-    private sealed class SlowLog(TaskCompletionSource gate) : IBackupLogService
+    /// <summary>Ogni lettura aspetta il suo turno, nell'ordine in cui è partita.</summary>
+    private sealed class SlowLog(params TaskCompletionSource[] gates) : IBackupLogService
     {
+        private int _reads;
         public Task RecordAsync(BackupLog row, CancellationToken ct = default) => throw new NotSupportedException();
-        public async Task<IReadOnlyList<BackupLog>> ListAsync(int take = 50, CancellationToken ct = default) { await gate.Task; return [Row("/x")]; }
+        public async Task<IReadOnlyList<BackupLog>> ListAsync(int take = 50, CancellationToken ct = default) { await gates[_reads++].Task; return [Row("/x")]; }
         public Task<BackupLog?> GetAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
         public Task DeleteAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
     }
@@ -54,11 +56,14 @@ public class BackupHistoryViewModelTests
     [Fact]
     public async Task Two_reads_at_once_do_not_show_every_backup_twice()
     {
-        var gate = new TaskCompletionSource();
-        var vm = new BackupHistoryViewModel(new SlowLog(gate), new FakeFolderOpener(), new FakeClock(), new FakeConfirmationDialog());
-        var both = Task.WhenAll(vm.LoadAsync(), vm.LoadAsync());
-        gate.SetResult();
-        await both;
+        // Finiscono una dopo l'altra, come sul thread dell'interfaccia: liberate insieme, qui le due riprese girano in parallelo.
+        var (one, two) = (new TaskCompletionSource(), new TaskCompletionSource());
+        var vm = new BackupHistoryViewModel(new SlowLog(one, two), new FakeFolderOpener(), new FakeClock(), new FakeConfirmationDialog());
+        var (first, second) = (vm.LoadAsync(), vm.LoadAsync());
+        one.SetResult();
+        await first;
+        two.SetResult();
+        await second;
         vm.Rows.Should().ContainSingle();
     }
 
