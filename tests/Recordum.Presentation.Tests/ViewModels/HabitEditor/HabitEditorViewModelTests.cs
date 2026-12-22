@@ -20,8 +20,66 @@ public class HabitEditorViewModelTests
     private readonly FakeAppSettingService _appSettings = new();
     private readonly FakeReferenceData _refData = new();
     private readonly FakeEventBus _events = new();
+    private readonly FakeHabitTemplateService _templates = new();
 
-    private HabitEditorViewModel CreateSut() => new(_nodes, _configs, _goals, _metrics, _notifications, _tags, _appSettings, _refData, new RecentColorStore(_appSettings), new FavoriteColorStore(_appSettings), new FakeScreenColorPicker(), new FakeHabitUiPrefsService(), new FakeScaleTemplateService(), _events);
+    private HabitEditorViewModel CreateSut() => new(_nodes, _configs, _goals, _metrics, _notifications, _tags, _appSettings, _refData, new RecentColorStore(_appSettings), new FavoriteColorStore(_appSettings), new FakeScreenColorPicker(), new FakeHabitUiPrefsService(), new FakeScaleTemplateService(), _events, templates: _templates);
+
+    private async Task<(HabitEditorViewModel Sut, Guid Id)> LoadedAsync(NodeType type)
+    {
+        var id = Guid.NewGuid();
+        _nodes.Store[id] = new HabitNode { Id = id, NodeType = type, HabitType = type == NodeType.Habit ? HabitType.Action : null, Name = "Palestra", Color = "#16A34A" };
+        var sut = CreateSut();
+        await sut.LoadAsync(id);
+        return (sut, id);
+    }
+
+    [Fact]
+    public async Task A_group_is_saved_as_a_template_and_again_only_after_a_change()
+    {
+        var (sut, id) = await LoadedAsync(NodeType.Group);
+        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeTrue();
+
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);   // un doppio clic
+
+        _templates.SavedNodes.Should().Equal(id);
+        sut.TemplateSaved.Should().BeTrue();
+        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeFalse();
+
+        sut.Name = "Palestra, settimana B";
+        sut.TemplateSaved.Should().BeFalse("il modello salvato non è più questo");
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);
+        _templates.SavedNodes.Should().Equal(id, id);
+
+        sut.Goal.TargetValue = 3;
+        sut.TemplateSaved.Should().BeFalse("anche l'obiettivo del gruppo fa parte del modello");
+
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);
+        await sut.LoadAsync(id);
+        sut.TemplateSaved.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_template_that_does_not_save_says_so()
+    {
+        var (sut, _) = await LoadedAsync(NodeType.Group);
+        _templates.NextException = new IOException("disco pieno");
+
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);
+
+        sut.TemplateSaved.Should().BeFalse();
+        sut.StatusText.Should().Contain("disco pieno");
+        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_habit_is_saved_as_a_template_from_the_creator_not_from_here()
+    {
+        var (sut, _) = await LoadedAsync(NodeType.Habit);
+        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeFalse();
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);
+        _templates.SavedNodes.Should().BeEmpty();
+    }
 
     [Fact]
     public async Task LoadAsync_with_null_clears_node()

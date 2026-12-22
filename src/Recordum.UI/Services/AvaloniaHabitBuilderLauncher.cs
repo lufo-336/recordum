@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.UI.Views;
 using Recordum.UI.Views.HabitBuilder;
@@ -31,6 +32,7 @@ public sealed class AvaloniaHabitBuilderLauncher(IServiceProvider services, Func
         vm.SetParent(parentId);
         await vm.InitializeAsync(ct).ConfigureAwait(true);   // i selettori di unita' e scala prima di aprire
         if (templateId is { } id) await vm.LoadTemplateAsync(id, ct).ConfigureAwait(true);   // riempito prima di mostrarlo
+        vm.MarkPristine();
 
         var view = new HabitBuilderView { DataContext = vm };
         var window = new RecordumWindow
@@ -42,6 +44,7 @@ public sealed class AvaloniaHabitBuilderLauncher(IServiceProvider services, Func
             MinHeight = 480,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = view,
+            ClosesOnEscape = true,
         };
 
         void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -50,8 +53,27 @@ public sealed class AvaloniaHabitBuilderLauncher(IServiceProvider services, Func
                 window.Close();
         }
 
+        // «Annulla» è una scelta; Esc, la X e Alt+F4 possono scappare: con qualcosa di composto si chiede (TEL5-21).
+        var leaving = false;
+        var asking = false;
+        async void OnClosing(object? sender, WindowClosingEventArgs e)
+        {
+            if (leaving || !vm.HasUnsavedEdits) return;
+            e.Cancel = true;
+            if (asking) return;
+            asking = true;
+            try
+            {
+                leaving = await services.GetRequiredService<IConfirmationDialog>()
+                    .ConfirmAsync(Strings.HabitBuilder_Discard_Title, Strings.HabitBuilder_Discard_Message, Strings.Confirm_Discard).ConfigureAwait(true);
+            }
+            finally { asking = false; }
+            if (leaving) window.Close();
+        }
+
+        window.Closing += OnClosing;
         vm.PropertyChanged += OnVmPropertyChanged;
-        view.CancelButton.Click += (_, _) => window.Close();
+        view.CancelButton.Click += (_, _) => { leaving = true; window.Close(); };
         WindowCreatedForTests?.Invoke(window);
         try
         {

@@ -83,25 +83,26 @@
                       <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                         <ctl:ColorSwatchPicker x:Name="SwatchPicker" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{CompiledBinding HasHabit}"
                                                Color="{CompiledBinding ColorHex, Mode=TwoWay, TargetNullValue=#808080}"/>
-                        <ComboBox x:Name="HabitBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" MaxDropDownHeight="360"
+                        <ctl:ChoiceBox x:Name="HabitBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" MaxDropDownHeight="360"
                                   ItemsSource="{CompiledBinding AvailableHabits}" SelectedItem="{CompiledBinding SelectedHabit, Mode=TwoWay}"
-                                  PlaceholderText="{x:Static res:Strings.Charts_Builder_PickHabit}" TextSearch.TextBinding="{CompiledBinding Name, DataType={x:Type dto:HomeTreeRow}}"
+                                  PlaceholderText="{x:Static res:Strings.Charts_Builder_PickHabit}"
+                                  TextSearch.TextBinding="{CompiledBinding Name, DataType={x:Type dto:HomeTreeRow}}"
                                   AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_Habit}">
-                          <ComboBox.ItemTemplate>
+                          <ctl:ChoiceBox.ItemTemplate>
                             <DataTemplate x:DataType="dto:HomeTreeRow">
                               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                 <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
                                 <TextBlock Grid.Column="1" Text="{CompiledBinding Name}" TextTrimming="CharacterEllipsis"/>
                               </Grid>
                             </DataTemplate>
-                          </ComboBox.ItemTemplate>
+                          </ctl:ChoiceBox.ItemTemplate>
                           <!-- Scelta, il colore lo dice già la tessera accanto. -->
-                          <ComboBox.SelectionBoxItemTemplate>
+                          <ctl:ChoiceBox.SelectionBoxItemTemplate>
                             <DataTemplate x:DataType="dto:HomeTreeRow">
                               <TextBlock Text="{CompiledBinding Name}" TextTrimming="CharacterEllipsis"/>
                             </DataTemplate>
-                          </ComboBox.SelectionBoxItemTemplate>
-                        </ComboBox>
+                          </ctl:ChoiceBox.SelectionBoxItemTemplate>
+                        </ctl:ChoiceBox>
                         <Button x:Name="RenameButton" Grid.Column="2" Classes="rowicon" Margin="4,0,0,0" Command="{CompiledBinding RenameCommand}" Click="OnRename"
                                 IsVisible="{CompiledBinding HasHabit}" ToolTip.Tip="{x:Static res:Strings.Charts_Builder_Label}" AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_Label}">
                           <Path Classes="menuicon" Data="{StaticResource Icon.Pencil}"/>
@@ -114,15 +115,16 @@
                         </Button>
                       </Grid>
                       <TextBlock x:Name="GoneText" Classes="settingshint" Text="{x:Static res:Strings.Charts_Builder_Gone}" IsVisible="{CompiledBinding IsGone}"/>
-                      <ComboBox x:Name="MeasureBox" HorizontalAlignment="Stretch" MinWidth="0" IsVisible="{CompiledBinding HasSeveralMeasures}"
+                      <ctl:ChoiceBox x:Name="MeasureBox" HorizontalAlignment="Stretch" MinWidth="0" IsVisible="{CompiledBinding HasSeveralMeasures}"
                                 ItemsSource="{CompiledBinding Measures}" SelectedItem="{CompiledBinding SelectedMeasure, Mode=TwoWay}"
-                                ToolTip.Tip="{x:Static res:Strings.Charts_Builder_Metric}" AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_Metric}">
-                        <ComboBox.ItemTemplate>
+                                ToolTip.Tip="{x:Static res:Strings.Charts_Builder_Metric}" AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_Metric}"
+                                TextSearch.TextBinding="{CompiledBinding Name, DataType={x:Type pch:ChartMeasure}}">
+                        <ctl:ChoiceBox.ItemTemplate>
                           <DataTemplate x:DataType="pch:ChartMeasure">
                             <TextBlock Text="{CompiledBinding Name}" TextTrimming="CharacterEllipsis"/>
                           </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                      </ComboBox>
+                        </ctl:ChoiceBox.ItemTemplate>
+                      </ctl:ChoiceBox>
                       <TextBox x:Name="LabelBox" Text="{CompiledBinding Label, Mode=TwoWay}" PlaceholderText="{CompiledBinding AutoName}" IsVisible="{CompiledBinding ShowsLabel}"
                                ToolTip.Tip="{x:Static res:Strings.Charts_Builder_Label}" AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_Label}"/>
                     </StackPanel>

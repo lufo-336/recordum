@@ -31,6 +31,21 @@ public class ResetTimeSectionViewModelTests
         sut.Status.Should().Be(EditorStatus.Saved);
     }
 
+    /// <summary>L'ora si scrive come nelle Impostazioni: anche «5:00», «5.30» e «5», e poi si legge per intero.</summary>
+    [Theory]
+    [InlineData("5:00", 5, 0, "05:00")]
+    [InlineData("5.30", 5, 30, "05:30")]
+    [InlineData(" 4 ", 4, 0, "04:00")]
+    public async Task An_hour_is_understood_the_way_people_write_it(string typed, int hour, int minute, string shown)
+    {
+        var (sut, node) = Create();
+        sut.ResetTimeText = typed;
+        await Task.Delay(20);
+        _nodes.Store[node.Id].ResetTime.Should().Be(new TimeOnly(hour, minute));
+        sut.ResetTimeText.Should().Be(shown);
+        sut.Status.Should().Be(EditorStatus.Saved);
+    }
+
     [Fact]
     public async Task Empty_text_clears_ResetTime()
     {
@@ -47,6 +62,7 @@ public class ResetTimeSectionViewModelTests
         sut.ResetTimeText = "25:99";
         await Task.Delay(20);
         sut.Status.Should().Be(EditorStatus.Error);
+        sut.ErrorMessage.Should().Be(Recordum.Presentation.Resources.Strings.Settings_General_DailyResetTime_Error);
         _nodes.Store[node.Id].ResetTime.Should().Be(new TimeOnly(8, 0));
     }
 

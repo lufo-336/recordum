@@ -33,10 +33,14 @@ public sealed partial class GoalProgressCardViewModel(
     /// <summary>«Mancano 9 giorni», «Raggiunto»; vuoto quando il periodo si sposta con i giorni.</summary>
     [ObservableProperty] private string _remaining = string.Empty;
 
+    /// <summary>L'obiettivo caricato; null senza. Lo legge il gruppo, che non ha registrazioni sue e conta i giorni completi.</summary>
+    internal Goal? Active { get; private set; }
+
     /// <summary>Azzera la scheda obiettivo quando l'abitudine non ne mostra uno (es. frequenza Libera).</summary>
     public void Clear()
     {
         IsEmpty = true;
+        Active = null;
         Name = string.Empty;
         Actual = 0m;
         Target = 0m;
@@ -52,14 +56,15 @@ public sealed partial class GoalProgressCardViewModel(
     {
         ArgumentNullException.ThrowIfNull(node);
         var goal = await goals.GetActiveAsync(node.Id, ct).ConfigureAwait(true);
-        if (goal is null)
+        if (goal is null or { TargetValue: <= 0m })   // un traguardo di zero lo creava la vecchia Configura da un nome solo
         {
             Clear();
             return;
         }
 
         IsEmpty = false;
-        Name = goal.Name;
+        Active = goal;
+        Name = goal.Name == node.Name ? string.Empty : goal.Name;   // il nome dell'abitudine sta già in testa
         Target = goal.TargetValue;
         var (from, to) = GoalWindow.Of(goal, day.DayOf(node.CreatedAt), day.Today(clock));
         DaysLeft = ResolveDaysLeft(goal, day, clock);

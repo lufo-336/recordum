@@ -29,6 +29,82 @@ public class TimerSectionViewModelTests
         _configs.Store[_node.Id].HasIntegratedTimer.Should().BeTrue();
     }
 
+    /// <summary>Con la spunta e nessuna modalità il cronometro non compariva: chi lo accendeva non vedeva cambiare niente.</summary>
+    [Fact]
+    public async Task Turning_the_timer_on_gives_a_stopwatch_straight_away()
+    {
+        var sut = CreateSut();
+        sut.TimerMode.Should().BeNull();
+
+        sut.HasIntegratedTimer = true;
+        await Task.Delay(20);
+
+        sut.TimerMode.Should().Be(TimerMode.Stopwatch);
+        _configs.Store[_node.Id].TimerMode.Should().Be(TimerMode.Stopwatch);
+    }
+
+    [Fact]
+    public async Task Turning_the_timer_off_and_on_keeps_its_mode()
+    {
+        var sut = CreateSut();
+        await sut.AddSegmentCommand.ExecuteAsync(null);
+        sut.TimerMode = TimerMode.Session;
+        sut.HasIntegratedTimer = true;
+        sut.HasIntegratedTimer = false;
+        sut.HasIntegratedTimer = true;
+        await Task.Delay(20);
+
+        sut.TimerMode.Should().Be(TimerMode.Session);
+        _configs.Store[_node.Id].TimerMode.Should().Be(TimerMode.Session);
+    }
+
+    /// <summary>Il conto alla rovescia e il «cronometro principale» non sono mai esistiti oltre la scelta: il tempo saliva e basta.
+    /// Si dice quello che l'abitudine fa, senza riscrivere ciò che è salvato.</summary>
+    [Theory]
+    [InlineData(TimerMode.Countdown)]
+    [InlineData(TimerMode.Primary)]
+    public async Task A_mode_that_never_worked_reads_as_the_stopwatch_it_is(TimerMode saved)
+    {
+        var sut = new TimerSectionViewModel(_configs);
+        await sut.LoadAsync(_node, new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = _node.Id, HasIntegratedTimer = true, TimerMode = saved });
+        await Task.Delay(20);
+
+        sut.TimerMode.Should().Be(TimerMode.Stopwatch);
+        _configs.Store.Should().BeEmpty("aprire Configura non salva niente");
+    }
+
+    [Fact]
+    public async Task The_first_segment_completes_the_interval_timer_that_was_waiting_for_it()
+    {
+        var sut = CreateSut();
+        sut.TimerMode = TimerMode.Session;
+        sut.Status.Should().Be(EditorStatus.Error);
+
+        await sut.AddSegmentCommand.ExecuteAsync(null);
+
+        _configs.Store[_node.Id].TimerMode.Should().Be(TimerMode.Session);
+        _configs.Store[_node.Id].SessionBaseTimer.Should().BeTrue();
+        sut.Status.Should().Be(EditorStatus.Saved);
+        sut.ErrorMessage.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Without_its_last_segment_the_interval_timer_goes_back_to_a_stopwatch()
+    {
+        var sut = CreateSut();
+        await sut.AddSegmentCommand.ExecuteAsync(null);
+        await sut.AddSegmentCommand.ExecuteAsync(null);
+        sut.TimerMode = TimerMode.Session;
+
+        await sut.RemoveSegmentCommand.ExecuteAsync(sut.Segments[0]);
+        sut.TimerMode.Should().Be(TimerMode.Session);
+        await sut.RemoveSegmentCommand.ExecuteAsync(sut.Segments[0]);
+        await Task.Delay(20);
+
+        sut.TimerMode.Should().Be(TimerMode.Stopwatch);
+        _configs.Store[_node.Id].TimerMode.Should().Be(TimerMode.Stopwatch);
+    }
+
     [Fact]
     public async Task Session_mode_without_segments_is_error()
     {

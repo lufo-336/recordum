@@ -78,7 +78,7 @@ public partial class ColorSwatchPicker : UserControl
     private readonly RowPreview _previewDark = new() { Variant = ThemeVariant.Dark };
     private readonly StackPanel _advanced = new() { Name = "AdvancedPanel", IsVisible = false };
     private readonly Button _advancedToggle = new() { Name = "AdvancedToggle" };
-    private readonly Avalonia.Controls.Shapes.Path _chevron = new() { Width = 12, Height = 12, Stretch = Stretch.Uniform, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round };
+    private readonly Avalonia.Controls.Shapes.Path _chevron = new() { MaxWidth = 12, MaxHeight = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Stretch = Stretch.Uniform, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round };
 
     public ColorSwatchPicker()
     {

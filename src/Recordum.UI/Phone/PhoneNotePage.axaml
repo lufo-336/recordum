@@ -28,6 +28,9 @@
       <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
     </Style>
+    <Style Selector="ListBox#VersionsList > ListBoxItem" x:DataType="vm:NoteVersionRowViewModel">
+      <Setter Property="AutomationProperties.Name" Value="{CompiledBinding AccessibleName}"/>
+    </Style>
     <Style Selector="Button#SaveButton">
       <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
@@ -75,9 +78,11 @@
       <Setter Property="Opacity" Value="0.45"/>
     </Style>
     <Style Selector="Path.note-icon">
-      <Setter Property="Width" Value="12"/>
-      <Setter Property="Height" Value="12"/>
+      <Setter Property="MaxWidth" Value="12"/>
+      <Setter Property="MaxHeight" Value="12"/>
       <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="StrokeThickness" Value="1.6"/>
       <Setter Property="StrokeLineCap" Value="Round"/>
       <Setter Property="StrokeJoin" Value="Round"/>
@@ -109,7 +114,7 @@
                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                 AutomationProperties.Name="{x:Static res:Strings.Phone_Note_Back}"
                 ToolTip.Tip="{x:Static res:Strings.Phone_Note_Back}">
-          <Path Data="{StaticResource Icon.ChevronRight}" Width="18" Height="18" Stretch="Uniform"
+          <Path Data="{StaticResource Icon.ChevronRight}" MaxWidth="18" MaxHeight="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                 StrokeThickness="1.75" StrokeLineCap="Round" StrokeJoin="Round"
                 Stroke="{DynamicResource Brush.TextMuted}" RenderTransform="scaleX(-1)" RenderTransformOrigin="50%,50%"/>
         </Button>
@@ -178,7 +183,7 @@
                     IsVisible="{CompiledBinding CanCapturePhoto}"
                     ToolTip.Tip="{x:Static res:Strings.Diario_QuickEntry_TakePhoto}"
                     AutomationProperties.Name="{x:Static res:Strings.Diario_QuickEntry_TakePhoto}">
-              <Path Data="{StaticResource Icon.Camera}" Width="18" Height="18" Stretch="Uniform"
+              <Path Data="{StaticResource Icon.Camera}" MaxWidth="18" MaxHeight="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                     Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
                     StrokeLineCap="Round" StrokeJoin="Round"/>
             </Button>
@@ -231,14 +236,14 @@
     <Border x:Name="HistoryPane" Background="{DynamicResource Brush.Background}" Padding="12,10,12,12"
             IsVisible="{CompiledBinding IsShowingHistory}">
       <DockPanel>
-        <Button DockPanel.Dock="Top" x:Name="HistoryBackButton" Classes="ghost" HorizontalAlignment="Left" Padding="6,2"
+        <Button DockPanel.Dock="Top" x:Name="HistoryBackButton" AutomationProperties.Name="{x:Static res:Strings.Notes_Column_Back}" Classes="ghost" HorizontalAlignment="Left" Padding="6,2"
                 Command="{CompiledBinding HideHistoryCommand}">
           <StackPanel Orientation="Horizontal" Spacing="4">
             <Path Classes="note-icon" Data="{StaticResource Icon.ChevronRight}" RenderTransform="scaleX(-1)" RenderTransformOrigin="50%,50%"/>
             <TextBlock Text="{x:Static res:Strings.Notes_Column_Back}"/>
           </StackPanel>
         </Button>
-        <ListBox DockPanel.Dock="Top" x:Name="VersionsList" Margin="0,8,0,0" MaxHeight="200" Background="Transparent"
+        <ListBox DockPanel.Dock="Top" x:Name="VersionsList" AutomationProperties.Name="{x:Static res:Strings.Notes_History}" Margin="0,8,0,0" MaxHeight="200" Background="Transparent"
                  ItemsSource="{CompiledBinding History.Versions}" SelectedItem="{CompiledBinding History.SelectedVersion}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:NoteVersionRowViewModel">

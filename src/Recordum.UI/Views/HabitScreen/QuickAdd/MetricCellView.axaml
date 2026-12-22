@@ -42,19 +42,19 @@
     <Panel VerticalAlignment="Center">
       <StackPanel x:Name="MeasuredPanel" Orientation="Horizontal"
                   IsVisible="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static qa:MetricInputKind.Measured}}">
-        <TextBox x:Name="IntegerBox" Width="90" Text="{CompiledBinding IntegerValue, Mode=TwoWay, Converter={x:Static conv:SheetNumberConverter.Whole}}"
+        <TextBox x:Name="IntegerBox" AutomationProperties.Name="{CompiledBinding Name}" Width="90" Text="{CompiledBinding IntegerValue, Mode=TwoWay, Converter={x:Static conv:SheetNumberConverter.Whole}}"
                  IsVisible="{CompiledBinding Type, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:MetricType.Integer}}"/>
-        <TextBox x:Name="DecimalBox" Width="90" Text="{CompiledBinding DecimalValue, Mode=TwoWay, Converter={x:Static conv:SheetNumberConverter.Fractional}}"
+        <TextBox x:Name="DecimalBox" AutomationProperties.Name="{CompiledBinding Name}" Width="90" Text="{CompiledBinding DecimalValue, Mode=TwoWay, Converter={x:Static conv:SheetNumberConverter.Fractional}}"
                  IsVisible="{CompiledBinding Type, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:MetricType.Decimal}}"/>
         <StackPanel x:Name="DurationPanel" Orientation="Horizontal" IsVisible="{CompiledBinding IsDuration}">
-          <TextBox x:Name="DurationBox" Width="70" Text="{CompiledBinding DurationValue, Mode=TwoWay}"/>
-          <ComboBox x:Name="DurationUnitBox" Width="96" Margin="4,0,0,0"
+          <TextBox x:Name="DurationBox" AutomationProperties.Name="{CompiledBinding Name}" Width="70" Text="{CompiledBinding DurationValue, Mode=TwoWay}"/>
+          <ctl:ChoiceBox x:Name="DurationUnitBox" AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Field_Unit}" Width="96" Margin="4,0,0,0"
                     ItemsSource="{x:Static qa:SeriesCellViewModel.TimeUnitOptions}"
                     SelectedValueBinding="{CompiledBinding Unit}" DisplayMemberBinding="{CompiledBinding Label}"
-                    SelectedValue="{CompiledBinding DurationUnit, Mode=TwoWay}"/>
+                    Value="{CompiledBinding DurationUnit}"/>
         </StackPanel>
       </StackPanel>
-      <TextBox x:Name="TextBoxValue" Width="140" Text="{CompiledBinding TextValue, Mode=TwoWay}"
+      <TextBox x:Name="TextBoxValue" AutomationProperties.Name="{CompiledBinding Name}" Width="140" Text="{CompiledBinding TextValue, Mode=TwoWay}"
                IsVisible="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static qa:MetricInputKind.Text}}"/>
       <StackPanel x:Name="ScalePanel"
                   IsVisible="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static qa:MetricInputKind.Scale}}">
@@ -62,11 +62,11 @@
                    Margin="0,0,0,2" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Accent}"/>
         <!-- Il VM semina il minimo, quindi lo slider non e' mai null: si registra il valore vero (GIO-23). Le tacche
              (una per intero se sono al piu' 12, altrimenti gli scaglioni) vengono da Points, non dal passo. -->
-        <Slider x:Name="ScaleSlider" Minimum="{CompiledBinding Min}" Maximum="{CompiledBinding Max}"
+        <Slider x:Name="ScaleSlider" AutomationProperties.Name="{CompiledBinding Name}" Minimum="{CompiledBinding Min}" Maximum="{CompiledBinding Max}"
                 Value="{CompiledBinding SliderValue, Mode=TwoWay}"
                 IsSnapToTickEnabled="True" TickFrequency="{CompiledBinding Step}"/>
         <ctl:ScaleMarksBar x:Name="ScaleMarks" Margin="10,-6,10,0" ShowNames="False" Points="{CompiledBinding Points}"/>
-        <TextBox x:Name="ScaleValueBox" Width="72" HorizontalAlignment="Center" Margin="0,2,0,0"
+        <TextBox x:Name="ScaleValueBox" AutomationProperties.Name="{CompiledBinding Name}" Width="72" HorizontalAlignment="Center" Margin="0,2,0,0"
                  Text="{CompiledBinding ValueText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
         <Grid Margin="8,1,8,0" IsVisible="{CompiledBinding ShowReferencePoints}">
           <TextBlock x:Name="ScaleMin" Text="{CompiledBinding ScaleMinLabel}" HorizontalAlignment="Left"

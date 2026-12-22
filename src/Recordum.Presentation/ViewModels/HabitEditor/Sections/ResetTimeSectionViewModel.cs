@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.ViewModels.HabitEditor.Sections;
@@ -13,7 +14,9 @@ public sealed partial class ResetTimeSectionViewModel(IHabitNodeService nodes, I
 
     private readonly IHabitNodeService _nodes = nodes;
     private readonly IResetTimeResolver? _resolver = resolver;
-    private string? _inheritedText;
+
+    /// <summary>L'ora che vale quando la casella è vuota, quella del gruppo o dell'app.</summary>
+    [ObservableProperty] private string? _inheritedText;
 
     /// <summary>"5:00" se l'orario e' proprio; altrimenti quello che l'abitudine eredita (gruppo o app).</summary>
     public override string Summary
@@ -21,11 +24,10 @@ public sealed partial class ResetTimeSectionViewModel(IHabitNodeService nodes, I
         get
         {
             if (!string.IsNullOrWhiteSpace(ResetTimeText))
-                return TimeOnly.TryParseExact(ResetTimeText, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var own)
-                    ? Hm(own) : ResetTimeText;
-            return _inheritedText is null
+                return HourText.TryParse(ResetTimeText, out var own) ? Hm(own) : ResetTimeText;
+            return InheritedText is null
                 ? Strings.Editor_Summary_InheritedBare
-                : string.Format(CultureInfo.CurrentCulture, Strings.Editor_Summary_Inherited, _inheritedText);
+                : string.Format(CultureInfo.CurrentCulture, Strings.Editor_Summary_Inherited, InheritedText);
         }
     }
 
@@ -33,12 +35,12 @@ public sealed partial class ResetTimeSectionViewModel(IHabitNodeService nodes, I
 
     private async Task RefreshInheritedAsync()
     {
-        _inheritedText = null;
+        InheritedText = null;
         if (_resolver is not null && NodeId != Guid.Empty)
         {
             // Un riassunto non deve far fallire il caricamento dell'editor: se il resolver cade, resta "Ereditato".
-            try { _inheritedText = Hm(await _resolver.GetEffectiveResetTimeAsync(NodeId).ConfigureAwait(true)); }
-            catch (Exception) { _inheritedText = null; }
+            try { InheritedText = Hm(await _resolver.GetEffectiveResetTimeAsync(NodeId).ConfigureAwait(true)); }
+            catch (Exception) { InheritedText = null; }
         }
         NotifySummary();
     }
@@ -53,7 +55,7 @@ public sealed partial class ResetTimeSectionViewModel(IHabitNodeService nodes, I
         try
         {
             NodeId = node.Id;
-            ResetTimeText = node.ResetTime?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty;
+            ResetTimeText = node.ResetTime is { } own ? HourText.Full(own) : string.Empty;
         }
         finally { _loading = false; }
         await RefreshInheritedAsync().ConfigureAwait(true);
@@ -71,11 +73,17 @@ public sealed partial class ResetTimeSectionViewModel(IHabitNodeService nodes, I
             });
             return;
         }
-        if (!TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+        if (!HourText.TryParse(value, out var parsed))
         {
-            ErrorMessage = "Reset time must be HH:mm (24h)";
+            ErrorMessage = Strings.Settings_General_DailyResetTime_Error;
             Status = EditorStatus.Error;
             return;
+        }
+        if (HourText.Full(parsed) is var full && full != value)
+        {
+            _loading = true;
+            try { ResetTimeText = full; }
+            finally { _loading = false; }
         }
         _ = ApplyAsync(() => _nodes.UpdateAsync(NodeId, n => n.ResetTime = parsed).AsTask());
     }

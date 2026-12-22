@@ -6,6 +6,7 @@ using Recordum.Core.Abstractions.Theming;
 using Recordum.Core.Enums;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.ViewModels.Settings;
@@ -19,8 +20,6 @@ public sealed partial class GeneralSettingsViewModel(
 {
     internal const string DailyResetTimeKey = "daily_reset_time";
     private const string DefaultDayStart = "00:00";
-    // Il punto è come si scrive l'ora a mano in Italia; la sola ora intera ("4") è la scorciatoia più comune.
-    private static readonly string[] HourFormats = ["H:mm", "HH:mm", "H.mm", "HH.mm", "%H", "HH"];
     private string _savedDayStart = DefaultDayStart;
     private bool _loading;
 
@@ -86,14 +85,14 @@ public sealed partial class GeneralSettingsViewModel(
     partial void OnDailyResetTimeChanged(string value)
     {
         if (_loading) return;
-        if (!TimeOnly.TryParseExact(value?.Trim(), HourFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        if (!HourText.TryParse(value, out var time))
         {
             HasError = true;
             return;
         }
 
         HasError = false;
-        var dayStart = time.ToString("HH:mm", CultureInfo.InvariantCulture);
+        var dayStart = HourText.Full(time);
         if (dayStart != value)
         {
             _loading = true;

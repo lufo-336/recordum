@@ -43,12 +43,14 @@
     <TextBlock Text="{x:Static res:Strings.Unlock_PassphraseLabel}"
                Foreground="{DynamicResource Brush.TextMuted}"
                FontSize="{DynamicResource FontSize.Small}"/>
-    <sec:SecretTextBox Name="PassphraseBox" PasswordChar="•" Text="{Binding Passphrase, Mode=TwoWay}"/>
+    <sec:SecretTextBox Name="PassphraseBox" PasswordChar="•" Text="{Binding Passphrase, Mode=TwoWay}"
+                       AutomationProperties.Name="{x:Static res:Strings.Unlock_PassphraseLabel}"/>
     <StackPanel Name="ConfirmBlock" Spacing="12" IsVisible="{Binding RequiresConfirmation}">
       <TextBlock Text="{x:Static res:Strings.Unlock_ConfirmLabel}"
                  Foreground="{DynamicResource Brush.TextMuted}"
                  FontSize="{DynamicResource FontSize.Small}"/>
-      <sec:SecretTextBox Name="ConfirmBox" PasswordChar="•" Text="{Binding Confirmation, Mode=TwoWay}"/>
+      <sec:SecretTextBox Name="ConfirmBox" PasswordChar="•" Text="{Binding Confirmation, Mode=TwoWay}"
+                         AutomationProperties.Name="{x:Static res:Strings.Unlock_ConfirmLabel}"/>
     </StackPanel>
     <CheckBox Name="RememberBox"
               AutomationProperties.Name="{Binding RememberLabel}"

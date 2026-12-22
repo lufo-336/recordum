@@ -144,26 +144,40 @@ public sealed class GroupFiguresTests : IDisposable
         var none = await LoadAsync();
         none.Items.Should().HaveCount(2);
 
-        var goal = new GoalProgressCardViewModel(new FakeGoalService(), new FakeCompletionService(),
-            new FakeMetricDefinitionService(), new FakeReferenceData(), _clock)
-        { IsEmpty = false, Name = "Allenamenti", Actual = 3, Target = 5 };
+        var goals = new FakeGoalService();
+        await goals.CreateAsync(new Goal { HabitNodeId = _group.Id, Name = "Allenamenti", TargetValue = 5, PeriodType = GoalPeriodType.Open });
+        var goal = new GoalProgressCardViewModel(goals, new FakeCompletionService(), new FakeMetricDefinitionService(), new FakeReferenceData(), _clock);
+        await goal.LoadAsync(_group, Boundary);
         var with = await LoadAsync(goal);
 
         with.Items.Should().HaveCount(3);
-        with.Items[2].Value.Should().Be("3 di 5");
-        with.Items[2].Caption.Should().Be("Allenamenti");
+        with.Items[2].Value.Should().Be("1 di 5");
+        with.Items[2].Caption.Should().Be("Allenamenti · da sempre");
     }
 
-    [Fact]
-    public async Task Goal_figure_falls_back_to_the_generic_caption()
+    /// <summary>Contava le registrazioni fatte sul gruppo, che non esistono: diceva sempre «0 di N».</summary>
+    [Theory]
+    [InlineData(GoalPeriodType.Rolling, "4 di 5", "giorni completi · ultimi 7 giorni")]
+    [InlineData(GoalPeriodType.Fixed, "2 di 5", null)]
+    [InlineData(GoalPeriodType.Open, "6 di 5", "giorni completi · da sempre")]
+    public async Task The_goal_of_a_group_counts_its_complete_days_in_the_period(GoalPeriodType period, string value, string? caption)
     {
-        var goal = new GoalProgressCardViewModel(new FakeGoalService(), new FakeCompletionService(),
-            new FakeMetricDefinitionService(), new FakeReferenceData(), _clock)
-        { IsEmpty = false, Name = "", Actual = 1, Target = 2 };
+        Child("a", 1, Range(18, 28), Set(20, 21, 23, 24, 26, 27, 28));
+        Child("b", 1, Range(18, 28), Set(20, 21, 22, 23, 24, 26, 28));   // il 22 e il 27 a metà
+        var goals = new FakeGoalService();
+        await goals.CreateAsync(new Goal
+        {
+            HabitNodeId = _group.Id, Name = "G", TargetValue = 5, PeriodType = period, RollingDays = period == GoalPeriodType.Rolling ? 7 : null,
+            PeriodStart = period == GoalPeriodType.Fixed ? D(19) : null, PeriodEnd = period == GoalPeriodType.Fixed ? D(22) : null,
+        });
+        var goal = new GoalProgressCardViewModel(goals, new FakeCompletionService(), new FakeMetricDefinitionService(), new FakeReferenceData(), _clock);
+        await goal.LoadAsync(_group, Boundary);
 
         var vm = await LoadAsync(goal);
 
-        vm.Items[2].Caption.Should().Be("obiettivo del gruppo");
+        vm.Items[2].Value.Should().Be(value);
+        vm.Items[2].Caption.Should().Be(caption ?? $"giorni completi · {Recordum.Presentation.Formatting.DayText.Range(D(19), D(22))}",
+            "il nome del gruppo sta già in testa: qui si dice che cosa conta e in quanto tempo");
     }
 
     [Fact]

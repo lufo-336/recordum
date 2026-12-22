@@ -45,9 +45,10 @@
             Classes.dropafter="{CompiledBinding DropEdge, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:RowDropEdge.After}}">
       <Grid x:Name="MenuHost" ColumnDefinitions="Auto,Auto,*,Auto">
         <ToggleButton x:Name="Chevron" Grid.Column="0" Classes="chevron" Margin="4,0,0,0" VerticalAlignment="Center"
+                      AutomationProperties.Name="{CompiledBinding Name, StringFormat={x:Static res:Strings.Home_Group_Toggle}}"
                       IsChecked="{CompiledBinding IsExpanded, Mode=TwoWay}">
           <!-- Data e Stroke arrivano dallo stile `.chevron` e cambiano con :checked. -->
-          <Path Width="13" Height="13" Stretch="Uniform"
+          <Path MaxWidth="13" MaxHeight="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                 StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"/>
         </ToggleButton>
 

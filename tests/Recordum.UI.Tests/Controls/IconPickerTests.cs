@@ -42,6 +42,31 @@ public class IconPickerTests
         finally { w.Close(); }
     }
 
+    /// <summary>Senza icona il pulsante era un riquadro vuoto: si vedeva una casella, non che lì si sceglie un'icona.</summary>
+    [AvaloniaFact]
+    public void Without_an_icon_the_button_still_shows_what_it_is_for()
+    {
+        var picker = new IconPicker { Icon = null };
+        var w = new Window { Content = picker };
+        w.Show();
+        try
+        {
+            var glyph = picker.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(p => p.Name == "TriggerGlyph");
+            Avalonia.Media.Geometry Icon(string key) => (Avalonia.Media.Geometry)Avalonia.Application.Current!.FindResource(key)!;
+
+            glyph.Data.Should().BeSameAs(Icon("Icon.Plus"));
+            glyph.Classes.Should().Contain("invite");
+
+            picker.Icon = "Icon.Heart";
+            glyph.Data.Should().BeSameAs(Icon("Icon.Heart"));
+            glyph.Classes.Should().NotContain("invite", "un'icona scelta non è un segnaposto");
+
+            picker.Icon = null;
+            glyph.Data.Should().BeSameAs(Icon("Icon.Plus"));
+        }
+        finally { w.Close(); }
+    }
+
     [AvaloniaFact]
     public void The_grid_offers_the_habit_icons_only_each_with_a_name_and_search_filters_it()
     {

@@ -20,14 +20,9 @@ public partial class ConfigRow : UserControl
     public static readonly StyledProperty<bool> IsOpenProperty =
         AvaloniaProperty.Register<ConfigRow, bool>(nameof(IsOpen));
 
-    /// <summary>Un avviso che si vede anche a riga chiusa (l'icona col tooltip): l'inizio della giornata rilegge lo storico.</summary>
-    public static readonly StyledProperty<string?> WarningProperty =
-        AvaloniaProperty.Register<ConfigRow, string?>(nameof(Warning));
-
     public SectionViewModelBase? Section { get => GetValue(SectionProperty); set => SetValue(SectionProperty, value); }
     public SectionPart Part { get => GetValue(PartProperty); set => SetValue(PartProperty, value); }
     public bool IsOpen { get => GetValue(IsOpenProperty); set => SetValue(IsOpenProperty, value); }
-    public string? Warning { get => GetValue(WarningProperty); set => SetValue(WarningProperty, value); }
 
     private SectionViewModelBase? _hooked;
 
@@ -43,11 +38,6 @@ public partial class ConfigRow : UserControl
         base.OnPropertyChanged(change);
         if (change.Property == SectionProperty || change.Property == PartProperty) Rehook();
         else if (change.Property == IsOpenProperty) ApplyOpen();
-        else if (change.Property == WarningProperty)
-        {
-            WarningIcon.IsVisible = !string.IsNullOrEmpty(Warning);
-            ToolTip.SetTip(WarningIcon, Warning);
-        }
     }
 
     // L'editor vive piu' della colonna: la riga si iscrive alla sezione solo finche' e' nell'albero, o ogni apertura di
@@ -104,7 +94,7 @@ public partial class ConfigRow : UserControl
     {
         if (Part == SectionPart.Main && Section is not null) Section.IsExpanded = IsOpen;
         if (IsOpen && ContentHost.Child is null && Section is not null) ContentHost.Child = SectionContent.Build(Section, Part);
-        ContentHost.IsVisible = IsOpen && ContentHost.Child is not null;
+        OpenPanel.IsVisible = IsOpen && ContentHost.Child is not null;
         Chevron.RenderTransform = IsOpen ? new RotateTransform(90) : null;   // la freccia a destra diventa in giu'
     }
 }

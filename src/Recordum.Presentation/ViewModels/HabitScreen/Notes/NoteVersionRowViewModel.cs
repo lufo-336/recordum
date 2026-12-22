@@ -1,10 +1,10 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Recordum.Core.Abstractions.Services.Dtos;
+using Recordum.Presentation.Formatting;
 
 namespace Recordum.Presentation.ViewModels.HabitScreen.Notes;
 
-public sealed partial class NoteVersionRowViewModel(NoteVersion version, bool isCurrent) : ObservableObject
+public sealed partial class NoteVersionRowViewModel(NoteVersion version, bool isCurrent, TimeZoneInfo zone) : ObservableObject
 {
     public NoteVersion Version { get; } = version;
     public Guid Id => Version.Id;
@@ -15,10 +15,15 @@ public sealed partial class NoteVersionRowViewModel(NoteVersion version, bool is
     {
         get
         {
-            var ts = Version.CreatedAt.ToString("d MMM HH:mm", CultureInfo.CurrentCulture);
+            // Salvata in UTC, si legge sull'orologio di chi l'ha scritta (TEL5-16, come la nota).
+            var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(Version.CreatedAt, DateTimeKind.Utc), zone);
+            var ts = DayText.Moment(local);
             return IsCurrent ? $"{ts} · {Recordum.Presentation.Resources.Strings.Notes_History_Current}" : ts;
         }
     }
+
+    /// <summary>La riga detta da un lettore di schermo: quando e che cosa.</summary>
+    public string AccessibleName => $"{TimestampDisplay} · {Summary}";
 
     public string Summary
     {

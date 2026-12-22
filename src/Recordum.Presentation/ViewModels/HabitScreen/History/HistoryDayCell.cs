@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Recordum.Presentation.Formatting;
 
 namespace Recordum.Presentation.ViewModels.HabitScreen.History;
 
@@ -22,8 +23,8 @@ public sealed partial class HistoryDayCell(DateOnly date, bool inRange, bool isT
 
     /// <summary>Quello che legge l'accessibilità per la cella (TEL5-22): la data, e il valore se c'è.</summary>
     public string AccessibleName => Value is { Length: > 0 } v
-        ? $"{Date.ToString("d MMMM", System.Globalization.CultureInfo.CurrentCulture)} · {v}"
-        : Date.ToString("d MMMM", System.Globalization.CultureInfo.CurrentCulture);
+        ? $"{DayText.MonthDay(Date)} · {v}"
+        : DayText.MonthDay(Date);
 
     public bool HasNote => NoteCount > 0;
 

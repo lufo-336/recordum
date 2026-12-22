@@ -14,6 +14,7 @@ using Recordum.Core.Formatting;
 using Recordum.Core.Models;
 using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.Templates;
 using Recordum.Presentation.ViewModels.HabitBuilder.Preview;
 using Recordum.Presentation.Services;
@@ -210,6 +211,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     public async Task InitializeAsync(CancellationToken ct = default)
     {
         AvailableUnits.Clear();
+        AvailableUnits.Add(UnitChoices.None());
         foreach (var u in await _refData.ListUnitsAsync(ct).ConfigureAwait(true)) AvailableUnits.Add(u);
         AvailableScales.Clear();
         foreach (var s in await _refData.ListScalesAsync(ct).ConfigureAwait(true)) AvailableScales.Add(s);
@@ -338,7 +340,8 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         string Text(string seeded) => OfficialTexts.TemplateText(templateId, seeded);
         var config = payload.Config;
 
-        Name = Text(payload.Node?.Name ?? template.Name);
+        // Un modello dell'utente si chiama come lo chiama l'utente: rinominato, dà il nome nuovo (come InstantiateAsync).
+        Name = template.IsOfficial ? Text(payload.Node?.Name ?? template.Name) : template.Name;
         Description = OfficialTexts.TemplateDescription(template);
         if (!string.IsNullOrWhiteSpace(payload.Node?.Color)) Color = payload.Node.Color;
         Icon = payload.Node?.Icon;
@@ -456,11 +459,13 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     {
         // Il creatore sa comporre solo la sessione; un cronometro semplice o un tempo obiettivo restano a Configura.
         // Disponibile solo con i campi gia' al loro posto (Recompute l'ha acceso), come in una composizione a mano.
-        if (!SessionBrick.IsAvailable || ParseEnum(config.TimerMode, TimerMode.Stopwatch) != TimerMode.Session) return;
+        // Senza un segmento con nome non c'è niente da ripetere: il mattone resta spento, o bloccherebbe la creazione.
+        var named = (segments ?? []).Where(s => !string.IsNullOrWhiteSpace(s.Name)).OrderBy(s => s.SortOrder).ToList();
+        if (!SessionBrick.IsAvailable || named.Count == 0 || ParseEnum(config.TimerMode, TimerMode.Stopwatch) != TimerMode.Session) return;
         SessionBrick.HasSession = true;
         // Via i due segmenti di partenza, uno alla volta (mai Clear su una collezione bindata): il modello dice i suoi.
         while (SessionBrick.Segments.Count > 0) SessionBrick.Segments.RemoveAt(SessionBrick.Segments.Count - 1);
-        foreach (var s in (segments ?? []).Where(s => !string.IsNullOrWhiteSpace(s.Name)).OrderBy(s => s.SortOrder))
+        foreach (var s in named)
             SessionBrick.Segments.Add(new SegmentRowViewModel { Name = text(s.Name!), IsRest = s.IsRest });
         SessionBrick.RestTimerSeconds = config.RestTimerSeconds;
         SessionBrick.TimerAutoPrompt = config.TimerAutoPrompt ?? false;
@@ -469,29 +474,23 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     private void LoadGoal(GoalPayload? goal, Func<string, string> text)
     {
         if (goal is null || !GoalBrick.IsAvailable) return;
-        GoalBrick.HasGoal = true;
-        GoalBrick.Target = goal.Target;
-        GoalBrick.Name = string.IsNullOrWhiteSpace(goal.Name) ? null : text(goal.Name);
-        // Fixed vuole inizio e fine, che il creatore non ha: un modello a mano o di WPF con un periodo fisso si carica
-        // aperto, tenendo traguardo e nome (Configura lo rende di nuovo fisso).
-        var period = ParseEnum(goal.PeriodType, GoalPeriodType.Open);
-        GoalBrick.PeriodType = period == GoalPeriodType.Fixed ? GoalPeriodType.Open : period;
-        GoalBrick.RollingDays = goal.RollingDays;
-        // La finestra mobile senza il suo numero: la riga sta in Avanzate, lo si apre (e la riga del perche' la nomina).
-        if (GoalBrick is { PeriodType: GoalPeriodType.Rolling, RollingDays: not > 0 }) AdvancedOpen = true;
+        GoalBrick.Load(goal.Target, string.IsNullOrWhiteSpace(goal.Name) ? null : text(goal.Name),
+            ParseEnum(goal.PeriodType, GoalPeriodType.Open), goal.RollingDays);
     }
 
     /// <summary>Quanto serve alla scheda di un modello nel selettore, letto dal payload senza caricare un creatore: il colore,
-    /// il tipo che il modello dichiara, se si registra piu' volte al giorno e il gesto del diario. Le stesse regole di
-    /// <see cref="LoadTemplateAsync"/> (repeatable alla radice per i modelli di prima della 2.4).</summary>
-    internal static (string? Color, HabitType Type, bool Repeatable, JournalPrimaryGesture Gesture) DescribeTemplate(string? payloadJson)
-    {
-        var payload = ParseTemplatePayload(payloadJson);
-        return (payload.Node?.Color,
-            ParseEnum(payload.Node?.HabitType, HabitType.Action),
-            payload.Config?.Repeatable ?? payload.RepeatableLegacy ?? false,
-            ParseEnum(payload.UiPrefs?.JournalGesture, JournalPrimaryGesture.Diary));
-    }
+    /// il tipo che il modello dichiara, se si registra piu' volte al giorno e il gesto del diario; di un gruppo, le figlie. Le
+    /// stesse regole di <see cref="LoadTemplateAsync"/> (repeatable alla radice per i modelli di prima della 2.4).</summary>
+    internal static TemplateOutline DescribeTemplate(string? payloadJson) => Outline(ParseTemplatePayload(payloadJson));
+
+    private static TemplateOutline Outline(TemplatePayload payload) => new(
+        payload.Node?.Name ?? string.Empty,
+        payload.Node?.Color,
+        ParseEnum(payload.Node?.NodeType, NodeType.Habit),
+        ParseEnum(payload.Node?.HabitType, HabitType.Action),
+        payload.Config?.Repeatable ?? payload.RepeatableLegacy ?? false,
+        ParseEnum(payload.UiPrefs?.JournalGesture, JournalPrimaryGesture.Diary),
+        payload.Children?.Select(Outline).ToList() ?? []);
 
     private static string[] DaysOf(string? json)
     {
@@ -731,7 +730,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     private void AddField(FieldNature nature)
     {
         if (!CanAddField(nature)) return;
-        var field = new FieldBlockViewModel(nature, DefaultName(nature));
+        var field = new FieldBlockViewModel(nature, DefaultName(nature)) { Units = nature == FieldNature.Time ? AvailableTimeUnits : AvailableUnits };
         field.PropertyChanged += OnFieldChanged;
         Fields.Add(field);
         Recompute();
@@ -809,6 +808,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         // switches itself off rather than leaving an orphaned goal in a draft that stopped deriving
         // Counter (e.g. adding a Text field flips it to Journal) or switched to Free schedule.
         GoalBrick.IsAvailable = DerivedType == HabitType.Counter && !Schedule.IsFree;
+        GoalBrick.Measure = CountedField() is { } counted ? GoalMeasure.Of(MetricOf(counted), UnitOf(counted)) : GoalMeasure.Times;
         // SessionBrickViewModel.OnIsAvailableChanged forces HasSession off (and clears the seeded
         // segments) when it goes false — a tap counter has no per-segment fields to record, so the
         // brick switches itself off rather than leaving orphaned segments in a draft that no longer
@@ -876,27 +876,23 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
                 {
                     BuilderNumberInput.Tolerance => Strings.Editor_Field_ToleranceMinutes,
                     BuilderNumberInput.Rest => Strings.Editor_Field_RestTimerSeconds,
-                    _ => RollingRowWithGap,
+                    _ => Strings.Editor_Goal_HowManyDays,
                 });
             if (Fields.FirstOrDefault(f => f.Nature == FieldNature.Scale && f.ScaleTemplateId is null) is { } scale)
                 return string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_Blocked_Scale, FieldLabel(scale));
             if (Fields.FirstOrDefault(f => f.Nature == FieldNature.Time && f.UnitOfMeasureId is null) is { } time)
                 return string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_Blocked_TimeUnit, FieldLabel(time));
             if (GoalBrick.HasGoal && GoalBrick.Target is not > 0) return Strings.HabitBuilder_Blocked_GoalTarget;
-            if (GoalBrick is { HasGoal: true, PeriodType: GoalPeriodType.Rolling, RollingDays: not > 0 })
-                return string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_Blocked_RollingDays, RollingRowWithGap);
+            if (GoalBrick is { HasGoal: true, AsksDays: true, Days: not > 0 })
+                return string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_Blocked_RollingDays, Strings.Editor_Goal_HowManyDays);
             if (!Schedule.IsFree && Schedule.StreakToleranceMinutes is <= 0 or > ScheduleBrickViewModel.MaxToleranceMinutes)
                 return Strings.HabitBuilder_Blocked_Tolerance;
             if (SessionBrick is { HasSession: true, RestTimerSeconds: <= 0 }) return Strings.HabitBuilder_Blocked_Rest;
+            if (!SessionBrick.IsComplete) return Strings.Editor_Error_SessionRequiresSegment;
             if (!Schedule.IsComplete) return Strings.HabitBuilder_Blocked_Schedule;
             return Strings.HabitBuilder_LaunchHint;
         }
     }
-#pragma warning restore CA1863
-
-    // "Count over the last … days": the Avanzate row, named in the reason with a gap where its number goes.
-#pragma warning disable CA1863 // as above
-    private static string RollingRowWithGap => string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_Goal_RollingRow, "…");
 #pragma warning restore CA1863
 
     private readonly HashSet<BuilderNumberInput> _rejected = [];
@@ -907,8 +903,8 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         if (rejected ? _rejected.Add(input) : _rejected.Remove(input)) RaiseLaunchState();
     }
 
-    // A rejected box counts only while it is part of the composition: the rest without a session, or the window without a
-    // goal, is not on screen and cannot be corrected there.
+    // A rejected box counts only while it is part of the composition: the rest without a session, or the days of a goal that
+    // does not ask for them, are not on screen and cannot be corrected there.
     private BuilderNumberInput? FirstRejectedInput()
     {
         foreach (var input in new[] { BuilderNumberInput.Tolerance, BuilderNumberInput.RollingDays, BuilderNumberInput.Rest })
@@ -916,15 +912,24 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
             if (!_rejected.Contains(input)) continue;
             if (input == BuilderNumberInput.Tolerance && Schedule.IsFree) continue;
             if (input == BuilderNumberInput.Rest && !SessionBrick.HasSession) continue;
-            if (input == BuilderNumberInput.RollingDays && !GoalBrick.HasGoal) continue;
+            if (input == BuilderNumberInput.RollingDays && GoalBrick is not { HasGoal: true, AsksDays: true }) continue;
             return input;
         }
         return null;
     }
 
-    /// <summary>Whether the Avanzate block is open. The view binds its toggle here so a template load can open it when the
-    /// row it needs is in there (a rolling goal without its days).</summary>
-    [ObservableProperty] private bool _advancedOpen;
+    /// <summary>What the goal counts: the first field whose values add up (of a weight or a level a day's total means
+    /// nothing), or none — then it counts the times.</summary>
+    private FieldBlockViewModel? CountedField() =>
+        Fields.FirstOrDefault(f => f.Nature != FieldNature.Text && GoalMeasure.CanAddUp(MetricOf(f), UnitOf(f)));
+
+    private static MetricDefinition MetricOf(FieldBlockViewModel f) => new()
+    {
+        Id = f.Id, Name = FieldLabel(f), Type = f.MetricType, UnitOfMeasureId = f.UnitOfMeasureId, ScaleTemplateId = f.ScaleTemplateId,
+    };
+
+    private UnitOfMeasure? UnitOf(FieldBlockViewModel f) =>
+        f.UnitOfMeasureId is { } id ? AvailableUnits.FirstOrDefault(u => u.Id == id) : null;
 
     private static string FieldLabel(FieldBlockViewModel f) => string.IsNullOrWhiteSpace(f.Name) ? DefaultName(f.Nature) : f.Name.Trim();
 
@@ -1013,7 +1018,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
             SortOrder = i,
         }).ToList();
         var config = BuildConfig(nodeId);
-        var goal = GoalBrick.Build(nodeId, Name.Trim(), metrics.FirstOrDefault()?.Id);
+        var goal = GoalBrick.Build(nodeId, Name.Trim());
         var segments = SessionBrick.HasSession ? SessionBrick.BuildSegments(nodeId) : null;
         // Only the staged definitions a metric actually points at: dropping the field that used one
         // leaves it in the draft (so re-adding the field can pick it again) but it must not be
@@ -1133,7 +1138,9 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
                 .Select(s => new SegmentPayload { Name = s.Name, IsRest = s.IsRest, SortOrder = s.SortOrder })
                 .ToList()
             : null;
-        var firstUnitCode = fields.FirstOrDefault() is { UnitOfMeasureId: { } gid }
+        // Il posto del campo contato: il lettore, senza, prende il primo (i modelli di prima e gli ufficiali).
+        var counted = fields.FindIndex(f => f.Id == GoalBrick.Measure.MetricId);
+        var countedUnitCode = counted >= 0 && fields[counted].UnitOfMeasureId is { } gid
             && unitCodeById.TryGetValue(gid, out var guc) ? guc : null;
 
         var payload = new TemplatePayload
@@ -1180,17 +1187,17 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
                 })
                 .ToList(),
             Segments = segments is { Count: > 0 } ? segments : null,
-            // Il target del goal appartiene alla prima metrica; l'unità è ridondante per il lettore
-            // (che la ignora) ma i seed la portano e la parità semantica la confronta.
-            Goal = GoalBrick.Build(Guid.Empty, Name.Trim(), null) is { } g
+            // L'unità è ridondante per il lettore (che la ignora) ma i seed la portano e la parità semantica la confronta.
+            Goal = GoalBrick.Build(Guid.Empty, Name.Trim()) is { } g
                 ? new GoalPayload
                 {
                     // Il nome solo se e' proprio: assente = quello dell'abitudine.
                     Name = string.IsNullOrWhiteSpace(GoalBrick.Name) ? null : g.Name,
                     Target = g.TargetValue,
-                    Unit = firstUnitCode,
+                    Unit = countedUnitCode,
                     PeriodType = g.PeriodType.ToString(),
                     RollingDays = g.RollingDays,
+                    Metric = counted == 0 || fields.Count == 0 ? null : counted,
                 }
                 : null,
             Units = units.Count > 0 ? units : null,
@@ -1216,6 +1223,9 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         public GoalPayload? Goal { get; set; }
         public List<UnitDefPayload>? Units { get; set; }
         public List<ScaleDefPayload>? Scales { get; set; }
+
+        /// <summary>Le figlie di un gruppo salvato (le scrive <c>HabitTemplateService.CreateFromNodeAsync</c>): qui servono solo a dirle.</summary>
+        public List<TemplatePayload>? Children { get; set; }
 
         /// <summary>Solo lettura: i modelli del creatore prima della 2.4 scrivevano "repeatable" alla radice
         /// (stessa compatibilita' di <c>HabitTemplateService</c>, I5). Il writer non lo produce piu'.</summary>
@@ -1255,6 +1265,8 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         public string? Unit { get; set; }
         public string? PeriodType { get; set; }
         public int? RollingDays { get; set; }
+        /// <summary>Which metric the goal counts, by position; absent = the first, -1 = the times.</summary>
+        public int? Metric { get; set; }
     }
 
     private sealed class UnitDefPayload
@@ -1312,4 +1324,12 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         FieldNature.Text => Strings.HabitBuilder_DefaultField_Text,
         _ => Strings.HabitBuilder_Blocks,
     };
+}
+
+/// <summary>Cosa c'è in un modello, senza caricarlo in un creatore.</summary>
+internal sealed record TemplateOutline(string Name, string? Color, NodeType NodeType, HabitType Type, bool Repeatable,
+    JournalPrimaryGesture Gesture, IReadOnlyList<TemplateOutline> Children)
+{
+    /// <summary>Le abitudini, anche quelle dei sottogruppi; un sottogruppo non è un'abitudine.</summary>
+    public int HabitCount => Children.Sum(c => c.NodeType == NodeType.Group ? c.HabitCount : 1);
 }

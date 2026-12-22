@@ -245,7 +245,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
                 Time = null;
                 _timeEdited = false;
             }
-            else if (TimeOnly.TryParseExact(trimmed, ["HH:mm", "H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
+            else if (HourText.TryParse(trimmed, out var t))
             {
                 IsTimeValid = !IsNew || TryResolveLocalTime(t, out _);
                 Time = t;

@@ -25,7 +25,7 @@
                  Foreground="{DynamicResource Brush.HabitText}"
                  Text="{CompiledBinding DayCount}"
                  IsVisible="{CompiledBinding $parent[head:HabitCommandScope].((vm:HabitScreenViewModel)DataContext).Figures.DailyTarget, Converter={x:Static ObjectConverters.IsNull}}"/>
-      <Button DockPanel.Dock="Left" x:Name="MinusButton" Margin="0,0,6,0" Padding="12,6" Command="{CompiledBinding UndoLastCommand}"
+      <Button DockPanel.Dock="Left" x:Name="MinusButton" Margin="0,0,6,0" Padding="12,6" VerticalAlignment="Stretch" VerticalContentAlignment="Center" Command="{CompiledBinding UndoLastCommand}"
               AutomationProperties.Name="{x:Static res:Strings.HabitScreen_QuickAdd_UndoLast}">
         <Path Classes="record-glyph" Data="{StaticResource Icon.Minus}"/>
       </Button>

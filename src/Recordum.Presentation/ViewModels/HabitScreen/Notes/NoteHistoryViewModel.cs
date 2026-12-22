@@ -19,13 +19,13 @@ public sealed partial class NoteHistoryViewModel(INoteService notes) : Observabl
 
     public event EventHandler? Restored;
 
-    public async Task LoadAsync(Guid noteId, CancellationToken ct = default)
+    public async Task LoadAsync(Guid noteId, TimeZoneInfo zone, CancellationToken ct = default)
     {
         _noteId = noteId;
         var versions = await notes.ListVersionsAsync(noteId, ct).ConfigureAwait(true);
         Versions.Clear();
         for (var i = 0; i < versions.Count; i++)
-            Versions.Add(new NoteVersionRowViewModel(versions[i], isCurrent: i == 0));
+            Versions.Add(new NoteVersionRowViewModel(versions[i], isCurrent: i == 0, zone));
         SelectedVersion = Versions.FirstOrDefault();
     }
 

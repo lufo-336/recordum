@@ -213,18 +213,24 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
         SaveLeftNote(oldValue, EditorMarkdown);
     }
 
-    /// <summary>Salva le modifiche in sospeso della nota scelta (la colonna che si chiude). No-op senza modifiche.</summary>
-    public void SavePending()
+    /// <summary>Salva le modifiche in sospeso della nota scelta (la colonna, la scheda o la finestra che si chiude). No-op
+    /// senza modifiche. Scrive subito, senza rimandare: chiudendo la finestra dopo non c'è più un «dopo».</summary>
+    public async void SavePending()
     {
-        if (SelectedNote is { } row && IsBlankDraft(row)) DiscardLeftNote(row);
-        else if (IsDirty) SaveLeftNote(SelectedNote!, EditorMarkdown);
+        try
+        {
+            await SavePendingAsync().ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // fire-and-forget da una vista che si chiude: l'errore si registra, non deve abbattere l'app
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"SavePending failed: {ex}"); }
+#pragma warning restore CA1031
     }
 
     /// <summary>Salva o scarta la bozza vuota della nota scelta restituendo il task da attendere prima di chiudere.</summary>
     public Task SavePendingAsync()
     {
         if (SelectedNote is { } row && IsBlankDraft(row)) return DiscardLeftNoteCoreAsync(row);
-        if (IsDirty) return SaveLeftNoteCoreAsync(SelectedNote!, EditorMarkdown);
+        if (IsDirty) return PersistAsync(SelectedNote!, EditorMarkdown, CancellationToken.None);
         return Task.CompletedTask;
     }
 
@@ -241,7 +247,6 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
 
     private async Task DiscardLeftNoteCoreAsync(NoteRowViewModel row)
     {
-        await Task.Yield();   // dopo il cambio di nota, come SaveLeftNote
         var photos = await _attachments.ListByNoteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
         if (photos.Count > 0) return;
         await _notes.DeleteAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
@@ -262,6 +267,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
     {
         try
         {
+            await Task.Yield();   // dopo il cambio di nota, come SaveLeftNote
             await DiscardLeftNoteCoreAsync(row).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // fire-and-forget da un setter: l'errore si registra, non deve abbattere l'app
@@ -269,19 +275,14 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
 #pragma warning restore CA1031
     }
 
-    private async Task SaveLeftNoteCoreAsync(NoteRowViewModel row, string body)
-    {
-        // Dopo il cambio di nota, non dentro: il bus pubblica NoteUpdated in modo sincrono e la rilettura che ne segue
-        // vedrebbe ancora la vecchia selezione a metà del setter (misurato: la selezione finiva a null).
-        await Task.Yield();
-        await PersistAsync(row, body, CancellationToken.None).ConfigureAwait(true);
-    }
-
     private async void SaveLeftNote(NoteRowViewModel row, string body)
     {
         try
         {
-            await SaveLeftNoteCoreAsync(row, body).ConfigureAwait(true);
+            // Dopo il cambio di nota, non dentro: il bus pubblica NoteUpdated in modo sincrono e la rilettura che ne segue
+            // vedrebbe ancora la vecchia selezione a metà del setter (misurato: la selezione finiva a null).
+            await Task.Yield();
+            await PersistAsync(row, body, CancellationToken.None).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // fire-and-forget da un setter: l'errore si registra, non deve abbattere l'app
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"SaveLeftNote failed: {ex}"); }
@@ -475,7 +476,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
     {
         if (row is null) return;
         SelectedNote = row;
-        await History.LoadAsync(row.Id, ct).ConfigureAwait(true);
+        await History.LoadAsync(row.Id, _day.TimeZone, ct).ConfigureAwait(true);
         IsShowingHistory = true;
     }
 

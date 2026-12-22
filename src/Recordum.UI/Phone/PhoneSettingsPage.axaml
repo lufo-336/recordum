@@ -38,16 +38,18 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="phone:PhoneSettingsRow">
           <StackPanel>
-            <Button Classes="settingsrow"
+            <Button Classes="settingsrow" AutomationProperties.Name="{CompiledBinding Name}" AutomationProperties.HelpText="{CompiledBinding Status}"
                     Classes.canopen="{CompiledBinding CanOpen}"
                     Opacity="{CompiledBinding RowOpacity}"
                     phone:PhoneSettingsPage.RowName="{CompiledBinding RowName}"
                     Click="OnRowClick">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                <Path Grid.Column="0" Width="20" Height="20" Stretch="Uniform" VerticalAlignment="Center"
-                      Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
-                      StrokeLineCap="Round" StrokeJoin="Round"
-                      Data="{CompiledBinding IconKey, Converter={x:Static conv:IconKeyToGeometryConverter.Instance}}"/>
+                <Panel Grid.Column="0" Width="20" Height="20" VerticalAlignment="Center">
+                  <Path MaxWidth="20" MaxHeight="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
+                        StrokeLineCap="Round" StrokeJoin="Round"
+                        Data="{CompiledBinding IconKey, Converter={x:Static conv:IconKeyToGeometryConverter.Instance}}"/>
+                </Panel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                   <TextBlock Text="{CompiledBinding Name}"
                              FontWeight="SemiBold"
@@ -61,7 +63,7 @@
                              TextTrimming="CharacterEllipsis"
                              Foreground="{DynamicResource Brush.TextMuted}"/>
                 </StackPanel>
-                <Path x:Name="ChevronIcon" Grid.Column="2" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+                <Path x:Name="ChevronIcon" Grid.Column="2" MaxWidth="14" MaxHeight="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                       Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
                       StrokeLineCap="Round" StrokeJoin="Round"
                       Data="{StaticResource Icon.ChevronRight}"

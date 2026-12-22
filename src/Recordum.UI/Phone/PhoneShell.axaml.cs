@@ -136,7 +136,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
             Content = (Page?)_settingsRoot ?? new ComingSoonPage(Strings.Phone_Tab_Settings, null),
         };
 
-        Tabs = new TabbedPage
+        Tabs = new PhoneTabs
         {
             TabPlacement = TabPlacement.Bottom,
             Pages = new System.Collections.ObjectModel.ObservableCollection<Page> { Today, Search, Statistics, Settings },

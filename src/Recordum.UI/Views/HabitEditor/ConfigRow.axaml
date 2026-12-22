@@ -13,20 +13,25 @@
     <ToggleButton x:Name="Header" Classes="configrow"
                   IsChecked="{CompiledBinding $parent[local:ConfigRow].IsOpen, Mode=TwoWay}"
                   AutomationProperties.Name="{CompiledBinding Title}">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+      <Grid ColumnDefinitions="Auto,*,Auto">
         <TextBlock x:Name="TitleText" Grid.Column="0" Text="{CompiledBinding Title}" VerticalAlignment="Center"
                    FontSize="{StaticResource FontSize.Label}" FontWeight="Medium" Foreground="{DynamicResource Brush.Text}"/>
         <TextBlock x:Name="SummaryText" Grid.Column="1" Text="{CompiledBinding Summary}" Margin="12,0,0,0"
                    HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                    FontSize="{StaticResource FontSize.Label}" Foreground="{DynamicResource Brush.TextMuted}"/>
-        <Path x:Name="WarningIcon" Grid.Column="2" Width="13" Height="13" Margin="8,0,0,0" Stretch="Uniform" VerticalAlignment="Center"
-              Data="{StaticResource Icon.AlertTriangle}" Stroke="{DynamicResource Brush.Warning}" StrokeThickness="1.75"
-              StrokeLineCap="Round" StrokeJoin="Round" Fill="Transparent" IsVisible="False"/>
-        <Path x:Name="Chevron" Grid.Column="3" Width="14" Height="14" Margin="8,0,0,0" Stretch="Uniform" VerticalAlignment="Center"
+        <Path x:Name="Chevron" Grid.Column="2" MaxWidth="14" MaxHeight="14" Margin="8,0,0,0" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
               Data="{StaticResource Icon.ChevronRight}" Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
               StrokeLineCap="Round" StrokeJoin="Round"/>
       </Grid>
     </ToggleButton>
-    <Border x:Name="ContentHost" Padding="12,4,4,12" IsVisible="False"/>
+    <Border x:Name="OpenPanel" Padding="12,4,4,12" IsVisible="False">
+      <StackPanel Spacing="6">
+        <Border x:Name="ContentHost"/>
+        <!-- Che cosa non va, accanto a chi l'ha scritto: in fondo alla colonna lo si vedeva solo cercandolo. -->
+        <TextBlock x:Name="ErrorText" Text="{CompiledBinding ErrorMessage}" TextWrapping="Wrap" FontSize="{DynamicResource FontSize.Label}"
+                   Foreground="{DynamicResource Brush.Danger}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      </StackPanel>
+    </Border>
   </StackPanel>
 </UserControl>

@@ -40,7 +40,7 @@
                  Foreground="{DynamicResource Brush.TextMuted}"
                  FontSize="{DynamicResource FontSize.Small}"
                  Margin="0,8,0,0"/>
-      <sec:SecretTextBox Name="LockPassphraseBox"
+      <sec:SecretTextBox Name="LockPassphraseBox" AutomationProperties.Name="{x:Static res:Strings.Unlock_PassphraseLabel}"
                PasswordChar="•"
                Text="{CompiledBinding Passphrase, Mode=TwoWay}">
         <sec:SecretTextBox.KeyBindings>

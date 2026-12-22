@@ -128,10 +128,11 @@ public class AvaloniaConfirmationDialogTests
         try
         {
             window.Title.Should().Be("Elimina abitudine");
-            // Il messaggio vive nel primo TextBlock del contenuto: lo stesso testo passato al ctor,
-            // non un placeholder — se qualcuno lo dimenticasse di passare, questo test lo vedrebbe.
-            var text = ((StackPanel)window.Content!).Children.OfType<TextBlock>().Single().Text;
-            text.Should().Be("Non si può annullare.");
+            // Anche dentro, non solo nella barra: in fondo allo schermo la barra non si legge, e su alcuni desktop non c'è.
+            var texts = ((StackPanel)window.Content!).Children.OfType<TextBlock>().ToList();
+            texts.Select(t => t.Text).Should().Equal("Elimina abitudine", "Non si può annullare.");
+            texts[0].FontSize.Should().BeGreaterThan(texts[1].FontSize);
+            Recordum.UI.Tests.Fixtures.AccessibilityProbe.Problems(window).Should().BeEmpty();
         }
         finally
         {
@@ -159,6 +160,45 @@ public class AvaloniaConfirmationDialogTests
         {
             window.Close();
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Escape)]
+    [InlineData(PhysicalKey.Enter)]   // appena aperta il fuoco è su «Annulla»: un Invio di troppo non elimina niente
+    public async Task Escape_and_a_stray_Enter_answer_no(PhysicalKey key)
+    {
+        var sut = new AvaloniaConfirmationDialog(() => null);
+        ConfirmationWindow? dialog = null;
+        sut.DialogCreatedForTests += w => dialog = w;
+        var task = sut.ConfirmAsync("Elimina", "Sei sicuro?", Strings.Confirm_Delete);
+        Dispatcher.UIThread.RunJobs();
+
+        Press(dialog!, key);
+
+        task.IsCompleted.Should().BeTrue();
+        (await task).Should().BeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Escape)]
+    [InlineData(PhysicalKey.Enter)]
+    public void A_notice_goes_away_with_either_key(PhysicalKey key)
+    {
+        var notice = new ConfirmationWindow("Operazione non completata", "I dettagli sono nel log.", okOnly: true);
+        notice.YesButton.Click += (_, _) => notice.Close();
+        notice.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Press(notice, key);
+
+        notice.IsVisible.Should().BeFalse();
+    }
+
+    private static void Press(Window w, PhysicalKey key)
+    {
+        w.KeyPressQwerty(key, RawInputModifiers.None);
+        if (w.IsVisible) w.KeyReleaseQwerty(key, RawInputModifiers.None);   // il tasto premuto può averla già chiusa
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static void Click(Window dialog, Button button)

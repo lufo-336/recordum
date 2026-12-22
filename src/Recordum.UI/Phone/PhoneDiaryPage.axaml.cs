@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.Journal;
@@ -236,13 +237,13 @@ public sealed partial class PhoneDiaryPage : ContentPage, IDisposable
     {
         if (_composer is null)
         {
-            SubtitleText.Text = _screen?.SelectedDay.ToString("ddd d MMM", CultureInfo.CurrentCulture) ?? string.Empty;
+            SubtitleText.Text = _screen is { } s ? DayText.Weekday(s.SelectedDay) : string.Empty;
             return;
         }
 #pragma warning disable CA1863 // intestazione aggiornata solo su cambio giorno/bozza/modifica
         var baseText = _composer.EditingEntry is { } editing
             ? string.Format(CultureInfo.CurrentCulture, Strings.Diario_Editor_EditingBanner, editing.TimeDisplay)
-            : _composer.Day.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+            : DayText.Weekday(_composer.Day);
         SubtitleText.Text = _composer.DraftStatus switch
         {
             JournalDraftStatus.Saving => string.Format(CultureInfo.CurrentCulture, Strings.Phone_Diary_DraftSaving, baseText),

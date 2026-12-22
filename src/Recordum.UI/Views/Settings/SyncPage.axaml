@@ -133,7 +133,8 @@
 
         <!-- Voci da sistemare (Ruling 22, 25) -->
         <StackPanel x:Name="ItemsToFixSection" Spacing="6" Margin="0,6,0,0" IsVisible="{CompiledBinding HasItemsToFix}">
-          <Button x:Name="ItemsToFixToggle" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+          <Button x:Name="ItemsToFixToggle" AutomationProperties.Name="{CompiledBinding ItemsToFixSummary}"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                   Padding="10,8" CornerRadius="6" Cursor="Hand"
                   Background="{DynamicResource Brush.Pane}"
                   BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1"
@@ -143,12 +144,12 @@
               <TextBlock Grid.Column="0" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"
                          Foreground="{DynamicResource Brush.Text}" Text="{CompiledBinding ItemsToFixSummary}"/>
               <Panel Grid.Column="1" VerticalAlignment="Center">
-                <Path Width="14" Height="14" Stretch="Uniform"
+                <Path MaxWidth="14" MaxHeight="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                       Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
                       StrokeLineCap="Round" StrokeJoin="Round"
                       Data="{StaticResource Icon.ChevronRight}"
                       IsVisible="{CompiledBinding !IsItemsListOpen}"/>
-                <Path Width="14" Height="14" Stretch="Uniform"
+                <Path MaxWidth="14" MaxHeight="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                       Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
                       StrokeLineCap="Round" StrokeJoin="Round"
                       Data="{StaticResource Icon.ChevronDown}"
@@ -166,6 +167,7 @@
                           BorderThickness="1" CornerRadius="6" ClipToBounds="True" Margin="0,2">
                     <Grid ColumnDefinitions="*,Auto">
                       <Button x:Name="OpenItemButton" Grid.Column="0" Classes="item-open"
+                              AutomationProperties.Name="{CompiledBinding AccessibleName}" AutomationProperties.HelpText="{CompiledBinding DetailText}"
                               HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                               Background="Transparent" BorderThickness="0" Padding="0" CornerRadius="0" Cursor="Hand"
                               Command="{CompiledBinding $parent[ItemsControl].((vm:SyncSettingsViewModel)DataContext).OpenItemCommand}"
@@ -174,11 +176,13 @@
                           <Rectangle Grid.Column="0" Width="{StaticResource Layout.AccentBarWidth}"
                                      Fill="{CompiledBinding HabitColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
                           <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="10,8">
-                            <Path Grid.Column="0" Width="15" Height="15" Stretch="Uniform"
-                                  VerticalAlignment="Top" Margin="0,2,0,0"
-                                  Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
-                                  StrokeLineCap="Round" StrokeJoin="Round"
-                                  Data="{CompiledBinding IconKey, Converter={x:Static conv:IconKeyToGeometryConverter.Instance}}"/>
+                            <!-- La cella è fissa, così i testi restano in colonna; l'icona, che può essere stretta, le sta al centro. -->
+                            <Panel Grid.Column="0" Width="15" Height="15" VerticalAlignment="Top" Margin="0,2,0,0">
+                              <Path MaxWidth="15" MaxHeight="15" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
+                                    StrokeLineCap="Round" StrokeJoin="Round"
+                                    Data="{CompiledBinding IconKey, Converter={x:Static conv:IconKeyToGeometryConverter.Instance}}"/>
+                            </Panel>
                             <StackPanel Grid.Column="1" Spacing="2">
                               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <TextBlock Grid.Column="0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -197,7 +201,7 @@
                                          Foreground="{DynamicResource Brush.TextMuted}"
                                          IsVisible="{CompiledBinding HasRepairedDetail}" Text="{CompiledBinding DetailText}"/>
                             </StackPanel>
-                            <Path x:Name="ItemChevron" Grid.Column="2" Width="14" Height="14" Stretch="Uniform"
+                            <Path x:Name="ItemChevron" Grid.Column="2" MaxWidth="14" MaxHeight="14" Stretch="Uniform" HorizontalAlignment="Center"
                                   VerticalAlignment="Center"
                                   Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
                                   StrokeLineCap="Round" StrokeJoin="Round"

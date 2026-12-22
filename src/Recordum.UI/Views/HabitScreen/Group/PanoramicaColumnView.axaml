@@ -27,12 +27,16 @@
           <TextBlock Text="{x:Static res:Strings.Group_Section_Together}" FontSize="{DynamicResource FontSize.Label}"
                      FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center"/>
           <!-- B8: su un periodo lungo le righe sono settimane; qui si aprono giorno per giorno, una mappa per figlia. -->
-          <Button x:Name="TogetherToggle" Grid.Column="1" Classes="ghost" Click="OnTogetherToggle"
-                  IsVisible="{Binding #Together.Weekly}">
-            <Panel>
-              <TextBlock Text="{x:Static res:Strings.Group_Together_ShowDays}" IsVisible="{Binding !#Together.Expanded}"/>
-              <TextBlock Text="{x:Static res:Strings.Group_Together_ShowWeeks}" IsVisible="{Binding #Together.Expanded}"/>
-            </Panel>
+          <Button x:Name="TogetherToggle" Grid.Column="1" Classes="ghost" Classes.days="{Binding #Together.Expanded}"
+                  Click="OnTogetherToggle" IsVisible="{Binding #Together.Weekly}">
+            <Button.Styles>
+              <Style Selector="Button#TogetherToggle">
+                <Setter Property="Content" Value="{x:Static res:Strings.Group_Together_ShowDays}"/>
+              </Style>
+              <Style Selector="Button#TogetherToggle.days">
+                <Setter Property="Content" Value="{x:Static res:Strings.Group_Together_ShowWeeks}"/>
+              </Style>
+            </Button.Styles>
           </Button>
         </Grid>
         <hist:PeriodBarView x:Name="PeriodBar" DataContext="{CompiledBinding Period}"/>

@@ -8,8 +8,27 @@ using Recordum.Core.Time;
 
 namespace Recordum.Presentation.Tests.ViewModels.HabitScreen;
 
+[Collection(ProcessGlobalCultureCollection.Name)]
 public class AbstinencePeriodRowViewModelTests
 {
+    /// <summary>«18/09/2026 → 16/10/2026» accanto a «Ricaduta il 16 ott»: la stessa data in due modi.</summary>
+    [Theory]
+    [InlineData("it-IT", "18 set – 16 ott 2026", "dal 17 ott 2026", "Ricaduta il 16 ott")]
+    [InlineData("en-US", "Sep 18 – Oct 16, 2026", "since Oct 17, 2026", "Relapsed on Oct 16")]
+    public void A_period_says_its_days_like_the_rest_of_the_app(string culture, string closed, string open, string relapse)
+    {
+        using var _ = new CultureScope(culture);
+        var clock = new FakeClock(new DateTimeOffset(2026, 10, 28, 12, 0, 0, TimeSpan.Zero));
+        AbstinencePeriodRowViewModel Row(AbstinencePeriod p) => new(p, new FakeAbstinenceService(), new FakeConfirmationDialog(), clock, DayBoundary.Utc);
+
+        var done = Row(Closed(new DateTime(2026, 9, 18, 8, 0, 0, DateTimeKind.Utc), new DateTime(2026, 10, 16, 21, 0, 0, DateTimeKind.Utc)));
+        (done.SinceDisplay, done.RelapsedOnDisplay).Should().Be((closed, relapse));
+        var now = Closed(new DateTime(2026, 10, 17, 8, 0, 0, DateTimeKind.Utc), default);
+        now.EndedAtMs = null;
+        using var running = Row(now);
+        running.SinceDisplay.Should().Be(open);
+    }
+
     private static AbstinencePeriod Closed(DateTime start, DateTime end) => new()
     {
         Id = Guid.NewGuid(), HabitNodeId = Guid.NewGuid(),

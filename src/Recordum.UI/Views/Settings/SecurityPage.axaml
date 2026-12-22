@@ -70,7 +70,7 @@
                      Text="{x:Static res:Strings.Security_Relock}"/>
           <TextBlock Classes="hint" Text="{CompiledBinding RelockSummary}"/>
         </StackPanel>
-        <Path Grid.Column="1" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+        <Path Grid.Column="1" MaxWidth="14" MaxHeight="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
               Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
               StrokeLineCap="Round" StrokeJoin="Round"
               Data="{StaticResource Icon.ChevronRight}"/>
@@ -115,28 +115,24 @@
                      Text="{x:Static res:Strings.Security_Reminder}"/>
           <TextBlock Classes="hint" Text="{CompiledBinding ReminderSummary}"/>
         </StackPanel>
-        <Path Grid.Column="1" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+        <Path Grid.Column="1" MaxWidth="14" MaxHeight="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
               Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
               StrokeLineCap="Round" StrokeJoin="Round"
               Data="{StaticResource Icon.ChevronRight}"/>
       </Grid>
     </Button>
-    <Border Height="1" Background="{DynamicResource Brush.Border}"/>
+    <Border Height="1" Background="{DynamicResource Brush.Border}" IsVisible="{CompiledBinding CanChangePassphrase}"/>
 
+    <!-- F2c-9: la riga compare quando la passphrase si potrà cambiare davvero. -->
     <Button Name="ChangePassphraseRow"
             Classes="settingsrow"
             AutomationProperties.Name="{x:Static res:Strings.Security_ChangePassphrase}"
-            AutomationProperties.HelpText="{x:Static res:Strings.Settings_ComingSoon}"
-            IsEnabled="{CompiledBinding CanChangePassphrase}"
-            Opacity="0.5">
-      <StackPanel VerticalAlignment="Center" Spacing="2">
-        <TextBlock FontWeight="SemiBold"
-                   FontSize="{StaticResource FontSize.Body}"
-                   Foreground="{DynamicResource Brush.Text}"
-                   TextWrapping="Wrap"
-                   Text="{x:Static res:Strings.Security_ChangePassphrase}"/>
-        <TextBlock Classes="hint" Text="{x:Static res:Strings.Settings_ComingSoon}"/>
-      </StackPanel>
+            IsVisible="{CompiledBinding CanChangePassphrase}">
+      <TextBlock FontWeight="SemiBold"
+                 FontSize="{StaticResource FontSize.Body}"
+                 Foreground="{DynamicResource Brush.Text}"
+                 TextWrapping="Wrap"
+                 Text="{x:Static res:Strings.Security_ChangePassphrase}"/>
     </Button>
   </StackPanel>
 </UserControl>

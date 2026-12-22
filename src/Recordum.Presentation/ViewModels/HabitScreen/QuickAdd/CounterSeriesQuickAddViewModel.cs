@@ -20,7 +20,9 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
     private MetricCellFactory _factory = new(Array.Empty<UnitOfMeasure>(), Array.Empty<ScaleTemplate>());
     private string[] _seriesLabels = [];
 
-    [ObservableProperty] private bool _isRepeatable;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SaveLabel))]
+    private bool _isRepeatable;
     [ObservableProperty] private int _selectedSeriesIndex;
     public ObservableCollection<SeriesChipViewModel> Chips { get; } = [];
 
@@ -42,7 +44,7 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
         Series.CollectionChanged += (_, _) =>
         {
             RemoveSeriesCommand.NotifyCanExecuteChanged();
-            OnPropertyChanged(nameof(ValidSeriesCount));
+            OnValidSeriesChanged();
         };
     }
 
@@ -64,10 +66,10 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
     private string LabelFor(int i)
     {
         if (i < _seriesLabels.Length && !string.IsNullOrWhiteSpace(_seriesLabels[i])) return _seriesLabels[i];
-#pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
-        return string.Format(CultureInfo.CurrentCulture, Strings.HabitScreen_QuickAdd_SeriesFallback, i + 1);
-#pragma warning restore CA1863
+        return Fill(Strings.HabitScreen_QuickAdd_SeriesFallback, i + 1);
     }
+
+    private static string Fill(string format, int n) => string.Format(CultureInfo.CurrentCulture, format, n);
 
     /// <summary>Rebuilds the chip list from the current rows, clamps the selection, and re-applies
     /// row visibility. Chips carry no persist handlers, so clearing here is safe (4d01f9c rule).</summary>
@@ -122,9 +124,16 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
 
     [ObservableProperty] private string? _notes;
 
-    /// <summary>Number of rows with at least one value (spec D6 implicit-check rule).
-    /// Drives "Registra N serie" button label.</summary>
+    /// <summary>Number of rows with at least one value (spec D6 implicit-check rule).</summary>
     public int ValidSeriesCount => Series.Count(r => r.IsValid);
+
+    /// <summary>Il pulsante dice quante serie si registrano; finché non ce n'è una, soltanto che cosa fa.</summary>
+    public string SaveLabel => !IsRepeatable ? Strings.HabitScreen_QuickAdd_Save : ValidSeriesCount switch
+    {
+        0 => Strings.HabitScreen_QuickAdd_SaveSeries_None,
+        1 => Strings.HabitScreen_QuickAdd_SaveSeries_One,
+        var n => Fill(Strings.HabitScreen_QuickAdd_SaveSeries, n),
+    };
 
     public async Task LoadMetricsAsync(CancellationToken ct = default)
     {
@@ -150,7 +159,18 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
     }
 
     private void OnRowPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-        => OnPropertyChanged(nameof(ValidSeriesCount));
+    {
+        OnCellsChanged(e);
+        OnValidSeriesChanged();
+    }
+
+    protected override bool HasValues => ValidSeriesCount > 0;
+
+    private void OnValidSeriesChanged()
+    {
+        OnPropertyChanged(nameof(ValidSeriesCount));
+        OnPropertyChanged(nameof(SaveLabel));
+    }
 
     [RelayCommand]
     private void AddSeries()
@@ -216,6 +236,7 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
                 Notes = Notes,
             };
             await Completions.RecordAsync(draft, values, ct: ct).ConfigureAwait(true);
+            MarkRecorded();
         }
         catch (Exception ex)
         {

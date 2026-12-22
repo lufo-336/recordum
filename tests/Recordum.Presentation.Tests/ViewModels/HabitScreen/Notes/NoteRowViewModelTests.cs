@@ -2,12 +2,14 @@ using System.Globalization;
 using FluentAssertions;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen.Notes;
 using Xunit;
 using Recordum.Core.Time;
 
 namespace Recordum.Presentation.Tests.ViewModels.HabitScreen.Notes;
 
+[Collection(ProcessGlobalCultureCollection.Name)]
 public class NoteRowViewModelTests
 {
     private static long Ms(DateTime utc) => new DateTimeOffset(utc, TimeSpan.Zero).ToUnixTimeMilliseconds();
@@ -38,20 +40,7 @@ public class NoteRowViewModelTests
     }
 
     [Fact]
-    public void UpdatedAtDisplay_formatted_yyyy_MM_dd_HH_mm()
-    {
-        var n = new Note
-        {
-            Id = Guid.NewGuid(),
-            BodyMd = "x",
-            UpdatedAtMs = new DateTimeOffset(2026, 5, 22, 10, 42, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
-        };
-        var sut = new NoteRowViewModel(n, DayBoundary.Utc);
-        sut.UpdatedAtDisplay.Should().Be("2026-05-22 10:42");
-    }
-
-    [Fact]
-    public void Refresh_raises_PropertyChanged_for_Summary_and_UpdatedAtDisplay()
+    public void Refresh_raises_PropertyChanged_for_Summary()
     {
         var n = new Note { Id = Guid.NewGuid(), BodyMd = "before", UpdatedAtMs = 0 };
         var sut = new NoteRowViewModel(n, DayBoundary.Utc);
@@ -61,7 +50,7 @@ public class NoteRowViewModelTests
         n.BodyMd = "after";
         sut.Refresh();
 
-        changes.Should().Contain(["Summary", "UpdatedAtDisplay"]);
+        changes.Should().Contain("Summary");
         sut.Summary.Should().Be("after");
     }
 
@@ -107,9 +96,12 @@ public class NoteRowViewModelTests
         typeof(NoteRowViewModel).GetProperty("CategoryLabel").Should().BeNull();
     }
 
-    [Fact]
-    public void CreatedAtTimeDisplay_formats_hour_and_minute()
+    [Theory]
+    [InlineData("it-IT", "08:05")]
+    [InlineData("en-US", "8:05 AM")]
+    public void The_time_is_written_as_in_the_country_of_the_reader(string culture, string expected)
     {
+        using var _ = new CultureScope(culture);
         var row = new NoteRowViewModel(new Note
         {
             Id = Guid.NewGuid(),
@@ -118,7 +110,8 @@ public class NoteRowViewModelTests
             CreatedAt = new DateTime(2026, 6, 19, 8, 5, 0, DateTimeKind.Utc),
         }, DayBoundary.Utc);
 
-        row.CreatedAtTimeDisplay.Should().Be("08:05");
+        // Fra l'ora e AM/PM ICU mette uno spazio stretto, che cambia con la versione.
+        row.CreatedAtTimeDisplay.Replace('\u202f', ' ').Should().Be(expected);
     }
 
     // TEL5-16 / TEL5-27: gli orari della nota si leggono nel fuso del giorno dell'abitudine, non in UTC.
@@ -128,6 +121,7 @@ public class NoteRowViewModelTests
     [Fact]
     public void Times_are_shown_in_the_day_time_zone_not_in_UTC()
     {
+        using var _ = new CultureScope("it-IT");
         var created = new DateTime(2026, 12, 15, 11, 45, 0, DateTimeKind.Utc);
         var row = new NoteRowViewModel(new Note
         {
@@ -135,7 +129,6 @@ public class NoteRowViewModelTests
         }, PlusOne);
 
         row.CreatedAtTimeDisplay.Should().Be("12:45");
-        row.UpdatedAtDisplay.Should().Be("2026-12-15 12:55");
-        row.ModifiedAtDisplay.Should().Contain("12:55");
+        row.ModifiedAtDisplay.Should().Contain("15 dic 2026 12:55");
     }
 }

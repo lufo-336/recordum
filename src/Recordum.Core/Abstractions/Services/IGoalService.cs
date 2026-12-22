@@ -19,4 +19,7 @@ public interface IGoalService
     /// Creates a new active Goal if none exists, otherwise mutates the active one.
     /// </summary>
     ValueTask UpsertActiveAsync(Guid habitNodeId, Action<Goal> mutate, CancellationToken ct = default);
+
+    /// <summary>Takes the habit's open goal away; the closed ones stay. Nothing happens when there is none.</summary>
+    ValueTask RemoveActiveAsync(Guid habitNodeId, CancellationToken ct = default);
 }

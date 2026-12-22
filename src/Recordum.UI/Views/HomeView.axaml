@@ -8,6 +8,7 @@
              xmlns:home="using:Recordum.UI.Views.Home"
              xmlns:rows="using:Recordum.UI.Views.Rows"
              xmlns:beh="using:Recordum.UI.Behaviors"
+             xmlns:c="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.HomeView"
              x:DataType="vm:HomeViewModel"
              Background="{DynamicResource Brush.Background}">
@@ -38,18 +39,18 @@
                     IsVisible="{CompiledBinding ActiveTab, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:HomeTab.Active}}">
           <Button x:Name="PrevDayButton" Classes="ghost" Width="28" Height="28" Padding="0"
                   Command="{CompiledBinding PreviousDayCommand}"
-                  ToolTip.Tip="{x:Static res:Strings.Home_Day_Previous_Tip}"
+                  c:KeyTip.Tip="{x:Static res:Strings.Home_Day_Previous_Tip}"
                   AutomationProperties.Name="{x:Static res:Strings.Home_Day_Previous}">
-            <Path Width="14" Height="14" Stretch="Uniform"
+            <Path MaxWidth="14" MaxHeight="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                   Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
                   StrokeLineCap="Round" StrokeJoin="Round"
                   Data="{StaticResource Icon.ChevronLeft}"/>
           </Button>
           <Button x:Name="NextDayButton" Classes="ghost" Width="28" Height="28" Padding="0"
                   Command="{CompiledBinding NextDayCommand}"
-                  ToolTip.Tip="{x:Static res:Strings.Home_Day_Next_Tip}"
+                  c:KeyTip.Tip="{x:Static res:Strings.Home_Day_Next_Tip}"
                   AutomationProperties.Name="{x:Static res:Strings.Home_Day_Next}">
-            <Path Width="14" Height="14" Stretch="Uniform"
+            <Path MaxWidth="14" MaxHeight="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                   Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
                   StrokeLineCap="Round" StrokeJoin="Round"
                   Data="{StaticResource Icon.ChevronRight}"/>
@@ -63,31 +64,31 @@
                 Command="{CompiledBinding SwitchTabCommand}"
                 CommandParameter="{x:Static vm:HomeTab.Active}"/>
 
-        <TextBlock x:Name="DayCount" DockPanel.Dock="Right"
-                   Text="{CompiledBinding DayCountText, StringFormat='· {0}'}"
-                   Margin="6,3,0,0" VerticalAlignment="Center"
-                   FontSize="{StaticResource FontSize.Label}"
-                   Foreground="{DynamicResource Brush.TextMuted}"
-                   FontFeatures="+tnum"/>
-
         <TextBox x:Name="SearchBox" DockPanel.Dock="Right" IsVisible="False" Width="200" Margin="10,0,0,0"
                  VerticalAlignment="Center"
                  Text="{CompiledBinding SearchText, Mode=TwoWay}"
                  PlaceholderText="{x:Static res:Strings.Home_Filter_SearchPlaceholder}">
           <TextBox.InnerLeftContent>
-            <Path Width="13" Height="13" Margin="0,0,6,0" Stretch="Uniform"
+            <Path Width="13" Height="13" Margin="10,0,0,0" Stretch="Uniform"
                   VerticalAlignment="Center" IsHitTestVisible="False"
                   Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.7"
                   StrokeLineCap="Round" Data="{StaticResource Icon.Search}"/>
           </TextBox.InnerLeftContent>
         </TextBox>
 
-        <DockPanel>
+        <!-- A sinistra e largo quanto ciò che dice: «· 4 di 9» segue la data, e se lo spazio manca è la data ad accorciarsi. -->
+        <DockPanel HorizontalAlignment="Left">
           <TextBlock x:Name="TodayTitle" DockPanel.Dock="Left"
                      Text="{CompiledBinding Title}"
                      FontSize="{StaticResource FontSize.Title}" FontWeight="SemiBold"
                      TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                      Foreground="{DynamicResource Brush.Text}"/>
+          <TextBlock x:Name="DayCount" DockPanel.Dock="Right"
+                     Text="{CompiledBinding DayCountText, StringFormat='· {0}'}"
+                     Margin="6,3,0,0" VerticalAlignment="Center"
+                     FontSize="{StaticResource FontSize.Label}"
+                     Foreground="{DynamicResource Brush.TextMuted}"
+                     FontFeatures="+tnum"/>
           <TextBlock x:Name="TodayDate"
                      Text="{CompiledBinding DateLabel}"
                      Margin="10,3,0,0" VerticalAlignment="Center"
@@ -138,16 +139,10 @@
                     Data="{StaticResource Icon.X}"/>
             </StackPanel>
           </ToggleButton>
-          <ComboBox x:Name="SortBox" VerticalAlignment="Center"
+          <c:ChoiceBox x:Name="SortBox" AutomationProperties.Name="{x:Static res:Strings.Home_Filter_SortLabel}" VerticalAlignment="Center"
                     ItemsSource="{CompiledBinding AvailableSorts}"
-                    SelectedItem="{CompiledBinding SortOption}">
-            <!-- L'etichetta tradotta, non il nome dell'enum ("Manual" in un'app in italiano; visto nei PNG, onda 2a). -->
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:HomeSort">
-                <TextBlock Text="{CompiledBinding Converter={x:Static v:HomeView.SortLabel}}"/>
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
+                    SelectedItem="{CompiledBinding SortOption}"
+                    DisplayMemberBinding="{CompiledBinding Converter={x:Static v:HomeView.SortLabel}}"/>
         </StackPanel>
 
         <Button x:Name="MoreButton" Classes="ghost" Width="28" Height="28" Padding="0"
@@ -194,14 +189,14 @@
              una ContextMenu col tasto sinistro e le passava il DataContext a mano. -->
         <Button x:Name="NewMenuButton" Classes="primary"
                 Padding="10,5" VerticalAlignment="Center"
-                ToolTip.Tip="{x:Static res:Strings.Home_NewMenu_Tip}"
+                c:KeyTip.Tip="{x:Static res:Strings.Home_NewMenu_Tip}"
                 AutomationProperties.Name="{x:Static res:Strings.Home_NewHabit_Button}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <Path Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Center"
                   Stroke="{DynamicResource Brush.OnInk}" StrokeThickness="2" StrokeLineCap="Round"
                   Data="{StaticResource Icon.Plus}"/>
             <TextBlock Text="{x:Static res:Strings.Home_NewMenu_Label}" VerticalAlignment="Center" FontWeight="Medium"/>
-            <Path Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"
+            <Path MaxWidth="11" MaxHeight="11" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                   Stroke="{DynamicResource Brush.OnInk}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
                   Data="{StaticResource Icon.ChevronDown}"/>
           </StackPanel>

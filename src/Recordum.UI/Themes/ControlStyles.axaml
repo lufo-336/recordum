@@ -192,14 +192,33 @@
       <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}"/>
     </Style>
     <Style Selector="Path.record-glyph">
-      <Setter Property="Width" Value="14"/>
-      <Setter Property="Height" Value="14"/>
+      <Setter Property="MaxWidth" Value="14"/>
+      <Setter Property="MaxHeight" Value="14"/>
       <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
       <Setter Property="StrokeThickness" Value="1.8"/>
       <Setter Property="StrokeLineCap" Value="Round"/>
       <Setter Property="StrokeJoin" Value="Round"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}"/>
+    </Style>
+
+    <!-- Le frecce e i vuoti di una barra di scorrimento: il tema li chiama «Line up», «Page down» in inglese. Chi ascolta la
+         pagina scorre col lettore, non con quattro pulsanti per barra: restano fuori dall'elenco dei controlli. -->
+    <Style Selector="ScrollBar /template/ RepeatButton">
+      <Setter Property="AutomationProperties.AccessibilityView" Value="Raw"/>
+    </Style>
+
+    <!-- Senza una data scelta il tema scrive il suo formato («<dd/MM/yyyy>»): si dice in parole. -->
+    <Style Selector="CalendarDatePicker">
+      <Setter Property="PlaceholderText" Value="{DynamicResource Text.DatePicker.Placeholder}"/>
+    </Style>
+    <!-- Il nome dato a un selettore di data non arriva da solo alla casella e al pulsante di cui è fatto. -->
+    <Style Selector="CalendarDatePicker /template/ TextBox#PART_TextBox">
+      <Setter Property="AutomationProperties.Name" Value="{Binding $parent[CalendarDatePicker].(AutomationProperties.Name)}"/>
+    </Style>
+    <Style Selector="CalendarDatePicker /template/ Button#PART_Button">
+      <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.DatePicker.Open}"/>
     </Style>
 
 </Styles>

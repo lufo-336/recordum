@@ -116,6 +116,24 @@ public class PhoneShellTests
         finally { s.Window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData("it-IT", "Scheda 1 di 4: Oggi", "Scheda 3 di 4: Statistiche")]
+    [InlineData("en-US", "Tab 1 of 4: Today", "Tab 3 of 4: Statistics")]
+    public async Task The_page_in_front_is_announced_in_the_language_of_the_app(string culture, string first, string third)
+    {
+        using var _ = TestCulture.Pin(culture);
+        var s = await ShowAsync(NewDb());
+        try
+        {
+            var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(s.Shell.Tabs);
+            peer.GetName().Should().Be(first);
+            s.Shell.Tabs.SelectedIndex = 2;
+            PrivateDbHost.Pump();
+            peer.GetName().Should().Be(third);
+        }
+        finally { s.Window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task Activating_a_habit_pushes_its_page_on_Today()
     {

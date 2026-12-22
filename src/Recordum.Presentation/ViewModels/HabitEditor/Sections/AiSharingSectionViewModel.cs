@@ -10,7 +10,9 @@ public sealed partial class AiSharingSectionViewModel(IHabitNodeService nodes) :
 {
     public override string Title => Strings.Editor_Section_AiSharing;
 
-    public override string Summary => Strings.Editor_Summary_ComingSoon;
+    /// <summary>L'AI non c'è ancora: la scelta resta quella di partenza (non condividere niente) e la riga non si mostra, perché al
+    /// rilascio nessuna superficie dice "in arrivo" (ROADMAP). Torna quando ci sarà qualcosa da scegliere.</summary>
+    public override bool IsApplicable(NodeType node, HabitType? habit) => false;
 
     private readonly IHabitNodeService _nodes = nodes;
     private bool _loading;

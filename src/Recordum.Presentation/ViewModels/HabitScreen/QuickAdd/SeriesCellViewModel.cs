@@ -24,6 +24,16 @@ public sealed partial class ScalePoint(string label, double fraction, decimal va
     public decimal Value { get; } = value;
     /// <summary>Il gradino registrato nel giorno scelto (lo scrive <c>MeasuredQuickAddViewModel.LoadDayAsync</c>).</summary>
     [ObservableProperty] private bool _isCurrent;
+
+    /// <summary>Numero e nome, come si leggono insieme sul gradino; una sola volta se il nome è il numero.</summary>
+    public string AccessibleName
+    {
+        get
+        {
+            var number = Value.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+            return Label == number ? number : $"{number} · {Label}";
+        }
+    }
 }
 
 /// <summary>Input cell for one <see cref="MetricDefinition"/> in a recording row. Kind-aware:

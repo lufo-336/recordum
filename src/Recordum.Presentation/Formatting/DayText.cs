@@ -15,6 +15,37 @@ public static partial class DayText
     public static string Long(DateOnly day)
         => day.ToString(Year().Replace(CultureInfo.CurrentCulture.DateTimeFormat.LongDatePattern, "").Trim(' ', ','), CultureInfo.CurrentCulture);
 
+    /// <summary>«3 dicembre», «December 3».</summary>
+    public static string MonthDay(DateOnly day) => day.ToString("M", CultureInfo.CurrentCulture);
+
+    /// <summary>«3 dic», «Dec 3».</summary>
+    public static string Short(DateOnly day)
+        => day.ToString(Brief(CultureInfo.CurrentCulture.DateTimeFormat.MonthDayPattern), CultureInfo.CurrentCulture);
+
+    /// <summary>«3 dic 14:05», «3 dic 2026 14:05»: quando è successo sull'orologio di chi legge, che non è il giorno a cui una cosa
+    /// appartiene.</summary>
+    public static string Moment(DateTime local, bool withYear = false)
+        => $"{local.ToString(withYear ? WithYear : Brief(CultureInfo.CurrentCulture.DateTimeFormat.MonthDayPattern), CultureInfo.CurrentCulture)} {Time(local)}";
+
+    /// <summary>«gio 3 dic», «Thu, Dec 3».</summary>
+    public static string Weekday(DateOnly day)
+        => day.ToString(Brief(Year().Replace(CultureInfo.CurrentCulture.DateTimeFormat.LongDatePattern, "").Trim(' ', ',')), CultureInfo.CurrentCulture);
+
+    /// <summary>«3 dic 2026», «Dec 3, 2026».</summary>
+    public static string ShortYear(DateOnly day) => Range(day, day);
+
+    /// <summary>«14:05», «2:05 PM».</summary>
+    public static string Time(DateTime local) => local.ToString("t", CultureInfo.CurrentCulture);
+
+    public static string Time(TimeOnly local) => local.ToString("t", CultureInfo.CurrentCulture);
+
+    private static bool MonthFirst => CultureInfo.CurrentCulture.DateTimeFormat.MonthDayPattern.TrimStart().StartsWith('M');
+
+    private static string WithYear => MonthFirst ? "MMM d, yyyy" : "d MMM yyyy";
+
+    private static string Brief(string pattern)
+        => pattern.Replace("dddd", "ddd", StringComparison.Ordinal).Replace("MMMM", "MMM", StringComparison.Ordinal);
+
     /// <summary>«dicembre 2026».</summary>
     public static string Month(DateOnly day) => day.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
 
@@ -22,9 +53,9 @@ public static partial class DayText
     public static string Range(DateOnly first, DateOnly last)
     {
         var c = CultureInfo.CurrentCulture;
-        var monthFirst = c.DateTimeFormat.MonthDayPattern.TrimStart().StartsWith('M');
+        var monthFirst = MonthFirst;
         string Short(DateOnly d) => d.ToString(monthFirst ? "MMM d" : "d MMM", c);
-        string Full(DateOnly d) => d.ToString(monthFirst ? "MMM d, yyyy" : "d MMM yyyy", c);
+        string Full(DateOnly d) => d.ToString(WithYear, c);
         if (first == last) return Full(last);
         if (first.Year != last.Year) return $"{Full(first)} – {Full(last)}";
         if (first.Month != last.Month) return $"{Short(first)} – {Full(last)}";

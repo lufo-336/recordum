@@ -15,6 +15,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Microsoft.EntityFrameworkCore;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.UI.Controls;
 using Recordum.UI.Services;
@@ -69,7 +70,7 @@ public class HabitBuilderViewTests
 
     /// <summary>Il testo che la casella chiusa mostra davvero (il TextBlock della selezione), non l'oggetto scelto.</summary>
     private static string? Shown(ComboBox box) =>
-        box.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).FirstOrDefault(t => !string.IsNullOrEmpty(t));
+        box.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).FirstOrDefault(t => !string.IsNullOrEmpty(t));
 
     private static string Unique(string stem) => $"{stem}-{Guid.NewGuid():N}";
 
@@ -118,7 +119,7 @@ public class HabitBuilderViewTests
             Named<TextBox>(o.View, "NameBox").Text = name;
             Click(o.Window, Named<Button>(o.View, "AddQuantityButton"));
             var picker = VisibleNamed<ComboBox>(o.View, "UnitPicker");
-            picker.SelectedIndex = 0;
+            picker.SelectedIndex = 1;
             Pump();
             o.Vm.DerivedType.Should().Be(HabitType.Counter);
             Click(o.Window, Named<Button>(o.View, "LaunchButton"));
@@ -380,17 +381,12 @@ public class HabitBuilderViewTests
 
             o.Window.TryFindResource("Brush.Accent", o.Window.ActualThemeVariant, out var res).Should().BeTrue();
             var accent = ((ISolidColorBrush)res!).Color;
-            var goal = Named<ToggleButton>(o.View, "GoalToggle");
-            goal.IsChecked = true;
             var day = o.View.GetVisualDescendants().OfType<ToggleButton>().First(t => t.Name == "DayToggle");
             Pump();
             var frame = o.Window.CaptureRenderedFrame()!;
-            foreach (var t in new[] { goal, day })
-            {
-                t.IsChecked.Should().BeTrue();
-                var at = t.TranslatePoint(new Point(3, t.Bounds.Height / 2), o.Window)!.Value;
-                Pixel(frame, at).Should().Match<Color>(c => Near(c, accent), $"{t.Name} acceso nel colore d'accento, non nel blu di sistema");
-            }
+            day.IsChecked.Should().BeTrue();
+            var at = day.TranslatePoint(new Point(3, day.Bounds.Height / 2), o.Window)!.Value;
+            Pixel(frame, at).Should().Match<Color>(c => Near(c, accent), "un giorno scelto è nel colore d'accento, non nel blu di sistema");
         }
         finally { o.Window.Close(); o.Scope.Dispose(); }
     }
@@ -423,9 +419,15 @@ public class HabitBuilderViewTests
             Pump();
             Shown(unit).Should().Be(o.Vm.AvailableUnits[1].Name);
             o.Vm.Fields[0].UnitOfMeasureId.Should().Be(o.Vm.AvailableUnits[1].Id);
+            // «Nessuna unità» in cima toglie la scelta, e la casella lo dice.
+            unit.SelectedIndex = 0;
+            Pump();
+            o.Vm.Fields[0].UnitOfMeasureId.Should().BeNull();
+            Shown(unit).Should().Be(Strings.Unit_None);
+            unit.PlaceholderText.Should().Be(Strings.HabitBuilder_Field_Unit, "finché non si sceglie, dice che cosa vi si sceglie");
 
             Click(o.Window, Named<Button>(o.View, "AddTimeButton"));
-            var time = VisibleNamed<ComboBox>(o.View, "TimeUnitPicker");
+            var time = o.View.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "UnitPicker" && c.DataContext == o.Vm.Fields[1]);
             time.SelectedIndex = 1;
             Pump();
             Shown(time).Should().Be(o.Vm.AvailableTimeUnits[1].Name);

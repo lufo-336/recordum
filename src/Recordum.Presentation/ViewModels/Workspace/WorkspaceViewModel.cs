@@ -73,9 +73,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
 
     /// <summary>Raised when a tab asks to export its subject (bubbled from the tab's screen).</summary>
     public event EventHandler<SubjectTabViewModel>? ExportRequested;
-    /// <summary>Raised when something inside a tab (e.g. a Panoramica child row) asks to open another subject.</summary>
-    public event EventHandler<Guid>? SubjectActivationRequested;
-
     public WorkspaceViewModel(ISubjectScreenFactory screenFactory, IAppSettingService appSettings)
     {
         ArgumentNullException.ThrowIfNull(screenFactory);
@@ -146,7 +143,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
         var tab = new SubjectTabViewModel(subjectId, kind, title, created.Screen, created.Scope, isPreview: !pin);
         tab.AllColumnsClosed += (_, _) => CloseTab(tab);
         tab.ExportRequested += (_, _) => ExportRequested?.Invoke(this, tab);
-        tab.ChildSelected += (_, id) => SubjectActivationRequested?.Invoke(this, id);
+        tab.ChildSelected += (_, id) => _ = OpenChildAsync(tab, id);
+        tab.SubjectGone += (_, _) => CloseTab(tab);
+
+        // Valori digitati e non ancora registrati (le serie di una sessione): l'anteprima diventa una scheda sua, invece di
+        // sparire con quello che c'è dentro. Un testo a metà si salva da solo.
+        if (!pin && _previewTab is { Screen.HasUnrecordedValues: true } typing) { typing.Pin(); _previewTab = null; }
 
         var previewIdx = !pin && _previewTab is not null ? Tabs.IndexOf(_previewTab) : -1;
         if (previewIdx >= 0)
@@ -164,6 +166,18 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
 
         tab.Loading = created.Screen.LoadAsync(subjectId, ct);
         await tab.Loading.ConfigureAwait(true);
+    }
+
+    /// <summary>Una riga della Panoramica apre la sua scheda. Nome e tipo li sa il gruppo che la mostra: l'elenco della Home
+    /// può non averla (gruppo chiuso, filtro, «nascondi completate»).</summary>
+    private async Task OpenChildAsync(SubjectTabViewModel group, Guid id)
+    {
+        try
+        {
+            if (group.Screen.Panoramica.Children.FirstOrDefault(c => c.HabitNodeId == id) is not { } child) return;
+            await OpenSubjectAsync(id, child.IsGroup ? WorkspaceTabKind.Group : WorkspaceTabKind.Habit, child.Name).ConfigureAwait(true);
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"OpenChildAsync failed: {ex}"); }
     }
 
     public void PinActiveTab()
@@ -254,7 +268,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
             if (state.SidebarWidth > 0) SidebarWidth = Math.Min(state.SidebarWidth, MaxSidebarWidth);
 
             foreach (var t in state.Tabs)
+            {
                 await OpenSubjectAsync(t.SubjectId, t.Kind, titleResolver(t.SubjectId, t.Kind), pin: true, ct).ConfigureAwait(true);
+                // Sparita mentre l'app era chiusa («Unisci», un backup ripristinato): una scheda vuota non serve a nessuno.
+                if (Tabs.FirstOrDefault(x => x.SubjectId == t.SubjectId) is { Screen.HasNode: false } empty) CloseTab(empty);
+            }
 
             if (state.ActiveTabId == WorkspaceState.PanoramicaId || !Guid.TryParse(state.ActiveTabId, out var activeId))
                 ActivatePanoramica();

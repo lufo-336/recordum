@@ -9,6 +9,7 @@ using Recordum.Data.SeedData;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.Tests.Fixtures;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Xunit;
 
@@ -99,7 +100,7 @@ public class BuilderTemplateParityTests : IDisposable
             vm.Name = "Water intake";
             vm.Color = "#5bc8f5";
             AddField(vm, FieldNature.Quantity, "Amount", unit: "l");
-            vm.GoalBrick.HasGoal = true;
+            vm.GoalBrick.HasGoal = true;   // ogni giorno: il periodo di partenza
             vm.GoalBrick.Target = 2m;
         },
         ["Sleep tracker"] = vm =>
@@ -198,8 +199,7 @@ public class BuilderTemplateParityTests : IDisposable
         vm.GoalBrick.Target = 5m;
         // Ogni valore diverso dal default (il "parametro muto", CLAUDE.md §7).
         vm.GoalBrick.Name = "Tazze della settimana";
-        vm.GoalBrick.PeriodType = GoalPeriodType.Rolling;
-        vm.GoalBrick.RollingDays = 7;
+        (vm.GoalBrick.Period, vm.GoalBrick.Days) = (GoalPeriodChoice.LastDays, 14);
         vm.Schedule.StreakToleranceMinutes = 90;
         vm.SessionBrick.RestTimerSeconds = 45;
         vm.SessionBrick.TimerAutoPrompt = true;
@@ -222,7 +222,7 @@ public class BuilderTemplateParityTests : IDisposable
         payload.GetProperty("goal").GetProperty("target").GetDecimal().Should().Be(5m);
         // Rolling porta i suoi giorni (ck_goal_period_consistency); Fixed non si offre nel creatore.
         payload.GetProperty("goal").GetProperty("period_type").GetString().Should().Be("Rolling");
-        payload.GetProperty("goal").GetProperty("rolling_days").GetInt32().Should().Be(7);
+        payload.GetProperty("goal").GetProperty("rolling_days").GetInt32().Should().Be(14);
         payload.GetProperty("goal").GetProperty("name").GetString().Should().Be("Tazze della settimana");
         config.GetProperty("streak_tolerance_minutes").GetInt32().Should().Be(90);
         config.GetProperty("rest_timer_seconds").GetInt32().Should().Be(45);
@@ -246,7 +246,7 @@ public class BuilderTemplateParityTests : IDisposable
         request.Goal!.TargetValue.Should().Be(5m);
         request.Goal.Name.Should().Be("Tazze della settimana");
         request.Goal.PeriodType.Should().Be(GoalPeriodType.Rolling);
-        request.Goal.RollingDays.Should().Be(7);
+        request.Goal.RollingDays.Should().Be(14);
         request.Config.StreakToleranceMinutes.Should().Be(90);
         request.Config.RestTimerSeconds.Should().Be(45);
         request.Config.TimerAutoPrompt.Should().BeTrue();
@@ -281,12 +281,30 @@ public class BuilderTemplateParityTests : IDisposable
         AddField(vm, FieldNature.Quantity, "Amount");
         vm.GoalBrick.HasGoal = true;
         vm.GoalBrick.Target = 3m;
+        vm.GoalBrick.Period = GoalPeriodChoice.AllTime;
         var json = vm.BuildTemplatePayloadJsonForTest();
         json.Should().NotContain("rolling_days").And.NotContain("streak_tolerance_minutes")
             .And.NotContain("rest_timer_seconds").And.NotContain("timer_auto_prompt");
         var goal = JsonDocument.Parse(json).RootElement.GetProperty("goal");
         goal.TryGetProperty("name", out _).Should().BeFalse("a goal without its own name takes the habit's");
+        goal.TryGetProperty("metric", out _).Should().BeFalse("conta il primo campo, come nei modelli di prima");
         goal.GetProperty("period_type").GetString().Should().Be("Open");
+    }
+
+    /// <summary>Un obiettivo che non conta il primo campo lo dice, altrimenti il modello ne creerebbe un altro.</summary>
+    [Fact]
+    public void A_goal_on_another_field_names_it_in_the_payload()
+    {
+        var vm = NewVm();
+        vm.Name = "Panca";
+        AddField(vm, FieldNature.Quantity, "Peso", unit: "kg");
+        AddField(vm, FieldNature.Quantity, "Ripetizioni");
+        vm.GoalBrick.HasGoal = true;
+        vm.GoalBrick.Target = 30m;
+        int? Metric() => JsonDocument.Parse(vm.BuildTemplatePayloadJsonForTest()).RootElement.GetProperty("goal").TryGetProperty("metric", out var m) ? m.GetInt32() : null;
+        Metric().Should().Be(1);
+        vm.RemoveFieldCommand.Execute(vm.Fields[1]);
+        Metric().Should().Be(-1, "resta solo un peso, che non si somma: conta le volte");
     }
 
     [Fact]
@@ -299,11 +317,11 @@ public class BuilderTemplateParityTests : IDisposable
         vm.GoalBrick.Target = 2m;
         vm.CanLaunch.Should().BeTrue();
 
-        vm.GoalBrick.PeriodType = GoalPeriodType.Rolling;
+        (vm.GoalBrick.Period, vm.GoalBrick.Days) = (GoalPeriodChoice.LastDays, null);
         vm.CanLaunch.Should().BeFalse("Rolling with no days violates ck_goal_period_consistency");
-        vm.GoalBrick.RollingDays = 0;
+        vm.GoalBrick.Days = 0;
         vm.CanLaunch.Should().BeFalse();
-        vm.GoalBrick.RollingDays = 7;
+        vm.GoalBrick.Days = 7;
         vm.CanLaunch.Should().BeTrue();
         vm.SaveAsTemplateCommand.CanExecute(null).Should().BeTrue();
     }
@@ -430,8 +448,7 @@ public class BuilderTemplateParityTests : IDisposable
         first.GoalBrick.HasGoal = true;
         first.GoalBrick.Target = 5m;
         first.GoalBrick.Name = "Tazze della settimana";
-        first.GoalBrick.PeriodType = GoalPeriodType.Rolling;
-        first.GoalBrick.RollingDays = 7;
+        (first.GoalBrick.Period, first.GoalBrick.Days) = (GoalPeriodChoice.LastDays, 14);
         await first.SaveAsTemplateCommand.ExecuteAsync(null);
         var saved = templates.Created.Single();
 
@@ -449,7 +466,7 @@ public class BuilderTemplateParityTests : IDisposable
     }
 
     [Fact]
-    public async Task A_fixed_goal_loads_as_open_keeping_target_and_name()
+    public async Task A_fixed_goal_loads_as_all_time_keeping_target_and_name()
     {
         var t = UserTemplate("""
             {"node":{"name":"Acqua","habit_type":"Counter"},"metrics":[{"name":"Amount","type":"Decimal","unit":"l"}],
@@ -459,7 +476,7 @@ public class BuilderTemplateParityTests : IDisposable
         await vm.LoadTemplateAsync(t.Id);
 
         vm.GoalBrick.HasGoal.Should().BeTrue();
-        vm.GoalBrick.PeriodType.Should().Be(GoalPeriodType.Open);
+        vm.GoalBrick.Period.Should().Be(GoalPeriodChoice.AllTime);
         vm.GoalBrick.Target.Should().Be(3m);
         vm.GoalBrick.Name.Should().Be("Estate");
         vm.CanLaunch.Should().BeTrue();
@@ -475,18 +492,14 @@ public class BuilderTemplateParityTests : IDisposable
         var vm = NewVm(StoreWith(t));
         await vm.LoadTemplateAsync(t.Id);
 
-        vm.GoalBrick.PeriodType.Should().Be(GoalPeriodType.Rolling);
-        vm.GoalBrick.RollingDays.Should().BeNull();
+        (vm.GoalBrick.Period, vm.GoalBrick.Days).Should().Be((GoalPeriodChoice.LastDays, null));
         vm.CanLaunch.Should().BeFalse();
-        // La riga che manca e' in Avanzate: il creatore lo apre e la riga del perche' la nomina.
-        vm.AdvancedOpen.Should().BeTrue();
         vm.LaunchBlockedReason.Should().Be(string.Format(System.Globalization.CultureInfo.CurrentCulture,
-            Recordum.Presentation.Resources.Strings.HabitBuilder_Blocked_RollingDays,
-            string.Format(System.Globalization.CultureInfo.CurrentCulture, Recordum.Presentation.Resources.Strings.HabitBuilder_Goal_RollingRow, "…")));
+            Recordum.Presentation.Resources.Strings.HabitBuilder_Blocked_RollingDays, Recordum.Presentation.Resources.Strings.Editor_Goal_HowManyDays));
     }
 
     [Fact]
-    public async Task A_rolling_goal_loads_its_days_into_the_window_row()
+    public async Task A_rolling_goal_loads_its_days()
     {
         var t = UserTemplate("""
             {"node":{"name":"Acqua","habit_type":"Counter"},"metrics":[{"name":"Amount","type":"Decimal","unit":"l"}],
@@ -495,9 +508,8 @@ public class BuilderTemplateParityTests : IDisposable
         var vm = NewVm(StoreWith(t));
         await vm.LoadTemplateAsync(t.Id);
 
-        vm.GoalBrick.RollingWindowDays.Should().Be(7);
+        (vm.GoalBrick.Period, vm.GoalBrick.Days).Should().Be((GoalPeriodChoice.LastDays, 7));
         vm.CanLaunch.Should().BeTrue();
-        vm.AdvancedOpen.Should().BeFalse("nulla manca: Avanzate resta chiuso");
     }
 
     [Fact]
@@ -549,6 +561,7 @@ public class BuilderTemplateParityTests : IDisposable
         var savedJson = source.BuildTemplatePayloadJsonForTest();
 
         var template = UserTemplate(savedJson);
+        template.Name = source.Name;   // come lo salva il creatore
         var reloaded = NewVm(StoreWith(template));
         await reloaded.LoadTemplateAsync(template.Id);
 

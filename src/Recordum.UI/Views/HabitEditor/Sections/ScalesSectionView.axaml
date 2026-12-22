@@ -12,14 +12,15 @@
   <StackPanel Spacing="4">
     <TextBlock Text="{x:Static res:Strings.Editor_Field_Scale}" Foreground="{DynamicResource Brush.TextMuted}"/>
     <!-- A8: il ComboBox "Scala" di WPF era largo 600 px; qui sta nella colonna e i nomi lunghi si accorciano. -->
-    <ComboBox x:Name="ScaleBox" HorizontalAlignment="Stretch" ItemsSource="{CompiledBinding AvailableScales}"
-              SelectedValueBinding="{CompiledBinding Id}" SelectedValue="{CompiledBinding SelectedScaleTemplateId, Mode=TwoWay}">
-      <ComboBox.ItemTemplate>
+    <ctl:ChoiceBox x:Name="ScaleBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_Scale}" HorizontalAlignment="Stretch" ItemsSource="{CompiledBinding AvailableScales}"
+              SelectedValueBinding="{CompiledBinding Id}" Value="{CompiledBinding SelectedScaleTemplateId}"
+              TextSearch.TextBinding="{CompiledBinding Converter={x:Static conv:OfficialNameConverter.Instance}}">
+      <ctl:ChoiceBox.ItemTemplate>
         <DataTemplate x:DataType="m:ScaleTemplate">
           <TextBlock Text="{CompiledBinding, Converter={x:Static conv:OfficialNameConverter.Instance}}" TextTrimming="CharacterEllipsis"/>
         </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
+      </ctl:ChoiceBox.ItemTemplate>
+    </ctl:ChoiceBox>
     <Button x:Name="DuplicateButton" Classes="ghost" HorizontalAlignment="Left" Padding="8,4" Margin="0,4,0,0"
             Content="{x:Static res:Strings.Scale_Editor_DuplicateAndEdit}"
             IsVisible="{CompiledBinding CanDuplicate}" Command="{CompiledBinding DuplicateAndEditCommand}"/>

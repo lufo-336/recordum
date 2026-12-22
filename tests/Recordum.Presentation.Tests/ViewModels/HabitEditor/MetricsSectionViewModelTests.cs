@@ -8,6 +8,7 @@ using Xunit;
 
 namespace Recordum.Presentation.Tests.ViewModels.HabitEditor;
 
+[Collection(ProcessGlobalCultureCollection.Name)]
 public class MetricsSectionViewModelTests
 {
     private readonly FakeMetricDefinitionService _metrics = new();
@@ -41,6 +42,69 @@ public class MetricsSectionViewModelTests
 
         sut.Metrics.Should().BeEmpty();
         _metrics.Store.Should().BeEmpty();
+    }
+
+    /// <summary>Un campo già usato: la chiave esterna rifiutava, sullo schermo la riga spariva e tornava alla riapertura.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task A_field_with_recorded_values_asks_first_and_says_what_goes_away(bool confirmed, bool gone)
+    {
+        using var it = new CultureScope("it-IT");
+        var confirm = new FakeConfirmationDialog { Result = confirmed };
+        var sut = new MetricsSectionViewModel(_metrics, _refData, confirm);
+        await sut.LoadAsync(_node);
+        await sut.AddMetricCommand.ExecuteAsync(null);
+        var row = sut.Metrics[0];
+        row.Name = "Peso";
+        _metrics.Usage[row.Id] = new(42, HasGoal: true, ChartLines: 1);
+
+        await sut.RemoveMetricCommand.ExecuteAsync(row);
+
+        confirm.LastTitle.Should().Be("Eliminare «Peso»?");
+        confirm.LastMessage.Should().Be(
+            "I 42 valori registrati spariscono per sempre. Le registrazioni restano. Va via anche l'obiettivo che lo conta. Sparisce anche dai tuoi grafici.");
+        confirm.LastConfirmLabel.Should().Be("Elimina");
+        sut.Metrics.Count.Should().Be(gone ? 0 : 1);
+        _metrics.Store.ContainsKey(row.Id).Should().Be(!gone);
+    }
+
+    [Fact]
+    public async Task A_field_never_used_goes_away_without_a_question()
+    {
+        var confirm = new FakeConfirmationDialog();
+        var sut = new MetricsSectionViewModel(_metrics, _refData, confirm);
+        await sut.LoadAsync(_node);
+        await sut.AddMetricCommand.ExecuteAsync(null);
+        await sut.RemoveMetricCommand.ExecuteAsync(sut.Metrics[0]);
+        confirm.Calls.Should().Be(0);
+        sut.Metrics.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_failed_delete_leaves_the_row_and_says_so()
+    {
+        var sut = CreateSut();
+        await sut.AddMetricCommand.ExecuteAsync(null);
+        _metrics.NextException = new InvalidOperationException("no");
+        await sut.RemoveMetricCommand.ExecuteAsync(sut.Metrics[0]);
+        sut.Metrics.Should().ContainSingle("nel database il campo c'è ancora");
+        sut.Status.Should().Be(Recordum.Presentation.ViewModels.HabitEditor.EditorStatus.Error);
+    }
+
+    [Fact]
+    public async Task Whoever_counts_the_fields_hears_every_change_once_it_is_saved()
+    {
+        var sut = CreateSut();
+        var seen = new List<string>();
+        sut.FieldsChanged += (_, _) => seen.Add(string.Join(",", _metrics.Store.Values.Select(m => $"{m.Name}:{m.Type}")));
+        await sut.AddMetricCommand.ExecuteAsync(null);
+        var row = sut.Metrics[0];
+        row.Name = "Km";
+        row.Type = MetricType.Decimal;
+        await sut.RemoveMetricCommand.ExecuteAsync(row);
+        seen.Skip(1).Should().Equal("Km:Integer", "Km:Decimal", "");
+        seen.Should().HaveCount(4);
     }
 
     [Fact]
@@ -167,11 +231,29 @@ public class MetricsSectionViewModelTests
         await sut.AddMetricCommand.ExecuteAsync(null);
         var row = sut.Metrics[0];
 
-        row.Units.Select(u => u.Code).Should().BeEquivalentTo(_refData.Units.Select(u => u.Code));
+        row.Units.Skip(1).Select(u => u.Code).Should().BeEquivalentTo(_refData.Units.Select(u => u.Code));
 
         row.Type = MetricType.Seconds;
 
         row.Units.Select(u => u.Code).Should().BeEquivalentTo(new[] { "hours", "minutes", "seconds" });
+    }
+
+    /// <summary>Un'unità scelta per sbaglio non si poteva più togliere: restava solo cancellare il campo, coi suoi valori.</summary>
+    [Fact]
+    public async Task The_first_choice_takes_the_unit_away()
+    {
+        var sut = CreateSut();
+        await sut.AddMetricCommand.ExecuteAsync(null);
+        var row = sut.Metrics[0];
+        row.UnitOfMeasureId = _refData.Units.Single(u => u.Code == "l").Id;
+        await Task.Delay(20);
+        _metrics.Store[row.Id].UnitOfMeasureId.Should().NotBeNull();
+
+        row.Units[0].Name.Should().Be(Recordum.Presentation.Resources.Strings.Unit_None);
+        row.UnitOfMeasureId = row.Units[0].Id;
+        await Task.Delay(20);
+        row.UnitOfMeasureId.Should().BeNull();
+        _metrics.Store[row.Id].UnitOfMeasureId.Should().BeNull();
     }
 
     [Fact]

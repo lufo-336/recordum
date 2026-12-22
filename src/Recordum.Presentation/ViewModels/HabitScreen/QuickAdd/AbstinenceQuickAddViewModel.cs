@@ -63,7 +63,7 @@ public sealed partial class AbstinenceQuickAddViewModel : QuickAddViewModelBase,
         {
             if (RelapsedOn is not { } d) return string.Empty;
 #pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
-            return string.Format(CultureInfo.CurrentCulture, Strings.Abstinence_RelapsedOn, d.ToString("d MMM", CultureInfo.CurrentCulture));
+            return string.Format(CultureInfo.CurrentCulture, Strings.Abstinence_RelapsedOn, DayText.Short(d));
 #pragma warning restore CA1863
         }
     }

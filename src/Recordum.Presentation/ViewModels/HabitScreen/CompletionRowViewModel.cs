@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Models;
 using Recordum.Core.Time;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.HabitScreen.Journal;
@@ -42,7 +43,7 @@ public sealed partial class CompletionRowViewModel : ObservableObject
     public string Display => ToWallTime(CompletedAt).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Il giorno della registrazione secondo il confine dell'abitudine, breve ("mer 28 ott").</summary>
-    public string DayLabel => _day.DayOf(Completion.CompletedAtMs).ToString("ddd d MMM", System.Globalization.CultureInfo.CurrentCulture);
+    public string DayLabel => DayText.Weekday(_day.DayOf(Completion.CompletedAtMs));
 
     /// <summary>L'ora di parete nel formato breve della cultura.</summary>
     /// <summary>Per una sessione con inizio e fine (cronometro, o aggiunta con la durata) l'intervallo «12:13–12:43»

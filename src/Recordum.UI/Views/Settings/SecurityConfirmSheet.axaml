@@ -40,7 +40,7 @@
                FontSize="{StaticResource FontSize.Small}"
                Foreground="{DynamicResource Brush.TextMuted}"/>
 
-    <sec:SecretTextBox Name="ConfirmPassphraseBox"
+    <sec:SecretTextBox Name="ConfirmPassphraseBox" AutomationProperties.Name="{x:Static res:Strings.Unlock_PassphraseLabel}"
              PasswordChar="•"
              Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}">
       <sec:SecretTextBox.KeyBindings>

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Time;
+using Recordum.Presentation.Formatting;
 
 namespace Recordum.Presentation.ViewModels.HabitScreen.Calendar;
 
@@ -209,9 +210,9 @@ public sealed partial class CalendarNavigatorViewModel : ObservableObject
         var culture = CultureInfo.CurrentCulture;
         return ViewMode switch
         {
-            CalendarViewMode.Week => $"{Cells[0].Date.ToString("d MMM", culture)} – {Cells[^1].Date.ToString("d MMM yyyy", culture)}",
+            CalendarViewMode.Week => DayText.Range(Cells[0].Date, Cells[^1].Date),
             CalendarViewMode.Year => DisplayYear.ToString(culture),
-            _ => new DateOnly(DisplayYear, DisplayMonth, 1).ToString("MMMM yyyy", culture),
+            _ => DayText.Month(new DateOnly(DisplayYear, DisplayMonth, 1)),
         };
     }
 

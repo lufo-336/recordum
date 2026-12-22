@@ -18,7 +18,7 @@
 
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="24,44,24,24" Spacing="14">
-      <Path Width="36" Height="36" Stretch="Uniform" HorizontalAlignment="Center"
+      <Path MaxWidth="36" MaxHeight="36" Stretch="Uniform" HorizontalAlignment="Center"
             Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
             StrokeLineCap="Round" StrokeJoin="Round"
             Data="{StaticResource Icon.ShieldCheck}"
@@ -40,7 +40,7 @@
                  Foreground="{DynamicResource Brush.TextMuted}"
                  Margin="0,0,0,4"/>
 
-      <sec:SecretTextBox Name="ReminderPassphraseBox"
+      <sec:SecretTextBox Name="ReminderPassphraseBox" AutomationProperties.Name="{x:Static res:Strings.Unlock_PassphraseLabel}"
                PasswordChar="•"
                IsVisible="{CompiledBinding !IsConfirmed}"
                Text="{CompiledBinding Passphrase, Mode=TwoWay}">

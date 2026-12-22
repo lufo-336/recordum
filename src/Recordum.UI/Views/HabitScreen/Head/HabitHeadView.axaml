@@ -74,33 +74,33 @@
 
     <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0" IsVisible="{CompiledBinding ShowChipBar}">
       <WrapPanel x:Name="ColumnButtons" Orientation="Horizontal">
-        <ToggleButton x:Name="ChipDiario" Classes="column" IsChecked="{CompiledBinding IsDiarioOpen, Mode=TwoWay}"
+        <ToggleButton x:Name="ChipDiario" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Column_Diary}" Classes="column" IsChecked="{CompiledBinding IsDiarioOpen, Mode=TwoWay}"
                       IsVisible="{CompiledBinding IsJournal}">
           <StackPanel Orientation="Horizontal">
             <Path Classes="column-glyph" Data="{StaticResource Icon.PenLine}"/>
             <TextBlock Text="{x:Static res:Strings.HabitScreen_Column_Diary}"/>
           </StackPanel>
         </ToggleButton>
-        <ToggleButton x:Name="ChipCronologia" Classes="column" IsChecked="{CompiledBinding IsCronologiaOpen, Mode=TwoWay}">
+        <ToggleButton x:Name="ChipCronologia" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Column_Cronologia}" Classes="column" IsChecked="{CompiledBinding IsCronologiaOpen, Mode=TwoWay}">
           <StackPanel Orientation="Horizontal">
             <Path Classes="column-glyph" Data="{StaticResource Icon.Calendar}"/>
             <TextBlock Text="{x:Static res:Strings.HabitScreen_Column_Cronologia}"/>
           </StackPanel>
         </ToggleButton>
-        <ToggleButton x:Name="ChipDettaglio" Classes="column" IsChecked="{CompiledBinding IsDettaglioOpen, Mode=TwoWay}">
+        <ToggleButton x:Name="ChipDettaglio" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Tab_Detail}" Classes="column" IsChecked="{CompiledBinding IsDettaglioOpen, Mode=TwoWay}">
           <StackPanel Orientation="Horizontal">
             <Path Classes="column-glyph" Data="{StaticResource Icon.BarChart3}"/>
             <TextBlock Text="{x:Static res:Strings.HabitScreen_Tab_Detail}"/>
           </StackPanel>
         </ToggleButton>
-        <ToggleButton x:Name="ChipNote" Classes="column" IsChecked="{CompiledBinding IsNoteOpen, Mode=TwoWay}"
+        <ToggleButton x:Name="ChipNote" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Tab_Notes}" Classes="column" IsChecked="{CompiledBinding IsNoteOpen, Mode=TwoWay}"
                       IsVisible="{CompiledBinding IsNoteColumnAvailable}">
           <StackPanel Orientation="Horizontal">
             <Path Classes="column-glyph" Data="{StaticResource Icon.BookOpen}"/>
             <TextBlock Text="{x:Static res:Strings.HabitScreen_Tab_Notes}"/>
           </StackPanel>
         </ToggleButton>
-        <ToggleButton x:Name="ChipConfigura" Classes="column" IsChecked="{CompiledBinding IsConfiguraOpen, Mode=TwoWay}">
+        <ToggleButton x:Name="ChipConfigura" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Configure}" Classes="column" IsChecked="{CompiledBinding IsConfiguraOpen, Mode=TwoWay}">
           <StackPanel Orientation="Horizontal">
             <Path Classes="column-glyph" Data="{StaticResource Icon.SlidersHorizontal}"/>
             <TextBlock Text="{x:Static res:Strings.HabitScreen_Configure}"/>

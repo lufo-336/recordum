@@ -57,7 +57,7 @@
     <TextBlock x:Name="ValueCaption" FontSize="{DynamicResource FontSize.Small}"
                Foreground="{DynamicResource Brush.TextMuted}"
                IsVisible="{Binding #ValueBox.IsVisible}"/>
-    <TextBox x:Name="ValueBox" Height="56" FontSize="26" FontWeight="SemiBold" FontFeatures="+tnum"
+    <TextBox x:Name="ValueBox" AutomationProperties.LabeledBy="{Binding #ValueCaption}" Height="56" FontSize="26" FontWeight="SemiBold" FontFeatures="+tnum"
              Margin="0,-6,0,0" VerticalContentAlignment="Center"
              TextInputOptions.ContentType="Number" IsVisible="False">
       <TextBox.InnerRightContent>
@@ -76,7 +76,7 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-    <TextBox x:Name="NoteBox" Text="{CompiledBinding Notes, Mode=TwoWay}" FontFamily="{DynamicResource Font.Serif}"
+    <TextBox x:Name="NoteBox" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_DayNote_Title}" Text="{CompiledBinding Notes, Mode=TwoWay}" FontFamily="{DynamicResource Font.Serif}"
              FontSize="{DynamicResource FontSize.Body}" MinHeight="38" VerticalContentAlignment="Center"
              Watermark="{x:Static res:Strings.Sheet_NotePlaceholder}" TextWrapping="Wrap" AcceptsReturn="False"/>
     <TextBlock x:Name="Error" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"

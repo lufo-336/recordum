@@ -507,7 +507,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private DateOnly _selectedDay;
 
     /// <summary>Il giorno scelto per esteso ("lunedì 27 ottobre"), per la riga "per …" sotto il comando.</summary>
-    public string SelectedDayLabel => SelectedDay.ToString("dddd d MMMM", System.Globalization.CultureInfo.CurrentCulture);
+    public string SelectedDayLabel => DayText.Long(SelectedDay);
 
     /// <summary>Il programma in una riga sotto il nome ("Ogni giorno").</summary>
     [ObservableProperty] private string _scheduleLabel = string.Empty;
@@ -544,6 +544,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private async Task ReloadGroupAsync()
     {
         if (Node is not { NodeType: NodeType.Group } group) return;
+        Editor.TemplateSaved = false;   // le figlie sono cambiate: il modello salvato non è più questo gruppo
         var generation = _loadGeneration;
         await Panoramica.LoadAsync(group, _dayBoundary, CancellationToken.None).ConfigureAwait(true);
         if (generation != _loadGeneration || Node?.Id != group.Id) return;
@@ -783,6 +784,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         _openFileDialog = openFileDialog;
         _confirmationDialog = confirmationDialog;
         _ticks = ticks;
+        _dayWatch = new Home.HomeClockTicker(ticks);
         _events = events;
         Editor = editor;
         Availability = availability;
@@ -828,6 +830,9 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.NoteUpdated, OnNoteEvent));
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.NoteDeleted, OnNoteEvent));
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.HabitUpdated, OnHabitUpdatedEvent));
+        _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.HabitCreated, OnTreeChanged));
+        _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.HabitMoved, OnTreeChanged));
+        _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.HabitDeleted, OnTreeChanged));
         // Inizia/Ricaduta/eliminazione di un periodo non scrivono registrazioni: il servizio le annuncia sempre sul bus,
         // da qualunque punto partano (Home, riga del gruppo, casella, striscia, elenchi dei periodi). È l'unico segnale
         // che ricarica la schermata, così un gesto fatto qui non la ricarica due volte (GIO-10).
@@ -839,6 +844,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _dayWatch.Dispose();
         Calendar.SelectedDateChanged -= OnCalendarDateSelected;
         Period.Changed -= OnPeriodChanged;
         Map.DaySelected -= OnCalendarDateSelected;
@@ -863,8 +869,40 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     // a newer one must not clobber state or dereference a Node the newer load already nulled.
     private int _loadGeneration;
 
+    // Il battito che si accorge del giorno nuovo, e il giorno che per la schermata è «oggi» da quando si è caricata.
+    private readonly Home.HomeClockTicker _dayWatch;
+    private DateOnly _shownToday;
+
+    /// <summary>Il computer resta acceso la notte: passata la mezzanotte (o l'ora in cui comincia la giornata
+    /// dell'abitudine) chi era su oggi passa al giorno nuovo, sennò il pulsante registrerebbe su ieri senza dirlo. Un giorno
+    /// scelto a mano e un testo a metà restano dove sono, e la schermata dice quale giorno è.</summary>
+    private async void CheckDayRollover()
+    {
+        try
+        {
+            if (Node is not { } node || CurrentDay == _shownToday) return;
+            var before = _shownToday;
+            _shownToday = CurrentDay;   // prima di ogni attesa: il battito dopo non deve ricominciare
+            OnPropertyChanged(nameof(CurrentDay));
+            OnPropertyChanged(nameof(IsSelectedDayToday));
+            Period.FollowToday(before);
+            if (node.NodeType == NodeType.Group)
+            {
+                SelectedDay = _shownToday;   // un gruppo sta sempre su oggi, come la sua Panoramica
+                await ReloadGroupAsync().ConfigureAwait(true);
+                return;
+            }
+            if (SelectedDay == before && !HasWritingInProgress) await SelectDayAsync(_shownToday).ConfigureAwait(true);
+            if (Node?.Id != node.Id) return;
+            await Task.WhenAll(TodayStrip.LoadAsync(node, _dayBoundary), Detail.LoadAsync(node, _dayBoundary),
+                LoadFiguresAsync(CancellationToken.None), Calendar.JumpAsync(), ReloadHistoryAsync(CancellationToken.None)).ConfigureAwait(true);
+        }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"CheckDayRollover failed: {ex}"); }
+    }
+
     public async Task LoadAsync(Guid? habitNodeId, CancellationToken ct = default)
     {
+        _dayWatch.Clear();   // si riparte dal giorno del nuovo caricamento
         // Un clic su un'altra abitudine non perde il testo del blocco del giorno: si salva sulla sua (contesto ancora vecchio).
         if (DayNote.CanSave) await DayNote.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
         var generation = ++_loadGeneration;
@@ -991,6 +1029,8 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         PeriodRecords.SetContext(node.Id, node.HabitType == HabitType.Journal,
             isResistance: node.HabitType == HabitType.Resistance, seriesLabelsJson: config?.SeriesLabelsJson);
         SelectedDay = Calendar.SelectedDate ?? today;
+        _shownToday = today;
+        _dayWatch.Register(CheckDayRollover);
         // Il periodo di partenza: Anno per un gruppo (la mappa dell'anno), Mese per un'abitudine; passando da un tipo
         // all'altro riparte dal suo; fra soggetti dello stesso tipo resta la scelta dell'utente.
         var isGroup = node.NodeType == NodeType.Group;
@@ -1172,6 +1212,41 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             if (Node is { } node && !HasWritingInProgress) await LoadAsync(node.Id).ConfigureAwait(true);
         }
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnDayStartChanged failed: {ex}"); }
+    }
+
+    /// <summary>L'abitudine (o il gruppo) che la schermata mostra è finita nel cestino.</summary>
+    public event EventHandler? SubjectGone;
+
+    private bool _treeReloadPending;
+
+    // Qualcuno è nato, si è spostato o è finito nel cestino. Se è chi si guarda: sparito, la schermata non ha più senso;
+    // spostato, può essere cambiato l'inizio della sua giornata (lo eredita dal gruppo). Un gruppo rilegge le sue figlie: chi
+    // esce non è più fra quelle di adesso e chi entra non c'è ancora, quindi si rilegge sempre, una volta per ondata.
+    private async void OnTreeChanged(EventEnvelope envelope)
+    {
+        try
+        {
+            if (Node is not { } node) return;
+            var (id, gone) = envelope.Payload switch
+            {
+                HabitDeletedPayload d => (d.HabitNodeId, true),
+                HabitMovedPayload m => (m.HabitNodeId, false),
+                HabitCreatedPayload c => (c.HabitNodeId, false),
+                _ => (Guid.Empty, false),
+            };
+            if (id == node.Id)
+            {
+                if (gone) SubjectGone?.Invoke(this, EventArgs.Empty);
+                else if (!HasWritingInProgress) await LoadAsync(node.Id).ConfigureAwait(true);
+                return;
+            }
+            if (!IsGroupNode || _treeReloadPending) return;
+            _treeReloadPending = true;
+            await Task.Yield();   // gli altri annunci della stessa ondata sono già in coda
+            _treeReloadPending = false;
+            await ReloadGroupAsync().ConfigureAwait(true);
+        }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnTreeChanged failed: {ex}"); }
     }
 
     /// <summary>Solo un evento di un'abitudine (o sottogruppo) del gruppo lo rilegge: su un gruppo grande costa.</summary>
@@ -1538,9 +1613,13 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         await RefreshUndoAsync(CancellationToken.None).ConfigureAwait(true);
     }
 
-    /// <summary>Una scrittura non ancora salvata sul giorno scelto: la bozza o una modifica aperta del diario, la nota
-    /// del giorno. Chi sposta la schermata senza che l'utente l'abbia chiesto qui (la Home, GIO-6) la lascia dov'è.</summary>
-    public bool HasWritingInProgress => JournalQuickEntry is { HasUnsavedWriting: true } || DayNote.CanSave;
+    /// <summary>Qualcosa di scritto per il giorno scelto e non ancora salvato: la bozza o una modifica aperta del diario, la
+    /// nota del giorno, i valori digitati nel comando in testa. Chi sposta o rilegge la schermata senza che l'utente l'abbia
+    /// chiesto qui (la Home, GIO-6; il giorno nuovo; un cambio di gruppo) la lascia com'è.</summary>
+    public bool HasWritingInProgress => JournalQuickEntry is { HasUnsavedWriting: true } || DayNote.CanSave || HasUnrecordedValues;
+
+    /// <summary>Valori digitati nel comando in testa e non ancora registrati (le serie di una sessione, una misura).</summary>
+    public bool HasUnrecordedValues => QuickAdd?.HasUnrecordedValues == true;
 
     [RelayCommand]
     private Task BackToTodayAsync() => SelectDayAsync(_dayBoundary.Today(_clock));

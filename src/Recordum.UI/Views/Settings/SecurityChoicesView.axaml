@@ -33,7 +33,9 @@
                        GroupName="SecurityChoice"
                        IsChecked="{CompiledBinding IsSelected, Mode=OneWay}"
                        Command="{CompiledBinding $parent[ItemsControl].((settings:SecurityChoiceList)DataContext).SelectCommand}"
-                       CommandParameter="{CompiledBinding}">
+                       CommandParameter="{CompiledBinding}"
+                       AutomationProperties.Name="{CompiledBinding Title}"
+                       AutomationProperties.HelpText="{CompiledBinding Hint}">
             <StackPanel Spacing="2">
               <TextBlock FontWeight="SemiBold"
                          FontSize="{StaticResource FontSize.Body}"

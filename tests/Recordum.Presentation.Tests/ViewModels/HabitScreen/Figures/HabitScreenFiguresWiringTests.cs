@@ -78,8 +78,8 @@ public class HabitScreenFiguresWiringTests
     [Fact]
     public async Task A_childs_completion_refreshes_the_group_count_and_goal()
     {
-        var rig = HabitScreenViewModelFactory.CreateRig(new DateTimeOffset(2026, 10, 28, 10, 0, 0, TimeSpan.Zero),
-            groupHistory: new FakeGroupHistoryQueryService());
+        var history = new FakeGroupHistoryQueryService();
+        var rig = HabitScreenViewModelFactory.CreateRig(new DateTimeOffset(2026, 10, 28, 10, 0, 0, TimeSpan.Zero), groupHistory: history);
         var group = Guid.NewGuid();
         var child = Guid.NewGuid();
         rig.Nodes.Store[group] = new HabitNode { Id = group, NodeType = NodeType.Group, Name = "g", CreatedAt = new DateTime(2026, 10, 20, 12, 0, 0, DateTimeKind.Utc) };
@@ -92,10 +92,7 @@ public class HabitScreenFiguresWiringTests
         rig.Vm.GroupFigures!.Items.Last().Value.Should().Contain("0");
 
         rig.Tree.HomeRows[1] = Row(child, group, HabitType.Action, true);
-        rig.Completions.Store[Guid.NewGuid()] = new Completion
-        {
-            HabitNodeId = group, CompletedAtMs = new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
-        };
+        history.Children.Add(DoneToday(child));   // sul gruppo non si registra: la giornata si completa con la figlia
         rig.Bus.Publish(new CompletionRecordedPayload(Guid.NewGuid(), child, new DateTime(2026, 10, 28, 9, 0, 0, DateTimeKind.Utc)));
         await WaitUntilAsync(() => rig.Vm.Panoramica.TodayLabel.Contains("1/1"));
 

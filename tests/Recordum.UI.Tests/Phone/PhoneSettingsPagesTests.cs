@@ -186,7 +186,7 @@ public class PhoneSettingsPagesTests
 
                     opened.GetVisualDescendants().OfType<Control>().Single(page.IsInstanceOfType).Bounds.Width.Should().BeGreaterThan(300);
                     AssertPageLayout(s.Window, opened);
-                    AccessibilityProbe.TypeNamedControls(opened).Should().BeEmpty("ogni comando ha un nome vero per TalkBack");
+                    AccessibilityProbe.Problems(opened).Should().BeEmpty("ogni comando ha un nome vero per TalkBack");
                     opened.GetVisualDescendants().OfType<Button>()
                         .Where(b => b is not Avalonia.Controls.RepeatButton && b.TemplatedParent is null && b.IsEffectivelyVisible)
                         .Where(b => b.FindAncestorOfType<DayHeaderView>() is null)   // l'anteprima è un disegno, non si tocca

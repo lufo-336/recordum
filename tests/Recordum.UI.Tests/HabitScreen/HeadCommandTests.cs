@@ -195,6 +195,8 @@ public class HeadCommandTests
         // Il "−" e' un'icona Lucide, non un glifo di testo.
         var minus = Named<Button>(o.Command, "MinusButton");
         minus.Content.Should().BeOfType<Avalonia.Controls.Shapes.Path>().Which.Classes.Should().Contain("record-glyph");
+        ((Visual)minus.Content!).Bounds.Width.Should().BeGreaterThan(10, "una lineetta stirata in proporzione spariva: il pulsante era vuoto");
+        minus.Bounds.Height.Should().BeApproximately(Named<Button>(o.Command, "RecordButton").Bounds.Height, 1, "«−» e «+1» sono una coppia");
         o.Window.Close();
     }
 

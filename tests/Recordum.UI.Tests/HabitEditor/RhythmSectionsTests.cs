@@ -9,7 +9,9 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.HomeRow;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Services;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitEditor;
 using Recordum.Presentation.ViewModels.HabitEditor.Sections;
 using Recordum.UI.Tests.Fixtures;
@@ -95,37 +97,99 @@ public class RhythmSectionsTests
         {
             Named<ComboBox>(v, "StreakModeBox").SelectedItem = StreakMode.Weekly;
             Named<ComboBox>(v, "StreakRecoveryBox").SelectedItem = StreakRecovery.GraceDay;
+            PrivateDbHost.Pump();
+            // Sotto ogni scelta, che cosa succede davvero.
+            Named<TextBlock>(v, "StreakModeHelp").Text.Should().Be(StreakLabels.Help(StreakMode.Weekly));
+            Named<TextBlock>(v, "StreakRecoveryHelp").Text.Should().Be(StreakLabels.Help(StreakRecovery.GraceDay));
             await UntilAsync(() => ConfigAsync(o.Id).GetAwaiter().GetResult() is { StreakMode: StreakMode.Weekly, StreakRecovery: StreakRecovery.GraceDay });
         }
         finally { o.Window.Close(); }
     }
 
+    /// <summary>«Date fisse» era sempre un errore: nessuna schermata faceva scrivere le due date (F2b-2). I giorni mobili si
+    /// scrivevano in fondo alla colonna, e un obiettivo non si poteva togliere.</summary>
     [AvaloniaFact]
-    public async Task Goal_with_a_period_reaches_the_db_and_a_rejected_combination_shows_the_error()
+    public async Task A_goal_goes_through_every_period_and_can_be_taken_away()
     {
         using var _ = TestCulture.Pin();
-        var (o, _, s, v) = await OpenSectionAsync<GoalSectionViewModel, GoalSectionView>(e => e.Goal, "Goal");
+        var (o, pane, s, v) = await OpenSectionAsync<GoalSectionViewModel, GoalSectionView>(e => e.Goal, "Goal");
         try
         {
+            var row = pane.GetVisualDescendants().OfType<ConfigRow>().Single(r => r.Section == s);
+            var error = Named<TextBlock>(row, "ErrorText");
+            Goal? Saved() => GoalAsync(o.Id).GetAwaiter().GetResult();
+            Named<Button>(v, "RemoveGoalButton").IsEffectivelyVisible.Should().BeFalse("non c'è ancora niente da togliere");
+            Named<Control>(v, "MeasurePanel").IsEffectivelyVisible.Should().BeFalse("un'azione conta solo le volte");
+            Shown(v, "TargetUnit").Should().Be("volte");
+
             TypeInto(o, Named<TextBox>(v, "TargetBox"), "7");
-            await UntilAsync(() => GoalAsync(o.Id).GetAwaiter().GetResult() is { TargetValue: 7m });
+            await UntilAsync(() => Saved() is { TargetValue: 7m, PeriodType: GoalPeriodType.Rolling, RollingDays: 1 });
+            Named<TextBlock>(row, "SummaryText").Text.Should().Be("7 volte al giorno");
 
-            // Rolling senza giorni viola ck_goal_period_consistency: errore del ViewModel, nessuna eccezione.
-            Named<ComboBox>(v, "PeriodBox").SelectedItem = GoalPeriodType.Rolling;
-            await UntilAsync(() => s.Status == EditorStatus.Error);
-            s.ErrorMessage.Should().NotBeNullOrEmpty();
-            (await GoalAsync(o.Id))!.PeriodType.Should().Be(GoalPeriodType.Open, "la combinazione rifiutata non e' salvata");
+            var period = Named<ComboBox>(v, "PeriodBox");
+            period.SelectedItem = GoalPeriodChoice.LastDays;
+            await UntilAsync(() => Saved() is { RollingDays: 7 });
+            var days = Named<TextBox>(v, "RollingDaysBox");
+            days.IsEffectivelyVisible.Should().BeTrue("il numero si scrive dove lo si chiede");
+            TypeInto(o, days, "10");
+            await UntilAsync(() => Saved() is { RollingDays: 10 });
 
-            // I giorni arrivano dopo (la parte "Avanzate" dell'obiettivo): ora la combinazione e' valida e il periodo si salva.
-            Named<ToggleButton>(o.Window, "AdvancedToggle").IsChecked = true;
-            o.Window.GetVisualDescendants().OfType<ConfigRow>().Single(r => r.Section == s && r.Part == SectionPart.Advanced).IsOpen = true;
+            period.SelectedItem = GoalPeriodChoice.Dates;
             PrivateDbHost.Pump();
-            TypeInto(o, Named<TextBox>(o.Window.GetVisualDescendants().OfType<GoalAdvancedView>().Single(), "RollingDaysBox"), "10");
-            await UntilAsync(() => GoalAsync(o.Id).GetAwaiter().GetResult() is { PeriodType: GoalPeriodType.Rolling, RollingDays: 10 });
-            s.Status.Should().Be(EditorStatus.Saved);
+            days.IsEffectivelyVisible.Should().BeFalse();
+            error.IsEffectivelyVisible.Should().BeTrue("accanto ai campi, non solo in fondo alla colonna");
+            error.Text.Should().Be("Scegli sia il primo sia l'ultimo giorno.");
+            Saved()!.PeriodType.Should().Be(GoalPeriodType.Rolling, "a metà non si salva");
+            foreach (var n in new[] { "StartPicker", "EndPicker" }) Named<CalendarDatePicker>(v, n).IsEffectivelyVisible.Should().BeTrue(n);
+            Named<CalendarDatePicker>(v, "StartPicker").SelectedDate = new DateTime(2026, 1, 1);
+            Named<CalendarDatePicker>(v, "EndPicker").SelectedDate = new DateTime(2026, 12, 31);
+            await UntilAsync(() => Saved() is { PeriodType: GoalPeriodType.Fixed } g && g.PeriodStart == new DateOnly(2026, 1, 1) && g.PeriodEnd == new DateOnly(2026, 12, 31));
+            PrivateDbHost.Pump();
+            error.IsEffectivelyVisible.Should().BeFalse();
+
+            period.SelectedItem = GoalPeriodChoice.AllTime;
+            await UntilAsync(() => Saved() is { PeriodType: GoalPeriodType.Open, PeriodStart: null });
+
+            var remove = Named<Button>(v, "RemoveGoalButton");
+            remove.IsEffectivelyVisible.Should().BeTrue();
+            remove.Command!.Execute(null);
+            await UntilAsync(() => Saved() is null);
+            PrivateDbHost.Pump();
+            Named<TextBox>(v, "TargetBox").Text.Should().BeNullOrEmpty();
+            period.SelectedItem.Should().Be(GoalPeriodChoice.EachDay);
+            Named<TextBlock>(row, "SummaryText").Text.Should().Be("Nessun obiettivo");
         }
         finally { o.Window.Close(); }
     }
+
+    [AvaloniaFact]
+    public async Task A_goal_can_count_the_field_or_the_times_and_follows_the_fields()
+    {
+        using var _ = TestCulture.Pin();
+        var (o, _, s, v) = await OpenSectionAsync<GoalSectionViewModel, GoalSectionView>(e => e.Goal, "GoalField", HabitType.Counter);
+        try
+        {
+            var editor = o.Vm.Workspace.ActiveSubjectTab!.Screen.Editor;
+            var measure = Named<ComboBox>(v, "MeasureBox");
+            measure.IsEffectivelyVisible.Should().BeFalse("senza campi si contano le volte");
+
+            await editor.Metrics.AddMetricCommand.ExecuteAsync(null);
+            await UntilAsync(() => measure.IsEffectivelyVisible);
+            editor.Metrics.Metrics[0].Name = "Distanza";
+            await UntilAsync(() => measure.Items.Cast<GoalMeasure>().Select(m => m.Name).SequenceEqual(["Distanza", "Volte"]));
+            PrivateDbHost.Pump();
+            measure.SelectedItem.Should().Be(s.Measures[0], "un obiettivo nuovo conta ciò che l'abitudine misura");
+
+            TypeInto(o, Named<TextBox>(v, "TargetBox"), "2,5");
+            await UntilAsync(() => GoalAsync(o.Id).GetAwaiter().GetResult() is { TargetValue: 2.5m } g && g.MetricDefinitionId == editor.Metrics.Metrics[0].Id);
+            measure.SelectedItem = s.Measures[1];
+            await UntilAsync(() => GoalAsync(o.Id).GetAwaiter().GetResult() is { MetricDefinitionId: null });
+            Shown(v, "TargetUnit").Should().Be("volte");
+        }
+        finally { o.Window.Close(); }
+    }
+
+    private static string? Shown(Control root, string name) => Named<TextBlock>(root, name).Text;
 
     [AvaloniaFact]
     public async Task Goal_target_text_the_binding_rejects_leaves_the_stored_value()
@@ -141,6 +205,7 @@ public class RhythmSectionsTests
             await Task.Delay(300);   // un'eventuale scrittura sbagliata e' fire-and-forget: le si da' il tempo di arrivare
             (await GoalAsync(o.Id))!.TargetValue.Should().Be(7m, "un refuso non sovrascrive il valore salvato (R6)");
             s.TargetValue.Should().Be(7m);
+            DataValidationErrors.GetHasErrors(Named<TextBox>(v, "TargetBox")).Should().BeTrue("la casella lo segna");
         }
         finally { o.Window.Close(); }
     }

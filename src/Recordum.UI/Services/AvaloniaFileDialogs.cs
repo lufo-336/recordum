@@ -22,7 +22,7 @@ internal static class AvaloniaFileDialogs
     internal static async Task<string?> LocalPathOrNoticeAsync(IStorageItem item, Window owner)
     {
         if (item.TryGetLocalPath() is { } path) return path;
-        var notice = new ConfirmationWindow(Strings.Dialog_Ok, Strings.Dialog_NotLocalFile, okOnly: true);
+        var notice = new ConfirmationWindow(Strings.Dialog_NotLocalFile_Title, Strings.Dialog_NotLocalFile, okOnly: true);
         notice.YesButton.Click += (_, _) => notice.Close();
         await notice.ShowDialog(owner);
         return null;

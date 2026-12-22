@@ -98,6 +98,13 @@ public partial class HabitScreenView : UserControl
         HonourWriteRequest();
     }
 
+    // La finestra che si chiude toglie la vista senza passare dalla colonna: il testo della nota si salva anche così.
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (NoteHost.Child is not null) _vm?.Notes.SavePending();
+        base.OnDetachedFromVisualTree(e);
+    }
+
     private void OnWriteRequested(object? sender, EventArgs e) => HonourWriteRequest();
 
     // «Scrivi la voce di oggi», «Diario» dalla barra a sinistra: il cursore va dove si scrive. Dopo il layout, perché la

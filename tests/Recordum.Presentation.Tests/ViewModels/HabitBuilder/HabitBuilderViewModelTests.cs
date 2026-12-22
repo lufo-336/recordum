@@ -5,6 +5,7 @@ using Recordum.Core.Enums;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.Tests.Fixtures;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitBuilder.Preview;
 using Xunit;
@@ -381,8 +382,24 @@ public class HabitBuilderViewModelTests
 
         await sut.InitializeAsync();
 
-        sut.AvailableUnits.Should().BeEquivalentTo(refData.Units);
+        sut.AvailableUnits.Skip(1).Should().BeEquivalentTo(refData.Units);
         sut.AvailableScales.Should().BeEquivalentTo(refData.Scales);
+    }
+
+    [Fact]
+    public async Task The_first_choice_takes_the_unit_away()
+    {
+        var sut = await InitializedVmAsync();
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+        var field = sut.Fields[0];
+        field.UnitOfMeasureId = sut.AvailableUnits.Single(u => u.Code == "l").Id;
+        field.MetricType.Should().Be(MetricType.Decimal);
+
+        sut.AvailableUnits[0].Name.Should().Be(Recordum.Presentation.Resources.Strings.Unit_None);
+        field.UnitOfMeasureId = sut.AvailableUnits[0].Id;
+        field.UnitOfMeasureId.Should().BeNull();
+        field.MetricType.Should().Be(MetricType.Integer);
+        sut.AvailableTimeUnits.Should().NotContain(u => u.Id == Guid.Empty, "a un tempo l'unità serve");
     }
 
     [Fact]
@@ -745,6 +762,54 @@ public class HabitBuilderViewModelTests
         fake.LastRequest.Goal.TargetValue.Should().Be(2m);
     }
 
+    /// <summary>Contava il primo campo qualunque fosse: di «peso» o «fatica» il totale di un giorno non vuol dire niente.</summary>
+    [Fact]
+    public async Task The_goal_counts_the_first_field_that_adds_up()
+    {
+        var fake = new FakeComposedHabitService();
+        var sut = NewSut(composed: fake);
+        await sut.InitializeAsync();
+        sut.Name = "Panca";
+        sut.AddFieldCommand.Execute(FieldNature.Scale);
+        sut.Fields[0].ScaleTemplateId = sut.AvailableScales[0].Id;
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+        sut.Fields[1].Name = "Ripetizioni";
+        sut.GoalBrick.HasGoal = true;
+        sut.GoalBrick.Target = 30m;
+        sut.GoalBrick.TargetUnit.Should().Be("Ripetizioni");
+
+        await sut.LaunchCommand.ExecuteAsync(null);
+        fake.LastRequest!.Goal!.MetricDefinitionId.Should().Be(fake.LastRequest.Metrics[1].Id);
+    }
+
+    [Fact]
+    public void Without_a_field_that_adds_up_the_goal_counts_the_times()
+    {
+        var sut = CreateVm();
+        sut.Name = "Bevi acqua";
+        sut.CountsOccurrences = true;
+        sut.GoalBrick.HasGoal = true;
+        sut.GoalBrick.Target = 8m;
+        sut.GoalBrick.TargetUnit.Should().Be(Recordum.Presentation.Resources.Strings.Editor_Goal_Time_Many);
+        sut.BuildRequestForTest().Goal!.MetricDefinitionId.Should().BeNull();
+    }
+
+    /// <summary>Come in Configura: «a intervalli» senza un segmento non ha niente da scorrere.</summary>
+    [Fact]
+    public void Intervals_need_a_segment_and_say_so()
+    {
+        var sut = CreateVm();
+        sut.Name = "Tabata";
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+        sut.SessionBrick.HasSession = true;
+        sut.CanLaunch.Should().BeTrue("nasce con Lavoro e Riposo");
+        foreach (var s in sut.SessionBrick.Segments) s.Name = " ";
+        sut.CanLaunch.Should().BeFalse();
+        sut.LaunchBlockedReason.Should().Be(Recordum.Presentation.Resources.Strings.Editor_Error_SessionRequiresSegment);
+        sut.SessionBrick.Segments[0].Name = "Scatto";
+        sut.CanLaunch.Should().BeTrue();
+    }
+
     [Fact]
     public async Task Launch_omits_the_goal_when_the_brick_is_off()
     {
@@ -1013,11 +1078,9 @@ public class HabitBuilderViewModelTests
     }
 
     [Fact]
-    public async Task A_launched_goal_is_always_open()
+    public async Task A_launched_goal_is_for_each_day_and_carries_what_its_period_asks()
     {
-        // F1: Fixed/Rolling pretendono period_start/period_end o rolling_days
-        // (ck_goal_period_consistency). Il builder non ha quei campi, quindi compone solo goal aperti;
-        // il periodo si sceglie in Configura.
+        // F1: Fixed/Rolling pretendono period_start/period_end o rolling_days (ck_goal_period_consistency).
         var fake = new FakeComposedHabitService();
         var sut = NewSut(composed: fake);
         sut.Name = "Acqua";
@@ -1027,10 +1090,10 @@ public class HabitBuilderViewModelTests
 
         await sut.LaunchCommand.ExecuteAsync(null);
 
-        fake.LastRequest!.Goal!.PeriodType.Should().Be(GoalPeriodType.Open);
+        fake.LastRequest!.Goal!.PeriodType.Should().Be(GoalPeriodType.Rolling);
+        fake.LastRequest.Goal.RollingDays.Should().Be(1);
         fake.LastRequest.Goal.PeriodStart.Should().BeNull();
         fake.LastRequest.Goal.PeriodEnd.Should().BeNull();
-        fake.LastRequest.Goal.RollingDays.Should().BeNull();
     }
 
     [Fact]
@@ -1268,6 +1331,28 @@ public class HabitBuilderViewModelTests
             .Should().Equal("Notte", "Riposino");
     }
 
+    /// <summary>Un modello a intervalli senza segmenti (da Configura si potevano togliere tutti) accenderebbe un mattone vuoto,
+    /// e il creatore non si lascerebbe più confermare.</summary>
+    [Theory]
+    [InlineData("", false)]
+    [InlineData(""","segments":[{"name":" ","sort_order":0}]""", false)]
+    [InlineData(""","segments":[{"name":"Scatto","sort_order":0}]""", true)]
+    public async Task A_template_with_no_named_segment_loads_without_intervals(string segments, bool lit)
+    {
+        var templates = new FakeHabitTemplateService();
+        var id = await templates.CreateAsync(new Recordum.Core.Models.HabitTemplate
+        {
+            Name = "Vuoto",
+            PayloadJson = """{"node":{"name":"Vuoto","habit_type":"Counter"},"metrics":[{"name":"Rip","type":"Integer"}],"config":{"has_integrated_timer":true,"timer_mode":"Session"}""" + segments + "}",
+        });
+        var sut = NewSut(templates: templates);
+        await sut.LoadTemplateAsync(id);
+
+        sut.Fields.Should().ContainSingle("il modello si è letto");
+        sut.SessionBrick.HasSession.Should().Be(lit);
+        sut.LaunchBlockedReason.Should().BeNull();
+    }
+
     [Fact]
     public async Task The_payload_carries_the_session_brick_as_timer_flags_and_segments()
     {
@@ -1312,7 +1397,8 @@ public class HabitBuilderViewModelTests
         var goal = PayloadOf(sut).GetProperty("goal");
 
         goal.GetProperty("target").GetDecimal().Should().Be(2m);
-        goal.GetProperty("period_type").GetString().Should().Be("Open");
+        goal.GetProperty("period_type").GetString().Should().Be("Rolling");
+        goal.GetProperty("rolling_days").GetInt32().Should().Be(1);
         goal.GetProperty("unit").GetString().Should().Be("l");
     }
 
@@ -1445,7 +1531,7 @@ public class HabitBuilderViewModelTests
         sut.GoalBrick.IsAvailable.Should().BeTrue();
         sut.GoalBrick.HasGoal = true;
         sut.GoalBrick.Target = 5m;
-        sut.GoalBrick.RollingWindowDays = 7;
+        (sut.GoalBrick.Period, sut.GoalBrick.Days) = (GoalPeriodChoice.LastDays, 7);
         sut.Schedule.StreakMode = StreakMode.Weekly;
         sut.Schedule.StreakRecovery = StreakRecovery.Manual;
         sut.Schedule.StreakToleranceMinutes = 90;

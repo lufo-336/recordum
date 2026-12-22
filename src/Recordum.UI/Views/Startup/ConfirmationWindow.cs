@@ -25,8 +25,18 @@ public sealed class ConfirmationWindow : RecordumWindow
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        YesButton = new Button { Content = okOnly ? Strings.Dialog_Ok : (confirmLabel ?? Strings.Dialog_Ok), Classes = { "primary" }, MinWidth = 72 };
-        NoButton = new Button { Content = Strings.Dialog_Cancel, MinWidth = 72, IsVisible = !okOnly };
+        // Esc risponde di no; a un avviso, Esc e Invio lo tolgono di mezzo.
+        YesButton = new Button
+        {
+            Content = okOnly ? Strings.Dialog_Ok : (confirmLabel ?? Strings.Dialog_Ok), Classes = { "primary" }, MinWidth = 72,
+            IsCancel = okOnly, IsDefault = okOnly,
+        };
+        NoButton = new Button { Content = Strings.Dialog_Cancel, Classes = { "ghost" }, MinWidth = 72, IsVisible = !okOnly, IsCancel = !okOnly };
+        // Quasi tutte le domande tolgono qualcosa: il fuoco parte da «Annulla», e un Invio di troppo non fa danni.
+        Opened += (_, _) => (okOnly ? YesButton : NoButton).Focus();
+
+        var heading = new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        heading[!TextBlock.FontSizeProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("FontSize.Heading");
 
         Content = new StackPanel
         {
@@ -34,6 +44,7 @@ public sealed class ConfirmationWindow : RecordumWindow
             Spacing = 16,
             Children =
             {
+                heading,
                 new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
                 new StackPanel
                 {

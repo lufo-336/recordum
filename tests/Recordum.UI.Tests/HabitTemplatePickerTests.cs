@@ -64,6 +64,7 @@ public class HabitTemplatePickerTests(ITestOutputHelper output)
         public static SpyTemplates Create(IHabitTemplateService inner) { var s = new SpyTemplates(inner); All.Add(s); return s; }
         public void Dispose() => Disposed = true;
         public ValueTask<Guid> CreateAsync(HabitTemplate draft, CancellationToken ct = default) => inner.CreateAsync(draft, ct);
+        public ValueTask<Guid> CreateFromNodeAsync(Guid nodeId, CancellationToken ct = default) => inner.CreateFromNodeAsync(nodeId, ct);
         public ValueTask UpdateAsync(Guid id, Action<HabitTemplate> mutate, CancellationToken ct = default) => inner.UpdateAsync(id, mutate, ct);
         public ValueTask DeleteAsync(Guid id, CancellationToken ct = default) => inner.DeleteAsync(id, ct);
         public ValueTask<HabitTemplate?> GetAsync(Guid id, CancellationToken ct = default) => inner.GetAsync(id, ct);
@@ -173,6 +174,54 @@ public class HabitTemplatePickerTests(ITestOutputHelper output)
             picker.IsVisible.Should().BeFalse("il selettore si chiude da solo");
         }
         finally { window.Close(); }
+    }
+
+    /// <summary>Un gruppo salvato come modello (Configura): la scheda dice cosa contiene, "Personalizza…" non c'è, e "Usa" lo rimette in Home
+    /// con le sue abitudini.</summary>
+    [AvaloniaTheory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public async Task A_group_template_shows_its_habits_and_comes_back_with_them(string variant)
+    {
+        using var culture = TestCulture.Pin();
+        var name = $"Palestra {Guid.NewGuid():N}"[..14];
+        using (var scope = Host.Provider.CreateScope())
+        {
+            var nodes = scope.ServiceProvider.GetRequiredService<IHabitNodeService>();
+            var gym = await nodes.CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = name, Color = "#16A34A", Description = "Tre volte a settimana" });
+            await nodes.CreateAsync(new HabitNode { ParentId = gym, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Panca", Color = "#0EA5E9", SortOrder = 0 });
+            var warm = await nodes.CreateAsync(new HabitNode { ParentId = gym, NodeType = NodeType.Group, Name = "Riscaldamento", Color = "#F59E0B", SortOrder = 1 });
+            await nodes.CreateAsync(new HabitNode { ParentId = warm, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "Corda", Color = "#F59E0B" });
+            await scope.ServiceProvider.GetRequiredService<IHabitTemplateService>().CreateFromNodeAsync(gym);
+        }
+        var (window, vm, launcher) = await OpenAsync();
+        try
+        {
+            var before = vm.Home.Rows.Select(r => r.HabitNodeId).ToHashSet();
+            var picker = await PickerOpenedByAsync(launcher, () => vm.Home.OpenNewHabitCommand.ExecuteAsync(null));
+            picker.RequestedThemeVariant = variant == "Dark" ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+            var sut = Vm(picker);
+            sut.SearchText = name;
+            PrivateDbHost.Pump();
+            sut.Selected = sut.VisibleCustom.Should().ContainSingle().Subject;
+            await UntilAsync(() => sut.Detail?.Name == name);
+            PrivateDbHost.Pump();
+
+            Find<Button>(picker, "CustomizeButton").IsEffectivelyVisible.Should().BeFalse();
+            Find<Control>(picker, "DetailHome").IsEffectivelyVisible.Should().BeFalse();
+            Find<ItemsControl>(picker, "DetailContents").GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text!.Trim())
+                .Should().Equal("Panca", "contatore · una volta al giorno", "Riscaldamento", "gruppo · 1 abitudine", "Corda", "azione");
+            output.WriteLine(ScreenshotProbeTests.Capture(picker, $"templates-group-{variant.ToLowerInvariant()}"));
+
+            Click(picker, Find<Button>(picker, "UseButton"));
+            await UntilAsync(() => vm.Home.SelectedRow is not null && !before.Contains(vm.Home.SelectedRow.HabitNodeId));
+            var added = vm.Home.Rows.Where(r => !before.Contains(r.HabitNodeId)).ToList();
+            added.Select(r => (r.Name, r.IndentLevel)).Should().Equal((name, 0), ("Panca", 1), ("Riscaldamento", 1), ("Corda", 2));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // ---- 4.2 ----------------------------------------------------------------------------------------------

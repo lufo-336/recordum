@@ -78,6 +78,7 @@ public class TimerStatusBarViewTests
         try
         {
             Bar(window).IsVisible.Should().BeTrue();
+            AccessibilityProbe.Problems(window).Should().BeEmpty("la finestra vera, con un cronometro in corso");
             var elapsed = RowControl<TextBlock>(window, "RowElapsed", name);
             elapsed.Text.Should().Be("02:05");
             // Il tempo e' la cifra della barra: 15/600 nella variante "testo" del colore (cornice, Task 8).

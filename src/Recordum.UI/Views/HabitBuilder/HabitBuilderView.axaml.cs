@@ -11,6 +11,7 @@ using Avalonia.Data.Converters;
 using Recordum.Core.Enums;
 using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 
 namespace Recordum.UI.Views.HabitBuilder;
@@ -23,11 +24,6 @@ public partial class HabitBuilderView : UserControl
         [ScheduleType.Daily, ScheduleType.SpecificDays, ScheduleType.WeeklyX, ScheduleType.EveryXDays, ScheduleType.Free];
     public static readonly StreakMode[] StreakModes = Enum.GetValues<StreakMode>();
     public static readonly StreakRecovery[] StreakRecoveries = Enum.GetValues<StreakRecovery>();
-
-    // "Conta sugli ultimi {0} giorni": la casella sta al posto del numero, fra le due meta' della stessa stringa.
-    public static string RollingRowBefore => Strings.HabitBuilder_Goal_RollingRow.Split("{0}")[0].Trim();
-    public static string RollingRowAfter => Strings.HabitBuilder_Goal_RollingRow.Split("{0}")[^1].Trim();
-    public static string RollingRowName => Strings.HabitBuilder_Goal_RollingRow.Replace("{0}", "N", StringComparison.Ordinal);
 
     // "Si comporta come **{0}** · ...": le due meta' della stessa stringa attorno alla parola in grassetto. Proprieta', non
     // campi: si leggono al caricamento della vista, nella lingua di quel momento.
@@ -42,6 +38,9 @@ public partial class HabitBuilderView : UserControl
         FieldNature.Scale => Strings.Editor_Field_Scale,
         _ => string.Empty,
     });
+
+    /// <summary>Quantita' e Tempo hanno un'unita'; quali, lo dice il campo.</summary>
+    public static readonly IValueConverter HasUnit = new FuncValueConverter<FieldNature, bool>(n => n is FieldNature.Quantity or FieldNature.Time);
 
     /// <summary>Solo i campi con un'unita' o una scala mostrano il selettore e la sua etichetta (Testo libero no).</summary>
     public static readonly IValueConverter HasPicker = new FuncValueConverter<FieldNature, bool>(n => n != FieldNature.Text);
@@ -61,6 +60,10 @@ public partial class HabitBuilderView : UserControl
     });
     public static readonly IValueConverter StreakModeLabel = new FuncValueConverter<StreakMode, string>(m => StreakLabels.For(m));
     public static readonly IValueConverter StreakRecoveryLabel = new FuncValueConverter<StreakRecovery, string>(r => StreakLabels.For(r));
+    // La riga sotto ciascuna scelta: che cosa succede davvero.
+    public static readonly IValueConverter StreakModeHelpText = new FuncValueConverter<StreakMode, string>(m => StreakLabels.Help(m));
+    public static readonly IValueConverter StreakRecoveryHelpText = new FuncValueConverter<StreakRecovery, string>(r => StreakLabels.Help(r));
+    public static readonly IValueConverter GoalPeriodLabel = new FuncValueConverter<GoalPeriodChoice, string>(GoalPeriods.Label);
     public static readonly IValueConverter NatureLabel = new FuncValueConverter<FieldNature, string>(n => n switch
     {
         FieldNature.Quantity => Strings.HabitBuilder_DefaultField_Quantity,
@@ -93,7 +96,7 @@ public partial class HabitBuilderView : UserControl
         RejectedTextGuard.Watch<HabitBuilderViewModel>(EveryXDaysBox, this, vm => vm.Schedule.EveryXDays = null);
         RejectedTextGuard.Watch<HabitBuilderViewModel>(GoalTargetBox, this, vm => vm.GoalBrick.Target = null);
         RejectedTextGuard.Watch<HabitBuilderViewModel>(ToleranceBox, this, vm => vm.Schedule.StreakToleranceMinutes = null);
-        RejectedTextGuard.Watch<HabitBuilderViewModel>(RollingDaysBox, this, vm => vm.GoalBrick.RollingDays = null);
+        RejectedTextGuard.Watch<HabitBuilderViewModel>(RollingDaysBox, this, vm => vm.GoalBrick.Days = null);
         RejectedTextGuard.Watch<HabitBuilderViewModel>(RestBox, this, vm => vm.SessionBrick.RestTimerSeconds = null);
         // Per queste tre il valore vuoto e' un "nessuno" valido: svuotarlo non basta, il testo rifiutato deve fermare la
         // creazione finche' la casella e' rossa (il ViewModel lo sa da qui).

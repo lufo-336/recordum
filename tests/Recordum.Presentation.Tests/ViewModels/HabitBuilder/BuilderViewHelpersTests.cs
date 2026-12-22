@@ -4,6 +4,7 @@ using Recordum.Core.Enums;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.Tests.Fixtures;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Xunit;
 
@@ -61,9 +62,9 @@ public class BuilderViewHelpersTests
         sut.GoalBrick.HasGoal = true;
         sut.LaunchBlockedReason.Should().Be(Strings.HabitBuilder_Blocked_GoalTarget);
         sut.GoalBrick.Target = 3m;
-        sut.GoalBrick.RollingWindowDays = 0;
-        sut.LaunchBlockedReason.Should().Be(RollingReason());
-        sut.GoalBrick.RollingWindowDays = 7;
+        (sut.GoalBrick.Period, sut.GoalBrick.Days) = (GoalPeriodChoice.LastDays, 0);
+        sut.LaunchBlockedReason.Should().Be(string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_Blocked_RollingDays, Strings.Editor_Goal_HowManyDays));
+        sut.GoalBrick.Days = 7;
 
         sut.Schedule.StreakToleranceMinutes = 1441;
         sut.LaunchBlockedReason.Should().Be(Strings.HabitBuilder_Blocked_Tolerance);
@@ -82,9 +83,6 @@ public class BuilderViewHelpersTests
         sut.LaunchBlockedReason.Should().BeNull();
         sut.CanLaunch.Should().BeTrue();
     }
-
-    private static string RollingReason() => string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_Blocked_RollingDays,
-        string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_Goal_RollingRow, "…"));
 
     [Fact]
     public void A_number_box_with_rejected_text_blocks_creation_and_says_which()
@@ -130,17 +128,15 @@ public class BuilderViewHelpersTests
 
     [Theory]
     [InlineData("en-US", "Something is still missing: check the name, the fields, the schedule and the goal.",
-        "With no field it is an action to tick off; add what you want to measure each time.", "It's a break", "Count over the last {0} days")]
+        "With no field it is an action to tick off; add what you want to measure each time.", "It's a break")]
     [InlineData("it-IT", "Manca ancora qualcosa: controlla il nome, i campi, il programma e l'obiettivo.",
-        "Senza campi è un'azione da spuntare; aggiungi quello che vuoi misurare ogni volta.", "È una pausa", "Conta sugli ultimi {0} giorni")]
-    public void The_fix_round_words(string culture, string hint, string tiles, string isBreak, string row)
+        "Senza campi è un'azione da spuntare; aggiungi quello che vuoi misurare ogni volta.", "È una pausa")]
+    public void The_fix_round_words(string culture, string hint, string tiles, string isBreak)
     {
         using var _ = Culture(culture);
         Strings.HabitBuilder_LaunchHint.Should().Be(hint);
         Strings.HabitBuilder_Tiles_Hint.Should().Be(tiles);
         Strings.HabitBuilder_Segment_IsBreak.Should().Be(isBreak);
-        Strings.HabitBuilder_Goal_RollingRow.Should().Be(row);
-        Strings.HabitBuilder_Goal_RollingRow_Help.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -158,13 +154,13 @@ public class BuilderViewHelpersTests
     [Fact]
     public void A_rule_without_its_own_line_still_says_something()
     {
-        // Il creatore non offre il periodo fisso; se arriva comunque, il pulsante e' spento e la riga non tace.
+        // Il creatore non offre le due date; se arrivano comunque, il pulsante e' spento e la riga non tace.
         var sut = NewSut();
         sut.Name = "Acqua";
         sut.AddFieldCommand.Execute(FieldNature.Quantity);
         sut.GoalBrick.HasGoal = true;
         sut.GoalBrick.Target = 2m;
-        sut.GoalBrick.PeriodType = GoalPeriodType.Fixed;
+        sut.GoalBrick.Period = GoalPeriodChoice.Dates;
         sut.CanLaunch.Should().BeFalse();
         sut.LaunchBlockedReason.Should().Be(Strings.HabitBuilder_LaunchHint);
     }
@@ -323,8 +319,8 @@ public class BuilderViewHelpersTests
     // ---- strings changed by this task ---------------------------------------------------------------------
 
     [Theory]
-    [InlineData("en-US", "Create habit", "Color", "Work", "Rest", "+ Intervals")]
-    [InlineData("it-IT", "Crea abitudine", "Colore", "Lavoro", "Riposo", "+ A intervalli")]
+    [InlineData("en-US", "Create habit", "Color", "Work", "Rest", "Intervals")]
+    [InlineData("it-IT", "Crea abitudine", "Colore", "Lavoro", "Riposo", "A intervalli")]
     public void The_creator_words(string culture, string launch, string color, string work, string rest, string session)
     {
         using var _ = Culture(culture);

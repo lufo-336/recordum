@@ -83,8 +83,9 @@ public sealed class SyncFoundationV221MigrationTests
     [Fact]
     public async Task SchemaVersionIs221()
     {
-        await using var conn = await OpenAt220Async();
-        await MigrateAsync(conn);
+        await using var conn = new SqliteConnection("DataSource=:memory:");
+        await conn.OpenAsync();
+        await using (TestDbHelper.CreateAtMigration(conn, "SyncFoundationV221")) { }
 
         (await ScalarAsync(conn, "SELECT value FROM app_settings WHERE key = 'schema_version'"))
             .Should().Be("2.21");

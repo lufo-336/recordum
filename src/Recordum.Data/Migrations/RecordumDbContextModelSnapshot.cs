@@ -319,9 +319,9 @@ namespace Recordum.Data.Migrations
                         new
                         {
                             Key = "schema_version",
-                            UpdatedAt = new DateTime(2026, 11, 22, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedAt = new DateTime(2026, 12, 22, 0, 0, 0, 0, DateTimeKind.Utc),
                             UpdatedAtMs = 0L,
-                            Value = "2.21"
+                            Value = "2.22"
                         });
                 });
 
@@ -1414,9 +1414,9 @@ namespace Recordum.Data.Migrations
                             Description = "Track daily water consumption in litres with a 2L goal.",
                             IsOfficial = true,
                             Name = "Water intake",
-                            PayloadJson = "{\"node\":{\"name\":\"Water intake\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#5bc8f5\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Amount\",\"type\":\"Decimal\",\"unit\":\"l\"}],\"segments\":[],\"goal\":{\"target\":2,\"unit\":\"l\",\"period_type\":\"Open\"}}",
-                            UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 1778716800000L
+                            PayloadJson = "{\"node\":{\"name\":\"Water intake\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#5bc8f5\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Amount\",\"type\":\"Decimal\",\"unit\":\"l\"}],\"segments\":[],\"goal\":{\"target\":2,\"unit\":\"l\",\"period_type\":\"Rolling\",\"rolling_days\":1}}",
+                            UpdatedAt = new DateTime(2026, 12, 22, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedAtMs = 1797897600000L
                         },
                         new
                         {

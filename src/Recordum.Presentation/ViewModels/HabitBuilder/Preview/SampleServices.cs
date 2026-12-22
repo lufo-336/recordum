@@ -46,6 +46,7 @@ internal static class SampleServices
     {
         public ValueTask<Guid> CreateAsync(MetricDefinition draft, CancellationToken ct = default) => new(Guid.Empty);
         public ValueTask UpdateAsync(Guid id, Action<MetricDefinition> mutate, CancellationToken ct = default) => default;
+        public ValueTask<MetricUsage> GetUsageAsync(Guid id, CancellationToken ct = default) => new(new MetricUsage(0, false, 0));
         public ValueTask DeleteAsync(Guid id, CancellationToken ct = default) => default;
         public ValueTask<IReadOnlyList<MetricDefinition>> ListByHabitAsync(Guid habitNodeId, CancellationToken ct = default) => new([]);
     }
@@ -59,6 +60,7 @@ internal static class SampleServices
         public ValueTask<IReadOnlyList<Goal>> ListByHabitAsync(Guid habitNodeId, CancellationToken ct = default) => new([]);
         public ValueTask<Goal?> GetActiveAsync(Guid habitNodeId, CancellationToken ct = default) => new((Goal?)null);
         public ValueTask UpsertActiveAsync(Guid habitNodeId, Action<Goal> mutate, CancellationToken ct = default) => default;
+        public ValueTask RemoveActiveAsync(Guid habitNodeId, CancellationToken ct = default) => default;
     }
 
     internal sealed class NoReferenceData : IReferenceDataQueryService

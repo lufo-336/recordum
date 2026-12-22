@@ -167,10 +167,10 @@ public class PhoneNotePageTests
         try
         {
             var notes = await OpenNotesSectionAsync(s, id);
-            var offenders = AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Note " + o).ToList();
+            var offenders = AccessibilityProbe.Problems(s.Window).Select(o => "Note " + o).ToList();
 
             await OpenFirstRowAsync(s, notes);
-            offenders.AddRange(AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Pagina " + o));
+            offenders.AddRange(AccessibilityProbe.Problems(s.Window).Select(o => "Pagina " + o));
 
             offenders.Distinct().Should().BeEmpty(string.Join(" | ", offenders.Distinct()));
         }
@@ -195,7 +195,7 @@ public class PhoneNotePageTests
         var s = await ShowAsync(db);
         try
         {
-            var offenders = AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Home " + o).ToList();
+            var offenders = AccessibilityProbe.Problems(s.Window).Select(o => "Home " + o).ToList();
             var view = await OpenHabitAsync(s, id);
             foreach (var segment in new[] { "SegmentPanoramica", "SegmentOggi", "SegmentDiario", "SegmentCronologia", "SegmentNote", "SegmentConfigura" })
             {
@@ -203,7 +203,7 @@ public class PhoneNotePageTests
                 if (!radio.IsEffectivelyVisible) continue;
                 radio.IsChecked = true;
                 await PumpAsync();
-                offenders.AddRange(AccessibilityProbe.TypeNamedControls(s.Window).Select(o => $"{segment} {o}"));
+                offenders.AddRange(AccessibilityProbe.Problems(s.Window).Select(o => $"{segment} {o}"));
             }
             offenders.Distinct().Should().BeEmpty(string.Join(" | ", offenders.Distinct()));
         }

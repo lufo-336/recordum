@@ -161,23 +161,21 @@ public class SecurityPageTests
             options.Select(o => o.Name).Should().Equal("Opening_ScreenLock", "Opening_Remembered", "Opening_PassphraseEachTime");
             options.Single(o => o.IsChecked == true).Name.Should().Be("Opening_ScreenLock");
 
-            // Le quattro righe di "Mentre la usi".
+            // Le tre righe di "Mentre la usi"; "Cambia passphrase" compare quando si potrà cambiare.
             var relock = Named<Button>(page, "RelockRow");
             var recents = Named<ToggleSwitch>(page, "HideInRecentsToggle");
             var reminder = Named<Button>(page, "ReminderRow");
-            var change = Named<Control>(page, "ChangePassphraseRow");
-            foreach (var c in new Control[] { relock, recents, reminder, change })
+            foreach (var c in new Control[] { relock, recents, reminder })
                 AssertInside(s.Window, c);
             relock.Bounds.Width.Should().BeGreaterThanOrEqualTo(300, "le righe vanno da bordo a bordo");
             relock.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Should().Contain("Dopo 5 minuti");
             recents.IsChecked.Should().BeTrue();
             reminder.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Should().Contain("Mai");
-            change.IsEnabled.Should().BeFalse("Cambia passphrase arriva dopo");
-            change.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Should().Contain("In arrivo");
+            Named<Control>(page, "ChangePassphraseRow").IsEffectivelyVisible.Should().BeFalse();
 
-            // Le righe in ordine verticale: Blocca di nuovo, recenti, ripasso, cambia.
+            // Le righe in ordine verticale: Blocca di nuovo, recenti, ripasso.
             double Top(Control c) => c.TranslatePoint(default, s.Window)!.Value.Y;
-            new[] { Top(relock), Top(recents), Top(reminder), Top(change) }.Should().BeInAscendingOrder();
+            new[] { Top(relock), Top(recents), Top(reminder) }.Should().BeInAscendingOrder();
             Top(options[^1]).Should().BeLessThan(Top(relock), "Apertura sta sopra Mentre la usi");
 
             ScreenshotProbeTests.Capture(s.Window, $"phone-security-{theme}");

@@ -3,13 +3,8 @@ using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.Formatting;
 
-/// <summary>Single source of truth for localizing <see cref="StreakMode"/>/<see cref="StreakRecovery"/>
-/// (Onda 2.5 T3, F0-11: never show a raw enum name). Consumed by
-/// <c>StreakModeLabelConverter</c>/<c>StreakRecoveryLabelConverter</c> (in Recordum.WPF; the builder's
-/// Schedule brick ComboBoxes bind through these) and by
-/// <c>ScheduleBrickViewModel.BuildSummary</c> (the collapsed Summary is plain text, not a binding a
-/// converter can sit on). Was previously duplicated as parallel switch expressions in the converters
-/// and the VM — collapsed here after a review finding flagged the copy-paste-swap risk.</summary>
+/// <summary>Come si contano i giorni di fila e che cosa succede quando si salta, a parole: il nome di ogni scelta (F0-11: mai
+/// quello dell'enum) e la riga che la spiega. Un posto solo per il creatore, Configura e i loro riassunti.</summary>
 public static class StreakLabels
 {
     public static string For(StreakMode mode) => mode switch
@@ -27,6 +22,24 @@ public static class StreakLabels
         StreakRecovery.GraceDay => Strings.HabitBuilder_Recovery_GraceDay,
         StreakRecovery.Manual => Strings.HabitBuilder_Recovery_Manual,
         StreakRecovery.Retroactive => Strings.HabitBuilder_Recovery_Retroactive,
+        _ => string.Empty,
+    };
+
+    public static string Help(StreakMode mode) => mode switch
+    {
+        StreakMode.Daily => Strings.StreakHelp_Daily,
+        StreakMode.Weekly => Strings.StreakHelp_Weekly,
+        StreakMode.Occurrences => Strings.StreakHelp_Occurrences,
+        StreakMode.Both => Strings.StreakHelp_Both,
+        _ => string.Empty,
+    };
+
+    public static string Help(StreakRecovery recovery) => recovery switch
+    {
+        StreakRecovery.None => Strings.StreakHelp_None,
+        StreakRecovery.GraceDay => Strings.StreakHelp_GraceDay,
+        StreakRecovery.Manual => Strings.StreakHelp_Manual,
+        StreakRecovery.Retroactive => Strings.StreakHelp_Retroactive,
         _ => string.Empty,
     };
 }

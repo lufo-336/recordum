@@ -61,7 +61,7 @@
                    MinWidth="68" VerticalAlignment="Center"
                    FontSize="{DynamicResource FontSize.Body}"
                    Foreground="{DynamicResource Brush.TextMuted}"/>
-        <TextBox x:Name="DurationBox" Grid.Column="1"
+        <TextBox x:Name="DurationBox" AutomationProperties.Name="{x:Static res:Strings.Sessions_Edit_Duration}" Grid.Column="1"
                  Text="{CompiledBinding DurationText, Mode=TwoWay}"
                  Watermark="{x:Static res:Strings.Sessions_Edit_DurationHint}" MinHeight="42" VerticalContentAlignment="Center"
                  FontSize="{DynamicResource FontSize.Body}" FontFeatures="+tnum"
@@ -91,7 +91,7 @@
                    MinWidth="68" VerticalAlignment="Center"
                    FontSize="{DynamicResource FontSize.Body}"
                    Foreground="{DynamicResource Brush.TextMuted}"/>
-        <TextBox x:Name="TimeBox" Grid.Column="1"
+        <TextBox x:Name="TimeBox" AutomationProperties.Name="{x:Static res:Strings.Sessions_Edit_Time}" Grid.Column="1"
                  Text="{CompiledBinding TimeText, Mode=TwoWay}"
                  Watermark="{x:Static res:Strings.Sessions_Edit_TimeHint}" MinHeight="42" VerticalContentAlignment="Center"
                  FontSize="{DynamicResource FontSize.Body}" FontFeatures="+tnum"/>

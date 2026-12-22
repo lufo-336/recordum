@@ -87,14 +87,8 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-    <Button x:Name="SaveButton" Classes="record" Command="{CompiledBinding SaveCommand}" HorizontalAlignment="Right">
-      <Panel>
-        <TextBlock x:Name="SaveLabel" Text="{x:Static res:Strings.HabitScreen_QuickAdd_Save}"
-                   IsVisible="{CompiledBinding !IsRepeatable}"/>
-        <TextBlock x:Name="SaveSeriesLabel" IsVisible="{CompiledBinding IsRepeatable}"
-                   Text="{CompiledBinding ValidSeriesCount, StringFormat={x:Static res:Strings.HabitScreen_QuickAdd_SaveSeries}}"/>
-      </Panel>
-    </Button>
+    <Button x:Name="SaveButton" Classes="record" Content="{CompiledBinding SaveLabel}" Command="{CompiledBinding SaveCommand}"
+            HorizontalAlignment="Right"/>
     <TextBlock x:Name="Error" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
                Text="{CompiledBinding ErrorMessage}"
                IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>

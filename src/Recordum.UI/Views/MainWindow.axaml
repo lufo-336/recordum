@@ -111,7 +111,7 @@
             <ColumnDefinition Width="0"/>     <!-- [2] WorkspaceColumn -->
           </Grid.ColumnDefinitions>
           <v:HomeView Name="Home" Grid.Column="0" DataContext="{Binding Home}" ClipToBounds="True"/>
-          <GridSplitter Name="SidebarSplitter" Grid.Column="1"
+          <GridSplitter Name="SidebarSplitter" Grid.Column="1" AutomationProperties.Name="{x:Static res:Strings.Workspace_SidebarWidth}"
                         Width="4"
                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                         ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"

@@ -119,4 +119,27 @@ public class GoalServiceTests
         bus.Published.Should().BeEmpty();
         await fx.DisposeAsync();
     }
+
+    [Fact]
+    public async Task RemoveActiveAsync_takes_the_open_goal_away_and_keeps_the_closed_ones()
+    {
+        var (fx, hid) = await SeedAsync();
+        var bus = new Recordum.Data.Tests.Fixtures.RecordingEventBus();
+        var svc = new GoalService(fx.Factory, fx.Clock, NullLogger<GoalService>.Instance, bus);
+        var closed = await svc.CreateAsync(new Goal { HabitNodeId = hid, Name = "vecchio", TargetValue = 1, PeriodType = GoalPeriodType.Open });
+        await svc.CloseAsync(closed);
+        await svc.CreateAsync(new Goal { HabitNodeId = hid, Name = "g", TargetValue = 5, PeriodType = GoalPeriodType.Open });
+        bus.Published.Clear();
+
+        await svc.RemoveActiveAsync(hid);
+
+        (await svc.GetActiveAsync(hid)).Should().BeNull();
+        (await svc.ListByHabitAsync(hid)).Should().ContainSingle().Which.Id.Should().Be(closed);
+        bus.Published.OfType<Recordum.Plugins.Contracts.Events.HabitUpdatedPayload>().Should().ContainSingle("le schermate aperte lo leggono").Which.HabitNodeId.Should().Be(hid);
+
+        bus.Published.Clear();
+        await svc.RemoveActiveAsync(hid);
+        bus.Published.Should().BeEmpty("non c'era niente da togliere");
+        await fx.DisposeAsync();
+    }
 }

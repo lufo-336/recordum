@@ -1,5 +1,6 @@
 using System.Globalization;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.ViewModels.Settings;
@@ -14,7 +15,7 @@ public sealed class SyncItemToFixViewModel(SyncItemToFix item)
     public string HabitName => Item.HabitName;
     public string HabitColorHex => string.IsNullOrWhiteSpace(Item.HabitColor) ? "#808080" : Item.HabitColor;
     public DateOnly Day => Item.Day;
-    public string DayDisplay => Item.Day.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+    public string DayDisplay => DayText.Weekday(Item.Day);
 
     public string KindLabel => Item.Kind switch
     {
@@ -24,6 +25,9 @@ public sealed class SyncItemToFixViewModel(SyncItemToFix item)
         SyncItemKind.RepairedPeriod => Strings.Sync_Items_Kind_RepairedPeriod,
         _ => string.Empty,
     };
+
+    /// <summary>La riga detta da un lettore di schermo: di chi, quando, che cosa.</summary>
+    public string AccessibleName => $"{HabitName} · {DayDisplay} · {KindLabel}";
 
     public bool IsRepairedPeriod => Item.Kind == SyncItemKind.RepairedPeriod;
     public bool CanAccept => IsRepairedPeriod;

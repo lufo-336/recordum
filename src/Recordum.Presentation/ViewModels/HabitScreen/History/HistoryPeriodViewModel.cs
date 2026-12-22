@@ -46,6 +46,18 @@ public sealed partial class HistoryPeriodViewModel : ObservableObject
         Recompute();
     }
 
+    /// <summary>È cominciato un giorno nuovo: chi guardava il periodo di oggi continua a guardare quello, chi era andato
+    /// indietro resta dov'è. Come <see cref="SetContext"/>, non alza <see cref="Changed"/>.</summary>
+    public void FollowToday(DateOnly before)
+    {
+        if (Period != HistoryPeriod.Custom && before >= From && before <= To)
+        {
+            _anchor = CurrentDay;
+            Recompute();
+        }
+        else NotifyCommands();
+    }
+
     private bool _silent;
 
     private void SetPeriodSilently(HistoryPeriod value)

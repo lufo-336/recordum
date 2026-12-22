@@ -66,9 +66,15 @@ public sealed partial class GroupFiguresViewModel(IGroupHistoryQueryService hist
             new(Int(run), Strings.Group_Figures_CompleteRun),
             new(string.Create(CultureInfo.CurrentCulture, $"{pct}%"), Strings.Figures_Pct30),
         };
-        if (!goal.IsEmpty)
-            figures.Add(new(Of(Dec(goal.Actual), Dec(goal.Target)),
-                goal.Name.Length > 0 ? goal.Name : Strings.Group_Figures_Goal));
+        if (goal.Active is { } active)
+        {
+            // Un gruppo non si registra: il suo obiettivo conta i giorni completi del periodo.
+            var (from, to) = GoalWindow.Of(active, created, today);
+            var reached = runs.Count(r => r.Complete && r.Day >= from && r.Day <= to);
+            var what = goal.Name.Length > 0 ? goal.Name : Strings.Editor_Goal_CompleteDay_Many;
+            figures.Add(new(Of(Int(reached), Dec(goal.Target)),
+                $"{what} · {char.ToLower(goal.PeriodLabel[0], CultureInfo.CurrentCulture)}{goal.PeriodLabel[1..]}"));
+        }
 
         // Oggi escluso: la giornata è aperta, non è ancora "saltata".
         var skipped = children

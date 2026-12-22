@@ -319,7 +319,7 @@ Details: {0}</value>
     <value>Saved</value>
   </data>
   <data name="Editor.Status.Error" xml:space="preserve">
-    <value>Couldn't save</value>
+    <value>Not saved</value>
   </data>
   <data name="Home.NewHabit.Button" xml:space="preserve">
     <value>＋ New ▾</value>
@@ -436,7 +436,7 @@ Details: {0}</value>
     <value>A bare tally: one tap = one occurrence, with no fields. For a counter with reps / time / etc., leave this off and just add fields below.</value>
   </data>
   <data name="HabitBuilder.FieldsHint" xml:space="preserve">
-    <value>Add fields to measure (quantity, time, scale). A habit with fields becomes a counter you can log as one or more series.</value>
+    <value>Add fields to measure (quantity, time, scale). A habit with fields becomes a counter you can log as one or more sets.</value>
   </data>
   <data name="HabitBuilder.TapCounterNote" xml:space="preserve">
     <value>A tap counter has no fields — you record it with a single +1.</value>
@@ -451,7 +451,7 @@ Details: {0}</value>
     <value>+1</value>
   </data>
   <data name="HabitBuilder.Preview.AddSeries" xml:space="preserve">
-    <value>+ Add series</value>
+    <value>+ Add set</value>
   </data>
   <data name="HabitBuilder.Preview" xml:space="preserve">
     <value>Preview</value>
@@ -460,7 +460,7 @@ Details: {0}</value>
     <value>+ free-text box</value>
   </data>
   <data name="HabitBuilder.SeriesRow" xml:space="preserve">
-    <value>Series {0}</value>
+    <value>Set {0}</value>
   </data>
   <data name="HabitBuilder.DefaultField.Quantity" xml:space="preserve">
     <value>Quantity</value>
@@ -508,49 +508,37 @@ Details: {0}</value>
     <value>Streak</value>
   </data>
   <data name="HabitBuilder.Schedule.Recovery" xml:space="preserve">
-    <value>Recovery</value>
+    <value>When you miss</value>
   </data>
   <data name="HabitBuilder.StreakMode.Daily" xml:space="preserve">
-    <value>Daily</value>
+    <value>Scheduled days</value>
   </data>
   <data name="HabitBuilder.StreakMode.Weekly" xml:space="preserve">
-    <value>Weekly</value>
+    <value>Weeks</value>
   </data>
   <data name="HabitBuilder.StreakMode.Occurrences" xml:space="preserve">
-    <value>By occurrences</value>
+    <value>Days done</value>
   </data>
   <data name="HabitBuilder.StreakMode.Both" xml:space="preserve">
-    <value>Both</value>
+    <value>Days and weeks</value>
   </data>
   <data name="HabitBuilder.Recovery.None" xml:space="preserve">
-    <value>None</value>
+    <value>Start over</value>
   </data>
   <data name="HabitBuilder.Recovery.GraceDay" xml:space="preserve">
-    <value>Grace day</value>
+    <value>One grace day</value>
   </data>
   <data name="HabitBuilder.Recovery.Manual" xml:space="preserve">
-    <value>Manual</value>
+    <value>Never start over</value>
   </data>
   <data name="HabitBuilder.Recovery.Retroactive" xml:space="preserve">
-    <value>Retroactive</value>
+    <value>Late records count</value>
   </data>
   <data name="HabitBuilder.Goal.Add" xml:space="preserve">
-    <value>+ Goal</value>
+    <value>Goal</value>
   </data>
   <data name="HabitBuilder.Goal.Target" xml:space="preserve">
     <value>Target</value>
-  </data>
-  <data name="HabitBuilder.Goal.Period.Open" xml:space="preserve">
-    <value>Open</value>
-  </data>
-  <data name="HabitBuilder.Goal.Period.Fixed" xml:space="preserve">
-    <value>Per period</value>
-  </data>
-  <data name="HabitBuilder.Goal.Period.Rolling" xml:space="preserve">
-    <value>Rolling</value>
-  </data>
-  <data name="HabitBuilder.Session.Add" xml:space="preserve">
-    <value>+ Intervals</value>
   </data>
   <data name="HabitBuilder.Session.IsRest" xml:space="preserve">
     <value>Rest</value>
@@ -652,28 +640,25 @@ Details: {0}</value>
     <value>Color must match #RRGGBB</value>
   </data>
   <data name="Editor.Error.WeeklyTargetPositive" xml:space="preserve">
-    <value>Weekly target must be greater than 0</value>
+    <value>Write how many times a week: at least 1.</value>
   </data>
   <data name="Editor.Error.EveryXDaysPositive" xml:space="preserve">
-    <value>Every X days must be greater than 0</value>
+    <value>Write every how many days: at least 1.</value>
   </data>
   <data name="Editor.Error.ToleranceRange" xml:space="preserve">
     <value>Tolerance must be between 1 and 1440 minutes</value>
   </data>
   <data name="Editor.Error.SessionRequiresSegment" xml:space="preserve">
-    <value>Session mode requires at least one segment</value>
+    <value>Intervals need at least one segment: add one.</value>
   </data>
   <data name="Editor.Error.TargetNonNegative" xml:space="preserve">
-    <value>Target must be greater than or equal to 0</value>
+    <value>The target must be above zero.</value>
   </data>
   <data name="Editor.Error.RollingDaysPositive" xml:space="preserve">
-    <value>Rolling window must be greater than 0 days</value>
+    <value>Write how many days: at least 1.</value>
   </data>
   <data name="Editor.Error.NotificationDuplicate" xml:space="preserve">
     <value>A notification with this kind and time already exists</value>
-  </data>
-  <data name="Editor.Error.ResetTimeFormat" xml:space="preserve">
-    <value>Reset time must be HH:mm (24-hour)</value>
   </data>
   <data name="Editor.Default.NewHabit" xml:space="preserve">
     <value>New habit</value>
@@ -685,7 +670,7 @@ Details: {0}</value>
     <value>New segment</value>
   </data>
   <data name="Editor.Default.NewMetric" xml:space="preserve">
-    <value>New metric</value>
+    <value>New field</value>
   </data>
   <data name="HabitScreen.Configure" xml:space="preserve">
     <value>Configure</value>
@@ -715,7 +700,7 @@ Details: {0}</value>
     <value>What happened?</value>
   </data>
   <data name="HabitScreen.QuickAdd.AddSeries" xml:space="preserve">
-    <value>Add series</value>
+    <value>Add set</value>
   </data>
   <data name="HabitScreen.QuickAdd.RemoveSeries" xml:space="preserve">
     <value>Remove</value>
@@ -736,7 +721,7 @@ Details: {0}</value>
     <value>Undo last</value>
   </data>
   <data name="HabitScreen.QuickAdd.SaveSeries" xml:space="preserve">
-    <value>Record {0} series</value>
+    <value>Record {0} sets</value>
   </data>
   <data name="HabitScreen.QuickAdd.ChronoStart" xml:space="preserve">
     <value>Start stopwatch</value>
@@ -745,10 +730,10 @@ Details: {0}</value>
     <value>Stop and fill in the time</value>
   </data>
   <data name="HabitScreen.QuickAdd.SeriesFallback" xml:space="preserve">
-    <value>Series {0}</value>
+    <value>Set {0}</value>
   </data>
   <data name="HabitScreen.QuickAdd.RenameSeries" xml:space="preserve">
-    <value>Rename series</value>
+    <value>Rename set</value>
   </data>
   <data name="Home.QuickAction" xml:space="preserve">
     <value>Quick log</value>
@@ -1283,7 +1268,7 @@ Details: {0}</value>
     <value>Streak</value>
   </data>
   <data name="Editor.Section.Metrics" xml:space="preserve">
-    <value>Metrics</value>
+    <value>Fields</value>
   </data>
   <data name="Editor.Section.Scales" xml:space="preserve">
     <value>Scales</value>
@@ -1310,7 +1295,7 @@ Details: {0}</value>
     <value>AI sharing</value>
   </data>
   <data name="Editor.Section.ResetTime" xml:space="preserve">
-    <value>Reset time</value>
+    <value>Day start</value>
   </data>
   <data name="Editor.NodeType.Group" xml:space="preserve">
     <value>Group</value>
@@ -1437,7 +1422,7 @@ Details: {0}</value>
     <value>Streak mode</value>
   </data>
   <data name="Editor.Field.Recovery" xml:space="preserve">
-    <value>Recovery</value>
+    <value>When you miss</value>
   </data>
   <data name="Editor.Field.Advanced" xml:space="preserve">
     <value>Advanced</value>
@@ -1446,7 +1431,7 @@ Details: {0}</value>
     <value>Tolerance (minutes)</value>
   </data>
   <data name="Editor.Action.AddMetric" xml:space="preserve">
-    <value>+ Add metric</value>
+    <value>+ Add field</value>
   </data>
   <data name="Editor.Field.Scale" xml:space="preserve">
     <value>Scale</value>
@@ -1479,7 +1464,7 @@ Details: {0}</value>
     <value>Rest timer seconds</value>
   </data>
   <data name="Editor.Field.GoalName" xml:space="preserve">
-    <value>Goal name</value>
+    <value>Name (optional)</value>
   </data>
   <data name="Editor.Field.Target" xml:space="preserve">
     <value>Target</value>
@@ -1487,14 +1472,8 @@ Details: {0}</value>
   <data name="Editor.Field.Period" xml:space="preserve">
     <value>Period</value>
   </data>
-  <data name="Editor.Field.RollingDays" xml:space="preserve">
-    <value>Rolling days</value>
-  </data>
   <data name="Editor.Field.AiDataSharing" xml:space="preserve">
     <value>AI data sharing</value>
-  </data>
-  <data name="Editor.Field.ResetTime" xml:space="preserve">
-    <value>Reset time (HH:mm, empty = inherit)</value>
   </data>
   <data name="Editor.Action.AddNotification" xml:space="preserve">
     <value>+ Add notification</value>
@@ -1611,10 +1590,10 @@ Details: {0}</value>
     <value>Delete this template?</value>
   </data>
   <data name="HabitTemplatePicker.DeleteConfirm.Message" xml:space="preserve">
-    <value>&#x201C;{0}&#x201D; will be removed from your templates. Habits already created from it are not affected.</value>
+    <value>“{0}” will be removed from your templates. Habits already created from it are not affected.</value>
   </data>
   <data name="Editor.ResetTime.Warning" xml:space="preserve">
-    <value>Changing the reset time re-reads your whole history: past days are re-assigned to the new day boundary.</value>
+    <value>What you record before this time counts for the day before. Leave it empty to use the group's or the app's. Changing it re-reads past days too.</value>
   </data>
   <data name="Editor.Schedule.Monthly" xml:space="preserve">
     <value>Monthly</value>
@@ -1622,17 +1601,8 @@ Details: {0}</value>
   <data name="Editor.Schedule.Custom" xml:space="preserve">
     <value>Custom</value>
   </data>
-  <data name="Editor.GoalPeriod.Fixed" xml:space="preserve">
-    <value>Fixed dates</value>
-  </data>
-  <data name="Editor.GoalPeriod.Rolling" xml:space="preserve">
-    <value>Rolling days</value>
-  </data>
-  <data name="Editor.GoalPeriod.Open" xml:space="preserve">
-    <value>Open</value>
-  </data>
   <data name="Editor.Error.FixedDatesRequired" xml:space="preserve">
-    <value>A fixed-dates goal needs a start and an end date.</value>
+    <value>Pick both the first and the last day.</value>
   </data>
   <data name="Editor.MetricType.Integer" xml:space="preserve">
     <value>Whole number</value>
@@ -1648,12 +1618,6 @@ Details: {0}</value>
   </data>
   <data name="Editor.TimerMode.Stopwatch" xml:space="preserve">
     <value>Stopwatch</value>
-  </data>
-  <data name="Editor.TimerMode.Countdown" xml:space="preserve">
-    <value>Countdown</value>
-  </data>
-  <data name="Editor.TimerMode.Primary" xml:space="preserve">
-    <value>Main timer</value>
   </data>
   <data name="Editor.TimerMode.Session" xml:space="preserve">
     <value>Intervals (segments)</value>
@@ -2027,9 +1991,6 @@ Details: {0}</value>
   <data name="Group.Figures.CompleteRun" xml:space="preserve">
     <value>complete days in a row</value>
   </data>
-  <data name="Group.Figures.Goal" xml:space="preserve">
-    <value>group goal</value>
-  </data>
   <data name="Group.Figures.MostSkipped" xml:space="preserve">
     <value>most skipped</value>
   </data>
@@ -2075,9 +2036,6 @@ Details: {0}</value>
   <data name="Editor.Summary.NoTags" xml:space="preserve">
     <value>No tags</value>
   </data>
-  <data name="Editor.Summary.ComingSoon" xml:space="preserve">
-    <value>Coming soon</value>
-  </data>
   <data name="Editor.Summary.MultiplePerDay" xml:space="preserve">
     <value>Several times a day</value>
   </data>
@@ -2109,16 +2067,13 @@ Details: {0}</value>
     <value>Reorder and move habits from Home.</value>
   </data>
   <data name="Editor.Help.Registration.Repeatable" xml:space="preserve">
-    <value>A day can hold several separate entries (a night and a nap, two runs), each in its own series.</value>
+    <value>A day can hold several separate records (a night and a nap, two runs), each with its own values.</value>
   </data>
   <data name="Editor.Help.Timer.Integrated" xml:space="preserve">
     <value>Shows a timer on the habit's screen, to start and stop while you do it.</value>
   </data>
   <data name="Editor.Help.Timer.Rest" xml:space="preserve">
     <value>A rest segment is the pause between the work segments.</value>
-  </data>
-  <data name="Editor.Help.Timer.AutoPrompt" xml:space="preserve">
-    <value>Coming soon: it has no effect yet.</value>
   </data>
   <data name="Template.Official.01.Name" xml:space="preserve">
     <value>Morning routine</value>
@@ -2364,7 +2319,7 @@ Details: {0}</value>
     <value>A journal holds a single duration</value>
   </data>
   <data name="HabitBuilder.AddSession" xml:space="preserve">
-    <value>+ Intervals</value>
+    <value>Intervals</value>
   </data>
   <data name="HabitBuilder.CounterBlock.Help" xml:space="preserve">
     <value>No fields to fill in: one tap adds one.</value>
@@ -2391,19 +2346,13 @@ Details: {0}</value>
     <value>{0}: give a number above zero.</value>
   </data>
   <data name="HabitBuilder.Blocked.Tolerance" xml:space="preserve">
-    <value>The streak tolerance goes from 1 to 1440 minutes (in Advanced).</value>
+    <value>The streak tolerance goes from 1 to 1440 minutes.</value>
   </data>
   <data name="HabitBuilder.Blocked.Rest" xml:space="preserve">
-    <value>The rest must be longer than zero seconds (in Advanced).</value>
+    <value>The rest must be longer than zero seconds.</value>
   </data>
   <data name="HabitBuilder.Blocked.Schedule" xml:space="preserve">
     <value>Complete the schedule: the days, or how many times.</value>
-  </data>
-  <data name="HabitBuilder.Goal.RollingRow" xml:space="preserve">
-    <value>Count over the last {0} days</value>
-  </data>
-  <data name="HabitBuilder.Goal.RollingRow.Help" xml:space="preserve">
-    <value>Empty: everything since the start counts. With a number, only those last days count, and the window moves on each day.</value>
   </data>
   <data name="HabitBuilder.Blocked.NotANumber" xml:space="preserve">
     <value>{0}: that is not a whole number.</value>
@@ -3498,7 +3447,7 @@ Details: {0}</value>
     <value>Time</value>
   </data>
   <data name="ExportDoc.Table.Set" xml:space="preserve">
-    <value>Series</value>
+    <value>Set</value>
   </data>
   <data name="ExportDoc.Table.Duration" xml:space="preserve">
     <value>Duration</value>
@@ -3567,7 +3516,7 @@ Details: {0}</value>
     <value>Mark</value>
   </data>
   <data name="ExportSheet.Set" xml:space="preserve">
-    <value>Series</value>
+    <value>Set</value>
   </data>
   <data name="ExportSheet.Text" xml:space="preserve">
     <value>Text</value>
@@ -3985,5 +3934,239 @@ Details: {0}</value>
   </data>
   <data name="Shortcut.DiaryBar" xml:space="preserve">
     <value>Show or hide the editor toolbar</value>
+  </data>
+  <data name="HabitScreen.QuickAdd.SaveSeries.One" xml:space="preserve">
+    <value>Record 1 set</value>
+  </data>
+  <data name="Editor.Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="Editor.Field.MetricType" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Home.Group.Toggle" xml:space="preserve">
+    <value>Habits in {0}</value>
+  </data>
+  <data name="Workspace.Tabs" xml:space="preserve">
+    <value>Open tabs</value>
+  </data>
+  <data name="Workspace.SidebarWidth" xml:space="preserve">
+    <value>Width of the list</value>
+  </data>
+  <data name="Text.Cut" xml:space="preserve">
+    <value>Cut</value>
+  </data>
+  <data name="Text.Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Text.Paste" xml:space="preserve">
+    <value>Paste</value>
+  </data>
+  <data name="Scroll.Here" xml:space="preserve">
+    <value>Scroll here</value>
+  </data>
+  <data name="Scroll.Top" xml:space="preserve">
+    <value>Top</value>
+  </data>
+  <data name="Scroll.Bottom" xml:space="preserve">
+    <value>Bottom</value>
+  </data>
+  <data name="Scroll.PageUp" xml:space="preserve">
+    <value>Page up</value>
+  </data>
+  <data name="Scroll.PageDown" xml:space="preserve">
+    <value>Page down</value>
+  </data>
+  <data name="Scroll.Up" xml:space="preserve">
+    <value>Scroll up</value>
+  </data>
+  <data name="Scroll.Down" xml:space="preserve">
+    <value>Scroll down</value>
+  </data>
+  <data name="Scroll.LeftEdge" xml:space="preserve">
+    <value>Left edge</value>
+  </data>
+  <data name="Scroll.RightEdge" xml:space="preserve">
+    <value>Right edge</value>
+  </data>
+  <data name="Scroll.PageLeft" xml:space="preserve">
+    <value>Page left</value>
+  </data>
+  <data name="Scroll.PageRight" xml:space="preserve">
+    <value>Page right</value>
+  </data>
+  <data name="Scroll.Left" xml:space="preserve">
+    <value>Scroll left</value>
+  </data>
+  <data name="Scroll.Right" xml:space="preserve">
+    <value>Scroll right</value>
+  </data>
+  <data name="DatePart.Day" xml:space="preserve">
+    <value>day</value>
+  </data>
+  <data name="DatePart.Month" xml:space="preserve">
+    <value>month</value>
+  </data>
+  <data name="DatePart.Year" xml:space="preserve">
+    <value>year</value>
+  </data>
+  <data name="TimePart.Hour" xml:space="preserve">
+    <value>hour</value>
+  </data>
+  <data name="TimePart.Minute" xml:space="preserve">
+    <value>minute</value>
+  </data>
+  <data name="TimePart.Second" xml:space="preserve">
+    <value>second</value>
+  </data>
+  <data name="FileChooser.FileName" xml:space="preserve">
+    <value>File name</value>
+  </data>
+  <data name="FileChooser.ShowHidden" xml:space="preserve">
+    <value>Show hidden files</value>
+  </data>
+  <data name="FileChooser.Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="FileChooser.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="FileChooser.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="FileChooser.Modified" xml:space="preserve">
+    <value>Date modified</value>
+  </data>
+  <data name="FileChooser.Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="FileChooser.Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="FileChooser.Exists" xml:space="preserve">
+    <value>{0} already exists. Do you want to replace it?</value>
+  </data>
+  <data name="FileChooser.Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="FileChooser.No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="Phone.Tab.Position" xml:space="preserve">
+    <value>Tab {0} of {1}: {2}</value>
+  </data>
+  <data name="Dialog.NotLocalFile.Title" xml:space="preserve">
+    <value>This file is not on this computer</value>
+  </data>
+  <data name="HabitTemplatePicker.GroupType" xml:space="preserve">
+    <value>group · {0} habits</value>
+  </data>
+  <data name="HabitTemplatePicker.GroupType.One" xml:space="preserve">
+    <value>group · 1 habit</value>
+  </data>
+  <data name="Editor.Group.SaveTemplate.Help" xml:space="preserve">
+    <value>The group and its habits as they are now, without what you have recorded. You will find it among your templates when you create something new.</value>
+  </data>
+  <data name="Editor.DescriptionPlaceholder.Group" xml:space="preserve">
+    <value>Describe this group (optional)</value>
+  </data>
+  <data name="Editor.Goal.Time.One" xml:space="preserve">
+    <value>time</value>
+  </data>
+  <data name="Editor.Goal.Time.Many" xml:space="preserve">
+    <value>times</value>
+  </data>
+  <data name="Editor.Goal.PerDay" xml:space="preserve">
+    <value>{0} a day</value>
+  </data>
+  <data name="Editor.Goal.Measure" xml:space="preserve">
+    <value>What counts</value>
+  </data>
+  <data name="Editor.Goal.HowManyDays" xml:space="preserve">
+    <value>How many days</value>
+  </data>
+  <data name="Editor.Goal.Remove" xml:space="preserve">
+    <value>Remove the goal</value>
+  </data>
+  <data name="Editor.GoalPeriod.EachDay" xml:space="preserve">
+    <value>Every day</value>
+  </data>
+  <data name="Editor.GoalPeriod.LastDays" xml:space="preserve">
+    <value>Over the last days</value>
+  </data>
+  <data name="Editor.GoalPeriod.Dates" xml:space="preserve">
+    <value>Between two dates</value>
+  </data>
+  <data name="Editor.Error.FixedDatesOrder" xml:space="preserve">
+    <value>The last day comes before the first.</value>
+  </data>
+  <data name="Editor.Goal.Measure.CompleteDays" xml:space="preserve">
+    <value>Complete days</value>
+  </data>
+  <data name="Editor.Goal.CompleteDay.One" xml:space="preserve">
+    <value>complete day</value>
+  </data>
+  <data name="Editor.Goal.CompleteDay.Many" xml:space="preserve">
+    <value>complete days</value>
+  </data>
+  <data name="Editor.Metrics.Delete.Title" xml:space="preserve">
+    <value>Delete “{0}”?</value>
+  </data>
+  <data name="Editor.Metrics.Delete.Values.One" xml:space="preserve">
+    <value>The value recorded in it goes away for good. The record stays.</value>
+  </data>
+  <data name="Editor.Metrics.Delete.Values.Many" xml:space="preserve">
+    <value>The {0} values recorded in it go away for good. The records stay.</value>
+  </data>
+  <data name="Editor.Metrics.Delete.Goal" xml:space="preserve">
+    <value>The goal that counts it goes away too.</value>
+  </data>
+  <data name="Editor.Metrics.Delete.Charts" xml:space="preserve">
+    <value>Your charts lose it too.</value>
+  </data>
+  <data name="Editor.Error.TagName" xml:space="preserve">
+    <value>A tag is one word: letters, numbers, “-” and “_”.</value>
+  </data>
+  <data name="DatePicker.Open" xml:space="preserve">
+    <value>Open the calendar</value>
+  </data>
+  <data name="StreakHelp.Daily" xml:space="preserve">
+    <value>Counts the scheduled days you do, one after the other.</value>
+  </data>
+  <data name="StreakHelp.Weekly" xml:space="preserve">
+    <value>Counts the weeks: doing it once is enough, or as many times as the schedule asks for.</value>
+  </data>
+  <data name="StreakHelp.Occurrences" xml:space="preserve">
+    <value>Counts every day you do it: an empty day neither adds nor takes away.</value>
+  </data>
+  <data name="StreakHelp.Both" xml:space="preserve">
+    <value>Counts the scheduled days, and also starts over after a week with fewer times than the schedule asks for.</value>
+  </data>
+  <data name="StreakHelp.None" xml:space="preserve">
+    <value>One miss brings the count back to zero, even if you record it later.</value>
+  </data>
+  <data name="StreakHelp.GraceDay" xml:space="preserve">
+    <value>Missing once every seven days doesn't bring the count back to zero. A day recorded later still counts as missed.</value>
+  </data>
+  <data name="StreakHelp.Manual" xml:space="preserve">
+    <value>Missing never brings the count back to zero. A day recorded later isn't added.</value>
+  </data>
+  <data name="StreakHelp.Retroactive" xml:space="preserve">
+    <value>A miss brings the count back to zero, unless you record it later.</value>
+  </data>
+  <data name="DatePicker.Placeholder" xml:space="preserve">
+    <value>Pick a day</value>
+  </data>
+  <data name="HabitBuilder.Session.Help" xml:space="preserve">
+    <value>A timer in segments, for example work and rest: you move on to the next one when you like.</value>
+  </data>
+  <data name="Unit.None" xml:space="preserve">
+    <value>No unit</value>
+  </data>
+  <data name="HabitScreen.QuickAdd.SaveSeries.None" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="HabitBuilder.Goal.Help" xml:space="preserve">
+    <value>A target to reach, for example 2 litres a day.</value>
   </data>
 </root>

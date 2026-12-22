@@ -6,6 +6,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.HomeRow;
 using Recordum.Core.Models;
 using Recordum.Presentation.Tests.Fixtures;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitBuilder.Preview;
 using Recordum.Presentation.ViewModels.HabitEditor;
 using Recordum.Presentation.ViewModels.HabitEditor.Sections;
@@ -67,10 +68,10 @@ public class SectionSummaryTests : IDisposable
     {
         var sut = new StreakSectionViewModel(new FakeHabitConfigService());
         await sut.LoadAsync(Habit(), new HabitConfig { StreakMode = StreakMode.Weekly, StreakRecovery = StreakRecovery.None });
-        sut.Summary.Should().Be("Settimanale");
+        sut.Summary.Should().Be("Settimane");
 
         await sut.LoadAsync(Habit(), new HabitConfig { StreakMode = StreakMode.Daily, StreakRecovery = StreakRecovery.GraceDay });
-        sut.Summary.Should().Be("Giornaliera · Giorno di grazia");
+        sut.Summary.Should().Be("Giorni previsti · Un giorno di grazia");
         sut.HasAdvanced.Should().BeFalse("GIO-21: la sola cosa avanzata era la tolleranza, nascosta finché non funziona");
     }
 
@@ -83,12 +84,21 @@ public class SectionSummaryTests : IDisposable
         await sut.LoadAsync(node);
         sut.Summary.Should().Be("Nessun obiettivo");
 
+        sut.TargetValue = 8m;
+        sut.Summary.Should().Be("8 volte al giorno");
+        sut.TargetValue = 1m;
+        sut.Summary.Should().Be("1 volta al giorno");
+
         sut.GoalName = "Camminare";
         sut.TargetValue = 30m;
-        sut.PeriodType = GoalPeriodType.Rolling;
-        sut.RollingDays = 7;
-        sut.Summary.Should().Be("Camminare · 30 Ultimi 7 giorni");
-        sut.HasAdvanced.Should().BeTrue();
+        sut.Period = GoalPeriodChoice.LastDays;
+        sut.Summary.Should().Be("Camminare · 30 volte · ultimi 7 giorni");
+        sut.Period = GoalPeriodChoice.AllTime;
+        sut.Summary.Should().Be("Camminare · 30 volte · da sempre");
+        sut.Period = GoalPeriodChoice.Dates;
+        (sut.PeriodStart, sut.PeriodEnd) = (new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31));
+        sut.Summary.Should().Be($"Camminare · 30 volte · {Recordum.Presentation.Formatting.DayText.Range(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31))}");
+        sut.HasAdvanced.Should().BeFalse("i giorni e le date compaiono col periodo che li chiede, non in fondo alla pagina");
     }
 
     [Fact]
@@ -104,14 +114,13 @@ public class SectionSummaryTests : IDisposable
         await goals.UpsertActiveAsync(node.Id, g => { g.Name = "Bere"; g.TargetValue = 2m; g.PeriodType = GoalPeriodType.Open; g.MetricDefinitionId = metricId; });
         var sut = new GoalSectionViewModel(goals, metrics, refData);
         await sut.LoadAsync(node);
-        var label = string.IsNullOrEmpty(unit.Symbol) ? unit.Name : unit.Symbol;
-        sut.Summary.Should().Be($"Bere · 2 {label} Aperto");
+        sut.Summary.Should().Be("Bere · 2 l · da sempre");
 
         var bare = new FakeGoalService();
         await bare.UpsertActiveAsync(node.Id, g => { g.Name = "Bere"; g.TargetValue = 2m; g.PeriodType = GoalPeriodType.Open; });
         var noMetric = new GoalSectionViewModel(bare, metrics, refData);
         await noMetric.LoadAsync(node);
-        noMetric.Summary.Should().Be("Bere · 2 Aperto");
+        noMetric.Summary.Should().Be("Bere · 2 volte · da sempre");
     }
 
     [Fact]
@@ -143,7 +152,9 @@ public class SectionSummaryTests : IDisposable
     {
         var sut = new ResetTimeSectionViewModel(new FakeHabitNodeService(), new FakeResetTimeResolver(new Recordum.Core.Time.DayBoundary(TimeZoneInfo.Utc, new TimeOnly(4, 0))));
         await sut.LoadAsync(Habit());
+        sut.Title.Should().Be("Inizio della giornata", "si chiama come nelle Impostazioni");
         sut.Summary.Should().Be("4:00 (ereditato)");
+        sut.InheritedText.Should().Be("4:00", "la casella vuota mostra l'ora che vale");
     }
 
     [Fact]
@@ -205,15 +216,18 @@ public class SectionSummaryTests : IDisposable
     }
 
     [Fact]
-    public async Task Timer_is_off_or_says_mode_and_target()
+    public async Task Timer_is_off_or_says_its_mode()
     {
         var sut = new TimerSectionViewModel(new FakeHabitConfigService());
         await sut.LoadAsync(Habit(), new HabitConfig { HasIntegratedTimer = false });
         sut.Summary.Should().Be("Spento");
-        sut.HasAdvanced.Should().BeTrue();
+        sut.HasAdvanced.Should().BeFalse("GIO-21: riposo, richiesta automatica e obiettivo in secondi non li legge nessuno");
 
+        await sut.LoadAsync(Habit(), new HabitConfig { HasIntegratedTimer = true, TimerMode = TimerMode.Session });
+        sut.Summary.Should().Be("A intervalli (segmenti)");
+        // Il conto alla rovescia non è mai stato costruito: il riassunto non promette i 25 minuti.
         await sut.LoadAsync(Habit(), new HabitConfig { HasIntegratedTimer = true, TimerMode = TimerMode.Countdown, TimerTargetSeconds = 1500 });
-        sut.Summary.Should().Be("Conto alla rovescia · 25:00");
+        sut.Summary.Should().Be("Cronometro");
     }
 
     [Fact]
@@ -248,8 +262,8 @@ public class SectionSummaryTests : IDisposable
     }
 
     [Fact]
-    public void AiSharing_says_coming_soon()
-        => new AiSharingSectionViewModel(new FakeHabitNodeService()).Summary.Should().Be("In arrivo");
+    public void AiSharing_is_not_offered_while_there_is_no_ai()
+        => new AiSharingSectionViewModel(new FakeHabitNodeService()).IsApplicable(NodeType.Habit, HabitType.Journal).Should().BeFalse();
 
     [Fact]
     public async Task Home_row_preview_follows_the_choice()

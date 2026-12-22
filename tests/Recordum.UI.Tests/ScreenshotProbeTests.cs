@@ -27,6 +27,9 @@ public class ScreenshotProbeTests
 #pragma warning disable CS0618 // l'overload con BitmapEncoderOptions non esiste in 12.1.2
         frame.Save(path);
 #pragma warning restore CS0618
+        AccessibilityProbe.Problems(window).Should().BeEmpty($"un lettore di schermo deve poter dire tutto ciò che si vede in {name}");
+        IconProbe.OffCentre(window).Should().BeEmpty($"un'icona sta al centro del suo riquadro in {name}");
+        IconProbe.OnTheEdge(window).Should().BeEmpty($"un'icona non tocca il bordo della sua casella in {name}");
         return path;
     }
 

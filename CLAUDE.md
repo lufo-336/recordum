@@ -83,7 +83,7 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   enum TEXT + CHECK; JSON in TEXT. `Note` ha solo `updated_at_ms`.
 - `created_by_plugin_id` solo sulle entità top-level (`habit_node`, `habit_template`, `export_template`, `chart`), mai
   sugli eventi figli. Soft delete solo su `HabitNode` (filtro globale; `IgnoreQueryFilters()` per cestino e diagnostica).
-- snake_case; cascade e indici sempre espliciti in Fluent API. Schema **2.21**. Chi scrive `HabitConfig`/`Goal` fuori dai
+- snake_case; cascade e indici sempre espliciti in Fluent API. Schema **2.22**. Chi scrive `HabitConfig`/`Goal` fuori dai
   servizi si porta il proprio gate (`ValidateCrossFields`, `ck_goal_period_consistency`).
 - **Unisci (`SyncCatalog`)**: ogni tabella nuova (e colonna, chiave di `app_settings` o indice unico) va classificata in
   `SyncCatalog` (la guardia lo impone); le scritture su tabelle che viaggiano passano dai trigger (un build senza

@@ -127,7 +127,7 @@ public sealed class PanoramicaRowsTests : IDisposable
             status: AbstinenceStatus.Abstaining, since: Now.AddHours(-1).ToUnixTimeMilliseconds()));
         await rig.Vm.LoadAsync(_group);
         var row = rig.Vm.Panoramica.Rows.Single();
-        ticks.RunningCount.Should().Be(1);
+        ticks.RunningCount.Should().Be(2, "l'orologio delle righe e quello che aspetta il giorno nuovo");
         var before = row.KeyFigureText;
 
         rig.Clock.Advance(TimeSpan.FromSeconds(30));
@@ -136,7 +136,7 @@ public sealed class PanoramicaRowsTests : IDisposable
         row.KeyFigureText.Should().NotBeNullOrEmpty().And.NotBe(before);
         // Una ricarica non lascia battiti doppi, e lo smontaggio li ferma.
         await rig.Vm.LoadAsync(_group);
-        ticks.RunningCount.Should().Be(1);
+        ticks.RunningCount.Should().Be(2);
         rig.Vm.Dispose();
         ticks.RunningCount.Should().Be(0);
     }

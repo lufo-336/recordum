@@ -19,6 +19,7 @@ public partial class SettingsWindow : RecordumWindow
     public SettingsWindow()
     {
         InitializeComponent();
+        ClosesOnEscape = true;
         CommitOnEnter.Watch(PageBody);
         CommitOnEnter.ShowWhatWasUnderstood(PageBody);
     }

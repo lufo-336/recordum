@@ -16,7 +16,7 @@
            slider lo da' la schermata (chiavi Fluent). Min e Max prima di Value, cosi' il valore non viene coartato. -->
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel VerticalAlignment="Center">
-          <Slider x:Name="ValueSlider" Minimum="{CompiledBinding Min}" Maximum="{CompiledBinding Max}"
+          <Slider x:Name="ValueSlider" AutomationProperties.Name="{CompiledBinding CurrentLabel}" Minimum="{CompiledBinding Min}" Maximum="{CompiledBinding Max}"
                   Value="{CompiledBinding SliderValue, Mode=TwoWay}"
                   IsSnapToTickEnabled="True" TickFrequency="{CompiledBinding Step}"/>
           <ctl:ScaleMarksBar x:Name="Marks" Margin="10,-6,10,0" Points="{CompiledBinding Points}"/>

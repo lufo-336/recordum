@@ -62,6 +62,13 @@ public sealed class FakeGoalService : IGoalService
         return ValueTask.CompletedTask;
     }
 
+    public ValueTask RemoveActiveAsync(Guid habitNodeId, CancellationToken ct = default)
+    {
+        Throw();
+        foreach (var g in Store.Values.Where(x => x.HabitNodeId == habitNodeId && !x.IsClosed).ToList()) Store.Remove(g.Id);
+        return ValueTask.CompletedTask;
+    }
+
     private void Throw()
     {
         if (NextException is { } e) { NextException = null; throw e; }

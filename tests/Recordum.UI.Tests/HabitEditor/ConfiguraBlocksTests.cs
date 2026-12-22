@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -34,12 +35,13 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
     /// ToleranceBox e RestBox sono passati nelle view *Advanced. Fuori dall'elenco, di proposito, SectionsHost: era
     /// l'ItemsControl che ospitava gli Expander, non un campo (lo sostituiscono i blocchi). ToleranceBox e' uscita
     /// dall'elenco il 2026-11-16 per scelta dell'autore (GIO-21: tolleranza e riposo non hanno effetto, restano nascosti
-    /// finche' non funzionano); RestBox resta nell'albero, nascosta.</summary>
+    /// finche' non funzionano). AiBox e' uscita il 2026-12-22: l'AI non c'e', e al rilascio nessuna superficie dice "in arrivo"
+    /// (ROADMAP). Lo stesso giorno, sempre per GIO-21, sono usciti del tutto RestBox, AutoPromptBox e la TargetBox del
+    /// cronometro (obiettivo in secondi): si salvano, ma il timer non li legge.</summary>
     private static readonly string[] FieldsBefore =
     [
         // testata
         "NameBox", "DescriptionBox", "TypeLabel", "ColorPicker", "IconPickerControl", "SectionsScroll", "SectionsStack", "StatusText",
-        "AiBox",                                                            // AiSharingSectionView
         "GoalNameBox", "TargetBox", "PeriodBox", "RollingDaysBox",          // GoalSectionView
         "KeyFigureBox", "StripBox",                                         // HomeRowSectionView
         "MetricsList", "MetricNameBox", "MetricTypeBox", "MetricUnitBox", "AddMetricButton",   // MetricsSectionView
@@ -50,15 +52,18 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
         "ScheduleTypeBox", "WeeklyTargetBox", "EveryXDaysBox",              // SchedulingSectionView
         "StreakModeBox", "StreakRecoveryBox",                               // StreakSectionView
         "TagsList",                                                         // TagsSectionView
-        "IntegratedBox", "ModeBox", "TargetBox", "SegmentsList", "RestBox", // TimerSectionView (TargetBox c'e' due volte)
+        "IntegratedBox", "ModeBox", "SegmentsList",                         // TimerSectionView
     ];
 
     /// <summary>I controlli che prima non avevano nome (la guardia sopra non li vedeva): nominati in questo task.</summary>
-    private static readonly string[] NamedNow = ["DaysList", "AddSegmentButton", "SegmentNameBox", "SegmentRestBox", "AutoPromptBox"];
+    private static readonly string[] NamedNow = ["DaysList", "AddSegmentButton", "SegmentNameBox", "SegmentRestBox"];
 
     private static readonly string[] ScalesOnly = ["ScaleBox", "LabelsEditor"];
 
-    private static readonly string[] BlocksWithBoxes = ["RecordBlock", "WhenBlock", "AdvancedRows"];
+    /// <summary>GIO-21: si salvano ma niente li legge. Configura non li mostra finche' non funzionano.</summary>
+    private static readonly string[] WithoutEffect = ["ToleranceBox", "RestBox", "AutoPromptBox"];
+
+    private static readonly string[] BlocksWithBoxes = ["RecordBlock", "WhenBlock"];
 
     private static async Task<T> InScope<T>(Func<IServiceProvider, Task<T>> f)
     {
@@ -113,8 +118,6 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
 
     private static void OpenEverything(EditorPane pane)
     {
-        Named<ToggleButton>(pane, "AdvancedToggle").IsChecked = true;
-        PrivateDbHost.Pump();
         foreach (var row in Rows(pane).Where(r => r.IsVisible)) row.IsOpen = true;
         PrivateDbHost.Pump();
     }
@@ -154,13 +157,13 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
     }
 
     [AvaloniaFact]
-    public async Task Five_blocks_in_order()
+    public async Task The_blocks_come_in_the_order_of_the_creator()
     {
         using var _ = TestCulture.Pin();
         var (o, pane, _) = await OpenTypeAsync(HabitType.Counter);
         try
         {
-            BlockTitles(pane).Should().Equal("Chi è", "Cosa registri", "Quando conta", "Come appare in Home", "Avanzate");
+            BlockTitles(pane).Should().Equal("Chi è", "Cosa registri", "Quando conta", "Come appare in Home");
         }
         finally { o.Window.Close(); }
     }
@@ -196,7 +199,7 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
             row.IsOpen.Should().BeTrue();
             editor.Scheduling.IsExpanded.Should().BeTrue("lo stato aperto e' quello della sezione");
             header.Should().BeOfType<ToggleButton>().Which.IsChecked.Should().Be(true, "lo stato aperto arriva alle tecnologie assistive");
-            var host = Named<Border>(row, "ContentHost");
+            var host = Named<Border>(row, "OpenPanel");
             var panel = (Panel)header.Parent!;
             panel.Children.IndexOf(host).Should().Be(panel.Children.IndexOf(header) + 1, "il contenuto sta subito sotto la sua riga");
             host.IsEffectivelyVisible.Should().BeTrue();
@@ -231,58 +234,89 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
         finally { o.Window.Close(); }
     }
 
-    [AvaloniaFact]
-    public async Task Advanced_is_closed_and_holds_the_advanced_parts()
+    /// <summary>Tutto cio' che stava in "Avanzate" o non funziona ancora (GIO-21) o sta dove lo si chiede (i giorni dell'obiettivo,
+    /// i segmenti degli intervalli): un blocco vuoto non si mostra.</summary>
+    [AvaloniaTheory]
+    [InlineData(HabitType.Action)]
+    [InlineData(HabitType.Counter)]
+    [InlineData(HabitType.Resistance)]
+    [InlineData(HabitType.Journal)]
+    [InlineData(HabitType.State)]
+    public async Task Nothing_without_effect_is_offered_and_an_empty_advanced_block_does_not_show(HabitType type)
     {
-        var (o, pane, editor) = await OpenTypeAsync(HabitType.Counter);
+        var (o, pane, _) = await OpenTypeAsync(type);
         try
         {
-            var block = Named<StackPanel>(pane, "AdvancedRows");
-            block.IsEffectivelyVisible.Should().BeFalse("Avanzate e' chiuso di default");
-            Click(o, Named<ToggleButton>(pane, "AdvancedToggle"));
-            block.IsEffectivelyVisible.Should().BeTrue();
-
-            var rows = new[] { Row(pane, editor.Goal, SectionPart.Advanced),
-                Row(pane, editor.Timer, SectionPart.Advanced), Row(pane, editor.AiSharing) };
-            rows.Should().OnlyContain(r => r.IsEffectivelyVisible && r.GetVisualAncestors().Contains(block));
-            foreach (var r in rows) Click(o, Named<Button>(r, "Header"));
-            editor.Streak.IsExpanded.Should().BeFalse("la parte avanzata ha uno stato suo, non apre la riga principale");
-            foreach (var t in new[] { typeof(GoalAdvancedView), typeof(TimerAdvancedView), typeof(AiSharingSectionView) })
-                block.GetVisualDescendants().Should().ContainSingle(v => v.GetType() == t, t.Name);
-            // GIO-21: tolleranza e timer di riposo si salvano ma niente li legge: nascosti finche' non funzionano.
-            block.GetVisualDescendants().Should().NotContain(v => v is StreakAdvancedView, "la serie non ha piu' una parte avanzata");
-            Named<TextBox>(pane, "RestBox").IsEffectivelyVisible.Should().BeFalse("il timer di riposo e' nascosto");
-            Named<CheckBox>(pane, "AutoPromptBox").IsEffectivelyVisible.Should().BeTrue();
-
-            Row(pane, editor.Streak).IsOpen = true;
-            PrivateDbHost.Pump();
-            var streak = pane.GetVisualDescendants().OfType<StreakSectionView>().Single();
-            streak.GetVisualDescendants().OfType<TextBox>().Should().NotContain(t => t.Name == "ToleranceBox", "la tolleranza e' uscita");
-            streak.GetVisualDescendants().OfType<ToggleButton>().Should().BeEmpty("niente piu' interruttore 'Avanzate' dentro la sezione");
-            pane.GetVisualDescendants().OfType<TextBox>().Where(t => t.Name == "ToleranceBox").Should().BeEmpty("GIO-21");
-            // Spec 6.4 blocco 5: i segmenti del timer sono una cosa avanzata.
-            Row(pane, editor.Timer).IsOpen = true;
-            PrivateDbHost.Pump();
-            pane.GetVisualDescendants().OfType<TimerSectionView>().Single().GetVisualDescendants().OfType<Control>()
-                .Select(c => c.Name).Should().NotContain(["SegmentsList", "AddSegmentButton"]);
-            pane.GetVisualDescendants().OfType<TimerAdvancedView>().Single().GetVisualDescendants().OfType<Control>()
-                .Select(c => c.Name).Should().Contain(["SegmentsList", "AddSegmentButton"]);
+            OpenEverything(pane);
+            Named<StackPanel>(pane, "AdvancedBlock").IsVisible.Should().BeFalse();
+            pane.GetVisualDescendants().OfType<Control>().Select(c => c.Name).Should().NotIntersectWith(WithoutEffect);
+            pane.GetVisualDescendants().Should().NotContain(v => v is AiSharingSectionView, "l'AI non c'e' ancora");
         }
         finally { o.Window.Close(); }
     }
 
     [AvaloniaFact]
-    public async Task An_advanced_field_still_saves()
+    public async Task The_segments_are_written_under_the_mode_that_asks_for_them()
     {
+        using var _ = TestCulture.Pin();
         var (o, pane, editor) = await OpenTypeAsync(HabitType.Counter);
         try
         {
-            Click(o, Named<ToggleButton>(pane, "AdvancedToggle"));
-            Click(o, Named<Button>(Row(pane, editor.Timer, SectionPart.Advanced), "Header"));
-            Click(o, Named<CheckBox>(pane, "AutoPromptBox"));
+            var row = Row(pane, editor.Timer);
+            Click(o, Named<Button>(row, "Header"));
+            var mode = Named<ComboBox>(row, "ModeBox");
+            mode.IsEffectivelyVisible.Should().BeFalse("a timer spento non c'e' una modalita' da scegliere");
+            Click(o, Named<CheckBox>(row, "IntegratedBox"));
+            mode.IsEffectivelyVisible.Should().BeTrue();
+            var add = Named<Button>(row, "AddSegmentButton");
+            add.IsEffectivelyVisible.Should().BeFalse("un cronometro semplice non scorre segmenti");
+
+            mode.SelectedItem = TimerMode.Session;
             PrivateDbHost.Pump();
-            await UntilAsync(() => InScope(sp => sp.GetRequiredService<IHabitConfigService>().GetAsync(o.Id).AsTask())
-                .GetAwaiter().GetResult() is { TimerAutoPrompt: true });
+            add.IsEffectivelyVisible.Should().BeTrue();
+            var error = Named<TextBlock>(row, "ErrorText");
+            error.IsEffectivelyVisible.Should().BeTrue();
+            error.Text.Should().Be("Per gli intervalli serve almeno un segmento: aggiungine uno.");
+
+            Click(o, add);
+            await UntilAsync(() => InScope(async sp =>
+            {
+                var configs = sp.GetRequiredService<IHabitConfigService>();
+                return (await configs.ListSegmentsAsync(o.Id)).Count == 1 && (await configs.GetAsync(o.Id))?.TimerMode == TimerMode.Session;
+            }).GetAwaiter().GetResult());
+            PrivateDbHost.Pump();
+            error.IsEffectivelyVisible.Should().BeFalse();
+            Named<TextBox>(row, "SegmentNameBox").IsEffectivelyVisible.Should().BeTrue();
+        }
+        finally { o.Window.Close(); }
+    }
+
+    /// <summary>I tag si potevano solo scegliere: senza passare dal diario la voce aperta era vuota.</summary>
+    [AvaloniaFact]
+    public async Task A_tag_is_made_by_writing_its_name()
+    {
+        var name = "t" + Guid.NewGuid().ToString("N")[..8];
+        var (o, pane, editor) = await OpenTypeAsync(HabitType.Action);
+        try
+        {
+            var row = Row(pane, editor.Tags);
+            Click(o, Named<Button>(row, "Header"));
+            var box = Named<TextBox>(row, "NewTagBox");
+            Click(o, box);
+            o.Window.KeyTextInput(name);
+            o.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            async Task<List<string>> Attached() => (await InScope(sp => sp.GetRequiredService<ITagService>().ListByHabitAsync(o.Id).AsTask())).Select(t => t.Name).ToList();
+            await UntilAsync(() => Attached().GetAwaiter().GetResult() is [var only] && only == name);
+            PrivateDbHost.Pump();
+            box.Text.Should().BeNullOrEmpty();
+            box.IsFocused.Should().BeTrue("se ne scrive un altro senza ricliccare");
+            row.GetVisualDescendants().OfType<ToggleButton>().Single(t => t.Classes.Contains("pill") && Equals(AutomationProperties.GetName(t), name))
+                .IsChecked.Should().BeTrue();
+            Named<TextBlock>(row, "SummaryText").Text.Should().Be(name);
+
+            o.Window.KeyTextInput(name + "b");
+            Click(o, Named<TextBox>(pane, "NameBox"));   // uscire dalla casella basta
+            await UntilAsync(() => Attached().GetAwaiter().GetResult().Count == 2);
         }
         finally { o.Window.Close(); }
     }
@@ -294,11 +328,12 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
         try
         {
             await editor.Timer.AddSegmentCommand.ExecuteAsync(null);
+            editor.Timer.HasIntegratedTimer = true;
+            editor.Timer.TimerMode = TimerMode.Session;
             OpenEverything(pane);
             var names = pane.GetVisualDescendants().OfType<Control>().Select(c => c.Name).Where(n => n is not null).ToList();
             var missing = FieldsBefore.Except(ScalesOnly).Concat(NamedNow).Where(n => !names.Contains(n)).ToList();
             missing.Should().BeEmpty("un contatore con una metrica e un segmento mostra ogni campo di oggi tranne le scale");
-            names.Count(n => n == "TargetBox").Should().Be(2, "obiettivo e cronometro");
         }
         finally { o.Window.Close(); }
 
@@ -312,20 +347,32 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
         finally { o2.Window.Close(); }
     }
 
+    /// <summary>TEL5-25 (g): la riga dice l'ora che vale, e aprendola che cosa cambia, prima di cambiarla.</summary>
     [AvaloniaFact]
-    public async Task Reset_warning_shows_on_the_closed_row()
+    public async Task The_day_start_row_says_its_hour_and_explains_itself_when_open()
     {
+        using var culture = TestCulture.Pin();
         var (o, pane, editor) = await OpenTypeAsync(HabitType.Action);
         try
         {
             var row = Row(pane, editor.ResetTime);
-            row.IsOpen.Should().BeFalse();
-            var icon = Named<Avalonia.Controls.Shapes.Path>(row, "WarningIcon");
-            icon.IsEffectivelyVisible.Should().BeTrue("l'avviso si vede anche a riga chiusa");
-            ToolTip.GetTip(icon).Should().Be(Strings.Editor_ResetTime_Warning);
-            icon.Height.Should().Be(13);
-            Rows(pane).Where(r => r != row && r.IsEffectivelyVisible).Select(r => Named<Avalonia.Controls.Shapes.Path>(r, "WarningIcon"))
-                .Should().OnlyContain(i => !i.IsVisible, "solo l'inizio della giornata ha l'avviso");
+            Named<TextBlock>(row, "TitleText").Text.Should().Be("Inizio della giornata");
+            Named<TextBlock>(row, "SummaryText").Text.Should().Be("0:00 (ereditato)");
+
+            row.IsOpen = true;
+            PrivateDbHost.Pump();
+            var box = Named<TextBox>(row, "ResetTimeBox");
+            box.Text.Should().BeNullOrEmpty();
+            box.PlaceholderText.Should().Be("0:00", "a casella vuota si legge l'ora che vale");
+            Named<TextBlock>(row, "ResetWarning").IsEffectivelyVisible.Should().BeTrue();
+
+            box.Focus();
+            o.Window.KeyTextInput("5.30");
+            PrivateDbHost.Pump();
+            Blur(o, pane);
+            await UntilAsync(() => Named<TextBlock>(row, "SummaryText").Text == "5:30");
+            box.Text.Should().Be("05:30");
+            (await ReadAsync(o.Id)).ResetTime.Should().Be(new TimeOnly(5, 30));
         }
         finally { o.Window.Close(); }
     }
@@ -361,10 +408,12 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
         try
         {
             await editor.Timer.AddSegmentCommand.ExecuteAsync(null);
+            editor.Timer.HasIntegratedTimer = true;
+            editor.Timer.TimerMode = TimerMode.Session;
             OpenEverything(pane);
             var boxes = BlocksWithBoxes.SelectMany(b => Named<StackPanel>(pane, b).GetVisualDescendants())
                 .OfType<ToggleButton>().Where(t => t is CheckBox or ToggleSwitch && t.IsEffectivelyVisible).ToList();
-            boxes.Select(b => b.Name).Should().Contain(["RepeatableBox", "IntegratedBox", "SegmentRestBox", "AutoPromptBox"]);
+            boxes.Select(b => b.Name).Should().Contain(["RepeatableBox", "IntegratedBox", "SegmentRestBox"]);
             foreach (var box in boxes)
             {
                 var parent = box.Parent.Should().BeAssignableTo<Panel>($"{box.Name} sta in un pannello").Subject;
@@ -409,10 +458,11 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
             var content = pane.GetVisualDescendants().OfType<GroupContentView>().Single();
             await UntilAsync(() => content.GetVisualDescendants().OfType<Button>().Count(b => b.IsEffectivelyVisible) == 2);
 
-            BlockTitles(pane).Should().Equal("Chi è", "Per le figlie", "Contenuto", "Avanzate");
+            BlockTitles(pane).Should().Equal("Chi è", "Per le figlie", "Contenuto");
             Named<TextBlock>(pane, "TypeLabel").Text.Should().Be(Strings.Editor_NodeType_Group);
             foreach (var n in new[] { "NameBox", "DescriptionBox", "ColorPicker", "IconPickerControl" })
                 Named<Control>(pane, n).IsEffectivelyVisible.Should().BeTrue(n);
+            Named<TextBox>(pane, "DescriptionBox").PlaceholderText.Should().Be("Descrivi questo gruppo (facoltativo)");
 
             var forChildren = Named<StackPanel>(pane, "ForChildrenBlock");
             Rows(pane).Where(r => r.IsEffectivelyVisible && r.GetVisualAncestors().Contains(forChildren)).Select(r => r.Section)
@@ -424,20 +474,19 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
                 "figlie dirette e sottogruppi; la nipote no");
             content.GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == "Riordina e sposta le abitudini dalla Home." && t.IsEffectivelyVisible);
 
-            var save = Named<Button>(pane, "SaveTemplateRow");
-            save.IsEffectivelyVisible.Should().BeTrue();
-            save.IsEnabled.Should().BeFalse("spenta finche' non c'e'");
-            // Il PNG la mostrava incorniciata come un pulsante spento: e' una riga come le altre, senza bordo.
-            save.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First().BorderBrush
-                .Should().BeAssignableTo<ISolidColorBrush>().Which.Color.A.Should().Be(0);
-            save.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Should().Contain(["Salva come modello", Strings.Editor_Summary_ComingSoon]);
+            var save = Named<Button>(pane, "SaveTemplateButton");
+            var saved = Named<TextBlock>(pane, "SaveTemplateDone");
+            saved.IsEffectivelyVisible.Should().BeFalse();
+            Click(o, save);
+            await UntilAsync(() => saved.IsEffectivelyVisible);
+            save.IsEffectivelyEnabled.Should().BeFalse("questo gruppo com'è adesso è già fra i modelli");
+            var mine = InScope(sp => sp.GetRequiredService<IHabitTemplateService>().ListAsync().AsTask()).GetAwaiter().GetResult()
+                .Where(t => t.Name == editor.Name).ToList();
+            mine.Should().ContainSingle().Which.PayloadJson.Should().Contain("Figlia-").And.Contain("Sotto-");
 
-            // Le sezioni che un gruppo vedeva e che non stanno nei suoi blocchi: in Avanzate, mai tolte.
-            Named<ToggleButton>(pane, "AdvancedToggle").IsChecked = true;
-            PrivateDbHost.Pump();
-            var advanced = Named<StackPanel>(pane, "AdvancedRows");
-            Rows(pane).Where(r => r.IsEffectivelyVisible && r.GetVisualAncestors().Contains(advanced)).Select(r => (r.Section, r.Part))
-                .Should().Equal((editor.Goal, SectionPart.Advanced), (editor.AiSharing, SectionPart.Main), (editor.Tags, SectionPart.Main));
+            // I tag stanno in "Chi e'", come in un'abitudine.
+            var identity = Named<StackPanel>(pane, "IdentityBlock");
+            Rows(pane).Where(r => r.IsEffectivelyVisible && r.GetVisualAncestors().Contains(identity)).Select(r => r.Section).Should().Equal(editor.Tags);
             Rows(pane).Where(r => r.IsEffectivelyVisible).Select(r => r.Section).Should().NotContain([editor.Notes, editor.Scheduling, editor.HomeRow]);
 
             var childButton = content.GetVisualDescendants().OfType<Button>()
@@ -483,7 +532,7 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
             PrivateDbHost.Pump();
             output.WriteLine(await CaptureAsync(o.Window, $"configura-blocks-closed-{v}"));
             Rows(pane).Should().OnlyContain(r => !r.IsOpen);
-            BlockTitles(pane).Should().HaveCount(5);
+            BlockTitles(pane).Should().HaveCount(4);
 
             Row(pane, editor.Scheduling).IsOpen = true;
             PrivateDbHost.Pump();
@@ -496,13 +545,15 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
             box.TranslatePoint(new Point(box.Bounds.Width, 0), pane)!.Value.X.Should().BeLessThanOrEqualTo(rowRight + 0.5);
 
             Row(pane, editor.Scheduling).IsOpen = false;
-            Named<ToggleButton>(pane, "AdvancedToggle").IsChecked = true;
-            foreach (var r in Rows(pane).Where(r => r.Part == SectionPart.Advanced && r.IsVisible)) r.IsOpen = true;
+            Row(pane, editor.Timer).IsOpen = true;
+            editor.Timer.HasIntegratedTimer = true;
+            editor.Timer.TimerMode = TimerMode.Session;   // con l'errore finche' manca il primo segmento
+            Row(pane, editor.Goal).IsOpen = true;
+            editor.Goal.TargetValue = 2.5m;
             PrivateDbHost.Pump();
-            Named<ScrollViewer>(pane, "SectionsScroll").ScrollToEnd();
-            PrivateDbHost.Pump();
-            output.WriteLine(await CaptureAsync(o.Window, $"configura-blocks-advanced-{v}"));
-            pane.GetVisualDescendants().OfType<TimerAdvancedView>().Single().IsEffectivelyVisible.Should().BeTrue();
+            output.WriteLine(await CaptureAsync(o.Window, $"configura-blocks-choices-{v}"));
+            Named<Button>(pane, "AddSegmentButton").IsEffectivelyVisible.Should().BeTrue();
+            Named<TextBox>(pane, "GoalNameBox").IsEffectivelyVisible.Should().BeTrue();
         }
         finally { o.Window.Close(); }
 
@@ -517,7 +568,7 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
             var content = gp.GetVisualDescendants().OfType<GroupContentView>().Single();
             await UntilAsync(() => content.GetVisualDescendants().OfType<Button>().Count(b => b.IsEffectivelyVisible) == 2);
             output.WriteLine(await CaptureAsync(g.Window, $"configura-group-{v}"));
-            BlockTitles(gp).Should().HaveCount(4);
+            BlockTitles(gp).Should().HaveCount(3);
         }
         finally { g.Window.Close(); }
     }

@@ -86,4 +86,12 @@ public sealed class GoalService(
         await db.SaveChangesAsync(ct);
         eventBus.Publish(new HabitUpdatedPayload(habitNodeId));   // l'obiettivo e' letto dalla fascia Oggi e dalla Cronologia aperte
     }
+
+    public async ValueTask RemoveActiveAsync(Guid habitNodeId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        // Tutti gli aperti: se ne esistessero due, togliendo l'ultimo riapparirebbe quello di prima.
+        var removed = await db.Goals.Where(g => g.HabitNodeId == habitNodeId && !g.IsClosed).ExecuteDeleteAsync(ct);
+        if (removed > 0) eventBus.Publish(new HabitUpdatedPayload(habitNodeId));
+    }
 }

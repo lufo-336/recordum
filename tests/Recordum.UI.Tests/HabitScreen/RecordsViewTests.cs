@@ -104,7 +104,7 @@ public class RecordsViewTests
         try
         {
             // La riga dice il giorno (nascosto nel giorno scelto, ma c'è) e l'ora: "dom 15 mar" · "12:00".
-            static string D(int day) => new DateOnly(2026, 3, day).ToString("ddd d MMM", System.Globalization.CultureInfo.CurrentCulture);
+            static string D(int day) => Recordum.Presentation.Formatting.DayText.Weekday(new DateOnly(2026, 3, day));
             await UntilAsync(() => Lines(o).Contains(D(15)));
             Lines(o).Should().NotContain(D(14));
 

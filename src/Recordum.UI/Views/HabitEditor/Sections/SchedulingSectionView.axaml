@@ -5,18 +5,14 @@
              xmlns:core="using:Recordum.Core.Enums"
              xmlns:conv="using:Recordum.UI.Converters"
              xmlns:s="using:Recordum.UI.Views.HabitEditor.Sections"
+             xmlns:c="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.HabitEditor.Sections.SchedulingSectionView"
              x:DataType="vm:SchedulingSectionViewModel">
   <StackPanel Spacing="4">
     <TextBlock Text="{x:Static res:Strings.Editor_Field_ScheduleType}" Foreground="{DynamicResource Brush.TextMuted}"/>
-    <ComboBox x:Name="ScheduleTypeBox" ItemsSource="{x:Static s:SchedulingSectionView.ScheduleTypes}"
-              SelectedItem="{CompiledBinding ScheduleType, Mode=TwoWay}" HorizontalAlignment="Stretch">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="core:ScheduleType">
-          <TextBlock Text="{CompiledBinding, Converter={x:Static s:SchedulingSectionView.ScheduleLabel}}"/>
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
+    <c:ChoiceBox x:Name="ScheduleTypeBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_ScheduleType}" ItemsSource="{x:Static s:SchedulingSectionView.ScheduleTypes}"
+              SelectedItem="{CompiledBinding ScheduleType, Mode=TwoWay}" HorizontalAlignment="Stretch"
+              DisplayMemberBinding="{CompiledBinding Converter={x:Static s:SchedulingSectionView.ScheduleLabel}}"/>
     <TextBlock x:Name="FreeHelpText" Classes="help" Text="{CompiledBinding HelpText}"
                IsVisible="{CompiledBinding IsFree}"/>
 
@@ -37,13 +33,13 @@
 
     <StackPanel Spacing="4" IsVisible="{CompiledBinding ScheduleType, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:ScheduleType.WeeklyX}}">
       <TextBlock Text="{x:Static res:Strings.Editor_Field_TimesPerWeek}" Foreground="{DynamicResource Brush.TextMuted}"/>
-      <TextBox x:Name="WeeklyTargetBox" HorizontalAlignment="Left" MinWidth="120"
+      <TextBox x:Name="WeeklyTargetBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_TimesPerWeek}" HorizontalAlignment="Left" MinWidth="120"
                Text="{CompiledBinding ScheduleWeeklyTarget, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
     </StackPanel>
 
     <StackPanel Spacing="4" IsVisible="{CompiledBinding ScheduleType, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:ScheduleType.EveryXDays}}">
       <TextBlock Text="{x:Static res:Strings.Editor_Field_EveryXDays}" Foreground="{DynamicResource Brush.TextMuted}"/>
-      <TextBox x:Name="EveryXDaysBox" HorizontalAlignment="Left" MinWidth="120"
+      <TextBox x:Name="EveryXDaysBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_EveryXDays}" HorizontalAlignment="Left" MinWidth="120"
                Text="{CompiledBinding ScheduleEveryXDays, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
     </StackPanel>
   </StackPanel>

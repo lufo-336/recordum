@@ -81,11 +81,11 @@ public partial class EditorPane : UserControl
             : IsGroup ? Strings.Editor_NodeType_Group
             : (string)HabitTypeLabelConverter.Instance.Convert(_vm.SelectedHabitType, typeof(string), null, System.Globalization.CultureInfo.CurrentCulture);
 
-        // Un gruppo vede Tag in Avanzate (il suo Chi e' e' nome, descrizione, colore, icona) e Obiettivo e Inizio della
-        // giornata in "Per le figlie"; un'abitudine li vede in Chi e' e Quando conta. Una sezione, una riga sola.
+        DescriptionBox.PlaceholderText = IsGroup ? Strings.Editor_DescriptionPlaceholder_Group : Strings.Editor_DescriptionPlaceholder;
+
+        // Un gruppo vede Obiettivo e Inizio della giornata in "Per le figlie"; un'abitudine in "Quando conta". Una sezione, una
+        // riga sola.
         var group = IsGroup;
-        IdentityTagsRow.Section = group ? null : _vm?.Tags;
-        AdvancedTagsRow.Section = group ? _vm?.Tags : null;
         WhenGoalRow.Section = group ? null : _vm?.Goal;
         ChildrenGoalRow.Section = group ? _vm?.Goal : null;
         WhenResetRow.Section = group ? null : _vm?.ResetTime;
@@ -103,7 +103,7 @@ public partial class EditorPane : UserControl
         HomeBlock.IsVisible = !group && AnyRow(HomeBlock);
         ForChildrenBlock.IsVisible = group;
         ContentBlock.IsVisible = group;
-        SaveTemplateRow.IsVisible = group;
+        SaveTemplateBlock.IsVisible = group;
         AdvancedBlock.IsVisible = AnyRow(AdvancedRows);
     }
 }

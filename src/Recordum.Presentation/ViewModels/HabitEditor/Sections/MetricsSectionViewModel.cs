@@ -1,4 +1,6 @@
+#pragma warning disable CA1863 // CompositeFormat caching not worth it for a question asked once
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions.Services;
@@ -6,11 +8,19 @@ using Recordum.Core.Enums;
 using Recordum.Core.Formatting;
 using Recordum.Core.Models;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
+using Recordum.Presentation.Templates;
 
 namespace Recordum.Presentation.ViewModels.HabitEditor.Sections;
 
-public sealed partial class MetricsSectionViewModel(IMetricDefinitionService metrics, IReferenceDataQueryService refData) : SectionViewModelBase
+public sealed partial class MetricsSectionViewModel(
+    IMetricDefinitionService metrics, IReferenceDataQueryService refData, IConfirmationDialog? confirm = null) : SectionViewModelBase
 {
+    /// <summary>Un campo aggiunto, cambiato o tolto, già scritto nel database: chi elenca i campi (l'obiettivo) si rilegge.</summary>
+    public event EventHandler? FieldsChanged;
+
+    private void OnFieldSaved(object? sender, EventArgs e) => FieldsChanged?.Invoke(this, EventArgs.Empty);
+
     public override string Title => Strings.Editor_Section_Metrics;
 
     public override string Summary => Metrics.Count == 0
@@ -26,6 +36,7 @@ public sealed partial class MetricsSectionViewModel(IMetricDefinitionService met
     private void Track(MetricRowViewModel row)
     {
         row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MetricRowViewModel.Name)) NotifySummary(); };
+        row.Saved += OnFieldSaved;
         Metrics.Add(row);
         NotifySummary();
     }
@@ -67,17 +78,38 @@ public sealed partial class MetricsSectionViewModel(IMetricDefinitionService met
             SortOrder = Metrics.Count,
         };
         await ApplyAsync(() => _metrics.CreateAsync(draft).AsTask());
+        if (Status == EditorStatus.Error) return;
         Track(new MetricRowViewModel(draft, _metrics, AvailableUnits.ToList()));
+        OnFieldSaved(this, EventArgs.Empty);
     }
 
     [RelayCommand]
     private async Task RemoveMetricAsync(MetricRowViewModel row)
     {
-        if (row is null) return;
+        if (row is null || !Metrics.Contains(row) || !await MayRemoveAsync(row)) return;
         await ApplyAsync(() => _metrics.DeleteAsync(row.Id).AsTask());
+        if (Status == EditorStatus.Error) return;   // il campo c'è ancora: la riga resta, con l'errore accanto
+        row.Detach();
         Metrics.Remove(row);
         NotifySummary();
+        OnFieldSaved(this, EventArgs.Empty);
     }
+
+    // Un campo mai usato va via e basta; uno con dei valori registrati, contato da un obiettivo o disegnato in un grafico, chiede prima.
+    private async Task<bool> MayRemoveAsync(MetricRowViewModel row)
+    {
+        var usage = await _metrics.GetUsageAsync(row.Id);
+        if (usage is { Values: 0, HasGoal: false, ChartLines: 0 }) return true;
+        if (confirm is null) return false;
+        List<string> gone = [];
+        if (usage.Values == 1) gone.Add(Strings.Editor_Metrics_Delete_Values_One);
+        else if (usage.Values > 1) gone.Add(Fill(Strings.Editor_Metrics_Delete_Values_Many, usage.Values));
+        if (usage.HasGoal) gone.Add(Strings.Editor_Metrics_Delete_Goal);
+        if (usage.ChartLines > 0) gone.Add(Strings.Editor_Metrics_Delete_Charts);
+        return await confirm.ConfirmAsync(Fill(Strings.Editor_Metrics_Delete_Title, row.Name), string.Join(' ', gone), Strings.Confirm_Delete);
+    }
+
+    private static string Fill(string format, object value) => string.Format(CultureInfo.CurrentCulture, format, value);
 }
 
 public sealed partial class MetricRowViewModel : ObservableObject
@@ -120,13 +152,24 @@ public sealed partial class MetricRowViewModel : ObservableObject
     /// side effects (ComboBox SelectedValue coercion when ItemsSource empties) can't write back.</summary>
     internal void Detach() => _detached = true;
 
-    partial void OnNameChanged(string value) { if (!_detached) _ = _metrics.UpdateAsync(Id, m => m.Name = value).AsTask(); }
-    partial void OnSortOrderChanged(int value) { if (!_detached) _ = _metrics.UpdateAsync(Id, m => m.SortOrder = value).AsTask(); }
+    /// <summary>A change of this field has reached the database.</summary>
+    internal event EventHandler? Saved;
+
+    private async Task PersistAsync(Action<MetricDefinition> change)
+    {
+        await _metrics.UpdateAsync(Id, change).ConfigureAwait(true);
+        Saved?.Invoke(this, EventArgs.Empty);
+    }
+
+    partial void OnNameChanged(string value) { if (!_detached) _ = PersistAsync(m => m.Name = value); }
+    partial void OnSortOrderChanged(int value) { if (!_detached) _ = PersistAsync(m => m.SortOrder = value); }
 
     partial void OnUnitOfMeasureIdChanged(Guid? value)
     {
+        // «Nessuna unità», la prima voce dell'elenco: non è un'unità, e nel database non arriva.
+        if (value == Guid.Empty) { UnitOfMeasureId = null; return; }
         if (_detached || _suppressUnitPersist) return;
-        _ = _metrics.UpdateAsync(Id, m => m.UnitOfMeasureId = value).AsTask();
+        _ = PersistAsync(m => m.UnitOfMeasureId = value);
     }
 
     partial void OnTypeChanged(MetricType value)
@@ -144,7 +187,7 @@ public sealed partial class MetricRowViewModel : ObservableObject
         }
         RebuildUnits();
         if (_detached) return;
-        _ = _metrics.UpdateAsync(Id, m => { m.Type = value; m.UnitOfMeasureId = unit; }).AsTask();
+        _ = PersistAsync(m => { m.Type = value; m.UnitOfMeasureId = unit; });
     }
 
     private Guid? CoerceToTimeUnit(Guid? current)
@@ -168,6 +211,7 @@ public sealed partial class MetricRowViewModel : ObservableObject
             Units.Clear();
             if (Type != MetricType.Seconds)
             {
+                Units.Add(UnitChoices.None());
                 foreach (var u in _allUnits) Units.Add(u);
             }
             else

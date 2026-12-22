@@ -217,8 +217,8 @@ public sealed partial class SessionListViewModel : ObservableObject, IDisposable
         var isTimed = c.StartedAtMs is not null && c.EndedAtMs is not null;
         var initialTime = LocalTime(c.StartedAtMs ?? c.CompletedAtMs, boundary);
         var timeRange = isTimed
-            ? $"{initialTime.ToString("HH:mm", CultureInfo.InvariantCulture)}–{LocalTime(c.EndedAtMs!.Value, boundary).ToString("HH:mm", CultureInfo.InvariantCulture)}"
-            : initialTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+            ? $"{DayText.Time(initialTime)}–{DayText.Time(LocalTime(c.EndedAtMs!.Value, boundary))}"
+            : DayText.Time(initialTime);
         var needsDuration = c.DurationSeconds is null;
         var durationText = c.DurationSeconds is { } sec
             ? DurationFormat.Format(sec)

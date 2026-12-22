@@ -24,8 +24,9 @@ public sealed class SettingRow : ContentControl
         base.OnPropertyChanged(change);
         if (change.Property != ContentProperty && change.Property != TitleProperty && change.Property != HintProperty) return;
         if (Content is not Control command) return;
-        // I pulsanti si leggono già dalla loro scritta («Sfoglia…»): il titolo della voce la nasconderebbe.
-        if (command is not Button && !command.IsSet(AutomationProperties.NameProperty) && Title is { } title)
+        // I pulsanti si leggono già dalla loro scritta («Sfoglia…»): il titolo della voce la nasconderebbe. Un interruttore, che
+        // per Avalonia è un pulsante, di scritte non ne ha.
+        if (command is not Button or ToggleSwitch && !command.IsSet(AutomationProperties.NameProperty) && Title is { } title)
             AutomationProperties.SetName(command, title);
         if (!command.IsSet(AutomationProperties.HelpTextProperty) && Hint is { } hint)
             AutomationProperties.SetHelpText(command, hint);

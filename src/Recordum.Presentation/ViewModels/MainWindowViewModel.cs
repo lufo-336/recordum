@@ -100,11 +100,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         // active without a tree selection): the SelectedRow setter wouldn't notify, so deactivate here.
         Home.BackgroundClicked += (_, _) => Workspace.ActivatePanoramica();
         Workspace.ExportRequested += OnWorkspaceExportRequested;
-        Workspace.SubjectActivationRequested += async (_, id) =>
-        {
-            var row = Home.Rows.FirstOrDefault(r => r.HabitNodeId == id);
-            if (row is not null) await Workspace.OpenSubjectAsync(id, KindOf(row), row.Name).ConfigureAwait(true);
-        };
         // Persist the light workspace session whenever tabs/active/sidebar change (SP1: no debounce).
         Workspace.Tabs.CollectionChanged += async (_, _) => await Workspace.SaveStateAsync().ConfigureAwait(true);
         Workspace.PropertyChanged += async (_, e) =>

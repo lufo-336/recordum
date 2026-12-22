@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.Quick;
 using Recordum.Presentation.ViewModels.Timer;
@@ -139,7 +140,7 @@ public sealed partial class UndoToastViewModel : ObservableObject, IDisposable
         if (result.Kind == QuickActionOutcomeKind.CounterIncremented && result.IsRetroactive)
             return result.Day is { } day
                 ? string.Format(CultureInfo.CurrentCulture, Strings.Undo_CounterOnDay, habitName, result.TodayCount ?? 0,
-                    day.ToString("d MMM", CultureInfo.CurrentCulture))
+                    DayText.Short(day))
                 : string.Format(CultureInfo.CurrentCulture, Strings.Undo_Checked, habitName);
         return result.Kind switch
         {

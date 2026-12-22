@@ -106,6 +106,8 @@ public partial class DiaryEditor : UserControl
         Editor.TemplateApplied += (_, _) => Editor.SearchPanel?.Uninstall();
         var commands = Editor.TextArea.DefaultInputHandler.Editing.CommandBindings;
         foreach (var binding in commands.Where(b => b.Command == AvaloniaEditCommands.DeleteLine).ToList()) commands.Remove(binding);
+        // Senza selezione Ctrl+X porterebbe via la riga del cursore, cioè il paragrafo.
+        Editor.Options.CutCopyWholeLine = false;
     }
 
     /// <summary>Il cursore nel testo, dov'era.</summary>
@@ -133,6 +135,7 @@ public partial class DiaryEditor : UserControl
     {
         InitializeComponent();
         DropCodeEditorKeys();
+        AddTextMenu();
 
         var view = Editor.TextArea.TextView;
         view.LineTransformers.Add(new DiaryColorizer(RawLine, Brush, () => FontSize));
@@ -172,6 +175,40 @@ public partial class DiaryEditor : UserControl
             TextOrCaretChanged?.Invoke(this, EventArgs.Empty);
             BringCaretIntoView();
         };
+    }
+
+    /// <summary>Il tasto destro: le tre voci che il tema dà a ogni casella di testo (AvaloniaEdit non ne ha). Fuori dalla
+    /// selezione il clic sposta anche il cursore, così si incolla dove si è cliccato.</summary>
+    private void AddTextMenu()
+    {
+        var cut = new MenuItem { Header = Strings.Text_Cut, InputGesture = TextBox.CutGesture };
+        var copy = new MenuItem { Header = Strings.Text_Copy, InputGesture = TextBox.CopyGesture };
+        var paste = new MenuItem { Header = Strings.Text_Paste, InputGesture = TextBox.PasteGesture };
+        cut.Click += (_, _) => Editor.Cut();
+        copy.Click += (_, _) => Editor.Copy();
+        paste.Click += (_, _) => Editor.Paste();
+        Editor.ContextFlyout = new MenuFlyout { Items = { cut, copy, paste } };
+
+        // Sull'area di testo, che sta dentro l'editor: gira prima che si apra il menu, e può dire di no.
+        Editor.TextArea.ContextRequested += (_, e) =>
+        {
+            if (e.TryGetPosition(Editor, out var at)) MoveCaretTo(at);
+            var selected = Editor.SelectionLength > 0;
+            cut.IsVisible = paste.IsVisible = !IsReadOnly;
+            cut.IsEnabled = copy.IsEnabled = selected;
+            if (IsReadOnly && !selected) e.Handled = true;   // un menu con la sola voce spenta
+        };
+    }
+
+    private void MoveCaretTo(Point at)
+    {
+        var offset = Editor.GetPositionFromPoint(at) is { } place
+            ? Editor.Document.GetOffset(place.Location)
+            : Editor.Document.TextLength;   // sotto l'ultima riga
+        if (Editor.SelectionLength > 0 && offset >= Editor.SelectionStart && offset <= Editor.SelectionStart + Editor.SelectionLength) return;
+        Editor.TextArea.ClearSelection();
+        Editor.CaretOffset = offset;
+        Editor.TextArea.Focus();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

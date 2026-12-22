@@ -5,6 +5,7 @@ public static class WellKnownEvents
     public static readonly EventName HabitCreated = new("habit.created");
     public static readonly EventName HabitUpdated = new("habit.updated");
     public static readonly EventName HabitDeleted = new("habit.deleted");
+    public static readonly EventName HabitMoved = new("habit.moved");
 
     public static readonly EventName CompletionRecorded = new("completion.recorded");
     public static readonly EventName CompletionUpdated = new("completion.updated");

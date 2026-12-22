@@ -232,7 +232,7 @@ public sealed class ExportDialogTests : IDisposable
             AutomationProperties.GetName(choice).Should().NotBeNullOrEmpty(name);
             AutomationProperties.GetHelpText(choice).Should().NotBeNullOrEmpty(name);
         }
-        AccessibilityProbe.TypeNamedControls(window).Should().BeEmpty();
+        AccessibilityProbe.Problems(window).Should().BeEmpty();
         await CloseAsync(window, shown);
     }
 

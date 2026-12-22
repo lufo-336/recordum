@@ -12,6 +12,11 @@ public static class HabitTemplateSeed
     private static readonly DateTime SeedDate = new(2026, 5, 14, 0, 0, 0, DateTimeKind.Utc);
     private static readonly long SeedDateMs = new DateTimeOffset(2026, 5, 14, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
 
+    // Un modello che cambia porta la data nuova: fra due dispositivi che si uniscono vince quello aggiornato (LWW), e la riga è
+    // la stessa su tutti.
+    private static readonly DateTime SeedDateV222 = new(2026, 12, 22, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly long SeedDateV222Ms = new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+
     /// <summary>Il modello del diario: «Diario» nella barra lo propone a chi non ne ha ancora uno.</summary>
     public static readonly Guid DailyJournalId = Guid.Parse("00000003-0000-0000-0000-000000000003");
 
@@ -27,7 +32,7 @@ public static class HabitTemplateSeed
         "{\"node\":{\"name\":\"Daily journal\",\"node_type\":\"Habit\",\"habit_type\":\"Journal\",\"color\":\"#4a90e2\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"ui_prefs\":{\"journal_gesture\":\"Diary\"},\"metrics\":[],\"segments\":[]}";
 
     private const string WaterIntakePayload =
-        "{\"node\":{\"name\":\"Water intake\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#5bc8f5\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Amount\",\"type\":\"Decimal\",\"unit\":\"l\"}],\"segments\":[],\"goal\":{\"target\":2,\"unit\":\"l\",\"period_type\":\"Open\"}}";
+        "{\"node\":{\"name\":\"Water intake\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#5bc8f5\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Amount\",\"type\":\"Decimal\",\"unit\":\"l\"}],\"segments\":[],\"goal\":{\"target\":2,\"unit\":\"l\",\"period_type\":\"Rolling\",\"rolling_days\":1}}";
 
     private const string SleepTrackerPayload =
         "{\"node\":{\"name\":\"Sleep tracker\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#7b68ee\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\",\"repeatable\":true,\"series_labels\":[\"Night\",\"Nap\"]},\"metrics\":[{\"name\":\"Hours slept\",\"type\":\"Decimal\",\"unit\":\"hours\"},{\"name\":\"Sleep quality\",\"type\":\"Integer\",\"scale_code\":\"sleep-quality\"}],\"segments\":[]}";
@@ -92,8 +97,8 @@ public static class HabitTemplateSeed
             IsOfficial = true,
             CreatedByPluginId = null,
             CreatedAt = SeedDate,
-            UpdatedAt = SeedDate,
-            UpdatedAtMs = SeedDateMs,
+            UpdatedAt = SeedDateV222,
+            UpdatedAtMs = SeedDateV222Ms,
         },
         new HabitTemplate
         {

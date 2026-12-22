@@ -11,6 +11,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitEditor;
 using Recordum.Presentation.ViewModels.HabitEditor.Sections;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
@@ -55,7 +56,6 @@ public class ContentSectionsTests
         var pane = await OpenConfiguraAsync(o);
         var section = pick(o.Vm.Workspace.ActiveSubjectTab!.Screen.Editor);
         section.IsVisible.Should().BeTrue("la sezione si applica a questo tipo");
-        Named<ToggleButton>(pane, "AdvancedToggle").IsChecked = true;   // la condivisione AI sta nel blocco Avanzate, chiuso
         section.IsExpanded = true;
         PrivateDbHost.Pump();
         return (o, pane, section, pane.GetVisualDescendants().OfType<TView>().Single());
@@ -71,8 +71,12 @@ public class ContentSectionsTests
             await UntilAsync(() => s.Metrics.Count == 1);
             PrivateDbHost.Pump();
             var unit = s.AvailableUnits.First(u => u.Id != s.Metrics[0].UnitOfMeasureId);
-            Named<ComboBox>(v, "MetricUnitBox").SelectedItem = unit;
+            var box = Named<ComboBox>(v, "MetricUnitBox");
+            box.PlaceholderText.Should().Be(Strings.HabitBuilder_Field_Unit, "senza unità la casella dice che cosa vi si sceglie");
+            box.SelectedItem = unit;
             await UntilAsync(() => MetricsAsync(o.Id).GetAwaiter().GetResult() is [{ } m] && m.UnitOfMeasureId == unit.Id);
+            box.SelectedIndex = 0;   // «Nessuna unità»
+            await UntilAsync(() => MetricsAsync(o.Id).GetAwaiter().GetResult() is [{ UnitOfMeasureId: null }]);
         }
         finally { o.Window.Close(); }
     }
@@ -153,12 +157,20 @@ public class ContentSectionsTests
     [AvaloniaFact]
     public async Task Timer_mode_reaches_the_db()
     {
-        var (o, _, _, v) = await OpenSectionAsync<TimerSectionViewModel, TimerSectionView>(e => e.Timer, "Tmr", HabitType.Counter);
+        var (o, _, s, v) = await OpenSectionAsync<TimerSectionViewModel, TimerSectionView>(e => e.Timer, "Tmr", HabitType.Counter);
         try
         {
+            var mode = Named<ComboBox>(v, "ModeBox");
+            mode.Items.Should().Equal([TimerMode.Stopwatch, TimerMode.Session], "si sceglie solo ciò che il cronometro sa fare");
+            v.GetVisualDescendants().OfType<TextBox>().Should().NotContain(t => t.Name == "TargetBox", "l'obiettivo in secondi non lo legge nessuno");
+
             Named<CheckBox>(v, "IntegratedBox").IsChecked = true;
-            Named<ComboBox>(v, "ModeBox").SelectedItem = TimerMode.Countdown;
-            await UntilAsync(() => ConfigAsync(o.Id).GetAwaiter().GetResult() is { HasIntegratedTimer: true, TimerMode: TimerMode.Countdown });
+            await UntilAsync(() => ConfigAsync(o.Id).GetAwaiter().GetResult() is { HasIntegratedTimer: true, TimerMode: TimerMode.Stopwatch });
+            mode.SelectedItem.Should().Be(TimerMode.Stopwatch, "la casella dice la modalità appena accesa");
+
+            await s.AddSegmentCommand.ExecuteAsync(null);
+            mode.SelectedItem = TimerMode.Session;
+            await UntilAsync(() => ConfigAsync(o.Id).GetAwaiter().GetResult() is { HasIntegratedTimer: true, TimerMode: TimerMode.Session });
         }
         finally { o.Window.Close(); }
     }
@@ -166,16 +178,16 @@ public class ContentSectionsTests
     [AvaloniaFact]
     public async Task Changing_the_timer_mode_updates_the_Cronologia_stopwatch_on_the_same_screen()
     {
-        var (o, _, _, v) = await OpenSectionAsync<TimerSectionViewModel, TimerSectionView>(e => e.Timer, "TmrLive", HabitType.Counter);
+        var (o, _, s, v) = await OpenSectionAsync<TimerSectionViewModel, TimerSectionView>(e => e.Timer, "TmrLive", HabitType.Counter);
         try
         {
             var timer = o.Vm.Workspace.ActiveSubjectTab!.Screen.TimerControl;
             timer.IsApplicable.Should().BeFalse("nessun cronometro integrato all'inizio");
             Named<CheckBox>(v, "IntegratedBox").IsChecked = true;
-            Named<ComboBox>(v, "ModeBox").SelectedItem = TimerMode.Stopwatch;
             await UntilAsync(() => timer.IsApplicable && timer.Mode == TimerMode.Stopwatch);
-            Named<ComboBox>(v, "ModeBox").SelectedItem = TimerMode.Countdown;
-            await UntilAsync(() => timer.Mode == TimerMode.Countdown);
+            await s.AddSegmentCommand.ExecuteAsync(null);
+            Named<ComboBox>(v, "ModeBox").SelectedItem = TimerMode.Session;
+            await UntilAsync(() => timer.Mode == TimerMode.Session);
         }
         finally { o.Window.Close(); }
     }
@@ -229,38 +241,39 @@ public class ContentSectionsTests
         finally { o.Window.Close(); }
     }
 
+    /// <summary>L'AI non c'è ancora: Configura non la offre, e un'abitudine nasce e resta senza condividere niente (CLAUDE.md 2.3).</summary>
     [AvaloniaFact]
-    public async Task Ai_sharing_stays_off_until_turned_on()
+    public async Task Ai_sharing_is_not_offered_and_stays_off()
     {
-        var (o, _, _, v) = await OpenSectionAsync<AiSharingSectionViewModel, AiSharingSectionView>(e => e.AiSharing, "Ai", HabitType.Action);
+        var (o, pane, _, _) = await OpenSectionAsync<NotesSectionViewModel, NotesSectionView>(e => e.Notes, "Ai", HabitType.Action);
         try
         {
-            var box = Named<ComboBox>(v, "AiBox");
-            box.SelectedItem.Should().Be(AiDataSharing.None);
-            await Task.Delay(100);
-            PrivateDbHost.Pump();
-            (await ReadAsync(o.Id)).AiDataSharing.Should().Be(AiDataSharing.None, "aprire la sezione non accende niente (CLAUDE.md 2.3)");
-
-            box.SelectedItem = AiDataSharing.LocalOnly;
-            await UntilAsync(() => ReadAsync(o.Id).GetAwaiter().GetResult().AiDataSharing == AiDataSharing.LocalOnly);
+            pane.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text)
+                .Should().NotContain(t => t != null && t.Contains("AI", StringComparison.Ordinal));
+            (await ReadAsync(o.Id)).AiDataSharing.Should().Be(AiDataSharing.None);
         }
         finally { o.Window.Close(); }
     }
 
+    /// <summary>La vista pronta per quando ci sarà: ogni scelta dice che cosa succede ai dati.</summary>
     [AvaloniaFact]
-    public async Task Enum_pickers_show_localized_labels_and_the_AI_options_say_what_happens_to_the_data()
+    public void The_AI_options_say_what_happens_to_the_data()
     {
         using var _ = TestCulture.Pin();
-        var (o, _, _, v) = await OpenSectionAsync<AiSharingSectionViewModel, AiSharingSectionView>(e => e.AiSharing, "AiLbl", HabitType.Action);
+        var section = new AiSharingSectionViewModel(Host.Provider.GetRequiredService<IHabitNodeService>());
+        var window = new Window { Width = 400, Height = 300, Content = new AiSharingSectionView { DataContext = section } };
+        window.Show();
+        PrivateDbHost.Pump();
         try
         {
-            var box = Named<ComboBox>(v, "AiBox");
+            var box = Named<ComboBox>(window, "AiBox");
+            box.SelectedItem.Should().Be(AiDataSharing.None);
             box.SelectedItem = AiDataSharing.ApiAllowed;
             PrivateDbHost.Pump();
-            var shown = box.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
-            shown.Should().Contain("Può essere inviato al servizio AI").And.NotContain("ApiAllowed");
+            box.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text)
+                .Should().Contain("Può essere inviato al servizio AI").And.NotContain("ApiAllowed");
         }
-        finally { o.Window.Close(); }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -329,9 +342,13 @@ public class ContentSectionsTests
                 var sections = editor.Sections.Where(sec => sec.IsVisible).ToList();
                 sections.Should().HaveCountGreaterThan(8);
                 foreach (var sec in sections) sec.IsExpanded = true;
-                Named<ToggleButton>(pane, "AdvancedToggle").IsChecked = true;   // e le parti avanzate (onda 2b)
-                foreach (var row in pane.GetLogicalDescendants().OfType<ConfigRow>().Where(r => r.Part == SectionPart.Advanced)) row.IsOpen = true;
-                if (type == HabitType.Counter) await editor.Timer.AddSegmentCommand.ExecuteAsync(null);
+                if (type == HabitType.Counter)   // tutto ciò che una scelta fa comparire
+                {
+                    await editor.Timer.AddSegmentCommand.ExecuteAsync(null);
+                    editor.Timer.HasIntegratedTimer = true;
+                    editor.Timer.TimerMode = TimerMode.Session;
+                    editor.Goal.Period = GoalPeriodChoice.Dates;
+                }
                 PrivateDbHost.Pump();
                 o.Window.UpdateLayout();
                 PrivateDbHost.Pump();

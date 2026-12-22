@@ -48,7 +48,7 @@ public class SettingsWindowTests
             Find<ListBox>(window, "CategoryList").SelectedItem.Should().BeSameAs(category);
             Find<TextBlock>(window, "PageTitle").Text.Should().Be(category.Name);
             window.GetVisualDescendants().OfType<Control>().Single(page.IsInstanceOfType).Bounds.Width.Should().BeGreaterThan(300);
-            AccessibilityProbe.TypeNamedControls(window).Should().BeEmpty("ogni comando ha un nome vero per il lettore di schermo");
+            AccessibilityProbe.Problems(window).Should().BeEmpty("ogni comando ha un nome vero per il lettore di schermo");
         }
         finally { await CloseAsync(window, shown); }
     }

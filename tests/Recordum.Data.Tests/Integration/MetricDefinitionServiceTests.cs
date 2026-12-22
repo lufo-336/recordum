@@ -91,6 +91,49 @@ public class MetricDefinitionServiceTests
         Assert.Equal(to, (await db.MetricDefinitions.FindAsync(metricId))!.ScaleTemplateId);
     }
 
+    /// <summary>Le chiavi esterne sono Restrict: togliere un campo già usato falliva (e in Configura la riga spariva lo stesso).</summary>
+    [Fact]
+    public async Task Deleting_a_field_takes_what_only_makes_sense_with_it_and_leaves_the_records()
+    {
+        await using var fx = new DbFixture();
+        var (habit, field, other) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            db.HabitNodes.Add(new HabitNode { Id = habit, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Corsa" });
+            db.MetricDefinitions.Add(new MetricDefinition { Id = field, HabitNodeId = habit, Name = "Km", Type = MetricType.Decimal });
+            db.MetricDefinitions.Add(new MetricDefinition { Id = other, HabitNodeId = habit, Name = "Minuti", Type = MetricType.Integer });
+            foreach (var ms in new[] { 1L, 2L })
+            {
+                var record = new Completion { Id = Guid.NewGuid(), HabitNodeId = habit, CompletedAt = DateTime.UtcNow, CompletedAtMs = ms };
+                db.Completions.Add(record);
+                db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = record.Id, MetricDefinitionId = field, ValueDecimal = 5 });
+                db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = record.Id, MetricDefinitionId = other, ValueInteger = 30 });
+            }
+            db.Goals.Add(new Goal { Id = Guid.NewGuid(), HabitNodeId = habit, Name = "vecchio", TargetValue = 1, PeriodType = GoalPeriodType.Open, MetricDefinitionId = field, IsClosed = true });
+            db.Goals.Add(new Goal { Id = Guid.NewGuid(), HabitNodeId = habit, Name = "g", TargetValue = 10, PeriodType = GoalPeriodType.Open, MetricDefinitionId = field });
+            var chart = new Chart { Id = Guid.NewGuid(), Name = "c" };
+            db.Charts.Add(chart);
+            db.ChartSeries.Add(new ChartSeries { Id = Guid.NewGuid(), ChartId = chart.Id, HabitNodeId = habit, MetricDefinitionId = field });
+            db.ChartSeries.Add(new ChartSeries { Id = Guid.NewGuid(), ChartId = chart.Id, HabitNodeId = habit, MetricDefinitionId = other });
+            await db.SaveChangesAsync();
+        }
+        var bus = new RecordingEventBus();
+        var svc = new MetricDefinitionService(fx.Factory, fx.Clock, NullLogger<MetricDefinitionService>.Instance, bus);
+        Assert.Equal(new MetricUsage(2, HasGoal: true, ChartLines: 1), await svc.GetUsageAsync(field));
+        Assert.Equal(new MetricUsage(2, HasGoal: false, ChartLines: 1), await svc.GetUsageAsync(other));
+
+        await svc.DeleteAsync(field);
+
+        await using var after = await fx.Factory.CreateDbContextAsync();
+        Assert.Equal(other, (await after.MetricDefinitions.SingleAsync()).Id);
+        Assert.Equal(2, await after.Completions.CountAsync());
+        Assert.All(await after.CompletionValues.ToListAsync(), v => Assert.Equal(other, v.MetricDefinitionId));
+        Assert.Empty(await after.Goals.ToListAsync());
+        Assert.Equal(other, (await after.ChartSeries.SingleAsync()).MetricDefinitionId);
+        Assert.Equal(habit, Assert.Single(bus.Published.OfType<HabitUpdatedPayload>()).HabitNodeId);
+        Assert.Equal(new MetricUsage(0, false, 0), await svc.GetUsageAsync(field));
+    }
+
     private static async Task<Guid> StateMetricWithValueAsync(DbFixture fx, Guid scaleId, decimal value)
     {
         await using var db = await fx.Factory.CreateDbContextAsync();

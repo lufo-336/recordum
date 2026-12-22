@@ -361,7 +361,8 @@ public sealed class JournalDiaryEditorViewTests(ITestOutputHelper output) : IDis
 
             Find<Border>(view, "EditingStrip").IsVisible.Should().BeTrue();
             Find<TextBlock>(view, "EditingBannerText").Text.Should().Be(
-                string.Format(CultureInfo.InvariantCulture, culture == "it-IT" ? "Stai modificando la voce delle {0}" : "Editing the entry from {0}", "13:42"));
+                string.Format(CultureInfo.InvariantCulture, culture == "it-IT" ? "Stai modificando la voce delle {0}" : "Editing the entry from {0}",
+                    Recordum.Presentation.Formatting.DayText.Time(new TimeOnly(13, 42))));
             Text(Composer(view)).Should().Be("Cena con Anna");
             Composer(view).Should().BeSameAs(editor, "una superficie sola: la voce in modifica va nello stesso editor");
 

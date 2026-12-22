@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.ViewModels.HabitEditor.Sections;
@@ -14,27 +15,9 @@ public sealed partial class StreakSectionViewModel(IHabitConfigService configs) 
     // finché non funziona (ROADMAP, passo 7); StreakAdvancedView resta per quel giorno.
     public override bool HasAdvanced => false;
 
-    public override string Summary
-    {
-        get
-        {
-            var mode = StreakMode switch
-            {
-                StreakMode.Weekly => Strings.HabitBuilder_StreakMode_Weekly,
-                StreakMode.Occurrences => Strings.HabitBuilder_StreakMode_Occurrences,
-                StreakMode.Both => Strings.HabitBuilder_StreakMode_Both,
-                _ => Strings.HabitBuilder_StreakMode_Daily,
-            };
-            var recovery = StreakRecovery switch
-            {
-                StreakRecovery.GraceDay => Strings.HabitBuilder_Recovery_GraceDay,
-                StreakRecovery.Manual => Strings.HabitBuilder_Recovery_Manual,
-                StreakRecovery.Retroactive => Strings.HabitBuilder_Recovery_Retroactive,
-                _ => null,
-            };
-            return recovery is null ? mode : $"{mode} · {recovery}";
-        }
-    }
+    public override string Summary => StreakRecovery == StreakRecovery.None
+        ? StreakLabels.For(StreakMode)
+        : $"{StreakLabels.For(StreakMode)} · {StreakLabels.For(StreakRecovery)}";
 
     private const int MaxToleranceMinutes = 1440;
 

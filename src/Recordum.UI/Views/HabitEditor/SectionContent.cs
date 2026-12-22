@@ -10,7 +10,7 @@ public enum SectionPart { Main, Advanced }
 
 /// <summary>La mappa tipo di sezione → view, per parte. Una sezione senza ramo torna null: nessuna riga, nulla costruito. Le
 /// notifiche non hanno ramo finche' non arriva E14 (decisione 4); DataSourceSectionViewModel non e' in Sections e non ha view
-/// (R2). Solo Serie, Obiettivo e Timer hanno una parte avanzata (<see cref="SectionViewModelBase.HasAdvanced"/>).</summary>
+/// (R2). Serie e Timer hanno una parte avanzata, oggi non mostrata (GIO-21, <see cref="SectionViewModelBase.HasAdvanced"/>).</summary>
 public static class SectionContent
 {
     public static bool Has(SectionViewModelBase section, SectionPart part) => Factory(section, part) is not null;
@@ -21,7 +21,6 @@ public static class SectionContent
         ? section switch
         {
             StreakSectionViewModel => () => new StreakAdvancedView(),
-            GoalSectionViewModel => () => new GoalAdvancedView(),
             TimerSectionViewModel => () => new TimerAdvancedView(),
             _ => null,
         }

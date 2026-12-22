@@ -64,6 +64,19 @@ public class HistoryMapTests
         vm.Cells.Single(c => c.Date == new DateOnly(2026, 10, 22)).Step.Should().Be(3);
     }
 
+    /// <summary>Il numero prende il colore che si legge sulla cella piena: fuori mese la cella non c'è, e con un colore forte il
+    /// numero era bianco su bianco.</summary>
+    [Fact]
+    public async Task A_recorded_day_outside_the_month_is_only_its_number()
+    {
+        var vm = Vm(new CalendarDayMarker(new(2026, 9, 30), 4, "5", 2));
+        await vm.LoadAsync(new(2026, 10, 1), new(2026, 10, 31), MapShape.Month, Today, null, default);
+
+        var tail = vm.Cells.Single(c => c.Date == new DateOnly(2026, 9, 30));
+        (tail.InRange, tail.Step, tail.HasNote).Should().Be((false, 0, false));
+        tail.Value.Should().Be("5", "il valore resta a chi ci si ferma sopra");
+    }
+
     [Fact]
     public async Task A_lapse_outside_the_month_is_not_marked()
     {

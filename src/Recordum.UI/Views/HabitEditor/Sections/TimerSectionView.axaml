@@ -3,7 +3,6 @@
              xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:vm="using:Recordum.Presentation.ViewModels.HabitEditor.Sections"
              xmlns:core="using:Recordum.Core.Enums"
-             xmlns:m="using:Recordum.Core.Models"
              xmlns:s="using:Recordum.UI.Views.HabitEditor.Sections"
              xmlns:ctl="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.HabitEditor.Sections.TimerSectionView"
@@ -11,17 +10,44 @@
   <StackPanel Spacing="4">
     <CheckBox x:Name="IntegratedBox" Content="{x:Static res:Strings.Editor_Field_IntegratedTimer}" IsChecked="{CompiledBinding HasIntegratedTimer, Mode=TwoWay}"/>
     <TextBlock Classes="help" Text="{x:Static res:Strings.Editor_Help_Timer_Integrated}"/>
-    <TextBlock Text="{x:Static res:Strings.Editor_Field_TimerMode}" Foreground="{DynamicResource Brush.TextMuted}"/>
-    <ComboBox x:Name="ModeBox" HorizontalAlignment="Stretch" ItemsSource="{x:Static s:TimerSectionView.Modes}"
-              SelectedItem="{CompiledBinding TimerMode, Mode=TwoWay}">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="core:TimerMode">
-          <TextBlock Text="{CompiledBinding, Converter={x:Static s:TimerSectionView.ModeLabel}}" TextWrapping="Wrap"/>
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
-    <TextBlock Text="{x:Static res:Strings.Editor_Field_TargetSeconds}" Foreground="{DynamicResource Brush.TextMuted}"/>
-    <TextBox x:Name="TargetBox" HorizontalAlignment="Left" MinWidth="120"
-             Text="{CompiledBinding TimerTargetSeconds, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+    <StackPanel x:Name="ModePanel" Spacing="4" IsVisible="{CompiledBinding HasIntegratedTimer}">
+      <TextBlock Text="{x:Static res:Strings.Editor_Field_TimerMode}" Foreground="{DynamicResource Brush.TextMuted}"/>
+      <ctl:ChoiceBox x:Name="ModeBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_TimerMode}" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:TimerSectionViewModel.Modes}"
+                SelectedItem="{CompiledBinding TimerMode, Mode=TwoWay}"
+                TextSearch.TextBinding="{CompiledBinding Converter={x:Static s:TimerSectionView.ModeLabel}}">
+        <ctl:ChoiceBox.ItemTemplate>
+          <DataTemplate x:DataType="core:TimerMode">
+            <TextBlock Text="{CompiledBinding, Converter={x:Static s:TimerSectionView.ModeLabel}}" TextWrapping="Wrap"/>
+          </DataTemplate>
+        </ctl:ChoiceBox.ItemTemplate>
+      </ctl:ChoiceBox>
+    </StackPanel>
+    <!-- Gli intervalli compaiono sotto la modalità che li chiede. -->
+    <StackPanel x:Name="SegmentsPanel" Spacing="4" IsVisible="{CompiledBinding AsksSegments}">
+      <TextBlock x:Name="SegmentsHelp" Classes="help" Text="{x:Static res:Strings.HabitBuilder_Session_Help}"/>
+      <TextBlock Text="{x:Static res:Strings.Editor_Field_Segments}" Foreground="{DynamicResource Brush.TextMuted}"/>
+      <ItemsControl x:Name="SegmentsList" ItemsSource="{CompiledBinding Segments}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SegmentRowViewModel">
+            <!-- Spec 6.4.2, ogni casella con la sua riga: il riposo va sotto il nome, con la spiegazione. -->
+            <Grid Margin="0,2,0,6" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
+              <TextBox Grid.Column="0" x:Name="SegmentNameBox" AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Name}" Text="{CompiledBinding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+              <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,4,0,0">
+                <CheckBox x:Name="SegmentRestBox" Content="{x:Static res:Strings.Editor_Field_Rest}" IsChecked="{CompiledBinding IsRest, Mode=TwoWay}"/>
+                <TextBlock Classes="help" Text="{x:Static res:Strings.Editor_Help_Timer_Rest}"/>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="icononly" Margin="4,0,0,0"
+                      Command="{CompiledBinding $parent[ItemsControl].((vm:TimerSectionViewModel)DataContext).RemoveSegmentCommand}"
+                      CommandParameter="{CompiledBinding}"
+                      AutomationProperties.Name="{x:Static res:Strings.Notes_Delete}" ToolTip.Tip="{x:Static res:Strings.Notes_Delete}">
+                <Path Data="{StaticResource Icon.Trash2}" Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource Brush.TextMuted}"
+                      StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"/>
+              </Button>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button x:Name="AddSegmentButton" Content="{x:Static res:Strings.Editor_Action_AddSegment}" Command="{CompiledBinding AddSegmentCommand}" HorizontalAlignment="Left"/>
+    </StackPanel>
   </StackPanel>
 </UserControl>

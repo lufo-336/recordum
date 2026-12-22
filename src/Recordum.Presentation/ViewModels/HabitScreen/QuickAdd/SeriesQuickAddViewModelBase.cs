@@ -21,6 +21,22 @@ public abstract partial class SeriesQuickAddViewModelBase : QuickAddViewModelBas
 
     [ObservableProperty] private bool _chronoRunning;
 
+    private bool _touched;
+
+    /// <summary>C'è almeno un valore nelle caselle.</summary>
+    protected abstract bool HasValues { get; }
+
+    // Dopo «Registra» i valori restano nelle caselle (la serie dopo spesso è uguale): contano solo quelli toccati da allora.
+    public override bool HasUnrecordedValues => _touched && HasValues;
+
+    protected void OnCellsChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (e.PropertyName == nameof(SeriesRowViewModel.IsValid)) _touched = true;
+    }
+
+    protected void MarkRecorded() => _touched = false;
+
     /// <summary>Live-ticking elapsed readout shown next to the running duration cell (U8). One timer
     /// per habit, so one shared clock. MUST be disposed with the VM (the tick source leaks otherwise).</summary>
     public LiveElapsedClock ChronoClock { get; }

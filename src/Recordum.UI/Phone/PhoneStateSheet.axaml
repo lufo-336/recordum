@@ -76,7 +76,7 @@
     <TextBlock x:Name="TitleText" Text="{CompiledBinding Node.Name}" FontSize="{DynamicResource FontSize.Title}"
                FontWeight="SemiBold" Foreground="{DynamicResource Brush.HabitText}" TextTrimming="CharacterEllipsis"/>
     <phone:PhoneSheetDayLine x:Name="DayLine"/>
-    <TextBox x:Name="NoteBox" Text="{CompiledBinding Notes, Mode=TwoWay}" FontFamily="{DynamicResource Font.Serif}"
+    <TextBox x:Name="NoteBox" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_DayNote_Title}" Text="{CompiledBinding Notes, Mode=TwoWay}" FontFamily="{DynamicResource Font.Serif}"
              FontSize="{DynamicResource FontSize.Body}" MinHeight="38" VerticalContentAlignment="Center"
              Watermark="{x:Static res:Strings.Sheet_NotePlaceholder}" TextWrapping="Wrap" AcceptsReturn="False"/>
     <ItemsControl x:Name="Steps" ItemsSource="{CompiledBinding Steps}">
@@ -85,7 +85,7 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="qa:ScalePoint">
-          <Button x:Name="StepButton" Classes="step" Classes.on="{CompiledBinding IsCurrent}" MinHeight="46"
+          <Button x:Name="StepButton" AutomationProperties.Name="{CompiledBinding AccessibleName}" Classes="step" Classes.on="{CompiledBinding IsCurrent}" MinHeight="46"
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center">
             <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
               <Border Classes="step-badge" Width="24" Height="24" CornerRadius="7" Margin="0,0,12,0"

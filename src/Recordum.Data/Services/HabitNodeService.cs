@@ -50,6 +50,7 @@ public sealed partial class HabitNodeService(
         db.HabitNodes.Add(draft);
         await db.SaveChangesAsync(ct);
         LogCreated(draft.Id, pluginContext.PluginId);
+        eventBus.Publish(new HabitCreatedPayload(draft.Id));
         return draft.Id;
     }
 
@@ -60,7 +61,11 @@ public sealed partial class HabitNodeService(
         var node = await db.HabitNodes.FirstOrDefaultAsync(n => n.Id == id, ct)
             ?? throw new HabitNodeNotFoundException(id);
         if (node.DeletedAt is not null) throw new HabitNodeAlreadySoftDeletedException(id);
+        var nameBefore = node.Name;
         mutate(node);
+        // Un obiettivo senza nome proprio porta quello dell'abitudine (CR9): cambiato lui, cambia anche il suo.
+        if (node.Name != nameBefore)
+            foreach (var goal in await db.Goals.Where(g => g.HabitNodeId == id && g.Name == nameBefore).ToListAsync(ct)) goal.Name = node.Name;
         await db.SaveChangesAsync(ct);
         LogUpdated(id);
         // Single publisher of HabitUpdated: every name/colour/icon writer (editor, Home rename) goes through here.
@@ -95,6 +100,7 @@ public sealed partial class HabitNodeService(
         await ValidateAndReparentAsync(db, id, newParentId, ct);
         await db.SaveChangesAsync(ct);
         LogMoved(id, newParentId);
+        eventBus.Publish(new HabitMovedPayload(id));
     }
 
     public async ValueTask MoveAndReorderAsync(
@@ -122,6 +128,7 @@ public sealed partial class HabitNodeService(
 
         await db.SaveChangesAsync(ct);
         LogReordered(id, newParentId, anchorSiblingId, placeAfter);
+        eventBus.Publish(new HabitMovedPayload(id));
     }
 
     public async ValueTask<HabitNode?> GetAsync(Guid id, CancellationToken ct = default)
@@ -154,6 +161,7 @@ public sealed partial class HabitNodeService(
         node.IsArchived = archived;
         await db.SaveChangesAsync(ct);
         LogArchivedChanged(id, archived);
+        eventBus.Publish(new HabitMovedPayload(id));
     }
 
     public async ValueTask SoftDeleteAsync(Guid id, CancellationToken ct = default)
@@ -172,6 +180,7 @@ public sealed partial class HabitNodeService(
             .ExecuteUpdateAsync(setters => setters.SetProperty(n => n.DeletedAt, deletedAt), ct);
         await tx.CommitAsync(ct);
         LogSoftDeleted(id, descendants.Count);
+        foreach (var gone in descendants) eventBus.Publish(new HabitDeletedPayload(gone));
     }
 
     public async ValueTask RestoreAsync(Guid id, CancellationToken ct = default)
@@ -197,6 +206,7 @@ public sealed partial class HabitNodeService(
             .ExecuteUpdateAsync(setters => setters.SetProperty(n => (DateTime?)n.DeletedAt, (DateTime?)null), ct);
         await tx.CommitAsync(ct);
         LogRestored(id);
+        eventBus.Publish(new HabitMovedPayload(id));
     }
 
     internal static async Task<HashSet<Guid>> DescendantIdsAsync(

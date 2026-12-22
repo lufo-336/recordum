@@ -34,8 +34,7 @@
             <TextBox x:Name="NameBox" Text="{CompiledBinding Name, UpdateSourceTrigger=LostFocus}"
                      AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Name}"
                      FontSize="{StaticResource FontSize.Title}" FontWeight="SemiBold"/>
-            <TextBox x:Name="DescriptionBox" Text="{CompiledBinding Description, UpdateSourceTrigger=LostFocus}"
-                     PlaceholderText="{x:Static res:Strings.Editor_DescriptionPlaceholder}"
+            <TextBox x:Name="DescriptionBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Description}" Text="{CompiledBinding Description, UpdateSourceTrigger=LostFocus}"
                      AcceptsReturn="True" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Border Padding="8,3" VerticalAlignment="Center" CornerRadius="4" Background="{DynamicResource Brush.SurfaceElevated}">
@@ -50,7 +49,7 @@
             </StackPanel>
           </StackPanel>
           <local:ConfigRow Section="{CompiledBinding Notes}"/>
-          <local:ConfigRow x:Name="IdentityTagsRow"/>
+          <local:ConfigRow Section="{CompiledBinding Tags}"/>
         </StackPanel>
 
         <!-- 2. Cosa registri -->
@@ -68,13 +67,13 @@
           <local:ConfigRow Section="{CompiledBinding Scheduling}"/>
           <local:ConfigRow Section="{CompiledBinding Streak}"/>
           <local:ConfigRow x:Name="WhenGoalRow"/>
-          <local:ConfigRow x:Name="WhenResetRow" Warning="{x:Static res:Strings.Editor_ResetTime_Warning}"/>
+          <local:ConfigRow x:Name="WhenResetRow"/>
         </StackPanel>
 
         <!-- Gruppo 2. Per le figlie -->
         <StackPanel x:Name="ForChildrenBlock" Classes="blockpanel">
           <TextBlock Classes="block" Text="{x:Static res:Strings.Editor_Block_ForChildren}"/>
-          <local:ConfigRow x:Name="ChildrenResetRow" Warning="{x:Static res:Strings.Editor_ResetTime_Warning}"/>
+          <local:ConfigRow x:Name="ChildrenResetRow"/>
           <local:ConfigRow x:Name="ChildrenGoalRow"/>
         </StackPanel>
 
@@ -85,19 +84,20 @@
           <local:ConfigRow Section="{CompiledBinding HomeRow}"/>
         </StackPanel>
 
-        <!-- Gruppo 3. Contenuto, 4. Salva come modello (in arrivo: spento, dice perche') -->
+        <!-- Gruppo 3. Contenuto, 4. Salva come modello -->
         <StackPanel x:Name="ContentBlock" Classes="blockpanel">
           <TextBlock Classes="block" Text="{x:Static res:Strings.Editor_Block_Content}"/>
           <local:GroupContentView x:Name="GroupContent"/>
         </StackPanel>
-        <Button x:Name="SaveTemplateRow" Classes="configrow" IsEnabled="False" Margin="0,0,0,20">
-          <Grid ColumnDefinitions="Auto,*">
-            <TextBlock Text="{x:Static res:Strings.HabitBuilder_SaveAsTemplate}" VerticalAlignment="Center"
-                       FontSize="{StaticResource FontSize.Label}" FontWeight="Medium" Foreground="{DynamicResource Brush.TextMuted}"/>
-            <TextBlock Grid.Column="1" Text="{x:Static res:Strings.Editor_Summary_ComingSoon}" HorizontalAlignment="Right"
-                       VerticalAlignment="Center" FontSize="{StaticResource FontSize.Label}" Foreground="{DynamicResource Brush.TextMuted}"/>
-          </Grid>
-        </Button>
+        <StackPanel x:Name="SaveTemplateBlock" Margin="8,0,8,20" Spacing="6">
+          <WrapPanel>
+            <Button x:Name="SaveTemplateButton" Content="{x:Static res:Strings.HabitBuilder_SaveAsTemplate}" Padding="14,6"
+                    Command="{CompiledBinding SaveAsTemplateCommand}"/>
+            <TextBlock x:Name="SaveTemplateDone" Text="{x:Static res:Strings.HabitBuilder_TemplateSaved}" Margin="10,0,0,0"
+                       VerticalAlignment="Center" Foreground="{DynamicResource Brush.Success}" IsVisible="{CompiledBinding TemplateSaved}"/>
+          </WrapPanel>
+          <TextBlock Classes="help" Text="{x:Static res:Strings.Editor_Group_SaveTemplate_Help}"/>
+        </StackPanel>
 
         <!-- 5. Avanzate: chiuso di default. Il titolo e' la riga che apre il blocco. -->
         <StackPanel x:Name="AdvancedBlock" Classes="blockpanel">
@@ -105,17 +105,14 @@
                         AutomationProperties.Name="{x:Static res:Strings.Editor_Block_Advanced}">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="block" Text="{x:Static res:Strings.Editor_Block_Advanced}" VerticalAlignment="Center"/>
-              <Path x:Name="AdvancedChevron" Grid.Column="1" Width="14" Height="14" Margin="8,0" Stretch="Uniform"
+              <Path x:Name="AdvancedChevron" Grid.Column="1" MaxWidth="14" MaxHeight="14" Margin="8,0" Stretch="Uniform" HorizontalAlignment="Center"
                     VerticalAlignment="Center" Data="{StaticResource Icon.ChevronRight}" Stroke="{DynamicResource Brush.TextMuted}"
                     StrokeThickness="1.75" StrokeLineCap="Round" StrokeJoin="Round"/>
             </Grid>
           </ToggleButton>
           <StackPanel x:Name="AdvancedRows" Spacing="2" IsVisible="False">
             <local:ConfigRow Section="{CompiledBinding Streak}" Part="Advanced"/>
-            <local:ConfigRow Section="{CompiledBinding Goal}" Part="Advanced"/>
             <local:ConfigRow Section="{CompiledBinding Timer}" Part="Advanced"/>
-            <local:ConfigRow Section="{CompiledBinding AiSharing}"/>
-            <local:ConfigRow x:Name="AdvancedTagsRow"/>
           </StackPanel>
         </StackPanel>
       </StackPanel>

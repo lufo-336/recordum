@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Styling;
 
 namespace Recordum.UI.Views;
@@ -9,6 +10,18 @@ namespace Recordum.UI.Views;
 public class RecordumWindow : Window
 {
     protected override Type StyleKeyOverride => typeof(Window);
+
+    /// <summary>Esc chiude la finestra, come la X. In risalita e solo se nessuno l'ha preso: una tendina, un menu o una
+    /// rinomina aperti si chiudono prima loro. Le finestre con un pulsante <c>IsCancel</c> non ne hanno bisogno.</summary>
+    public bool ClosesOnEscape { get; set; }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!ClosesOnEscape || e.Handled || e.Key != Key.Escape) return;
+        e.Handled = true;
+        Close();
+    }
 
     public RecordumWindow()
     {

@@ -352,7 +352,7 @@ public class PhoneCreationPagesTests
         {
             var launchTask = s.Navigator.LaunchAsync();
             await WaitForCreatorPageAsync(s);
-            var offenders = AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Creatore " + o).ToList();
+            var offenders = AccessibilityProbe.Problems(s.Window).Select(o => "Creatore " + o).ToList();
             offenders.Distinct().Should().BeEmpty(string.Join(" | ", offenders.Distinct()));
             s.Shell.HandleBack();
             await launchTask.WaitAsync(TimeSpan.FromSeconds(5));

@@ -53,7 +53,9 @@
       <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
       <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
     </Style>
-    <Style Selector="ListBox.cards ListBoxItem">
+    <Style Selector="ListBox.cards ListBoxItem" x:DataType="vm:PickerOption">
+      <Setter Property="AutomationProperties.Name" Value="{CompiledBinding Name}"/>
+      <Setter Property="AutomationProperties.HelpText" Value="{CompiledBinding Description}"/>
       <Setter Property="Padding" Value="0"/>
       <Setter Property="Margin" Value="2"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -105,7 +107,7 @@
     <Border x:Name="ActionBar" DockPanel.Dock="Bottom" Padding="16,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Border}">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button x:Name="CustomizeButton" Content="{x:Static res:Strings.HabitTemplatePicker_Customize}" Padding="14,6"
-                Command="{CompiledBinding CustomizeSelectedCommand}"/>
+                Command="{CompiledBinding CustomizeSelectedCommand}" IsVisible="{CompiledBinding ShowsCustomize}"/>
         <Button x:Name="UseButton" Classes="primary" Content="{x:Static res:Strings.HabitTemplatePicker_Use}" Padding="18,6"
                 Command="{CompiledBinding UseSelectedCommand}"/>
       </StackPanel>
@@ -116,7 +118,8 @@
         <StackPanel x:Name="MainStack" Margin="24,20" Spacing="8">
           <!-- Le due partenze. -->
           <Grid x:Name="StartTiles" ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,0,0,10">
-            <Button x:Name="ScratchTile" Grid.Column="0" Classes="start"
+            <Button x:Name="ScratchTile" Grid.Column="0" Classes="start" AutomationProperties.Name="{x:Static res:Strings.HabitTemplatePicker_Scratch}"
+                    AutomationProperties.HelpText="{x:Static res:Strings.HabitTemplatePicker_Scratch_Description}"
                     Command="{CompiledBinding PickCommand}" CommandParameter="{CompiledBinding Actions[0]}">
               <!-- Una griglia, non uno StackPanel orizzontale: la descrizione va a capo invece di uscire dalla tessera. -->
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
@@ -128,7 +131,8 @@
                 </StackPanel>
               </Grid>
             </Button>
-            <Button x:Name="GroupTile" Grid.Column="1" Classes="start"
+            <Button x:Name="GroupTile" Grid.Column="1" Classes="start" AutomationProperties.Name="{x:Static res:Strings.HabitTemplatePicker_BlankGroup}"
+                    AutomationProperties.HelpText="{x:Static res:Strings.HabitTemplatePicker_BlankGroup_Description}"
                     Command="{CompiledBinding PickCommand}" CommandParameter="{CompiledBinding Actions[1]}">
               <!-- Una griglia, non uno StackPanel orizzontale: la descrizione va a capo invece di uscire dalla tessera. -->
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
@@ -150,7 +154,7 @@
                      PlaceholderText="{x:Static res:Strings.HabitTemplatePicker_Search}"
                      AutomationProperties.Name="{x:Static res:Strings.HabitTemplatePicker_Search}">
               <TextBox.InnerLeftContent>
-                <Path Width="13" Height="13" Margin="0,0,6,0" Stretch="Uniform" VerticalAlignment="Center" IsHitTestVisible="False"
+                <Path Width="13" Height="13" Margin="10,0,0,0" Stretch="Uniform" VerticalAlignment="Center" IsHitTestVisible="False"
                       Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.7" StrokeLineCap="Round"
                       Data="{StaticResource Icon.Search}"/>
               </TextBox.InnerLeftContent>
@@ -201,14 +205,10 @@
                                 Margin="0,6,6,0" VerticalAlignment="Top"
                                 ToolTip.Tip="{x:Static res:Strings.HabitTemplatePicker_CardMenu}"
                                 AutomationProperties.Name="{x:Static res:Strings.HabitTemplatePicker_CardMenu}">
-                          <!-- Tre punti di larghezza zero: Stretch="Uniform" su un Path li schiaccerebbe in uno solo; il riquadro
-                               24x24 di Lucide resta intero dentro il Viewbox. -->
-                          <Viewbox Width="16" Height="16">
-                            <Canvas Width="24" Height="24">
-                              <Path x:Name="CardMenuIcon" Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="2.5"
-                                    StrokeLineCap="Round" Data="{StaticResource Icon.MoreVertical}"/>
-                            </Canvas>
-                          </Viewbox>
+                          <Path x:Name="CardMenuIcon" MaxWidth="13" MaxHeight="13" Stretch="Uniform"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.4"
+                                StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource Icon.MoreVertical}"/>
                           <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
                               <MenuItem x:Name="RenameItem" Header="{x:Static res:Strings.HabitTemplatePicker_Rename}" Click="OnRename"/>
@@ -246,8 +246,10 @@
                          FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text}"/>
               <TextBlock Text="{CompiledBinding Detail.Description}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextMuted}"/>
               <TextBlock x:Name="DetailType" Classes="caption" Text="{CompiledBinding Detail.TypeLine}"/>
-              <TextBlock Classes="caption" FontWeight="SemiBold" Margin="0,14,0,4" Text="{x:Static res:Strings.Editor_Block_Home}"/>
-              <ctl:RowPreview x:Name="DetailRow" Model="{CompiledBinding Detail.HomeRow}"/>
+              <StackPanel x:Name="DetailHome" Spacing="4" IsVisible="{CompiledBinding Detail.HomeRow, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Classes="caption" FontWeight="SemiBold" Margin="0,14,0,4" Text="{x:Static res:Strings.Editor_Block_Home}"/>
+                <ctl:RowPreview x:Name="DetailRow" Model="{CompiledBinding Detail.HomeRow}"/>
+              </StackPanel>
               <TextBlock Classes="caption" FontWeight="SemiBold" Margin="0,14,0,0" Text="{x:Static res:Strings.HabitTemplatePicker_Contents}"/>
               <ItemsControl x:Name="DetailContents" ItemsSource="{CompiledBinding Detail.Contents}">
                 <ItemsControl.ItemTemplate>

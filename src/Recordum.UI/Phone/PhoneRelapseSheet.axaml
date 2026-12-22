@@ -54,13 +54,13 @@
     </WrapPanel>
     <TextBlock Text="{x:Static res:Strings.Sheet_Relapse_When}" FontSize="{DynamicResource FontSize.Small}"
                Foreground="{DynamicResource Brush.TextMuted}" Margin="0,2,0,-6"/>
-    <RadioButton x:Name="NowOption" Classes="when" GroupName="RelapseWhen" IsChecked="True">
+    <RadioButton x:Name="NowOption" AutomationProperties.Name="{x:Static res:Strings.Sheet_Relapse_Now}" Classes="when" GroupName="RelapseWhen" IsChecked="True">
       <StackPanel>
         <TextBlock Text="{x:Static res:Strings.Sheet_Relapse_Now}" FontWeight="Medium"/>
         <TextBlock x:Name="NowHint" FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"/>
       </StackPanel>
     </RadioButton>
-    <RadioButton x:Name="EarlierOption" Classes="when" GroupName="RelapseWhen">
+    <RadioButton x:Name="EarlierOption" AutomationProperties.Name="{x:Static res:Strings.Sheet_Relapse_Earlier}" Classes="when" GroupName="RelapseWhen">
       <StackPanel>
         <TextBlock Text="{x:Static res:Strings.Sheet_Relapse_Earlier}" FontWeight="Medium"/>
         <TextBlock Text="{x:Static res:Strings.Sheet_Relapse_EarlierHint}" FontSize="{DynamicResource FontSize.Small}"
@@ -71,7 +71,7 @@
       <Calendar x:Name="EarlierDay" SelectionMode="SingleDate" HorizontalAlignment="Center"/>
       <TimePicker x:Name="EarlierTime" ClockIdentifier="24HourClock" HorizontalAlignment="Center"/>
     </StackPanel>
-    <TextBox x:Name="NoteBox" FontFamily="{DynamicResource Font.Serif}" FontSize="{DynamicResource FontSize.Body}"
+    <TextBox x:Name="NoteBox" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_DayNote_Title}" FontFamily="{DynamicResource Font.Serif}" FontSize="{DynamicResource FontSize.Body}"
              MinHeight="38" VerticalContentAlignment="Center" TextWrapping="Wrap" AcceptsReturn="False"
              PlaceholderText="{x:Static res:Strings.Sheet_Relapse_NotePlaceholder}"/>
     <TextBlock x:Name="Error" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"

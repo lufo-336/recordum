@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Recordum.Core.Enums;
+using Recordum.Core.Models;
 
 namespace Recordum.Presentation.ViewModels.HabitBuilder;
 
@@ -9,6 +10,10 @@ public sealed partial class FieldBlockViewModel : ObservableObject
 {
     public Guid Id { get; } = Guid.NewGuid();
     public FieldNature Nature { get; }
+
+    /// <summary>Le unità fra cui questo campo sceglie: tutte, o solo i tempi. Una lista per campo e una casella sola: con due
+    /// caselle sullo stesso valore, quella nascosta cancellava l'unità che non trovava fra le sue.</summary>
+    public IEnumerable<UnitOfMeasure> Units { get; init; } = [];
 
     [ObservableProperty] private string _name = string.Empty;
 
@@ -25,6 +30,9 @@ public sealed partial class FieldBlockViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MetricType))]
     private bool _allowsDecimals;
+
+    // «Nessuna unità», la prima voce dell'elenco: non è un'unità.
+    partial void OnUnitOfMeasureIdChanged(Guid? value) { if (value == Guid.Empty) UnitOfMeasureId = null; }
 
     public FieldBlockViewModel(FieldNature nature, string name)
     {

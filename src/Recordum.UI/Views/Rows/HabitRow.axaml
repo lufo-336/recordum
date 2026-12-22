@@ -163,7 +163,7 @@
           <Button x:Name="QuickLog" Classes="quicklog" Classes.done="{CompiledBinding IsQuickLogDone}"
                   AutomationProperties.Name="{x:Static vm:HomeRowViewModel.QuickLogName}"
                   VerticalAlignment="Center" HorizontalAlignment="Left"
-                  ToolTip.Tip="{x:Static res:Strings.Home_QuickAction_Tip}"
+                  ctl:KeyTip.Tip="{x:Static res:Strings.Home_QuickAction_Tip}"
                   Command="{CompiledBinding QuickActionCommand}"
                   IsVisible="{CompiledBinding ShowQuickLogButton}">
             <Path Data="{CompiledBinding QuickLogGlyph, Converter={x:Static conv:QuickLogIconConverter.Instance}}"

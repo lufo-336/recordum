@@ -5,6 +5,7 @@
              xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:conv="using:Recordum.UI.Converters"
              xmlns:ch="using:Recordum.UI.Charts"
+             xmlns:c="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.HabitScreen.Detail.DetailColumnView"
              x:DataType="vm:DetailViewModel">
   <!-- Il corpo della colonna Dettaglio: a che punto si è con l'obiettivo, l'andamento, i periodi più lunghi, a che ora. Lo
@@ -64,16 +65,17 @@
       <StackPanel x:Name="TrendSection" Spacing="8" IsVisible="{CompiledBinding ShowTrend}">
         <Grid ColumnDefinitions="*,Auto" MinHeight="28">
           <TextBlock Classes="sectiontitle" Text="{x:Static res:Strings.Detail_Trend_Title}"/>
-          <ComboBox Grid.Column="1" x:Name="TrendMeasure" MinWidth="120" MaxWidth="220" Margin="12,0,0,0"
+          <c:ChoiceBox Grid.Column="1" x:Name="TrendMeasure" MinWidth="120" MaxWidth="220" Margin="12,0,0,0"
                     ItemsSource="{CompiledBinding Trend.Measures}" SelectedItem="{CompiledBinding Trend.SelectedMeasure, Mode=TwoWay}"
                     IsVisible="{CompiledBinding Trend.HasSeveralMeasures}"
-                    AutomationProperties.Name="{x:Static res:Strings.Detail_Trend_Measure}" ToolTip.Tip="{x:Static res:Strings.Detail_Trend_Measure}">
-            <ComboBox.ItemTemplate>
+                    AutomationProperties.Name="{x:Static res:Strings.Detail_Trend_Measure}" ToolTip.Tip="{x:Static res:Strings.Detail_Trend_Measure}"
+                    TextSearch.TextBinding="{CompiledBinding Name, DataType={x:Type pch:ChartMeasure}}">
+            <c:ChoiceBox.ItemTemplate>
               <DataTemplate x:DataType="pch:ChartMeasure">
                 <TextBlock Text="{CompiledBinding Name}" TextTrimming="CharacterEllipsis"/>
               </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
+            </c:ChoiceBox.ItemTemplate>
+          </c:ChoiceBox>
         </Grid>
         <WrapPanel x:Name="TrendRanges" Orientation="Horizontal">
           <RadioButton Classes="segment" GroupName="trend-range" Content="{x:Static res:Strings.Detail_Trend_Range_30d}"

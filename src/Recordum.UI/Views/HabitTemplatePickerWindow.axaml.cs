@@ -15,6 +15,7 @@ public partial class HabitTemplatePickerWindow : RecordumWindow
     public HabitTemplatePickerWindow(HabitTemplatePickerViewModel vm)
     {
         InitializeComponent();
+        ClosesOnEscape = true;
         DataContext = vm;
         PickerView.Finished += OnFinished;
         Closed += (_, _) => PickerView.Finished -= OnFinished;

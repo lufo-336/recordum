@@ -237,8 +237,16 @@ public class WorkspaceViewModelTests
         writer.ActivateTab(writer.Tabs.First(t => t.SubjectId == b));
         await writer.SaveStateAsync();
 
-        // New VM over the SAME settings store.
-        var sut = new WorkspaceViewModel(new FakeSubjectScreenFactory(), settings);
+        // New VM over the SAME settings store. Le due abitudini esistono ancora: una scheda senza la sua non torna.
+        var screens = new FakeSubjectScreenFactory
+        {
+            Known =
+            {
+                new HabitNode { Id = a, Name = "A", NodeType = NodeType.Habit, HabitType = HabitType.Action },
+                new HabitNode { Id = b, Name = "B", NodeType = NodeType.Group },
+            },
+        };
+        var sut = new WorkspaceViewModel(screens, settings);
 
         await sut.RestoreStateAsync((id, kind) => kind == WorkspaceTabKind.Group ? "B" : "A");
 

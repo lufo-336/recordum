@@ -85,7 +85,7 @@
                              Foreground="{DynamicResource Brush.TextMuted}"
                              VerticalAlignment="Center"/>
                 </Grid>
-                <Path Grid.Column="3" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+                <Path Grid.Column="3" MaxWidth="14" MaxHeight="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                       Stroke="{DynamicResource Brush.TextFaint}" StrokeThickness="1.6"
                       StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource Icon.ChevronRight}"/>
               </Grid>

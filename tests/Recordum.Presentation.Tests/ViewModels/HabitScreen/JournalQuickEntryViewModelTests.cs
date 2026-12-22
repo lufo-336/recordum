@@ -392,7 +392,7 @@ public class JournalQuickEntryViewModelTests
             CreatedAt = new DateTime(2026, 7, 1, 11, 42, 0, DateTimeKind.Utc),
         };
 
-        new JournalEntryRowViewModel(note, [], clock).TimeDisplay.Should().Be("13:42");
+        new JournalEntryRowViewModel(note, [], clock).TimeDisplay.Should().Be(Recordum.Presentation.Formatting.DayText.Time(new TimeOnly(13, 42)));
     }
 
     [Fact]

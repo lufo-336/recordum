@@ -719,16 +719,16 @@ public class PhoneHabitPageTests
         var s = await ShowAsync(db);
         try
         {
-            var offenders = AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Home " + o).ToList();
+            var offenders = AccessibilityProbe.Problems(s.Window).Select(o => "Home " + o).ToList();
 
             await TapAsync(s, id);
             var view = Top(s).Content.Should().BeOfType<PhoneHabitView>().Subject;
             await PumpAsync();
-            offenders.AddRange(AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Oggi " + o));
+            offenders.AddRange(AccessibilityProbe.Problems(s.Window).Select(o => "Oggi " + o));
 
             Named<RadioButton>(view, "SegmentCronologia").IsChecked = true;
             await PumpAsync();
-            offenders.AddRange(AccessibilityProbe.TypeNamedControls(s.Window).Select(o => "Cronologia " + o));
+            offenders.AddRange(AccessibilityProbe.Problems(s.Window).Select(o => "Cronologia " + o));
 
             offenders.Distinct().Should().BeEmpty(string.Join(" | ", offenders.Distinct()));
         }

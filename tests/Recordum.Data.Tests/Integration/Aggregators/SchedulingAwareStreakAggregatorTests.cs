@@ -123,20 +123,21 @@ public sealed class SchedulingAwareStreakAggregatorTests
         });
     }
 
+    /// <summary>Una lettera per giorno: X fatto quel giorno, L registrato dopo.</summary>
     private static async Task SeedCompletionsAsync(DbFixture fx, Guid habitId, DateOnly start, string pattern)
     {
         var svc = new CompletionService(
             fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         for (var i = 0; i < pattern.Length; i++)
         {
-            if (pattern[i] != 'X') continue;
+            if (pattern[i] is not ('X' or 'L')) continue;
             var d = start.AddDays(i).ToDateTime(new TimeOnly(10, 0));
             await svc.RecordAsync(new Completion
             {
                 HabitNodeId = habitId,
                 CompletedAt = d,
                 CompletedAtMs = new DateTimeOffset(d, TimeSpan.Zero).ToUnixTimeMilliseconds(),
-                IsRetroactive = false,
+                IsRetroactive = pattern[i] == 'L',
             });
         }
     }
@@ -664,6 +665,20 @@ public sealed class SchedulingAwareStreakAggregatorTests
 
         Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 10, 20, 0, 0)));
         Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 11, 9, 0, 0)));   // sabato: giorno libero
+    }
+
+    /// <summary>Chi sceglie «vale anche registrato dopo» lo sceglie anche per le settimane: lì una registrazione tardiva non contava mai.</summary>
+    [Theory]
+    [InlineData(StreakMode.Weekly, StreakRecovery.Retroactive, 2)]
+    [InlineData(StreakMode.Weekly, StreakRecovery.None, 0)]
+    [InlineData(StreakMode.Both, StreakRecovery.Retroactive, 6)]
+    public async Task A_late_record_completes_its_week_when_late_records_count(StreakMode mode, StreakRecovery recovery, int current)
+    {
+        var monday = new DateOnly(2026, 4, 6);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.SpecificDays, mode, recovery, monday, weeklyTarget: 3, days: """["Mon","Wed","Fri"]""");
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, monday, "X.X.X..X.L.X");
+        Assert.Equal((current, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 20, 9, 0, 0)));   // il lunedì dopo
     }
 
     /// <summary>«Manuale»: finché non lo dici tu, i giorni di fila non finiscono. «A occorrenze»: i giorni vuoti non contano.</summary>

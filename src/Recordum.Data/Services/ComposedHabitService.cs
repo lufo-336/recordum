@@ -2,10 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Models;
 using Recordum.Core.Scales;
+using Recordum.Plugins.Contracts.Events;
+using Recordum.Plugins.Contracts.Hosting;
 
 namespace Recordum.Data.Services;
 
-public sealed class ComposedHabitService(IDbContextFactory<RecordumDbContext> dbFactory) : IComposedHabitService
+public sealed class ComposedHabitService(IDbContextFactory<RecordumDbContext> dbFactory, IEventBus eventBus) : IComposedHabitService
 {
     public async ValueTask<Guid> CreateComposedHabitAsync(ComposedHabitRequest request, CancellationToken ct = default)
     {
@@ -43,6 +45,7 @@ public sealed class ComposedHabitService(IDbContextFactory<RecordumDbContext> db
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        eventBus.Publish(new HabitCreatedPayload(request.Node.Id));
         return request.Node.Id;
     }
 }

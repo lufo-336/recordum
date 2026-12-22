@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Recordum.Data.Interceptors;
 using Recordum.Data.Sync;
 using Recordum.Data.Tests.Fixtures;
 
@@ -15,6 +16,7 @@ public sealed class SyncMigrationDownTests
     {
         await using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
+        SyncConnectionInterceptor.Register(conn, new FakeClock());   // una migrazione che riscrive una riga sveglia i trigger
         await using var db = TestDbHelper.CreateFull(conn);
         await db.Database.MigrateAsync();
         await SyncTriggerInstaller.EnsureAsync(db, CancellationToken.None);

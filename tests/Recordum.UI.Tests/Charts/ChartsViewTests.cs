@@ -422,7 +422,7 @@ public sealed class ChartsViewTests(ITestOutputHelper output)
             await o.Vm.Pending;
             PrivateDbHost.Pump();
             NothingSticksOut(o);
-            AccessibilityProbe.TypeNamedControls(o.View).Should().BeEmpty();
+            AccessibilityProbe.Problems(o.View).Should().BeEmpty();
             output.WriteLine(ScreenshotProbeTests.Capture(o.Window, $"statistiche-elenco-{width:0}-{variant}"));
             o.Named<ListBox>("ChartList").SelectedIndex = 0;
             await o.Vm.Pending;
@@ -435,7 +435,7 @@ public sealed class ChartsViewTests(ITestOutputHelper output)
             await UntilAsync(() => o.All<ComboBox>("HabitBox").Count() == 2);
             await o.PreviewAsync();
             NothingSticksOut(o);
-            AccessibilityProbe.TypeNamedControls(o.View).Should().BeEmpty();
+            AccessibilityProbe.Problems(o.View).Should().BeEmpty();
             output.WriteLine(ScreenshotProbeTests.Capture(o.Window, $"statistiche-modulo-{width:0}-{variant}"));
         }
     }

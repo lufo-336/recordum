@@ -10,7 +10,9 @@ using Avalonia.VisualTree;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Enums;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.UI.Tests.Fixtures;
 using Recordum.UI.Views.HabitBuilder;
@@ -18,8 +20,8 @@ using Xunit;
 
 namespace Recordum.UI.Tests.HabitBuilder;
 
-/// <summary>Onda 3a Task 5: il creatore nei cinque blocchi di spec §6.4 — Chi e', Cosa registri, Quando conta, Avanzate (chiuso)
-/// a sinistra, "Come appare in Home" nella colonna di destra; in fondo Annulla · Salva come modello · Crea abitudine.</summary>
+/// <summary>Onda 3a Task 5: il creatore nei blocchi di spec §6.4 — Chi e', Cosa registri, Quando conta a sinistra, "Come appare
+/// in Home" nella colonna di destra; in fondo Annulla · Salva come modello · Crea abitudine.</summary>
 public class BuilderBlocksTests
 {
     private static readonly PrivateDbHost Host = new("recordum-ui-hbblocks");
@@ -72,7 +74,7 @@ public class BuilderBlocksTests
 
         var stack = Named<StackPanel>(o.View, "BlocksStack");
         BlockTitles(stack).OrderBy(t => Top(t, o.View)).Select(t => t.Text).Should().Equal(
-            Strings.Editor_Block_Identity, Strings.Editor_Block_Record, Strings.Editor_Block_When, Strings.Editor_Block_Advanced);
+            Strings.Editor_Block_Identity, Strings.Editor_Block_Record, Strings.Editor_Block_When);
 
         var host = Named<Border>(o.View, "PreviewHost");
         BlockTitles(host).Select(t => t.Text).Should().Equal(Strings.Editor_Block_Home);
@@ -80,38 +82,102 @@ public class BuilderBlocksTests
         host.GetVisualDescendants().OfType<BuilderPreviewPane>().Should().ContainSingle();
     }
 
+    /// <summary>Quello che una scelta chiede sta sotto quella scelta: i segmenti erano in fondo, dentro «Avanzate», che per
+    /// un'azione si apriva sul vuoto.</summary>
     [AvaloniaFact]
-    public async Task Advanced_is_closed_and_holds_tolerance_rolling_segments_rest_prompt_ai()
+    public async Task The_segments_are_written_under_the_choice_that_asks_for_them()
     {
         using var culture = TestCulture.Pin();
         using var o = await OpenAsync();
         o.Vm.Name = "Corsa";
         Named<Button>(o.View, "AddQuantityButton").Command!.Execute(FieldNature.Quantity);
         Pump();
-        Named<ToggleButton>(o.View, "GoalToggle").IsChecked = true;
-        o.Vm.GoalBrick.PeriodType = GoalPeriodType.Rolling;
-        Named<ToggleButton>(o.View, "SessionToggle").IsChecked = true;
+
+        var record = Named<StackPanel>(o.View, "RecordBlock");
+        var toggle = Named<ToggleButton>(record, "SessionToggle");
+        Named<StackPanel>(record, "SegmentsPanel").IsEffectivelyVisible.Should().BeFalse("prima si sceglie «A intervalli»");
+        Click(o.Window, toggle);
+        var segments = Named<ItemsControl>(record, "SegmentsList");
+        segments.IsEffectivelyVisible.Should().BeTrue();
+        segments.ItemCount.Should().Be(2, "nasce con Lavoro e Riposo");
+        Top(segments, o.View).Should().BeGreaterThan(Top(toggle, o.View));
+
+        // Senza un segmento non c'e' niente da scorrere: lo si dice, e aggiungerne uno basta.
+        while (o.Vm.SessionBrick.Segments.Count > 0) o.Vm.SessionBrick.RemoveSegmentCommand.Execute(o.Vm.SessionBrick.Segments[0]);
+        Pump();
+        Named<TextBlock>(o.View, "LaunchBlockedText").Text.Should().Be(Strings.Editor_Error_SessionRequiresSegment);
+        Click(o.Window, Named<Button>(record, "AddSegmentButton"));
+        o.Vm.SessionBrick.Segments.Single().Name = "Scatto";
+        Pump();
+        Named<Button>(o.View, "LaunchButton").IsEffectivelyEnabled.Should().BeTrue();
+    }
+
+    /// <summary>«+ A intervalli» acceso era un bottone nero col «+», vicino a due caselle da spuntare: la stessa scelta, tre
+    /// aspetti. Ogni cosa che si aggiunge o si toglie è una casella con la sua spiegazione sotto.</summary>
+    [AvaloniaFact]
+    public async Task What_can_be_turned_on_is_a_box_to_tick_with_its_reason_below()
+    {
+        using var culture = TestCulture.Pin();
+        using var o = await OpenAsync();
+        Named<Button>(o.View, "AddQuantityButton").Command!.Execute(FieldNature.Quantity);
         Pump();
 
-        var rows = Named<StackPanel>(o.View, "AdvancedRows");
-        rows.IsEffectivelyVisible.Should().BeFalse("Avanzate parte chiuso");
-        string[] inside = ["RollingDaysBox", "SegmentsList", "AutoPromptBox", "AiSharingRow"];
-        // GIO-21: tolleranza e timer di riposo si salvano ma niente li legge: nascosti finche' non funzionano.
-        string[] hidden = ["ToleranceBox", "RestBox"];
-        foreach (var n in inside)
-            rows.GetVisualDescendants().OfType<Control>().Should().Contain(c => c.Name == n, $"{n} sta in Avanzate");
+        var left = Left(Named<CheckBox>(o.View, "AbstinenceCheck"), o.View);
+        foreach (var (name, word, help) in new[]
+        {
+            ("SessionToggle", "A intervalli", Strings.HabitBuilder_Session_Help), ("GoalToggle", "Obiettivo", Strings.HabitBuilder_Goal_Help),
+        })
+        {
+            var box = Named<ToggleButton>(o.View, name);
+            box.Should().BeOfType<CheckBox>(name);
+            box.Content.Should().Be(word);
+            Left(box, o.View).Should().BeApproximately(left, .5, name);
+            var reason = o.View.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == help && t.IsEffectivelyVisible);
+            Top(reason, o.View).Should().BeGreaterThan(Top(box, o.View));
+            Left(reason, o.View).Should().BeApproximately(left + 28, .5, "allineata alla parola, come le altre due");
+        }
+    }
 
-        Click(o.Window, Named<ToggleButton>(o.View, "AdvancedToggle"));
-        rows.IsEffectivelyVisible.Should().BeTrue();
-        foreach (var n in inside) Named<Control>(rows, n).IsEffectivelyVisible.Should().BeTrue(n);
-        foreach (var n in hidden) Named<Control>(rows, n).IsEffectivelyVisible.Should().BeFalse(n + " non ha effetto: nascosta");
-        Named<ItemsControl>(rows, "SegmentsList").ItemCount.Should().Be(2, "la sessione nasce con Lavoro e Riposo");
-        Named<StackPanel>(rows, "AiSharingRow").GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)
-            .Should().Contain(Strings.Editor_Summary_ComingSoon, "l'AI e' in arrivo, come in Configura");
+    [AvaloniaFact]
+    public async Task Nothing_without_effect_is_offered_and_there_is_no_advanced_block()
+    {
+        using var culture = TestCulture.Pin();
+        using var o = await OpenAsync();
+        Named<Button>(o.View, "AddQuantityButton").Command!.Execute(FieldNature.Quantity);
+        Named<ToggleButton>(o.View, "SessionToggle").IsChecked = true;
+        Named<ToggleButton>(o.View, "GoalToggle").IsChecked = true;
+        Pump();
+        // GIO-21: tolleranza, timer di riposo e richiesta automatica si salvano ma niente li legge.
+        foreach (var n in new[] { "ToleranceBox", "RestBox", "AutoPromptBox" })
+            Named<Control>(o.View, n).IsEffectivelyVisible.Should().BeFalse(n + " non ha effetto: nascosta");
+        BlockTitles(o.View).Select(t => t.Text).Should().NotContain(Strings.Editor_Block_Advanced);
+    }
 
-        // Fuori da Avanzate: i blocchi di sopra non ripetono queste caselle.
-        foreach (var block in new[] { "IdentityBlock", "RecordBlock", "WhenBlock" })
-            Named<StackPanel>(o.View, block).GetVisualDescendants().OfType<Control>().Select(c => c.Name).Should().NotIntersectWith(inside);
+    /// <summary>«Giorni previsti», «Un giorno di grazia»: una parola non basta a sapere che cosa succede.</summary>
+    [AvaloniaFact]
+    public async Task Each_streak_choice_says_what_it_does()
+    {
+        using var culture = TestCulture.Pin();
+        using var o = await OpenAsync();
+        var when = Named<StackPanel>(o.View, "WhenBlock");
+        var (mode, recovery) = (Named<TextBlock>(when, "StreakModeHelp"), Named<TextBlock>(when, "StreakRecoveryHelp"));
+        foreach (var m in Enum.GetValues<StreakMode>())
+        {
+            o.Vm.Schedule.StreakMode = m;
+            Pump();
+            mode.Text.Should().Be(StreakLabels.Help(m)).And.NotBeNullOrWhiteSpace();
+        }
+        foreach (var r in Enum.GetValues<StreakRecovery>())
+        {
+            o.Vm.Schedule.StreakRecovery = r;
+            Pump();
+            recovery.Text.Should().Be(StreakLabels.Help(r)).And.NotBeNullOrWhiteSpace();
+        }
+        Top(mode, o.View).Should().BeGreaterThan(Top(Named<ComboBox>(when, "StreakModeBox"), o.View));
+        mode.IsEffectivelyVisible.Should().BeTrue();
+        o.Vm.Schedule.ScheduleType = ScheduleType.Free;
+        Pump();
+        mode.IsEffectivelyVisible.Should().BeFalse("libera: di giorni di fila non si parla");
     }
 
     [AvaloniaFact]
@@ -201,79 +267,104 @@ public class BuilderBlocksTests
     // ---- Fix round 1 -------------------------------------------------------------------------------------
 
     [AvaloniaFact]
-    public async Task Block_3_has_no_period_choice()
+    public async Task The_goal_says_how_much_of_what_and_in_how_long()
     {
         using var culture = TestCulture.Pin();
         using var o = await OpenAsync();
         o.Vm.Name = "Acqua";
         Named<Button>(o.View, "AddQuantityButton").Command!.Execute(FieldNature.Quantity);
-        Named<ToggleButton>(o.View, "GoalToggle").IsChecked = true;
-        Pump();
-
+        o.Vm.Fields[0].UnitOfMeasureId = o.Vm.AvailableUnits.Single(u => u.Code == "l").Id;
         var when = Named<StackPanel>(o.View, "WhenBlock");
-        when.GetVisualDescendants().OfType<ComboBox>().Should().NotContain(c => c.Name == "GoalPeriodBox");
-        when.GetVisualDescendants().OfType<ComboBox>().SelectMany(c => c.Items.Cast<object>())
-            .Should().NotContain(i => i is GoalPeriodType, "il periodo dell'obiettivo non si sceglie in Quando conta");
-        Named<TextBox>(when, "GoalTargetBox").IsEffectivelyVisible.Should().BeTrue();
+        Click(o.Window, Named<ToggleButton>(when, "GoalToggle"));
+
+        var target = Named<TextBox>(when, "GoalTargetBox");
+        target.Text = "2";
+        Pump();
+        Named<TextBlock>(when, "GoalTargetUnit").Text.Should().Be("l", "2 di che cosa");
         Named<TextBox>(when, "GoalNameBox").IsEffectivelyVisible.Should().BeTrue();
-    }
 
-    [AvaloniaFact]
-    public async Task The_window_row_in_advanced_sets_rolling_or_open()
-    {
-        using var culture = TestCulture.Pin();
-        using var o = await OpenAsync();
-        o.Vm.Name = "Acqua";
-        Named<Button>(o.View, "AddQuantityButton").Command!.Execute(FieldNature.Quantity);
-        Click(o.Window, Named<ToggleButton>(o.View, "AdvancedToggle"));
-        var box = Named<TextBox>(o.View, "RollingDaysBox");
-        box.IsEffectivelyVisible.Should().BeFalse("senza obiettivo non c'e' finestra da contare");
+        var period = Named<ComboBox>(when, "GoalPeriodBox");
+        period.IsEffectivelyVisible.Should().BeTrue();
+        period.SelectedItem.Should().Be(GoalPeriodChoice.EachDay);
+        period.ItemsSource!.Cast<GoalPeriodChoice>().Should().Equal(GoalPeriodChoice.EachDay, GoalPeriodChoice.LastDays, GoalPeriodChoice.AllTime);
+        var days = Named<TextBox>(when, "RollingDaysBox");
+        days.IsEffectivelyVisible.Should().BeFalse("«ogni giorno» non chiede altro");
+        Named<Button>(o.View, "LaunchButton").IsEffectivelyEnabled.Should().BeTrue();
 
-        Named<ToggleButton>(o.View, "GoalToggle").IsChecked = true;
-        o.Vm.GoalBrick.Target = 2m;
+        period.SelectedItem = GoalPeriodChoice.LastDays;
         Pump();
-        box.IsEffectivelyVisible.Should().BeTrue();
-        var row = (Panel)box.Parent!;
-        Shown(row.Children.OfType<TextBlock>().First()).Should().Be("Conta sugli ultimi");
-        row.Children.OfType<TextBlock>().Last().Text.Should().Be("giorni");
-        ((Panel)row.Parent!).Children.OfType<TextBlock>().Should().Contain(t => t.Text == Strings.HabitBuilder_Goal_RollingRow_Help, "la riga che spiega");
+        days.IsEffectivelyVisible.Should().BeTrue();
+        days.Text.Should().Be("7");
+        // Si scrive un tasto alla volta: passando da «1» la casella resta dov'e'.
+        foreach (var text in new[] { "1", "14" })
+        {
+            days.Text = text;
+            Pump();
+            days.IsEffectivelyVisible.Should().BeTrue();
+        }
+        (o.Vm.GoalBrick.Period, o.Vm.GoalBrick.Days).Should().Be((GoalPeriodChoice.LastDays, 14));
 
-        box.Text = "7";
-        Pump();
-        o.Vm.GoalBrick.PeriodType.Should().Be(GoalPeriodType.Rolling);
-        o.Vm.GoalBrick.RollingDays.Should().Be(7);
+        foreach (var wrong in new[] { "", "dieci" })
+        {
+            days.Text = wrong;
+            Pump();
+            Named<Button>(o.View, "LaunchButton").IsEffectivelyEnabled.Should().BeFalse(wrong);
+            Named<TextBlock>(o.View, "LaunchBlockedText").Text.Should().StartWith("Quanti giorni: ");
+        }
 
-        box.Text = "";
+        // Un numero sbagliato di una casella che non serve piu' non blocca niente.
+        period.SelectedItem = GoalPeriodChoice.AllTime;
         Pump();
-        o.Vm.GoalBrick.PeriodType.Should().Be(GoalPeriodType.Open);
-        o.Vm.GoalBrick.RollingDays.Should().BeNull();
+        days.IsEffectivelyVisible.Should().BeFalse();
         Named<Button>(o.View, "LaunchButton").IsEffectivelyEnabled.Should().BeTrue();
     }
 
     [AvaloniaFact]
-    public async Task A_loaded_rolling_goal_shows_its_days_and_a_missing_one_opens_advanced()
+    public async Task A_loaded_goal_without_its_days_says_what_is_missing()
     {
         using var culture = TestCulture.Pin();
         using var o = await OpenAsync();
         o.Vm.Name = "Acqua";
         Named<Button>(o.View, "AddQuantityButton").Command!.Execute(FieldNature.Quantity);
-        // Come fa LoadTemplateAsync: periodo e giorni scritti sul mattone, Avanzate aperto quando il numero manca.
-        o.Vm.GoalBrick.HasGoal = true;
-        o.Vm.GoalBrick.Target = 2m;
-        o.Vm.GoalBrick.PeriodType = GoalPeriodType.Rolling;
-        o.Vm.GoalBrick.RollingDays = 7;
-        o.Vm.AdvancedOpen = true;
+        o.Vm.GoalBrick.Load(2m, null, GoalPeriodType.Rolling, null);   // come fa LoadTemplateAsync
         Pump();
-
-        Named<StackPanel>(o.View, "AdvancedRows").IsEffectivelyVisible.Should().BeTrue();
-        Named<ToggleButton>(o.View, "AdvancedToggle").IsChecked.Should().BeTrue();
-        Named<TextBox>(o.View, "RollingDaysBox").Text.Should().Be("7");
-
-        o.Vm.GoalBrick.RollingDays = null;
-        Pump();
-        Named<TextBox>(o.View, "RollingDaysBox").Text.Should().BeNullOrEmpty();
-        Named<TextBlock>(o.View, "LaunchBlockedText").Text.Should().Be("Conta sugli ultimi … giorni: serve un numero sopra lo zero.");
+        var days = Named<TextBox>(o.View, "RollingDaysBox");
+        days.IsEffectivelyVisible.Should().BeTrue();
+        days.Text.Should().BeNullOrEmpty();
+        Named<TextBlock>(o.View, "LaunchBlockedText").Text.Should().Be("Quanti giorni: serve un numero sopra lo zero.");
     }
+
+    /// <summary>La finestra, apparendo, cancellava l'unità di un modello: due caselle — tutte le unità, e solo i tempi —
+    /// scrivevano lo stesso valore, e quella nascosta non trovava i litri fra i suoi. «Acqua» nasceva senza unità e a numeri interi.</summary>
+    [AvaloniaTheory]
+    [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)] [InlineData(8)]
+    public async Task Showing_a_loaded_template_changes_nothing_of_it(int official)
+    {
+        using var culture = TestCulture.Pin();
+        using var o = await OpenAsync();
+        await o.Vm.LoadTemplateAsync(Guid.Parse($"00000003-0000-0000-0000-{official:D12}"));
+        var loaded = Composition(o.Vm);
+        Pump();
+        Pump();
+        Composition(o.Vm).Should().Equal(loaded);
+        foreach (var picker in o.View.GetVisualDescendants().OfType<ComboBox>().Where(c => c.Name == "UnitPicker" && c.IsEffectivelyVisible))
+        {
+            Guid? shown = (picker.SelectedItem as Recordum.Core.Models.UnitOfMeasure)?.Id;
+            shown.Should().Be(((FieldBlockViewModel)picker.DataContext!).UnitOfMeasureId, "la casella mostra l'unità del modello");
+        }
+    }
+
+    // Tutto quello che il creatore salverebbe, una voce per riga.
+    private static List<string> Composition(HabitBuilderViewModel vm) =>
+    [
+        $"{vm.Name} {vm.Color} {vm.Icon} {vm.DerivedType} ripetibile={vm.Repeatable} gesto={vm.JournalGesture} conta={vm.CountsOccurrences}",
+        .. vm.Fields.Select(f => $"campo {f.Name} {f.MetricType} unità={f.UnitOfMeasureId} scala={f.ScaleTemplateId}"),
+        .. vm.SeriesLabels.Select(l => $"serie {l.Name}"),
+        $"programma {vm.Schedule.ScheduleType} {vm.Schedule.WeeklyTarget} {vm.Schedule.EveryXDays} {vm.Schedule.StreakMode} {vm.Schedule.StreakRecovery}",
+        $"obiettivo {vm.GoalBrick.HasGoal} {vm.GoalBrick.Target} {vm.GoalBrick.TargetUnit} {vm.GoalBrick.Period} {vm.GoalBrick.Days}",
+        .. vm.SessionBrick.Segments.Select(x => $"segmento {x.Name} {x.IsRest}"),
+        $"si crea={vm.CanLaunch}",
+    ];
 
     [AvaloniaFact]
     public async Task Rejected_text_in_tolerance_blocks_creation()
@@ -281,7 +372,6 @@ public class BuilderBlocksTests
         using var culture = TestCulture.Pin();
         using var o = await OpenAsync();
         o.Vm.Name = "Acqua";
-        Click(o.Window, Named<ToggleButton>(o.View, "AdvancedToggle"));
         var create = Named<Button>(o.View, "LaunchButton");
         create.IsEffectivelyEnabled.Should().BeTrue();
 
@@ -312,7 +402,6 @@ public class BuilderBlocksTests
         using var o = await OpenAsync();
         Named<Button>(o.View, "AddQuantityButton").Command!.Execute(FieldNature.Quantity);
         o.Vm.SessionBrick.HasSession = true;
-        o.Vm.AdvancedOpen = true;
         Pump();
         Named<ItemsControl>(o.View, "SegmentsList").GetVisualDescendants().OfType<CheckBox>().Select(c => c.Content)
             .Should().OnlyContain(c => (string)c! == "È una pausa").And.HaveCount(2);

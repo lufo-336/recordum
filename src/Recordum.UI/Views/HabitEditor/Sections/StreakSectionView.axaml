@@ -4,26 +4,19 @@
              xmlns:vm="using:Recordum.Presentation.ViewModels.HabitEditor.Sections"
              xmlns:core="using:Recordum.Core.Enums"
              xmlns:hb="using:Recordum.UI.Views.HabitBuilder"
+             xmlns:c="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.HabitEditor.Sections.StreakSectionView"
              x:DataType="vm:StreakSectionViewModel">
   <StackPanel Spacing="4">
     <TextBlock Text="{x:Static res:Strings.Editor_Field_StreakMode}" Foreground="{DynamicResource Brush.TextMuted}"/>
-    <ComboBox x:Name="StreakModeBox" ItemsSource="{x:Static hb:HabitBuilderView.StreakModes}"
-              SelectedItem="{CompiledBinding StreakMode, Mode=TwoWay}" HorizontalAlignment="Stretch">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="core:StreakMode">
-          <TextBlock Text="{CompiledBinding, Converter={x:Static hb:HabitBuilderView.StreakModeLabel}}"/>
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
+    <c:ChoiceBox x:Name="StreakModeBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_StreakMode}" ItemsSource="{x:Static hb:HabitBuilderView.StreakModes}"
+              SelectedItem="{CompiledBinding StreakMode, Mode=TwoWay}" HorizontalAlignment="Stretch"
+              DisplayMemberBinding="{CompiledBinding Converter={x:Static hb:HabitBuilderView.StreakModeLabel}}"/>
+    <TextBlock x:Name="StreakModeHelp" Classes="help" Text="{CompiledBinding StreakMode, Converter={x:Static hb:HabitBuilderView.StreakModeHelpText}}"/>
     <TextBlock Text="{x:Static res:Strings.Editor_Field_Recovery}" Foreground="{DynamicResource Brush.TextMuted}"/>
-    <ComboBox x:Name="StreakRecoveryBox" ItemsSource="{x:Static hb:HabitBuilderView.StreakRecoveries}"
-              SelectedItem="{CompiledBinding StreakRecovery, Mode=TwoWay}" HorizontalAlignment="Stretch">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="core:StreakRecovery">
-          <TextBlock Text="{CompiledBinding, Converter={x:Static hb:HabitBuilderView.StreakRecoveryLabel}}"/>
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
+    <c:ChoiceBox x:Name="StreakRecoveryBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_Recovery}" ItemsSource="{x:Static hb:HabitBuilderView.StreakRecoveries}"
+              SelectedItem="{CompiledBinding StreakRecovery, Mode=TwoWay}" HorizontalAlignment="Stretch"
+              DisplayMemberBinding="{CompiledBinding Converter={x:Static hb:HabitBuilderView.StreakRecoveryLabel}}"/>
+    <TextBlock x:Name="StreakRecoveryHelp" Classes="help" Text="{CompiledBinding StreakRecovery, Converter={x:Static hb:HabitBuilderView.StreakRecoveryHelpText}}"/>
   </StackPanel>
 </UserControl>

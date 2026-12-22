@@ -73,6 +73,10 @@ public class HomeLayoutTests
     private static List<Button> HeaderDays(HomeView view) =>
         view.FindControl<DayHeaderView>("DayHeader")!.GetVisualDescendants().OfType<Button>().ToList();
 
+    /// <summary>Il riquadro che un giorno occupa nella riga: largo quanto la colonna anche quando il pulsante di oggi ne esce a destra
+    /// («today» in inglese).</summary>
+    private static Rect ColumnOf(Button day, HomeView view) => BoundsIn((Visual)day.Parent!, view);
+
     private static List<TextBlock> StripCells(HabitRow row) =>
         row.GetVisualDescendants().OfType<HeatmapStrip>().Single().GetVisualDescendants().OfType<TextBlock>().ToList();
 
@@ -87,6 +91,48 @@ public class HomeLayoutTests
         var (w, view, _) = Show(900, Row("Acqua"));
         view.FindControl<TextBlock>("TodayTitle")!.Text.Should().Be("Oggi");
         view.FindControl<TextBlock>("TodayDate")!.Text.Should().Be("mercoledì 28 ottobre");
+        w.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(900)]
+    [InlineData(500)]
+    [InlineData(360)]
+    public void The_count_of_the_day_reads_on_after_the_date(double width)
+    {
+        // «· 1 di 2» comincia col punto che lo separa dalla data: in fondo alla riga, accanto alle frecce, era un pezzo staccato.
+        using var culture = TestCulture.Pin();
+        var (w, view, _) = Show(width, Row("Acqua"), Row("Corsa", done: true));
+
+        var date = view.FindControl<TextBlock>("TodayDate")!;
+        var written = BoundsIn(date, view).Left + date.TextLayout.WidthIncludingTrailingWhitespace;
+        var count = BoundsIn(view.FindControl<TextBlock>("DayCount")!, view);
+
+        count.Width.Should().BeGreaterThan(20);
+        (count.Left - written).Should().BeInRange(0, 10, "il conto segue la data");
+        count.Right.Should().BeLessThan(BoundsIn(view.FindControl<Button>("PrevDayButton")!, view).Left);
+        w.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("it-IT")]
+    [InlineData("en-US")]
+    public void Every_day_name_can_be_read_whole(string culture)
+    {
+        // Misurato: «today» è largo 27 px e la colonna ne ha 26, quindi in inglese il giorno di oggi si leggeva «toda».
+        using var pinned = TestCulture.Pin(culture);
+        var (w, view, _) = Show(900, Row("Acqua", days: 14));
+
+        var days = HeaderDays(view);
+        days.Should().HaveCount(14);
+        foreach (var day in days)
+        {
+            var name = day.GetVisualDescendants().OfType<TextBlock>().Single();
+            name.Bounds.Width.Should().BeGreaterThanOrEqualTo(name.TextLayout.Width, $"«{day.Content}» si legge intero");
+        }
+        var (before, today) = (BoundsIn(days[^2], view), BoundsIn(days[^1], view));
+        today.Left.Should().BeApproximately(before.Right, 0.6, "la colonna di oggi comincia dove finisce quella prima");
+        (today.Center.X - ColumnOf(days[^1], view).Center.X).Should().BeLessThan(4, "e il nome resta sopra la sua colonna");
         w.Close();
     }
 
@@ -308,7 +354,7 @@ public class HomeLayoutTests
         days.Should().HaveCount(columns);
         cells.Should().HaveCount(columns);
         for (var i = 0; i < columns; i++)
-            BoundsIn(days[i], view).Center.X.Should().BeApproximately(BoundsIn(cells[i], view).Center.X, 1.0, $"colonna {i}");
+            ColumnOf(days[i], view).Center.X.Should().BeApproximately(BoundsIn(cells[i], view).Center.X, 1.0, $"colonna {i}");
         w.Close();
     }
 
@@ -320,7 +366,7 @@ public class HomeLayoutTests
         {
             vm.SelectDayCommand.Execute(back);
             Pump();
-            var column = BoundsIn(HeaderDays(view).Single(b => b.Classes.Contains("selected")), view);
+            var column = ColumnOf(HeaderDays(view).Single(b => b.Classes.Contains("selected")), view);
             var rows = view.GetVisualDescendants().OfType<HabitRow>().ToList();
             rows.Should().HaveCount(3);
             foreach (var row in rows)
@@ -484,6 +530,7 @@ public class HomeLayoutTests
         box.IsFocused.Should().BeTrue();
         date.IsVisible.Should().BeFalse("la casella prende il posto di data e conto");
         count.IsVisible.Should().BeFalse();
+        IconProbe.OnTheEdge(w).Should().BeEmpty("la lente sta dentro la casella, non sul suo bordo");
 
         box.Text = "acq";
         Pump();

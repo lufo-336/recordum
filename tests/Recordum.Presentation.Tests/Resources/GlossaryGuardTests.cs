@@ -14,6 +14,7 @@ public sealed class GlossaryGuardTests
         "resistenza",
         "resistere",
         "journal",
+        "template",
         "pulit",
         "ho ceduto",
         "gesto primario"

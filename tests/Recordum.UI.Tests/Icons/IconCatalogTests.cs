@@ -203,4 +203,21 @@ public class IconCatalogTests
             }
         }
     }
+
+    /// <summary>Una lineetta è alta zero, e lo stiramento proporzionale la riduce a un puntino: il «−» del contatore era un pulsante vuoto.</summary>
+    [AvaloniaFact]
+    public void No_icon_vanishes_when_it_is_scaled()
+    {
+        var vanished = ExpectedKeys.Where(key =>
+        {
+            Application.Current!.TryGetResource(key, ThemeVariant.Light, out var data).Should().BeTrue(key);
+            var glyph = new Avalonia.Controls.Shapes.Path { Width = 14, Height = 14, Stretch = Stretch.Uniform, Stroke = Brushes.Black, Data = (Geometry)data! };
+            glyph.Measure(new Size(14, 14));
+            glyph.Arrange(new Rect(0, 0, 14, 14));
+            var drawn = glyph.RenderedGeometry!.Bounds;
+            return Math.Max(drawn.Width, drawn.Height) < 13;
+        }).ToList();
+
+        vanished.Should().BeEmpty();
+    }
 }

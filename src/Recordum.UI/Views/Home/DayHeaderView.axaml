@@ -8,9 +8,11 @@
   <UserControl.Styles>
     <!-- La larghezza è la colonna della versione scelta (HomeRowsMetrics.Column): ogni pulsante sta sopra la propria colonna della striscia. -->
     <Style Selector="Button.day">
+      <Setter Property="Width" Value="{Binding $parent[local:DayHeaderView].Metrics.Column}"/>
+      <Setter Property="MinWidth" Value="{Binding $parent[local:DayHeaderView].Metrics.Column}"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
       <Setter Property="Height" Value="22"/>
       <Setter Property="Padding" Value="0"/>
-      <Setter Property="MinWidth" Value="0"/>
       <Setter Property="CornerRadius" Value="5"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Background" Value="Transparent"/>
@@ -37,8 +39,12 @@
     <Style Selector="Button.day.today">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <!-- "today" a 11 px non sta nei 26 px della colonna. -->
+      <!-- «today» non sta nei 26 px della colonna nemmeno a 10: il pulsante di oggi cresce verso destra, sopra la colonna
+           dei comandi, dove non c'è nessun giorno da toccare. -->
       <Setter Property="FontSize" Value="10"/>
+      <Setter Property="Width" Value="NaN"/>
+      <Setter Property="Margin" Value="0,0,-10,0"/>
+      <Setter Property="Padding" Value="1,0"/>
     </Style>
     <!-- Dopo today perché il giorno scelto vince sull'evidenza di oggi; Fluent ridipinge il ContentPresenter negli stati. -->
     <!-- GIO-17: un contorno d'inchiostro, non una pillola piena (a 360 px la pillola toccava i giorni vicini). -->
@@ -68,8 +74,9 @@
     </ItemsControl.ItemsPanel>
     <ItemsControl.ItemTemplate>
       <DataTemplate x:DataType="home:DayHeaderCell">
+        <!-- Il riquadro resta largo quanto la colonna anche quando il pulsante di oggi ne esce. -->
+        <Panel Width="{Binding $parent[local:DayHeaderView].Metrics.Column}">
         <Button Classes="day"
-                Width="{Binding $parent[local:DayHeaderView].Metrics.Column}"
                 Classes.today="{CompiledBinding IsToday}"
                 Classes.selected="{CompiledBinding IsSelected}"
                 Content="{CompiledBinding ShortName}"
@@ -77,6 +84,7 @@
                 AutomationProperties.Name="{CompiledBinding FullName}"
                 Command="{Binding $parent[local:DayHeaderView].SelectCommand}"
                 CommandParameter="{CompiledBinding DaysBack}"/>
+        </Panel>
       </DataTemplate>
     </ItemsControl.ItemTemplate>
   </ItemsControl>

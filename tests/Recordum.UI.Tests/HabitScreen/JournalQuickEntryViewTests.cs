@@ -327,8 +327,9 @@ public sealed class JournalQuickEntryViewTests(ITestOutputHelper output) : IDisp
 
             var list = Find<ItemsControl>(view, "EntriesList");
             var row = qe.Entries.Single();
-            row.TimeDisplay.Should().Be("13:42", "11:42 UTC con l'orologio finto a +02:00");
-            list.GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == "13:42");
+            var time = Recordum.Presentation.Formatting.DayText.Time(new TimeOnly(13, 42));
+            row.TimeDisplay.Should().Be(time, "11:42 UTC con l'orologio finto a +02:00");
+            list.GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == time);
             list.GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == "Zuppa #pranzo");
             list.GetVisualDescendants().OfType<Image>().Should().ContainSingle(i => i.Source != null, "la miniatura della voce");
             var chips = list.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("tag-chip")).ToList();
