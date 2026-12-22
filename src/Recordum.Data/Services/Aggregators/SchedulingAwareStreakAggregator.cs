@@ -126,11 +126,13 @@ public sealed class SchedulingAwareStreakAggregator(
             var completedCount = cfgForDay.StreakRecovery == StreakRecovery.Retroactive
                 ? dailyAll.GetValueOrDefault(day, 0)
                 : dailyLive.GetValueOrDefault(day, 0);
-            var weekState = BuildWeekState(day, cfgForDay, dailyLive, habitCreatedDate);
+            var weekState = BuildWeekState(day, cfgForDay, dailyLive, habitCreatedDate, today);
             var ctx = new DayContext(day, isScheduled, IsPaused: false, CompletedValue: 0m,
                                      CompletedCount: completedCount, WeekState: weekState);
             var verdict = modeEvaluators[cfgForDay.StreakMode].Evaluate(ctx);
 
+            // Oggi non è finito: quel che manca si può ancora fare, e fino a domani non è perso.
+            if (verdict == DayVerdict.Misses && day == today) verdict = DayVerdict.Neutral;
             if (verdict == DayVerdict.Neutral) continue;
 
             if (verdict == DayVerdict.Counts)
@@ -183,7 +185,10 @@ public sealed class SchedulingAwareStreakAggregator(
 
         if (runStart is { } rsFinal)
         {
-            var isCurrent = runEnd >= today.AddDays(-1);
+            // Letto fino a oggi, un periodo che nessun giorno perso ha chiuso è quello in corso, anche se l'ultimo giorno buono
+            // è venerdì e oggi è domenica (giorni liberi, settimane contate alla fine). Una lettura che si ferma prima non sa
+            // che cosa è successo dopo: lì vale solo se arriva a ieri.
+            var isCurrent = toDate >= today || runEnd >= today.AddDays(-1);
             runs.Add(new StreakRun(rsFinal, runEnd, length, isCurrent, recoveriesUsed, null));
         }
 
@@ -235,7 +240,7 @@ public sealed class SchedulingAwareStreakAggregator(
     }
 
     private static WeeklyPeriodState? BuildWeekState(
-        DateOnly day, HabitConfig cfg, IReadOnlyDictionary<DateOnly, int> dailyLive, DateOnly createdDate)
+        DateOnly day, HabitConfig cfg, IReadOnlyDictionary<DateOnly, int> dailyLive, DateOnly createdDate, DateOnly today)
     {
         if (cfg.StreakMode != StreakMode.Weekly && cfg.StreakMode != StreakMode.Both) return null;
         var target = cfg.ScheduleWeeklyTarget ?? 1;
@@ -246,6 +251,8 @@ public sealed class SchedulingAwareStreakAggregator(
         var completionsSoFar = 0;
         for (var d = weekStart; d <= day; d = d.AddDays(1))
             if (d >= createdDate) completionsSoFar += dailyLive.GetValueOrDefault(d, 0);
-        return new WeeklyPeriodState(target, completionsSoFar, day == weekEnd);
+        // La settimana in corso si giudica a oggi: raggiunto il numero vale subito, come vale subito il giorno fatto. Contando
+        // «entrambe» il numero sono giorni, e una settimana raggiunta il venerdì non ne deve aggiungere uno che sabato sparisce.
+        return new WeeklyPeriodState(target, completionsSoFar, day == weekEnd || (day == today && cfg.StreakMode == StreakMode.Weekly));
     }
 }

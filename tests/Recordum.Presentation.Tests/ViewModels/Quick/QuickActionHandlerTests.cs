@@ -157,7 +157,7 @@ public class ActionQuickActionHandlerTests
 
     [Theory]
     [InlineData("it-IT", "La registrazione di mercoledì 20 maggio viene cancellata.")]
-    [InlineData("en-US", "The record of Wednesday May 20 is deleted.")]
+    [InlineData("en-US", "The record of Wednesday, May 20 is deleted.")]
     public async Task Removal_on_a_past_day_leaves_today_alone(string culture, string message)
     {
         var habitId = Guid.NewGuid();

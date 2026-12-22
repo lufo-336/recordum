@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
@@ -14,7 +15,9 @@ using Recordum.Plugins.Contracts.Hosting;
 using Recordum.Plugins.ExportEngine;
 using Recordum.Presentation.Bootstrap;
 using Recordum.UI.Bootstrap;
+using Recordum.UI.Charts;
 using Recordum.UI.Diagnostics;
+using Recordum.UI.Views;
 using Xunit;
 
 namespace Recordum.UI.Tests.Bootstrap;
@@ -60,6 +63,20 @@ public sealed class DesktopHeadTests : IDisposable
             .OfType<IExportFormatter>().Select(f => f.Format).Should().BeEquivalentTo(Enum.GetValues<ExportFormat>());
         services.GetRequiredService<IPluginManager>().ListActivatedManifests().Select(m => m.Id)
             .Should().BeEquivalentTo([ExportEngineManifest.PluginId, ChartEngineManifest.PluginId]);
+        services.GetRequiredService<IExtensionPointRegistry>().GetExtensions(WellKnownExtensionPoints.ChartRenderer)
+            .Should().ContainSingle().Which.Should().BeOfType<AvaloniaChartRenderer>();
+    }
+
+    /// <summary>La finestra vera sa chi disegna i grafici: senza, ogni grafico direbbe «non sono partiti».</summary>
+    [AvaloniaFact]
+    public async Task The_main_window_knows_who_draws_the_charts()
+    {
+        await using var services = await StartAsync();
+        var window = services.GetRequiredService<MainWindow>();
+        ChartHost.GetRegistry(window).Should().BeSameAs(services.GetRequiredService<IExtensionPointRegistry>());
+        var inside = new ChartHost();
+        window.Content = new Border { Child = inside };
+        ChartHost.GetRegistry(inside).Should().NotBeNull("si eredita");
     }
 
     [AvaloniaFact]

@@ -2,8 +2,8 @@ using System.Globalization;
 using Recordum.Core.Enums;
 using Recordum.Core.Formatting;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Text;
-using Recordum.Data.SeedData;
 using Recordum.Plugins.Contracts.Export;
 using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
@@ -16,11 +16,6 @@ namespace Recordum.Presentation.Services;
 /// un documento non deve dire una cosa in un modo e la schermata in un altro.</summary>
 public static class ExportReadingBuilder
 {
-    /// <summary>Che cosa vuol dire mettere insieme i valori di una misura. Dei chili di due pesate la somma non dice
-    /// niente; di chilometri, pagine o numeri senza unità è la cifra che si cerca; di un'unità inventata dall'utente
-    /// (€, battiti) non si sa, e si dicono sia la somma sia la media coi suoi estremi.</summary>
-    private enum Together { Adds, Reads, Both }
-
     /// <summary>Sotto le tre settimane una mappa è una colonnina di quadratini: la tabella dice già tutto.</summary>
     private const int MapWeeks = 3;
 
@@ -117,8 +112,8 @@ public static class ExportReadingBuilder
         else if (s.TotalSeconds is { } seconds)
         {
             Add(Strings.ExportDoc_Fact_Sessions, Int(s.TotalCompletions));
-            Add(Strings.ExportDoc_Fact_Total, ExportWords.Span(seconds));
-            Add(Strings.ExportDoc_Fact_PerDay, ExportWords.Span(seconds / days));
+            Add(Strings.ExportDoc_Fact_Total, AmountText.Span(seconds));
+            Add(Strings.ExportDoc_Fact_PerDay, AmountText.Span(seconds / days));
             foreach (var m in h.Measures.Where(m => m.Count > 0)) Add(m.Name, Several(m, words));
         }
         else if (h.Measures is [var only] && only.Count > 0)
@@ -133,7 +128,7 @@ public static class ExportReadingBuilder
         else if (h.HabitType == HabitType.Counter)
         {
             Add(Strings.ExportDoc_Fact_Total, Int(s.TotalCompletions));
-            Add(Strings.ExportDoc_Fact_PerDay, ExportWords.Number((decimal)s.TotalCompletions / days, 1));
+            Add(Strings.ExportDoc_Fact_PerDay, AmountText.Number((decimal)s.TotalCompletions / days, 1));
         }
         else if (s.DaysExpected is null)
         {
@@ -159,7 +154,7 @@ public static class ExportReadingBuilder
             var field = h.Measures.FirstOrDefault(m => m.Id == s.GoalMeasureId);
             var unit = words.Unit(field?.UnitId) ?? (s.GoalUnit == "seconds" ? "s" : null);
             Add(s.GoalName ?? Strings.ExportDoc_Fact_Goal,
-                UnitLabel.WithValue(Fmt(Strings.ExportDoc_Fact_GoalOf, ExportWords.Number(actual, 1), ExportWords.Number(target)), unit));
+                UnitLabel.WithValue(Fmt(Strings.ExportDoc_Fact_GoalOf, AmountText.Number(actual, 1), AmountText.Number(target)), unit));
         }
         return facts;
     }
@@ -168,12 +163,12 @@ public static class ExportReadingBuilder
     private static void One(ExportMeasure m, bool isState, int days, ExportWords words, Action<string, string> add)
     {
         var scale = words.Scale(m.ScaleId);
-        var together = isState ? Together.Reads : Of(m);
-        if (together != Together.Reads)
+        var together = isState ? MeasureNature.Reads : words.Nature(m);
+        if (together != MeasureNature.Reads)
         {
             add(Strings.ExportDoc_Fact_Total, words.Amount(m, m.Total!.Value));
             add(Strings.ExportDoc_Fact_PerDay, words.Amount(m, m.Total.Value / days));
-            if (together == Together.Adds) return;
+            if (together == MeasureNature.Adds) return;
         }
         add(Strings.ExportDoc_Fact_Average, words.Amount(m, m.Average!.Value));
         if (m.Minimum != m.Maximum) add(Strings.ExportDoc_Fact_Range, Range(m, words));
@@ -187,20 +182,12 @@ public static class ExportReadingBuilder
     private static string Several(ExportMeasure m, ExportWords words)
     {
         var average = words.Amount(m, m.Average!.Value);
-        if (Of(m) != Together.Reads) return Fmt(Strings.ExportDoc_Fact_SeveralTotal, words.Amount(m, m.Total!.Value), average);
+        if (words.Nature(m) != MeasureNature.Reads) return Fmt(Strings.ExportDoc_Fact_SeveralTotal, words.Amount(m, m.Total!.Value), average);
         return m.Minimum == m.Maximum ? Fmt(Strings.ExportDoc_Fact_AverageOnly, average) : Fmt(Strings.ExportDoc_Fact_Several, average, Range(m, words));
     }
 
     private static string Range(ExportMeasure m, ExportWords words)
         => Fmt(Strings.ExportDoc_Fact_RangeValue, words.Amount(m, m.Minimum!.Value), words.Amount(m, m.Maximum!.Value));
-
-    private static Together Of(ExportMeasure m)
-    {
-        if (m.ScaleId is not null) return Together.Reads;
-        if (m.UnitId is null || m.Type == MetricType.Seconds) return Together.Adds;
-        if (!UnitOfMeasureSeed.All.Any(u => u.Id == m.UnitId)) return Together.Both;
-        return m.Unit == "kg" ? Together.Reads : Together.Adds;
-    }
 
     private static string Streak(int n, bool weeks) => weeks
         ? n == 1 ? Strings.Count_Weeks_One : Fmt(Strings.Count_Weeks_Many, Int(n))
@@ -238,7 +225,7 @@ public static class ExportReadingBuilder
                 var row = new List<string> { first ? ShortDay(c.Day) : "", first ? When(c) : "" };
                 if (sets) row.Add(series[i].FirstOrDefault() is { } v ? ExportWords.Series(v) : "");
                 row.AddRange(h.Measures.Select(m => series[i].FirstOrDefault(v => v.MeasureId == m.Id) is { } value ? words.Value(m, value) : ""));
-                if (timed) row.Add(first && c.DurationSeconds is { } s ? ExportWords.Span(s) : "");
+                if (timed) row.Add(first && c.DurationSeconds is { } s ? AmountText.Span(s) : "");
                 // In una cella i segni del Markdown restano asterischi: il testo va senza.
                 if (noted) row.Add(first && c.Note is { } note ? DiaryText.Plain(note, _ => Strings.Diario_Photo_Label) : "");
                 rows.Add(row);

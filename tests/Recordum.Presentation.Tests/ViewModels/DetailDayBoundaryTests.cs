@@ -74,25 +74,6 @@ public class DetailDayBoundaryTests
         sut.LastAbstinenceMarkersToday.Should().Be(The19th);
     }
 
-    /// <summary>L'ancora della griglia anno è il lunedì della settimana di "oggi": il 16 agosto
-    /// (domenica, in UTC) e il 17 (lunedì, secondo il confine) cadono in settimane diverse, quindi
-    /// la griglia scorre di sette giorni a seconda di chi ha ragione.</summary>
-    [Fact]
-    public async Task Year_heatmap_anchor_follows_the_local_today()
-    {
-        // 22:40Z di domenica 16 = lunedì 17 alle 00:40 in fuso +2.
-        var clock = new FakeClock(new DateTimeOffset(2026, 8, 16, 22, 40, 0, TimeSpan.Zero), Plus2);
-        var sut = new YearHeatmapViewModel(
-            new FakeCompletionService(), new FakeMetricDefinitionService(),
-            new IntensityRampResolver(), new FakeAbstinenceService(), clock);
-
-        await sut.LoadAsync(Habit(HabitType.Action), config: null, activeGoal: null, Boundary);
-
-        // Ultima colonna = la settimana di "oggi", che finisce domenica 23. Con "oggi" = domenica 16
-        // la griglia finirebbe quel giorno stesso.
-        sut.Cells.Max(c => c.Date).Should().Be(new DateOnly(2026, 8, 23));
-    }
-
     /// <summary>B11 + A28. La finestra rolling finisce sul giorno del confine <b>e</b> pesca gli
     /// istanti di quel giorno: prima era ritagliata su mezzanotte UTC, quindi una registrazione
     /// dell'una di notte cadeva fuori dalla propria giornata.</summary>
@@ -144,19 +125,24 @@ public class DetailDayBoundaryTests
 
     // ---- i tre parametri che il WIP riceveva e buttava via ------------------------
 
-    /// <summary>A34. <see cref="TrendChartViewModel"/> riceveva il confine e non lo assegnava: la
-    /// finestra restava ancorata alla data UTC. Il fake torna sempre gli stessi punti — ciò che si
-    /// prova è che il pannello abbia chiesto i giorni giusti.</summary>
+    /// <summary>A34. L'andamento del Dettaglio finisce sul giorno del confine, non sulla data UTC. Il finto torna sempre gli
+    /// stessi punti — ciò che si prova è che il pannello abbia chiesto i giorni giusti.</summary>
     [Fact]
     public async Task Trend_window_ends_on_the_day_of_the_boundary()
     {
-        var trends = new FakeTrendQueryService();
-        var sut = new TrendChartViewModel(trends, new FakeClock(LateOn18, Plus2));
+        var series = new FakeHabitSeriesQueryService();
+        var sut = Detail(series, new FakeEventBus());
 
         await sut.LoadAsync(Habit(HabitType.Counter), Boundary);
 
-        trends.LastTo.Should().Be(The19th);
+        series.Asked.Single().Last.Should().Be(The19th);
     }
+
+    private static DetailViewModel Detail(FakeHabitSeriesQueryService series, FakeEventBus bus) => new(
+        new FakeGoalService(), new FakeStreakAggregator(), series,
+        new FakeHourlyDistributionQueryService(), new FakeCompletionService(),
+        new FakeMetricDefinitionService(), new FakeReferenceData(),
+        new FakeHabitConfigService(), new FakeAbstinenceService(), new FakeClock(LateOn18, Plus2), bus) { IsOpen = true };
 
     /// <summary>A48. Stesso difetto in <see cref="AbstinenceQuickAddViewModel"/>: il giorno della
     /// ricaduta si nominava in UTC anche col confine in mano.</summary>
@@ -222,22 +208,17 @@ public class DetailDayBoundaryTests
     [Fact]
     public async Task Detail_reload_after_a_completion_event_keeps_the_boundary()
     {
-        var trends = new FakeTrendQueryService();
+        var series = new FakeHabitSeriesQueryService();
         var bus = new FakeEventBus();
-        var sut = new DetailViewModel(
-            new FakeGoalService(), new FakeStreakAggregator(), trends,
-            new FakeHourlyDistributionQueryService(), new FakeCompletionService(),
-            new FakeMetricDefinitionService(), new FakeReferenceData(), new IntensityRampResolver(),
-            new FakeHabitConfigService(), new FakeAbstinenceService(), new FakeClock(LateOn18, Plus2), bus);
+        var sut = Detail(series, bus);
         var node = Habit(HabitType.Counter);
         await sut.LoadAsync(node, Boundary);
-        var callsAfterLoad = trends.Calls;
+        series.Asked.Clear();
 
         bus.Publish(new CompletionRecordedPayload(Guid.NewGuid(), node.Id, LateOn18.UtcDateTime));
         await Task.Yield();
 
-        trends.Calls.Should().BeGreaterThan(callsAfterLoad);   // il reload c'è stato: il test non passa a vuoto
-        trends.LastTo.Should().Be(The19th);
+        series.Asked.Should().ContainSingle().Which.Last.Should().Be(The19th);   // il reload c'è stato: il test non passa a vuoto
     }
 
     /// <summary>La modifica a mano dell'orario di una registrazione: l'utente legge e scrive un orario
@@ -331,8 +312,7 @@ public class DetailDayBoundaryTests
             new Recordum.Presentation.Services.FavoriteColorStore(settings), new FakeScreenColorPicker(), uiPrefs, new FakeScaleTemplateService());
         var vm = new HabitScreenViewModel(
             nodes, new FakeCompletionService(), new FakeActiveTimerService(), metrics, new FakeReferenceData(), configs,
-            new FakeNoteService(), goals, new IntensityRampResolver(),
-            new FakeStreakAggregator(), new FakeTrendQueryService(), new FakeHourlyDistributionQueryService(),
+            new FakeNoteService(), goals, new FakeStreakAggregator(), new FakeHabitSeriesQueryService(), new FakeHourlyDistributionQueryService(),
             abstinence, clock, new FakeEventBus(), new FakeEditorAvailability(available: true), settings, editor,
             new FakeHabitTreeQueryService(), new FakeDiaryService(), new FakeConfirmationDialog(),
             new FakeAttachmentService(), new FakePhotoImporter(), new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, resetTimes);

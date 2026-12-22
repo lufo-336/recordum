@@ -2,12 +2,14 @@ using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Plugins.ChartEngine;
+using Recordum.Plugins.Contracts.ExtensionPoints;
 using Recordum.Plugins.ExportEngine;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Startup;
 using Recordum.UI.Bootstrap;
+using Recordum.UI.Charts;
 using Recordum.UI.Diagnostics;
 
 namespace Recordum.Desktop;
@@ -41,6 +43,7 @@ public sealed class DesktopHead(IReadOnlyList<string> args) : IAppHead
     public void AddShellServices(IServiceCollection services)
     {
         services.AddRecordumDesktopShell();
+        services.AddSingleton<IChartRenderer, AvaloniaChartRenderer>();
         services.AddSingleton<IChartEngineActivator, ChartEngineActivator>();
         services.AddSingleton<IExportEngineActivator, ExportEngineActivator>();
         services.AddSingleton<IStartupStep, FirstPartyEnginesStep>();

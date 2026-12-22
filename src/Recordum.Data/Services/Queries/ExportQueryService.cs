@@ -113,8 +113,8 @@ public sealed class ExportQueryService(
         var fields = (await metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(false)).OrderBy(m => m.SortOrder).ToList();
         var records = isAbstinence ? [] : await RecordsAsync(node.Id, day, from, request.To, ct).ConfigureAwait(false);
         var rows = Rows(records, fields, SeriesNames(config), shared.Units, day, request.Layout.Notes);
-        var periods = isAbstinence ? await PeriodsAsync(node.Id, day, request, ct).ConfigureAwait(false) : [];
-        var done = isAbstinence ? FreeDays(periods, day, from, Min(request.To, today)) : rows.Select(r => r.Day).ToHashSet();
+        var periods = isAbstinence ? await PeriodsAsync(node.Id, request, ct).ConfigureAwait(false) : [];
+        var done = isAbstinence ? FreeDays.Between(periods, day, from, Min(request.To, today)) : rows.Select(r => r.Day).ToHashSet();
 
         var noteRows = request.Layout.Notes ? await NotesAsync(node.Id, day, records, shared, ct).ConfigureAwait(false) : [];
         if (request.From is null && noteRows.Count > 0 && noteRows[0].Day < from) from = noteRows[0].Day;
@@ -133,7 +133,7 @@ public sealed class ExportQueryService(
             Archived = subject.Archived,
             Description = string.IsNullOrWhiteSpace(node.Description) ? null : node.Description,
             Measures = fields.Select(f => Measure(f, rows, shared.Units)).ToList(),
-            Periods = periods.Select(p => new ExportPeriodRow(p.Start, p.End, (p.End ?? Local(clock.UtcNow)) - p.Start, p.End is null)).ToList(),
+            Periods = periods.Select(Row).ToList(),
         };
     }
 
@@ -220,29 +220,16 @@ public sealed class ExportQueryService(
 
     // ---- astinenza ----
 
-    private sealed record Period(DateTimeOffset Start, DateTimeOffset? End);
+    private async Task<List<AbstinencePeriod>> PeriodsAsync(Guid habitId, ExportRequest request, CancellationToken ct)
+        => (await abstinence.ListPeriodsAsync(habitId, request.From ?? DateOnly.MinValue, request.To, ct).ConfigureAwait(false))
+            .Where(p => p.EndedAtMs != p.StartedAtMs)   // durata zero = riparazione dell'unione, non un periodo vissuto
+            .OrderBy(p => p.StartedAtMs).ToList();
 
-    private async Task<List<Period>> PeriodsAsync(Guid habitId, DayBoundary day, ExportRequest request, CancellationToken ct)
+    private ExportPeriodRow Row(AbstinencePeriod p)
     {
-        var list = await abstinence.ListPeriodsAsync(habitId, request.From ?? DateOnly.MinValue, request.To, ct).ConfigureAwait(false);
-        return list.Where(p => p.EndedAtMs != p.StartedAtMs)   // durata zero = riparazione dell'unione, non un periodo vissuto
-            .OrderBy(p => p.StartedAtMs)
-            .Select(p => new Period(Local(p.StartedAtMs), p.EndedAtMs is { } e ? Local(e) : null)).ToList();
-    }
-
-    /// <summary>I giorni liberi della finestra: quelli dentro un periodo, non quello in cui è finito.</summary>
-    private static HashSet<DateOnly> FreeDays(List<Period> periods, DayBoundary day, DateOnly from, DateOnly to)
-    {
-        var free = new HashSet<DateOnly>();
-        foreach (var p in periods)
-        {
-            var first = day.DayOf(p.Start);
-            var last = p.End is { } end ? day.DayOf(end).AddDays(-1) : to;
-            for (var d = first < from ? from : first; d <= last && d <= to; d = d.AddDays(1)) free.Add(d);
-        }
-        // Una ricaduta e una ripresa nello stesso giorno: il giorno della ricaduta resta non libero.
-        free.ExceptWith(periods.Where(p => p.End is not null).Select(p => day.DayOf(p.End!.Value)));
-        return free;
+        DateTimeOffset start = Local(p.StartedAtMs);
+        DateTimeOffset? end = p.EndedAtMs is { } e ? Local(e) : null;
+        return new ExportPeriodRow(start, end, (end ?? Local(clock.UtcNow)) - start, end is null);
     }
 
     // ---- note ----

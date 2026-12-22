@@ -87,6 +87,12 @@
             <TextBlock Text="{x:Static res:Strings.HabitScreen_Column_Cronologia}"/>
           </StackPanel>
         </ToggleButton>
+        <ToggleButton x:Name="ChipDettaglio" Classes="column" IsChecked="{CompiledBinding IsDettaglioOpen, Mode=TwoWay}">
+          <StackPanel Orientation="Horizontal">
+            <Path Classes="column-glyph" Data="{StaticResource Icon.BarChart3}"/>
+            <TextBlock Text="{x:Static res:Strings.HabitScreen_Tab_Detail}"/>
+          </StackPanel>
+        </ToggleButton>
         <ToggleButton x:Name="ChipNote" Classes="column" IsChecked="{CompiledBinding IsNoteOpen, Mode=TwoWay}"
                       IsVisible="{CompiledBinding IsNoteColumnAvailable}">
           <StackPanel Orientation="Horizontal">

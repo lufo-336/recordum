@@ -5,9 +5,11 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Recordum.Plugins.Contracts.Hosting;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Workspace;
+using Recordum.UI.Charts;
 
 namespace Recordum.UI.Views;
 
@@ -24,7 +26,7 @@ public partial class MainWindow : Window
     // finestra senza contenitore: la strada vera e' il costruttore con il ViewModel.
     public MainWindow() : this(null!) { }
 
-    public MainWindow(MainWindowViewModel viewModel, SyncSchedulerHost? syncScheduler = null)
+    public MainWindow(MainWindowViewModel viewModel, SyncSchedulerHost? syncScheduler = null, IExtensionPointRegistry? extensions = null)
     {
         _viewModel = viewModel;
         _syncScheduler = syncScheduler;
@@ -32,6 +34,7 @@ public partial class MainWindow : Window
         // restano null e il guasto arriva a runtime, muto.
         InitializeComponent();
         FitToScreen();
+        ChartHost.SetRegistry(this, extensions);   // ogni grafico qui dentro chiede al registro chi lo disegna
         if (viewModel is not null) DataContext = viewModel;
 
         MinButton.Click += (_, _) => WindowState = WindowState.Minimized;

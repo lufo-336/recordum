@@ -1,271 +1,263 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Services.Dtos;
 using Recordum.Core.Models;
-using Recordum.Data.Services.Queries;
+using Recordum.Core.Services;
 using Recordum.Plugins.Contracts.Charts;
-using Recordum.Plugins.Contracts.Hosting;
+using Recordum.Presentation.Charts;
 using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.ViewModels.Charts;
 
-public sealed partial class ChartBuilderViewModel : ObservableObject
+/// <summary>Il modulo di un grafico, nuovo o da cambiare: si sceglie a sinistra e si vede subito a destra. Niente si scrive
+/// finché non si preme Salva.</summary>
+public sealed partial class ChartBuilderViewModel : ObservableObject, IDisposable
 {
     private readonly IChartService _charts;
     private readonly IHabitTreeQueryService _tree;
-    private readonly IMetricDefinitionService _metrics;
-    private readonly IChartQueryService _query;
-    private readonly IExtensionPointRegistry _registry;
-
-    // Smorza l'anteprima viva: accorpa una raffica di modifiche in un solo ri-render ~300ms dopo
-    // l'ultima. null = nessuno smorzamento, i test chiamano RefreshPreviewAsync direttamente.
-    private readonly ITickSource? _previewTick;
+    private readonly ChartComposer _composer;
+    private readonly IResetTimeResolver _resetTimes;
+    private readonly IClock _clock;
+    // Un'anteprima per raffica di modifiche. Null = nessun orologio: chi prova chiama RefreshPreviewAsync.
+    private readonly ITickSource? _tick;
 
     private Guid? _editingId;
+    private DateOnly _today;
+    private bool _proposing;          // è l'app che scrive il tipo o il raggruppamento, non l'utente
+    private bool _kindChosen, _spanChosen;
+    private int _generation;
 
+    /// <summary>Il nome dato dall'utente; vuoto = <see cref="AutoName"/>.</summary>
     [ObservableProperty] private string _name = "";
-    [ObservableProperty] private ChartKind _selectedKind = ChartKind.Line;
-    [ObservableProperty] private string _range = "90d";
-    [ObservableProperty] private string _bucket = "daily";
+    [ObservableProperty] private ChartKind _kind = ChartKind.Bar;
+    [ObservableProperty] private SeriesSpan _span = SeriesSpan.Week;
+    [ObservableProperty] private DateOnly? _from;
+    [ObservableProperty] private DateOnly? _to;
     [ObservableProperty] private string? _errorMessage;
 
-    /// <summary>The rendered live-preview view (a WPF FrameworkElement in Fase 3), or null when there
-    /// is nothing to preview / the render failed. Consumed by the builder panel's preview pane.</summary>
-    [ObservableProperty] private object? _previewView;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustom))]
+    private ChartPeriod _period = ChartPeriod.Days90;
 
-    /// <summary>True when there are no valid series to preview (drives the preview pane's empty state).</summary>
-    [ObservableProperty] private bool _previewEmpty = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNew))]
+    private bool _isEditing;
 
-    public ChartBuilderViewModel(
-        IChartService charts, IHabitTreeQueryService tree, IMetricDefinitionService metrics,
-        IChartQueryService query, IExtensionPointRegistry registry, ITickSourceFactory? ticks)
+    /// <summary>Il grafico come verrebbe salvato adesso; null senza un'abitudine scelta.</summary>
+    [ObservableProperty] private ChartPicture? _preview;
+
+    public ChartBuilderViewModel(IChartService charts, IHabitTreeQueryService tree, ChartComposer composer, IResetTimeResolver resetTimes, IClock clock, ITickSourceFactory? ticks = null)
     {
-        _charts = charts;
-        _tree = tree;
-        _metrics = metrics;
-        _query = query;
-        _registry = registry;
-
-        _previewTick = ticks?.Create(TimeSpan.FromMilliseconds(300));
-        if (_previewTick is not null)
-            _previewTick.Tick += OnPreviewTick;
+        (_charts, _tree, _composer, _resetTimes, _clock) = (charts, tree, composer, resetTimes, clock);
+        _tick = ticks?.Create(TimeSpan.FromMilliseconds(250));
+        if (_tick is not null) _tick.Tick += OnTick;
     }
-
-    /// <summary>Theme flag pushed in by the workspace when it opens the builder, so the live preview themes correctly.</summary>
-    public bool IsDarkTheme { get; set; }
 
     public ObservableCollection<ChartSeriesRowViewModel> Series { get; } = [];
-    public IReadOnlyList<ChartKind> AvailableKinds { get; } = Enum.GetValues<ChartKind>();
 
-    /// <summary>Habits the user can chart (groups excluded). Populated by <see cref="EnsureHabitsAsync"/>
-    /// from <see cref="LoadNew"/>/<see cref="LoadAsync"/> and handed to every row so it can offer a picker.</summary>
+    /// <summary>Le abitudini, senza i gruppi.</summary>
     public IReadOnlyList<HomeTreeRow> AvailableHabits { get; private set; } = [];
 
-    /// <summary>Raised after a successful save, carrying the persisted chart id.</summary>
+    public bool IsNew => !IsEditing;
+    public bool IsCustom => Period == ChartPeriod.Custom;
+    public bool CanRemoveSeries => Series.Count > 1;
+
+    /// <summary>Il nome del grafico se l'utente non ne scrive uno: ciò che mostra.</summary>
+    public string AutoName => string.Join(", ", Series.Select(r => string.IsNullOrWhiteSpace(r.Label) ? r.AutoName : r.Label.Trim()).Where(n => n.Length > 0).Distinct());
+
+    public bool CanSave => Series.Any(r => r.HasHabit);
+
+    /// <summary>L'ultima anteprima partita.</summary>
+    public Task Pending { get; private set; } = Task.CompletedTask;
+
     public event EventHandler<Guid>? Saved;
+    public event EventHandler? Cancelled;
 
-    /// <summary>Gates <see cref="SaveCommand"/>: a non-blank name and at least one row with a habit selected.</summary>
-    public bool CanSave => !string.IsNullOrWhiteSpace(Name) && Series.Any(r => r.SelectedHabit is not null);
+    // ---- aprire ----
 
-    public void LoadNew()
+    public Task LoadNewAsync(CancellationToken ct = default) => OpenAsync(null, ct);
+
+    public async Task LoadAsync(Guid chartId, CancellationToken ct = default)
+        => await OpenAsync(await _charts.GetAsync(chartId, ct).ConfigureAwait(true), ct).ConfigureAwait(true);
+
+    private async Task OpenAsync(Chart? chart, CancellationToken ct)
     {
-        _editingId = null;
-        Name = "";
-        SelectedKind = ChartKind.Line;
-        Range = "90d";
-        Bucket = "daily";
+        var config = chart is null ? new ChartConfig(Bucket: "weekly") : ChartConfig.Parse(chart.ConfigJson);
+        _editingId = chart?.Id;
+        IsEditing = chart is not null;
+        _generation++;
+        Preview = null;
         ErrorMessage = null;
-        PreviewView = null;
-        PreviewEmpty = true;
+        foreach (var row in Series) row.Changed -= OnRowChanged;
         Series.Clear();
-        // Start with one empty series row: without it the form shows no habit picker at all and
-        // the user has no clue where to choose the habit (wave-1a visual finding W1a-VF2).
-        AddSeries();
-        _ = LoadHabitsFireAndForgetAsync();
-    }
+        Propose(() =>
+        {
+            Name = chart?.Name ?? "";
+            Kind = chart is null ? ChartKind.Bar : ChartKindParser.Parse(chart.ChartType);
+            Period = ChartTokens.Period(config.Range);
+            Span = ChartTokens.Span(config.Bucket);
+            (From, To) = (Day(config.FromIso), Day(config.ToIso));
+        });
+        _kindChosen = _spanChosen = chart is not null;
 
-    // LoadNew can't await the habit load (it's a sync entry point invoked from the workspace),
-    // so this wraps the fire-and-forget call with the same error surface SaveAsync uses instead
-    // of letting a failure vanish as an unobserved task exception.
-    private async Task LoadHabitsFireAndForgetAsync()
-    {
+        var saved = chart?.Series.OrderBy(s => s.SortOrder).ToList() ?? [];
+        // Una riga vuota c'è sempre: senza, non si capisce dove si sceglie l'abitudine.
+        foreach (var s in saved.DefaultIfEmpty()) AddRow(s);
         try
         {
-            await EnsureHabitsAsync(default).ConfigureAwait(true);
+            _today = (await _resetTimes.GetAppDayBoundaryAsync(ct).ConfigureAwait(true)).Today(_clock);
+            AvailableHabits = [.. (await _tree.GetHomeTreeAsync(ct).ConfigureAwait(true)).Where(r => r.HabitType is not null)];
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             ErrorMessage = Strings.Charts_Builder_HabitsLoadError;
+            return;
         }
-    }
-
-    public async ValueTask LoadAsync(Guid chartId, CancellationToken ct = default)
-    {
-        var chart = await _charts.GetAsync(chartId, ct).ConfigureAwait(true);
-        if (chart is null) { LoadNew(); return; }
-        await EnsureHabitsAsync(ct).ConfigureAwait(true);
-
-        _editingId = chart.Id;
-        Name = chart.Name;
-        SelectedKind = ChartKindParser.Parse(chart.ChartType);
-        var cfg = ChartConfig.Parse(chart.ConfigJson);
-        Range = cfg.Range;
-        Bucket = cfg.Bucket;
-        ErrorMessage = null;
-        Series.Clear();
-
-        foreach (var s in chart.Series.OrderBy(s => s.SortOrder))
-        {
-            var row = new ChartSeriesRowViewModel(AvailableHabits, LoadMetricsAsync);
-            AddRow(row);
-            // Reconstruct SelectedHabit/SelectedMetric from the persisted ids against the loaded
-            // reference data, then restore the persisted Label/Color verbatim (they may be
-            // hand-edited) and lock them in so re-selecting habit/metric later won't clobber them.
-            row.SelectedHabit = AvailableHabits.FirstOrDefault(h => h.HabitNodeId == s.HabitNodeId);
-            await row.WhenMetricsLoaded.ConfigureAwait(true);
-            row.SelectedMetric = row.Metrics.FirstOrDefault(m => m.Id == s.MetricDefinitionId) ?? row.Metrics.FirstOrDefault();
-            row.Label = s.Label;
-            row.Color = s.Color;
-            row.MarkLabelTouched();
-        }
-    }
-
-    // Task-returning (not ValueTask) so LoadNew() can fire-and-forget it with a plain discard —
-    // CA2012 forbids discarding an un-awaited ValueTask.
-    private async Task EnsureHabitsAsync(CancellationToken ct)
-    {
-        var all = await _tree.GetHomeTreeAsync(ct).ConfigureAwait(true);
-        AvailableHabits = all.Where(r => r.HabitType is not null).ToList();
-        // Rows created before this load resolved (LoadNew fires it fire-and-forget, so a user can
-        // click "Add series" first) captured the empty list at construction time and have no other
-        // way to see the real one — push it into every existing row now. ChartSeriesRowViewModel's
-        // AvailableHabits is an [ObservableProperty] specifically so the picker's binding reacts.
         foreach (var row in Series) row.AvailableHabits = AvailableHabits;
+        for (var i = 0; i < saved.Count && i < Series.Count; i++) await Series[i].RestoreAsync(config.Measures?.ElementAtOrDefault(i)).ConfigureAwait(true);
     }
 
-    private Task<IReadOnlyList<MetricDefinition>> LoadMetricsAsync(Guid habitNodeId, CancellationToken ct) =>
-        _metrics.ListByHabitAsync(habitNodeId, ct).AsTask();
+    private static DateOnly? Day(string? iso) => DateOnly.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+
+    // ---- le righe ----
 
     [RelayCommand]
-    private void AddSeries()
+    private void AddSeries() => AddRow(null);
+
+    private void AddRow(ChartSeries? saved)
     {
-        var row = new ChartSeriesRowViewModel(AvailableHabits, LoadMetricsAsync);
-        AddRow(row);
-        SaveCommand.NotifyCanExecuteChanged();
+        var row = new ChartSeriesRowViewModel(AvailableHabits, _composer.MeasuresAsync, saved)
+        {
+            Taken = me => Series.Where(r => r != me && r.SelectedHabit?.HabitNodeId == me.SelectedHabit?.HabitNodeId).Select(r => r.SelectedMeasure).OfType<ChartMeasure>(),
+        };
+        row.Changed += OnRowChanged;
+        Series.Add(row);
+        OnRowChanged(row, EventArgs.Empty);
     }
 
     [RelayCommand]
     private void RemoveSeries(ChartSeriesRowViewModel row)
     {
+        if (row is null || !Series.Remove(row)) return;
         row.Changed -= OnRowChanged;
-        Series.Remove(row);
-        SaveCommand.NotifyCanExecuteChanged();
-        // Removing a row changes the previewed series set, so re-render (removal doesn't fire row.Changed).
-        RaisePreviewRequested();
-    }
-
-    private void AddRow(ChartSeriesRowViewModel row)
-    {
-        row.Changed += OnRowChanged;
-        Series.Add(row);
+        OnRowChanged(row, EventArgs.Empty);
     }
 
     private void OnRowChanged(object? sender, EventArgs e)
     {
+        // Un peso è un punto su una linea, i chilometri riempiono una barra: finché l'utente non sceglie, sceglie ciò che mostra.
+        if (!_kindChosen && Series.Select(r => r.SelectedMeasure).FirstOrDefault(m => m is not null) is { } first) Propose(() => Kind = first.Kind);
+        OnPropertyChanged(nameof(AutoName));
+        OnPropertyChanged(nameof(CanRemoveSeries));
+        OnPropertyChanged(nameof(CanSave));
         SaveCommand.NotifyCanExecuteChanged();
-        RaisePreviewRequested();
+        AskPreview();
     }
 
-    partial void OnNameChanged(string value) => SaveCommand.NotifyCanExecuteChanged();
-    partial void OnSelectedKindChanged(ChartKind value) => RaisePreviewRequested();
-    partial void OnRangeChanged(string value) => RaisePreviewRequested();
-    // Bucket feeds ChartConfig in RefreshPreviewAsync, so a bucket change must re-render too.
-    partial void OnBucketChanged(string value) => RaisePreviewRequested();
+    // ---- le scelte ----
 
-    // (Re)starts the debounce: each edit pushes the single pending re-render ~300ms into the future,
-    // so a burst of edits collapses to one refresh. No-op in headless tests (timer is null there).
-    private void RaisePreviewRequested()
+    private void Propose(Action write)
     {
-        if (_previewTick is null) return;
-        _previewTick.Stop();
-        _previewTick.Start();
+        _proposing = true;
+        try { write(); }
+        finally { _proposing = false; }
     }
 
-    private void OnPreviewTick(object? sender, EventArgs e)
+    partial void OnKindChanged(ChartKind value) { _kindChosen |= !_proposing; AskPreview(); }
+    partial void OnSpanChanged(SeriesSpan value) { _spanChosen |= !_proposing; AskPreview(); }
+    partial void OnFromChanged(DateOnly? value) => AskPreview();
+    partial void OnToChanged(DateOnly? value) => AskPreview();
+
+    partial void OnPeriodChanged(ChartPeriod oldValue, ChartPeriod newValue)
     {
-        _previewTick?.Stop();   // one-shot: fire once per debounce window, not repeatedly
-        _ = RefreshPreviewAsync();
+        if (!_proposing)
+        {
+            if (!_spanChosen && newValue != ChartPeriod.Custom)
+                Propose(() => Span = newValue switch { ChartPeriod.Days30 => SeriesSpan.Day, ChartPeriod.All => SeriesSpan.Month, _ => SeriesSpan.Week });
+            // «Da… a…» parte da ciò che si stava guardando, non da due caselle vuote.
+            if (newValue == ChartPeriod.Custom && (From is null || To is null))
+                Propose(() => (From, To) = (_today.AddDays(oldValue switch { ChartPeriod.Days30 => -29, ChartPeriod.Year or ChartPeriod.All => -364, _ => -89 }), _today));
+        }
+        AskPreview();
     }
 
-    /// <summary>Rebuilds the live preview from the current (unsaved) form state, without persisting
-    /// anything. Public so tests can invoke it directly, bypassing the debounce timer.</summary>
+    private Chart ToChart() => new()
+    {
+        Name = string.IsNullOrWhiteSpace(Name) ? AutoName : Name.Trim(), ChartType = ChartKindParser.ToToken(Kind),
+        ConfigJson = new ChartConfig(
+            ChartTokens.Of(Period), IsCustom ? Iso(From) : null, IsCustom ? Iso(To) : null, ChartTokens.Of(Span),
+            Measures: [.. Series.Where(r => r.ToChartSeries(0) is not null).Select(r => r.SelectedMeasure?.Key)]).ToJson(),
+    };
+
+    private static string? Iso(DateOnly? day) => day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private List<ChartSeries> ToSeries() => [.. Series.Select(r => r.ToChartSeries(0)).OfType<ChartSeries>().Select((s, i) => { s.SortOrder = i; return s; })];
+
+    // ---- l'anteprima ----
+
+    private void AskPreview()
+    {
+        _tick?.Stop();
+        _tick?.Start();
+    }
+
+    private void OnTick(object? sender, EventArgs e)
+    {
+        _tick?.Stop();
+        Pending = RefreshPreviewAsync();
+    }
+
     public async Task RefreshPreviewAsync(CancellationToken ct = default)
     {
-        var rows = Series.Select((r, i) => r.ToChartSeries(i)).Where(s => s is not null).Cast<ChartSeries>().ToList();
-        if (rows.Count == 0)
+        var generation = ++_generation;
+        ChartPicture? picture = null;
+        if (CanSave)
         {
-            PreviewView = null;
-            PreviewEmpty = true;
-            return;
+            try { picture = await _composer.ComposeAsync(ToChart(), ToSeries(), ct).ConfigureAwait(true); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Chart preview failed: {ex}"); }   // l'anteprima non butta mai giù il modulo
         }
-        PreviewEmpty = false;
-        var chart = new Chart
-        {
-            Name = Name,
-            ChartType = ChartKindParser.ToToken(SelectedKind),
-            ConfigJson = new ChartConfig(Range: Range, Bucket: Bucket).ToJson(),
-        };
-        try
-        {
-            var model = await _query.BuildModelAsync(chart, rows, IsDarkTheme, ct).ConfigureAwait(true);
-            PreviewView = ChartRendererLocator.CreateView(_registry, model);
-        }
-        catch (Exception)
-        {
-            // The preview must never crash the builder; leave PreviewEmpty=false (there WERE rows).
-            PreviewView = null;
-        }
+        if (generation == _generation) Preview = picture;
     }
+
+    // ---- chiudere ----
 
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveAsync(CancellationToken ct)
     {
+        if (!CanSave) return;
         ErrorMessage = null;
-        var configJson = new ChartConfig(Range: Range, Bucket: Bucket).ToJson();
-        var rows = Series.Select((r, i) => r.ToChartSeries(i)).Where(s => s is not null).Cast<ChartSeries>().ToList();
-
         try
         {
-            Guid id;
-            if (_editingId is { } existing)
+            var chart = ToChart();
+            if (_editingId is { } id)
             {
-                await _charts.UpdateAsync(existing, c =>
-                {
-                    c.Name = Name;
-                    c.ChartType = ChartKindParser.ToToken(SelectedKind);
-                    c.ConfigJson = configJson;
-                }, ct).ConfigureAwait(true);
-                await _charts.ReplaceSeriesAsync(existing, rows, ct).ConfigureAwait(true);
-                id = existing;
+                await _charts.UpdateAsync(id, c => (c.Name, c.ChartType, c.ConfigJson) = (chart.Name, chart.ChartType, chart.ConfigJson), ct).ConfigureAwait(true);
+                await _charts.ReplaceSeriesAsync(id, ToSeries(), ct).ConfigureAwait(true);
             }
             else
             {
-                id = await _charts.CreateAsync(new Chart
-                {
-                    Name = Name,
-                    ChartType = ChartKindParser.ToToken(SelectedKind),
-                    ConfigJson = configJson,
-                }, rows, ct).ConfigureAwait(true);
-                _editingId = id;
+                _editingId = id = await _charts.CreateAsync(chart, ToSeries(), ct).ConfigureAwait(true);
             }
             Saved?.Invoke(this, id);
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            System.Diagnostics.Debug.WriteLine($"Chart save failed: {ex}");
             ErrorMessage = Strings.Charts_Builder_SaveError;
         }
+    }
+
+    [RelayCommand]
+    private void Cancel() => Cancelled?.Invoke(this, EventArgs.Empty);
+
+    public void Dispose()
+    {
+        if (_tick is null) return;
+        _tick.Tick -= OnTick;
+        _tick.Dispose();
     }
 }

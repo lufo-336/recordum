@@ -6,7 +6,12 @@ public sealed class FakeHourlyDistributionQueryService : IHourlyDistributionQuer
 {
     public int[] Buckets { get; set; } = new int[24];
 
+    public (DateOnly From, DateOnly To)? LastRange { get; private set; }
+
     public ValueTask<IReadOnlyList<int>> GetHourlyAsync(
         Guid habitNodeId, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default)
-        => new(Buckets);
+    {
+        LastRange = (fromDate, toDate);
+        return new(Buckets);
+    }
 }

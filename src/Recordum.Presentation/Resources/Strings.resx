@@ -950,16 +950,7 @@ Details: {0}</value>
     <value>Detail</value>
   </data>
   <data name="Detail.GoalCard.NoGoal.Title" xml:space="preserve">
-    <value>No active goal</value>
-  </data>
-  <data name="Detail.GoalCard.NoGoal.Hint" xml:space="preserve">
-    <value>Set one in Configure → Goal</value>
-  </data>
-  <data name="Detail.GoalCard.Period.ThisWeek" xml:space="preserve">
-    <value>This week</value>
-  </data>
-  <data name="Detail.GoalCard.Period.Last30Days" xml:space="preserve">
-    <value>Last 30 days</value>
+    <value>No goal.</value>
   </data>
   <data name="Detail.GoalCard.Period.LastNDays" xml:space="preserve">
     <value>Last {0} days</value>
@@ -968,22 +959,16 @@ Details: {0}</value>
     <value>All-time</value>
   </data>
   <data name="Detail.GoalCard.DaysLeft" xml:space="preserve">
-    <value>{0}d left</value>
+    <value>{0} days left</value>
   </data>
   <data name="Detail.GoalCard.Done" xml:space="preserve">
-    <value>Done</value>
+    <value>Reached</value>
   </data>
   <data name="Detail.Streak.Current" xml:space="preserve">
     <value>Current streak</value>
   </data>
   <data name="Detail.Streak.Longest" xml:space="preserve">
     <value>Longest streak</value>
-  </data>
-  <data name="Detail.Streak.Runs90" xml:space="preserve">
-    <value>Runs (90d)</value>
-  </data>
-  <data name="Detail.Streak.Lapses90" xml:space="preserve">
-    <value>Relapses (90d)</value>
   </data>
   <data name="Abstinence.Start" xml:space="preserve">
     <value>Start</value>
@@ -1049,28 +1034,22 @@ Details: {0}</value>
     <value>sec</value>
   </data>
   <data name="Detail.Streak.Empty" xml:space="preserve">
-    <value>No streaks yet</value>
-  </data>
-  <data name="Detail.Streak.Days" xml:space="preserve">
-    <value>{0} days</value>
+    <value>No days in a row yet.</value>
   </data>
   <data name="Detail.Trend.Range.30d" xml:space="preserve">
-    <value>30d</value>
+    <value>30 days</value>
   </data>
   <data name="Detail.Trend.Range.90d" xml:space="preserve">
-    <value>90d</value>
+    <value>90 days</value>
   </data>
   <data name="Detail.Trend.Range.1y" xml:space="preserve">
-    <value>1y</value>
-  </data>
-  <data name="Detail.Trend.Empty" xml:space="preserve">
-    <value>Not enough data</value>
+    <value>One year</value>
   </data>
   <data name="Detail.Hourly.Title" xml:space="preserve">
-    <value>Hour of day</value>
+    <value>Time of day</value>
   </data>
   <data name="Detail.Hourly.Empty" xml:space="preserve">
-    <value>No live records in this period</value>
+    <value>No time of day in this period: records added later do not have one.</value>
   </data>
   <data name="Workspace.Home" xml:space="preserve">
     <value>Home</value>
@@ -1154,10 +1133,10 @@ Details: {0}</value>
     <value>Count</value>
   </data>
   <data name="Charts.Builder.SaveError" xml:space="preserve">
-    <value>Could not save the chart. Check the series and try again.</value>
+    <value>The chart was not saved. Try again.</value>
   </data>
   <data name="Charts.Builder.HabitsLoadError" xml:space="preserve">
-    <value>Could not load habits. Reopen the builder to try again.</value>
+    <value>Your habits could not be read. Close and try again.</value>
   </data>
   <data name="Charts.Builder.PickHabit" xml:space="preserve">
     <value>Choose a habit…</value>
@@ -3060,7 +3039,7 @@ Details: {0}</value>
     <value>Free (history only)</value>
   </data>
   <data name="Schedule.Free.Help" xml:space="preserve">
-    <value>No streak, never due.</value>
+    <value>No days in a row, never due.</value>
   </data>
   <data name="Schedule.Free.Short" xml:space="preserve">
     <value>Free</value>
@@ -3754,5 +3733,161 @@ Details: {0}</value>
   </data>
   <data name="Head.More" xml:space="preserve">
     <value>More actions</value>
+  </data>
+  <data name="Chart.Measure.Days" xml:space="preserve">
+    <value>Days</value>
+  </data>
+  <data name="Chart.Measure.FreeDays" xml:space="preserve">
+    <value>Free days</value>
+  </data>
+  <data name="Chart.Measure.Times" xml:space="preserve">
+    <value>Times</value>
+  </data>
+  <data name="Chart.Measure.Time" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="Chart.Measure.Sessions" xml:space="preserve">
+    <value>Sessions</value>
+  </data>
+  <data name="Chart.Measure.Sets" xml:space="preserve">
+    <value>Sets</value>
+  </data>
+  <data name="Chart.Measure.Highest" xml:space="preserve">
+    <value>{0}, highest</value>
+  </data>
+  <data name="Chart.Per.Day" xml:space="preserve">
+    <value>{0} a day</value>
+  </data>
+  <data name="Chart.Per.Week" xml:space="preserve">
+    <value>{0} a week</value>
+  </data>
+  <data name="Chart.Per.Month" xml:space="preserve">
+    <value>{0} a month</value>
+  </data>
+  <data name="Chart.SoFar" xml:space="preserve">
+    <value>{0} (so far)</value>
+  </data>
+  <data name="Chart.Average" xml:space="preserve">
+    <value>On average {0}.</value>
+  </data>
+  <data name="Chart.Before.30" xml:space="preserve">
+    <value>In the 30 days before: {0}.</value>
+  </data>
+  <data name="Chart.Before.90" xml:space="preserve">
+    <value>In the 90 days before: {0}.</value>
+  </data>
+  <data name="Chart.Before.Year" xml:space="preserve">
+    <value>The year before: {0}.</value>
+  </data>
+  <data name="Count.Times.One" xml:space="preserve">
+    <value>once</value>
+  </data>
+  <data name="Count.Times.Many" xml:space="preserve">
+    <value>{0} times</value>
+  </data>
+  <data name="Count.Sets.One" xml:space="preserve">
+    <value>1 set</value>
+  </data>
+  <data name="Count.Sets.Many" xml:space="preserve">
+    <value>{0} sets</value>
+  </data>
+  <data name="Count.FreeDays.One" xml:space="preserve">
+    <value>1 free day</value>
+  </data>
+  <data name="Chart.Measure.Average" xml:space="preserve">
+    <value>{0}, average</value>
+  </data>
+  <data name="Chart.Goal" xml:space="preserve">
+    <value>Goal: {0}</value>
+  </data>
+  <data name="Detail.Trend.Title" xml:space="preserve">
+    <value>Trend</value>
+  </data>
+  <data name="Detail.Trend.Measure" xml:space="preserve">
+    <value>What to show</value>
+  </data>
+  <data name="Schedule.WeeklyX.One" xml:space="preserve">
+    <value>Once a week</value>
+  </data>
+  <data name="Detail.Runs.Title" xml:space="preserve">
+    <value>Longest streaks</value>
+  </data>
+  <data name="Detail.Periods.Title" xml:space="preserve">
+    <value>Periods</value>
+  </data>
+  <data name="Detail.Periods.TitleLast" xml:space="preserve">
+    <value>Periods, the last {0} of {1}</value>
+  </data>
+  <data name="Detail.Periods.Caption" xml:space="preserve">
+    <value>On average {0}. The longest: {1}.</value>
+  </data>
+  <data name="Detail.Run.Since" xml:space="preserve">
+    <value>since {0}, in progress</value>
+  </data>
+  <data name="Detail.Hourly.Usual" xml:space="preserve">
+    <value>Usually around {0}.</value>
+  </data>
+  <data name="Detail.GoalCard.NoGoal.Set" xml:space="preserve">
+    <value>Set a goal…</value>
+  </data>
+  <data name="Detail.GoalCard.DaysLeft.One" xml:space="preserve">
+    <value>1 day left</value>
+  </data>
+  <data name="Detail.GoalCard.LastDay" xml:space="preserve">
+    <value>Last day</value>
+  </data>
+  <data name="Detail.GoalCard.Over" xml:space="preserve">
+    <value>Over</value>
+  </data>
+  <data name="Chart.OneDay.Done" xml:space="preserve">
+    <value>done</value>
+  </data>
+  <data name="Chart.OneDay.Free" xml:space="preserve">
+    <value>free</value>
+  </data>
+  <data name="Chart.Line.Average" xml:space="preserve">
+    <value>on average {0}</value>
+  </data>
+  <data name="Chart.Line.Total" xml:space="preserve">
+    <value>{0} in all</value>
+  </data>
+  <data name="Chart.Line.Between" xml:space="preserve">
+    <value>from {0} to {1}</value>
+  </data>
+  <data name="Chart.Line.Nothing" xml:space="preserve">
+    <value>nothing in this period</value>
+  </data>
+  <data name="Chart.Line.Gone" xml:space="preserve">
+    <value>its habit is gone</value>
+  </data>
+  <data name="Chart.Line.NoSum" xml:space="preserve">
+    <value>it does not add up: it is not in this kind of chart</value>
+  </data>
+  <data name="Charts.ReadError" xml:space="preserve">
+    <value>This chart could not be read. Try again in a moment.</value>
+  </data>
+  <data name="Charts.Delete.Title" xml:space="preserve">
+    <value>Delete this chart?</value>
+  </data>
+  <data name="Charts.Delete.Message" xml:space="preserve">
+    <value>“{0}” goes away for good. The habits and their records stay.</value>
+  </data>
+  <data name="Chart.NoRenderer" xml:space="preserve">
+    <value>Charts did not start. Close Recordum and open it again.</value>
+  </data>
+  <data name="Figures.CurrentStreakWeeks" xml:space="preserve">
+    <value>weeks in a row</value>
+  </data>
+  <data name="Figures.BestStreakWeeks" xml:space="preserve">
+    <value>best, weeks</value>
+  </data>
+  <data name="Figures.TimesToday" xml:space="preserve">
+    <value>times today</value>
+  </data>
+  <data name="Figures.TimesTotal" xml:space="preserve">
+    <value>times in total</value>
+  </data>
+  <data name="Detail.Streak.EmptyWeeks" xml:space="preserve">
+    <value>No weeks in a row yet.</value>
   </data>
 </root>

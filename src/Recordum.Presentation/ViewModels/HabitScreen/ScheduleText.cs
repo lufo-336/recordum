@@ -24,7 +24,7 @@ public static class ScheduleText
         {
             ScheduleType.Daily => Strings.Schedule_Daily,
             ScheduleType.SpecificDays => Days(config.ScheduleDaysJson, culture),
-            ScheduleType.WeeklyX => Format(Strings.Schedule_WeeklyX, config.ScheduleWeeklyTarget ?? 0, culture),
+            ScheduleType.WeeklyX => TimesAWeek(config.ScheduleWeeklyTarget ?? 0, culture),
             ScheduleType.EveryXDays => Format(Strings.Schedule_EveryXDays, config.ScheduleEveryXDays ?? 0, culture),
             ScheduleType.Monthly => Strings.Schedule_Monthly,
             ScheduleType.Free => Strings.Schedule_Free_Short,
@@ -32,14 +32,27 @@ public static class ScheduleText
         };
     }
 
+    /// <summary>"3 volte a settimana", "1 volta a settimana".</summary>
+    public static string TimesAWeek(int n, CultureInfo culture) => n == 1 ? Strings.Schedule_WeeklyX_One : Format(Strings.Schedule_WeeklyX, n, culture);
+
+    /// <summary>Quante volte a settimana chiede il programma; null quando non si conta a settimane (ogni tot giorni, ogni mese, libera).</summary>
+    public static int? PerWeek(HabitConfig? config) => config?.ScheduleType switch
+    {
+        null or ScheduleType.Daily => 7,
+        ScheduleType.SpecificDays => Chosen(config.ScheduleDaysJson).Count(),
+        ScheduleType.WeeklyX => config.ScheduleWeeklyTarget,
+        _ => null,
+    };
+
     private static string Days(string? json, CultureInfo culture)
+        => string.Join(", ", Chosen(json).Select(day => culture.DateTimeFormat.GetAbbreviatedDayName(day)));
+
+    private static IEnumerable<DayOfWeek> Chosen(string? json)
     {
         string[] keys;
         try { keys = string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<string[]>(json) ?? []; }
         catch (JsonException) { keys = []; }
-        return string.Join(", ", Week
-            .Where(w => keys.Contains(w.Key, StringComparer.OrdinalIgnoreCase))
-            .Select(w => culture.DateTimeFormat.GetAbbreviatedDayName(w.Day)));
+        return Week.Where(w => keys.Contains(w.Key, StringComparer.OrdinalIgnoreCase)).Select(w => w.Day);
     }
 
 #pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI strings

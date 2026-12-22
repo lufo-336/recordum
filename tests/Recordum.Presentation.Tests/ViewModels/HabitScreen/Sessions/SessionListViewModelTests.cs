@@ -168,4 +168,28 @@ public class SessionListViewModelTests
         sut.Rows[0].NeedsDuration.Should().BeTrue();
         sut.ActiveEdit.Should().BeNull();
     }
+
+    [Fact]
+    public async Task The_last_two_weeks_go_from_monday_to_sunday_and_the_longest_day_is_the_fullest()
+    {
+        // Il 21 maggio 2026 è un giovedì: due settimane sono da lunedì 11 a domenica 24, coi giorni che devono ancora venire.
+        var habitId = Guid.NewGuid();
+        var completions = new FakeCompletionService();
+        completions.MagnitudeByHabit[habitId] =
+        [
+            new(new DateOnly(2026, 4, 30), 1, 36_000),   // fuori: non deve abbassare gli altri
+            new(new DateOnly(2026, 5, 11), 2, 7200), new(new DateOnly(2026, 5, 13), 1, 1800), new(new DateOnly(2026, 5, 20), 1, 0),
+        ];
+        using var sut = new SessionListViewModel(completions, new FakeConfirmationDialog(), new FakeClock(Now));
+
+        await sut.LoadAsync(habitId, DayBoundary.Utc, new DateOnly(2026, 5, 13));
+
+        sut.LastWeeks.Should().HaveCount(14);
+        sut.LastWeeks[0].Should().Be(new SessionDayCell(new DateOnly(2026, 5, 11), 4, false));
+        sut.LastWeeks[2].Level.Should().Be(1);
+        sut.LastWeeks[9].Level.Should().Be(1, "una sessione senza durata è avvenuta");
+        sut.LastWeeks[1].Level.Should().Be(0);
+        sut.LastWeeks[10].Should().Be(new SessionDayCell(Today, 0, false));
+        sut.LastWeeks[11].IsAhead.Should().BeTrue();
+    }
 }

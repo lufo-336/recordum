@@ -35,6 +35,7 @@
     <ProjectReference Include="../Recordum.Core/Recordum.Core.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
     <ProjectReference Include="../Recordum.Data/Recordum.Data.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
     <ProjectReference Include="../Recordum.Plugins/Recordum.Plugins.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <ProjectReference Include="../Recordum.Plugins.ChartEngine/Recordum.Plugins.ChartEngine.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
     <ProjectReference Include="../Recordum.Plugins.Contracts/Recordum.Plugins.Contracts.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
     <ProjectReference Include="../Recordum.Presentation/Recordum.Presentation.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
     <ProjectReference Include="../Recordum.UI/Recordum.UI.csproj"

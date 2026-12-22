@@ -1,4 +1,3 @@
-using System.Globalization;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Models;
 using Recordum.Core.Time;
@@ -16,13 +15,5 @@ public static class CompletionDay
         ArgumentNullException.ThrowIfNull(boundary);
         var (from, toExclusive) = boundary.RangeOf(day);
         return completions.ListByHabitAsync(habitNodeId, from, toExclusive.AddMilliseconds(-1), ct: ct);
-    }
-
-    /// <summary>Il giorno per esteso, senza l'anno: "lunedì 9 novembre" / "Monday November 9".</summary>
-    public static string LongLabel(DateOnly day, CultureInfo culture)
-    {
-        ArgumentNullException.ThrowIfNull(culture);
-        var date = day.ToDateTime(TimeOnly.MinValue);
-        return $"{date.ToString("dddd", culture)} {date.ToString(culture.DateTimeFormat.MonthDayPattern, culture)}";
     }
 }

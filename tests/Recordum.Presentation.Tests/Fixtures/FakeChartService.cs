@@ -14,6 +14,7 @@ public sealed class FakeChartService : IChartService
     {
         Throw();
         if (draft.Id == Guid.Empty) draft.Id = Guid.NewGuid();
+        draft.Series = [.. series ?? []];
         Store[draft.Id] = draft;
         Created.Add((draft, series ?? []));
         return ValueTask.FromResult(draft.Id);
@@ -30,6 +31,7 @@ public sealed class FakeChartService : IChartService
     {
         Throw();
         SeriesReplaced.Add(chartId);
+        if (Store.TryGetValue(chartId, out var c)) c.Series = [.. series];
         return ValueTask.CompletedTask;
     }
 

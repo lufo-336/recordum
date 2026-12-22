@@ -39,8 +39,7 @@ public class FinalReviewFixTests
             new Recordum.Presentation.Services.FavoriteColorStore(settings), new FakeScreenColorPicker(), uiPrefs, new FakeScaleTemplateService());
         var sut = new HabitScreenViewModel(
             nodes, completions, new FakeActiveTimerService(), metrics, new FakeReferenceData(), configs,
-            notes, new FakeGoalService(), new IntensityRampResolver(),
-            new FakeStreakAggregator(), new FakeTrendQueryService(), new FakeHourlyDistributionQueryService(),
+            notes, new FakeGoalService(), new FakeStreakAggregator(), new FakeHabitSeriesQueryService(), new FakeHourlyDistributionQueryService(),
             new FakeAbstinenceService(), clock, bus, new FakeEditorAvailability(false), settings, editor,
             new FakeHabitTreeQueryService(), diary, new FakeConfirmationDialog(),
             new FakeAttachmentService(), new FakePhotoImporter(), new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver());

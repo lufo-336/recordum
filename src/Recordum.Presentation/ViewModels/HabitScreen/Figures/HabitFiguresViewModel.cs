@@ -27,6 +27,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
     private readonly IReferenceDataQueryService _refData;
     private readonly IGoalService _goals;
     private readonly IHourlyDistributionQueryService _hourly;
+    private readonly IHabitSeriesQueryService _series;
     private readonly IClock _clock;
     private readonly IScheduleEvaluator _scheduler;
     private readonly ITickSourceFactory? _ticks;
@@ -42,7 +43,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
     public HabitFiguresViewModel(
         ICompletionService completions, IStreakAggregator streaks, IAbstinenceService abstinence,
         IMetricDefinitionService metrics, IReferenceDataQueryService refData, IGoalService goals,
-        IHourlyDistributionQueryService hourly, IClock clock, IScheduleEvaluator? scheduler = null,
+        IHourlyDistributionQueryService hourly, IHabitSeriesQueryService series, IClock clock, IScheduleEvaluator? scheduler = null,
         ITickSourceFactory? ticks = null)
     {
         ArgumentNullException.ThrowIfNull(completions);
@@ -52,6 +53,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         ArgumentNullException.ThrowIfNull(refData);
         ArgumentNullException.ThrowIfNull(goals);
         ArgumentNullException.ThrowIfNull(hourly);
+        ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(clock);
         _completions = completions;
         _streaks = streaks;
@@ -60,6 +62,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         _refData = refData;
         _goals = goals;
         _hourly = hourly;
+        _series = series;
         _clock = clock;
         _scheduler = scheduler ?? new Recordum.Data.Services.Evaluators.ScheduleEvaluator();
         _ticks = ticks;
@@ -108,6 +111,9 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
 
     // ---- casi ----
 
+    /// <summary>Con «conta le settimane» il motore dei giorni di fila dà settimane.</summary>
+    private static bool ByWeeks(Ctx c) => c.Config?.StreakMode == StreakMode.Weekly;
+    private static string InARow(Ctx c) => ByWeeks(c) ? Strings.Figures_CurrentStreakWeeks : Strings.Figures_CurrentStreak;
     private static bool IsFree(Ctx c) => c.Config?.ScheduleType == ScheduleType.Free;
     private static DateOnly? LastDayOf(Dictionary<DateOnly, int> counts) => counts.Count == 0 ? null : counts.Keys.Max();
 
@@ -135,8 +141,8 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         var pct = expected == 0 ? 0 : (int)Math.Round(100.0 * done / expected, MidpointRounding.AwayFromZero);
         return
         [
-            new(Int(current), Strings.Figures_CurrentStreak),
-            new(Int(best), Strings.Figures_BestStreak),
+            new(Int(current), InARow(c)),
+            new(Int(best), ByWeeks(c) ? Strings.Figures_BestStreakWeeks : Strings.Figures_BestStreak),
             new(Pct(pct), Strings.Figures_Pct30),
             new(Int(counts.Count), Strings.Figures_Total),
         ];
@@ -205,7 +211,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         var week = ThisWeekCount(c, counts);
         var second = IsFree(c)
             ? new HabitFigure(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen)
-            : new HabitFigure(Int((await StreaksAsync(c, ct).ConfigureAwait(true)).Current), Strings.Figures_Streak);
+            : new HabitFigure(Int((await StreaksAsync(c, ct).ConfigureAwait(true)).Current), InARow(c));
         // "tag del mese" è facoltativo nella spec e non ha una fonte economica: escluso.
         return
         [
@@ -249,36 +255,36 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         }
         var (current, _) = await StreaksAsync(c, ct).ConfigureAwait(true);
         return [new(Amount(sums.GetValueOrDefault(c.Today), isTime), Strings.Figures_Today),
-                new(Int(current), Strings.Figures_CurrentStreak),
+                new(Int(current), InARow(c)),
                 .. tail];
     }
 
+    /// <summary>Più misure insieme. Le serie di un allenamento stanno anche tutte in una registrazione e si contano una per una;
+    /// senza ripetizioni (una corsa con distanza e durata) si dice quante volte.</summary>
     private async Task<ImmutableArray<HabitFigure>> SeriesAsync(Ctx c, CancellationToken ct)
     {
-        var counts = await CountsAsync(c, ct).ConfigureAwait(true);
+        var sets = c.Config?.Repeatable == true;
+        var counts = (await _series.GetAsync(c.Node.Id, SeriesWhat.Times, null, c.Created, c.Today, ct).ConfigureAwait(true)).ToDictionary(d => d.Day, d => (int)d.Sum);
         // "Volume" = il primo campo quantità (intero o decimale, non una scala), mai un prodotto fra campi.
         var quantity = (await _metrics.ListByHabitAsync(c.Node.Id, ct).ConfigureAwait(true))
             .Where(m => m.Type is MetricType.Integer or MetricType.Decimal && m.ScaleTemplateId is null)
             .OrderBy(m => m.SortOrder).FirstOrDefault();
         HabitFigure second;
-        if (quantity is null)
-        {
-            second = new(Int(counts.Values.Sum()), Strings.Figures_SetsTotal);
-        }
-        else
+        if (quantity is not null)
         {
             var today = await _completions.GetDailySumAsync(c.Node.Id, quantity.Id, c.Today, c.Today, ct).ConfigureAwait(true);
             second = new(Dec(today.Where(v => v.Date == c.Today).Sum(v => v.Sum)),
                 Fmt(Strings.Figures_VolumeToday, quantity.Name));
         }
+        else second = sets ? new(Int(counts.Values.Sum()), Strings.Figures_SetsTotal) : new(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen);
         var start28 = c.WindowStart(28);
         var days28 = counts.Keys.Count(d => d >= start28);
         return
         [
-            new(Int(counts.GetValueOrDefault(c.Today)), Strings.Figures_SetsToday),
+            new(Int(counts.GetValueOrDefault(c.Today)), sets ? Strings.Figures_SetsToday : Strings.Figures_TimesToday),
             second,
             new(Dec(days28 * 7m / c.WindowDays(28)), Strings.Figures_DaysPerWeek),
-            new(Int(counts.Count), Strings.Figures_Sessions),
+            sets ? new(Int(counts.Count), Strings.Figures_Sessions) : new(Int(counts.Values.Sum()), Strings.Figures_TimesTotal),
         ];
     }
 
@@ -298,7 +304,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
                 ?? x.Values.Where(v => time is not null && v.MetricDefinitionId == time.Id).Sum(v => v.ValueSeconds ?? 0)));
         var second = IsFree(c)
             ? new HabitFigure(LastSeenFormat.Format(c.Today, list.Count == 0 ? (DateOnly?)null : list.Max(x => c.Day.DayOf(x.CompletedAtMs))), Strings.Figures_LastSeen)
-            : new HabitFigure(Int((await StreaksAsync(c, ct).ConfigureAwait(true)).Current), Strings.Figures_Streak);
+            : new HabitFigure(Int((await StreaksAsync(c, ct).ConfigureAwait(true)).Current), InARow(c));
         var start = c.WindowStart(30);
         var avg = seconds.Where(kv => kv.Key >= start).Sum(kv => kv.Value) / c.WindowDays(30);
         return

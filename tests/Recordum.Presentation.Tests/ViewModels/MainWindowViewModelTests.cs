@@ -518,10 +518,7 @@ public class MainWindowViewModelTests
             resetTimes: new FakeResetTimeResolver(new DayBoundary(TimeZoneInfo.Utc, TimeOnly.MinValue)), ticks: new FakeTickSourceFactory());
         var settings = new FakeAppSettingService();
         var workspace = new WorkspaceViewModel(new RigScreenFactory(node, abstaining), settings);
-        var charts = new ChartsWorkspaceViewModel(
-            new FakeChartService(), new FakeChartQueryService(), new ExtensionPointRegistry(),
-            new ChartBuilderViewModel(new FakeChartService(), new FakeHabitTreeQueryService(), new FakeMetricDefinitionService(),
-                new FakeChartQueryService(), new ExtensionPointRegistry(), null));
+        var charts = new ViewModels.Charts.ChartRig().Workspace;
         var sut = new MainWindowViewModel(home, settings,
             new TimerStatusBarViewModel(new FakeActiveTimerService(), clock, nodes, new FakeEventBus(), NullTickSourceFactory.Instance),
             workspace, charts, new FakeExportDialogLauncher(), new FakeBackupDialogLauncher(),
@@ -572,11 +569,7 @@ public class MainWindowViewModelTests
         var timerStatusBar = new TimerStatusBarViewModel(ats, clock, nodes, new FakeEventBus(), NullTickSourceFactory.Instance);
         var screens = new FakeSubjectScreenFactory();
         var workspace = new WorkspaceViewModel(screens, settings);
-        var charts = new ChartsWorkspaceViewModel(
-            new FakeChartService(), new FakeChartQueryService(),
-            new ExtensionPointRegistry(),
-            new ChartBuilderViewModel(new FakeChartService(), new FakeHabitTreeQueryService(), new FakeMetricDefinitionService(),
-                new FakeChartQueryService(), new ExtensionPointRegistry(), null));
+        var charts = new ViewModels.Charts.ChartRig().Workspace;
         var exportLauncher = new FakeExportDialogLauncher();
         var backupLauncher = new FakeBackupDialogLauncher();
         var backupLog = new FakeBackupLogService();

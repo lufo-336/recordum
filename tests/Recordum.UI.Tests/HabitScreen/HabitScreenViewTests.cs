@@ -183,13 +183,13 @@ public class HabitScreenViewTests
     }
 
     [AvaloniaFact]
-    public async Task The_column_buttons_are_cronologia_note_configura()
+    public async Task The_column_buttons_are_log_detail_notes_and_configure()
     {
         var id = await CreateHabitAsync("Chip", Red);
         var (_, view, w) = await OpenAsync(id);
         var chips = view.GetVisualDescendants().OfType<ToggleButton>().Where(c => c.Classes.Contains("column")).ToList();
-        chips.Should().HaveCount(4);
-        chips.Where(c => c.IsVisible).Select(c => c.Name).Should().Equal("ChipCronologia", "ChipNote", "ChipConfigura");
+        chips.Should().HaveCount(5);
+        chips.Where(c => c.IsVisible).Select(c => c.Name).Should().Equal("ChipCronologia", "ChipDettaglio", "ChipNote", "ChipConfigura");
         w.Close();
     }
 

@@ -62,8 +62,8 @@ public class DayBoundaryParityTests
         runs[0].End.Should().Be(expectedDay);
 
         // 4. andamento
-        var trend = await Trends(fx).GetTrendAsync(habitId, from, to, TrendGranularity.Daily);
-        trend.Where(p => p.Count > 0).Should().ContainSingle().Which.Bucket.Should().Be(expectedDay);
+        var trend = await Trends(fx).GetAsync(habitId, SeriesWhat.Days, null, from, to);
+        trend.Should().ContainSingle().Which.Day.Should().Be(expectedDay);
 
         // 5. export: la finestra di un giorno solo pesca la registrazione dal giorno giusto, e
         //    dall'altro no. È la stessa domanda posta all'unica superficie che non espone un giorno.
@@ -92,8 +92,8 @@ public class DayBoundaryParityTests
         var heatmap = await Completions(fx).GetHeatmapAsync(habitId, from, to);
         heatmap.Select(c => c.Date).OrderBy(d => d).Should().Equal(days);
 
-        var trend = await Trends(fx).GetTrendAsync(habitId, from, to, TrendGranularity.Daily);
-        trend.Where(p => p.Count > 0).Select(p => p.Bucket).OrderBy(d => d).Should().Equal(days);
+        var trend = await Trends(fx).GetAsync(habitId, SeriesWhat.Days, null, from, to);
+        trend.Select(p => p.Day).Should().Equal(days);
 
         var runs = await Aggregator(fx).GetHistoryAsync(habitId, from, to);
         runs.Should().ContainSingle().Which.Length.Should().Be(5);
@@ -104,10 +104,7 @@ public class DayBoundaryParityTests
     private static CompletionService Completions(DbFixture fx) => new(
         fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
 
-    private static TrendQueryService Trends(DbFixture fx) => new(
-        fx.Factory,
-        new MetricDefinitionService(fx.Factory, fx.Clock, NullLogger<MetricDefinitionService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus()),
-        fx.ResetTimes);
+    private static HabitSeriesQueryService Trends(DbFixture fx) => new(fx.Factory, fx.ResetTimes, fx.Clock);
 
     private static SchedulingAwareStreakAggregator Aggregator(DbFixture fx)
     {

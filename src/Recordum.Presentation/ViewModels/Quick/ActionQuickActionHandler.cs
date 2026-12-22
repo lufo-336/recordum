@@ -3,6 +3,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 
@@ -42,7 +43,7 @@ public sealed class ActionQuickActionHandler(
 
         var label = target == today
             ? Strings.Home_StripHeader_Today
-            : CompletionDay.LongLabel(target, CultureInfo.CurrentCulture);
+            : DayText.Long(target);
 #pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
         var message = string.Format(CultureInfo.CurrentCulture, Strings.Home_Uncheck_Message, label);
 #pragma warning restore CA1863

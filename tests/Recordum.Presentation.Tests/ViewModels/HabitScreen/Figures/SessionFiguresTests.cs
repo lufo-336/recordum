@@ -47,7 +47,7 @@ public class SessionFiguresTests
             using var sut = new HabitFiguresViewModel(
                 completions, new FakeStreakAggregator(), new FakeAbstinenceService(),
                 new FakeMetricDefinitionService(), new FakeReferenceData(), new FakeGoalService(),
-                new FakeHourlyDistributionQueryService(), clock);
+                new FakeHourlyDistributionQueryService(), new FakeHabitSeriesQueryService(), clock);
 
             await sut.LoadAsync(node, cfg, HabitCase.Session, DayBoundary.Utc);
 

@@ -111,6 +111,31 @@
         <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="Brush.TextMuted"/>
         <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="Brush.Border"/>
         <StaticResource x:Key="TextControlPlaceholderForegroundDisabled" ResourceKey="Brush.TextFaint"/>
+        <!-- Anche le caselle a discesa, le date e le ore sono campi: stesso fondo e stessa cornice, l'inchiostro solo mentre si apre. -->
+        <StaticResource x:Key="ComboBoxBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="Brush.TextFaint"/>
+        <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="Brush.Ink"/>
+        <StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="Brush.Surface"/>
+        <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="Brush.Border"/>
+        <StaticResource x:Key="CalendarDatePickerBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="CalendarDatePickerBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="CalendarDatePickerBackgroundPointerOver" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="CalendarDatePickerBorderBrushPointerOver" ResourceKey="Brush.TextFaint"/>
+        <StaticResource x:Key="CalendarDatePickerBackgroundPressed" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="CalendarDatePickerBorderBrushPressed" ResourceKey="Brush.Ink"/>
+        <StaticResource x:Key="CalendarDatePickerBackgroundDisabled" ResourceKey="Brush.Surface"/>
+        <StaticResource x:Key="CalendarDatePickerBorderBrushDisabled" ResourceKey="Brush.Border"/>
+        <StaticResource x:Key="TimePickerButtonBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="TimePickerButtonBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="TimePickerButtonBackgroundPointerOver" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="TimePickerButtonBorderBrushPointerOver" ResourceKey="Brush.TextFaint"/>
+        <StaticResource x:Key="TimePickerButtonBackgroundPressed" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="TimePickerButtonBorderBrushPressed" ResourceKey="Brush.Ink"/>
+        <StaticResource x:Key="TimePickerButtonBackgroundDisabled" ResourceKey="Brush.Surface"/>
+        <StaticResource x:Key="TimePickerButtonBorderBrushDisabled" ResourceKey="Brush.Border"/>
         <!-- L'interruttore: pomello sopra l'inchiostro; bianco fisso, in scuro spariva sul riempimento chiaro. -->
         <StaticResource x:Key="ToggleSwitchKnobFillOn" ResourceKey="Brush.OnInk"/>
         <StaticResource x:Key="ToggleSwitchKnobFillOnPointerOver" ResourceKey="Brush.OnInk"/>
@@ -195,6 +220,31 @@
         <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="Brush.TextMuted"/>
         <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="Brush.Border"/>
         <StaticResource x:Key="TextControlPlaceholderForegroundDisabled" ResourceKey="Brush.TextFaint"/>
+        <!-- Anche le caselle a discesa, le date e le ore sono campi: stesso fondo e stessa cornice, l'inchiostro solo mentre si apre. -->
+        <StaticResource x:Key="ComboBoxBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="Brush.TextFaint"/>
+        <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="Brush.Ink"/>
+        <StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="Brush.Surface"/>
+        <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="Brush.Border"/>
+        <StaticResource x:Key="CalendarDatePickerBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="CalendarDatePickerBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="CalendarDatePickerBackgroundPointerOver" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="CalendarDatePickerBorderBrushPointerOver" ResourceKey="Brush.TextFaint"/>
+        <StaticResource x:Key="CalendarDatePickerBackgroundPressed" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="CalendarDatePickerBorderBrushPressed" ResourceKey="Brush.Ink"/>
+        <StaticResource x:Key="CalendarDatePickerBackgroundDisabled" ResourceKey="Brush.Surface"/>
+        <StaticResource x:Key="CalendarDatePickerBorderBrushDisabled" ResourceKey="Brush.Border"/>
+        <StaticResource x:Key="TimePickerButtonBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="TimePickerButtonBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="TimePickerButtonBackgroundPointerOver" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="TimePickerButtonBorderBrushPointerOver" ResourceKey="Brush.TextFaint"/>
+        <StaticResource x:Key="TimePickerButtonBackgroundPressed" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="TimePickerButtonBorderBrushPressed" ResourceKey="Brush.Ink"/>
+        <StaticResource x:Key="TimePickerButtonBackgroundDisabled" ResourceKey="Brush.Surface"/>
+        <StaticResource x:Key="TimePickerButtonBorderBrushDisabled" ResourceKey="Brush.Border"/>
         <!-- L'interruttore: pomello sopra l'inchiostro; bianco fisso, in scuro spariva sul riempimento chiaro. -->
         <StaticResource x:Key="ToggleSwitchKnobFillOn" ResourceKey="Brush.OnInk"/>
         <StaticResource x:Key="ToggleSwitchKnobFillOnPointerOver" ResourceKey="Brush.OnInk"/>

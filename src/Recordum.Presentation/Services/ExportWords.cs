@@ -2,6 +2,7 @@ using System.Globalization;
 using Recordum.Core.Enums;
 using Recordum.Core.Formatting;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Plugins.Contracts.Export;
 using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
@@ -17,40 +18,32 @@ internal sealed class ExportWords(IReadOnlyList<UnitOfMeasure> units, IReadOnlyL
 
     public string? Unit(Guid? id) => id is { } i && _units.TryGetValue(i, out var u) ? UnitLabel.For(u) : null;
 
+    /// <summary>Che cosa vuol dire mettere insieme i valori di questa misura: la regola è quella dei grafici.</summary>
+    public MeasureNature Nature(ExportMeasure m)
+        => MeasureRules.Of(m.Type, m.ScaleId is not null, m.UnitId is { } id ? _units.GetValueOrDefault(id) : null);
+
     public ScaleTemplate? Scale(Guid? id) => id is { } i ? _scales.GetValueOrDefault(i) : null;
 
     /// <summary>Un valore registrato: il nome dello scaglione, il testo, la durata in parole o il numero con l'unità.</summary>
     public string Value(ExportMeasure m, ExportValueRow v)
     {
         if (v.Text is { } text) return text;
-        if (v.Seconds is { } s) return Span(s);
+        if (v.Seconds is { } s) return AmountText.Span(s);
         if (v.Value is not { } number) return "";
-        return Scale(m.ScaleId) is { } scale ? ScaleText.Short(scale, number) : UnitLabel.WithValue(Number(number), Unit(m.UnitId));
+        return Scale(m.ScaleId) is { } scale ? ScaleText.Short(scale, number) : UnitLabel.WithValue(AmountText.Number(number), Unit(m.UnitId));
     }
 
     /// <summary>Una cifra calcolata su più valori della misura (media, somma): il tempo in parole, il resto con al più un decimale.</summary>
     public string Amount(ExportMeasure m, decimal value)
-        => m.Type == MetricType.Seconds ? Span((long)Math.Round(value * SecondsIn(m.Unit), MidpointRounding.AwayFromZero))
-            : UnitLabel.WithValue(Number(value, 1), Scale(m.ScaleId) is null ? Unit(m.UnitId) : null);
+        => m.Type == MetricType.Seconds ? AmountText.Span((long)Math.Round(value * SecondsIn(m.Unit), MidpointRounding.AwayFromZero))
+            : UnitLabel.WithValue(AmountText.Number(value, 1), Scale(m.ScaleId) is null ? Unit(m.UnitId) : null);
 
     private static decimal SecondsIn(string? unit) => 1m / (SecondsDisplay.ConvertToUnit(1, unit) ?? 1m);
-
-    /// <summary>Una durata in parole; oltre il giorno restano ore («230 h»): di un totale non si dicono i giorni.</summary>
-    public static string Span(long seconds)
-    {
-        if (seconds < 86_400) return DurationFormat.FormatWords((int)Math.Max(0, seconds));
-        var c = CultureInfo.CurrentCulture;
-        long h = seconds / 3600, m = seconds % 3600 / 60;
-        return m > 0 ? string.Create(c, $"{h:N0} h {m:00} min") : string.Create(c, $"{h:N0} h");
-    }
 
     public static string Series(ExportValueRow v)
 #pragma warning disable CA1863 // un documento per volta
         => v.SeriesName ?? string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_SeriesRow, v.Series + 1);
 #pragma warning restore CA1863
-
-    public static string Number(decimal n, int decimals = 4)
-        => Math.Round(n, decimals, MidpointRounding.AwayFromZero).ToString("#,0.####", CultureInfo.CurrentCulture);
 
     public static string Time(DateTimeOffset at) => at.ToString("t", CultureInfo.CurrentCulture);
 

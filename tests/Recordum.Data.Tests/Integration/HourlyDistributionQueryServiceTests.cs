@@ -104,4 +104,27 @@ public sealed class HourlyDistributionQueryServiceTests
         Assert.All(rows, c => Assert.Equal(0, c));
         await fx.DisposeAsync();
     }
+
+    [Fact]
+    public async Task A_session_counts_when_it_begins_even_if_it_was_written_down_later()
+    {
+        // Studio dalle 21 alle 23: "di solito verso le 23" direbbe l'ora in cui si smette. E una sessione aggiunta il giorno
+        // dopo con la sua ora di inizio un'ora ce l'ha.
+        var (fx, habit) = await SeedHabit();
+        var (start, end) = (new DateTime(2026, 1, 5, 21, 0, 0, DateTimeKind.Utc), new DateTime(2026, 1, 5, 23, 0, 0, DateTimeKind.Utc));
+        static long Ms(DateTime t) => new DateTimeOffset(t, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
+        foreach (var later in new[] { false, true })
+            await svc.RecordAsync(new Completion
+            {
+                HabitNodeId = habit.Id, CompletedAt = end, CompletedAtMs = Ms(end), StartedAt = start, StartedAtMs = Ms(start), EndedAt = end, EndedAtMs = Ms(end),
+                DurationSeconds = 7200, IsRetroactive = later,
+            });
+
+        var rows = await new HourlyDistributionQueryService(fx.Factory, fx.ResetTimes).GetHourlyAsync(habit.Id, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
+
+        Assert.Equal(2, rows[21]);
+        Assert.Equal(2, rows.Sum());
+        await fx.DisposeAsync();
+    }
 }

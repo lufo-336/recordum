@@ -7,6 +7,7 @@ using Recordum.Core.Time;
 
 namespace Recordum.Presentation.Tests.ViewModels.HabitScreen.Detail;
 
+[Collection(ProcessGlobalCultureCollection.Name)]
 public sealed class GoalProgressCardViewModelTests
 {
     private static HabitNode Habit(HabitType t = HabitType.Counter) => new()
@@ -40,7 +41,7 @@ public sealed class GoalProgressCardViewModelTests
     }
 
     [Fact]
-    public async Task No_goal_sets_IsEmpty_true_with_localized_message()
+    public async Task Without_a_goal_the_card_is_empty()
     {
         var vm = new GoalProgressCardViewModel(
             new FakeGoalService(),
@@ -52,7 +53,6 @@ public sealed class GoalProgressCardViewModelTests
         await vm.LoadAsync(Habit(), DayBoundary.Utc);
 
         Assert.True(vm.IsEmpty);
-        Assert.False(string.IsNullOrEmpty(vm.EmptyMessage));
     }
 
     [Fact]
@@ -235,5 +235,58 @@ public sealed class GoalProgressCardViewModelTests
         await vm.LoadAsync(habit, DayBoundary.Utc);
 
         Assert.True(vm.IsDone);
+    }
+
+    // ---- come si legge ----
+
+    private static async Task<GoalProgressCardViewModel> ReadAsync(Goal goal, MetricType type = MetricType.Decimal, string? unit = null, params CompletionValue[] values)
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 22, 12, 0, 0, TimeSpan.Zero));
+        var (habit, refData, metrics, completions, goals) = (Habit(), new FakeReferenceData(), new FakeMetricDefinitionService(), new FakeCompletionService(), new FakeGoalService());
+        refData.Units.Clear();
+        refData.Units.AddRange(Recordum.Data.SeedData.UnitOfMeasureSeed.All);
+        if (unit is not null)
+        {
+            var metric = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = habit.Id, Name = "m", Type = type, UnitOfMeasureId = refData.Units.Single(u => u.Code == unit).Id };
+            metrics.Store[metric.Id] = metric;
+            goal.MetricDefinitionId = metric.Id;
+            foreach (var v in values) v.MetricDefinitionId = metric.Id;
+        }
+        SeedActiveGoal(goals, habit.Id, goal);
+        foreach (var v in values)
+        {
+            SeedCompletion(completions, habit.Id, clock.UtcNow);
+            completions.Store.Values.Last().Values = [v];
+        }
+        var vm = new GoalProgressCardViewModel(goals, completions, metrics, refData, clock);
+        await vm.LoadAsync(habit, DayBoundary.Utc);
+        return vm;
+    }
+
+    [Fact]
+    public async Task The_progress_is_a_sentence_with_the_unit_once()
+    {
+        using var _ = new CultureScope("it-IT");
+        var open = () => new Goal { TargetValue = 8, PeriodType = GoalPeriodType.Open };
+        Assert.Equal("5,5 di 8 km", (await ReadAsync(open(), unit: "km", values: [new() { ValueDecimal = 3m }, new() { ValueDecimal = 2.5m }])).Progress);
+        Assert.Equal("1 h 30 min di 8 h", (await ReadAsync(open(), MetricType.Seconds, "hours", new CompletionValue { ValueSeconds = 5400 })).Progress);
+        Assert.Equal("2 di 8 volte", (await ReadAsync(open(), values: [new(), new()])).Progress);
+        Assert.Equal("0 di 1 volta", (await ReadAsync(new Goal { TargetValue = 1, PeriodType = GoalPeriodType.Open })).Progress);
+    }
+
+    [Fact]
+    public async Task The_period_and_what_is_left_of_it()
+    {
+        using var _ = new CultureScope("it-IT");
+        static Goal Fixed(int start, int end) => new() { TargetValue = 8, PeriodType = GoalPeriodType.Fixed, PeriodStart = new DateOnly(2026, 5, start), PeriodEnd = new DateOnly(2026, 5, end) };
+        async Task<(string, string)> Read(Goal g) { var vm = await ReadAsync(g); return (vm.PeriodLabel, vm.Remaining); }
+        Assert.Equal(("1–31 mag 2026", "Mancano 9 giorni"), await Read(Fixed(1, 31)));
+        Assert.Equal(("1–23 mag 2026", "Manca 1 giorno"), await Read(Fixed(1, 23)));
+        Assert.Equal(("1–22 mag 2026", "Ultimo giorno"), await Read(Fixed(1, 22)));
+        Assert.Equal(("1–20 mag 2026", "Finito"), await Read(Fixed(1, 20)));
+        Assert.Equal(("Oggi", ""), await Read(new Goal { TargetValue = 8, PeriodType = GoalPeriodType.Rolling, RollingDays = 1 }));
+        Assert.Equal(("Ultimi 7 giorni", ""), await Read(new Goal { TargetValue = 8, PeriodType = GoalPeriodType.Rolling, RollingDays = 7 }));
+        Assert.Equal(("Da sempre", ""), await Read(new Goal { TargetValue = 8, PeriodType = GoalPeriodType.Open }));
+        Assert.Equal("Raggiunto", (await ReadAsync(new Goal { TargetValue = 1, PeriodType = GoalPeriodType.Open }, values: new CompletionValue())).Remaining);
     }
 }

@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ch="clr-namespace:Recordum.UI.Charts"
+             x:Class="Recordum.UI.Charts.ChartView">
+  <Panel>
+    <TextBlock x:Name="Empty" Classes="help" IsVisible="False" TextWrapping="Wrap" TextAlignment="Center"
+               HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320"/>
+    <DockPanel x:Name="Body">
+      <WrapPanel x:Name="Legend" DockPanel.Dock="Bottom" Margin="0,8,0,0"/>
+      <ch:ChartPlot x:Name="Plot"/>
+    </DockPanel>
+  </Panel>
+</UserControl>

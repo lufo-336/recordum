@@ -111,19 +111,19 @@
                  Margin="0,12,0,4" FontSize="{DynamicResource FontSize.Small}" FontWeight="SemiBold"
                  Foreground="{DynamicResource Brush.TextMuted}"/>
 
-      <ItemsControl x:Name="TwoWeeksGrid" HorizontalAlignment="Left">
+      <ItemsControl x:Name="TwoWeeksGrid" HorizontalAlignment="Left" ItemsSource="{CompiledBinding Sessions.LastWeeks}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <UniformGrid Columns="7" Rows="2"/>
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:HeatmapCellViewModel">
-            <Border Classes="heat-cell" Classes.out="{CompiledBinding IsOutOfRange}"
+          <DataTemplate x:DataType="sess:SessionDayCell">
+            <Border Classes="heat-cell" Classes.out="{CompiledBinding IsAhead}"
                     Width="18" Height="18" CornerRadius="4" Margin="0,0,4,4">
               <Border.Background>
                 <MultiBinding Converter="{StaticResource HeatLevel}">
-                  <Binding Path="IntensityStep"/>
+                  <Binding Path="Level"/>
                   <Binding Path="$parent[phone:PhoneSessionTodayView].((vm:HabitScreenViewModel)DataContext).Node.Color"/>
                   <Binding Path="ActualThemeVariant" RelativeSource="{RelativeSource Self}"/>
                 </MultiBinding>

@@ -19,7 +19,7 @@ public sealed class SchedulingAwareStreakAggregatorTests
         TimeZoneInfo.CreateCustomTimeZone("Test+2", TimeSpan.FromHours(2), "Test+2", "Test+2");
 
     private static async Task<(DbFixture fx, SchedulingAwareStreakAggregator aggr, Guid habitId)> SeedAsync(
-        ScheduleType st, StreakMode sm, StreakRecovery sr, DateOnly created, int? weeklyTarget = null)
+        ScheduleType st, StreakMode sm, StreakRecovery sr, DateOnly created, int? weeklyTarget = null, string? days = null)
     {
         var clock = new FakeClock(new DateTimeOffset(created.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
         var fx = new DbFixture(clock);
@@ -45,6 +45,7 @@ public sealed class SchedulingAwareStreakAggregatorTests
             c.StreakMode = sm;
             c.StreakRecovery = sr;
             if (weeklyTarget is { } wt) c.ScheduleWeeklyTarget = wt;
+            if (days is not null) c.ScheduleDaysJson = days;
         });
 
         var aggr = BuildAggregator(fx, configs);
@@ -594,6 +595,88 @@ public sealed class SchedulingAwareStreakAggregatorTests
             Assert.False(runs[0].IsCurrent);
         }
         finally { await fx.DisposeAsync(); }
+    }
+
+    /// <summary>Il periodo in corso com'è <paramref name="now"/>, e quanti ce ne sono in tutto.</summary>
+    private static async Task<(int Current, int Runs)> CurrentAsync(DbFixture fx, SchedulingAwareStreakAggregator aggr, Guid habitId, DateOnly from, DateTime now)
+    {
+        ((FakeClock)fx.Clock).Set(new DateTimeOffset(now, TimeSpan.Zero));
+        var runs = await aggr.GetHistoryAsync(habitId, from, DateOnly.FromDateTime(now));
+        return (runs.SingleOrDefault(r => r.IsCurrent)?.Length ?? 0, runs.Count);
+    }
+
+    /// <summary>Alle nove di mattina i giorni di fila sono quelli di ieri: oggi non è ancora perso, e domani, se non
+    /// l'ha fatta, sì. Prima bastava aprire l'app prima di averla fatta per leggere «0».</summary>
+    [Fact]
+    public async Task A_day_still_going_is_not_a_missed_day()
+    {
+        var first = new DateOnly(2026, 4, 1);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.Daily, StreakMode.Daily, StreakRecovery.None, first);
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, first, "XXXX");
+
+        Assert.Equal((4, 1), await CurrentAsync(fx, aggr, habitId, first, new DateTime(2026, 4, 5, 9, 0, 0)));
+        Assert.Equal((0, 1), await CurrentAsync(fx, aggr, habitId, first, new DateTime(2026, 4, 6, 9, 0, 0)));
+        await SeedCompletionsAsync(fx, habitId, new DateOnly(2026, 4, 5), "X");
+        Assert.Equal((5, 1), await CurrentAsync(fx, aggr, habitId, first, new DateTime(2026, 4, 5, 22, 0, 0)));
+    }
+
+    /// <summary>Lunedì, mercoledì e venerdì: la domenica non si doveva fare niente, e i giorni di fila restano.</summary>
+    [Fact]
+    public async Task Days_off_do_not_end_the_run()
+    {
+        var monday = new DateOnly(2026, 4, 6);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.SpecificDays, StreakMode.Daily, StreakRecovery.None, monday, days: """["Mon","Wed","Fri"]""");
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, monday, "X.X.X");
+
+        Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 12, 9, 0, 0)));   // domenica
+        Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 13, 9, 0, 0)));   // lunedì, ancora da fare
+        Assert.Equal((0, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 14, 9, 0, 0)));   // martedì, lunedì saltato
+    }
+
+    /// <summary>A settimane: la settimana in corso non è persa finché non finisce, e vale appena ha il numero che chiede.</summary>
+    [Fact]
+    public async Task The_week_still_going_counts_as_soon_as_it_is_done_and_never_breaks_before_it_ends()
+    {
+        var monday = new DateOnly(2026, 4, 6);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.WeeklyX, StreakMode.Weekly, StreakRecovery.None, monday, weeklyTarget: 3);
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, monday, "X.X.X..X.X.X..X.X");   // due settimane intere, poi lunedì e mercoledì
+
+        Assert.Equal((2, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 23, 9, 0, 0)));   // giovedì
+        Assert.Equal((2, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 26, 9, 0, 0)));   // domenica mattina, ne manca una
+        Assert.Equal((0, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 27, 9, 0, 0)));   // lunedì: la settimana è finita con due
+        await SeedCompletionsAsync(fx, habitId, new DateOnly(2026, 4, 24), "X");
+        Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 24, 20, 0, 0)));  // venerdì, fatta la terza
+        Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 25, 9, 0, 0)));   // sabato, non raddoppia
+        Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 28, 9, 0, 0)));   // martedì dopo
+    }
+
+    /// <summary>Contando sia i giorni sia le settimane il numero sono giorni: la settimana raggiunta prima non ne aggiunge uno di passaggio.</summary>
+    [Fact]
+    public async Task Counting_both_a_week_reached_early_adds_no_passing_day()
+    {
+        var monday = new DateOnly(2026, 4, 6);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.SpecificDays, StreakMode.Both, StreakRecovery.None, monday, weeklyTarget: 3, days: """["Mon","Wed","Fri"]""");
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, monday, "X.X.X");
+
+        Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 10, 20, 0, 0)));
+        Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 11, 9, 0, 0)));   // sabato: giorno libero
+    }
+
+    /// <summary>«Manuale»: finché non lo dici tu, i giorni di fila non finiscono. «A occorrenze»: i giorni vuoti non contano.</summary>
+    [Theory]
+    [InlineData(StreakMode.Daily, StreakRecovery.Manual)]
+    [InlineData(StreakMode.Occurrences, StreakRecovery.None)]
+    public async Task A_run_that_nothing_has_closed_is_still_the_current_one(StreakMode mode, StreakRecovery recovery)
+    {
+        var first = new DateOnly(2026, 4, 1);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.Daily, mode, recovery, first);
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, first, "XX.X");
+        Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, first, new DateTime(2026, 4, 20, 9, 0, 0)));
     }
 
     [Fact]

@@ -75,7 +75,7 @@
          code-behind (UpdateColumns) dal ViewModel. -->
     <ScrollViewer Grid.Row="4" x:Name="ColumnsScroll" Margin="12,4,12,12"
                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-      <Grid x:Name="ColumnsGrid" ColumnDefinitions="0,0,0,0,0"
+      <Grid x:Name="ColumnsGrid" ColumnDefinitions="0,0,0,0,0,0"
             Width="{Binding #ColumnsScroll.Viewport.Width}">
         <Border x:Name="PanoramicaColumn" Grid.Column="0"
                 Background="{DynamicResource Brush.Background}"
@@ -162,7 +162,33 @@
           </Grid>
         </Border>
 
-        <Border x:Name="NoteColumn" Grid.Column="3"
+        <Border x:Name="DettaglioColumn" Grid.Column="3"
+                Background="{DynamicResource Brush.Background}"
+                BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,1,1" CornerRadius="6"
+                IsVisible="{CompiledBinding ShowDettaglio}">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" Height="30" ColumnDefinitions="*,Auto,Auto" Background="{DynamicResource Brush.Surface}">
+              <TextBlock Margin="12,0" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Small}" FontWeight="SemiBold"
+                         Text="{x:Static res:Strings.HabitScreen_Tab_Detail}" Foreground="{DynamicResource Brush.TextMuted}"/>
+              <Button Grid.Column="1" x:Name="DettaglioFocusButton" Classes="column-icon"
+                      Command="{CompiledBinding ToggleFocusCommand}" CommandParameter="{x:Static vm:HabitColumn.Dettaglio}"
+                      ToolTip.Tip="{x:Static res:Strings.HabitScreen_Focus}"
+                      AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Focus}">
+                <Path Data="{StaticResource Icon.Maximize2}" Classes="column-icon"/>
+              </Button>
+              <Button Grid.Column="2" x:Name="DettaglioCloseButton" Classes="column-icon"
+                      Command="{CompiledBinding ToggleColumnCommand}" CommandParameter="{x:Static vm:HabitColumn.Dettaglio}"
+                      ToolTip.Tip="{x:Static res:Strings.HabitScreen_Close}"
+                      AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Close}">
+                <Path Data="{StaticResource Icon.X}" Classes="column-icon"/>
+              </Button>
+            </Grid>
+            <!-- DetailColumnView, costruita da UpdateColumns solo a colonna aperta. -->
+            <Border x:Name="DettaglioHost"/>
+          </DockPanel>
+        </Border>
+
+        <Border x:Name="NoteColumn" Grid.Column="4"
                 Background="{DynamicResource Brush.Background}"
                 BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,1,1" CornerRadius="6"
                 IsVisible="{CompiledBinding ShowNote}">
@@ -188,7 +214,7 @@
           </DockPanel>
         </Border>
 
-        <Border x:Name="ConfiguraColumn" Grid.Column="4"
+        <Border x:Name="ConfiguraColumn" Grid.Column="5"
                 Background="{DynamicResource Brush.Background}"
                 BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,1,1" CornerRadius="6"
                 IsVisible="{CompiledBinding ShowConfigura}">

@@ -84,8 +84,7 @@ public class HabitScreenViewModelTests
             new FakeScaleTemplateService());
         return new HabitScreenViewModel(
             nodes, completions, timers, metrics, refData, configs,
-            noteSvc, goals, new IntensityRampResolver(),
-            new FakeStreakAggregator(), new FakeTrendQueryService(), new FakeHourlyDistributionQueryService(),
+            noteSvc, goals, new FakeStreakAggregator(), new FakeHabitSeriesQueryService(), new FakeHourlyDistributionQueryService(),
             abstinence, clock, bus, new FakeEditorAvailability(editorAvailable), settings, editor,
             new FakeHabitTreeQueryService(), new FakeDiaryService(), new FakeConfirmationDialog(),
             new FakeAttachmentService(), new FakePhotoImporter(), new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver(),
@@ -692,8 +691,8 @@ public class HabitScreenViewModelTests
             new FakeScreenColorPicker(), uiPrefs, new FakeScaleTemplateService());
         using var sut = new HabitScreenViewModel(
             nodes, new FakeCompletionService(), new FakeActiveTimerService(), metrics, refData, configs,
-            new FakeNoteService(), goals, new IntensityRampResolver(), new FakeStreakAggregator(),
-            new FakeTrendQueryService(), new FakeHourlyDistributionQueryService(), new FakeAbstinenceService(),
+            new FakeNoteService(), goals, new FakeStreakAggregator(),
+            new FakeHabitSeriesQueryService(), new FakeHourlyDistributionQueryService(), new FakeAbstinenceService(),
             clock, bus, new FakeEditorAvailability(true), settings, editor, new FakeHabitTreeQueryService(),
             new FakeDiaryService(), new FakeConfirmationDialog(), new FakeAttachmentService(), new FakePhotoImporter(),
             new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver());
@@ -701,14 +700,15 @@ public class HabitScreenViewModelTests
         var id = Guid.NewGuid();
         nodes.Store[id] = new HabitNode { Id = id, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "Gioco", Color = "#112233" };
         configs.Store[id] = new HabitConfig { HabitNodeId = id, ScheduleType = ScheduleType.Daily };
+        sut.IsDettaglioOpen = true;
         await sut.LoadAsync(id);
-        sut.Detail.ShowStreakPanels.Should().BeTrue();
+        sut.Detail.ShowRuns.Should().BeTrue();
 
         configs.Store[id].ScheduleType = ScheduleType.Free;
         bus.Publish(new Recordum.Plugins.Contracts.Events.HabitUpdatedPayload(id));
         await Task.Delay(30);
 
-        sut.Detail.ShowStreakPanels.Should().BeFalse();
+        sut.Detail.ShowRuns.Should().BeFalse();
         sut.Detail.ShowGoal.Should().BeFalse();
     }
 
@@ -732,8 +732,8 @@ public class HabitScreenViewModelTests
             new FakeScreenColorPicker(), uiPrefs, new FakeScaleTemplateService());
         using var sut = new HabitScreenViewModel(
             nodes, completions, new FakeActiveTimerService(), metrics, refData, configs,
-            new FakeNoteService(), goals, new IntensityRampResolver(), new FakeStreakAggregator(),
-            new FakeTrendQueryService(), new FakeHourlyDistributionQueryService(), new FakeAbstinenceService(),
+            new FakeNoteService(), goals, new FakeStreakAggregator(),
+            new FakeHabitSeriesQueryService(), new FakeHourlyDistributionQueryService(), new FakeAbstinenceService(),
             clock, bus, new FakeEditorAvailability(true), settings, editor, new FakeHabitTreeQueryService(),
             new FakeDiaryService(), new FakeConfirmationDialog(), new FakeAttachmentService(), new FakePhotoImporter(),
             new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver());
@@ -787,8 +787,8 @@ public class HabitScreenViewModelTests
             new FakeScreenColorPicker(), uiPrefs, new FakeScaleTemplateService());
         using var sut = new HabitScreenViewModel(
             nodes, completions, new FakeActiveTimerService(), metrics, refData, configs,
-            new FakeNoteService(), goals, new IntensityRampResolver(), new FakeStreakAggregator(),
-            new FakeTrendQueryService(), new FakeHourlyDistributionQueryService(), new FakeAbstinenceService(),
+            new FakeNoteService(), goals, new FakeStreakAggregator(),
+            new FakeHabitSeriesQueryService(), new FakeHourlyDistributionQueryService(), new FakeAbstinenceService(),
             clock, bus, new FakeEditorAvailability(true), settings, editor, new FakeHabitTreeQueryService(),
             new FakeDiaryService(), new FakeConfirmationDialog(), new FakeAttachmentService(), new FakePhotoImporter(),
             new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver());

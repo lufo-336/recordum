@@ -15,10 +15,11 @@ come proposte).
 | group | gruppo | abitudini composte insieme | |
 | streak | di fila | giorni consecutivi riusciti: "3 giorni di fila" | streak, serie (in italiano) |
 | days in a row (current streak) | giorni di fila | i giorni di fila in corso; sotto la cifra si dice sempre l'unità (TEL5-6) | serie attuale, "di fila" senza unità |
+| weeks in a row | settimane di fila | lo stesso quando si contano le settimane riuscite («N volte a settimana»): l'unità la dice il conteggio scelto | "giorni di fila" per delle settimane |
 | best, days (best streak) | record, giorni | il massimo raggiunto: "record: 12" | serie migliore |
 | days on goal (goal streak) | giorni a obiettivo | giorni di fila con l'obiettivo raggiunto | serie obiettivo |
 | streak (in Configure) | Giorni di fila | la riga di Configura e il conteggio ("Conteggio dei giorni di fila") | Modalità streak |
-| sets | serie | unità della palestra: "3 serie da 10" | serie per lo streak |
+| sets | serie | unità della palestra: "3 serie da 10"; solo dove le registrazioni si ripetono, sennò sono volte | serie per lo streak |
 | series (chart) | serie | una linea o un gruppo di barre in un grafico | |
 | records | registrazioni | più registrazioni nello stesso giorno | nomi delle serie |
 | relapse | ricaduta | la fine di un periodo di astinenza: "Ricaduta il 16 ott" | lapse, ho ceduto, gave in |

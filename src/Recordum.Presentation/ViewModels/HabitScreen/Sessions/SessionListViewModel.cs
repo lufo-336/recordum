@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Time;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
@@ -28,6 +29,9 @@ public sealed record SessionRowViewModel(
     /// <summary>Quello che legge l'accessibilità per la riga (TEL5-22): «2. 12:13–12:43 · 30:00».</summary>
     public string AccessibleName => $"{Number}. {TimeRangeText} · {DurationText}";
 }
+
+/// <summary>Un quadratino delle ultime settimane: quanto è pieno (0 = niente, 4 = il giorno più lungo) o un giorno che deve venire.</summary>
+public readonly record struct SessionDayCell(DateOnly Day, int Level, bool IsAhead);
 
 /// <summary>Elenco delle sessioni del giorno selezionato per un contatore a sessioni (TEL5-1): ordinate
 /// cronologicamente, numerate, con ora/intervallo e durata (o «aggiungi durata»), totale del giorno e apertura
@@ -53,6 +57,9 @@ public sealed partial class SessionListViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _summaryText = string.Empty;
     [ObservableProperty] private bool _isEmpty = true;
     [ObservableProperty] private SessionEditViewModel? _activeEdit;
+
+    /// <summary>La settimana scorsa e questa, da lunedì a domenica.</summary>
+    [ObservableProperty] private IReadOnlyList<SessionDayCell> _lastWeeks = [];
 
     public SessionListViewModel(
         ICompletionService completions,
@@ -85,7 +92,9 @@ public sealed partial class SessionListViewModel : ObservableObject, IDisposable
         AddQuickCommand.NotifyCanExecuteChanged();
 
         var list = await CompletionDay.ListAsync(_completions, habitNodeId, boundary, day, ct).ConfigureAwait(true);
+        var weeks = await LastWeeksAsync(habitNodeId, boundary.Today(_clock), ct).ConfigureAwait(true);
         if (generation != _generation) return;
+        LastWeeks = weeks;
 
         var ordered = list
             .OrderBy(c => c.StartedAtMs ?? c.CompletedAtMs)
@@ -103,6 +112,19 @@ public sealed partial class SessionListViewModel : ObservableObject, IDisposable
 
         SummaryText = HomeRowViewModel.FormatSessionsSummary(ordered.Count, totalSeconds);
         IsEmpty = ordered.Count == 0;
+    }
+
+    private async Task<IReadOnlyList<SessionDayCell>> LastWeeksAsync(Guid habitNodeId, DateOnly today, CancellationToken ct)
+    {
+        var first = SeriesBuckets.StartOf(today, SeriesSpan.Week).AddDays(-7);
+        var seconds = new Dictionary<DateOnly, long>();
+        for (var month = new DateOnly(first.Year, first.Month, 1); month <= today; month = month.AddMonths(1))
+            foreach (var d in await _completions.GetDailyMagnitudeAsync(habitNodeId, month.Year, month.Month, ct).ConfigureAwait(true))
+                if (d.Date >= first && d.Date <= today) seconds[d.Date] = d.Seconds;
+        var longest = seconds.Count == 0 ? 0 : seconds.Values.Max();
+        // Una sessione senza durata è avvenuta: il giorno non resta vuoto.
+        int Level(DateOnly day) => !seconds.TryGetValue(day, out var s) ? 0 : longest == 0 ? 1 : Math.Clamp((int)Math.Ceiling(4.0 * s / longest), 1, 4);
+        return [.. Enumerable.Range(0, 14).Select(i => first.AddDays(i)).Select(d => new SessionDayCell(d, Level(d), d > today))];
     }
 
     public Task ReloadAsync(CancellationToken ct = default) =>

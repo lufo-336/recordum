@@ -27,11 +27,7 @@ public static class MainWindowViewModelFactory
         var ats = new FakeActiveTimerService();
         var timerStatusBar = new TimerStatusBarViewModel(ats, clock, nodes, new FakeEventBus(), NullTickSourceFactory.Instance);
         var workspace = new WorkspaceViewModel(new FakeSubjectScreenFactory(), settings);
-        var charts = new ChartsWorkspaceViewModel(
-            new FakeChartService(), new FakeChartQueryService(),
-            new ExtensionPointRegistry(),
-            new ChartBuilderViewModel(new FakeChartService(), new FakeHabitTreeQueryService(), new FakeMetricDefinitionService(),
-                new FakeChartQueryService(), new ExtensionPointRegistry(), null));
+        var charts = new ViewModels.Charts.ChartRig().Workspace;
         var exportLauncher = new FakeExportDialogLauncher();
         var backupLauncher = launcher ?? new FakeBackupDialogLauncher();
         var backupLog = log ?? new FakeBackupLogService();

@@ -127,7 +127,6 @@ public static class RecordumServiceCollectionExtensions
         services.AddScoped<Recordum.Data.Maintenance.RetroactiveNoonBackfill>();
         services.AddScoped<Recordum.Data.Maintenance.AttachmentFileImport>();
         services.AddScoped<IScheduleEvaluator, Data.Services.Evaluators.ScheduleEvaluator>();
-        services.AddSingleton<IIntensityRampResolver, IntensityRampResolver>();
         services.AddKeyedScoped<IStreakModeEvaluator, Data.Services.Evaluators.DailyStreakModeEvaluator>(StreakMode.Daily);
         services.AddKeyedScoped<IStreakModeEvaluator, Data.Services.Evaluators.WeeklyStreakModeEvaluator>(StreakMode.Weekly);
         services.AddKeyedScoped<IStreakModeEvaluator, Data.Services.Evaluators.OccurrencesStreakModeEvaluator>(StreakMode.Occurrences);
@@ -142,9 +141,8 @@ public static class RecordumServiceCollectionExtensions
         services.AddKeyedScoped<IStreakRecoveryPolicy, Data.Services.Policies.ManualStreakRecoveryPolicy>(StreakRecovery.Manual);
         services.AddKeyedScoped<IStreakRecoveryPolicy, Data.Services.Policies.RetroactiveStreakRecoveryPolicy>(StreakRecovery.Retroactive);
         services.AddScoped<IStreakAggregator, Data.Services.Aggregators.SchedulingAwareStreakAggregator>();
-        services.AddScoped<ITrendQueryService, TrendQueryService>();
+        services.AddScoped<IHabitSeriesQueryService, HabitSeriesQueryService>();
         services.AddScoped<IHourlyDistributionQueryService, HourlyDistributionQueryService>();
-        services.AddScoped<IChartQueryService, ChartQueryService>();
         services.AddScoped<IExportQueryService, ExportQueryService>();
         services.AddScoped<IExportJobService, ExportJobService>();
         services.AddScoped<IReferenceDataQueryService, ReferenceDataQueryService>();
@@ -185,6 +183,7 @@ public static class RecordumServiceCollectionExtensions
         services.AddScoped<IQuickActionHandler>(_ => new OpenScreenQuickActionHandler(Core.Enums.HabitType.State));
         services.AddScoped<QuickActionHandlerSelector>();
 
+        services.AddTransient<Recordum.Presentation.Charts.ChartComposer>();
         services.AddTransient<ChartBuilderViewModel>();
         services.AddTransient<ChartsWorkspaceViewModel>();
 

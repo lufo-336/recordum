@@ -25,8 +25,9 @@ public static class ScaleText
         return list;
     }
 
+    /// <summary>Su una scala a numeri interi una media ha comunque i suoi decimali: «4» per 3,6 sarebbe un altro livello.</summary>
     public static string Number(ScaleTemplate s, decimal v) =>
-        v.ToString(s.Precision == ScalePrecision.Decimal ? "N2" : "N0", CultureInfo.CurrentCulture);
+        v.ToString(s.Precision == ScalePrecision.Decimal ? "N2" : v == Math.Truncate(v) ? "N0" : "N1", CultureInfo.CurrentCulture);
 
     public static string Short(ScaleTemplate s, decimal v)
     {

@@ -96,7 +96,13 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
 
     partial void OnIsDiarioOpenChanged(bool value) { OnColumnFlag(HabitColumn.Diario, value); NotifyShowFlags(); }
     partial void OnIsCronologiaOpenChanged(bool value) { OnColumnFlag(HabitColumn.Cronologia, value); NotifyShowFlags(); }
-    partial void OnIsDettaglioOpenChanged(bool value) { OnColumnFlag(HabitColumn.Dettaglio, value); NotifyShowFlags(); }
+    partial void OnIsDettaglioOpenChanged(bool value)
+    {
+        OnColumnFlag(HabitColumn.Dettaglio, value);
+        Detail.IsOpen = value;
+        if (value && !_restoringColumns) _ = LoadDetailAsync();   // ripristinando le colonne legge LoadAsync, sul soggetto nuovo
+        NotifyShowFlags();
+    }
     partial void OnIsNoteOpenChanged(bool value) { OnColumnFlag(HabitColumn.Note, value); NotifyShowFlags(); }
     partial void OnIsPanoramicaOpenChanged(bool value) { OnColumnFlag(HabitColumn.Panoramica, value); NotifyShowFlags(); }
     partial void OnIsConfiguraOpenChanged(bool value)
@@ -104,6 +110,19 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         OnColumnFlag(HabitColumn.Configura, value);
         if (value && !_restoringColumns) _ = LoadEditorAsync();
         NotifyShowFlags();
+    }
+
+    private async Task LoadDetailAsync()
+    {
+        try { await Detail.RefreshAsync().ConfigureAwait(true); }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"Detail load failed: {ex}"); }
+    }
+
+    // «Imposta un obiettivo…» nel Dettaglio: si fa in Configura, con la sua sezione già aperta.
+    private void OnGoalRequested(object? sender, EventArgs e)
+    {
+        Editor.Goal.IsExpanded = true;
+        IsConfiguraOpen = true;
     }
 
     /// <summary>Loads the Configura column's editor for the current subject. This wiring lived in
@@ -695,9 +714,8 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         IHabitConfigService configs,
         INoteService noteService,
         IGoalService goals,
-        IIntensityRampResolver ramp,
         IStreakAggregator streaks,
-        ITrendQueryService trend,
+        IHabitSeriesQueryService series,
         IHourlyDistributionQueryService hourly,
         IAbstinenceService abstinence,
         IClock clock,
@@ -739,7 +757,6 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(configs);
         ArgumentNullException.ThrowIfNull(noteService);
         ArgumentNullException.ThrowIfNull(goals);
-        ArgumentNullException.ThrowIfNull(ramp);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(resetTimes);
         ArgumentNullException.ThrowIfNull(events);
@@ -775,7 +792,8 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             new AbstinencePeriodListViewModel(abstinence, confirmationDialog, clock, ticks), clock);
         TimerControl = new TimerControlViewModel(timers, configs, clock, ticks, events);
         Notes = new NotesViewModel(noteService, events, clock, availability, attachments, photoImporter, openFileDialog, confirmationDialog, camera);
-        Detail = new DetailViewModel(goals, streaks, trend, hourly, completions, metrics, refData, ramp, configs, abstinence, clock, events, ticks);
+        Detail = new DetailViewModel(goals, streaks, series, hourly, completions, metrics, refData, configs, abstinence, clock, events, ticks, starts);
+        Detail.GoalRequested += OnGoalRequested;
         // Le figlie segnabili come nella Home: servono la query dei giorni del gruppo e il servizio di cestino delle righe.
         Panoramica = groupHistory is not null && purge is not null
             ? new PanoramicaViewModel(tree, goals, completions, metrics, refData, clock, nodes, purge, groupHistory,
@@ -791,7 +809,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             }
         };
         GroupFigures = groupHistory is null ? null : new Figures.GroupFiguresViewModel(groupHistory, clock);
-        Figures = new Figures.HabitFiguresViewModel(completions, streaks, abstinence, metrics, refData, goals, hourly, clock, ticks: ticks);
+        Figures = new Figures.HabitFiguresViewModel(completions, streaks, abstinence, metrics, refData, goals, hourly, series, clock, ticks: ticks);
         // "+ Registra" / journal gestures ask the host to open the matching column.
         TodayStrip.ActionRequested += OnTodayStripAction;
         Calendar = new CalendarNavigatorViewModel(clock) { MarkerProvider = LoadMarkersAsync };
@@ -827,6 +845,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         TodayStrip.ActionRequested -= OnTodayStripAction;
         if (QuickAdd is IDisposable qd) qd.Dispose();
         Notes.Dispose();
+        Detail.GoalRequested -= OnGoalRequested;
         Detail.Dispose();
         Records.Dispose();
         PeriodRecords.Dispose(); // anche l'elenco del periodo può avere la riga "In corso" col suo orologio
@@ -1115,7 +1134,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     {
         var reloads = new List<Task>
         {
-            Detail.LoadAsync(node, _dayBoundary, CancellationToken.None),
+            Detail.LoadAsync(node, _dayBoundary),
             Calendar.JumpAsync(),
             ReloadHistoryAsync(CancellationToken.None),
             Records.ReloadAsync(),

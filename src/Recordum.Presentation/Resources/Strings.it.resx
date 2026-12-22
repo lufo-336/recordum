@@ -930,16 +930,7 @@ Dettagli: {0}</value>
     <value>Dettaglio</value>
   </data>
   <data name="Detail.GoalCard.NoGoal.Title" xml:space="preserve">
-    <value>Nessun goal attivo</value>
-  </data>
-  <data name="Detail.GoalCard.NoGoal.Hint" xml:space="preserve">
-    <value>Impostane uno in Configura → Goal</value>
-  </data>
-  <data name="Detail.GoalCard.Period.ThisWeek" xml:space="preserve">
-    <value>Questa settimana</value>
-  </data>
-  <data name="Detail.GoalCard.Period.Last30Days" xml:space="preserve">
-    <value>Ultimi 30 giorni</value>
+    <value>Nessun obiettivo.</value>
   </data>
   <data name="Detail.GoalCard.Period.LastNDays" xml:space="preserve">
     <value>Ultimi {0} giorni</value>
@@ -948,22 +939,16 @@ Dettagli: {0}</value>
     <value>Da sempre</value>
   </data>
   <data name="Detail.GoalCard.DaysLeft" xml:space="preserve">
-    <value>{0}gg rimanenti</value>
+    <value>Mancano {0} giorni</value>
   </data>
   <data name="Detail.GoalCard.Done" xml:space="preserve">
-    <value>Completato</value>
+    <value>Raggiunto</value>
   </data>
   <data name="Detail.Streak.Current" xml:space="preserve">
     <value>Di fila ora</value>
   </data>
   <data name="Detail.Streak.Longest" xml:space="preserve">
     <value>Record di fila</value>
-  </data>
-  <data name="Detail.Streak.Runs90" xml:space="preserve">
-    <value>Cicli (90gg)</value>
-  </data>
-  <data name="Detail.Streak.Lapses90" xml:space="preserve">
-    <value>Ricadute (90 g)</value>
   </data>
   <data name="Abstinence.Start" xml:space="preserve">
     <value>Inizio</value>
@@ -1029,28 +1014,22 @@ Dettagli: {0}</value>
     <value>sec</value>
   </data>
   <data name="Detail.Streak.Empty" xml:space="preserve">
-    <value>Ancora nessun giorno di fila</value>
-  </data>
-  <data name="Detail.Streak.Days" xml:space="preserve">
-    <value>{0} giorni</value>
+    <value>Ancora nessun giorno di fila.</value>
   </data>
   <data name="Detail.Trend.Range.30d" xml:space="preserve">
-    <value>30g</value>
+    <value>30 giorni</value>
   </data>
   <data name="Detail.Trend.Range.90d" xml:space="preserve">
-    <value>90g</value>
+    <value>90 giorni</value>
   </data>
   <data name="Detail.Trend.Range.1y" xml:space="preserve">
-    <value>1a</value>
-  </data>
-  <data name="Detail.Trend.Empty" xml:space="preserve">
-    <value>Dati insufficienti</value>
+    <value>Un anno</value>
   </data>
   <data name="Detail.Hourly.Title" xml:space="preserve">
-    <value>Ora del giorno</value>
+    <value>A che ora</value>
   </data>
   <data name="Detail.Hourly.Empty" xml:space="preserve">
-    <value>Nessuna registrazione dal vivo nel periodo</value>
+    <value>Nessun'ora in questo periodo: le registrazioni aggiunte dopo non ne hanno una.</value>
   </data>
   <data name="Workspace.Home" xml:space="preserve">
     <value>Home</value>
@@ -1134,10 +1113,10 @@ Dettagli: {0}</value>
     <value>Conteggio</value>
   </data>
   <data name="Charts.Builder.SaveError" xml:space="preserve">
-    <value>Impossibile salvare il grafico. Controlla le serie e riprova.</value>
+    <value>Il grafico non è stato salvato. Riprova.</value>
   </data>
   <data name="Charts.Builder.HabitsLoadError" xml:space="preserve">
-    <value>Impossibile caricare le abitudini. Riapri il builder per riprovare.</value>
+    <value>Non è stato possibile leggere le abitudini. Chiudi e riprova.</value>
   </data>
   <data name="Charts.Builder.PickHabit" xml:space="preserve">
     <value>Scegli un'abitudine…</value>
@@ -3046,7 +3025,7 @@ Dettagli: {0}</value>
     <value>Libera (solo storico)</value>
   </data>
   <data name="Schedule.Free.Help" xml:space="preserve">
-    <value>Niente serie, mai da fare.</value>
+    <value>Niente giorni di fila, mai da fare.</value>
   </data>
   <data name="Schedule.Free.Short" xml:space="preserve">
     <value>Libera</value>
@@ -3740,5 +3719,161 @@ Dettagli: {0}</value>
   </data>
   <data name="Head.More" xml:space="preserve">
     <value>Altre azioni</value>
+  </data>
+  <data name="Chart.Measure.Days" xml:space="preserve">
+    <value>Giorni</value>
+  </data>
+  <data name="Chart.Measure.FreeDays" xml:space="preserve">
+    <value>Giorni liberi</value>
+  </data>
+  <data name="Chart.Measure.Times" xml:space="preserve">
+    <value>Volte</value>
+  </data>
+  <data name="Chart.Measure.Time" xml:space="preserve">
+    <value>Tempo</value>
+  </data>
+  <data name="Chart.Measure.Sessions" xml:space="preserve">
+    <value>Sessioni</value>
+  </data>
+  <data name="Chart.Measure.Sets" xml:space="preserve">
+    <value>Serie</value>
+  </data>
+  <data name="Chart.Measure.Highest" xml:space="preserve">
+    <value>{0}, il più alto</value>
+  </data>
+  <data name="Chart.Per.Day" xml:space="preserve">
+    <value>{0} al giorno</value>
+  </data>
+  <data name="Chart.Per.Week" xml:space="preserve">
+    <value>{0} a settimana</value>
+  </data>
+  <data name="Chart.Per.Month" xml:space="preserve">
+    <value>{0} al mese</value>
+  </data>
+  <data name="Chart.SoFar" xml:space="preserve">
+    <value>{0} (in corso)</value>
+  </data>
+  <data name="Chart.Average" xml:space="preserve">
+    <value>In media {0}.</value>
+  </data>
+  <data name="Chart.Before.30" xml:space="preserve">
+    <value>Nei 30 giorni prima: {0}.</value>
+  </data>
+  <data name="Chart.Before.90" xml:space="preserve">
+    <value>Nei 90 giorni prima: {0}.</value>
+  </data>
+  <data name="Chart.Before.Year" xml:space="preserve">
+    <value>L'anno prima: {0}.</value>
+  </data>
+  <data name="Count.Times.One" xml:space="preserve">
+    <value>1 volta</value>
+  </data>
+  <data name="Count.Times.Many" xml:space="preserve">
+    <value>{0} volte</value>
+  </data>
+  <data name="Count.Sets.One" xml:space="preserve">
+    <value>1 serie</value>
+  </data>
+  <data name="Count.Sets.Many" xml:space="preserve">
+    <value>{0} serie</value>
+  </data>
+  <data name="Count.FreeDays.One" xml:space="preserve">
+    <value>1 giorno libero</value>
+  </data>
+  <data name="Chart.Measure.Average" xml:space="preserve">
+    <value>{0}, media</value>
+  </data>
+  <data name="Chart.Goal" xml:space="preserve">
+    <value>Obiettivo: {0}</value>
+  </data>
+  <data name="Detail.Trend.Title" xml:space="preserve">
+    <value>Andamento</value>
+  </data>
+  <data name="Detail.Trend.Measure" xml:space="preserve">
+    <value>Che cosa mostrare</value>
+  </data>
+  <data name="Schedule.WeeklyX.One" xml:space="preserve">
+    <value>1 volta a settimana</value>
+  </data>
+  <data name="Detail.Runs.Title" xml:space="preserve">
+    <value>I periodi più lunghi</value>
+  </data>
+  <data name="Detail.Periods.Title" xml:space="preserve">
+    <value>Periodi</value>
+  </data>
+  <data name="Detail.Periods.TitleLast" xml:space="preserve">
+    <value>Periodi, gli ultimi {0} di {1}</value>
+  </data>
+  <data name="Detail.Periods.Caption" xml:space="preserve">
+    <value>In media {0}. Il più lungo: {1}.</value>
+  </data>
+  <data name="Detail.Run.Since" xml:space="preserve">
+    <value>dal {0}, in corso</value>
+  </data>
+  <data name="Detail.Hourly.Usual" xml:space="preserve">
+    <value>Di solito verso le {0}.</value>
+  </data>
+  <data name="Detail.GoalCard.NoGoal.Set" xml:space="preserve">
+    <value>Imposta un obiettivo…</value>
+  </data>
+  <data name="Detail.GoalCard.DaysLeft.One" xml:space="preserve">
+    <value>Manca 1 giorno</value>
+  </data>
+  <data name="Detail.GoalCard.LastDay" xml:space="preserve">
+    <value>Ultimo giorno</value>
+  </data>
+  <data name="Detail.GoalCard.Over" xml:space="preserve">
+    <value>Finito</value>
+  </data>
+  <data name="Chart.OneDay.Done" xml:space="preserve">
+    <value>fatto</value>
+  </data>
+  <data name="Chart.OneDay.Free" xml:space="preserve">
+    <value>libero</value>
+  </data>
+  <data name="Chart.Line.Average" xml:space="preserve">
+    <value>in media {0}</value>
+  </data>
+  <data name="Chart.Line.Total" xml:space="preserve">
+    <value>in tutto {0}</value>
+  </data>
+  <data name="Chart.Line.Between" xml:space="preserve">
+    <value>da {0} a {1}</value>
+  </data>
+  <data name="Chart.Line.Nothing" xml:space="preserve">
+    <value>niente in questo periodo</value>
+  </data>
+  <data name="Chart.Line.Gone" xml:space="preserve">
+    <value>la sua abitudine non c'è più</value>
+  </data>
+  <data name="Chart.Line.NoSum" xml:space="preserve">
+    <value>non si somma: in questo tipo di grafico non c'è</value>
+  </data>
+  <data name="Charts.ReadError" xml:space="preserve">
+    <value>Non è stato possibile leggere questo grafico. Riprova fra poco.</value>
+  </data>
+  <data name="Charts.Delete.Title" xml:space="preserve">
+    <value>Eliminare questo grafico?</value>
+  </data>
+  <data name="Charts.Delete.Message" xml:space="preserve">
+    <value>«{0}» sparisce per sempre. Le abitudini e le loro registrazioni restano.</value>
+  </data>
+  <data name="Chart.NoRenderer" xml:space="preserve">
+    <value>I grafici non sono partiti. Chiudi Recordum e riaprilo.</value>
+  </data>
+  <data name="Figures.CurrentStreakWeeks" xml:space="preserve">
+    <value>settimane di fila</value>
+  </data>
+  <data name="Figures.BestStreakWeeks" xml:space="preserve">
+    <value>record, settimane</value>
+  </data>
+  <data name="Figures.TimesToday" xml:space="preserve">
+    <value>volte oggi</value>
+  </data>
+  <data name="Figures.TimesTotal" xml:space="preserve">
+    <value>volte in tutto</value>
+  </data>
+  <data name="Detail.Streak.EmptyWeeks" xml:space="preserve">
+    <value>Ancora nessuna settimana di fila.</value>
   </data>
 </root>

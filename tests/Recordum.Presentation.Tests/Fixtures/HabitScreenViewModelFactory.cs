@@ -79,6 +79,7 @@ public static class HabitScreenViewModelFactory
         var bus = new FakeEventBus();
         var tree = new FakeHabitTreeQueryService();
         var refData = new FakeReferenceData();
+        var series = new FakeHabitSeriesQueryService();
         var editor = new HabitEditorViewModel(
             nodes, configService, goals, metrics, new FakeNotificationService(), new FakeTagService(),
             settings, refData, new RecentColorStore(settings), new FavoriteColorStore(settings),
@@ -86,18 +87,18 @@ public static class HabitScreenViewModelFactory
 
         var vm = new HabitScreenViewModel(
             nodes, completions, timers, metrics, refData, configService,
-            noteService, goals, new IntensityRampResolver(),
-            new FakeStreakAggregator(), new FakeTrendQueryService(), new FakeHourlyDistributionQueryService(),
+            noteService, goals, new FakeStreakAggregator(), series, new FakeHourlyDistributionQueryService(),
             abstinence, clock, bus, new FakeEditorAvailability(), settings, editor,
             tree, new FakeDiaryService(), new FakeConfirmationDialog(),
             new FakeAttachmentService(), new FakePhotoImporter(), new FakeTagService(), new FakeOpenFileDialog(), uiPrefs,
             resetTimes ?? new FakeResetTimeResolver(boundary), ticks, groupHistory, new FakePurgeService(), quickActions, starts);
 
-        return new HabitScreenRig(vm, nodes, completions, noteService, configService, metrics, clock, abstinence, bus, tree, goals, refData);
+        return new HabitScreenRig(vm, nodes, completions, noteService, configService, metrics, clock, abstinence, bus, tree, goals, refData, series);
     }
 }
 
 public sealed record HabitScreenRig(
     HabitScreenViewModel Vm, FakeHabitNodeService Nodes, FakeCompletionService Completions, FakeNoteService Notes,
     FakeHabitConfigService Configs, FakeMetricDefinitionService Metrics, FakeClock Clock, FakeAbstinenceService Abstinence,
-    FakeEventBus Bus, FakeHabitTreeQueryService Tree, FakeGoalService Goals, FakeReferenceData RefData);
+    FakeEventBus Bus, FakeHabitTreeQueryService Tree, FakeGoalService Goals, FakeReferenceData RefData,
+    FakeHabitSeriesQueryService Series);

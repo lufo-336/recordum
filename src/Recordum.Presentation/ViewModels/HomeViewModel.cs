@@ -13,6 +13,7 @@ using Recordum.Core.Models;
 using Recordum.Core.Time;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.HabitEditor;
@@ -862,10 +863,9 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private void RefreshHead()
     {
         var culture = CultureInfo.CurrentCulture;
-        string LongDay(DateOnly day) => CompletionDay.LongLabel(day, culture);
 
         var onActive = ActiveTab == HomeTab.Active;
-        var selected = onActive && _today is not null && DaysBack > 0 ? LongDay(SelectedDay) : null;
+        var selected = onActive && _today is not null && DaysBack > 0 ? DayText.Long(SelectedDay) : null;
         Title = ActiveTab switch
         {
             HomeTab.Archived => Strings.Home_Tab_Archived,
@@ -874,7 +874,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         };
 #pragma warning disable CA1863 // stringhe localizzate, una volta per ricostruzione
         DateLabel = !onActive || _today is not { } today ? string.Empty
-            : DaysBack == 0 ? LongDay(today)
+            : DaysBack == 0 ? DayText.Long(today)
             : DaysBack == 1 ? Strings.Home_Day_Yesterday
             : string.Format(culture, Strings.Home_Day_DaysAgo, DaysBack);
         PastDayBanner = selected is null ? null : string.Format(culture, Strings.Home_PastDay_Banner, selected);
@@ -889,7 +889,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
                 var name = day.ToDateTime(TimeOnly.MinValue).ToString("ddd", culture);
                 cells.Add(new DayHeaderCell(
                     back == 0 ? Strings.Home_StripHeader_Today : name,
-                    culture.TextInfo.ToLower(name[..1]), LongDay(day), back, back == 0, back == DaysBack));
+                    culture.TextInfo.ToLower(name[..1]), DayText.Long(day), back, back == 0, back == DaysBack));
             }
             DayHeader = cells.MoveToImmutable();
         }
