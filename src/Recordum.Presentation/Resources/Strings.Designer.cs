@@ -213,7 +213,6 @@ public static class Strings
     public static string Home_NoResults_Clear => Get("Home.NoResults.Clear");
     public static string Home_TagFilter_Clear => Get("Home.TagFilter.Clear");
     public static string Home_NewMenu_Label => Get("Home.NewMenu.Label");
-    public static string Rail_Diary_ComingSoon => Get("Rail.Diary.ComingSoon");
     public static string Unlock_LostPassphrase => Get("Unlock.LostPassphrase");
 
     // Settings
@@ -1349,6 +1348,27 @@ public static class Strings
     public static string Chart_Caption_Week => Get("Chart.Caption.Week");
     public static string Chart_Caption_Month => Get("Chart.Caption.Month");
     public static string Charts_NoSum => Get("Charts.NoSum");
+    public static string Diary_Words_One => Get("Diary.Words.One");
+    public static string Diary_Words_Many => Get("Diary.Words.Many");
+    public static string Diary_DraftSaved => Get("Diary.DraftSaved");
+    public static string Diary_Hint_Window => Get("Diary.Hint.Window");
+    public static string Diary_Hint_FullScreen => Get("Diary.Hint.FullScreen");
+    public static string Diary_Bar => Get("Diary.Bar");
+    public static string Diary_FullScreen => Get("Diary.FullScreen");
+    public static string Diary_FullScreen_Leave => Get("Diary.FullScreen.Leave");
+    public static string Diary_ToColumn => Get("Diary.ToColumn");
+    public static string Diary_Toolbar_SmallHeading => Get("Diary.Toolbar.SmallHeading");
+    public static string Diary_Toolbar_Bold => Get("Diary.Toolbar.Bold");
+    public static string Diary_Toolbar_Italic => Get("Diary.Toolbar.Italic");
+    public static string Diary_Toolbar_NumberedList => Get("Diary.Toolbar.NumberedList");
+    public static string Diary_Toolbar_Quote => Get("Diary.Toolbar.Quote");
+    public static string Rail_Diary_None => Get("Rail.Diary.None");
+    public static string Rail_Diary_Create => Get("Rail.Diary.Create");
+    public static string Shortcut_Key_CtrlEnter => Get("Shortcut.Key.CtrlEnter");
+    public static string Shortcut_Key_CtrlShiftB => Get("Shortcut.Key.CtrlShiftB");
+    public static string Shortcut_SaveEntry => Get("Shortcut.SaveEntry");
+    public static string Shortcut_FullScreen => Get("Shortcut.FullScreen");
+    public static string Shortcut_DiaryBar => Get("Shortcut.DiaryBar");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

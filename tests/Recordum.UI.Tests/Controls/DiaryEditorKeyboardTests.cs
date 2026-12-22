@@ -180,4 +180,30 @@ public class DiaryEditorKeyboardTests
         editor.CaretOffset.Should().Be(13);
         raised.Should().BeGreaterThan(0);
     }
+
+    /// <summary>AvaloniaEdit ha dentro un pannello di ricerca, in inglese e col suo stile, che si apre con Ctrl+F e si prende Esc
+    /// anche da chiuso. Il diario non ha una ricerca nel testo: Esc è della finestra.</summary>
+    [AvaloniaTheory]
+    [InlineData(RawInputModifiers.Control)]
+    [InlineData(RawInputModifiers.Meta)]
+    public void The_editor_brings_no_search_panel_and_leaves_Esc_to_the_window(RawInputModifiers modifiers)
+    {
+        var (editor, window) = Show("ciao", 4);
+        Press(window, PhysicalKey.F, modifiers);
+        editor.GetLogicalDescendants().OfType<TextEditor>().Single().SearchPanel.IsOpened.Should().BeFalse();
+
+        var reached = false;
+        window.KeyDown += (_, e) => reached |= e.Key == Key.Escape;
+        Press(window, PhysicalKey.Escape);
+        reached.Should().BeTrue();
+    }
+
+    /// <summary>Una riga qui è un paragrafo intero, e la scorciatoia non è scritta da nessuna parte.</summary>
+    [AvaloniaFact]
+    public void Ctrl_D_does_not_delete_the_paragraph()
+    {
+        var (editor, window) = Show("Siamo partiti presto.\nPoi il lago.", 3);
+        Press(window, PhysicalKey.D, RawInputModifiers.Control);
+        Text(editor).Should().Be("Siamo partiti presto.\nPoi il lago.");
+    }
 }

@@ -6,7 +6,6 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Backup;
 using Recordum.Presentation.ViewModels.Export;
-using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
 using Recordum.Presentation.ViewModels.Settings;
 using Recordum.Presentation.ViewModels.Timer;
 using Recordum.Presentation.ViewModels.Workspace;
@@ -26,17 +25,30 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public WorkspaceViewModel Workspace { get; }
     public TimerStatusBarViewModel TimerStatusBar { get; }
     public Charts.ChartsWorkspaceViewModel Charts { get; }
+
+    /// <summary>«Diario» nella barra a sinistra.</summary>
+    public DiaryEntranceViewModel Diary { get; }
     public BackupHistoryViewModel BackupHistory { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHomeWorkspace))]
     [NotifyPropertyChangedFor(nameof(IsChartsWorkspace))]
     [NotifyPropertyChangedFor(nameof(IsBackupHistoryWorkspace))]
+    [NotifyPropertyChangedFor(nameof(IsTodayShown))]
+    [NotifyPropertyChangedFor(nameof(IsDiaryShown))]
+    [NotifyPropertyChangedFor(nameof(IsFullScreen))]
     private AppWorkspace _currentWorkspace = AppWorkspace.Home;
 
     public bool IsHomeWorkspace => CurrentWorkspace == AppWorkspace.Home;
     public bool IsChartsWorkspace => CurrentWorkspace == AppWorkspace.Charts;
     public bool IsBackupHistoryWorkspace => CurrentWorkspace == AppWorkspace.BackupHistory;
+
+    /// <summary>Quale voce della barra è accesa: «Diario» mentre si guarda la sua pagina, altrimenti «Oggi».</summary>
+    public bool IsDiaryShown => IsHomeWorkspace && Workspace.IsDiaryPageShown;
+    public bool IsTodayShown => IsHomeWorkspace && !Workspace.IsDiaryPageShown;
+
+    /// <summary>Un diario a schermo intero: la finestra è solo la sua pagina.</summary>
+    public bool IsFullScreen => IsHomeWorkspace && Workspace.IsFullScreen;
 
     /// <summary>Hides the left icon ribbon (the 44px Home/Charts/Backup strip). Toggled by the
     /// title-bar ☰. Independent of the Home-tree sidebar collapse (<see cref="WorkspaceViewModel.SidebarCollapsed"/>),
@@ -49,6 +61,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         TimerStatusBarViewModel timerStatusBar,
         WorkspaceViewModel workspace,
         Charts.ChartsWorkspaceViewModel charts,
+        DiaryEntranceViewModel diary,
         IExportDialogLauncher exportLauncher,
         IBackupDialogLauncher backupLauncher,
         BackupHistoryViewModel backupHistory,
@@ -60,6 +73,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(timerStatusBar);
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(charts);
+        ArgumentNullException.ThrowIfNull(diary);
         ArgumentNullException.ThrowIfNull(exportLauncher);
         ArgumentNullException.ThrowIfNull(backupLauncher);
         ArgumentNullException.ThrowIfNull(backupHistory);
@@ -70,6 +84,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         TimerStatusBar = timerStatusBar;
         Workspace = workspace;
         Charts = charts;
+        Diary = diary;
+        Diary.DiaryChosen += OnDiaryChosen;
+        Diary.DiaryCreated += OnDiaryCreated;
         _exportLauncher = exportLauncher;
         _backupLauncher = backupLauncher;
         BackupHistory = backupHistory;
@@ -95,22 +112,84 @@ public sealed partial class MainWindowViewModel : ObservableObject
             if (e.PropertyName is nameof(WorkspaceViewModel.ActiveSubjectTab)
                 or nameof(WorkspaceViewModel.SidebarCollapsed) or nameof(WorkspaceViewModel.SidebarWidth))
                 await Workspace.SaveStateAsync().ConfigureAwait(true);
+            else if (e.PropertyName == nameof(WorkspaceViewModel.IsFullScreen))
+                OnPropertyChanged(nameof(IsFullScreen));
+            else if (e.PropertyName == nameof(WorkspaceViewModel.IsDiaryPageShown))
+            {
+                OnPropertyChanged(nameof(IsDiaryShown));
+                OnPropertyChanged(nameof(IsTodayShown));
+            }
         };
     }
 
+    /// <summary>«Oggi» nella barra: riporta all'elenco di oggi da qualunque cosa lo copra (le Statistiche, la pagina del
+    /// diario, una colonna a tutta finestra). Dall'elenco stesso lo chiude e lo riapre, per dare posto all'abitudine.</summary>
     [RelayCommand]
     private void ShowHome()
     {
-        // Model A: from Charts/Backup, ⌂ returns to the Home workspace. When already on Home it
-        // collapses/expands the tree sidebar, so an open habit's columns + focus can fill the window
-        // (collapse) and the sidebar comes back (expand). The title-bar ☰ does the same toggle.
-        // To make the *tree* fill the window instead, close the tab (✕ / Ctrl+W) or click empty tree space.
-        if (CurrentWorkspace != AppWorkspace.Home)
+        if (IsHomeWorkspace && !Workspace.IsFocusZen) Workspace.ToggleSidebar();
+        else UncoverHome();
+    }
+
+    /// <summary>Ctrl+1/2/3: chi sceglie un elenco lo vuole vedere, anche se l'aveva chiuso.</summary>
+    [RelayCommand]
+    private void ShowList()
+    {
+        UncoverHome();
+        Workspace.SidebarCollapsed = false;
+    }
+
+    private void UncoverHome()
+    {
+        CurrentWorkspace = AppWorkspace.Home;
+        Workspace.ActiveSubjectTab?.Screen.ExitFocusCommand.Execute(null);
+    }
+
+    // Lo schermo intero è della pagina che si guarda: andando altrove finisce.
+    partial void OnCurrentWorkspaceChanged(AppWorkspace value)
+    {
+        if (value != AppWorkspace.Home) Workspace.ActiveSubjectTab?.Screen.LeaveFullScreen();
+    }
+
+    /// <summary>F11, solo con un diario davanti.</summary>
+    [RelayCommand]
+    private void ToggleFullScreen()
+    {
+        if (IsHomeWorkspace) Workspace.ActiveSubjectTab?.Screen.ToggleFullScreenCommand.Execute(null);
+    }
+
+    /// <summary>Ctrl+Maiusc+B, solo con un diario davanti.</summary>
+    [RelayCommand]
+    private void ToggleDiaryBar()
+    {
+        if (IsHomeWorkspace) Workspace.ActiveSubjectTab?.Screen.ToggleDiaryBarCommand.Execute(null);
+    }
+
+    private async void OnDiaryChosen(object? sender, DiaryChoice diary)
+    {
+        try { await OpenDiaryAsync(diary.Id, diary.Name).ConfigureAwait(true); }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnDiaryChosen failed: {ex}"); }
+    }
+
+    private async void OnDiaryCreated(object? sender, Guid id)
+    {
+        try
         {
-            CurrentWorkspace = AppWorkspace.Home;
-            return;
+            await Home.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await OpenDiaryAsync(id, ResolveTitle(id, WorkspaceTabKind.Habit)).ConfigureAwait(true);
         }
-        Workspace.ToggleSidebar();
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnDiaryCreated failed: {ex}"); }
+    }
+
+    /// <summary>La pagina del diario sul giorno di oggi; una scrittura lasciata a metà su un altro giorno resta dov'è.</summary>
+    private async Task OpenDiaryAsync(Guid id, string name)
+    {
+        CurrentWorkspace = AppWorkspace.Home;
+        await Workspace.OpenSubjectAsync(id, WorkspaceTabKind.Habit, name).ConfigureAwait(true);
+        if (Workspace.Tabs.FirstOrDefault(t => t.SubjectId == id)?.Screen is not { HasNode: true } screen) return;
+        if (screen.SelectedDay != screen.CurrentDay && !screen.HasWritingInProgress)
+            await screen.SelectDayAsync(screen.CurrentDay).ConfigureAwait(true);
+        screen.OpenDiaryPage();
     }
 
     /// <summary>Ctrl+W: chiude la scheda che si sta guardando; dalle Statistiche le schede non si vedono, e non se ne chiude una.</summary>
@@ -184,28 +263,29 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Dopo un'apertura fatta dall'utente dalla Home (onda "Giornata", A1; GIO-6): vince il giorno della Home,
     /// oggi compreso. Unica eccezione: una schermata con una scrittura in corso su un altro giorno (bozza del diario, nota
-    /// del giorno non salvata) resta dov'è, senza domande. Se l'utente aveva chiesto di registrare e l'astinenza è in
-    /// corso, la schermata propone la ricaduta, con la data su cui si trova. Un gruppo resta su oggi, come la sua
-    /// Panoramica.</summary>
+    /// del giorno non salvata) resta dov'è, senza domande. Se l'utente aveva chiesto di registrare, la schermata mette davanti
+    /// dove si fa, sul giorno su cui si trova. Un gruppo resta su oggi, come la sua Panoramica.</summary>
     private async Task LandOnHomeDayAsync(HomeRowViewModel row, bool recording)
     {
         if (row.IsGroup) return;
         if (Workspace.Tabs.FirstOrDefault(t => t.SubjectId == row.HabitNodeId)?.Screen is not { HasNode: true } screen) return;
         var day = row.RecordDay ?? screen.CurrentDay;
         if (screen.SelectedDay != day && !screen.HasWritingInProgress) await screen.SelectDayAsync(day).ConfigureAwait(true);
-        if (recording && screen.QuickAdd is AbstinenceQuickAddViewModel abstinence) abstinence.RequestLapsePrompt();
+        if (recording) screen.StartRecording();
     }
 
     private static WorkspaceTabKind KindOf(HomeRowViewModel row)
         => row.IsGroup ? WorkspaceTabKind.Group : WorkspaceTabKind.Habit;
 
-    // Clic sulla riga già scelta: niente si apre, ma la schermata torna sul giorno della Home (GIO-6).
+    // Clic sulla riga già scelta: la sua schermata torna davanti, se nel frattempo se n'era aperta un'altra, e sul giorno
+    // della Home (GIO-6).
     private async void OnSelectedRowClicked(object? sender, Guid habitNodeId)
     {
         try
         {
-            if (Home.SelectedRow is { } row && row.HabitNodeId == habitNodeId)
-                await LandOnHomeDayAsync(row, recording: false).ConfigureAwait(true);
+            if (Home.SelectedRow is not { } row || row.HabitNodeId != habitNodeId) return;
+            await Workspace.OpenSubjectAsync(habitNodeId, KindOf(row), row.Name).ConfigureAwait(true);
+            await LandOnHomeDayAsync(row, recording: false).ConfigureAwait(true);
         }
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnSelectedRowClicked failed: {ex}"); }
     }

@@ -672,10 +672,10 @@ Dettagli: {0}</value>
     <value>Configura</value>
   </data>
   <data name="HabitScreen.Focus" xml:space="preserve">
-    <value>Focus (espandi a tutto il tab)</value>
+    <value>A tutta finestra</value>
   </data>
   <data name="HabitScreen.ExitFocus" xml:space="preserve">
-    <value>Esci dal focus (Esc)</value>
+    <value>Torna alle colonne (Esc)</value>
   </data>
   <data name="HabitScreen.Close" xml:space="preserve">
     <value>Chiudi</value>
@@ -1808,9 +1808,6 @@ Dettagli: {0}</value>
   </data>
   <data name="Home.NewMenu.Label" xml:space="preserve">
     <value>Nuova</value>
-  </data>
-  <data name="Rail.Diary.ComingSoon" xml:space="preserve">
-    <value>Diario — in arrivo</value>
   </data>
   <data name="Unlock.LostPassphrase" xml:space="preserve">
     <value>Se dimentichi la passphrase, i dati non si possono recuperare: è il prezzo della cifratura.</value>
@@ -3911,5 +3908,68 @@ Dettagli: {0}</value>
   </data>
   <data name="Charts.NoSum" xml:space="preserve">
     <value>Quello che hai scelto non si somma: prova con linee, barre, area o punti.</value>
+  </data>
+  <data name="Diary.Words.One" xml:space="preserve">
+    <value>1 parola</value>
+  </data>
+  <data name="Diary.Words.Many" xml:space="preserve">
+    <value>{0} parole</value>
+  </data>
+  <data name="Diary.DraftSaved" xml:space="preserve">
+    <value>bozza salvata</value>
+  </data>
+  <data name="Diary.Hint.Window" xml:space="preserve">
+    <value>Esc per tornare alla colonna</value>
+  </data>
+  <data name="Diary.Hint.FullScreen" xml:space="preserve">
+    <value>Esc per uscire dallo schermo intero · la barra torna con Ctrl+Maiusc+B o portando il mouse in alto</value>
+  </data>
+  <data name="Diary.Bar" xml:space="preserve">
+    <value>Barra dell'editor (Ctrl+Maiusc+B)</value>
+  </data>
+  <data name="Diary.FullScreen" xml:space="preserve">
+    <value>Schermo intero (F11)</value>
+  </data>
+  <data name="Diary.FullScreen.Leave" xml:space="preserve">
+    <value>Esci dallo schermo intero (F11)</value>
+  </data>
+  <data name="Diary.ToColumn" xml:space="preserve">
+    <value>Torna alla colonna (Esc)</value>
+  </data>
+  <data name="Diary.Toolbar.SmallHeading" xml:space="preserve">
+    <value>Titolo piccolo</value>
+  </data>
+  <data name="Diary.Toolbar.Bold" xml:space="preserve">
+    <value>Grassetto (Ctrl+B)</value>
+  </data>
+  <data name="Diary.Toolbar.Italic" xml:space="preserve">
+    <value>Corsivo (Ctrl+I)</value>
+  </data>
+  <data name="Diary.Toolbar.NumberedList" xml:space="preserve">
+    <value>Elenco numerato</value>
+  </data>
+  <data name="Diary.Toolbar.Quote" xml:space="preserve">
+    <value>Citazione</value>
+  </data>
+  <data name="Rail.Diary.None" xml:space="preserve">
+    <value>Non hai ancora un diario</value>
+  </data>
+  <data name="Rail.Diary.Create" xml:space="preserve">
+    <value>Crea un diario…</value>
+  </data>
+  <data name="Shortcut.Key.CtrlEnter" xml:space="preserve">
+    <value>Ctrl+Invio</value>
+  </data>
+  <data name="Shortcut.Key.CtrlShiftB" xml:space="preserve">
+    <value>Ctrl+Maiusc+B</value>
+  </data>
+  <data name="Shortcut.SaveEntry" xml:space="preserve">
+    <value>Salva la voce del diario</value>
+  </data>
+  <data name="Shortcut.FullScreen" xml:space="preserve">
+    <value>Diario a schermo intero</value>
+  </data>
+  <data name="Shortcut.DiaryBar" xml:space="preserve">
+    <value>Mostra o nascondi la barra dell'editor</value>
   </data>
 </root>

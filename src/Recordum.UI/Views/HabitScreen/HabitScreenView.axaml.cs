@@ -4,8 +4,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.UI.Converters;
+using Recordum.UI.Views.HabitScreen.Journal;
 
 namespace Recordum.UI.Views.HabitScreen;
 
@@ -89,25 +92,54 @@ public partial class HabitScreenView : UserControl
         else if (!vm.ShowConfigura) ConfiguraHost.Child = null;
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        HonourWriteRequest();
+    }
+
+    private void OnWriteRequested(object? sender, EventArgs e) => HonourWriteRequest();
+
+    // «Scrivi la voce di oggi», «Diario» dalla barra a sinistra: il cursore va dove si scrive. Dopo il layout, perché la
+    // colonna o la scheda possono nascere adesso.
+    private void HonourWriteRequest()
+    {
+        if (!this.IsAttachedToVisualTree() || _vm?.TakeWriteRequest() != true) return;
+        Dispatcher.UIThread.Post(() => DiarioHost.GetVisualDescendants().OfType<IWritingSurface>().FirstOrDefault()?.TakeFocus(), DispatcherPriority.Loaded);
+    }
+
     private void Rebind()
     {
-        if (_vm is not null) _vm.PropertyChanged -= OnVmPropertyChanged;
+        if (_vm is not null)
+        {
+            _vm.PropertyChanged -= OnVmPropertyChanged;
+            _vm.WriteRequested -= OnWriteRequested;
+        }
         if (NoteHost.Child is not null) _vm?.Notes.SavePending();
         _vm = DataContext as HabitScreenViewModel;
-        if (_vm is not null) _vm.PropertyChanged += OnVmPropertyChanged;
+        if (_vm is not null)
+        {
+            _vm.PropertyChanged += OnVmPropertyChanged;
+            _vm.WriteRequested += OnWriteRequested;
+        }
         ApplyAccent();
+        ApplyDiarySize();
         ConfiguraHost.Child = null;
         NoteHost.Child = null;
         DettaglioHost.Child = null;
         PanoramicaHost.Child = null;
         CronologiaHost.Child = null;   // un altro ViewModel: il corpo si ricostruisce col nuovo contesto
         UpdateColumns();
+        HonourWriteRequest();
     }
+
+    private void ApplyDiarySize() => Classes.Set("diarypage", _vm is { DiarySize: not DiarySize.Column });
 
     // Il tab riusato per un'altra abitudine (anteprima) cambia Node senza ricostruire la view.
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(HabitScreenViewModel.Node)) ApplyAccent();
+        if (e.PropertyName == nameof(HabitScreenViewModel.DiarySize)) ApplyDiarySize();
         if (e.PropertyName is nameof(HabitScreenViewModel.ShowPanoramica) or nameof(HabitScreenViewModel.ShowCronologia) or nameof(HabitScreenViewModel.ShowConfigura)
             or nameof(HabitScreenViewModel.ShowDiario) or nameof(HabitScreenViewModel.ShowNote) or nameof(HabitScreenViewModel.ShowDettaglio)
             or nameof(HabitScreenViewModel.CronologiaWidth) or nameof(HabitScreenViewModel.ConfiguraWidth)

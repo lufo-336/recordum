@@ -8,13 +8,16 @@ namespace Recordum.UI.Controls;
 
 /// <summary>
 /// Lo stile delle righe fuori dal cursore: titoli più grandi, grassetto e corsivo veri, numero dell'elenco e
-/// citazione in tono attenuato, <c>#tag</c> nel colore d'accento. Non nasconde niente: quello è
+/// citazione in tono attenuato, <c>#tag</c> nel colore dell'abitudine. Non nasconde niente: quello è
 /// <see cref="DiaryElementGenerator"/>, sulla stessa scansione (<see cref="DiaryLineScanner"/>).
 /// <para><c>VisualLineElementTextRunProperties</c> non ha <c>SetFontWeight</c>/<c>SetFontStyle</c>, solo
 /// <c>SetTypeface</c>: peso e stile passano da un <c>Typeface</c> nuovo costruito su quello esistente.</para>
 /// </summary>
-internal sealed class DiaryColorizer(Func<int> caretLine, Func<string, IBrush?> brush) : DocumentColorizingTransformer
+internal sealed class DiaryColorizer(Func<int> caretLine, Func<string, IBrush?> brush, Func<double> textSize) : DocumentColorizingTransformer
 {
+    // I titoli rispetto al testo: 26 px su 18 nel disegno del diario, e gli altri due fra quello e il testo.
+    private static readonly double[] HeadingScale = [26 / 18d, 1.22, 1.08];
+
     protected override void ColorizeLine(DocumentLine line)
     {
         // Riga del cursore: grezza, così il markdown si legge come testo piano mentre lo si scrive.
@@ -27,7 +30,7 @@ internal sealed class DiaryColorizer(Func<int> caretLine, Func<string, IBrush?> 
         switch (scan.Block)
         {
             case DiaryBlock.Heading:
-                var size = scan.Level switch { 1 => 22.0, 2 => 19.0, _ => 17.0 };
+                var size = Math.Round(textSize() * HeadingScale[scan.Level - 1]);
                 Change(start + scan.MarkerLength, end, e =>
                 {
                     var tf = e.TextRunProperties.Typeface;
@@ -55,7 +58,7 @@ internal sealed class DiaryColorizer(Func<int> caretLine, Func<string, IBrush?> 
         }
 
         foreach (var (tagStart, tagLength) in scan.Tags)
-            Foreground(start + tagStart, start + tagStart + tagLength, "Brush.Accent");
+            Foreground(start + tagStart, start + tagStart + tagLength, "Brush.HabitText");
     }
 
     private void Foreground(int from, int to, string key)

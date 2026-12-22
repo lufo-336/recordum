@@ -43,4 +43,21 @@ public sealed class DiaryTextTests
     public void Plain_text_keeps_the_lines_and_says_where_a_photo_was()
         => DiaryText.Plain($"# Titolo\r\n- **uno**\n2. due\n> tre\n{PhotoRefs.Format(Photo, "a.jpg")}\n", _ => "[foto]")
             .Should().Be("Titolo\n• uno\n2. due\ntre\n[foto]");
+
+    [Theory]
+    [InlineData("", 0)]
+    [InlineData("  \n\t\n", 0)]
+    [InlineData("Siamo partiti presto.", 3)]
+    [InlineData("L'acqua era **fredda**, il sole *caldo* — e basta", 8)]   // la lineetta non è una parola, l'apostrofo non ne fa due
+    [InlineData("# Una giornata al lago", 4)]
+    [InlineData("1. pane\n2. frutta\n- vino", 3)]   // i numeri dell'elenco non sono parole
+    [InlineData("> da rifare #lago", 3)]
+    [InlineData("uno\r\ndue", 2)]
+    [InlineData("**un**ico", 1)]
+    [InlineData("corsi 100 metri", 3)]
+    public void The_words_are_the_ones_a_reader_counts(string body, int words) => DiaryText.WordCount(body).Should().Be(words);
+
+    [Fact]
+    public void A_photo_is_not_a_word_and_keeps_apart_the_words_around_it()
+        => DiaryText.WordCount($"ecco{PhotoRefs.Format(Photo, "il lago.jpg")}qui").Should().Be(2);
 }

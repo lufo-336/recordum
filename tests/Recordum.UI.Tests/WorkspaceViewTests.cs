@@ -51,19 +51,16 @@ public class WorkspaceViewTests
     [AvaloniaFact]
     public void Rail_has_today_diary_stats_settings()
     {
-        // Direzione visiva §5: Oggi, Diario (spento, "in arrivo") e Statistiche, Impostazioni in basso. Backup, Esporta e
-        // Diagnostica non stanno più nella barra: i loro comandi vivono nelle Impostazioni (Dati e backup, Informazioni).
+        // Direzione visiva §5: Oggi, Diario e Statistiche, Impostazioni in basso. Backup, Esporta e Diagnostica non stanno
+        // più nella barra: i loro comandi vivono nelle Impostazioni (Dati e backup, Informazioni).
         using var culture = TestCulture.Pin();
         var ribbon = new WorkspaceRibbon();
         Show(ribbon, ShellFixture.Shared.NewMainWindowViewModel());
 
         var buttons = ribbon.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("rail") && b.IsVisible).ToList();
         buttons.Select(b => b.Name).Should().Equal("HomeButton", "DiaryButton", "ChartsButton", "SettingsButton");
-        buttons.Single(b => b.Name == "DiaryButton").IsEnabled.Should().BeFalse();
-        buttons.Single(b => b.Name == "ChartsButton").IsEffectivelyEnabled.Should().BeTrue();
-        ToolTip.GetTip(buttons.Single(b => b.Name == "DiaryButton")).Should().Be("Diario — in arrivo");
-        ToolTip.GetShowOnDisabled(buttons.Single(b => b.Name == "DiaryButton")).Should().BeTrue();
-        ToolTip.GetTip(buttons.Single(b => b.Name == "ChartsButton")).Should().Be("Statistiche");
+        buttons.Should().OnlyContain(b => b.IsEffectivelyEnabled);
+        buttons.Select(ToolTip.GetTip).Should().Equal("Oggi", "Diario", "Statistiche", "Impostazioni");
         ribbon.GetVisualDescendants().OfType<TextBlock>().Should().ContainSingle(t => t.Text == "R", "il marchio in cima alla barra");
     }
 

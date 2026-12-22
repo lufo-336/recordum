@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,6 +11,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Data.Backup;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.HabitScreen.Notes;
@@ -95,6 +97,31 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
             if (EditingEntry is { } e) e.EditDraft = value ?? string.Empty;
             else Draft = value ?? string.Empty;
         }
+    }
+
+    /// <summary>«164 parole», in fondo alla pagina; null finché non c'è niente di scritto.</summary>
+    public string? WordsText => DiaryText.WordCount(ActiveText) switch
+    {
+        0 => null,
+        1 => Strings.Diary_Words_One,
+        var n => Format(Strings.Diary_Words_Many, AmountText.Number(n)),
+    };
+
+    /// <summary>Il giorno a cui va ciò che si scrive, per esteso.</summary>
+    public string DayLabel => DayText.Long(_day, Today());
+
+    /// <summary>La voce (nuova o in modifica) è stata scritta davvero.</summary>
+    public event EventHandler? EntrySaved;
+
+    /// <summary>«Modifica» ha aperto una voce: si vuole scrivere lì. Non quando a riaprirla è la bozza, perché aprire una scheda
+    /// non sposta il cursore.</summary>
+    public event EventHandler? EditStarted;
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e?.PropertyName == nameof(ActiveText)) OnPropertyChanged(nameof(WordsText));
+        else if (e?.PropertyName == nameof(Day)) OnPropertyChanged(nameof(DayLabel));
     }
 
     /// <summary>La riga Tag dell'editor: quella della voce in modifica (diario) o della voce nuova.</summary>
@@ -745,6 +772,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         }
         CancelEdit();
         row.BeginEdit(_knownTags);
+        EditStarted?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]
@@ -837,6 +865,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
                 editing.IsEditing = false;
                 await RefreshKnownTagsAsync(ct).ConfigureAwait(true);
                 await ReloadEntriesAsync(ct).ConfigureAwait(true);
+                EntrySaved?.Invoke(this, EventArgs.Empty);
                 return true;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -880,6 +909,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
             InlineSuggestions = [];
             await RefreshKnownTagsAsync(ct).ConfigureAwait(true);
             await ReloadEntriesAsync(ct).ConfigureAwait(true);
+            EntrySaved?.Invoke(this, EventArgs.Empty);
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

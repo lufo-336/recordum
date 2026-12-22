@@ -12,6 +12,9 @@ public static class HabitTemplateSeed
     private static readonly DateTime SeedDate = new(2026, 5, 14, 0, 0, 0, DateTimeKind.Utc);
     private static readonly long SeedDateMs = new DateTimeOffset(2026, 5, 14, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
 
+    /// <summary>Il modello del diario: «Diario» nella barra lo propone a chi non ne ha ancora uno.</summary>
+    public static readonly Guid DailyJournalId = Guid.Parse("00000003-0000-0000-0000-000000000003");
+
     // Pre-computed JSON payloads as string literals for HasData determinism.
 
     private const string MorningRoutinePayload =
@@ -68,7 +71,7 @@ public static class HabitTemplateSeed
         },
         new HabitTemplate
         {
-            Id = Guid.Parse("00000003-0000-0000-0000-000000000003"),
+            Id = DailyJournalId,
             Name = "Daily journal",
             Description = "A free-form Markdown journal entry, one per day.",
             Category = "Daily routines",

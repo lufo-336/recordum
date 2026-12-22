@@ -50,6 +50,18 @@ public static class DiaryText
         return body.ReplaceLineEndings("\n").Split('\n');
     }
 
+    /// <summary>Quante parole conta chi legge: non sono parole i segni, i numeri di un elenco, le foto, una lineetta sola.</summary>
+    public static int WordCount(string body)
+    {
+        var count = 0;
+        foreach (var line in Lines(body))
+        {
+            var text = string.Concat(Runs(line).Select(r => r.Photo is null ? r.Text : " "));
+            count += text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Count(w => w.Any(char.IsLetterOrDigit));
+        }
+        return count;
+    }
+
     /// <summary>Il testo senza segni, per dove non si può dare un aspetto (una cella, un'anteprima).</summary>
     public static string Plain(string body, Func<Guid, string> photo)
     {

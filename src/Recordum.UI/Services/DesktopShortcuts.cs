@@ -26,5 +26,8 @@ internal static class DesktopShortcuts
         new("Ctrl+,", Strings.Shortcut_Settings),
         new("Esc", Strings.Shortcut_Back),
         new("Ctrl+B Ctrl+I", Strings.Shortcut_BoldItalic),
+        new(Strings.Shortcut_Key_CtrlEnter, Strings.Shortcut_SaveEntry),
+        new("F11", Strings.Shortcut_FullScreen),
+        new(Strings.Shortcut_Key_CtrlShiftB, Strings.Shortcut_DiaryBar),
     ]);
 }

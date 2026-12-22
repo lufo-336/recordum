@@ -1,11 +1,13 @@
+using System.Globalization;
 using System.Text;
+using Recordum.Core.Text;
 
 namespace Recordum.Presentation.ViewModels.HabitScreen.Journal;
 
 /// <summary>Risultato di una modifica testuale della barra Markdown: nuovo testo e nuova selezione.</summary>
 public readonly record struct TextEditResult(string Text, int SelectionStart, int SelectionLength);
 
-/// <summary>Operazioni pure della barra di formattazione Markdown del diario (titoli, grassetto, corsivo, elenchi puntati, #tag).</summary>
+/// <summary>Operazioni pure della barra di formattazione Markdown del diario (titoli, grassetto, corsivo, elenchi, citazione, #tag).</summary>
 public static class MarkdownToolbarEditor
 {
     private const string HeadingPrefix = "# ";
@@ -102,6 +104,41 @@ public static class MarkdownToolbarEditor
     /// <summary>Aggiunge <c>- </c> sulle righe toccate dalla selezione lasciando vuote eventuali righe vuote in una selezione multi-riga; se tutte lo hanno già, lo toglie da tutte.</summary>
     public static TextEditResult ToggleBulletList(string? text, int selStart, int selLength)
         => ToggleLinePrefix(text, selStart, selLength, BulletPrefix, MatchBulletPrefixLength);
+
+    // ---- La barra del computer ha un pulsante per ogni segno di riga: uno solo per riga, e un altro pulsante lo cambia. ----
+
+    /// <summary>Titolo di livello <paramref name="level"/> (1–3) sulle righe toccate; se lo sono già tutte, tornano testo.</summary>
+    public static TextEditResult ToggleHeadingLevel(string? text, int selStart, int selLength, int level)
+        => ToggleBlock(text, selStart, selLength, line => line.Block == DiaryBlock.Heading && line.Level == level, _ => new string('#', level) + " ");
+
+    /// <summary>Elenco puntato sulle righe toccate; se lo sono già tutte, tornano testo.</summary>
+    public static TextEditResult ToggleBullets(string? text, int selStart, int selLength)
+        => ToggleBlock(text, selStart, selLength, line => line.Block == DiaryBlock.Bullet, _ => BulletPrefix);
+
+    /// <summary>Elenco numerato sulle righe toccate, contando dalla riga sopra se è numerata; se lo sono già tutte, tornano testo.</summary>
+    public static TextEditResult ToggleNumberedList(string? text, int selStart, int selLength)
+        => ToggleBlock(text, selStart, selLength, line => line.Block == DiaryBlock.Numbered,
+            number => number.ToString(CultureInfo.InvariantCulture) + ". ");
+
+    /// <summary>Citazione sulle righe toccate; se lo sono già tutte, tornano testo.</summary>
+    public static TextEditResult ToggleQuote(string? text, int selStart, int selLength)
+        => ToggleBlock(text, selStart, selLength, line => line.Block == DiaryBlock.Quote, _ => "> ");
+
+    private static TextEditResult ToggleBlock(string? text, int selStart, int selLength, Func<DiaryLine, bool> has, Func<int, string> mark)
+    {
+        text ??= string.Empty;
+        var (start, length) = ClampSelection(text, selStart, selLength);
+        var lines = SplitLines(text);
+        var (firstLine, lastLine) = FindTouchedLineRange(lines, start, length, start + length);
+        DiaryLine Scan(int i) => DiaryLineScanner.Scan(text.Substring(lines[i].Start, lines[i].Length));
+
+        var touched = SelectTargetLines(text, lines, firstLine, lastLine).ConvertAll(i => (lines[i].Start, Line: Scan(i)));
+        var remove = touched.TrueForAll(t => has(t.Line));
+        var above = firstLine > 0 ? Scan(firstLine - 1) : null;
+        var number = above is { Block: DiaryBlock.Numbered } ? above.Level : 0;
+        return Apply(text, start, start + length,
+            touched.ConvertAll(t => new LineEdit(t.Start, t.Line.MarkerLength, remove ? string.Empty : mark(++number))));
+    }
 
     /// <summary>Inserisce <c>#</c> al cursore (sostituendo l'eventuale selezione), preceduto da uno spazio se il carattere prima non è spazio, a capo o inizio testo.</summary>
     public static TextEditResult InsertHash(string? text, int selStart, int selLength)
@@ -213,7 +250,7 @@ public static class MarkdownToolbarEditor
 
     private readonly record struct LineSpan(int Start, int Length, int NextStart);
 
-    private readonly record struct LineEdit(int EditPos, int Removed, int Added);
+    private readonly record struct LineEdit(int EditPos, int Removed, string Added);
 
     private static TextEditResult ToggleLinePrefix(
         string? text,
@@ -241,25 +278,26 @@ public static class MarkdownToolbarEditor
             if (removeAll)
             {
                 if (existing > 0)
-                    edits.Add(new LineEdit(line.Start, existing, 0));
+                    edits.Add(new LineEdit(line.Start, existing, string.Empty));
             }
             else if (existing == 0)
             {
-                edits.Add(new LineEdit(line.Start, 0, addPrefix.Length));
+                edits.Add(new LineEdit(line.Start, 0, addPrefix));
             }
         }
 
-        if (edits.Count == 0)
-            return new TextEditResult(text, start, length);
+        return Apply(text, start, end, edits);
+    }
 
-        var sb = new StringBuilder(text.Length + (edits.Count * addPrefix.Length));
+    private static TextEditResult Apply(string text, int start, int end, List<LineEdit> edits)
+    {
+        var sb = new StringBuilder(text.Length + edits.Sum(e => e.Added.Length));
         var cursor = 0;
         foreach (var edit in edits)
         {
             if (edit.EditPos > cursor)
                 sb.Append(text.AsSpan(cursor, edit.EditPos - cursor));
-            if (edit.Added > 0)
-                sb.Append(addPrefix);
+            sb.Append(edit.Added);
             cursor = edit.EditPos + edit.Removed;
         }
         if (cursor < text.Length)
@@ -354,9 +392,9 @@ public static class MarkdownToolbarEditor
             if (pos < edit.EditPos)
                 break;
             if (pos >= edit.EditPos + edit.Removed)
-                delta += edit.Added - edit.Removed;
+                delta += edit.Added.Length - edit.Removed;
             else
-                delta -= pos - edit.EditPos;
+                delta += edit.Added.Length - (pos - edit.EditPos);
         }
         return pos + delta;
     }

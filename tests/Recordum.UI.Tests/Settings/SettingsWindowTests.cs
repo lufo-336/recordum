@@ -220,6 +220,7 @@ public class SettingsWindowTests
         {
             var gesture = binding.Gesture.ToString().Replace("OemComma", ",", StringComparison.Ordinal);
             if (gesture is ['C', 't', 'r', 'l', '+', 'D', var digit]) gesture = "Ctrl+" + digit;
+            if (gesture == "Ctrl+Shift+B") gesture = Recordum.Presentation.Resources.Strings.Shortcut_Key_CtrlShiftB;
             keys.Should().Contain(gesture, "una scorciatoia che c'è si deve poter scoprire");
         }
 

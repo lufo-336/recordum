@@ -1,4 +1,6 @@
 using FluentAssertions;
+using Recordum.Core.Enums;
+using Recordum.Core.Models;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.Workspace;
@@ -507,5 +509,61 @@ public class WorkspaceViewModelTests
         a.Screen.FocusedColumn = HabitColumn.Note;            // focus the *inactive* tab A
 
         sut.IsFocusZen.Should().BeFalse();                    // only the active tab drives zen
+    }
+
+    // ---- Il diario a schermo intero (spec §7.5) ----
+
+    private static async Task<(WorkspaceViewModel Sut, SubjectTabViewModel Diary)> OpenDiaryAsync()
+    {
+        var (sut, _, screens) = WorkspaceViewModelFactory.CreateWithScreens();
+        var diary = new HabitNode { Id = Guid.NewGuid(), NodeType = NodeType.Habit, HabitType = HabitType.Journal, Name = "Sera", Color = "#A352A8" };
+        screens.Known.Add(diary);
+        await sut.OpenSubjectAsync(diary.Id, WorkspaceTabKind.Habit, diary.Name, pin: true);
+        return (sut, sut.ActiveSubjectTab!);
+    }
+
+    [Fact]
+    public async Task The_size_of_the_active_diary_reaches_the_shell()
+    {
+        var (sut, diary) = await OpenDiaryAsync();
+        sut.IsDiaryPageShown.Should().BeFalse();
+        using var monitor = sut.Monitor();
+
+        diary.Screen.OpenDiaryPage();
+        sut.IsDiaryPageShown.Should().BeTrue();
+        sut.IsFullScreen.Should().BeFalse();
+        monitor.Should().RaisePropertyChangeFor(x => x.IsDiaryPageShown);
+
+        diary.Screen.ToggleFullScreenCommand.Execute(null);
+        sut.IsFullScreen.Should().BeTrue();
+        monitor.Should().RaisePropertyChangeFor(x => x.IsFullScreen);
+    }
+
+    [Fact]
+    public async Task Another_tab_ends_the_full_screen_and_coming_back_does_not_bring_it_back()
+    {
+        var (sut, diary) = await OpenDiaryAsync();
+        diary.Screen.ToggleFullScreenCommand.Execute(null);
+        using var monitor = sut.Monitor();
+
+        await sut.OpenSubjectAsync(Guid.NewGuid(), WorkspaceTabKind.Habit, "Corsa", pin: true);
+        sut.IsFullScreen.Should().BeFalse();
+        monitor.Should().RaisePropertyChangeFor(x => x.IsFullScreen);
+
+        sut.ActivateTab(diary);
+        sut.IsFullScreen.Should().BeFalse("nessuno l'ha chiesto adesso");
+        sut.IsDiaryPageShown.Should().BeTrue("la pagina resta grande com'era");
+    }
+
+    [Fact]
+    public async Task Closing_the_tab_ends_the_full_screen()
+    {
+        var (sut, diary) = await OpenDiaryAsync();
+        diary.Screen.ToggleFullScreenCommand.Execute(null);
+
+        sut.CloseTab(diary);
+
+        sut.IsFullScreen.Should().BeFalse();
+        sut.IsDiaryPageShown.Should().BeFalse();
     }
 }

@@ -112,7 +112,8 @@ public partial class HomeView : UserControl
         DoneLabel.IsVisible = width >= SevenDaysFrom;
     }
 
-    private void OpenSearch()
+    /// <summary>Apre la ricerca e ci mette il cursore.</summary>
+    internal void OpenSearch()
     {
         _searchOpen = true;
         ApplyWidthRules();

@@ -492,4 +492,85 @@ public sealed class MarkdownToolbarEditorTests
         headingResult.SelectionStart.Should().Be(7);
         headingResult.SelectionLength.Should().Be(0);
     }
+
+    // ---- La barra del computer: una riga ha un segno solo, e un altro pulsante lo cambia invece di aggiungersi. ----
+
+    [Theory]
+    [InlineData("Lago", 1, "# Lago")]
+    [InlineData("Lago", 2, "## Lago")]
+    [InlineData("# Lago", 1, "Lago")]      // lo stesso pulsante lo toglie
+    [InlineData("# Lago", 2, "## Lago")]   // l'altro lo cambia
+    [InlineData("### Lago", 1, "# Lago")]
+    [InlineData("- Lago", 1, "# Lago")]
+    [InlineData("12. Lago", 2, "## Lago")]
+    [InlineData("> Lago", 1, "# Lago")]
+    public void A_heading_button_sets_its_level_or_takes_it_away(string line, int level, string expected)
+    {
+        var r = MarkdownToolbarEditor.ToggleHeadingLevel(line, line.Length, 0, level);
+
+        r.Should().Be(new TextEditResult(expected, expected.Length, 0));
+    }
+
+    [Theory]
+    [InlineData("pane", "1. pane")]
+    [InlineData("1. pane", "pane")]
+    [InlineData("7. pane", "pane")]
+    [InlineData("- pane", "1. pane")]
+    [InlineData("# pane", "1. pane")]
+    public void The_numbered_list_numbers_a_line_or_frees_it(string line, string expected)
+        => MarkdownToolbarEditor.ToggleNumberedList(line, line.Length, 0).Should().Be(new TextEditResult(expected, expected.Length, 0));
+
+    [Fact]
+    public void A_numbered_selection_counts_up_and_skips_the_empty_lines()
+    {
+        var on = MarkdownToolbarEditor.ToggleNumberedList("pane\n\n- frutta\nvino", 0, 20);
+        on.Text.Should().Be("1. pane\n\n2. frutta\n3. vino");
+
+        MarkdownToolbarEditor.ToggleNumberedList(on.Text, 0, on.Text.Length).Text.Should().Be("pane\n\nfrutta\nvino");
+    }
+
+    [Fact]
+    public void A_numbered_line_goes_on_from_the_one_above()
+        => MarkdownToolbarEditor.ToggleNumberedList("4. pane\nfrutta", 14, 0).Text.Should().Be("4. pane\n5. frutta");
+
+    [Theory]
+    [InlineData("da rifare", "> da rifare")]
+    [InlineData("> da rifare", "da rifare")]
+    [InlineData(">da rifare", "da rifare")]
+    [InlineData("- da rifare", "> da rifare")]
+    public void The_quote_button_quotes_a_line_or_frees_it(string line, string expected)
+        => MarkdownToolbarEditor.ToggleQuote(line, line.Length, 0).Should().Be(new TextEditResult(expected, expected.Length, 0));
+
+    [Theory]
+    [InlineData("voce", "- voce")]
+    [InlineData("- voce", "voce")]
+    [InlineData("* voce", "voce")]          // anche «*» e «+» aprono un elenco
+    [InlineData("1. voce", "- voce")]
+    [InlineData("# voce", "- voce")]
+    public void The_bullet_button_changes_the_mark_of_the_line(string line, string expected)
+        => MarkdownToolbarEditor.ToggleBullets(line, line.Length, 0).Should().Be(new TextEditResult(expected, expected.Length, 0));
+
+    [Fact]
+    public void Changing_the_mark_keeps_the_caret_on_its_word_and_the_line_endings()
+    {
+        // Il cursore sta prima di «due» (14): dopo il cambio sta ancora lì.
+        var r = MarkdownToolbarEditor.ToggleHeadingLevel("uno\r\n12. due tre\r\nfine", 9, 0, 2);
+
+        r.Text.Should().Be("uno\r\n## due tre\r\nfine");
+        r.SelectionStart.Should().Be(8);
+        r.SelectionLength.Should().Be(0);
+    }
+
+    [Fact]
+    public void A_tag_at_the_start_of_a_line_is_not_a_heading_to_take_away()
+        => MarkdownToolbarEditor.ToggleHeadingLevel("#lago", 5, 0, 1).Text.Should().Be("# #lago");
+
+    [Fact]
+    public void The_line_buttons_work_on_an_empty_page()
+    {
+        MarkdownToolbarEditor.ToggleHeadingLevel(null, 0, 0, 1).Should().Be(new TextEditResult("# ", 2, 0));
+        MarkdownToolbarEditor.ToggleNumberedList("", 9, 9).Should().Be(new TextEditResult("1. ", 3, 0));
+        MarkdownToolbarEditor.ToggleQuote(null, -1, -1).Should().Be(new TextEditResult("> ", 2, 0));
+        MarkdownToolbarEditor.ToggleBullets("", 0, 0).Should().Be(new TextEditResult("- ", 2, 0));
+    }
 }

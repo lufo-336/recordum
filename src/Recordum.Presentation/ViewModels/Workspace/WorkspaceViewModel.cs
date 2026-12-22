@@ -29,6 +29,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPanoramicaActive))]
     [NotifyPropertyChangedFor(nameof(IsFocusZen))]
+    [NotifyPropertyChangedFor(nameof(IsDiaryPageShown))]
+    [NotifyPropertyChangedFor(nameof(IsFullScreen))]
     private SubjectTabViewModel? _activeSubjectTab;
 
     [ObservableProperty] private bool _sidebarCollapsed;
@@ -40,6 +42,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
     /// tab strip so the focused panel fills the window — a workspace-level "zen" focus (spec §3.6,
     /// escalated from per-column focus to the whole shell). Session-only; only the *active* tab drives it.</summary>
     public bool IsFocusZen => ActiveSubjectTab?.Screen.IsFocusActive == true;
+
+    /// <summary>La scheda attiva è un diario a tutta finestra o a schermo intero.</summary>
+    public bool IsDiaryPageShown => ActiveSubjectTab?.Screen.DiarySize is DiarySize.Window or DiarySize.FullScreen;
+
+    /// <summary>La scheda attiva è un diario a schermo intero: la finestra toglie tutto il resto.</summary>
+    public bool IsFullScreen => ActiveSubjectTab?.Screen.IsFullScreen == true;
+
+    // Lo schermo intero vale finché si guarda quella scheda: lasciandola finisce, e tornandoci la pagina è a tutta finestra.
+    partial void OnActiveSubjectTabChanging(SubjectTabViewModel? oldValue, SubjectTabViewModel? newValue)
+        => oldValue?.Screen.LeaveFullScreen();
 
     // Keep IsFocusZen in sync with the active screen's focus toggle: follow only the active tab's
     // screen, re-pointing the subscription whenever the active tab changes.
@@ -53,6 +65,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
     {
         if (e.PropertyName == nameof(HabitScreenViewModel.IsFocusActive))
             OnPropertyChanged(nameof(IsFocusZen));
+        else if (e.PropertyName == nameof(HabitScreenViewModel.DiarySize))
+            OnPropertyChanged(nameof(IsDiaryPageShown));
+        else if (e.PropertyName == nameof(HabitScreenViewModel.IsFullScreen))
+            OnPropertyChanged(nameof(IsFullScreen));
     }
 
     /// <summary>Raised when a tab asks to export its subject (bubbled from the tab's screen).</summary>

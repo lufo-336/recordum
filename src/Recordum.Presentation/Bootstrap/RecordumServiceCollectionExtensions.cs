@@ -247,6 +247,7 @@ public static class RecordumServiceCollectionExtensions
         services.AddSingleton<SyncSchedulerHost>();
         services.AddScoped<IBackupSchedulerRunner, BackupSchedulerRunnerAdapter>();
 
+        services.AddTransient<ViewModels.Workspace.DiaryEntranceViewModel>();
         services.AddTransient<MainWindowViewModel>();
 
         // Bootstrap.

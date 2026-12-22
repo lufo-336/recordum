@@ -147,6 +147,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
 
     partial void OnFocusedColumnChanged(HabitColumn? value)
     {
+        if (value != HabitColumn.Diario) IsFullScreen = false;
         OnPropertyChanged(nameof(IsFocusActive));
         OnPropertyChanged(nameof(ShowChipBar));
         NotifyShowFlags();
@@ -229,6 +230,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(NotesForColumn));
         OnPropertyChanged(nameof(ShowConfigura));
         OnPropertyChanged(nameof(OpenColumnsMinWidth));
+        NotifyDiaryPage();
     }
 
     partial void OnNodeChanged(HabitNode? value)
@@ -892,6 +894,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         Notes.IsReadOnlyLegacy = isJournal;
         // Una colonna a tutta scheda che qui non esiste (Note su un diario, Cronologia su un gruppo) lascerebbe lo schermo vuoto.
         if (node is not null && FocusedColumn is { } focused && !IsColumnApplicable(focused, node)) FocusedColumn = null;
+        if (node?.Id != Node?.Id) LeaveFullScreen();   // lo schermo intero era per quell'altro diario
         Node = node;
         NotifyShowFlags();   // ricaricando lo stesso soggetto Node non cambia: le colonne si notificano comunque
         OnPropertyChanged(nameof(HasNode));
@@ -1038,6 +1041,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         if (node.HabitType == HabitType.Journal)
         {
             var prefs = await _uiPrefs.GetAsync(node.Id, ct).ConfigureAwait(true);
+            await LoadDiaryPageAsync(prefs.JournalGesture != JournalPrimaryGesture.QuickNote, ct).ConfigureAwait(true);
             // Senza l'editor Markdown (Avalonia fino a F2d-2, WPF senza WebView2) ogni diario apre la nota veloce.
             _isQuickNoteJournal = prefs.JournalGesture == JournalPrimaryGesture.QuickNote || !Availability.IsAvailable;
             if (_isQuickNoteJournal)
@@ -1045,6 +1049,9 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
                 var composer = new JournalQuickEntryViewModel(
                     _diary, _noteService, _attachments, _photoImporter, _tags, _openFileDialog, _confirmationDialog, _clock, _appSettings, _camera);
                 await composer.LoadAsync(node, _dayBoundary, prefs.JournalGesture != JournalPrimaryGesture.QuickNote, ct).ConfigureAwait(true);
+                // A schermo intero la voce salvata sparirebbe e basta: nella finestra si legge sotto l'editor.
+                composer.EntrySaved += (_, _) => LeaveFullScreen();
+                composer.EditStarted += (_, _) => RequestWriting();
                 JournalQuickEntry = composer;
                 QuickAdd = null;          // niente editor Markdown per questa abitudine
                 NotifyQuickAddRouting();
@@ -1649,6 +1656,16 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             _ => HabitColumn.Cronologia, // OpenRecordModule
         };
         SetColumnFlag(column, true);
+        if (column == HabitColumn.Diario) RequestWriting();
+    }
+
+    /// <summary>Dalla Home si è chiesto di registrare, e serve questa schermata: davanti va il posto dove si fa. Un'astinenza in
+    /// corso propone la ricaduta; uno stato si registra nella testa, che c'è sempre.</summary>
+    public void StartRecording()
+    {
+        if (QuickAdd is AbstinenceQuickAddViewModel abstinence) abstinence.RequestLapsePrompt();
+        else if (JournalQuickEntry is not null) OnTodayStripAction(this, TodayContentAction.OpenDiario);
+        else if (Node?.HabitType is HabitType.Action or HabitType.Counter) OnTodayStripAction(this, TodayContentAction.OpenRecordModule);
     }
 
     /// <summary>Test seam: OnTodayStripAction e' privato e normalmente arriva da un evento della fascia.</summary>

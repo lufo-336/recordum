@@ -52,14 +52,34 @@
       <Setter Property="Background" Value="{DynamicResource Brush.Accent}"/>
       <Setter Property="Opacity" Value="1"/>
     </Style>
+    <!-- Il diario come pagina (spec §7.5): occupa tutta la scheda, senza la cornice della colonna. -->
+    <Style Selector="ScrollViewer#ColumnsScroll">
+      <Setter Property="Margin" Value="12,4,12,12"/>
+    </Style>
+    <Style Selector=":is(UserControl).diarypage ScrollViewer#ColumnsScroll">
+      <Setter Property="Margin" Value="0"/>
+    </Style>
+    <Style Selector="Border#DiarioColumn">
+      <Setter Property="Background" Value="{DynamicResource Brush.Background}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <Style Selector=":is(UserControl).diarypage Border#DiarioColumn">
+      <Setter Property="Background" Value="{DynamicResource Brush.Pane}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector=":is(UserControl).diarypage Grid#DiarioHead">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
-    <Border Grid.Row="0" Height="3"
+    <Border Grid.Row="0" x:Name="ColorBar" Height="3" IsVisible="{CompiledBinding !IsFullScreen}"
             Background="{CompiledBinding Node.Color, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
 
     <!-- La testa (direzione visiva §6.1): nome, un comando, i numeri, i pulsanti delle colonne. -->
-    <head:HabitHeadView Grid.Row="1" x:Name="Head" IsVisible="{CompiledBinding !IsGroupNode}"/>
+    <head:HabitHeadView Grid.Row="1" x:Name="Head" IsVisible="{CompiledBinding ShowHabitHead}"/>
     <!-- Un gruppo non registra: la sua testa ha l'avanzamento di oggi dove l'abitudine ha il comando. -->
     <group:GroupHeadView Grid.Row="1" x:Name="GroupHead" IsVisible="{CompiledBinding IsGroupNode}"/>
 
@@ -67,13 +87,13 @@
     <Button Grid.Row="3" x:Name="ExitFocusButton" HorizontalAlignment="Left" Margin="12,8,12,4" Padding="8,3"
             Content="{x:Static res:Strings.HabitScreen_ExitFocus}"
             Command="{CompiledBinding ExitFocusCommand}"
-            IsVisible="{CompiledBinding IsFocusActive}"/>
+            IsVisible="{CompiledBinding ShowExitFocus}"/>
 
     <!-- Fill-then-scroll (decisione 3): la griglia prende la larghezza della viewport e le colonne aperte se la
          dividono in proporzione alla loro larghezza salvata; sotto OpenColumnsMinWidth (320 px a colonna) e' lo
          ScrollViewer a scorrere in orizzontale. Larghezze, MinWidth e visibilita' delle maniglie le scrive il
          code-behind (UpdateColumns) dal ViewModel. -->
-    <ScrollViewer Grid.Row="4" x:Name="ColumnsScroll" Margin="12,4,12,12"
+    <ScrollViewer Grid.Row="4" x:Name="ColumnsScroll"
                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
       <Grid x:Name="ColumnsGrid" ColumnDefinitions="0,0,0,0,0,0"
             Width="{Binding #ColumnsScroll.Viewport.Width}">
@@ -104,11 +124,10 @@
         </Border>
 
         <Border x:Name="DiarioColumn" Grid.Column="1"
-                Background="{DynamicResource Brush.Background}"
-                BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6"
+                BorderBrush="{DynamicResource Brush.Border}"
                 IsVisible="{CompiledBinding ShowDiario}">
           <DockPanel>
-            <Grid DockPanel.Dock="Top" Height="30" ColumnDefinitions="*,Auto,Auto" Background="{DynamicResource Brush.Surface}">
+            <Grid DockPanel.Dock="Top" x:Name="DiarioHead" Height="30" ColumnDefinitions="*,Auto,Auto" Background="{DynamicResource Brush.Surface}">
               <TextBlock Margin="12,0" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Small}" FontWeight="SemiBold"
                          Text="{x:Static res:Strings.HabitScreen_Column_Diary}" Foreground="{DynamicResource Brush.TextMuted}"/>
               <Button Grid.Column="1" x:Name="DiarioFocusButton" Classes="column-icon"

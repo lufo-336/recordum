@@ -33,6 +33,7 @@ public static class MainWindowViewModelFactory
         var backupLog = log ?? new FakeBackupLogService();
         var backupHistory = new BackupHistoryViewModel(backupLog, new FakeFolderOpener(), new FakeClock(), new FakeConfirmationDialog());
 
-        return new MainWindowViewModel(home, settings, timerStatusBar, workspace, charts, exportLauncher, backupLauncher, backupHistory, new FakeSettingsWindowLauncher(), new FakeApplicationLifetime());
+        var diary = new DiaryEntranceViewModel(query, new FakeHabitUiPrefsService(), new FakeHabitTemplateService(), new FakeHabitBuilderLauncher());
+        return new MainWindowViewModel(home, settings, timerStatusBar, workspace, charts, diary, exportLauncher, backupLauncher, backupHistory, new FakeSettingsWindowLauncher(), new FakeApplicationLifetime());
     }
 }

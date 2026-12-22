@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Controls.DiaryToolbar">
+  <!-- La barra dell'editor (spec §7.5): solo ciò che l'editor sa già rendere, coi segni che si potrebbero scrivere a mano.
+       I pulsanti non prendono il fuoco: il cursore e la selezione restano nel testo. -->
+  <UserControl.Styles>
+    <Style Selector="Button">
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Focusable" Value="False"/>
+    </Style>
+    <Style Selector="Border.gap">
+      <Setter Property="Width" Value="1"/>
+      <Setter Property="Height" Value="16"/>
+      <Setter Property="Margin" Value="7,0"/>
+      <Setter Property="Background" Value="{DynamicResource Brush.Border}"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="1">
+    <Button x:Name="HeadingButton" Classes="ghost" ToolTip.Tip="{x:Static res:Strings.Phone_Diary_Toolbar_Heading}"
+            AutomationProperties.Name="{x:Static res:Strings.Phone_Diary_Toolbar_Heading}">
+      <Path Classes="toolicon" Data="{StaticResource Icon.Heading1}"/>
+    </Button>
+    <Button x:Name="SmallHeadingButton" Classes="ghost" ToolTip.Tip="{x:Static res:Strings.Diary_Toolbar_SmallHeading}"
+            AutomationProperties.Name="{x:Static res:Strings.Diary_Toolbar_SmallHeading}">
+      <Path Classes="toolicon" Data="{StaticResource Icon.Heading2}"/>
+    </Button>
+    <Border Classes="gap"/>
+    <Button x:Name="BoldButton" Classes="ghost" ToolTip.Tip="{x:Static res:Strings.Diary_Toolbar_Bold}"
+            AutomationProperties.Name="{x:Static res:Strings.Diary_Toolbar_Bold}">
+      <Path Classes="toolicon" Data="{StaticResource Icon.Bold}"/>
+    </Button>
+    <Button x:Name="ItalicButton" Classes="ghost" ToolTip.Tip="{x:Static res:Strings.Diary_Toolbar_Italic}"
+            AutomationProperties.Name="{x:Static res:Strings.Diary_Toolbar_Italic}">
+      <Path Classes="toolicon" Data="{StaticResource Icon.Italic}"/>
+    </Button>
+    <Border Classes="gap"/>
+    <Button x:Name="BulletsButton" Classes="ghost" ToolTip.Tip="{x:Static res:Strings.Phone_Diary_Toolbar_BulletList}"
+            AutomationProperties.Name="{x:Static res:Strings.Phone_Diary_Toolbar_BulletList}">
+      <Path Classes="toolicon" Data="{StaticResource Icon.List}"/>
+    </Button>
+    <Button x:Name="NumberedButton" Classes="ghost" ToolTip.Tip="{x:Static res:Strings.Diary_Toolbar_NumberedList}"
+            AutomationProperties.Name="{x:Static res:Strings.Diary_Toolbar_NumberedList}">
+      <Path Classes="toolicon" Data="{StaticResource Icon.ListOrdered}"/>
+    </Button>
+    <Button x:Name="QuoteButton" Classes="ghost" ToolTip.Tip="{x:Static res:Strings.Diary_Toolbar_Quote}"
+            AutomationProperties.Name="{x:Static res:Strings.Diary_Toolbar_Quote}">
+      <Path Classes="toolicon" Data="{StaticResource Icon.Quote}"/>
+    </Button>
+    <Border Classes="gap"/>
+    <Button x:Name="TagButton" Classes="ghost" ToolTip.Tip="{x:Static res:Strings.Phone_Diary_Toolbar_Tag}"
+            AutomationProperties.Name="{x:Static res:Strings.Phone_Diary_Toolbar_Tag}">
+      <Path Classes="toolicon" Data="{StaticResource Icon.Hash}"/>
+    </Button>
+    <Button x:Name="ImageButton" Classes="ghost" ToolTip.Tip="{x:Static res:Strings.Diario_Editor_InsertImage}"
+            AutomationProperties.Name="{x:Static res:Strings.Diario_Editor_InsertImage}">
+      <Path Classes="toolicon" Data="{StaticResource Icon.Image}"/>
+    </Button>
+  </StackPanel>
+</UserControl>

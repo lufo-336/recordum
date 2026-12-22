@@ -25,7 +25,7 @@ public static class ShellDoubles
         services.AddSingleton<IApplicationLifetime, FakeApplicationLifetime>();
         services.AddSingleton<IConfirmationDialog, FakeConfirmationDialog>();
         services.AddSingleton<IHabitTemplatePickerLauncher, FakeHabitTemplatePickerLauncher>();
-        services.AddSingleton<IHabitBuilderLauncher, StubHabitBuilderLauncher>();
+        services.AddSingleton<IHabitBuilderLauncher, FakeHabitBuilderLauncher>();
         services.AddSingleton<ISettingsWindowLauncher, FakeSettingsWindowLauncher>();
         services.AddSingleton<IExportDialogLauncher, FakeExportDialogLauncher>();
         services.AddSingleton<IBackupDialogLauncher, FakeBackupDialogLauncher>();
@@ -42,15 +42,6 @@ public static class ShellDoubles
         services.AddSingleton<IAutoBackupKeyStore, FakeAutoBackupKeyStore>();
         services.AddSingleton<IEditorAvailability>(new FakeEditorAvailability(available: false));
         return services;
-    }
-
-    private sealed class StubHabitBuilderLauncher : IHabitBuilderLauncher
-    {
-        public Task<Guid?> LaunchAsync(Guid? parentId = null, CancellationToken ct = default) =>
-            Task.FromResult<Guid?>(null);
-
-        public Task<Guid?> LaunchFromTemplateAsync(Guid templateId, Guid? parentId = null, CancellationToken ct = default) =>
-            Task.FromResult<Guid?>(null);
     }
 
     private sealed class StubClipboard : IClipboard

@@ -31,6 +31,8 @@
     <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseTabCommand}"/>
     <KeyBinding Gesture="Ctrl+N" Command="{Binding Home.OpenNewHabitCommand}"/>
     <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding ShowSettingsCommand}"/>
+    <KeyBinding Gesture="F11" Command="{Binding ToggleFullScreenCommand}"/>
+    <KeyBinding Gesture="Ctrl+Shift+B" Command="{Binding ToggleDiaryBarCommand}"/>
   </Window.KeyBindings>
 
   <Window.Styles>
@@ -93,7 +95,10 @@
 
     <!-- Contenuto: rail delle icone | workspace -->
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
-      <v:WorkspaceRibbon Name="Ribbon" Grid.Column="0" IsVisible="{Binding !RibbonCollapsed}"/>
+      <!-- A schermo intero resta solo il foglio: via anche la barra del titolo (ApplyChrome) e quella dei timer. -->
+      <Panel Grid.Column="0" IsVisible="{Binding !IsFullScreen}">
+        <v:WorkspaceRibbon Name="Ribbon" IsVisible="{Binding !RibbonCollapsed}"/>
+      </Panel>
 
       <Grid Grid.Column="1">
         <Grid Name="HomeWorkspace" IsVisible="{Binding IsHomeWorkspace}">
@@ -121,6 +126,8 @@
     </Grid>
 
     <!-- Riga 2: la barra dei timer; nascosta (altezza 0) finche' non c'e' un timer attivo. -->
-    <tmr:TimerStatusBarView Name="TimerBar" Grid.Row="2" DataContext="{Binding TimerStatusBar}"/>
+    <Panel Grid.Row="2" IsVisible="{Binding !IsFullScreen}">
+      <tmr:TimerStatusBarView Name="TimerBar" DataContext="{Binding TimerStatusBar}"/>
+    </Panel>
   </Grid>
 </Window>

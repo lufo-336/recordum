@@ -46,6 +46,15 @@ public static class HabitScreenViewModelFactory
         FakeAppSettingService settings, FakeHabitUiPrefsService uiPrefs)
         => Build(out _, out _, settings, uiPrefs);
 
+    /// <summary>Lo schermo com'è nell'app: senza l'editor WebView di un tempo, quindi ogni diario ha il suo composer.</summary>
+    public static (HabitScreenViewModel Vm, FakeHabitNodeService Nodes) CreateDiary(
+        FakeAppSettingService? settings = null, FakeHabitUiPrefsService? uiPrefs = null)
+    {
+        var rig = BuildRig(settings ?? new FakeAppSettingService(), uiPrefs ?? new FakeHabitUiPrefsService(),
+            new DateTimeOffset(2026, 5, 21, 12, 0, 0, TimeSpan.Zero), null, webEditor: false);
+        return (rig.Vm, rig.Nodes);
+    }
+
     private static (HabitScreenViewModel Vm, FakeHabitNodeService Nodes) Build(
         out FakeNoteService notes, out FakeHabitConfigService configs,
         FakeAppSettingService settings, FakeHabitUiPrefsService uiPrefs)
@@ -59,13 +68,13 @@ public static class HabitScreenViewModelFactory
     /// <summary>Lo schermo con tutti i suoi finti a portata di mano: orologio e confine scelti dal test.</summary>
     public static HabitScreenRig CreateRig(DateTimeOffset now, DayBoundary? boundary = null, IGroupHistoryQueryService? groupHistory = null,
         QuickActionHandlerSelector? quickActions = null, ITickSourceFactory? ticks = null, IHabitStartQueryService? starts = null,
-        FakeResetTimeResolver? resetTimes = null)
-        => BuildRig(new FakeAppSettingService(), new FakeHabitUiPrefsService(), now, boundary, groupHistory, quickActions, ticks, starts, resetTimes);
+        FakeResetTimeResolver? resetTimes = null, bool webEditor = true)
+        => BuildRig(new FakeAppSettingService(), new FakeHabitUiPrefsService(), now, boundary, groupHistory, quickActions, ticks, starts, resetTimes, webEditor);
 
     private static HabitScreenRig BuildRig(
         FakeAppSettingService settings, FakeHabitUiPrefsService uiPrefs, DateTimeOffset now, DayBoundary? boundary, IGroupHistoryQueryService? groupHistory = null,
         QuickActionHandlerSelector? quickActions = null, ITickSourceFactory? ticks = null, IHabitStartQueryService? starts = null,
-        FakeResetTimeResolver? resetTimes = null)
+        FakeResetTimeResolver? resetTimes = null, bool webEditor = true)
     {
         var nodes = new FakeHabitNodeService();
         var completions = new FakeCompletionService();
@@ -88,7 +97,7 @@ public static class HabitScreenViewModelFactory
         var vm = new HabitScreenViewModel(
             nodes, completions, timers, metrics, refData, configService,
             noteService, goals, new FakeStreakAggregator(), series, new FakeHourlyDistributionQueryService(),
-            abstinence, clock, bus, new FakeEditorAvailability(), settings, editor,
+            abstinence, clock, bus, new FakeEditorAvailability(webEditor), settings, editor,
             tree, new FakeDiaryService(), new FakeConfirmationDialog(),
             new FakeAttachmentService(), new FakePhotoImporter(), new FakeTagService(), new FakeOpenFileDialog(), uiPrefs,
             resetTimes ?? new FakeResetTimeResolver(boundary), ticks, groupHistory, new FakePurgeService(), quickActions, starts);

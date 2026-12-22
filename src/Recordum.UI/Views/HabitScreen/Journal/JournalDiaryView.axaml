@@ -5,165 +5,330 @@
              xmlns:c="using:Recordum.UI.Controls"
              xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen.Journal"
              xmlns:notes="using:Recordum.Presentation.ViewModels.HabitScreen.Notes"
+             xmlns:screen="using:Recordum.Presentation.ViewModels.HabitScreen"
              xmlns:local="using:Recordum.UI.Views.HabitScreen.Journal"
              x:Class="Recordum.UI.Views.HabitScreen.Journal.JournalDiaryView"
              x:DataType="vm:JournalQuickEntryViewModel">
   <!-- Il diario della sera (decisione 4): una superficie sola per la voce nuova e per quella in modifica; sotto, le voci
-       del giorno rese dallo stesso editor in sola lettura. -->
-  <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="12" Spacing="10">
+       del giorno rese dallo stesso editor in sola lettura. La stessa view, con lo stesso editor, è la colonna, la pagina a
+       tutta finestra e lo schermo intero (spec §7.5): la classe "page" e il code-behind dicono che cosa si vede. -->
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+Enter" Command="{CompiledBinding SaveCommand}"/>
+  </UserControl.KeyBindings>
 
-      <!-- La striscia di modifica: c'e' solo mentre una voce del giorno sta nell'editor. -->
-      <Border x:Name="EditingStrip" Background="{DynamicResource Brush.Surface}" CornerRadius="6" Padding="10,4,4,4"
-              IsVisible="{CompiledBinding EditingEntry, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock x:Name="EditingBannerText" VerticalAlignment="Center" TextWrapping="Wrap"
-                     Text="{CompiledBinding EditingBanner}"/>
-          <Button Grid.Column="1" x:Name="CancelEditButton" Classes="ghost"
-                  Content="{x:Static res:Strings.Diario_QuickEntry_Cancel}" Command="{CompiledBinding CancelEditCommand}"
-                  IsEnabled="{CompiledBinding !IsInserting}"/>
+  <UserControl.Styles>
+    <!-- La misura del testo (spec §4.1), uguale per ciò che si scrive e per le voci che si rileggono. -->
+    <Style Selector="c|DiaryEditor">
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="LineSpacing" Value="1.6"/>
+    </Style>
+    <Style Selector=":is(UserControl).page c|DiaryEditor">
+      <Setter Property="FontSize" Value="18"/>
+      <Setter Property="LineSpacing" Value="1.65"/>
+    </Style>
+
+    <Style Selector="Grid#Page">
+      <Setter Property="Margin" Value="12"/>
+    </Style>
+    <!-- 640 px: circa 70 caratteri, a qualunque larghezza. -->
+    <Style Selector=":is(UserControl).page Grid#Page">
+      <Setter Property="Margin" Value="24,36,24,30"/>
+      <Setter Property="MaxWidth" Value="640"/>
+    </Style>
+    <Style Selector="Border#EditorFrame">
+      <Setter Property="Background" Value="{DynamicResource Brush.SurfaceElevated}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <!-- Sulla pagina il testo non sta in un riquadro; il margine toglie il rientro dell'editor, così la riga è di 640. -->
+    <Style Selector=":is(UserControl).page Border#EditorFrame">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Margin" Value="-10,-8,-10,0"/>
+    </Style>
+
+    <Style Selector="TextBlock#EmptyText">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="TextBlock#EmptyText.empty">
+      <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <!-- Su una pagina bianca «Ancora niente» si vede da sé. -->
+    <Style Selector=":is(UserControl).page TextBlock.empty">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+
+    <!-- «bozza salvata»: la scrittura dura pochi millisecondi a ogni battuta. Il ritardo la lascia ferma mentre si scrive. -->
+    <Style Selector="TextBlock.draft">
+      <Setter Property="Opacity" Value="0"/>
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Small}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.2" Delay="0:0:0.3"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="TextBlock.draft.saved">
+      <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="TextBlock.foot">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Small}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- Le icone della testa non prendono il fuoco: il cursore resta nel testo. -->
+    <Style Selector=":is(Button).pagetool">
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Focusable" Value="False"/>
+    </Style>
+    <Style Selector=":is(Button).pagetool:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+    </Style>
+    <Style Selector="ToggleButton.pagetool:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Selection}"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+    <ScrollViewer Grid.Row="1" x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <Panel x:Name="Sheet" Background="Transparent">
+        <Grid x:Name="Page" RowDefinitions="Auto,*,Auto">
+
+          <!-- La striscia di modifica: c'e' solo mentre una voce del giorno sta nell'editor. -->
+          <Border x:Name="EditingStrip" Margin="0,0,0,10" Background="{DynamicResource Brush.Surface}" CornerRadius="6" Padding="10,4,4,4"
+                  IsVisible="{CompiledBinding EditingEntry, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock x:Name="EditingBannerText" VerticalAlignment="Center" TextWrapping="Wrap"
+                         Text="{CompiledBinding EditingBanner}"/>
+              <Button Grid.Column="1" x:Name="CancelEditButton" Classes="ghost"
+                      Content="{x:Static res:Strings.Diario_QuickEntry_Cancel}" Command="{CompiledBinding CancelEditCommand}"
+                      IsEnabled="{CompiledBinding !IsInserting}"/>
+            </Grid>
+          </Border>
+
+          <!-- L'editor e il menu #: il Popup non ruba il fuoco, i tasti li intercetta TagMenuController in tunnel. -->
+          <Grid Grid.Row="1">
+            <Border x:Name="EditorFrame">
+              <c:DiaryEditor x:Name="Editor" MinHeight="160"
+                             Markdown="{CompiledBinding ActiveText, Mode=TwoWay}"
+                             Photos="{CompiledBinding PhotoThumbnails}"
+                             Placeholder="{x:Static res:Strings.Phone_Diary_Placeholder}"
+                             AutomationProperties.Name="{x:Static res:Strings.Diario_Editor_Name}"/>
+            </Border>
+            <Popup x:Name="TagMenu" PlacementTarget="{Binding #Editor}" Placement="BottomEdgeAlignedLeft"
+                   IsLightDismissEnabled="False" Focusable="False">
+              <Border Background="{DynamicResource Brush.SurfaceElevated}" BorderBrush="{DynamicResource Brush.Border}"
+                      BorderThickness="1" CornerRadius="6" MinWidth="160" MaxHeight="220">
+                <ListBox x:Name="InlineList" ItemsSource="{CompiledBinding InlineSuggestions}" Focusable="False"
+                         Background="Transparent" AutomationProperties.Name="{x:Static res:Strings.Diario_QuickEntry_Tags}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{CompiledBinding}"/>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Border>
+            </Popup>
+          </Grid>
+
+          <StackPanel Grid.Row="2" x:Name="Rest" Margin="0,10,0,0" Spacing="10">
+            <!-- In modifica: le foto della voce senza riferimento nel testo che si sta scrivendo (le altre sono inline), con la croce. -->
+            <ItemsControl x:Name="EditUnreferencedPhotos" ItemsSource="{CompiledBinding EditingEntry.EditUnreferencedPhotos}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="notes:AttachmentViewModel">
+                  <Panel Width="64" Height="64" Margin="0,0,6,6">
+                    <Border CornerRadius="4" ClipToBounds="True" IsVisible="{CompiledBinding !ShowsPlaceholder}">
+                      <Image Stretch="UniformToFill" Source="{CompiledBinding Thumbnail, Converter={x:Static conv:BytesToBitmapConverter.Instance}}"/>
+                    </Border>
+                    <Border CornerRadius="4" Background="{DynamicResource Brush.Surface}" IsVisible="{CompiledBinding ShowsPlaceholder}"
+                            ToolTip.Tip="{x:Static res:Strings.Diario_Photo_Missing}"
+                            AutomationProperties.Name="{x:Static res:Strings.Diario_Photo_Missing}">
+                      <Path Data="{StaticResource Icon.ImageOff}" Width="24" Height="24" Stretch="Uniform"
+                            StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
+                            Stroke="{DynamicResource Brush.TextMuted}"/>
+                    </Border>
+                    <Button x:Name="RemoveEditPhotoButton" Classes="ghost" Width="20" Height="20" Padding="0" MinHeight="0"
+                            HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Background="{DynamicResource Brush.SurfaceElevated}"
+                            Command="{CompiledBinding $parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).RemoveEditPhotoCommand}"
+                            CommandParameter="{CompiledBinding}"
+                            ToolTip.Tip="{x:Static res:Strings.Diario_Photo_Remove}"
+                            AutomationProperties.Name="{x:Static res:Strings.Diario_Photo_Remove}">
+                      <Path Data="{StaticResource Icon.X}" Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.6"
+                            StrokeLineCap="Round" StrokeJoin="Round" Stroke="{DynamicResource Brush.Text}"/>
+                    </Button>
+                  </Panel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- La riga Tag della voce nell'editor (nuova o in modifica). -->
+            <local:TagEditorView x:Name="ActiveTagsView" DataContext="{CompiledBinding ActiveTags}"/>
+
+            <!-- Nella colonna: i comandi, quante parole e se la bozza è al sicuro. La pagina li ha in testa e in fondo. -->
+            <StackPanel x:Name="ColumnActions" Spacing="10">
+              <WrapPanel Orientation="Horizontal" ItemSpacing="12" LineSpacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button x:Name="InsertImageButton" Content="{x:Static res:Strings.Diario_Editor_InsertImage}"
+                          Click="OnInsertImage" IsEnabled="{CompiledBinding !IsSaving}"/>
+                  <Button x:Name="SaveButton" Classes="primary" Content="{x:Static res:Strings.Diario_QuickEntry_Save}"
+                          Command="{CompiledBinding SaveCommand}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                  <TextBlock Classes="foot" FontFeatures="+tnum" Text="{CompiledBinding WordsText}"
+                             IsVisible="{CompiledBinding WordsText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                  <TextBlock Classes="draft" Classes.saved="{CompiledBinding DraftStatus, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:JournalDraftStatus.Saved}}"
+                             Text="{x:Static res:Strings.Diary_DraftSaved}"/>
+                </StackPanel>
+              </WrapPanel>
+              <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
+                         Text="{CompiledBinding ErrorMessage}"
+                         IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            </StackPanel>
+
+            <!-- Le voci del giorno scelto, rese. -->
+            <TextBlock Classes.empty="{CompiledBinding !Entries.Count}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,8,0,0"
+                       Text="{x:Static res:Strings.Diario_QuickEntry_Today}"/>
+            <TextBlock x:Name="EmptyText" Classes.empty="{CompiledBinding !Entries.Count}" Foreground="{DynamicResource Brush.TextMuted}"
+                       Text="{x:Static res:Strings.Diario_QuickEntry_Empty}"/>
+            <ItemsControl x:Name="EntriesList" ItemsSource="{CompiledBinding Entries}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:JournalEntryRowViewModel">
+                  <Border Padding="0,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border}">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="{CompiledBinding TimeDisplay}" FontSize="{DynamicResource FontSize.Small}"
+                                 Foreground="{DynamicResource Brush.TextMuted}"/>
+
+                      <!-- Il margine negativo annulla il Padding dell'editor: il testo si allinea all'ora e ai chip. -->
+                      <c:DiaryEditor IsReadOnly="True" Margin="-10,-8" Markdown="{CompiledBinding Text, Mode=OneWay}"
+                                     Photos="{CompiledBinding $parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).PhotoThumbnails}"/>
+
+                      <ItemsControl ItemsSource="{CompiledBinding TagChips}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:TagChip">
+                            <Border Classes="tag-chip" Classes.property="{CompiledBinding IsProperty}" Classes.inline="{CompiledBinding !IsProperty}">
+                              <TextBlock Text="{CompiledBinding Name}" FontSize="{DynamicResource FontSize.Small}"/>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+
+                      <!-- Le foto senza riferimento nel testo (es. una voce nata come nota veloce); le altre sono nel testo. -->
+                      <ItemsControl x:Name="UnreferencedPhotos" ItemsSource="{CompiledBinding UnreferencedPhotos}" IsVisible="{CompiledBinding !IsEditing}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="notes:AttachmentViewModel">
+                            <Panel Width="64" Height="64" Margin="0,0,6,6">
+                              <Border CornerRadius="4" ClipToBounds="True" IsVisible="{CompiledBinding !ShowsPlaceholder}">
+                                <Image Stretch="UniformToFill" Source="{CompiledBinding Thumbnail, Converter={x:Static conv:BytesToBitmapConverter.Instance}}"/>
+                              </Border>
+                              <Border CornerRadius="4" Background="{DynamicResource Brush.Surface}" IsVisible="{CompiledBinding ShowsPlaceholder}"
+                                      ToolTip.Tip="{x:Static res:Strings.Diario_Photo_Missing}"
+                                      AutomationProperties.Name="{x:Static res:Strings.Diario_Photo_Missing}">
+                                <Path Data="{StaticResource Icon.ImageOff}" Width="24" Height="24" Stretch="Uniform"
+                                      StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
+                                      Stroke="{DynamicResource Brush.TextMuted}"/>
+                              </Border>
+                            </Panel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+
+                      <!-- La voce che sta nell'editor non si riapre ne' si elimina da qui: la striscia in alto la chiude. -->
+                      <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{CompiledBinding !IsEditing}">
+                        <Button Classes="ghost" Content="{x:Static res:Strings.Diario_QuickEntry_Edit}"
+                                IsEnabled="{CompiledBinding !$parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).IsInserting}"
+                                Command="{CompiledBinding $parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).BeginEditCommand}"
+                                CommandParameter="{CompiledBinding}"/>
+                        <Button Classes="ghost" Content="{x:Static res:Strings.Diario_QuickEntry_Delete}"
+                                Command="{CompiledBinding $parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).DeleteCommand}"
+                                CommandParameter="{CompiledBinding}"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Grid>
+      </Panel>
+    </ScrollViewer>
+
+    <!-- La testa e la barra della pagina. Il loro contesto è la schermata (il nome, le misure), che dà il code-behind. A
+         schermo intero ci sono solo se richiamate: con la tastiera al loro posto, col mouse sopra il testo. -->
+    <StackPanel x:Name="Chrome" VerticalAlignment="Top" ZIndex="1" IsVisible="False" Background="{DynamicResource Brush.Pane}"
+                DataContext="{x:Null}" x:DataType="screen:HabitScreenViewModel">
+      <Border x:Name="PageHead" Padding="18,8" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <TextBlock x:Name="PageTitle" MaxWidth="320" Margin="0,0,14,0" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Body}"
+                     FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.HabitText}"
+                     Text="{CompiledBinding Node.Name}"/>
+          <TextBlock Grid.Column="1" x:Name="PageDay" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Label}"
+                     TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextMuted}"
+                     Text="{CompiledBinding JournalQuickEntry.DayLabel}"/>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+            <TextBlock x:Name="PageDraftText" Classes="draft" Margin="0,0,12,0" Text="{x:Static res:Strings.Diary_DraftSaved}"
+                       Classes.saved="{CompiledBinding JournalQuickEntry.DraftStatus, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:JournalDraftStatus.Saved}}"/>
+            <ToggleButton x:Name="BarToggle" Classes="pagetool" IsChecked="{CompiledBinding IsDiaryBarShown, Mode=OneWay}"
+                          Command="{CompiledBinding ToggleDiaryBarCommand}" ToolTip.Tip="{x:Static res:Strings.Diary_Bar}"
+                          AutomationProperties.Name="{x:Static res:Strings.Diary_Bar}">
+              <Path Classes="toolicon" Data="{StaticResource Icon.Type}"/>
+            </ToggleButton>
+            <Button x:Name="FullScreenButton" Classes="pagetool" Command="{CompiledBinding ToggleFullScreenCommand}"
+                    IsVisible="{CompiledBinding !IsFullScreen}" ToolTip.Tip="{x:Static res:Strings.Diary_FullScreen}"
+                    AutomationProperties.Name="{x:Static res:Strings.Diary_FullScreen}">
+              <Path Classes="toolicon" Data="{StaticResource Icon.Maximize}"/>
+            </Button>
+            <Button x:Name="LeaveFullScreenButton" Classes="pagetool" Command="{CompiledBinding ToggleFullScreenCommand}"
+                    IsVisible="{CompiledBinding IsFullScreen}" ToolTip.Tip="{x:Static res:Strings.Diary_FullScreen_Leave}"
+                    AutomationProperties.Name="{x:Static res:Strings.Diary_FullScreen_Leave}">
+              <Path Classes="toolicon" Data="{StaticResource Icon.Minimize}"/>
+            </Button>
+            <Button x:Name="ToColumnButton" Classes="pagetool" Command="{CompiledBinding ExitFocusCommand}"
+                    IsVisible="{CompiledBinding !IsFullScreen}" ToolTip.Tip="{x:Static res:Strings.Diary_ToColumn}"
+                    AutomationProperties.Name="{x:Static res:Strings.Diary_ToColumn}">
+              <Path Classes="toolicon" Data="{StaticResource Icon.Minimize2}"/>
+            </Button>
+            <Button x:Name="PageSaveButton" Classes="primary" Margin="8,0,0,0" Content="{x:Static res:Strings.Diario_QuickEntry_Save}"
+                    Command="{CompiledBinding JournalQuickEntry.SaveCommand}"/>
+          </StackPanel>
         </Grid>
       </Border>
-
-      <!-- L'editor e il menu #: il Popup non ruba il fuoco, i tasti li intercetta TagMenuController in tunnel. -->
-      <Grid>
-        <Border Background="{DynamicResource Brush.SurfaceElevated}" BorderBrush="{DynamicResource Brush.Border}"
-                BorderThickness="1" CornerRadius="6">
-          <c:DiaryEditor x:Name="Editor" MinHeight="160"
-                         Markdown="{CompiledBinding ActiveText, Mode=TwoWay}"
-                         Photos="{CompiledBinding PhotoThumbnails}"
-                         AutomationProperties.Name="{x:Static res:Strings.Diario_Editor_Name}"/>
-        </Border>
-        <Popup x:Name="TagMenu" PlacementTarget="{Binding #Editor}" Placement="BottomEdgeAlignedLeft"
-               IsLightDismissEnabled="False" Focusable="False">
-          <Border Background="{DynamicResource Brush.SurfaceElevated}" BorderBrush="{DynamicResource Brush.Border}"
-                  BorderThickness="1" CornerRadius="6" MinWidth="160" MaxHeight="220">
-            <ListBox x:Name="InlineList" ItemsSource="{CompiledBinding InlineSuggestions}" Focusable="False"
-                     Background="Transparent" AutomationProperties.Name="{x:Static res:Strings.Diario_QuickEntry_Tags}">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <TextBlock Text="{CompiledBinding}"/>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </Border>
-        </Popup>
-      </Grid>
-
-      <!-- In modifica: le foto della voce senza riferimento nel testo che si sta scrivendo (le altre sono inline), con la croce. -->
-      <ItemsControl x:Name="EditUnreferencedPhotos" ItemsSource="{CompiledBinding EditingEntry.EditUnreferencedPhotos}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="notes:AttachmentViewModel">
-            <Panel Width="64" Height="64" Margin="0,0,6,6">
-              <Border CornerRadius="4" ClipToBounds="True" IsVisible="{CompiledBinding !ShowsPlaceholder}">
-                <Image Stretch="UniformToFill" Source="{CompiledBinding Thumbnail, Converter={x:Static conv:BytesToBitmapConverter.Instance}}"/>
-              </Border>
-              <Border CornerRadius="4" Background="{DynamicResource Brush.Surface}" IsVisible="{CompiledBinding ShowsPlaceholder}"
-                      ToolTip.Tip="{x:Static res:Strings.Diario_Photo_Missing}"
-                      AutomationProperties.Name="{x:Static res:Strings.Diario_Photo_Missing}">
-                <Path Data="{StaticResource Icon.ImageOff}" Width="24" Height="24" Stretch="Uniform"
-                      StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
-                      Stroke="{DynamicResource Brush.TextMuted}"/>
-              </Border>
-              <Button x:Name="RemoveEditPhotoButton" Classes="ghost" Width="20" Height="20" Padding="0" MinHeight="0"
-                      HorizontalAlignment="Right" VerticalAlignment="Top"
-                      Background="{DynamicResource Brush.SurfaceElevated}"
-                      Command="{CompiledBinding $parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).RemoveEditPhotoCommand}"
-                      CommandParameter="{CompiledBinding}"
-                      ToolTip.Tip="{x:Static res:Strings.Diario_Photo_Remove}"
-                      AutomationProperties.Name="{x:Static res:Strings.Diario_Photo_Remove}">
-                <Path Data="{StaticResource Icon.X}" Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.6"
-                      StrokeLineCap="Round" StrokeJoin="Round" Stroke="{DynamicResource Brush.Text}"/>
-              </Button>
-            </Panel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-
-      <!-- La riga Tag della voce nell'editor (nuova o in modifica). -->
-      <local:TagEditorView x:Name="ActiveTagsView" DataContext="{CompiledBinding ActiveTags}"/>
-
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button x:Name="InsertImageButton" Content="{x:Static res:Strings.Diario_Editor_InsertImage}"
-                Click="OnInsertImage" IsEnabled="{CompiledBinding !IsSaving}"/>
-        <Button x:Name="SaveButton" Classes="primary" Content="{x:Static res:Strings.Diario_QuickEntry_Save}"
-                Command="{CompiledBinding SaveCommand}"/>
-      </StackPanel>
-      <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
-                 Text="{CompiledBinding ErrorMessage}"
-                 IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-
-      <!-- Le voci del giorno scelto, rese. -->
-      <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,8,0,0"
-                 Text="{x:Static res:Strings.Diario_QuickEntry_Today}"/>
-      <TextBlock x:Name="EmptyText" Foreground="{DynamicResource Brush.TextMuted}"
-                 Text="{x:Static res:Strings.Diario_QuickEntry_Empty}" IsVisible="{CompiledBinding !Entries.Count}"/>
-      <ItemsControl x:Name="EntriesList" ItemsSource="{CompiledBinding Entries}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:JournalEntryRowViewModel">
-            <Border Padding="0,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border}">
-              <StackPanel Spacing="6">
-                <TextBlock Text="{CompiledBinding TimeDisplay}" FontSize="{DynamicResource FontSize.Small}"
-                           Foreground="{DynamicResource Brush.TextMuted}"/>
-
-                <!-- Il margine negativo annulla il Padding dell'editor: il testo si allinea all'ora e ai chip. -->
-                <c:DiaryEditor IsReadOnly="True" Margin="-10,-8" Markdown="{CompiledBinding Text, Mode=OneWay}"
-                               Photos="{CompiledBinding $parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).PhotoThumbnails}"/>
-
-                <ItemsControl ItemsSource="{CompiledBinding TagChips}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:TagChip">
-                      <Border Classes="tag-chip" Classes.property="{CompiledBinding IsProperty}" Classes.inline="{CompiledBinding !IsProperty}">
-                        <TextBlock Text="{CompiledBinding Name}" FontSize="{DynamicResource FontSize.Small}"/>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <!-- Le foto senza riferimento nel testo (es. una voce nata come nota veloce); le altre sono nel testo. -->
-                <ItemsControl x:Name="UnreferencedPhotos" ItemsSource="{CompiledBinding UnreferencedPhotos}" IsVisible="{CompiledBinding !IsEditing}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="notes:AttachmentViewModel">
-                      <Panel Width="64" Height="64" Margin="0,0,6,6">
-                        <Border CornerRadius="4" ClipToBounds="True" IsVisible="{CompiledBinding !ShowsPlaceholder}">
-                          <Image Stretch="UniformToFill" Source="{CompiledBinding Thumbnail, Converter={x:Static conv:BytesToBitmapConverter.Instance}}"/>
-                        </Border>
-                        <Border CornerRadius="4" Background="{DynamicResource Brush.Surface}" IsVisible="{CompiledBinding ShowsPlaceholder}"
-                                ToolTip.Tip="{x:Static res:Strings.Diario_Photo_Missing}"
-                                AutomationProperties.Name="{x:Static res:Strings.Diario_Photo_Missing}">
-                          <Path Data="{StaticResource Icon.ImageOff}" Width="24" Height="24" Stretch="Uniform"
-                                StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
-                                Stroke="{DynamicResource Brush.TextMuted}"/>
-                        </Border>
-                      </Panel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <!-- La voce che sta nell'editor non si riapre ne' si elimina da qui: la striscia in alto la chiude. -->
-                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{CompiledBinding !IsEditing}">
-                  <Button Classes="ghost" Content="{x:Static res:Strings.Diario_QuickEntry_Edit}"
-                          IsEnabled="{CompiledBinding !$parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).IsInserting}"
-                          Command="{CompiledBinding $parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).BeginEditCommand}"
-                          CommandParameter="{CompiledBinding}"/>
-                  <Button Classes="ghost" Content="{x:Static res:Strings.Diario_QuickEntry_Delete}"
-                          Command="{CompiledBinding $parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).DeleteCommand}"
-                          CommandParameter="{CompiledBinding}"/>
-                </StackPanel>
-              </StackPanel>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <Border x:Name="BarFrame" Padding="0,6" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
+        <c:DiaryToolbar x:Name="Bar"/>
+      </Border>
     </StackPanel>
-  </ScrollViewer>
+
+    <!-- In fondo: ciò che non è andato, quante parole, e come si torna indietro. -->
+    <Border Grid.Row="2" x:Name="Foot" IsVisible="False" Padding="18,7" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0">
+      <StackPanel Spacing="4">
+        <TextBlock x:Name="PageErrorText" HorizontalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
+                   Text="{CompiledBinding ErrorMessage}"
+                   IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <Grid HorizontalAlignment="Center" ColumnDefinitions="Auto,*">
+          <TextBlock x:Name="WordsText" Classes="foot" Margin="0,0,14,0" FontFeatures="+tnum" Text="{CompiledBinding WordsText}"
+                     IsVisible="{CompiledBinding WordsText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+          <TextBlock Grid.Column="1" x:Name="HintText" Classes="foot" TextTrimming="CharacterEllipsis"/>
+        </Grid>
+      </StackPanel>
+    </Border>
+  </Grid>
 </UserControl>

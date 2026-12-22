@@ -90,7 +90,7 @@
                 <TextBlock Text="{CompiledBinding Text}" TextWrapping="Wrap" IsVisible="{CompiledBinding !IsEditing}"/>
 
                 <!-- Modifica: testo e riga Tag (il ContentControl non costruisce niente a EditTags null). -->
-                <TextBox AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" IsVisible="{CompiledBinding IsEditing}"
+                <TextBox x:Name="RowEditBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" IsVisible="{CompiledBinding IsEditing}"
                          Text="{CompiledBinding EditDraft, Mode=TwoWay}"/>
                 <ContentControl Content="{CompiledBinding EditTags}">
                   <ContentControl.DataTemplates>
