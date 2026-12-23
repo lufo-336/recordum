@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
 
 namespace Recordum.UI.Views.HabitScreen.Head;
@@ -11,13 +13,27 @@ public partial class AbstinenceCommandView : UserControl
     public AbstinenceCommandView()
     {
         InitializeComponent();
-        DataContextChanged += OnDataContextChanged;
+        DataContextChanged += (_, _) => Listen(this.IsAttachedToVisualTree());
     }
 
-    private void OnDataContextChanged(object? sender, EventArgs e)
+    // Nasce col suo ViewModel già scritto e a ogni cambio di scheda si butta via: ascolta solo finché è a schermo, sennò il
+    // ViewModel della scheda se le tiene tutte.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Listen(true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Listen(false);
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void Listen(bool onScreen)
     {
         if (_subscribed is not null) _subscribed.LapsePromptRequested -= OnLapsePromptRequested;
-        _subscribed = DataContext as AbstinenceQuickAddViewModel;
+        _subscribed = onScreen ? DataContext as AbstinenceQuickAddViewModel : null;
         if (_subscribed is not null) _subscribed.LapsePromptRequested += OnLapsePromptRequested;
         ShowPendingLapsePrompt();
     }

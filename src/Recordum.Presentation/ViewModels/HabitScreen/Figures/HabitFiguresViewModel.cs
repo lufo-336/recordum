@@ -261,13 +261,13 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         }
 
         var goal = new Detail.GoalProgressCardViewModel(_goals, _completions, _metrics, _refData, _clock);
-        await goal.LoadAsync(c.Node, c.Day, ct).ConfigureAwait(true);
+        await goal.LoadAsync(c.Node, c.Day, c.Created, ct).ConfigureAwait(true);
         if (!goal.IsEmpty)
         {
             var label = goal.PeriodLabel.Length > 0
                 ? char.ToLower(goal.PeriodLabel[0], CultureInfo.CurrentCulture) + goal.PeriodLabel[1..]
                 : goal.PeriodLabel;
-            return [new(Dec(goal.Actual), label),
+            return [new(Amount(goal.Raw, goal.IsTime), label),
                     new(Pct((int)Math.Round(goal.PercentComplete * 100, MidpointRounding.AwayFromZero)), Strings.Figures_GoalPct),
                     .. tail];
         }

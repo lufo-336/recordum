@@ -552,14 +552,17 @@ public class HabitBuilderViewTests
 
     // ---- numeric inputs: what is saved is what is shown --------------------------------------------------
 
+    /// <summary>La regola delle caselle con cui si registra (decisione dell'autore del 2026-12-09) vale anche qui: il tasto decimale del
+    /// tastierino scrive il punto anche su una tastiera italiana, e il creatore rispondeva con la casella rossa.</summary>
     [AvaloniaTheory]
     [InlineData("it-IT", "2,5", 2.5, false)]
-    [InlineData("it-IT", "2.5", null, true)]
-    [InlineData("it-IT", "1.500", null, true)]
+    [InlineData("it-IT", "2.5", 2.5, false)]
+    [InlineData("it-IT", "1.500", 1.5, false)]
+    [InlineData("it-IT", "1.234.567", null, true)]
     [InlineData("en-US", "2.5", 2.5, false)]
-    [InlineData("en-US", "2,5", null, true)]
-    [InlineData("en-US", "1,500", null, true)]
-    public async Task The_goal_target_rejects_the_other_separator_instead_of_multiplying(string culture, string text, double? expected, bool rejected)
+    [InlineData("en-US", "2,5", 2.5, false)]
+    [InlineData("en-US", "1,234.5", null, true)]
+    public async Task The_goal_target_reads_both_separators_and_never_multiplies(string culture, string text, double? expected, bool rejected)
     {
         var old = (System.Globalization.CultureInfo.CurrentCulture, System.Globalization.CultureInfo.CurrentUICulture);
         System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo(culture);

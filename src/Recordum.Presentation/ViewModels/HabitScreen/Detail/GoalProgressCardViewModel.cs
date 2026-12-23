@@ -33,6 +33,11 @@ public sealed partial class GoalProgressCardViewModel(
     /// <summary>«Mancano 9 giorni», «Raggiunto»; vuoto quando il periodo si sposta con i giorni.</summary>
     [ObservableProperty] private string _remaining = string.Empty;
 
+    /// <summary>Quanto si è fatto come sta nel database: i secondi di un tempo, il numero di tutto il resto. Per chi lo scrive accanto
+    /// ad altre cifre e deve scriverlo come loro.</summary>
+    internal decimal Raw { get; private set; }
+    internal bool IsTime { get; private set; }
+
     /// <summary>L'obiettivo caricato; null senza. Lo legge il gruppo, che non ha registrazioni sue e conta i giorni completi.</summary>
     internal Goal? Active { get; private set; }
 
@@ -41,6 +46,7 @@ public sealed partial class GoalProgressCardViewModel(
     {
         IsEmpty = true;
         Active = null;
+        (Raw, IsTime) = (0m, false);
         Name = string.Empty;
         Actual = 0m;
         Target = 0m;
@@ -52,7 +58,8 @@ public sealed partial class GoalProgressCardViewModel(
         Remaining = string.Empty;
     }
 
-    public async Task LoadAsync(HabitNode node, DayBoundary day, CancellationToken ct = default)
+    /// <param name="start">Il giorno da cui l'abitudine ha una storia; senza, quello in cui è stata creata.</param>
+    public async Task LoadAsync(HabitNode node, DayBoundary day, DateOnly? start = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(node);
         var goal = await goals.GetActiveAsync(node.Id, ct).ConfigureAwait(true);
@@ -66,7 +73,7 @@ public sealed partial class GoalProgressCardViewModel(
         Active = goal;
         Name = goal.Name == node.Name ? string.Empty : goal.Name;   // il nome dell'abitudine sta già in testa
         Target = goal.TargetValue;
-        var (from, to) = GoalWindow.Of(goal, day.DayOf(node.CreatedAt), day.Today(clock));
+        var (from, to) = GoalWindow.Of(goal, start ?? day.DayOf(node.CreatedAt), day.Today(clock));
         DaysLeft = ResolveDaysLeft(goal, day, clock);
         PeriodLabel = ResolveLabel(goal);
 
@@ -87,6 +94,7 @@ public sealed partial class GoalProgressCardViewModel(
             var metric = (await metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true)).FirstOrDefault(m => m.Id == metricId);
             var unit = metric?.UnitOfMeasureId is { } uid ? (await refData.ListUnitsAsync(ct).ConfigureAwait(true)).FirstOrDefault(u => u.Id == uid) : null;
             var isTime = metric?.Type == MetricType.Seconds;
+            (Raw, IsTime) = (raw, isTime);
             Actual = SecondsDisplay.ConvertTotal(raw, isTime, unit?.Code);
             var secondsInUnit = isTime ? 1m / (SecondsDisplay.ConvertToUnit(1, unit?.Code) ?? 1m) : 0m;
             (done, target) = isTime
@@ -96,6 +104,7 @@ public sealed partial class GoalProgressCardViewModel(
         else
         {
             Actual = list.Count;
+            (Raw, IsTime) = (list.Count, false);
             (done, target) = (AmountText.Number(Actual), Target == 1 ? Strings.Count_Times_One : Format(Strings.Count_Times_Many, AmountText.Number(Target)));
         }
 

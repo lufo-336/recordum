@@ -9,6 +9,9 @@ public static class NiceTicks
 {
     private const double GapBetweenNames = 8;
 
+    /// <summary>Da quanti giorni in su una barra è un mese.</summary>
+    internal const double MonthStep = 28;
+
     /// <param name="most">Quanti intervalli al massimo (almeno due: a cavallo dello zero ne servono due).</param>
     /// <param name="whole">Valori che si contano: il passo non scende sotto uno.</param>
     public static IReadOnlyList<double> Numbers(double min, double max, int most, bool whole = false)
@@ -68,13 +71,15 @@ public static class NiceTicks
 
     /// <summary>I giorni che si scrivono sotto un asse del tempo: tutti, i lunedì, i primi del mese o dell'anno, il più fitto
     /// che ci sta senza che due nomi si tocchino. Gennaio porta l'anno.</summary>
-    public static IReadOnlyList<ChartTick> Days(DateOnly from, DateOnly to, double room, Func<string, double> width, CultureInfo? culture = null)
+    /// <param name="every">I giorni di una barra: sotto quella di una settimana non si scrivono i giorni, sotto quella di un mese
+    /// nemmeno i lunedì.</param>
+    public static IReadOnlyList<ChartTick> Days(DateOnly from, DateOnly to, double room, Func<string, double> width, CultureInfo? culture = null, double every = 1)
     {
         ArgumentNullException.ThrowIfNull(width);
         culture ??= CultureInfo.CurrentCulture;
         if (from > to) return [];
         var perDay = room / (to.DayNumber - from.DayNumber + 1);
-        foreach (var days in Rhythms(from, to))
+        foreach (var days in Rhythms(from, to, every))
         {
             var ticks = days.Select(d => new ChartTick(d.Day.DayNumber, Name(d.Day, d.Kind, culture))).ToList();
             if (ticks.Count > 0 && Fits(ticks)) return ticks;
@@ -91,14 +96,14 @@ public static class NiceTicks
 
     private enum Kind { Day, Month, Year }
 
-    private static IEnumerable<IEnumerable<(DateOnly Day, Kind Kind)>> Rhythms(DateOnly from, DateOnly to)
+    private static IEnumerable<IEnumerable<(DateOnly Day, Kind Kind)>> Rhythms(DateOnly from, DateOnly to, double every)
     {
         var span = to.DayNumber - from.DayNumber + 1;
         foreach (var step in (int[])[1, 2])
-            if (span <= 62) yield return Every(from, to, step, Kind.Day);
+            if (span <= 62 && every < 7) yield return Every(from, to, step, Kind.Day);
         var monday = from.AddDays((8 - (int)from.DayOfWeek) % 7);
         foreach (var weeks in (int[])[1, 2])
-            if (span <= 400) yield return Every(monday, to, 7 * weeks, Kind.Day);
+            if (span <= 400 && every < MonthStep) yield return Every(monday, to, 7 * weeks, Kind.Day);
         foreach (var months in (int[])[1, 2, 3, 6])
             yield return Firsts(from, to).Where(d => (d.Month - 1) % months == 0).Select(d => (d, Kind.Month));
         foreach (var years in (int[])[1, 2, 5, 10, 20])

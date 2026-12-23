@@ -680,19 +680,34 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         RestoreSelection(keep);
     }
 
+    private Guid? _shown;
+
+    /// <summary>L'abitudine che si guarda accanto all'elenco (la scheda davanti), o null. L'elenco la segue: è la sua la riga scelta,
+    /// se si vede. Una scelta di più righe finisce solo quando si va su un'altra scheda. Non è un'apertura dell'utente: chi
+    /// ascolta lo sa da <see cref="IsRestoringSelection"/>.</summary>
+    public void Follow(Guid? shown)
+    {
+        _shown = shown;
+        if (shown is null ? _selectedIds.Count != 1 : _selectedIds.Count == 1 && SelectedRow?.HabitNodeId == shown) return;
+        RestoreSelection(shown is { } id ? [id] : []);
+        if (SelectedRow is { } row) _selectionAnchor = row.HabitNodeId;
+    }
+
     private void RestoreSelection(List<Guid> keep)
     {
         _selectedIds.Clear();
         foreach (var id in keep.Where(id => Rows.Any(r => r.HabitNodeId == id)))
             _selectedIds.Add(id);
+        // Nascosta da una ricerca o da un gruppo chiuso, e poi tornata: è ancora quella che si guarda.
+        if (_selectedIds.Count == 0 && _shown is { } shown && Rows.Any(r => r.HabitNodeId == shown)) _selectedIds.Add(shown);
         ApplySelectionToRows();
         IsRestoringSelection = true;
         try { SyncSelectedRowFromSet(); }
         finally { IsRestoringSelection = false; }
     }
 
-    /// <summary>Vero mentre la Home rimette la selezione dopo aver rifatto le righe (un filtro, una ricarica): il cambio di
-    /// <see cref="SelectedRow"/> che ne segue non è un'apertura dell'utente (GIO-11). Come <see cref="RecordRequestedFor"/>,
+    /// <summary>Vero mentre la Home rimette la selezione dopo aver rifatto le righe (un filtro, una ricarica) o segue la scheda che si
+    /// guarda: il cambio di <see cref="SelectedRow"/> che ne segue non è un'apertura dell'utente (GIO-11). Come <see cref="RecordRequestedFor"/>,
     /// l'host lo legge in modo sincrono dentro il cambio.</summary>
     public bool IsRestoringSelection { get; private set; }
 
@@ -711,8 +726,8 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     public event EventHandler? BackgroundClicked;
 
     /// <summary>Empty-space click in the tree (Model A): deselect any row AND signal a return to the
-    /// full-width Home. Fires even when no row is selected — tabs are independent of the tree selection,
-    /// so a tab can be active with <see cref="SelectedRow"/> already null (re-activated from the strip).</summary>
+    /// full-width Home. Fires even when no row is selected: the active tab's row can be hidden by a filter or a closed
+    /// group, and then <see cref="SelectedRow"/> is already null.</summary>
     public void ClickBackground()
     {
         SelectedRow = null;

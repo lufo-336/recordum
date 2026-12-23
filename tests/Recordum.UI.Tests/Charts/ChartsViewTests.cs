@@ -428,6 +428,10 @@ public sealed class ChartsViewTests(ITestOutputHelper output)
             await o.Vm.Pending;
             PrivateDbHost.Pump();
             output.WriteLine(ScreenshotProbeTests.Capture(o.Window, $"statistiche-torta-{width:0}-{variant}"));
+            o.Named<ListBox>("ChartList").SelectedIndex = 1;
+            await o.Vm.Pending;
+            PrivateDbHost.Pump();
+            output.WriteLine(ScreenshotProbeTests.Capture(o.Window, $"statistiche-mesi-{width:0}-{variant}"));
 
             o.Named<ListBox>("ChartList").SelectedIndex = 2;
             await o.Vm.Pending;

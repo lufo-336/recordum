@@ -1,0 +1,147 @@
+using Avalonia.Headless.XUnit;
+using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Enums;
+using Recordum.Core.Models;
+using Recordum.Presentation.ViewModels;
+using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
+using Recordum.UI.Tests.Fixtures;
+using Recordum.UI.Views;
+using Xunit;
+
+namespace Recordum.UI.Tests;
+
+/// <summary>L'elenco a sinistra e le schede a destra dicono la stessa cosa: la riga accesa è quella dell'abitudine che si guarda.</summary>
+public sealed class TabsAndListTests : IDisposable
+{
+    private readonly IDisposable _culture = TestCulture.Pin();
+    private readonly PrivateDbHost _host = new("recordum-ui-tabslist");
+    private MainWindow? _window;
+    public void Dispose()
+    {
+        _window?.Close();
+        _culture.Dispose();
+    }
+
+    private async Task<Guid> HabitAsync(string name)
+    {
+        using var scope = _host.Provider.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(
+            new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = name, Color = "#2F7FC1" });
+    }
+
+    private static async Task SettleAsync()
+    {
+        for (var i = 0; i < 20; i++) { PrivateDbHost.Pump(); await Task.Delay(10); }
+    }
+
+    /// <summary>Due abitudini aperte dall'elenco, ognuna nella sua scheda fissata; davanti c'è la seconda.</summary>
+    private async Task<(MainWindowViewModel Vm, Guid First, Guid Second)> TwoTabsAsync()
+    {
+        var (first, second) = (await HabitAsync("Corsa"), await HabitAsync("Lettura"));
+        var (window, vm) = await ShellFixture.OpenMainWindowAsync(_host.Provider.CreateScope().ServiceProvider.GetRequiredService<MainWindowViewModel>());
+        _window = window;
+        foreach (var id in new[] { first, second })
+        {
+            vm.Home.SelectRowCommand.Execute(vm.Home.Rows.Single(r => r.HabitNodeId == id));
+            await SettleAsync();
+            vm.Home.ActivateSelected();   // Invio: la scheda resta
+            await SettleAsync();
+        }
+        vm.Workspace.Tabs.Select(t => t.SubjectId).Should().Equal(first, second);
+        vm.Workspace.ActiveSubjectTab!.SubjectId.Should().Be(second);
+        return (vm, first, second);
+    }
+
+    [AvaloniaFact]
+    public async Task The_row_lit_in_the_list_is_the_one_of_the_tab_in_front()
+    {
+        var (vm, first, second) = await TwoTabsAsync();
+
+        vm.Workspace.ActivateTab(vm.Workspace.Tabs[0]);   // dalla striscia
+        await SettleAsync();
+        vm.Home.SelectedRow!.HabitNodeId.Should().Be(first);
+        vm.Workspace.ActiveSubjectTab!.SubjectId.Should().Be(first);
+
+        vm.Workspace.CloseTab(vm.Workspace.Tabs[0]);
+        await SettleAsync();
+        vm.Home.SelectedRow!.HabitNodeId.Should().Be(second, "chiusa una scheda, davanti c'è l'altra");
+
+        vm.Workspace.CloseTab(vm.Workspace.Tabs[0]);
+        await SettleAsync();
+        vm.Home.SelectedRow.Should().BeNull("non si guarda più nessuna abitudine");
+    }
+
+    /// <summary>Un clic dopo l'altro sull'elenco riusa la stessa scheda, sul giorno che l'elenco mostra.</summary>
+    [AvaloniaFact]
+    public async Task A_click_after_another_reuses_the_preview_and_keeps_its_row_lit()
+    {
+        var (first, second) = (await HabitAsync("Corsa"), await HabitAsync("Lettura"));
+        var (window, vm) = await ShellFixture.OpenMainWindowAsync(_host.Provider.CreateScope().ServiceProvider.GetRequiredService<MainWindowViewModel>());
+        _window = window;
+        vm.Home.PreviousDayCommand.Execute(null);
+        foreach (var id in new[] { first, second, first })
+        {
+            vm.Home.SelectRowCommand.Execute(vm.Home.Rows.Single(r => r.HabitNodeId == id));
+            await SettleAsync();
+
+            vm.Workspace.Tabs.Should().ContainSingle().Which.SubjectId.Should().Be(id);
+            vm.Workspace.ActiveSubjectTab!.SubjectId.Should().Be(id);
+            vm.Workspace.ActiveSubjectTab.Screen.SelectedDay.Should().Be(vm.Home.SelectedDay);
+            vm.Home.SelectedRow!.HabitNodeId.Should().Be(id);
+        }
+    }
+
+    /// <summary>Cercare un'altra abitudine nasconde la riga di quella che si guarda: la schermata resta, e finita la ricerca la riga
+    /// torna accesa.</summary>
+    [AvaloniaFact]
+    public async Task A_search_does_not_close_what_one_is_looking_at()
+    {
+        var (vm, _, second) = await TwoTabsAsync();
+
+        vm.Home.SearchText = "corsa";
+        await SettleAsync();
+        vm.Home.Rows.Should().ContainSingle();
+        vm.Workspace.ActiveSubjectTab!.SubjectId.Should().Be(second);
+        vm.Home.SelectedRow.Should().BeNull();
+
+        vm.Home.SearchText = null;
+        await SettleAsync();
+        vm.Home.SelectedRow!.HabitNodeId.Should().Be(second);
+        vm.Workspace.ActiveSubjectTab!.SubjectId.Should().Be(second);
+    }
+
+    /// <summary>Più righe scelte servono a spostarle o cestinarle insieme: tornano all'elenco intero e restano scelte.</summary>
+    [AvaloniaFact]
+    public async Task Choosing_several_rows_keeps_them_chosen()
+    {
+        var (vm, first, second) = await TwoTabsAsync();
+
+        vm.Home.SelectInteractive(vm.Home.Rows.Single(r => r.HabitNodeId == first), ctrl: true, shift: false);
+        await SettleAsync();
+        vm.Workspace.ActiveSubjectTab.Should().BeNull();
+        vm.Home.Rows.Where(r => r.IsSelected).Select(r => r.HabitNodeId).Should().BeEquivalentTo([first, second]);
+
+        vm.Workspace.ActivateTab(vm.Workspace.Tabs[0]);
+        await SettleAsync();
+        vm.Home.Rows.Where(r => r.IsSelected).Select(r => r.HabitNodeId).Should().Equal(first);
+    }
+
+    /// <summary>Registrare ricarica l'elenco, e l'elenco rimette la sua riga scelta: prima quella riga riportava davanti la sua scheda, e
+    /// chi aveva appena segnato la corsa si trovava sulla lettura.</summary>
+    [AvaloniaFact]
+    public async Task Recording_in_a_tab_does_not_bring_another_one_to_the_front()
+    {
+        var (vm, first, _) = await TwoTabsAsync();
+        vm.Workspace.ActivateTab(vm.Workspace.Tabs[0]);
+        await SettleAsync();
+
+        await ((ActionQuickAddViewModel)vm.Workspace.ActiveSubjectTab!.Screen.QuickAdd!).ToggleCommand.ExecuteAsync(null);
+        await SettleAsync();
+
+        vm.Home.Rows.Single(r => r.HabitNodeId == first).IsDoneOnDay.Should().BeTrue("l'elenco si è ricaricato");
+        vm.Workspace.ActiveSubjectTab!.SubjectId.Should().Be(first);
+        vm.Home.SelectedRow!.HabitNodeId.Should().Be(first);
+    }
+}

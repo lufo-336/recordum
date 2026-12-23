@@ -33,14 +33,14 @@ public sealed class UnsavedWritingTests : IDisposable
 
     private static readonly PrivateDbHost Host = new("recordum-ui-unsaved");
 
-    private async Task<(MainWindow Window, HabitScreenViewModel Screen, Guid Id)> OpenAsync()
+    private async Task<(MainWindow Window, HabitScreenViewModel Screen, Guid Id)> OpenAsync(bool pin = true)
     {
         using var scope = Host.Provider.CreateScope();
         var id = await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(
             new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "Corsa", Color = "#2F7FC1" });
         var (window, vm) = await ShellFixture.OpenMainWindowAsync(Host.Provider.CreateScope().ServiceProvider.GetRequiredService<MainWindowViewModel>());
         _windows.Add(window);
-        await vm.Workspace.OpenSubjectAsync(id, WorkspaceTabKind.Habit, "Corsa", pin: true);
+        await vm.Workspace.OpenSubjectAsync(id, WorkspaceTabKind.Habit, "Corsa", pin: pin);
         var screen = vm.Workspace.ActiveSubjectTab!.Screen;
         (screen.IsCronologiaOpen, screen.IsDettaglioOpen, screen.IsNoteOpen, screen.IsConfiguraOpen) = (true, false, false, false);
         PrivateDbHost.Pump();
@@ -100,6 +100,43 @@ public sealed class UnsavedWritingTests : IDisposable
         window.Close();
 
         Stored(where, id).Should().Be("Scritto a mano");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("day-note")]
+    [InlineData("note")]
+    [InlineData("name")]
+    public async Task Closing_the_column_where_one_is_writing_keeps_it(string where)
+    {
+        var (window, screen, id) = await OpenAsync();
+        await WriteAsync(where, window, screen);
+
+        if (where == "day-note") (screen.IsNoteOpen, screen.IsCronologiaOpen) = (true, false);
+        else if (where == "note") screen.IsNoteOpen = false;
+        else screen.IsConfiguraOpen = false;
+        for (var i = 0; i < 20; i++) { await Task.Delay(10); PrivateDbHost.Pump(); }
+
+        Stored(where, id).Should().Be("Scritto a mano");
+    }
+
+    /// <summary>Un clic su un'altra abitudine riusa la scheda in anteprima: quello che ci si stava scrivendo è dell'abitudine di prima.</summary>
+    [AvaloniaTheory]
+    [InlineData("day-note")]
+    [InlineData("note")]
+    [InlineData("name")]
+    public async Task Another_habit_in_the_same_preview_keeps_what_was_being_written(string where)
+    {
+        var (window, screen, id) = await OpenAsync(pin: false);
+        await WriteAsync(where, window, screen);
+        using var scope = Host.Provider.CreateScope();
+        var other = await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(
+            new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "Lettura", Color = "#2F7FC1" });
+
+        await ((MainWindowViewModel)window.DataContext!).Workspace.OpenSubjectAsync(other, WorkspaceTabKind.Habit, "Lettura", pin: false);
+        for (var i = 0; i < 20; i++) { await Task.Delay(10); PrivateDbHost.Pump(); }
+
+        Stored(where, id).Should().Be("Scritto a mano");
+        Stored(where, other).Should().Be(where == "name" ? "Lettura" : null, "e l'altra abitudine resta com'era");
     }
 
     [AvaloniaFact]

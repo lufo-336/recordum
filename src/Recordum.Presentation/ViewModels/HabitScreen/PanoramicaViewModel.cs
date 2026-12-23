@@ -255,7 +255,7 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
         CompletedToday = completedCount;
         OnPropertyChanged(nameof(HasChildren));
         RebuildRows(byParent, group.Id, prefs);
-        await Goal.LoadAsync(group, day, ct).ConfigureAwait(true);
+        await Goal.LoadAsync(group, day, ct: ct).ConfigureAwait(true);
         if (generation != _generation) return;
         await FillKeyFiguresAsync(generation).ConfigureAwait(true);
     }

@@ -240,6 +240,17 @@ public sealed class ChartComposerTests : IDisposable
         picture.Lines[1].Should().Match<ChartLine>(l => l.Text == "niente in questo periodo" && !l.IsDrawn);
     }
 
+    /// <summary>La prima settimana si legge intera, quindi può portare giorni di prima del periodo: da soli non sono una linea.</summary>
+    [Fact]
+    public async Task What_was_recorded_just_before_the_period_is_not_drawn_as_if_it_were_in_it()
+    {
+        var habit = Habit("Corsa", HabitType.Counter);
+        _series.Add(habit.Id, SeriesWhat.Times, Today.AddDays(-91), 1);   // il periodo comincia due giorni dopo, nella stessa settimana
+        var picture = await ComposeAsync(ChartKind.Bar, Weekly, Line(habit));
+        picture.Lines.Single().Should().Match<ChartLine>(l => l.Text == "niente in questo periodo" && !l.IsDrawn);
+        picture.Panels.Should().ContainSingle().Which.Series.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task With_nothing_at_all_one_panel_says_it()
     {

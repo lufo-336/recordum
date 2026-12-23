@@ -40,5 +40,8 @@
       <TextBox x:Name="DayStartBox" Width="72" HorizontalContentAlignment="Center" MaxLength="8"
                Text="{CompiledBinding DailyResetTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
     </ctl:SettingRow>
+
+    <TextBlock x:Name="SaveFailedText" Classes="settingserror" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive"
+               IsVisible="{CompiledBinding SaveFailed}" Text="{x:Static res:Strings.Settings_SaveFailed}"/>
   </StackPanel>
 </UserControl>

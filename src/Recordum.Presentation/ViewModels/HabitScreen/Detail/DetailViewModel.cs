@@ -108,7 +108,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
                 ChartMeasures.Of(type, config, fields, units, scales), isFree ? null : goal);
             if (isFree) Goal.Clear();
             await Task.WhenAll(
-                isFree || isAbstinence ? Task.CompletedTask : Goal.LoadAsync(node, _day, ct),
+                isFree || isAbstinence ? Task.CompletedTask : Goal.LoadAsync(node, _day, start, ct),
                 isAbstinence ? Task.CompletedTask : Trend.LoadAsync(subject, ct),
                 isFree && !isAbstinence ? Task.CompletedTask : Runs.LoadAsync(subject, ct),
                 isAbstinence ? Task.CompletedTask : ReadHoursAsync(subject, ct)).ConfigureAwait(true);

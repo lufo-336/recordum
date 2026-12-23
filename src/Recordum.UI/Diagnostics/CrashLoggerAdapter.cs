@@ -10,16 +10,21 @@ public class CrashLoggerAdapter(string category) : ILogger
     // Il nome corto: «BackupScheduler», non tutto lo spazio dei nomi.
     private readonly string _category = category[(category.LastIndexOf('.') + 1)..];
 
+    // Di Entity Framework solo gli errori: i suoi avvisi sono consigli a chi scrive il modello, gli stessi a ogni avvio.
+    private readonly LogLevel _from = category.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) ? LogLevel.Error : LogLevel.Warning;
+
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
-    public bool IsEnabled(LogLevel logLevel) => logLevel is >= LogLevel.Warning and not LogLevel.None;
+    public bool IsEnabled(LogLevel logLevel) => logLevel >= _from && logLevel != LogLevel.None;
 
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
         Func<TState, Exception?, string> formatter)
     {
         ArgumentNullException.ThrowIfNull(formatter);
         if (!IsEnabled(logLevel)) return;
-        CrashLogger.Log($"{_category} [{logLevel}]: {formatter(state, exception)}", exception);
+        var line = $"{_category} [{logLevel}]: {formatter(state, exception)}";
+        if (exception is null) CrashLogger.Info(line);
+        else CrashLogger.Log(line, exception);
     }
 }
 

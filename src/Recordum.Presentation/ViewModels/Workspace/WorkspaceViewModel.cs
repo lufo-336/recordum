@@ -196,9 +196,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
         var idx = Tabs.IndexOf(tab);
         if (idx < 0) return;
         if (_previewTab == tab) _previewTab = null;
+        // Si guarda prima di toglierla: la striscia, legata nei due versi, azzera la scheda davanti appena la sua sparisce.
+        var inFront = ActiveSubjectTab == tab;
         Tabs.RemoveAt(idx);
-        if (ActiveSubjectTab == tab)
-            ActiveSubjectTab = Tabs.Count == 0 ? null : Tabs[Math.Min(idx, Tabs.Count - 1)];
+        if (inFront) ActiveSubjectTab = Tabs.Count == 0 ? null : Tabs[Math.Min(idx, Tabs.Count - 1)];
         tab.Dispose();
     }
 

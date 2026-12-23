@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Errors;
 using Recordum.Presentation.Bootstrap;
@@ -40,6 +41,38 @@ public class CrashLoggerTests
             CrashLogger.Log("ricreato", new InvalidOperationException("motivo"));
             ReadLog().Should().Contain("ricreato");
             File.GetUnixFileMode(CrashLogger.LogPath!).Should().Be(OwnerFile);
+        }
+        finally
+        {
+            CrashLogger.ResetForTests();
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>Il registro si apre per cercare un guasto: gli avvisi di Entity Framework sul modello, gli stessi a ogni avvio, lo
+    /// coprivano (quattordici righe prima di ogni altra cosa).</summary>
+    [AvaloniaFact]
+    public void The_log_holds_the_failures_and_not_the_advice_meant_for_who_writes_the_code()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"recordum-crashlog-{Guid.NewGuid():N}");
+        try
+        {
+            CrashLogger.ResetForTests();
+            CrashLogger.WireUp(Path.Combine(root, "logs"));
+            using var provider = new CrashLoggerProvider();
+            static void Say(ILogger to, LogLevel level, string text, Exception? why = null) => to.Log(level, default, text, why, (s, _) => s);
+
+            var ef = provider.CreateLogger("Microsoft.EntityFrameworkCore.Model.Validation");
+            Say(ef, LogLevel.Warning, "un consiglio sul modello");
+            Say(ef, LogLevel.Error, "una lettura fallita", new InvalidOperationException("disco pieno"));
+            var ours = provider.CreateLogger("Recordum.Data.Services.Backup.BackupScheduler");
+            Say(ours, LogLevel.Warning, "la cartella non c'è");
+            Say(ours, LogLevel.Information, "tutto bene");
+
+            var log = ReadLog();
+            log.Should().NotContain("un consiglio sul modello").And.NotContain("tutto bene");
+            log.Should().Contain("Validation [Error]: una lettura fallita").And.Contain("disco pieno");
+            log.Should().Contain("BackupScheduler [Warning]: la cartella non c'è").And.NotContain("no exception object", "un avviso non ne ha bisogno");
         }
         finally
         {

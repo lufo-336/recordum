@@ -102,7 +102,8 @@ public sealed class ChartComposer(
 
             undrawn ??= measure;
             var days = await series.GetAsync(node.Id, measure.What, measure.FieldId, first, to, ct).ConfigureAwait(false);
-            if (days.Count == 0) { lines[i] = line with { Text = Strings.Chart_Line_Nothing }; continue; }
+            // La prima settimana (o il primo mese) si legge intera: ciò che viene prima del periodo da solo non fa una linea.
+            if (!days.Any(d => d.Day >= from)) { lines[i] = line with { Text = Strings.Chart_Line_Nothing }; continue; }
             lines[i] = line with { Text = Numbers(measure, [.. days.Where(d => d.Day >= from)], from > born[node.Id] ? from : born[node.Id], to < today ? to : today), IsDrawn = true };
             var total = days.Where(d => d.Day >= from).Sum(d => SeriesBuckets.ValueOf(d, measure.Rule));
             drawn.Add(new Drawn(i, measure, kind == ChartKind.Pie ? [new ChartPoint(0, (double)total, lines[i].Name, measure.Write(total))] : measure.Points(days, span, today)));

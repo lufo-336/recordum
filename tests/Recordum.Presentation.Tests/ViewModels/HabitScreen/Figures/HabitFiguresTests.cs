@@ -465,6 +465,46 @@ public sealed class HabitFiguresTests : IDisposable
         vm.Items[3].Value.Should().Be("96");
     }
 
+    /// <summary>Un tempo con un obiettivo diceva «1,5» e basta: uno e mezzo che cosa? Le cifre accanto dicono «90 min».</summary>
+    [Fact]
+    public async Task Measured_time_with_a_goal_says_minutes_like_the_figures_next_to_it()
+    {
+        var hours = new UnitOfMeasure { Id = Guid.NewGuid(), Code = "hours", Name = "Hours", Symbol = "h", IsOfficial = true };
+        _refData.Units.Add(hours);
+        var time = Metric("tempo", MetricType.Seconds);
+        time.UnitOfMeasureId = hours.Id;
+        Record(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), null, (time, 5400));
+        _completions.DailySumByKey[(_id, time.Id)] = [new DailyValue(Today, 5400)];
+        _goals.Store[Guid.NewGuid()] = new Goal
+        {
+            HabitNodeId = _id, TargetValue = 3, MetricDefinitionId = time.Id, PeriodType = GoalPeriodType.Rolling, RollingDays = 7,
+        };
+
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Measured, Boundary);
+
+        vm.Items[0].Value.Should().Be("90 min");
+        vm.Items[1].Value.Should().Be("50%");
+        vm.Items[3].Value.Should().Be("90 min");
+    }
+
+    [Fact]
+    public async Task A_goal_since_always_counts_what_was_recorded_before_the_habit_was_made()
+    {
+        var pages = Metric("pagine", MetricType.Integer);
+        Record(new DateTimeOffset(2024, 12, 20, 12, 0, 0, TimeSpan.Zero), null, (pages, 60));
+        Record(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), null, (pages, 36));
+        _completions.DailySumByKey[(_id, pages.Id)] = [new DailyValue(new DateOnly(2024, 12, 20), 60), new DailyValue(Today, 36)];
+        _goals.Store[Guid.NewGuid()] = new Goal { HabitNodeId = _id, TargetValue = 192, MetricDefinitionId = pages.Id, PeriodType = GoalPeriodType.Open };
+
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Measured, Boundary, start: new DateOnly(2024, 12, 20));
+
+        vm.Items[0].Value.Should().Be("96", "«in tutto», accanto, dice 96");
+        vm.Items[1].Value.Should().Be("50%");
+        vm.Items[3].Value.Should().Be("96");
+    }
+
     [Fact]
     public async Task Measured_without_goal()
     {

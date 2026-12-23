@@ -117,6 +117,41 @@ public class SettingsWindowTests
     }
 
     [AvaloniaFact]
+    public async Task A_choice_that_could_not_be_saved_is_said_on_the_page()
+    {
+        using var culture = TestCulture.Pin();
+        var broken = false;
+        var host = new PrivateDbHost("set-unsaved", s => s.AddScoped<IAppSettingService>(sp =>
+            new StubbornSettings(ActivatorUtilities.CreateInstance<Recordum.Data.Services.AppSettingService>(sp), () => broken)));
+        var (window, shown) = await OpenAsync(host.Provider, SettingsCategoryId.General);
+        try
+        {
+            var error = Find<TextBlock>(window, "SaveFailedText");
+            error.IsVisible.Should().BeFalse();
+            broken = true;
+            Find<RadioButton>(window, "LanguageEnglish").IsChecked = true;
+            await WaitAsync(() => error.IsEffectivelyVisible);
+            error.Text.Should().Be(Strings.Settings_SaveFailed);
+            NothingSticksOut(window);
+
+            broken = false;
+            Find<RadioButton>(window, "LanguageItalian").IsChecked = true;
+            await WaitAsync(() => !error.IsVisible);
+        }
+        finally { await CloseAsync(window, shown); }
+    }
+
+    private sealed class StubbornSettings(IAppSettingService inner, Func<bool> broken) : IAppSettingService
+    {
+        public ValueTask<string?> GetAsync(string key, CancellationToken ct = default) => inner.GetAsync(key, ct);
+        public ValueTask SetAsync(string key, string value, CancellationToken ct = default)
+            => broken() ? throw new InvalidOperationException("database is locked") : inner.SetAsync(key, value, ct);
+        public ValueTask<T?> GetEnumAsync<T>(string key, CancellationToken ct = default) where T : struct, Enum => inner.GetEnumAsync<T>(key, ct);
+        public ValueTask SetEnumAsync<T>(string key, T value, CancellationToken ct = default) where T : struct, Enum
+            => broken() ? throw new InvalidOperationException("database is locked") : inner.SetEnumAsync(key, value, ct);
+    }
+
+    [AvaloniaFact]
     public async Task The_arrows_move_between_the_categories()
     {
         var (window, shown) = await OpenAsync(Host.Provider);

@@ -195,6 +195,61 @@ public sealed class ChartLayoutTests
         Assert.Contains(scene.XTicks, t => Math.Abs(t.At - scene.Stops[0].X) < 0.01);
     }
 
+    /// <summary>Cinque settimane in una finestra larga: ci starebbe anche una data ogni due giorni, ma una barra è una settimana.
+    /// Prima le date dei giorni in mezzo finivano prima di quella del lunedì, una sopra l'altra.</summary>
+    [Theory]
+    [InlineData(300)]
+    [InlineData(480)]
+    [InlineData(1400)]
+    [InlineData(2600)]
+    public void Under_a_week_there_is_its_monday_however_wide_the_window(double width)
+    {
+        var scene = Arrange(Model(ChartKind.Bar, S([.. Enumerable.Range(0, 5).Select(w => P(w * 7, 1 + w))])) with
+        {
+            XAxis = new ChartAxisModel(Scale: ChartScale.Time) { From = Monday.DayNumber, To = Monday.DayNumber + 34, Step = 7 },
+        }, width);
+        EachDateIsUnderItsBar(scene);
+    }
+
+    [Theory]
+    [InlineData(300)]
+    [InlineData(700)]
+    [InlineData(1400)]
+    [InlineData(2600)]
+    public void Under_a_month_there_is_its_name_however_wide_the_window(double width)
+    {
+        DateOnly[] months = [new(2026, 9, 1), new(2026, 10, 1), new(2026, 11, 1), new(2026, 12, 1)];
+        var scene = Arrange(Model(ChartKind.Bar, new ChartSeriesModel("serie", "#4F6B4A", [.. months.Select(m => new ChartPoint(m.DayNumber, m.Month, "", ""))])) with
+        {
+            XAxis = new ChartAxisModel(Scale: ChartScale.Time) { From = months[0].DayNumber, To = new DateOnly(2026, 12, 31).DayNumber, Step = 30 },
+        }, width);
+        EachDateIsUnderItsBar(scene);
+        Assert.All(scene.XTicks, t => Assert.DoesNotContain(' ', t.Text));
+    }
+
+    private static void EachDateIsUnderItsBar(ChartScene scene)
+    {
+        Assert.NotEmpty(scene.XTicks);
+        var bars = scene.Bars.Select(b => b.Rect.X + b.Rect.Width / 2).ToList();
+        Assert.All(scene.XTicks, t => Assert.Contains(bars, x => Math.Abs(x - t.At) < 0.01));
+        for (var i = 1; i < scene.XTicks.Count; i++)
+            Assert.True(scene.XTicks[i].At - scene.XTicks[i - 1].At > (Letters.Width(scene.XTicks[i].Text) + Letters.Width(scene.XTicks[i - 1].Text)) / 2,
+                $"«{scene.XTicks[i - 1].Text}» e «{scene.XTicks[i].Text}» si toccano");
+    }
+
+    /// <summary>Dove le settimane sono troppe per scriverle tutte restano i mesi, dove cominciano davvero.</summary>
+    [Fact]
+    public void Many_weeks_are_read_by_months()
+    {
+        var scene = Arrange(Model(ChartKind.Bar, S([.. Enumerable.Range(0, 52).Select(w => P(w * 7, 1 + w % 4))])) with
+        {
+            XAxis = new ChartAxisModel(Scale: ChartScale.Time) { From = Monday.DayNumber, To = Monday.DayNumber + 363, Step = 7 },
+        });
+        Assert.NotEmpty(scene.XTicks);
+        Assert.All(scene.XTicks, t => Assert.DoesNotContain(' ', t.Text));
+        for (var i = 1; i < scene.XTicks.Count; i++) Assert.True(scene.XTicks[i].At > scene.XTicks[i - 1].At);
+    }
+
     [Fact]
     public void A_scale_shows_its_own_marks_from_end_to_end()
     {

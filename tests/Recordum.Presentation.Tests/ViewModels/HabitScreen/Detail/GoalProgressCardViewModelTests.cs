@@ -85,6 +85,24 @@ public sealed class GoalProgressCardViewModelTests
         Assert.Null(vm.DaysLeft);
     }
 
+    /// <summary>I libri letti prima di creare l'abitudine, segnati dopo: «In tutto» e l'export li contavano, l'obiettivo no.</summary>
+    [Fact]
+    public async Task Since_always_starts_from_the_first_record_even_if_it_comes_before_the_habit()
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 22, 0, 0, 0, TimeSpan.Zero));
+        var habit = Habit();   // creata il primo gennaio
+        var goals = new FakeGoalService();
+        SeedActiveGoal(goals, habit.Id, new Goal { TargetValue = 12m, PeriodType = GoalPeriodType.Open, Name = "G" });
+        var completions = new FakeCompletionService();
+        SeedCompletion(completions, habit.Id, new DateTimeOffset(2025, 11, 3, 12, 0, 0, TimeSpan.Zero));
+        SeedCompletion(completions, habit.Id, new DateTimeOffset(2026, 2, 3, 12, 0, 0, TimeSpan.Zero));
+
+        var vm = new GoalProgressCardViewModel(goals, completions, new FakeMetricDefinitionService(), new FakeReferenceData(), clock);
+        await vm.LoadAsync(habit, DayBoundary.Utc, new DateOnly(2025, 11, 3));
+
+        Assert.Equal(2m, vm.Actual);
+    }
+
     [Fact]
     public async Task Fixed_period_computes_days_left_when_PeriodEnd_in_future()
     {

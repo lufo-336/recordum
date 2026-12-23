@@ -280,7 +280,7 @@ public class MainWindowViewModelTests
     [Fact]
     public async Task Tree_background_click_returns_to_full_home_even_with_no_row_selected()
     {
-        // The bug: a tab re-activated from the strip leaves SelectedRow null, so setting it null again
+        // The row of the active tab is hidden by the search: SelectedRow is already null, so setting it null again
         // wouldn't notify. ClickBackground must still return to the full-width Home.
         var (sut, parts) = CreateSut();
         var id = Guid.NewGuid();
@@ -292,8 +292,10 @@ public class MainWindowViewModelTests
         sut.Workspace.PinActiveTab();
         sut.Home.SelectRowCommand.Execute(null);   // deselect → Panoramica, tab stays pinned
         await Task.Delay(30);
-        sut.Workspace.ActivateTab(sut.Workspace.Tabs[0]);   // re-activate from the strip; SelectedRow stays null
-        sut.Workspace.IsPanoramicaActive.Should().BeFalse();
+        sut.Workspace.ActivateTab(sut.Workspace.Tabs[0]);   // dalla striscia: l'elenco la segue
+        sut.Home.SelectedRow!.HabitNodeId.Should().Be(id);
+        sut.Home.SearchText = "corsa";
+        sut.Workspace.IsPanoramicaActive.Should().BeFalse("cercare altro non chiude ciò che si guarda");
         sut.Home.SelectedRow.Should().BeNull();
 
         sut.Home.ClickBackground();

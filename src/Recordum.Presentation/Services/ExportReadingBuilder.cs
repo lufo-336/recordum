@@ -81,8 +81,9 @@ public static class ExportReadingBuilder
         if (model.Subject != ExportSubject.Group || model.Habits.Count == 0) return 0;
         var first = model.Habits[0].Groups;
         var shared = 0;
-        while (shared < first.Count && model.Habits.All(h => h.Groups.Count > shared && h.Groups[shared] == first[shared])
-               && first.Take(shared + 1).Contains(model.Title) | !first.Take(shared).Contains(model.Title)) shared++;
+        // Fin qui e non oltre: un sottogruppo che hanno in comune non è scritto nel titolo.
+        while (shared < first.Count && !first.Take(shared).Contains(model.Title)
+               && model.Habits.All(h => h.Groups.Count > shared && h.Groups[shared] == first[shared])) shared++;
         return shared;
     }
 

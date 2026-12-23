@@ -119,6 +119,17 @@ public sealed class ExportReadingBuilderTests : IDisposable
             .Should().Equal("Stato · Sintomi · archiviata", "Stato · archiviata");
     }
 
+    /// <summary>Se tutte le abitudini del gruppo stanno nello stesso sottogruppo, il suo nome non è scritto da nessun'altra parte.</summary>
+    [Fact]
+    public void In_the_document_of_a_group_only_the_names_up_to_its_title_are_left_out()
+    {
+        var pain = Habit("Dolore", HabitType.State) with { Groups = ["Salute", "Sintomi"] };
+        Read([pain, pain], ExportSubject.Group).Habits.Select(h => h.Kind).Should().Equal("Stato · Sintomi", "Stato · Sintomi");
+        // Il gruppo esportato sta a sua volta dentro un altro: anche quello è sopra il titolo.
+        var nested = pain with { Groups = ["Casa", "Salute", "Sintomi"] };
+        Read([nested, nested], ExportSubject.Group).Habits.Select(h => h.Kind).Should().Equal("Stato · Sintomi", "Stato · Sintomi");
+    }
+
     // ---- i casi ----
 
     [Fact]

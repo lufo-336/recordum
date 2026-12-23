@@ -152,6 +152,41 @@ public class GeneralSettingsViewModelTests
         s.Vm.HasError.Should().BeFalse();
     }
 
+    /// <summary>Un database occupato per un attimo: prima, da lì in poi la pagina non salvava più niente e non lo diceva.</summary>
+    [Fact]
+    public async Task A_choice_that_could_not_be_saved_is_said_and_does_not_block_the_next_ones()
+    {
+        var s = await CreateAsync();
+        s.Settings.ThrowOnSet = new InvalidOperationException("database is locked");
+        s.Vm.DailyResetTime = "5:00";
+        await s.Vm.PendingWrite;
+        s.Vm.SaveFailed.Should().BeTrue();
+        s.Events.Published.Should().BeEmpty("le schermate aperte non cambiano giorno per un'ora che non è stata salvata");
+
+        s.Settings.ThrowOnSet = null;
+        s.Vm.DailyResetTime = "5";   // la stessa ora, riscritta per riprovare
+        await s.Vm.PendingWrite;
+        s.Vm.SaveFailed.Should().BeFalse();
+        s.Settings.Store["daily_reset_time"].Should().Be("05:00");
+
+        s.Vm.UiLanguage = AppCulture.English;
+        await s.Vm.PendingWrite;
+        s.Settings.Store["ui.language"].Should().Be("English");
+        s.Vm.RestartNeeded.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Changing_your_mind_quickly_keeps_the_last_hour()
+    {
+        var s = await CreateAsync(saved: [("daily_reset_time", "04:00")]);
+
+        s.Vm.DailyResetTime = "05:00";
+        s.Vm.DailyResetTime = "04:00";
+        await s.Vm.PendingWrite;
+
+        s.Settings.Store["daily_reset_time"].Should().Be("04:00");
+    }
+
     [Fact]
     public async Task A_new_start_of_the_day_is_announced_once_to_the_open_screens()
     {

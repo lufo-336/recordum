@@ -96,14 +96,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Home.HabitActivationRequested += OnHabitActivationRequested;
         Home.SelectedRowClicked += OnSelectedRowClicked;
         Home.GroupCreated += OnHomeGroupCreated;
-        // Empty-click in the tree → full-width Home, even when SelectedRow is already null (a tab can be
-        // active without a tree selection): the SelectedRow setter wouldn't notify, so deactivate here.
+        // Empty-click in the tree → full-width Home, even when SelectedRow is already null (the row of the active tab can be
+        // hidden by a filter or a closed group): the SelectedRow setter wouldn't notify, so deactivate here.
         Home.BackgroundClicked += (_, _) => Workspace.ActivatePanoramica();
         Workspace.ExportRequested += OnWorkspaceExportRequested;
         // Persist the light workspace session whenever tabs/active/sidebar change (SP1: no debounce).
         Workspace.Tabs.CollectionChanged += async (_, _) => await Workspace.SaveStateAsync().ConfigureAwait(true);
         Workspace.PropertyChanged += async (_, e) =>
         {
+            if (e.PropertyName == nameof(WorkspaceViewModel.ActiveSubjectTab)) Home.Follow(Workspace.ActiveSubjectTab?.SubjectId);
             if (e.PropertyName is nameof(WorkspaceViewModel.ActiveSubjectTab)
                 or nameof(WorkspaceViewModel.SidebarCollapsed) or nameof(WorkspaceViewModel.SidebarWidth))
                 await Workspace.SaveStateAsync().ConfigureAwait(true);
@@ -240,16 +241,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         try
         {
             if (e.PropertyName != nameof(HomeViewModel.SelectedRow)) return;
+            // La Home rifà le righe a ogni registrazione, cambio di giorno o filtro e rimette la sua scelta (anche su una riga sola
+            // rimasta da due, GIO-11), e segue la scheda che si guarda: non è l'utente che apre. La schermata davanti resta quella,
+            // e sul suo giorno; una ricerca che nasconde la riga non la chiude.
+            if (Home.IsRestoringSelection) { _selectedSubject = Home.SelectedRow?.HabitNodeId; return; }
             if (Home.SelectedRow is not { } row) { _selectedSubject = null; Workspace.ActivatePanoramica(); return; }
-            // La Home rifà le righe a ogni registrazione, cambio di giorno o filtro e rimette la selezione (anche su una riga
-            // sola rimasta da due scelte, GIO-11): non è l'utente che apre, e il giorno scelto nella schermata non si tocca.
             var recording = Home.RecordRequestedFor == row.HabitNodeId;
-            // Una scheda che nasce adesso parte comunque dal giorno della Home.
-            var restoredOpenTab = Home.IsRestoringSelection && Workspace.Tabs.Any(t => t.SubjectId == row.HabitNodeId);
-            var opened = recording || (_selectedSubject != row.HabitNodeId && !restoredOpenTab);
+            var opened = recording || _selectedSubject != row.HabitNodeId;
             _selectedSubject = row.HabitNodeId;
             // Ctrl+N dalle Statistiche: ciò che l'utente ha appena creato si mostra, non resta dietro.
-            if (!Home.IsRestoringSelection) CurrentWorkspace = AppWorkspace.Home;
+            CurrentWorkspace = AppWorkspace.Home;
             await Workspace.OpenSubjectAsync(row.HabitNodeId, KindOf(row), row.Name).ConfigureAwait(true);
             if (opened) await LandOnHomeDayAsync(row, recording).ConfigureAwait(true);
         }

@@ -20,10 +20,11 @@ public sealed class DetailViewModelTests
     private readonly FakeGoalService _goals = new();
     private readonly FakeStreakAggregator _streaks = new();
     private readonly FakeEventBus _bus = new();
+    private readonly FakeCompletionService _completions = new();
     private readonly DetailViewModel _vm;
 
     public DetailViewModelTests() => _vm = new DetailViewModel(
-        _goals, _streaks, _series, _hourly, new FakeCompletionService(), new FakeMetricDefinitionService(), new FakeReferenceData(),
+        _goals, _streaks, _series, _hourly, _completions, new FakeMetricDefinitionService(), new FakeReferenceData(),
         _configs, new FakeAbstinenceService(), new FakeClock(new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero)), _bus,
         starts: new FakeHabitStartQueryService { Start = new DateOnly(2026, 1, 1) });
 
@@ -37,6 +38,23 @@ public sealed class DetailViewModelTests
         _vm.IsOpen = true;
         await _vm.LoadAsync(node, DayBoundary.Utc);
         return node;
+    }
+
+    /// <summary>L'abitudine è di giugno, la sua storia di gennaio: l'obiettivo «da sempre» conta tutto, come il resto della colonna.</summary>
+    [Fact]
+    public async Task The_goal_since_always_starts_with_the_history()
+    {
+        var habit = Habit();
+        _goals.Store[Guid.NewGuid()] = new Goal { Id = Guid.NewGuid(), HabitNodeId = habit.Id, Name = "G", TargetValue = 4, PeriodType = GoalPeriodType.Open };
+        foreach (var at in new[] { new DateTimeOffset(2026, 1, 7, 12, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 7, 7, 12, 0, 0, TimeSpan.Zero) })
+        {
+            var record = new Completion { Id = Guid.NewGuid(), HabitNodeId = habit.Id, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds() };
+            _completions.Store[record.Id] = record;
+        }
+
+        await OpenAsync(habit);
+
+        _vm.Goal.Actual.Should().Be(2);
     }
 
     // ---- quando legge ----

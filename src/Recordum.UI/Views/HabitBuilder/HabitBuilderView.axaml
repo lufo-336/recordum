@@ -486,7 +486,7 @@
                 <StackPanel>
                   <TextBlock Classes="caption" Text="{x:Static res:Strings.HabitBuilder_Goal_Target}"/>
                   <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBox x:Name="GoalTargetBox" Width="96" Text="{CompiledBinding GoalBrick.Target, Mode=TwoWay}"
+                    <TextBox x:Name="GoalTargetBox" Width="96" Text="{CompiledBinding GoalBrick.Target, Mode=TwoWay, Converter={x:Static conv:SheetNumberConverter.Fractional}}"
                              AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Goal_Target}"/>
                     <TextBlock x:Name="GoalTargetUnit" MaxWidth="160" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                Text="{CompiledBinding GoalBrick.TargetUnit}"/>

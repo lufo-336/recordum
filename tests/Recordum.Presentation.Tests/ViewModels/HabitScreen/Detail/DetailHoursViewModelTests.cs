@@ -50,6 +50,24 @@ public sealed class DetailHoursViewModelTests : IDisposable
         vm.Chart!.Series.Single().Points.Single().Should().Match<ChartPoint>(p => p.Where == "23:00–00:00" && p.Reading == "1 volta");
     }
 
+    /// <summary>La stessa regola della testata: una volta sola non è un'abitudine, e chi registra verso le otto meno dieci non
+    /// legge «verso le 07:00» sotto il grafico e «verso le 08:00» sopra.</summary>
+    [Fact]
+    public async Task The_usual_hour_is_the_one_the_head_says()
+    {
+        _hours.Buckets[8] = 1;
+        var vm = new DetailHoursViewModel(_hours);
+        await vm.LoadAsync(Subject(), Today);
+        vm.Caption.Should().BeNull("una registrazione sola non dice a che ora si registra di solito");
+        vm.Chart!.Summary.Should().BeEmpty();
+
+        _hours.Buckets[8] = 2;
+        _hours.Buckets[7] = 4;
+        _hours.Minutes = [7 * 60 + 40, 7 * 60 + 45, 7 * 60 + 50, 7 * 60 + 55, 8 * 60 + 5, 8 * 60 + 10];
+        await vm.LoadAsync(Subject(), Today);
+        vm.Caption.Should().Be("Di solito verso le 08:00.");
+    }
+
     [Fact]
     public async Task Hours_are_written_as_in_the_country()
     {

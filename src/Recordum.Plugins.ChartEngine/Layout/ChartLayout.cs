@@ -131,9 +131,10 @@ public static class ChartLayout
         List<ChartGuide> ticks;
         if (axis.Ticks is { } given) ticks = given.Select(t => new ChartGuide(across(t.At), t.Text)).ToList();
         else if (axis.Scale == ChartScale.Time)
-            ticks = NiceTicks.Days(DateOnly.FromDayNumber((int)from), DateOnly.FromDayNumber((int)end - 1), plot.Width, letters.Width)
-                // La data di una settimana sta sotto la sua barra; quella di un mese, dove il mese comincia davvero.
-                .Select(t => new ChartGuide(across(t.At + ((t.At - from) % step == 0 && t.Text.Contains(' ') ? step : 1) / 2), t.Text)).ToList();
+            ticks = NiceTicks.Days(DateOnly.FromDayNumber((int)from), DateOnly.FromDayNumber((int)end - 1), plot.Width, letters.Width, every: step)
+                // La data di una settimana sta sotto la sua barra, e il nome di un mese sotto quella del mese; se le barre sono settimane,
+                // il mese sta dove comincia davvero.
+                .Select(t => new ChartGuide(across(t.At + (step >= NiceTicks.MonthStep || ((t.At - from) % step == 0 && t.Text.Contains(' ')) ? step : 1) / 2), t.Text)).ToList();
         else ticks = NiceTicks.Numbers(from, end - step, 5).Where(n => n >= from && n < end).Select(n => new ChartGuide(across(n + step / 2), NiceTicks.NumberText(n))).ToList();
 
         var inside = ticks.Where(t => t.At - letters.Width(t.Text) / 2 >= 0 && t.At + letters.Width(t.Text) / 2 <= width).ToList();
