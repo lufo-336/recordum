@@ -76,6 +76,7 @@ public sealed class HomeDayTests : IDisposable
         sut.SelectedDay.Should().Be(Tuesday);
         sut.Title.Should().Be("Oggi");
         sut.DateLabel.Should().Be("martedì 10 novembre");
+        (sut.TitleBrief, sut.DateBrief).Should().Be((null, "mar 10 nov"), "in una colonna stretta si accorcia la data, non «Oggi»");
         sut.DayCountText.Should().Be("1 di 3");
         sut.PastDayBanner.Should().BeNull();
     }
@@ -91,6 +92,7 @@ public sealed class HomeDayTests : IDisposable
         sut.SelectedDay.Should().Be(Tuesday.AddDays(-1));
         sut.Title.Should().Be("Lunedì 9 novembre");
         sut.DateLabel.Should().Be("ieri");
+        (sut.TitleBrief, sut.DateBrief).Should().Be(("Lun 9 nov", null));
         sut.DayCountText.Should().Be("2 di 3");
         sut.PastDayBanner.Should().Be("Stai segnando lunedì 9 novembre. Quello che registri va su quel giorno.");
 

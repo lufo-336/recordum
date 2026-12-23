@@ -7,7 +7,7 @@
              x:Class="Recordum.UI.Views.HabitEditor.EditorPane"
              x:DataType="vm:HabitEditorViewModel">
   <!-- Configura nei blocchi di spec 6.4: Chi e' · Cosa registri · Quando conta · Come appare in Home · Avanzate (chiuso). Per un
-       gruppo: Chi e' · Per le figlie · Contenuto · Salva come modello · Avanzate. Ogni voce e' una ConfigRow (riga col riassunto
+       gruppo: Chi e' · Per le sue abitudini · Contenuto · Salva come modello · Avanzate. Ogni voce e' una ConfigRow (riga col riassunto
        che si apre sul posto). Le righe che compaiono in due blocchi (Tag, Obiettivo, Inizio della giornata) ricevono la sezione
        dal code-behind, in un blocco solo per volta: due view della stessa sezione non esistono mai insieme. Lo stato in fondo
        resta FUORI dallo scorrimento (A12). Il tipo e' un'etichetta: non si cambia dopo la creazione (F0-11). Nome e
@@ -70,7 +70,7 @@
           <local:ConfigRow x:Name="WhenResetRow"/>
         </StackPanel>
 
-        <!-- Gruppo 2. Per le figlie -->
+        <!-- Gruppo 2. Per le sue abitudini -->
         <StackPanel x:Name="ForChildrenBlock" Classes="blockpanel">
           <TextBlock Classes="block" Text="{x:Static res:Strings.Editor_Block_ForChildren}"/>
           <local:ConfigRow x:Name="ChildrenResetRow"/>

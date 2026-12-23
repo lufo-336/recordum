@@ -1540,6 +1540,15 @@ public static class Strings
     public static string Sync_Plain_Failed => Get("Sync.Plain.Failed");
     public static string Save_Error_DiskFull => Get("Save.Error.DiskFull");
     public static string Save_Error_Unexpected => Get("Save.Error.Unexpected");
+    public static string Figures_EntriesWeek_One => Get("Figures.EntriesWeek.One");
+    public static string Figures_Entries_One => Get("Figures.Entries.One");
+    public static string Figures_SetsToday_One => Get("Figures.SetsToday.One");
+    public static string Figures_SetsTotal_One => Get("Figures.SetsTotal.One");
+    public static string Figures_Sessions_One => Get("Figures.Sessions.One");
+    public static string Figures_TimesToday_One => Get("Figures.TimesToday.One");
+    public static string Figures_TimesTotal_One => Get("Figures.TimesTotal.One");
+    public static string Figures_DaysPerWeek_One => Get("Figures.DaysPerWeek.One");
+    public static string Figures_Lapses90_One => Get("Figures.Lapses90.One");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

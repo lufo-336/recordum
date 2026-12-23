@@ -13,7 +13,7 @@ public class UnlockViewModelDeclinedTests
     private static readonly IDbKeyProvider Provider = new FixedKeyProvider(new byte[KeyMaterial.LengthBytes]);
 
     [Theory]
-    [InlineData("en-US", SecretDeclineReason.Cancelled, null, "Unlock cancelled: type the passphrase, or try again.")]
+    [InlineData("en-US", SecretDeclineReason.Cancelled, null, "Unlock canceled: type the passphrase, or try again.")]
     [InlineData("en-US", SecretDeclineReason.TooManyAttempts, null, "Too many attempts: the phone has paused the fingerprint for a while. Type the passphrase.")]
     [InlineData("en-US", SecretDeclineReason.Unavailable, null, "The phone's keystore is not available right now. Type the passphrase.")]
     [InlineData("en-US", SecretDeclineReason.KeyInvalidated, DeviceUnlockMode.Biometric, "A new fingerprint was added to the phone, so the saved key no longer opens Recordum. Type the passphrase once to turn the fingerprint back on.")]

@@ -210,7 +210,7 @@ public class BuilderViewHelpersTests
         using var _ = Culture("en-US");
         var sut = NewSut();
         foreach (var n in Natures) sut.FieldTileHint(n).Should().Be(UsualHint(n));
-        Strings.HabitBuilder_Tile_Quantity_Hint.Should().Be("A number with a unit: litres, kilometres, pages");
+        Strings.HabitBuilder_Tile_Quantity_Hint.Should().Be("A number with a unit: liters, kilometers, pages");
     }
 
     [Fact]

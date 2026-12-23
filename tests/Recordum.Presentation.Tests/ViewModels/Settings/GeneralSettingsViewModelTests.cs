@@ -10,8 +10,13 @@ using Xunit;
 namespace Recordum.Presentation.Tests.ViewModels.Settings;
 
 /// <summary>Impostazioni › Generale: lingua, formato e inizio della giornata.</summary>
-public class GeneralSettingsViewModelTests
+[Collection(ProcessGlobalCultureCollection.Name)]
+public sealed class GeneralSettingsViewModelTests : IDisposable
 {
+    private readonly CultureScope _culture = new("it-IT");
+
+    public void Dispose() => _culture.Dispose();
+
     private static readonly CultureInfo Italian = CultureInfo.GetCultureInfo("it-IT");
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
 
@@ -129,6 +134,24 @@ public class GeneralSettingsViewModelTests
         s.Settings.Store["daily_reset_time"].Should().Be(saved);
         s.Vm.DailyResetTime.Should().Be(saved, "il campo mostra l'ora capita");
         s.Vm.HasError.Should().BeFalse();
+    }
+
+    /// <summary>«00:00» qui e «12:00 AM» nella testa del gruppo erano la stessa ora. Il valore salvato resta quello di sempre.</summary>
+    [Fact]
+    public async Task The_start_of_the_day_is_written_as_in_the_country_and_saved_the_same()
+    {
+        using var _ = new CultureScope("en-US");
+        var s = await CreateAsync(saved: [("daily_reset_time", "00:00")]);
+        s.Vm.DailyResetTime.Replace('\u202f', ' ').Should().Be("12:00 AM");
+
+        s.Vm.DailyResetTime = "5:30 am";
+        await s.Vm.PendingWrite;
+        s.Vm.DailyResetTime.Replace('\u202f', ' ').Should().Be("5:30 AM");
+        s.Settings.Store["daily_reset_time"].Should().Be("05:30");
+        s.Events.Published.Should().ContainSingle().Which.Should().Be(new AppDayStartChangedPayload("05:30"));
+
+        s.Vm.DailyResetTime = "presto";
+        s.Vm.DayStartError!.Replace('\u202f', ' ').Should().Be("Write a time, for example 4:30 AM.");
     }
 
     [Theory]

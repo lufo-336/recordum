@@ -41,12 +41,10 @@ public partial class HomeView : UserControl
         SearchBox.LostFocus += (_, _) => { if (string.IsNullOrEmpty(SearchBox.Text)) CloseSearch(); };
     }
 
-    // I giorni visibili li dice HomeRowsMetrics.VisibleDays; sotto i 320 px la data accanto a "Oggi" si nasconde,
-    // sotto i 400 si stringe la ricerca e sparisce il testo di "Fatte". L'intestazione dei giorni non è più lunga della
-    // striscia più lunga fra le righe.
+    // I giorni visibili li dice HomeRowsMetrics.VisibleDays; sotto i 400 px si stringe la ricerca e sparisce il testo di
+    // "Fatte". L'intestazione dei giorni non è più lunga della striscia più lunga fra le righe.
     internal const double FourteenDaysFrom = 640;
     internal const double SevenDaysFrom = 400;
-    internal const double DateFrom = 320;
 
     private HomeViewModel? _watched;
 
@@ -105,7 +103,7 @@ public partial class HomeView : UserControl
         if (vm is not null && longest > 0) vm.MaxDaysBack = headerDays - 1;
 
         var active = vm is null || vm.ActiveTab == HomeTab.Active;
-        TodayDate.IsVisible = !_searchOpen && width >= DateFrom && !string.IsNullOrEmpty(vm?.DateLabel);
+        TodayDate.IsVisible = !_searchOpen && !string.IsNullOrEmpty(vm?.DateLabel);
         DayCount.IsVisible = !_searchOpen && !string.IsNullOrEmpty(vm?.DayCountText);
         SearchBox.IsVisible = _searchOpen;
         SearchBox.Width = width >= SevenDaysFrom ? 200 : 120;

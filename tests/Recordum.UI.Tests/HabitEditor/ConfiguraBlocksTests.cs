@@ -357,20 +357,20 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
         {
             var row = Row(pane, editor.ResetTime);
             Named<TextBlock>(row, "TitleText").Text.Should().Be("Inizio della giornata");
-            Named<TextBlock>(row, "SummaryText").Text.Should().Be("0:00 (ereditato)");
+            Named<TextBlock>(row, "SummaryText").Text.Should().Be("00:00 (ereditato)");
 
             row.IsOpen = true;
             PrivateDbHost.Pump();
             var box = Named<TextBox>(row, "ResetTimeBox");
             box.Text.Should().BeNullOrEmpty();
-            box.PlaceholderText.Should().Be("0:00", "a casella vuota si legge l'ora che vale");
+            box.PlaceholderText.Should().Be("00:00", "a casella vuota si legge l'ora che vale");
             Named<TextBlock>(row, "ResetWarning").IsEffectivelyVisible.Should().BeTrue();
 
             box.Focus();
             o.Window.KeyTextInput("5.30");
             PrivateDbHost.Pump();
             Blur(o, pane);
-            await UntilAsync(() => Named<TextBlock>(row, "SummaryText").Text == "5:30");
+            await UntilAsync(() => Named<TextBlock>(row, "SummaryText").Text == "05:30");
             box.Text.Should().Be("05:30");
             (await ReadAsync(o.Id)).ResetTime.Should().Be(new TimeOnly(5, 30));
         }
@@ -458,7 +458,7 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
             var content = pane.GetVisualDescendants().OfType<GroupContentView>().Single();
             await UntilAsync(() => content.GetVisualDescendants().OfType<Button>().Count(b => b.IsEffectivelyVisible) == 2);
 
-            BlockTitles(pane).Should().Equal("Chi è", "Per le figlie", "Contenuto");
+            BlockTitles(pane).Should().Equal("Chi è", "Per le sue abitudini", "Contenuto");
             Named<TextBlock>(pane, "TypeLabel").Text.Should().Be(Strings.Editor_NodeType_Group);
             foreach (var n in new[] { "NameBox", "DescriptionBox", "ColorPicker", "IconPickerControl" })
                 Named<Control>(pane, n).IsEffectivelyVisible.Should().BeTrue(n);

@@ -77,25 +77,25 @@
           </TextBox.InnerLeftContent>
         </TextBox>
 
-        <!-- A sinistra e largo quanto ciò che dice: «· 4 di 9» segue la data, e se lo spazio manca è la data ad accorciarsi. -->
-        <DockPanel HorizontalAlignment="Left">
-          <TextBlock x:Name="TodayTitle" DockPanel.Dock="Left"
-                     Text="{CompiledBinding Title}"
+        <!-- A sinistra e largo quanto ciò che dice: «· 4 di 9» segue la data, e se lo spazio manca il giorno si dice in breve. -->
+        <home:DayLinePanel HorizontalAlignment="Left">
+          <home:BriefText x:Name="TodayTitle"
+                     Whole="{CompiledBinding Title}" Brief="{CompiledBinding TitleBrief}"
                      FontSize="{StaticResource FontSize.Title}" FontWeight="SemiBold"
                      TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                      Foreground="{DynamicResource Brush.Text}"/>
-          <TextBlock x:Name="DayCount" DockPanel.Dock="Right"
+          <home:BriefText x:Name="TodayDate" ClipToBounds="True"
+                     Whole="{CompiledBinding DateLabel}" Brief="{CompiledBinding DateBrief}"
+                     Margin="10,3,0,0" VerticalAlignment="Center"
+                     FontSize="{StaticResource FontSize.Label}"
+                     Foreground="{DynamicResource Brush.TextMuted}"/>
+          <TextBlock x:Name="DayCount"
                      Text="{CompiledBinding DayCountText, StringFormat='· {0}'}"
                      Margin="6,3,0,0" VerticalAlignment="Center"
                      FontSize="{StaticResource FontSize.Label}"
                      Foreground="{DynamicResource Brush.TextMuted}"
                      FontFeatures="+tnum"/>
-          <TextBlock x:Name="TodayDate"
-                     Text="{CompiledBinding DateLabel}"
-                     Margin="10,3,0,0" VerticalAlignment="Center"
-                     FontSize="{StaticResource FontSize.Label}" TextTrimming="CharacterEllipsis"
-                     Foreground="{DynamicResource Brush.TextMuted}"/>
-        </DockPanel>
+        </home:DayLinePanel>
       </DockPanel>
 
       <WrapPanel x:Name="HomeTools" Orientation="Horizontal" ItemSpacing="6" LineSpacing="6" ItemsAlignment="End" VerticalAlignment="Center">

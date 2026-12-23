@@ -209,6 +209,7 @@ public class SettingsWindowTests
     public async Task Leaving_a_field_shows_what_was_understood_even_when_nothing_changed(string typed, string shown)
     {
         // Il valore capito è quello che c'era già: per il binding non è cambiato niente, e a schermo restava «0».
+        using var culture = TestCulture.Pin();
         var host = new PrivateDbHost("set-understood");
         var (window, closed) = await OpenAsync(host.Provider, SettingsCategoryId.General);
         try
@@ -223,6 +224,23 @@ public class SettingsWindowTests
 
             box.IsFocused.Should().BeFalse();
             box.Text.Should().Be(shown);
+        }
+        finally { await CloseAsync(window, closed); }
+    }
+
+    [AvaloniaFact]
+    public async Task An_hour_with_AM_reads_whole_in_its_box()
+    {
+        using var culture = TestCulture.Pin("en-US");
+        var (window, closed) = await OpenAsync(Host.Provider, SettingsCategoryId.General);
+        try
+        {
+            var box = Find<TextBox>(window, "DayStartBox");
+            box.Text!.Replace('\u202f', ' ').Should().Be("12:00 AM");
+            box.MaxLength.Should().BeGreaterThan(8, "«12:00 a. m.» è più lungo");
+            var text = box.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single();
+            var room = box.Bounds.Width - box.Padding.Left - box.Padding.Right - box.BorderThickness.Left - box.BorderThickness.Right;
+            text.TextLayout.WidthIncludingTrailingWhitespace.Should().BeLessThan(room - 4, "resta un filo per il cursore");
         }
         finally { await CloseAsync(window, closed); }
     }

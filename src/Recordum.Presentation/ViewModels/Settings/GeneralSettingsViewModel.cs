@@ -45,7 +45,7 @@ public sealed partial class GeneralSettingsViewModel : ObservableObject
     private bool _hasError;
 
     /// <summary>Che cosa scrivere, quando l'ora non si capisce; null quando va bene.</summary>
-    public string? DayStartError => HasError ? Strings.Settings_General_DailyResetTime_Error : null;
+    public string? DayStartError => HasError ? HourText.NotUnderstood : null;
 
     /// <summary>Which .resx the UI reads. Separate from <see cref="RegionalFormat"/> the way Windows
     /// separates them: an Italian user who wants the app in English still writes 2,5.</summary>
@@ -90,7 +90,7 @@ public sealed partial class GeneralSettingsViewModel : ObservableObject
         try
         {
             _savedDayStart = dayStart;
-            DailyResetTime = dayStart;
+            DailyResetTime = HourText.TryParse(dayStart, out var time) ? HourText.Shown(time) : dayStart;
             UiLanguage = _cultures.Language;
             RegionalFormat = _cultures.Format;
             HasError = false;
@@ -110,14 +110,14 @@ public sealed partial class GeneralSettingsViewModel : ObservableObject
         }
 
         HasError = false;
-        var dayStart = HourText.Full(time);
-        if (dayStart != value)
+        if (HourText.Shown(time) is var shown && shown != value)
         {
             _loading = true;
-            try { DailyResetTime = dayStart; }
+            try { DailyResetTime = shown; }
             finally { _loading = false; }
         }
 
+        var dayStart = HourText.Saved(time);
         if (dayStart == _savedDayStart) return;
         _savedDayStart = dayStart;
         _writes.Enqueue(async () =>

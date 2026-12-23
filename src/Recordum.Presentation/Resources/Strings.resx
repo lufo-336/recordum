@@ -164,13 +164,13 @@ Details: {0}</value>
     <value>Pin</value>
   </data>
   <data name="Home.ContextMenu.Pin.None" xml:space="preserve">
-    <value>Don&#x2019;t pin</value>
+    <value>Don't pin</value>
   </data>
   <data name="Home.ContextMenu.Pin.Local" xml:space="preserve">
-    <value>Pin to parent</value>
+    <value>Pin in its group</value>
   </data>
   <data name="Home.ContextMenu.Pin.Global" xml:space="preserve">
-    <value>Pin globally</value>
+    <value>Pin to the top</value>
   </data>
   <data name="Home.ContextMenu.Archive" xml:space="preserve">
     <value>Archive</value>
@@ -191,7 +191,7 @@ Details: {0}</value>
     <value>Delete permanently?</value>
   </data>
   <data name="Home.Confirm.PurgeMessage" xml:space="preserve">
-    <value>Deleting “{0}” also deletes all its records, notes and photos. You can’t get them back.</value>
+    <value>Deleting “{0}” also deletes all its records, notes and photos. You can't get them back.</value>
   </data>
   <data name="Home.Loading" xml:space="preserve">
     <value>Loading…</value>
@@ -343,7 +343,7 @@ Details: {0}</value>
     <value>Blank group</value>
   </data>
   <data name="HabitTemplatePicker.BlankGroup.Description" xml:space="preserve">
-    <value>Create an empty group to organise habits.</value>
+    <value>Create an empty group to organize habits.</value>
   </data>
   <data name="HabitTemplatePicker.FromScratch" xml:space="preserve">
     <value>Build from scratch</value>
@@ -595,7 +595,7 @@ Details: {0}</value>
     <value>Untitled habit</value>
   </data>
   <data name="HabitBuilder.Preview.DiaryCard" xml:space="preserve">
-    <value>Markdown diary entry</value>
+    <value>Diary entry</value>
   </data>
   <data name="HabitBuilder.Preview.QuickNoteCard" xml:space="preserve">
     <value>Quick note, with photos</value>
@@ -643,7 +643,7 @@ Details: {0}</value>
     <value>Write how many times a week: at least 1.</value>
   </data>
   <data name="Editor.Error.EveryXDaysPositive" xml:space="preserve">
-    <value>Write every how many days: at least 1.</value>
+    <value>Write how many days apart: at least 1.</value>
   </data>
   <data name="Editor.Error.ToleranceRange" xml:space="preserve">
     <value>Tolerance must be between 1 and 1440 minutes</value>
@@ -1199,13 +1199,13 @@ Details: {0}</value>
     <value>This backup was created by a newer Recordum. Update the app to restore it.</value>
   </data>
   <data name="Restore.Errors.SafetySnapshotFailed" xml:space="preserve">
-    <value>Could not create the pre-restore safety snapshot — restore aborted.</value>
+    <value>The safety copy of your current data couldn't be made, so nothing was restored.</value>
   </data>
   <data name="Restore.Errors.Busy" xml:space="preserve">
     <value>The database is busy and couldn't be replaced. Your data is unchanged — try again in a moment.</value>
   </data>
   <data name="Restore.Errors.SwapFailed" xml:space="preserve">
-    <value>The restored files couldn't be put in place. Your data is unchanged; the pre-restore snapshot is in the backup folder.</value>
+    <value>The restored files couldn't be put in place. Your data is unchanged; the safety copy made first is in the backup folder.</value>
   </data>
   <data name="Restore.PluginInactive" xml:space="preserve">
     <value>The backup uses the plugin “{0}”, which isn't active here.</value>
@@ -1632,7 +1632,7 @@ Details: {0}</value>
     <value>Only files stored on this computer can be used here.</value>
   </data>
   <data name="Backup.Settings.SelfDisabledWarning" xml:space="preserve">
-    <value>Automatic backup has stopped: its passphrase is missing. Set it and backups start again on their own.</value>
+    <value>Automatic backup isn't running: it needs its passphrase. Set it and backups start on their own.</value>
   </data>
   <data name="Backup.Settings.TestDisabled" xml:space="preserve">
     <value>Auto-backup is off, so nothing was created.</value>
@@ -2010,7 +2010,7 @@ Details: {0}</value>
     <value>Show weeks</value>
   </data>
   <data name="Group.Map.Legend" xml:space="preserve">
-    <value>intensity = how many children that day; full = all</value>
+    <value>The fuller the color, the more of the group's habits you did that day. Full means all the planned ones.</value>
   </data>
   <data name="Editor.Summary.NoGoal" xml:space="preserve">
     <value>No goal</value>
@@ -2037,7 +2037,7 @@ Details: {0}</value>
     <value>Once a day</value>
   </data>
   <data name="Editor.Block.Identity" xml:space="preserve">
-    <value>Who it is</value>
+    <value>What it is</value>
   </data>
   <data name="Editor.Block.Record" xml:space="preserve">
     <value>What you record</value>
@@ -2073,43 +2073,43 @@ Details: {0}</value>
     <value>Morning routine</value>
   </data>
   <data name="Template.Official.01.Description" xml:space="preserve">
-    <value>A daily action habit to anchor your morning routine.</value>
+    <value>A daily habit that gives your morning some structure.</value>
   </data>
   <data name="Template.Official.02.Name" xml:space="preserve">
     <value>Workout log</value>
   </data>
   <data name="Template.Official.02.Description" xml:space="preserve">
-    <value>Session-mode habit for logging gym workouts with Work/Rest segments.</value>
+    <value>Time your gym workouts, split into work and rest, with reps and weight.</value>
   </data>
   <data name="Template.Official.03.Name" xml:space="preserve">
     <value>Daily journal</value>
   </data>
   <data name="Template.Official.03.Description" xml:space="preserve">
-    <value>A free-form Markdown journal entry, one per day.</value>
+    <value>A blank page for every day: write whatever you like.</value>
   </data>
   <data name="Template.Official.04.Name" xml:space="preserve">
     <value>Water intake</value>
   </data>
   <data name="Template.Official.04.Description" xml:space="preserve">
-    <value>Track daily water consumption in litres with a 2L goal.</value>
+    <value>Record the water you drink each day, in liters, with a goal of 2 l.</value>
   </data>
   <data name="Template.Official.05.Name" xml:space="preserve">
     <value>Sleep tracker</value>
   </data>
   <data name="Template.Official.05.Description" xml:space="preserve">
-    <value>Log hours slept and subjective sleep quality each morning.</value>
+    <value>Each morning, record how many hours you slept and how well.</value>
   </data>
   <data name="Template.Official.06.Name" xml:space="preserve">
     <value>Stop smoking</value>
   </data>
   <data name="Template.Official.06.Description" xml:space="preserve">
-    <value>Resistance habit that tracks abstinence time since last cigarette.</value>
+    <value>Counts the time since your last cigarette.</value>
   </data>
   <data name="Template.Official.07.Name" xml:space="preserve">
     <value>Mood tracker</value>
   </data>
   <data name="Template.Official.07.Description" xml:space="preserve">
-    <value>Daily mood state on a 1–5 labelled scale.</value>
+    <value>Your mood each day, on a scale from 1 to 5.</value>
   </data>
   <data name="Template.Official.08.Name" xml:space="preserve">
     <value>Food diary</value>
@@ -2223,10 +2223,10 @@ Details: {0}</value>
     <value>{0}, between {1} and {2}</value>
   </data>
   <data name="Unit.km.Name" xml:space="preserve">
-    <value>Kilometre</value>
+    <value>Kilometer</value>
   </data>
   <data name="Unit.m.Name" xml:space="preserve">
-    <value>Metre</value>
+    <value>Meter</value>
   </data>
   <data name="Unit.kg.Name" xml:space="preserve">
     <value>Kilogram</value>
@@ -2235,10 +2235,10 @@ Details: {0}</value>
     <value>Gram</value>
   </data>
   <data name="Unit.ml.Name" xml:space="preserve">
-    <value>Millilitre</value>
+    <value>Milliliter</value>
   </data>
   <data name="Unit.l.Name" xml:space="preserve">
-    <value>Litre</value>
+    <value>Liter</value>
   </data>
   <data name="Unit.kcal.Name" xml:space="preserve">
     <value>Kilocalorie</value>
@@ -2283,13 +2283,13 @@ Details: {0}</value>
     <value>Behaves like: **{0}** · changes by itself with what you record</value>
   </data>
   <data name="HabitBuilder.Tile.Quantity.Hint" xml:space="preserve">
-    <value>A number with a unit: litres, kilometres, pages</value>
+    <value>A number with a unit: liters, kilometers, pages</value>
   </data>
   <data name="HabitBuilder.Tile.Time.Hint" xml:space="preserve">
     <value>A duration: how long it took</value>
   </data>
   <data name="HabitBuilder.Tile.Scale.Hint" xml:space="preserve">
-    <value>A value on a labelled scale: mood, pain</value>
+    <value>A value on a scale with names: mood, pain</value>
   </data>
   <data name="HabitBuilder.Tile.Text.Hint" xml:space="preserve">
     <value>Free text: a note, a journal entry</value>
@@ -2697,7 +2697,7 @@ Details: {0}</value>
     <value>Use your phone's fingerprint or PIN</value>
   </data>
   <data name="Unlock.Declined.Cancelled" xml:space="preserve">
-    <value>Unlock cancelled: type the passphrase, or try again.</value>
+    <value>Unlock canceled: type the passphrase, or try again.</value>
   </data>
   <data name="Unlock.Declined.KeyInvalidated" xml:space="preserve">
     <value>A new fingerprint was added to the phone, so the saved key no longer opens Recordum. Type the passphrase once to turn the fingerprint back on.</value>
@@ -3087,7 +3087,7 @@ Details: {0}</value>
     <value>The words of the app. What you write stays as you wrote it.</value>
   </data>
   <data name="Settings.General.DailyResetTime.Error" xml:space="preserve">
-    <value>Write a time between 00:00 and 23:59, for example 04:30.</value>
+    <value>Write a time, for example {0}.</value>
   </data>
   <data name="Security.Opening.WindowsAccount" xml:space="preserve">
     <value>Your data is encrypted and opens with your Windows account: Recordum doesn't ask for a passphrase. To move it to another computer, use a backup.</value>
@@ -4158,7 +4158,7 @@ Details: {0}</value>
     <value>Record</value>
   </data>
   <data name="HabitBuilder.Goal.Help" xml:space="preserve">
-    <value>A target to reach, for example 2 litres a day.</value>
+    <value>A target to reach, for example 2 liters a day.</value>
   </data>
   <data name="Editor.Goal.Group.Toggle" xml:space="preserve">
     <value>Give this group a goal</value>
@@ -4443,10 +4443,10 @@ Details: {0}</value>
     <value>Restore the group “{0}”</value>
   </data>
   <data name="Home.Confirm.PurgeGroupMessage" xml:space="preserve">
-    <value>Deleting “{0}” also deletes every habit inside it, with their records, notes and photos. You can’t get them back.</value>
+    <value>Deleting “{0}” also deletes every habit inside it, with their records, notes and photos. You can't get them back.</value>
   </data>
   <data name="Home.Confirm.PurgeManyMessage" xml:space="preserve">
-    <value>This deletes {0} items with everything in them: records, notes and photos. You can’t get them back.</value>
+    <value>This deletes {0} items with everything in them: records, notes and photos. You can't get them back.</value>
   </data>
   <data name="Editor.Habit.SaveTemplate.Help" xml:space="preserve">
     <value>The habit as it is now, without what you have recorded. You will find it among your templates when you create something new.</value>
@@ -4498,5 +4498,32 @@ Details: {0}</value>
   </data>
   <data name="Save.Error.Unexpected" xml:space="preserve">
     <value>Something went wrong. Try again.</value>
+  </data>
+  <data name="Figures.EntriesWeek.One" xml:space="preserve">
+    <value>entry this week</value>
+  </data>
+  <data name="Figures.Entries.One" xml:space="preserve">
+    <value>entry</value>
+  </data>
+  <data name="Figures.SetsToday.One" xml:space="preserve">
+    <value>set today</value>
+  </data>
+  <data name="Figures.SetsTotal.One" xml:space="preserve">
+    <value>set in total</value>
+  </data>
+  <data name="Figures.Sessions.One" xml:space="preserve">
+    <value>session</value>
+  </data>
+  <data name="Figures.TimesToday.One" xml:space="preserve">
+    <value>time today</value>
+  </data>
+  <data name="Figures.TimesTotal.One" xml:space="preserve">
+    <value>time in total</value>
+  </data>
+  <data name="Figures.DaysPerWeek.One" xml:space="preserve">
+    <value>day a week</value>
+  </data>
+  <data name="Figures.Lapses90.One" xml:space="preserve">
+    <value>relapse in 90 days</value>
   </data>
 </root>

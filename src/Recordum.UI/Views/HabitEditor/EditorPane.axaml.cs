@@ -83,7 +83,7 @@ public partial class EditorPane : UserControl
 
         DescriptionBox.PlaceholderText = IsGroup ? Strings.Editor_DescriptionPlaceholder_Group : Strings.Editor_DescriptionPlaceholder;
 
-        // Un gruppo vede Obiettivo e Inizio della giornata in "Per le figlie"; un'abitudine in "Quando conta". Una sezione, una
+        // Un gruppo vede Obiettivo e Inizio della giornata in "Per le sue abitudini"; un'abitudine in "Quando conta". Una sezione, una
         // riga sola.
         var group = IsGroup;
         WhenGoalRow.Section = group ? null : _vm?.Goal;

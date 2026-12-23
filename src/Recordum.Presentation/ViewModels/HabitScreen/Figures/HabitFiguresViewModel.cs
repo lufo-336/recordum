@@ -233,9 +233,9 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         // "tag del mese" è facoltativo nella spec e non ha una fonte economica: escluso.
         return
         [
-            new(Int(week), Strings.Figures_EntriesWeek),
+            Counted(week, Strings.Figures_EntriesWeek_One, Strings.Figures_EntriesWeek),
             second,
-            new(Int(counts.Values.Sum()), Strings.Figures_Entries),
+            Counted(counts.Values.Sum(), Strings.Figures_Entries_One, Strings.Figures_Entries),
         ];
     }
 
@@ -290,19 +290,22 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         HabitFigure second;
         if (quantity is not null)
         {
-            var today = await _completions.GetDailySumAsync(c.Node.Id, quantity.Id, c.Today, c.Today, ct).ConfigureAwait(true);
-            second = new(Dec(today.Where(v => v.Date == c.Today).Sum(v => v.Sum)),
+            var volume = await _completions.GetDailySumAsync(c.Node.Id, quantity.Id, c.Today, c.Today, ct).ConfigureAwait(true);
+            second = new(Dec(volume.Where(v => v.Date == c.Today).Sum(v => v.Sum)),
                 Fmt(Strings.Figures_VolumeToday, quantity.Name));
         }
-        else second = sets ? new(Int(counts.Values.Sum()), Strings.Figures_SetsTotal) : new(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen);
+        else second = sets ? Counted(counts.Values.Sum(), Strings.Figures_SetsTotal_One, Strings.Figures_SetsTotal) : new(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen);
         var start28 = c.WindowStart(28);
-        var days28 = counts.Keys.Count(d => d >= start28);
+        var perWeek = Dec(counts.Keys.Count(d => d >= start28) * 7m / c.WindowDays(28));
+        var today = counts.GetValueOrDefault(c.Today);
         return
         [
-            new(Int(counts.GetValueOrDefault(c.Today)), sets ? Strings.Figures_SetsToday : Strings.Figures_TimesToday),
+            sets ? Counted(today, Strings.Figures_SetsToday_One, Strings.Figures_SetsToday)
+                : Counted(today, Strings.Figures_TimesToday_One, Strings.Figures_TimesToday),
             second,
-            new(Dec(days28 * 7m / c.WindowDays(28)), Strings.Figures_DaysPerWeek),
-            sets ? new(Int(counts.Count), Strings.Figures_Sessions) : new(Int(counts.Values.Sum()), Strings.Figures_TimesTotal),
+            new(perWeek, perWeek == "1" ? Strings.Figures_DaysPerWeek_One : Strings.Figures_DaysPerWeek),
+            sets ? Counted(counts.Count, Strings.Figures_Sessions_One, Strings.Figures_Sessions)
+                : Counted(counts.Values.Sum(), Strings.Figures_TimesTotal_One, Strings.Figures_TimesTotal),
         ];
     }
 
@@ -369,7 +372,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         [
             new(now, Strings.Figures_Now),
             new(DaysText(longest), Strings.Figures_Longest),
-            new(Int(lapses), Strings.Figures_Lapses90),
+            Counted(lapses, Strings.Figures_Lapses90_One, Strings.Figures_Lapses90),
             new(DaysText(clean), Strings.Figures_CleanDays),
         ];
     }
@@ -434,6 +437,9 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
     // ---- formati ----
 
     private static string Int(int n) => n.ToString("N0", CultureInfo.CurrentCulture);
+
+    /// <summary>Una cosa sola si dice al singolare: il primo giorno di un diario è «1 voce».</summary>
+    private static HabitFigure Counted(int n, string one, string many) => new(Int(n), n == 1 ? one : many);
 
     /// <summary>Una quantità, o un tempo in secondi scritto in minuti interi (in secondi sotto il minuto).</summary>
     private static string Amount(decimal value, bool isTime)

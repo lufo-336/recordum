@@ -160,7 +160,7 @@ Dettagli: {0}</value>
     <value>Archivia</value>
   </data>
   <data name="Home.ContextMenu.Unarchive" xml:space="preserve">
-    <value>Ripristina dall&#x2019;archivio</value>
+    <value>Ripristina dall'archivio</value>
   </data>
   <data name="Home.ContextMenu.SoftDelete" xml:space="preserve">
     <value>Sposta nel cestino</value>
@@ -576,7 +576,7 @@ Dettagli: {0}</value>
     <value>Abitudine senza nome</value>
   </data>
   <data name="HabitBuilder.Preview.DiaryCard" xml:space="preserve">
-    <value>Voce di diario in Markdown</value>
+    <value>Voce di diario</value>
   </data>
   <data name="HabitBuilder.Preview.QuickNoteCard" xml:space="preserve">
     <value>Nota veloce, con foto</value>
@@ -1179,13 +1179,13 @@ Dettagli: {0}</value>
     <value>Questo backup è stato creato da una versione più recente di Recordum. Aggiorna l'app per ripristinarlo.</value>
   </data>
   <data name="Restore.Errors.SafetySnapshotFailed" xml:space="preserve">
-    <value>Impossibile creare la copia di sicurezza pre-ripristino — operazione annullata.</value>
+    <value>Non è stato possibile fare la copia di sicurezza dei dati di adesso, quindi non è stato ripristinato niente.</value>
   </data>
   <data name="Restore.Errors.Busy" xml:space="preserve">
     <value>Il database è occupato e non è stato possibile sostituirlo. I dati sono invariati: riprova fra un momento.</value>
   </data>
   <data name="Restore.Errors.SwapFailed" xml:space="preserve">
-    <value>Non è stato possibile mettere al loro posto i file ripristinati. I dati sono invariati; la copia di sicurezza pre-ripristino è nella cartella dei backup.</value>
+    <value>Non è stato possibile mettere al loro posto i file ripristinati. I dati sono invariati; la copia di sicurezza fatta prima è nella cartella dei backup.</value>
   </data>
   <data name="Restore.PluginInactive" xml:space="preserve">
     <value>Il backup usa il plugin «{0}», che qui non è attivo.</value>
@@ -1618,7 +1618,7 @@ Dettagli: {0}</value>
     <value>Qui si possono usare solo file memorizzati su questo computer.</value>
   </data>
   <data name="Backup.Settings.SelfDisabledWarning" xml:space="preserve">
-    <value>Il backup automatico è fermo: manca la sua passphrase. Impostala e i backup ripartono da soli.</value>
+    <value>Il backup automatico non è attivo: gli serve la sua passphrase. Impostala e i backup partono da soli.</value>
   </data>
   <data name="Backup.Settings.TestDisabled" xml:space="preserve">
     <value>Il backup automatico è spento: non è stato creato niente.</value>
@@ -1996,7 +1996,7 @@ Dettagli: {0}</value>
     <value>Mostra le settimane</value>
   </data>
   <data name="Group.Map.Legend" xml:space="preserve">
-    <value>intensità = quante figlie quel giorno; pieno = tutte</value>
+    <value>Più il colore è pieno, più abitudini del gruppo hai fatto quel giorno. Tutto pieno vuol dire tutte quelle previste.</value>
   </data>
   <data name="Editor.Summary.NoGoal" xml:space="preserve">
     <value>Nessun obiettivo</value>
@@ -2038,7 +2038,7 @@ Dettagli: {0}</value>
     <value>Avanzate</value>
   </data>
   <data name="Editor.Block.ForChildren" xml:space="preserve">
-    <value>Per le figlie</value>
+    <value>Per le sue abitudini</value>
   </data>
   <data name="Editor.Block.Content" xml:space="preserve">
     <value>Contenuto</value>
@@ -2065,13 +2065,13 @@ Dettagli: {0}</value>
     <value>Registro allenamento</value>
   </data>
   <data name="Template.Official.02.Description" xml:space="preserve">
-    <value>Abitudine a sessioni per registrare gli allenamenti in palestra, con segmenti di lavoro e riposo.</value>
+    <value>Cronometra gli allenamenti in palestra, divisi in lavoro e riposo, con ripetizioni e peso.</value>
   </data>
   <data name="Template.Official.03.Name" xml:space="preserve">
     <value>Diario quotidiano</value>
   </data>
   <data name="Template.Official.03.Description" xml:space="preserve">
-    <value>Una pagina di diario libera in Markdown, una al giorno.</value>
+    <value>Una pagina bianca per ogni giorno: scrivi quello che vuoi.</value>
   </data>
   <data name="Template.Official.04.Name" xml:space="preserve">
     <value>Acqua bevuta</value>
@@ -2083,19 +2083,19 @@ Dettagli: {0}</value>
     <value>Monitor del sonno</value>
   </data>
   <data name="Template.Official.05.Description" xml:space="preserve">
-    <value>Registra ogni mattina le ore dormite e la qualità del sonno che hai percepito.</value>
+    <value>Ogni mattina segna quante ore hai dormito e quanto bene.</value>
   </data>
   <data name="Template.Official.06.Name" xml:space="preserve">
     <value>Smettere di fumare</value>
   </data>
   <data name="Template.Official.06.Description" xml:space="preserve">
-    <value>Abitudine di astinenza che misura il tempo dall'ultima sigaretta.</value>
+    <value>Conta il tempo dall'ultima sigaretta.</value>
   </data>
   <data name="Template.Official.07.Name" xml:space="preserve">
     <value>Monitor dell'umore</value>
   </data>
   <data name="Template.Official.07.Description" xml:space="preserve">
-    <value>L'umore di ogni giorno su una scala da 1 a 5 con etichette.</value>
+    <value>L'umore di ogni giorno, su una scala da 1 a 5.</value>
   </data>
   <data name="Template.Official.08.Name" xml:space="preserve">
     <value>Diario del cibo</value>
@@ -2275,7 +2275,7 @@ Dettagli: {0}</value>
     <value>Una durata: quanto è durato</value>
   </data>
   <data name="HabitBuilder.Tile.Scale.Hint" xml:space="preserve">
-    <value>Un valore su una scala con le etichette: umore, dolore</value>
+    <value>Un valore su una scala con i nomi: umore, dolore</value>
   </data>
   <data name="HabitBuilder.Tile.Text.Hint" xml:space="preserve">
     <value>Testo libero: una nota, una voce di diario</value>
@@ -3073,7 +3073,7 @@ Dettagli: {0}</value>
     <value>Le parole dell'app. Quello che scrivi tu resta com'è.</value>
   </data>
   <data name="Settings.General.DailyResetTime.Error" xml:space="preserve">
-    <value>Scrivi un'ora fra 00:00 e 23:59, per esempio 04:30.</value>
+    <value>Scrivi un'ora, per esempio {0}.</value>
   </data>
   <data name="Security.Opening.WindowsAccount" xml:space="preserve">
     <value>I dati sono cifrati e si aprono col tuo account di Windows: Recordum non chiede una passphrase. Per portarli su un altro computer usa un backup.</value>
@@ -4484,5 +4484,32 @@ Dettagli: {0}</value>
   </data>
   <data name="Save.Error.Unexpected" xml:space="preserve">
     <value>Qualcosa è andato storto. Riprova.</value>
+  </data>
+  <data name="Figures.EntriesWeek.One" xml:space="preserve">
+    <value>voce della settimana</value>
+  </data>
+  <data name="Figures.Entries.One" xml:space="preserve">
+    <value>voce</value>
+  </data>
+  <data name="Figures.SetsToday.One" xml:space="preserve">
+    <value>serie oggi</value>
+  </data>
+  <data name="Figures.SetsTotal.One" xml:space="preserve">
+    <value>serie in tutto</value>
+  </data>
+  <data name="Figures.Sessions.One" xml:space="preserve">
+    <value>seduta</value>
+  </data>
+  <data name="Figures.TimesToday.One" xml:space="preserve">
+    <value>volta oggi</value>
+  </data>
+  <data name="Figures.TimesTotal.One" xml:space="preserve">
+    <value>volta in tutto</value>
+  </data>
+  <data name="Figures.DaysPerWeek.One" xml:space="preserve">
+    <value>giorno a settimana</value>
+  </data>
+  <data name="Figures.Lapses90.One" xml:space="preserve">
+    <value>ricaduta in 90 g</value>
   </data>
 </root>

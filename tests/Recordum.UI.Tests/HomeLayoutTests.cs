@@ -114,6 +114,39 @@ public class HomeLayoutTests
         w.Close();
     }
 
+    /// <summary>Con una scheda aperta la Home è larga sui 340 px: in inglese si leggeva «Wednesday, Octo…», e in un giorno passato il
+    /// conto finiva sotto le frecce. Il giorno che non ci sta intero si dice in breve.</summary>
+    [AvaloniaTheory]
+    [InlineData("it-IT", "mercoledì 28 ottobre", "Mer 21 ott")]
+    [InlineData("en-US", "Wed, Oct 28", "Wed, Oct 21")]
+    public void The_day_in_the_head_is_never_cut(string culture, string today, string lastWeek)
+    {
+        using var pinned = TestCulture.Pin(culture);
+        foreach (var width in new double[] { 340, 360, 380, 420, 480, 700, 900 })
+            foreach (var back in new[] { 0, 1, 7 })
+            {
+                var (w, view, vm) = Show(width, [.. Enumerable.Range(0, 12).Select(i => Row($"R{i}", days: 14, done: i > 1))]);
+                vm.DaysBack = back;
+                Pump();
+
+                var end = 0d;
+                foreach (var name in new[] { "TodayTitle", "TodayDate", "DayCount" })
+                {
+                    var text = view.FindControl<TextBlock>(name)!;
+                    var at = BoundsIn(text, view);
+                    var why = $"{name} a {width} px, {back} giorni fa";
+                    text.TextLayout.TextLines.Should().OnlyContain(l => !l.HasCollapsed, why);
+                    text.TextLayout.WidthIncludingTrailingWhitespace.Should().BeInRange(1, at.Width + 0.6, why);
+                    at.Left.Should().BeGreaterThan(end, why);
+                    end = at.Right;
+                }
+                end.Should().BeLessThan(BoundsIn(view.FindControl<Button>("PrevDayButton")!, view).Left, "le frecce vengono dopo");
+                if (width == 340 && back != 1) view.FindControl<TextBlock>(back == 0 ? "TodayDate" : "TodayTitle")!.Text.Should().Be(back == 0 ? today : lastWeek);
+                if (width == 900) (view.FindControl<TextBlock>("TodayTitle")!.Text, view.FindControl<TextBlock>("TodayDate")!.Text).Should().Be((vm.Title, vm.DateLabel));
+                w.Close();
+            }
+    }
+
     [AvaloniaTheory]
     [InlineData("it-IT")]
     [InlineData("en-US")]
@@ -216,7 +249,7 @@ public class HomeLayoutTests
             foreach (var b in parts.Where(p => p.Name != a.Name))
                 a.Rect.Intersects(b.Rect).Should().BeFalse($"{a.Name} e {b.Name} si sovrappongono");
         parts.Should().OnlyContain(p => p.Rect.Right <= 280 + 0.5, "niente esce dalla colonna");
-        view.FindControl<TextBlock>("TodayDate")!.IsVisible.Should().BeFalse("sotto 320 px la data si nasconde");
+        view.FindControl<TextBlock>("TodayDate")!.Text.Should().Be("mer 28 ott", "quella intera non ci sta");
 
         var name = view.GetVisualDescendants().OfType<HabitRow>().Single()
             .GetVisualDescendants().OfType<TextBlock>().First(t => t.Text?.StartsWith("Un nome", StringComparison.Ordinal) == true);

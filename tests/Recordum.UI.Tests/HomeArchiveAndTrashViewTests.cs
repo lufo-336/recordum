@@ -86,7 +86,7 @@ public class HomeArchiveAndTrashViewTests
         var (group, child) = (h.Button("Mente", "BringBack"), h.Button("Lettura", "BringBack"));
         group.TranslatePoint(new Point(group.Bounds.Width, 0), h.View)!.Value.X
             .Should().BeApproximately(child.TranslatePoint(new Point(child.Bounds.Width, 0), h.View)!.Value.X, 8);
-        AutomationProperties.GetName(group).Should().Be(tab == HomeTab.Trash ? "Ripristina" : "Ripristina dall’archivio");
+        AutomationProperties.GetName(group).Should().Be(tab == HomeTab.Trash ? "Ripristina" : "Ripristina dall'archivio");
         AutomationProperties.GetName(child).Should().Be("Ripristina il gruppo «Mente»");
         ToolTip.GetTip(child).Should().Be("Ripristina il gruppo «Mente»");
 
@@ -119,7 +119,7 @@ public class HomeArchiveAndTrashViewTests
         }
 
         Menu("Lettura").Should().Contain("Ripristina il gruppo «Mente»");
-        Menu("Mente").Should().Contain(tab == HomeTab.Trash ? "Ripristina" : "Ripristina dall’archivio");
+        Menu("Mente").Should().Contain(tab == HomeTab.Trash ? "Ripristina" : "Ripristina dall'archivio");
         h.W.Close();
     }
 

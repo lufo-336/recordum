@@ -59,7 +59,7 @@ public class WaveOneScreenshotTests
     {
         using var culture = TestCulture.Pin();
         var (w, view) = Home(280, theme, Row("Una camminata lunga dopo cena", HabitType.Action), Row("Acqua", HabitType.Counter));
-        view.FindControl<TextBlock>("TodayDate")!.IsVisible.Should().BeFalse();
+        view.FindControl<TextBlock>("TodayDate")!.Text.Should().Be("mer 28 ott");
         view.GetVisualDescendants().OfType<Views.Rows.HabitRow>().Should().HaveCount(2);
         ScreenshotProbeTests.Capture(w, $"home-narrow-{theme.ToLowerInvariant()}");
         w.Close();

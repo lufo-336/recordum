@@ -324,7 +324,7 @@ public class GroupScreenTests(ITestOutputHelper output)
         grid.Selectable.Should().BeFalse();
         grid.Cursor.Should().BeNull();
         grid.Focusable.Should().BeFalse();
-        Named<TextBlock>(o.Column, "MapLegend").Text.Should().Be("intensità = quante figlie quel giorno; pieno = tutte");
+        Named<TextBlock>(o.Column, "MapLegend").Text.Should().Be("Più il colore è pieno, più abitudini del gruppo hai fatto quel giorno. Tutto pieno vuol dire tutte quelle previste.");
         Shoot(o, "group-map-year-light");
     }
 

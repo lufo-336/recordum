@@ -112,6 +112,10 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     /// <summary>Accanto al titolo: oggi la data lunga ("mercoledì 28 ottobre"), su un giorno passato "ieri" / "3 giorni fa".</summary>
     [ObservableProperty] private string _dateLabel = string.Empty;
 
+    /// <summary>Le stesse due in breve, per una colonna stretta: «Mer 21 ott» e «mer 28 ott». Null dove non c'è un giorno da accorciare.</summary>
+    [ObservableProperty] private string? _titleBrief;
+    [ObservableProperty] private string? _dateBrief;
+
     /// <summary>"4 di 9": le abitudini non archiviate fatte nel giorno scelto sul totale.</summary>
     [ObservableProperty] private string _dayCountText = string.Empty;
 
@@ -960,6 +964,8 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
 #pragma warning restore CA1863
     }
 
+    private static string Capital(string text) => char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..];
+
     /// <summary>La testa della Home dal giorno scelto: titolo, data, fascia e i 14 giorni dell'intestazione. Non legge
     /// niente: senza il giorno dell'app resta "Oggi" e basta.</summary>
     private void RefreshHead()
@@ -972,8 +978,10 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         {
             HomeTab.Archived => Strings.Home_Tab_Archived,
             HomeTab.Trash => Strings.Home_Tab_Trash,
-            _ => selected is null ? Strings.Home_Title_Today : char.ToUpper(selected[0], culture) + selected[1..],
+            _ => selected is null ? Strings.Home_Title_Today : Capital(selected),
         };
+        TitleBrief = selected is null ? null : Capital(DayText.Weekday(SelectedDay));
+        DateBrief = onActive && DaysBack == 0 && _today is { } now ? DayText.Weekday(now) : null;
 #pragma warning disable CA1863 // stringhe localizzate, una volta per ricostruzione
         DateLabel = !onActive || _today is not { } today ? string.Empty
             : DaysBack == 0 ? DayText.Long(today)

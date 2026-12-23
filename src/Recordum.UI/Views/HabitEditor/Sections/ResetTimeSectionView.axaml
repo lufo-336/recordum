@@ -7,7 +7,7 @@
   <StackPanel Spacing="4">
     <!-- Il titolo della riga fa da etichetta; a casella vuota il segnaposto è l'ora che vale adesso. -->
     <TextBox x:Name="ResetTimeBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Section_ResetTime}" Text="{CompiledBinding ResetTimeText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-             PlaceholderText="{CompiledBinding InheritedText}" Width="80" HorizontalAlignment="Left"/>
+             PlaceholderText="{CompiledBinding InheritedText}" Width="96" HorizontalAlignment="Left"/>
     <!-- Decisione 8: reset_time non e' versionato (CLAUDE.md §5), cambiarlo reinterpreta lo storico. L'avviso si legge
          aprendo la riga, prima di cambiare: un'icona da sola sulla riga chiusa non spiegava niente (TEL5-25 g). -->
     <TextBlock x:Name="ResetWarning" Text="{x:Static res:Strings.Editor_ResetTime_Warning}" TextWrapping="Wrap"

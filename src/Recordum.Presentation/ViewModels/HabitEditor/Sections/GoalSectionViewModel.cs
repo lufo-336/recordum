@@ -68,8 +68,10 @@ public sealed partial class GoalSectionViewModel : SectionViewModelBase
 
     private string Over(string amount) => Period switch
     {
-        GoalPeriodChoice.EachDay => Format(Strings.Editor_Goal_PerDay, amount),
-        GoalPeriodChoice.LastDays => $"{amount} · {Lower(Format(Strings.Detail_GoalCard_Period_LastNDays, RollingDays ?? 0))}",
+        // L'ultimo giorno da solo è ogni giorno (così si rilegge), e finché la casella è vuota i giorni non si dicono.
+        GoalPeriodChoice.LastDays when RollingDays is null or <= 0 => amount,
+        GoalPeriodChoice.LastDays when RollingDays > 1 => $"{amount} · {Lower(Format(Strings.Detail_GoalCard_Period_LastNDays, RollingDays))}",
+        GoalPeriodChoice.LastDays or GoalPeriodChoice.EachDay => Format(Strings.Editor_Goal_PerDay, amount),
         GoalPeriodChoice.Dates => PeriodStart is { } s && PeriodEnd is { } e ? $"{amount} · {DayText.Range(s, e)}" : amount,
         _ => $"{amount} · {Lower(Strings.Detail_GoalCard_Period_AllTime)}",
     };

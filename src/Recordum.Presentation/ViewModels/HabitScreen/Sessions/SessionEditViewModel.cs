@@ -135,7 +135,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
             _durationSeconds = initialDurationSeconds;
             _durationText = initialDurationSeconds is { } sec ? SessionDurationText.Format(sec) : string.Empty;
             _time = initialTime;
-            _timeText = initialTime is { } t ? t.ToString("HH:mm", CultureInfo.InvariantCulture) : string.Empty;
+            _timeText = initialTime is { } t ? HourText.Shown(t) : string.Empty;
         }
         finally
         {
@@ -271,7 +271,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
         try
         {
             IsTimeValid = value is not { } t || !IsNew || TryResolveLocalTime(t, out _);
-            TimeText = value is { } v ? v.ToString("HH:mm", CultureInfo.InvariantCulture) : string.Empty;
+            TimeText = value is { } v ? HourText.Shown(v) : string.Empty;
             _timeEdited = value is not null;
         }
         finally

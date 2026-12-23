@@ -339,6 +339,36 @@ public sealed class HabitFiguresTests : IDisposable
         vm.Items[0].Value.Should().Be("ok");
     }
 
+    /// <summary>Il primo giorno di un diario era «1 voci», quello di una corsa «1 volte oggi»: una cosa sola si dice al singolare.</summary>
+    [Theory]
+    [InlineData("it-IT", "voce della settimana, voce", "serie oggi, serie in tutto, giorno a settimana, seduta", "volta oggi, volta in tutto", "ricaduta in 90 g")]
+    [InlineData("en-US", "entry this week, entry", "set today, set in total, day a week, session", "time today, time in total", "relapse in 90 days")]
+    public async Task One_of_something_is_said_as_one(string culture, string diary, string sets, string times, string lapses)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo(culture);
+        async Task<IReadOnlyList<HabitFigure>> Of(HabitType type, HabitCase @case, HabitConfig config, DateTime? created = null)
+        {
+            var vm = Vm();
+            await vm.LoadAsync(Node(type, created), config, @case, Boundary);
+            return vm.Items;
+        }
+
+        Heat((Today, 1));
+        Sets((Today, 1));
+        Metric("note", MetricType.Text);
+        var week = Today.AddDays(-6).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);   // una settimana sola: un giorno a settimana
+        var ended = _clock.UtcNow.AddDays(-2);
+        _abstinence.Periods[_id] = [new AbstinencePeriod { HabitNodeId = _id, StartedAtMs = Ms(ended.AddDays(-1)), EndedAtMs = Ms(ended) }];
+
+        var journal = await Of(HabitType.Journal, HabitCase.Journal, Daily());
+        string.Join(", ", journal[0].Caption, journal[2].Caption).Should().Be(diary);
+        (await Of(HabitType.Counter, HabitCase.Series, Workout(), week)).Should().OnlyContain(f => f.Value == "1")
+            .And.Subject.Select(f => f.Caption).Should().Equal(sets.Split(", "));
+        var run = await Of(HabitType.Counter, HabitCase.Series, Daily());
+        string.Join(", ", run[0].Caption, run[3].Caption).Should().Be(times);
+        (await Of(HabitType.Resistance, HabitCase.Abstinence, Daily()))[2].Should().Be(new HabitFigure("1", lapses));
+    }
+
     [Fact]
     public async Task Journal_has_three_figures()
     {
@@ -573,7 +603,7 @@ public sealed class HabitFiguresTests : IDisposable
 
         var vm = Vm();
         await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Series, Boundary);
-        vm.Items.Select(f => (f.Value, f.Caption)).Should().Equal(("1", "volte oggi"), ("8,5", "Distanza oggi"), ("0,5", "giorni a settimana"), ("3", "volte in tutto"));
+        vm.Items.Select(f => (f.Value, f.Caption)).Should().Equal(("1", "volta oggi"), ("8,5", "Distanza oggi"), ("0,5", "giorni a settimana"), ("3", "volte in tutto"));
 
         _metrics.Store.Clear();
         Metric("note", MetricType.Text);
@@ -639,7 +669,7 @@ public sealed class HabitFiguresTests : IDisposable
         vm.Items[1].Value.Should().Be("41 g");
         vm.Items[2].Value.Should().Be("1");
         vm.Items[3].Value.Should().Be("63 g");
-        vm.Items.Select(f => f.Caption).Should().Equal("adesso", "il più lungo", "ricadute in 90 g", "giorni liberi in tutto");
+        vm.Items.Select(f => f.Caption).Should().Equal("adesso", "il più lungo", "ricaduta in 90 g", "giorni liberi in tutto");
         vm.UsualHour.Should().BeNull();
     }
 

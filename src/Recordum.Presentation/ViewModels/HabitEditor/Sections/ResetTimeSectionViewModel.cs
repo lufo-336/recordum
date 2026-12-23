@@ -18,20 +18,17 @@ public sealed partial class ResetTimeSectionViewModel(IHabitNodeService nodes, I
     /// <summary>L'ora che vale quando la casella è vuota, quella del gruppo o dell'app.</summary>
     [ObservableProperty] private string? _inheritedText;
 
-    /// <summary>"5:00" se l'orario e' proprio; altrimenti quello che l'abitudine eredita (gruppo o app).</summary>
+    /// <summary>«05:00» se l'orario e' proprio; altrimenti quello che l'abitudine eredita (gruppo o app).</summary>
     public override string Summary
     {
         get
         {
-            if (!string.IsNullOrWhiteSpace(ResetTimeText))
-                return HourText.TryParse(ResetTimeText, out var own) ? Hm(own) : ResetTimeText;
+            if (!string.IsNullOrWhiteSpace(ResetTimeText)) return ResetTimeText;
             return InheritedText is null
                 ? Strings.Editor_Summary_InheritedBare
                 : string.Format(CultureInfo.CurrentCulture, Strings.Editor_Summary_Inherited, InheritedText);
         }
     }
-
-    private static string Hm(TimeOnly t) => t.ToString("H:mm", CultureInfo.InvariantCulture);
 
     private async Task RefreshInheritedAsync()
     {
@@ -39,7 +36,7 @@ public sealed partial class ResetTimeSectionViewModel(IHabitNodeService nodes, I
         if (_resolver is not null && NodeId != Guid.Empty)
         {
             // Un riassunto non deve far fallire il caricamento dell'editor: se il resolver cade, resta "Ereditato".
-            try { InheritedText = Hm(await _resolver.GetEffectiveResetTimeAsync(NodeId).ConfigureAwait(true)); }
+            try { InheritedText = HourText.Shown(await _resolver.GetEffectiveResetTimeAsync(NodeId).ConfigureAwait(true)); }
             catch (Exception) { InheritedText = null; }
         }
         NotifySummary();
@@ -55,7 +52,7 @@ public sealed partial class ResetTimeSectionViewModel(IHabitNodeService nodes, I
         try
         {
             NodeId = node.Id;
-            ResetTimeText = node.ResetTime is { } own ? HourText.Full(own) : string.Empty;
+            ResetTimeText = node.ResetTime is { } own ? HourText.Shown(own) : string.Empty;
         }
         finally { _loading = false; }
         await RefreshInheritedAsync().ConfigureAwait(true);
@@ -75,14 +72,14 @@ public sealed partial class ResetTimeSectionViewModel(IHabitNodeService nodes, I
         }
         if (!HourText.TryParse(value, out var parsed))
         {
-            ErrorMessage = Strings.Settings_General_DailyResetTime_Error;
+            ErrorMessage = HourText.NotUnderstood;
             Status = EditorStatus.Error;
             return;
         }
-        if (HourText.Full(parsed) is var full && full != value)
+        if (HourText.Shown(parsed) is var shown && shown != value)
         {
             _loading = true;
-            try { ResetTimeText = full; }
+            try { ResetTimeText = shown; }
             finally { _loading = false; }
         }
         _ = ApplyAsync(() => _nodes.UpdateAsync(NodeId, n => n.ResetTime = parsed).AsTask());

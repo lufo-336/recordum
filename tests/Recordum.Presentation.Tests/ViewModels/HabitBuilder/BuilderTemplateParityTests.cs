@@ -357,7 +357,7 @@ public class BuilderTemplateParityTests : IDisposable
         // Gli Id sono nuovi a ogni richiesta; unita' e scale hanno gli Id del catalogo, uguali, e si confrontano.
         actual.Should().BeEquivalentTo(expected, o => o.Excluding(m => m.Name == "Id" || m.Name == "HabitNodeId"
             || m.Name == "MetricDefinitionId" || m.Name == "Description"));
-        actual.Node.Description.Should().Be(seed.Description);
+        actual.Node.Description.Should().Be(Recordum.Presentation.Templates.OfficialTexts.TemplateDescription(seed));
     }
 
     [Fact]
@@ -380,7 +380,7 @@ public class BuilderTemplateParityTests : IDisposable
         await w.LoadTemplateAsync(workout.Id);
         var wr = w.BuildRequestForTest();
         wr.Node.Name.Should().Be("Registro allenamento");
-        wr.Node.Description.Should().Be("Abitudine a sessioni per registrare gli allenamenti in palestra, con segmenti di lavoro e riposo.");
+        wr.Node.Description.Should().Be("Cronometra gli allenamenti in palestra, divisi in lavoro e riposo, con ripetizioni e peso.");
         wr.Metrics.Select(m => m.Name).Should().Equal("Durata", "Ripetizioni", "Peso");
         wr.Segments!.Select(x => x.Name).Should().Equal("Lavoro", "Riposo");
     }

@@ -37,7 +37,7 @@
 
     <ctl:SettingRow x:Name="DayStartRow" Title="{x:Static res:Strings.Settings_General_DailyResetTime}"
                     Hint="{x:Static res:Strings.Settings_General_DailyResetTime_Hint}" Error="{CompiledBinding DayStartError}">
-      <TextBox x:Name="DayStartBox" Width="72" HorizontalContentAlignment="Center" MaxLength="8"
+      <TextBox x:Name="DayStartBox" Width="96" HorizontalContentAlignment="Center" MaxLength="16"
                Text="{CompiledBinding DailyResetTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
     </ctl:SettingRow>
 

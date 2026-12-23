@@ -93,6 +93,11 @@ public class SectionSummaryTests : IDisposable
         sut.TargetValue = 30m;
         sut.Period = GoalPeriodChoice.LastDays;
         sut.Summary.Should().Be("Camminare · 30 volte · ultimi 7 giorni");
+        sut.RollingDays = 1;
+        sut.Summary.Should().Be("Camminare · 30 volte al giorno", "un giorno solo è ogni giorno, non «ultimi 1 giorni»");
+        sut.RollingDays = null;
+        sut.Summary.Should().Be("Camminare · 30 volte", "a casella vuota non si dice «ultimi 0 giorni»");
+        sut.RollingDays = 7;
         sut.Period = GoalPeriodChoice.AllTime;
         sut.Summary.Should().Be("Camminare · 30 volte · da sempre");
         sut.Period = GoalPeriodChoice.Dates;
@@ -144,7 +149,7 @@ public class SectionSummaryTests : IDisposable
     {
         var sut = new ResetTimeSectionViewModel(new FakeHabitNodeService());
         await sut.LoadAsync(Habit(reset: new TimeOnly(5, 0)));
-        sut.Summary.Should().Be("5:00");
+        sut.Summary.Should().Be("05:00");
     }
 
     [Fact]
@@ -153,8 +158,8 @@ public class SectionSummaryTests : IDisposable
         var sut = new ResetTimeSectionViewModel(new FakeHabitNodeService(), new FakeResetTimeResolver(new Recordum.Core.Time.DayBoundary(TimeZoneInfo.Utc, new TimeOnly(4, 0))));
         await sut.LoadAsync(Habit());
         sut.Title.Should().Be("Inizio della giornata", "si chiama come nelle Impostazioni");
-        sut.Summary.Should().Be("4:00 (ereditato)");
-        sut.InheritedText.Should().Be("4:00", "la casella vuota mostra l'ora che vale");
+        sut.Summary.Should().Be("04:00 (ereditato)");
+        sut.InheritedText.Should().Be("04:00", "la casella vuota mostra l'ora che vale");
     }
 
     [Fact]
