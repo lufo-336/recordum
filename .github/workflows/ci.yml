@@ -42,9 +42,20 @@ jobs:
           cat > "$RUNNER_TEMP/linux-tests.sh" <<'EOF'
           echo -n ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null
           rc=0
-          for p in Core Presentation UI Plugins Plugins.ExportEngine Plugins.ChartEngine; do
+          for p in Core Presentation Plugins Plugins.ExportEngine Plugins.ChartEngine; do
             dotnet test "tests/Recordum.$p.Tests" --no-build --filter "Category!=Performance" --logger "trx;LogFileName=$p.trx" --results-directory TestResults < /dev/null || rc=1
           done
+          # L'interfaccia in quattro processi insieme: di fila aveva superato il tempo massimo del job. L'ultimo e' "tutto il
+          # resto": una classe in una cartella nuova gira senza toccare questo elenco.
+          ui() {
+            dotnet test tests/Recordum.UI.Tests --no-build --filter "Category!=Performance&($2)" --logger "trx;LogFileName=UI.$1.trx" --results-directory TestResults < /dev/null 2>&1 | sed "s/^/[$1] /"
+            return "${PIPESTATUS[0]}"
+          }
+          ui telefono 'FullyQualifiedName~UI.Tests.Phone.' & a=$!
+          ui abitudine 'FullyQualifiedName~UI.Tests.HabitScreen.' & b=$!
+          ui configura 'FullyQualifiedName~UI.Tests.HabitEditor.' & c=$!
+          ui resto 'FullyQualifiedName!~UI.Tests.Phone.&FullyQualifiedName!~UI.Tests.HabitScreen.&FullyQualifiedName!~UI.Tests.HabitEditor.' & d=$!
+          for pid in $a $b $c $d; do wait "$pid" || rc=1; done
           # DPAPI esiste solo su Windows: quelle classi portano il tratto WindowsOnly. I test di prestazioni
           # (Category=Performance, anche in Recordum.UI.Tests) misurano tempi: su un runner condiviso
           # oscillano, e girano in locale.
@@ -81,12 +92,26 @@ jobs:
         shell: pwsh
         run: |
           $rc = 0
-          foreach ($p in 'Core', 'Data', 'Presentation', 'UI', 'Plugins', 'Plugins.ExportEngine', 'Plugins.ChartEngine') {
+          foreach ($p in 'Core', 'Data', 'Presentation', 'Plugins', 'Plugins.ExportEngine', 'Plugins.ChartEngine') {
             # I test di prestazioni misurano tempi: su un runner condiviso oscillano (run 36711711309: 7,44x contro un
             # tetto di 5x, sullo stesso codice che aveva passato quattro volte). Girano in locale.
             dotnet test "tests/Recordum.$p.Tests" --no-build --filter "Category!=Performance&Category!=UnixOnly&Category!=Keyring&Category!=FixtureGenerator" --logger "trx;LogFileName=$p.trx" --results-directory TestResults
             if ($LASTEXITCODE -ne 0) { $rc = 1 }
           }
+          # L'interfaccia in quattro processi insieme, come nel job linux; l'ultimo e' "tutto il resto".
+          $ui = @(
+            @{ Name = 'telefono'; Filter = 'FullyQualifiedName~UI.Tests.Phone.' },
+            @{ Name = 'abitudine'; Filter = 'FullyQualifiedName~UI.Tests.HabitScreen.' },
+            @{ Name = 'configura'; Filter = 'FullyQualifiedName~UI.Tests.HabitEditor.' },
+            @{ Name = 'resto'; Filter = 'FullyQualifiedName!~UI.Tests.Phone.&FullyQualifiedName!~UI.Tests.HabitScreen.&FullyQualifiedName!~UI.Tests.HabitEditor.' }
+          )
+          $codes = @($ui | ForEach-Object -ThrottleLimit 4 -Parallel {
+            $name = $_.Name
+            dotnet test tests/Recordum.UI.Tests --no-build --filter "Category!=Performance&Category!=UnixOnly&Category!=Keyring&Category!=FixtureGenerator&($($_.Filter))" --logger "trx;LogFileName=UI.$name.trx" --results-directory TestResults 2>&1 | ForEach-Object { Write-Host "[$name] $_" }
+            $LASTEXITCODE
+          })
+          # Un pezzo che non risponde non e' un pezzo verde.
+          if ($codes.Count -ne 4 -or ($codes | Where-Object { $_ -ne 0 })) { $rc = 1 }
           exit $rc
       # Il .recbak di riferimento di Windows (DPAPI): il controllore scarica l'artefatto e lo committa in
       # tests/Recordum.Data.Tests/Fixtures/recbak/. Il generatore e' escluso dal passo Test.
