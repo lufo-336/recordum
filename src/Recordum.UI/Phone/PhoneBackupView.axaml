@@ -25,11 +25,11 @@
               MinHeight="44"/>
 
       <TextBlock Classes="fieldlabel" Margin="0,8,0,0" Text="{x:Static res:Strings.Backup_Create_Passphrase}"/>
-      <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●"
+      <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●" MinHeight="44" VerticalContentAlignment="Center"
                Text="{CompiledBinding Passphrase, Mode=TwoWay}"
                AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
       <TextBlock Classes="fieldlabel" Margin="0,4,0,0" Text="{x:Static res:Strings.Backup_Create_Confirm}"/>
-      <sec:SecretTextBox Name="ConfirmBox" PasswordChar="●"
+      <sec:SecretTextBox Name="ConfirmBox" PasswordChar="●" MinHeight="44" VerticalContentAlignment="Center"
                Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}"
                AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
       <TextBlock Name="HintText" Classes="settingshint" AutomationProperties.LiveSetting="Polite"

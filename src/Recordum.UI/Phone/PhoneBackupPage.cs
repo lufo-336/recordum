@@ -9,7 +9,7 @@ namespace Recordum.UI.Phone;
 
 /// <summary>Pagina "Backup ora" spinta su Impostazioni: possiede uno scope DI per apertura e lo
 /// libera al <see cref="Dispose"/> quando la pagina viene tolta dalla pila.</summary>
-public sealed class PhoneBackupPage : ContentPage, IDisposable
+public sealed class PhoneBackupPage : ContentPage, IPhoneBackupPage
 {
     private readonly IServiceScope _scope;
     private readonly BackupDialogViewModel _vm;
@@ -20,7 +20,7 @@ public sealed class PhoneBackupPage : ContentPage, IDisposable
 
     internal BackupDialogViewModel ViewModel => _vm;
 
-    internal bool IsRunning => _vm.IsRunning;
+    public bool IsRunning => _vm.IsRunning;
 
     internal bool IsDisposed => _disposed;
 

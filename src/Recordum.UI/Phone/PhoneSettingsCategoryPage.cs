@@ -40,13 +40,14 @@ public sealed class PhoneSettingsCategoryPage : ContentPage, IDisposable
         Styles.Add(ThumbSized<Button>());
         Styles.Add(ThumbSized<RadioButton>());
         Styles.Add(ThumbSized<CheckBox>());
+        Styles.Add(ThumbSized<TextBox>());
         _scope = scopes.CreateScope();
         var category = _scope.ServiceProvider.GetRequiredService<SettingsWindowViewModel>().Categories.Single(c => c.Id == id);
         Header = category.Name;
         LoadingTask = LoadAsync(category);
     }
 
-    private static Style ThumbSized<T>() where T : ContentControl =>
+    private static Style ThumbSized<T>() where T : TemplatedControl =>
         new(x => x.OfType<T>())
         {
             Setters = { new Setter(MinHeightProperty, 44d), new Setter(ContentControl.VerticalContentAlignmentProperty, Avalonia.Layout.VerticalAlignment.Center) },

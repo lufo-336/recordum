@@ -11,7 +11,9 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Backup;
 using Recordum.Data.Services;
+using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Settings;
@@ -318,6 +320,72 @@ public class SecurityPageTests
         {
             window.Close();
             app.RequestedThemeVariant = before;
+        }
+    }
+
+    private sealed class CountingScheduler : IBackupScheduler
+    {
+        private int _checks;
+        public int Checks => Volatile.Read(ref _checks);
+        public DateTime? NextRunUtc => null;
+        public bool IsEnabled => true;
+
+        public Task<BackupRunOutcome> RunDueAsync(CancellationToken ct = default)
+        {
+            Interlocked.Increment(ref _checks);
+            return Task.FromResult(BackupRunOutcome.NotDue);
+        }
+
+        public Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default) => throw new NotSupportedException();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Coming_back_checks_the_automatic_backup_as_soon_as_the_app_is_open(bool locks)
+    {
+        // In secondo piano Android congela l'app: il controllo ogni mezz'ora non passa, quello al ritorno sì.
+        using var _ = TestCulture.Pin();
+        var scheduler = new CountingScheduler();
+        var db = new PrivateDbHost("phoneresume", s =>
+        {
+            s.AddRecordumPhoneShell();
+            s.AddSingleton<IDeviceKeyAccess>(new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.PassphraseEachTime });
+            s.AddSingleton<IPassphraseCheck, FakeCheck>();
+            s.AddSingleton<IBackupScheduler>(scheduler);
+        });
+        await db.Provider.GetRequiredService<IAppSettingService>().SetAsync("inactivity_timeout_minutes", "1");
+        var fake = new FakeSingleView();
+        var host = new PhoneStartupHost(root => fake.MainView = root);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        try
+        {
+            host.ShowMain(db.Provider);
+            await host.MainReady;
+            AppComposition.StartBackupScheduler(db.Provider);
+
+            host.NotifyPaused();
+            db.Clock.Now = db.Clock.Now.Add(locks ? TimeSpan.FromMinutes(2) : TimeSpan.FromSeconds(10));
+            await host.NotifyResumedAsync();
+            if (locks)
+            {
+                await Task.Delay(200);
+                PrivateDbHost.Pump();
+                scheduler.Checks.Should().Be(0, "prima si sblocca");
+                var vm = db.Provider.GetRequiredService<AppLockViewModel>();
+                vm.Passphrase = "correct horse battery staple";
+                await vm.UnlockWithPassphraseCommand.ExecuteAsync(null);
+            }
+
+            await UntilAsync(() => scheduler.Checks > 0);
+            await Task.Delay(100);
+            scheduler.Checks.Should().Be(1);
+        }
+        finally
+        {
+            db.Provider.GetRequiredService<BackupSchedulerHost>().Dispose();
+            window.Close();
         }
     }
 

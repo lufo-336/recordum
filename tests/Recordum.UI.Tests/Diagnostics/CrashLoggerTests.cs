@@ -1,9 +1,11 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Errors;
+using Recordum.Data.Backup;
 using Recordum.Presentation.Bootstrap;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Diagnostics;
@@ -65,9 +67,8 @@ public class CrashLoggerTests
             var ef = provider.CreateLogger("Microsoft.EntityFrameworkCore.Model.Validation");
             Say(ef, LogLevel.Warning, "un consiglio sul modello");
             Say(ef, LogLevel.Error, "una lettura fallita", new InvalidOperationException("disco pieno"));
-            var ours = provider.CreateLogger("Recordum.Data.Services.Backup.BackupScheduler");
-            Say(ours, LogLevel.Warning, "la cartella non c'è");
-            Say(ours, LogLevel.Information, "tutto bene");
+            Say(provider.CreateLogger("Recordum.Data.Backup.BackupScheduler"), LogLevel.Warning, "la cartella non c'è");
+            Say(provider.CreateLogger("Recordum.Data.Services.CompletionService"), LogLevel.Information, "tutto bene");
 
             var log = ReadLog();
             log.Should().NotContain("un consiglio sul modello").And.NotContain("tutto bene");
@@ -79,6 +80,24 @@ public class CrashLoggerTests
             CrashLogger.ResetForTests();
             if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
         }
+    }
+
+    /// <summary>Quanto dura e quanto pesa un backup automatico si guarda anche quando riesce, e sul telefono il registro è un file
+    /// che da fuori non si legge: la riga passa dalla testa, che la manda anche a logcat. Gli errori no: possono portare nomi e
+    /// percorsi.</summary>
+    [AvaloniaFact]
+    public void A_backup_that_went_well_is_reported_by_the_head()
+    {
+        var head = new Fixtures.FakeAppHead();
+        using var services = new ServiceCollection().AddLogging().AddSingleton<IAppHead>(head).AddRecordumAvaloniaCommon().BuildServiceProvider();
+        var log = services.GetRequiredService<ILoggerFactory>();
+        static void Say(ILogger to, LogLevel level, string text, Exception? why = null) => to.Log(level, default, text, why, (s, _) => s);
+
+        Say(log.CreateLogger<BackupScheduler>(), LogLevel.Information, "fatto in 2 s");
+        Say(log.CreateLogger<BackupScheduler>(), LogLevel.Warning, "non riuscito", new IOException("/percorso/privato"));
+        Say(log.CreateLogger<BackupService>(), LogLevel.Information, "tutto bene");
+
+        head.Reported.Should().Equal("BackupScheduler [Information]: fatto in 2 s");
     }
 
     [AvaloniaFact]

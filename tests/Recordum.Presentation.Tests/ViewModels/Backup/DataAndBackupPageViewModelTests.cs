@@ -26,7 +26,7 @@ public class DataAndBackupPageViewModelTests
         var export = new FakeExportDialogLauncher();
         var page = new DataAndBackupPageViewModel(
             new BackupSettingsViewModel(settings, new FakeAutoBackupKeyStore { Has = true }, new FakeBackupSchedulerRunner(),
-                new FakeFolderPicker(), new FakeBackupStoragePaths(), launcher),
+                new FakeFolderPicker(), new FakeAutoBackupDocuments(), new FakeBackupStoragePaths(), launcher),
             new BackupHistoryViewModel(log, new FakeFolderOpener(), new FakeClock(), new FakeConfirmationDialog()), launcher, export);
         await page.LoadAsync();
         return new Sut(page, launcher, log, export);

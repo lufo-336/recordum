@@ -1,14 +1,22 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions;
+using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Backup;
 using Recordum.Core.Models;
+using Recordum.Data.Backup;
+using Recordum.Presentation.Bootstrap;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Backup;
@@ -16,6 +24,7 @@ using Recordum.Presentation.ViewModels.Settings;
 using Recordum.Presentation.ViewModels.Timer;
 using Recordum.Presentation.ViewModels.Workspace;
 using Recordum.UI.Bootstrap;
+using Recordum.UI.Controls;
 using Recordum.UI.Phone;
 using Recordum.UI.Tests.Fixtures;
 using Recordum.UI.Views.Settings;
@@ -23,7 +32,8 @@ using Xunit;
 
 namespace Recordum.UI.Tests.Phone;
 
-/// <summary>Pagine "Backup ora" e "Ripristina…", visibilità desktop/telefono e blocco dell'indietro durante il backup (Task 9b).</summary>
+/// <summary>Pagine "Backup ora", "Ripristina…" e della passphrase, il backup automatico messo su dalla sua pagina, visibilità
+/// desktop/telefono e blocco dell'indietro durante il backup (Task 9b).</summary>
 public class PhoneBackupPagesTests
 {
     private sealed record Shown(Window Window, PhoneShell Shell, PhoneNavigator Navigator);
@@ -109,6 +119,8 @@ public class PhoneBackupPagesTests
             origin.X.Should().BeGreaterThanOrEqualTo(-0.5, $"{c.GetType().Name} {c.Name}");
             (origin.X + c.Bounds.Width).Should().BeLessThanOrEqualTo(360.5, $"{c.GetType().Name} {c.Name}");
         }
+        controls.OfType<TemplatedControl>().Where(c => c is Button or TextBox && c is not (ToggleSwitch or RepeatButton) && c.TemplatedParent is null)
+            .Where(c => c.Bounds.Height < 44).Select(c => $"{c.Name} {c.Bounds.Height}").Should().BeEmpty("si tocca col pollice");
     }
 
     [AvaloniaFact]
@@ -190,12 +202,199 @@ public class PhoneBackupPagesTests
             var autoPanel = Named<StackPanel>(view, "AutoBackupPanel");
             var openFolder = Named<Button>(view, "OpenFolderButton");
 
-            autoPanel.IsVisible.Should().Be(!phone);
-            autoPanel.IsEffectivelyVisible.Should().Be(!phone);
+            autoPanel.IsEffectivelyVisible.Should().BeTrue();
+            // Il computer scrive in una cartella e ne tiene quanti si vuole, il telefono in due file scelti.
+            Named<SettingRow>(view, "FolderRow").IsEffectivelyVisible.Should().Be(!phone);
+            Named<SettingRow>(view, "RetentionRow").IsEffectivelyVisible.Should().Be(!phone);
+            Named<SettingRow>(view, "FilesRow").IsEffectivelyVisible.Should().Be(phone);
+            Named<TextBox>(view, "FrequencyBox").Text.Should().Be(phone ? "1" : "7");
             openFolder.IsVisible.Should().Be(!phone);
             openFolder.IsEffectivelyVisible.Should().Be(!phone);
         }
         finally { window.Close(); }
+    }
+
+    private sealed class MemoryKeys(string? key = null) : IAutoBackupKeyStore
+    {
+        public string? Key { get; private set; } = key;
+        public bool HasKey() => Key is not null;
+        public void WriteKey(string passphrase) => Key = passphrase;
+        public void DeleteKey() => Key = null;
+        public string? ReadKey() => Key;
+    }
+
+    private const string Secret = "passphrase-1234567890";
+
+    /// <summary>Un telefono col selettore di sistema finto e il portachiavi in memoria.</summary>
+    private static PrivateDbHost NewDb(FakeDocumentStore store, IAutoBackupKeyStore keys) => NewDb(services =>
+    {
+        services.AddSingleton(keys);
+        services.AddSingleton(sp => new PhoneBackupDocuments(store.PickSaveAsync, store.ReopenAsync,
+            sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<AutoBackupGate>(),
+            sp.GetRequiredService<RecordumOptions>().TempDirectory));
+    });
+
+    private static void Tap(Window window, Control control)
+    {
+        control.BringIntoView();
+        PrivateDbHost.Pump();
+        var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
+        PrivateDbHost.Pump();
+    }
+
+    /// <summary>La pagina intera, non solo quello che sta in uno schermo.</summary>
+    private static void CaptureWhole(Window window, Visual page, string name)
+    {
+        var scroll = page.GetVisualDescendants().OfType<ScrollViewer>().First();
+        window.Height = 780 + Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
+        PrivateDbHost.Pump();
+        ScreenshotProbeTests.Capture(window, name);
+        window.Height = 780;
+        PrivateDbHost.Pump();
+    }
+
+    private static async Task<PhoneBackupPassphrasePage> WaitForPassphrasePageAsync(Shown s)
+    {
+        await UntilAsync(() => s.Shell.Settings.CurrentPage is PhoneBackupPassphrasePage && !s.Shell.Settings.IsNavigating);
+        PrivateDbHost.Pump();
+        return (PhoneBackupPassphrasePage)s.Shell.Settings.CurrentPage!;
+    }
+
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task The_automatic_backup_is_set_up_and_tried_from_its_page(string theme)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var store = new FakeDocumentStore();
+        var keys = new MemoryKeys();
+        var db = NewDb(store, keys);
+        var s = await ShowAsync(db);
+        try
+        {
+            var page = await OpenBackupCategoryAsync(s);
+            var warning = Named<TextBlock>(page, "OffWarningText");
+            var files = Named<SettingRow>(page, "FilesRow");
+            var tryRow = Named<SettingRow>(page, "TryRow");
+            warning.IsEffectivelyVisible.Should().BeTrue();
+            warning.Text.Should().Be(Strings.Backup_Settings_InertWarning_Both);
+            tryRow.IsEffectivelyVisible.Should().BeFalse("senza un posto e una passphrase non può riuscire");
+            AssertPageLayout(s.Window, page);
+            CaptureWhole(s.Window, page, $"phone-auto-backup-empty-{theme}");
+
+            Tap(s.Window, Named<Button>(page, "PickFilesButton"));
+            await UntilAsync(() => warning.Text == Strings.Backup_Settings_InertWarning);
+            store.Asked.Should().Equal("Recordum telefono 1.recbak", "Recordum telefono 2.recbak");
+            files.Hint.Should().StartWith("Google Drive: Recordum telefono 1 e Recordum telefono 2.");
+            AutomationProperties.GetHelpText(Named<Button>(page, "PickFilesButton")).Should().Be(files.Hint, "TalkBack legge la spiegazione di adesso");
+            tryRow.IsEffectivelyVisible.Should().BeFalse();
+
+            Tap(s.Window, Named<Button>(page, "PassphraseButton"));
+            var secret = await WaitForPassphrasePageAsync(s);
+            var save = Named<Button>(secret, "SaveButton");
+            save.IsEffectivelyEnabled.Should().BeFalse();
+            Named<TextBlock>(secret, "ChangeNote").IsEffectivelyVisible.Should().BeFalse("non ce n'era una prima");
+            Named<TextBox>(secret, "PassphraseBox").Text = Secret;
+            Named<TextBox>(secret, "ConfirmBox").Text = Secret;
+            PrivateDbHost.Pump();
+            save.IsEffectivelyEnabled.Should().BeTrue();
+            save.Bounds.Height.Should().BeGreaterThanOrEqualTo(44);
+            save.Bounds.Width.Should().BeGreaterThanOrEqualTo(300);
+            AssertPageLayout(s.Window, secret);
+            ScreenshotProbeTests.Capture(s.Window, $"phone-backup-passphrase-{theme}");
+            Tap(s.Window, save);
+            await UntilAsync(() => ReferenceEquals(s.Shell.Settings.CurrentPage, page) && !s.Shell.Settings.IsNavigating && tryRow.IsEffectivelyVisible);
+            keys.Key.Should().Be(Secret);
+            secret.IsDisposed.Should().BeTrue();
+            warning.IsEffectivelyVisible.Should().BeFalse("non manca più niente");
+
+            var tryButton = Named<Button>(page, "TryButton");
+            Tap(s.Window, tryButton);
+            await UntilAsync(() => tryRow.Hint == Strings.Backup_Settings_TestCreated);
+            Tap(s.Window, tryButton);
+            await UntilAsync(() => page.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Name == "PathText") == 2);
+            store.Files.Should().HaveCount(2).And.OnlyContain(f => f.Content.Length > 0);
+            page.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Name == "PathText").Select(t => t.Text)
+                .Should().BeEquivalentTo("Recordum telefono 1.recbak", "Recordum telefono 2.recbak");
+            AssertPageLayout(s.Window, page);
+            CaptureWhole(s.Window, page, $"phone-auto-backup-ready-{theme}");
+
+            using var scope = db.Provider.CreateScope();
+            (await scope.ServiceProvider.GetRequiredService<IAppSettingService>().GetAsync("backup.auto.frequency_days")).Should().Be("1");
+        }
+        finally
+        {
+            s.Shell.Dispose();
+            s.Window.Close();
+            app.RequestedThemeVariant = before;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Leaving_the_passphrase_page_keeps_the_passphrase_there_was()
+    {
+        using var _ = TestCulture.Pin();
+        var keys = new MemoryKeys("quella di prima");
+        var db = NewDb(new FakeDocumentStore(), keys);
+        var s = await ShowAsync(db);
+        try
+        {
+            var shown = db.Provider.GetRequiredService<IBackupDialogLauncher>().ShowAutoBackupPassphraseAsync(replacesOne: true);
+            var page = await WaitForPassphrasePageAsync(s);
+            Named<TextBlock>(page, "ChangeNote").IsEffectivelyVisible.Should().BeTrue("i backup già fatti si aprono con quella di prima");
+            page.ViewModel.Passphrase = Secret;
+
+            s.Shell.HandleBack().Should().BeTrue();
+
+            (await shown.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeFalse();
+            await UntilAsync(() => s.Shell.Settings.StackDepth == 1 && !s.Shell.Settings.IsNavigating);
+            page.IsDisposed.Should().BeTrue();
+            keys.Key.Should().Be("quella di prima");
+        }
+        finally
+        {
+            s.Shell.Dispose();
+            s.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_number_typed_and_left_with_back_is_saved()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        var s = await ShowAsync(db);
+        try
+        {
+            var page = await OpenBackupCategoryAsync(s);
+            var days = Named<TextBox>(page, "FrequencyBox");
+            Tap(s.Window, days);
+            days.IsFocused.Should().BeTrue();
+            days.SelectAll();
+            s.Window.KeyTextInput("3");
+            days.Text.Should().Be("3");
+
+            s.Shell.HandleBack().Should().BeTrue();
+            await UntilAsync(() => s.Shell.Settings.StackDepth == 1 && !s.Shell.Settings.IsNavigating);
+
+            async Task<string?> SavedAsync()
+            {
+                using var scope = db.Provider.CreateScope();
+                return await scope.ServiceProvider.GetRequiredService<IAppSettingService>().GetAsync("backup.auto.frequency_days");
+            }
+            for (var i = 0; i < 100 && await SavedAsync() != "3"; i++) await Task.Delay(10);
+            (await SavedAsync()).Should().Be("3", "sul telefono si esce con Indietro, senza toccare altro");
+        }
+        finally
+        {
+            s.Shell.Dispose();
+            s.Window.Close();
+        }
     }
 
     private sealed class BlockingBackupService : IBackupService
@@ -372,6 +571,18 @@ public class PhoneBackupPagesTests
         (await open.PromptMultipleAsync("*.recbak")).Should().BeEmpty();
         await launcher.Invoking(l => l.ShowBackupAsync()).Should().NotThrowAsync();
         (await launcher.ShowRestoreAsync()).Should().BeFalse();
+        (await launcher.ShowAutoBackupPassphraseAsync(replacesOne: false)).Should().BeFalse();
+
+        var documents = db.Provider.GetRequiredService<PhoneBackupDocuments>();
+        (await documents.PickAsync()).Should().Be(AutoBackupFilesPick.Cancelled);
+
+        // Con i file già scelti, invece, non poterli raggiungere è un backup non riuscito: non deve passare per fatto.
+        await db.Provider.GetRequiredService<IAppSettingService>().SetAsync(PhoneBackupDocuments.SettingKey,
+            """{"files":[{"bookmark":"a","name":"1.recbak"},{"bookmark":"b","name":"2.recbak"}],"place":"GoogleDrive"}""");
+        var place = (await documents.NextAsync())!;
+        await File.WriteAllBytesAsync(place.Path, [1, 2, 3]);
+        await FluentActions.Awaiting(() => place.Options.DeliverAsync!(default)).Should().ThrowAsync<IOException>();
+        File.Exists(place.Path).Should().BeFalse();
     }
 
     [AvaloniaTheory]

@@ -3207,7 +3207,7 @@ Details: {0}</value>
     <value>Backup passphrase</value>
   </data>
   <data name="Backup.Settings.Passphrase.Hint" xml:space="preserve">
-    <value>You need it to restore on another computer. If you lose it, the backups can't be opened.</value>
+    <value>You need it to restore on another device. If you lose it, the backups can't be opened.</value>
   </data>
   <data name="Backup.Settings.Passphrase.Set" xml:space="preserve">
     <value>Set…</value>
@@ -4525,5 +4525,44 @@ Details: {0}</value>
   </data>
   <data name="Figures.Lapses90.One" xml:space="preserve">
     <value>relapse in 90 days</value>
+  </data>
+  <data name="Backup.Settings.InertWarning.Place" xml:space="preserve">
+    <value>Automatic backup is on but won't start until you choose where to save them.</value>
+  </data>
+  <data name="Backup.Settings.InertWarning.Both" xml:space="preserve">
+    <value>Automatic backup is on but won't start until you choose where to save them and set a passphrase.</value>
+  </data>
+  <data name="Backup.Settings.LastFailed.File" xml:space="preserve">
+    <value>The last automatic backup didn't work: Recordum can't write to one of the two files. Check that it's still there, or choose them again.</value>
+  </data>
+  <data name="Backup.Settings.Files.Hint" xml:space="preserve">
+    <value>Two files that take turns: if one gets damaged, the other is good. On Drive, or on another cloud, they are still there if you lose the phone.</value>
+  </data>
+  <data name="Backup.Settings.Files.OnDrive" xml:space="preserve">
+    <value>Google Drive: {0} and {1}. The Drive app uploads them: if you were offline, open it once.</value>
+  </data>
+  <data name="Backup.Settings.Files.OnPhone" xml:space="preserve">
+    <value>On this phone: {0} and {1}. If you lose the phone, you lose the backups too.</value>
+  </data>
+  <data name="Backup.Settings.Files.Elsewhere" xml:space="preserve">
+    <value>They go to {0} and {1}.</value>
+  </data>
+  <data name="Backup.Settings.Files.Choose" xml:space="preserve">
+    <value>Choose…</value>
+  </data>
+  <data name="Backup.Settings.Files.Change" xml:space="preserve">
+    <value>Change…</value>
+  </data>
+  <data name="Backup.Settings.Files.Same" xml:space="preserve">
+    <value>You chose the same file twice: two different ones are needed.</value>
+  </data>
+  <data name="Backup.Settings.Files.NotReusable" xml:space="preserve">
+    <value>That place doesn't let Recordum write to the file again later. Choose another one, for example Google Drive.</value>
+  </data>
+  <data name="Backup.Settings.Files.Name" xml:space="preserve">
+    <value>Recordum phone {0}</value>
+  </data>
+  <data name="Phone.Settings.LastAutoFailed" xml:space="preserve">
+    <value>The last automatic backup didn't work</value>
   </data>
 </root>

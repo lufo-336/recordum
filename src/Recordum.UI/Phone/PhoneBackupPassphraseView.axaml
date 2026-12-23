@@ -1,0 +1,36 @@
+<UserControl xmlns:sec="using:Recordum.UI.Controls"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PhoneBackupPassphraseView"
+             x:DataType="vm:AutoBackupPassphraseViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="16" Spacing="8">
+      <TextBlock Classes="settingslead" Text="{x:Static res:Strings.Backup_Passphrase_Lead}"/>
+      <TextBlock Name="ChangeNote" Classes="settingslead" IsVisible="{CompiledBinding ReplacesOne}"
+                 Text="{x:Static res:Strings.Backup_Passphrase_ChangeNote}"/>
+
+      <TextBlock Classes="fieldlabel" Margin="0,8,0,0" Text="{x:Static res:Strings.Backup_Create_Passphrase}"/>
+      <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●" MinHeight="44" VerticalContentAlignment="Center"
+               Text="{CompiledBinding Passphrase, Mode=TwoWay}"
+               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
+      <TextBlock Classes="fieldlabel" Margin="0,4,0,0" Text="{x:Static res:Strings.Backup_Create_Confirm}"/>
+      <sec:SecretTextBox Name="ConfirmBox" PasswordChar="●" MinHeight="44" VerticalContentAlignment="Center"
+               Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}"
+               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
+      <TextBlock Name="HintText" Classes="settingshint" MinHeight="17" AutomationProperties.LiveSetting="Polite"
+                 Text="{CompiledBinding Hint}"/>
+      <TextBlock Name="ErrorText" Classes="settingserror" AutomationProperties.LiveSetting="Assertive"
+                 IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 Text="{CompiledBinding ErrorMessage}"/>
+      <Button Name="SaveButton" Classes="primary" Margin="0,8,0,0"
+              Content="{x:Static res:Strings.Backup_Passphrase_Save}"
+              Command="{CompiledBinding SaveCommand}"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              VerticalContentAlignment="Center"
+              MinHeight="44"/>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

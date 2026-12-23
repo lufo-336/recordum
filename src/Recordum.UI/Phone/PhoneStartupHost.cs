@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
+using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels;
@@ -79,7 +80,14 @@ public sealed class PhoneStartupHost : IStartupHost
         _lock?.OnPaused();
     }
 
-    public Task NotifyResumedAsync() => _lock?.OnResumedAsync() ?? Task.CompletedTask;
+    public async Task NotifyResumedAsync()
+    {
+        if (_lock is null) return;
+        await _lock.OnResumedAsync().ConfigureAwait(true);
+        if (!_lock.IsLocked) CheckBackup();   // da bloccata lo fa lo sblocco
+    }
+
+    private void CheckBackup() => _ = _services?.GetService<BackupSchedulerHost>()?.CheckNowAsync();
 
     public void ShowWaiting(string status)
     {
@@ -331,6 +339,7 @@ public sealed class PhoneStartupHost : IStartupHost
     {
         try
         {
+            CheckBackup();
             await ShowReminderIfDueAsync().ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // gestore async void: un guasto nel controllo del ripasso non deve uscire sul dispatcher

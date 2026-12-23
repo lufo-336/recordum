@@ -18,6 +18,8 @@ public enum BackupRunOutcome
     Disabled,
     /// <summary>Acceso, ma non e' ancora il momento.</summary>
     NotDue,
+    /// <summary>Acceso, ma nessuno ha ancora scelto dove salvarlo (telefono): non e' un errore e non spegne niente.</summary>
+    NoPlace,
     /// <summary>Il backup e' stato creato.</summary>
     Created,
     /// <summary>Il portachiavi non ha risposto (o e' bloccato): si riprova al prossimo giro, niente si spegne (R11).</summary>

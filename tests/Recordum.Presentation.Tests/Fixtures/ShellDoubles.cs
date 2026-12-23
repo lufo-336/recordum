@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Theming;
+using Recordum.Core.Backup;
+using Recordum.Data.Backup;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Settings;
 using Recordum.Presentation.ViewModels.Backup;
@@ -40,6 +42,8 @@ public static class ShellDoubles
         services.AddSingleton(ShortcutList.None);
         services.AddSingleton<IScreenColorPicker, FakeScreenColorPicker>();
         services.AddSingleton<IAutoBackupKeyStore, FakeAutoBackupKeyStore>();
+        services.AddSingleton<IAutoBackupDestination, FolderBackupDestination>();
+        services.AddSingleton<IAutoBackupDocuments, FakeAutoBackupDocuments>();
         services.AddSingleton<IEditorAvailability>(new FakeEditorAvailability(available: false));
         return services;
     }

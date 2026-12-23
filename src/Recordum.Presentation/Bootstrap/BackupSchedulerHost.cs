@@ -28,6 +28,21 @@ public sealed class BackupSchedulerHost(
         _loop = Task.Run(() => LoopAsync(ct));
     }
 
+    /// <summary>Un controllo subito, oltre a quelli a tempo: sul telefono a ogni ritorno nell'app, perché in secondo piano Android la
+    /// congela e il giro ogni mezz'ora non passa. Prima di <see cref="Initialize"/> e dopo il <see cref="Dispose"/> (un ripristino
+    /// ha sostituito il database) non fa niente. Un guasto finisce nel log, come per gli altri giri.</summary>
+    public Task CheckNowAsync()
+    {
+        CancellationToken ct;
+        try
+        {
+            if (_cts is not { } cts) return Task.CompletedTask;
+            ct = cts.Token;
+        }
+        catch (ObjectDisposedException) { return Task.CompletedTask; }   // fermato proprio adesso
+        return Task.Run(() => TickAsync(ct), CancellationToken.None);
+    }
+
     private async Task LoopAsync(CancellationToken ct)
     {
         try

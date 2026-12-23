@@ -5,7 +5,9 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions;
+using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
+using Recordum.Data.Backup;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Backup;
@@ -128,6 +130,12 @@ public sealed partial class PhoneSettingsPage : ContentPage
         try
         {
             using var scope = _scopes!.CreateScope();
+            // Un backup che non riesce da giorni si deve vedere senza aprire la pagina; spento, non c'è niente da sistemare.
+            var settings = scope.ServiceProvider.GetRequiredService<IAppSettingService>();
+            if (await settings.GetAsync("backup.auto.enabled").ConfigureAwait(true) == "true"
+                && !string.IsNullOrEmpty(await settings.GetAsync(BackupScheduler.LastErrorKey).ConfigureAwait(true)))
+                return Strings.Phone_Settings_LastAutoFailed;
+
             var history = scope.ServiceProvider.GetRequiredService<BackupHistoryViewModel>();
             await history.LoadAsync().ConfigureAwait(true);
             var latest = history.Rows.OrderByDescending(r => r.CreatedAt).FirstOrDefault();

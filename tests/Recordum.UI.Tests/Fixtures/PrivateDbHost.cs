@@ -12,19 +12,20 @@ namespace Recordum.UI.Tests.Fixtures;
 
 /// <summary>Un host con DB SQLCipher temporaneo PRIVATO e orologio finto (Ruling R8/R3): per i test che scrivono
 /// dati o dipendono dal giorno. <c>configure</c> gira dopo AddRecordumCore, quindi puo' sostituire servizi;
-/// <c>head</c> cambia le scelte di testa (densita' della Home, categorie delle Impostazioni che si aprono).</summary>
+/// <c>head</c> cambia le scelte di testa (densita' della Home, categorie delle Impostazioni che si aprono);
+/// <c>dataDirectory</c> e' la cartella di un altro host: l'app riavviata.</summary>
 public sealed class PrivateDbHost
 {
     public FakeClock Clock { get; } = new();
     private readonly Lazy<ServiceProvider> _provider;
     public ServiceProvider Provider => _provider.Value;
 
-    public PrivateDbHost(string prefix, Action<IServiceCollection>? configure = null, IAppHead? head = null) =>
-        _provider = new(() => Build(prefix, configure, head ?? new FakeAppHead()).GetAwaiter().GetResult());
+    public PrivateDbHost(string prefix, Action<IServiceCollection>? configure = null, IAppHead? head = null, string? dataDirectory = null) =>
+        _provider = new(() => Build(dataDirectory ?? Path.Combine(Path.GetTempPath(), $"{prefix}-{Guid.NewGuid():N}"),
+            configure, head ?? new FakeAppHead()).GetAwaiter().GetResult());
 
-    private async Task<ServiceProvider> Build(string prefix, Action<IServiceCollection>? configure, IAppHead head)
+    private async Task<ServiceProvider> Build(string dir, Action<IServiceCollection>? configure, IAppHead head)
     {
-        var dir = Path.Combine(Path.GetTempPath(), $"{prefix}-{Guid.NewGuid():N}");
         var options = RecordumOptions.Resolve([RecordumOptions.DataDirectoryArgument, dir], _ => null);
         var services = new ServiceCollection();
         services.AddRecordumCore(options);

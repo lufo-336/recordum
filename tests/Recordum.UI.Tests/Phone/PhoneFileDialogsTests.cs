@@ -238,6 +238,13 @@ public sealed class PhoneFileDialogsTests : IDisposable
             ? Task.FromException<Stream>(ex)
             : Task.FromResult<Stream>(new CapturingStream(bytes => Written = bytes));
 
+        // Un file scelto per una volta sola: niente segnalibro, niente da cancellare.
+        public string Provider => path is { IsFile: false } p ? p.Authority : string.Empty;
+        public Task<string?> KeepAsync() => throw new NotSupportedException();
+        public Task ReleaseAsync() => throw new NotSupportedException();
+        public Task DeleteAsync() => throw new NotSupportedException();
+        public Task<DateTimeOffset?> GetModifiedAsync() => throw new NotSupportedException();
+
         public void Dispose() => DisposeCount++;
     }
 

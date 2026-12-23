@@ -97,6 +97,8 @@ public sealed class BackupService(
                 AppVersion = manifest.AppVersion,
             };
             await log.RecordAsync(row, ct).ConfigureAwait(false);
+            if (options.Kind == BackupKind.Auto && options.LoggedPath is not null)
+                await RemoveOlderCopiesAsync(id, row.Path, ct).ConfigureAwait(false);
 
             // 8. Retention for Auto
             if (options.Kind == BackupKind.Auto)
@@ -193,6 +195,18 @@ public sealed class BackupService(
             Counts: new BackupCounts(habits, completions, notes, attachments),
             Plugins: pluginSnapshots,
             Permissions: new PermissionState(new Dictionary<string, IReadOnlyList<string>>()));
+    }
+
+    private async Task RemoveOlderCopiesAsync(Guid keepId, string path, CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        var olderIds = await db.BackupLogs.AsNoTracking()
+            .Where(x => x.Kind == "Auto" && x.Path == path && x.Id != keepId)
+            .Select(x => x.Id)
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        foreach (var oldId in olderIds)
+            await log.DeleteAsync(oldId, ct).ConfigureAwait(false);
     }
 
     private async Task ApplyRetentionAsync(CancellationToken ct)

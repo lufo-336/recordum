@@ -6,11 +6,11 @@
              x:Class="Recordum.UI.Views.Settings.DataAndBackupPage"
              x:DataType="vm:DataAndBackupPageViewModel">
   <!-- Impostazioni › Dati e backup (mockup impostazioni.html): il backup automatico, i tre gesti, la cronologia. Niente
-       «Salva»: ogni scelta vale subito. Sul telefono la prima parte non c'è. -->
+       «Salva»: ogni scelta vale subito. Sul telefono, al posto della cartella e di quanti tenerne, i due file che si alternano. -->
   <StackPanel>
     <TextBlock x:Name="Lead" Classes="settingslead" Text="{x:Static res:Strings.Backup_Lead}"/>
 
-    <StackPanel x:Name="AutoBackupPanel" IsVisible="{CompiledBinding Settings.CanPickFolder}">
+    <StackPanel x:Name="AutoBackupPanel" IsVisible="{CompiledBinding Settings.IsAvailable}">
       <ctl:SettingRow Title="{x:Static res:Strings.Backup_Settings_Enabled}" Hint="{x:Static res:Strings.Backup_Settings_Enabled_Hint}">
         <ToggleSwitch x:Name="EnabledBox" Classes="settingsswitch"
                       IsChecked="{CompiledBinding Settings.IsEnabled, Mode=TwoWay}"/>
@@ -18,15 +18,20 @@
 
       <StackPanel x:Name="AutoBackupDetails" IsVisible="{CompiledBinding Settings.ShowsDetails}">
         <ctl:SettingRow Title="{x:Static res:Strings.Backup_Settings_Frequency}">
-          <TextBox x:Name="FrequencyBox" Width="60" MaxLength="4" HorizontalContentAlignment="Right"
+          <TextBox x:Name="FrequencyBox" Width="60" MaxLength="4" HorizontalContentAlignment="Right" TextInputOptions.ContentType="Number"
                    Text="{CompiledBinding Settings.FrequencyDays, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
         </ctl:SettingRow>
-        <ctl:SettingRow Title="{x:Static res:Strings.Backup_Settings_Retention}" Hint="{x:Static res:Strings.Backup_Settings_Retention_Hint}">
+        <ctl:SettingRow x:Name="FilesRow" Title="{x:Static res:Strings.Backup_Settings_Folder}" Hint="{CompiledBinding Settings.FilesHint}"
+                        Error="{CompiledBinding Settings.FilesError}" IsVisible="{CompiledBinding Settings.UsesFiles}">
+          <Button x:Name="PickFilesButton" Content="{CompiledBinding Settings.FilesButton}" Command="{CompiledBinding Settings.PickFilesCommand}"/>
+        </ctl:SettingRow>
+        <ctl:SettingRow x:Name="RetentionRow" Title="{x:Static res:Strings.Backup_Settings_Retention}" Hint="{x:Static res:Strings.Backup_Settings_Retention_Hint}"
+                        IsVisible="{CompiledBinding Settings.CanPickFolder}">
           <TextBox x:Name="RetentionBox" Width="60" MaxLength="4" HorizontalContentAlignment="Right"
                    Text="{CompiledBinding Settings.RetentionCount, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
         </ctl:SettingRow>
-        <ctl:SettingRow Title="{x:Static res:Strings.Backup_Settings_Folder}" Hint="{x:Static res:Strings.Backup_Settings_Folder_Hint}"
-                        Error="{CompiledBinding Settings.FolderError}">
+        <ctl:SettingRow x:Name="FolderRow" Title="{x:Static res:Strings.Backup_Settings_Folder}" Hint="{x:Static res:Strings.Backup_Settings_Folder_Hint}"
+                        Error="{CompiledBinding Settings.FolderError}" IsVisible="{CompiledBinding Settings.CanPickFolder}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBox x:Name="FolderBox" Width="230"
                      Text="{CompiledBinding Settings.Folder, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"

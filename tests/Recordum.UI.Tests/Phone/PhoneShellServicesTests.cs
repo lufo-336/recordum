@@ -7,6 +7,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Backup;
+using Recordum.Data.Backup;
+using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Export;
@@ -25,7 +28,6 @@ namespace Recordum.UI.Tests.Phone;
 public class PhoneShellServicesTests
 {
     // Elenco chiuso dei servizi piattaforma lasciati ad AndroidHead.AddShellServices (mai mascherati con Null* in AddRecordumPhoneShell).
-    // TODO(Task 9): aggiungere typeof(IFolderPicker) e typeof(IExternalFolderStore) quando Task 9 implementa AndroidFolderPicker e AndroidSafFolderStore.
     private static readonly Type[] DeferredToAndroidHead =
     [
         typeof(IApplicationLifetime),
@@ -35,7 +37,7 @@ public class PhoneShellServicesTests
     ];
 
     // Funzioni spente per contratto sul telefono (unica eccezione ammessa per implementazioni Null* in AddRecordumPhoneShell).
-    // IFolderPicker resta temporaneamente qui finché il Task 9 non sposta anche lui in DeferredToAndroidHead.
+    // IFolderPicker: i backup automatici del telefono vanno in due file scelti (IAutoBackupDocuments), non in una cartella.
     private static readonly HashSet<Type> AllowedNullOnPhone =
     [
         typeof(IFolderOpener),
@@ -92,6 +94,28 @@ public class PhoneShellServicesTests
         coreFirst.BuildServiceProvider().GetRequiredService<QuickActionOptions>().SessionTimerFromHome.Should().BeTrue();
         new ServiceCollection().AddRecordumAvaloniaCommon().AddRecordumDesktopShell()
             .Should().NotContain(d => d.ServiceType == typeof(QuickActionOptions), "il computer resta col default del core");
+    }
+
+    [Fact]
+    public void The_automatic_backup_goes_to_two_files_on_the_phone_and_to_a_folder_on_the_computer()
+    {
+        var phone = new PrivateDbHost("phone-backup-place", s => s.AddRecordumPhoneShell()).Provider;
+        phone.GetRequiredService<IAutoBackupDestination>().Should().BeOfType<PhoneBackupDocuments>()
+            .And.BeSameAs(phone.GetRequiredService<IAutoBackupDocuments>(), "chi sceglie i file e chi li scrive sono la stessa cosa");
+        phone.GetRequiredService<IAutoBackupDocuments>().IsAvailable.Should().BeTrue();
+
+        var computer = new PrivateDbHost("computer-backup-place").Provider;
+        computer.GetRequiredService<IAutoBackupDestination>().Should().BeOfType<FolderBackupDestination>();
+        computer.GetRequiredService<IAutoBackupDocuments>().Should().BeOfType<NullAutoBackupDocuments>().Which.IsAvailable.Should().BeFalse();
+    }
+
+    [Fact]
+    public void The_first_backup_check_comes_soon_after_the_Home_on_the_phone_and_two_minutes_later_on_the_computer()
+    {
+        new PrivateDbHost("phone-backup-delay", s => s.AddRecordumPhoneShell()).Provider
+            .GetRequiredService<BackupSchedulerOptions>().InitialDelay.Should().Be(TimeSpan.FromSeconds(10));
+        new PrivateDbHost("computer-backup-delay").Provider
+            .GetRequiredService<BackupSchedulerOptions>().InitialDelay.Should().Be(TimeSpan.FromMinutes(2));
     }
 
     [Fact]

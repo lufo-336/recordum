@@ -26,7 +26,7 @@
               MinHeight="44"/>
 
       <TextBlock Classes="fieldlabel" Margin="0,8,0,0" Text="{x:Static res:Strings.Restore_Passphrase}"/>
-      <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●" IsEnabled="{CompiledBinding CanEdit}"
+      <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●" MinHeight="44" VerticalContentAlignment="Center" IsEnabled="{CompiledBinding CanEdit}"
                Text="{CompiledBinding Passphrase, Mode=TwoWay}"
                AutomationProperties.Name="{x:Static res:Strings.Restore_Passphrase}"/>
       <Button Name="PreviewButton" Classes="primary" Margin="0,8,0,0" IsVisible="{CompiledBinding !IsPreviewLoaded}"

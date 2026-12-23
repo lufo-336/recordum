@@ -174,8 +174,14 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         }
     }
 
-    public BackupScheduler NewScheduler(IAutoBackupKeyStore keys, ILogger<BackupScheduler>? logger = null) =>
-        new(DbFactory, NewBackupService(), Options, keys, logger ?? NullLogger<BackupScheduler>.Instance, Clock);
+    /// <summary>Uno per database, come il singleton dell'app: due scheduler di scope diversi fanno la fila qui.</summary>
+    public AutoBackupGate BackupGate { get; } = new();
+
+    /// <param name="destination">Null = la cartella, come sul computer.</param>
+    public BackupScheduler NewScheduler(
+        IAutoBackupKeyStore keys, ILogger<BackupScheduler>? logger = null, IAutoBackupDestination? destination = null) =>
+        new(DbFactory, NewBackupService(), destination ?? new FolderBackupDestination(DbFactory, Options, Clock), keys, BackupGate,
+            logger ?? NullLogger<BackupScheduler>.Instance, Clock);
 
     public async ValueTask DisposeAsync()
     {

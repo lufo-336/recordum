@@ -44,7 +44,8 @@ namespace Recordum.Presentation.Bootstrap;
 /// <c>IConfirmationDialog</c>, i launcher (<c>IHabitTemplatePickerLauncher</c>, <c>IHabitBuilderLauncher</c>,
 /// <c>ISettingsWindowLauncher</c>, <c>IExportDialogLauncher</c>, <c>IBackupDialogLauncher</c>), i dialog
 /// di file (<c>ISaveFileDialog</c>, <c>IBackupSaveFileDialog</c>, <c>IOpenFileDialog</c>), <c>IClipboard</c>,
-/// <c>IScreenColorPicker</c>, <c>IAutoBackupKeyStore</c>, <c>IEditorAvailability</c>, e gli attivatori dei
+/// <c>IScreenColorPicker</c>, <c>IAutoBackupKeyStore</c>, <c>IAutoBackupDestination</c>, <c>IAutoBackupDocuments</c>,
+/// <c>IEditorAvailability</c>, e gli attivatori dei
 /// motori first-party (che una shell adatta a <see cref="IStartupStep"/>).</para>
 /// <para>La forma è identica a <c>Recordum.WPF.Bootstrap.ServiceRegistrar</c>, che RESTA com'è finché
 /// WPF non muore (F8): la duplicazione è temporanea e deliberata.</para></summary>
@@ -230,11 +231,13 @@ public static class RecordumServiceCollectionExtensions
             sp.GetRequiredService<IEventBus>(),
             appVersion: AppBuild.Current.Version,
             logger: sp.GetService<ILogger<SyncService>>()));
+        services.AddSingleton<AutoBackupGate>();
         services.AddScoped<IBackupScheduler>(sp => new BackupScheduler(
             sp.GetRequiredService<IDbContextFactory<RecordumDbContext>>(),
             sp.GetRequiredService<IBackupService>(),
-            sp.GetRequiredService<IBackupStoragePaths>(),
+            sp.GetRequiredService<IAutoBackupDestination>(),
             sp.GetRequiredService<IAutoBackupKeyStore>(),
+            sp.GetRequiredService<AutoBackupGate>(),
             sp.GetRequiredService<ILogger<BackupScheduler>>(),
             sp.GetRequiredService<IClock>()));
         services.AddTransient<BackupDialogViewModel>();

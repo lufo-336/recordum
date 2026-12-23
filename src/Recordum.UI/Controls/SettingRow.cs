@@ -19,6 +19,8 @@ public sealed class SettingRow : ContentControl
     /// <summary>Perché quello che è stato scritto non va bene, sotto la spiegazione; null quando va tutto bene.</summary>
     public string? Error { get => GetValue(ErrorProperty); set => SetValue(ErrorProperty, value); }
 
+    private string? _givenHelp;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -28,8 +30,9 @@ public sealed class SettingRow : ContentControl
         // per Avalonia è un pulsante, di scritte non ne ha.
         if (command is not Button or ToggleSwitch && !command.IsSet(AutomationProperties.NameProperty) && Title is { } title)
             AutomationProperties.SetName(command, title);
-        if (!command.IsSet(AutomationProperties.HelpTextProperty) && Hint is { } hint)
-            AutomationProperties.SetHelpText(command, hint);
+        // La spiegazione può cambiare (dove vanno i backup, com'è andata la prova): l'aiuto messo da qui la segue.
+        if (Hint is { } hint && (!command.IsSet(AutomationProperties.HelpTextProperty) || AutomationProperties.GetHelpText(command) == _givenHelp))
+            AutomationProperties.SetHelpText(command, _givenHelp = hint);
     }
 }
 

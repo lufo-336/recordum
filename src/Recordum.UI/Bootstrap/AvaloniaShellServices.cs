@@ -8,6 +8,8 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Theming;
+using Recordum.Core.Backup;
+using Recordum.Data.Backup;
 using Recordum.Data.Security;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Backup;
@@ -71,6 +73,9 @@ public static class AvaloniaShellServices
         services.AddSingleton<IOpenFileDialog>(_ => new AvaloniaOpenFileDialog(TopmostWindow));
         services.AddSingleton<IFolderPicker>(_ => new AvaloniaFolderPicker(TopmostWindow));
         services.AddSingleton<IFolderOpener>(_ => new AvaloniaFolderOpener(TopmostWindow));
+        // I backup automatici del computer vanno in una cartella, un file per backup.
+        services.AddSingleton<IAutoBackupDestination, FolderBackupDestination>();
+        services.AddSingleton<IAutoBackupDocuments, NullAutoBackupDocuments>();
         services.AddSingleton<IClipboard>(_ => new AvaloniaClipboard(TopmostWindow));
         services.AddSingleton(_ => DesktopShortcuts.Create());   // una fabbrica: le parole si leggono dopo aver scelto la lingua
         services.TryAddSingleton<ICameraCapture, NullCameraCapture>();

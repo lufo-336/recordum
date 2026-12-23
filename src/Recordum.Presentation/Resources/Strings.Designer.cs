@@ -1549,6 +1549,19 @@ public static class Strings
     public static string Figures_TimesTotal_One => Get("Figures.TimesTotal.One");
     public static string Figures_DaysPerWeek_One => Get("Figures.DaysPerWeek.One");
     public static string Figures_Lapses90_One => Get("Figures.Lapses90.One");
+    public static string Backup_Settings_InertWarning_Place => Get("Backup.Settings.InertWarning.Place");
+    public static string Backup_Settings_InertWarning_Both => Get("Backup.Settings.InertWarning.Both");
+    public static string Backup_Settings_LastFailed_File => Get("Backup.Settings.LastFailed.File");
+    public static string Backup_Settings_Files_Hint => Get("Backup.Settings.Files.Hint");
+    public static string Backup_Settings_Files_OnDrive => Get("Backup.Settings.Files.OnDrive");
+    public static string Backup_Settings_Files_OnPhone => Get("Backup.Settings.Files.OnPhone");
+    public static string Backup_Settings_Files_Elsewhere => Get("Backup.Settings.Files.Elsewhere");
+    public static string Backup_Settings_Files_Choose => Get("Backup.Settings.Files.Choose");
+    public static string Backup_Settings_Files_Change => Get("Backup.Settings.Files.Change");
+    public static string Backup_Settings_Files_Same => Get("Backup.Settings.Files.Same");
+    public static string Backup_Settings_Files_NotReusable => Get("Backup.Settings.Files.NotReusable");
+    public static string Backup_Settings_Files_Name => Get("Backup.Settings.Files.Name");
+    public static string Phone_Settings_LastAutoFailed => Get("Phone.Settings.LastAutoFailed");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

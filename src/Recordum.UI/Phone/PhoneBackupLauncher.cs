@@ -6,7 +6,7 @@ using Recordum.Presentation.ViewModels.Backup;
 
 namespace Recordum.UI.Phone;
 
-/// <summary>Apre Backup ora e Ripristina come pagine spinte sullo stack Impostazioni di <see cref="PhoneShell"/>.
+/// <summary>Apre Backup ora, Ripristina e la passphrase dei backup come pagine spinte sullo stack Impostazioni di <see cref="PhoneShell"/>.
 /// Dopo un ripristino riuscito ferma lo scheduler e chiude l'app, come fa la finestra sul computer.</summary>
 public sealed class PhoneBackupLauncher(IServiceProvider services, Func<PhoneShell?> shell) : IBackupDialogLauncher
 {
@@ -20,8 +20,14 @@ public sealed class PhoneBackupLauncher(IServiceProvider services, Func<PhoneShe
         return done ? savedTo : null;
     }
 
-    // Sul telefono i backup automatici non ci sono (Impostazioni non mostra la loro parte): niente da impostare.
-    public Task<bool> ShowAutoBackupPassphraseAsync(bool replacesOne) => Task.FromResult(false);
+    public async Task<bool> ShowAutoBackupPassphraseAsync(bool replacesOne)
+    {
+        if (shell() is not { } s) return false;
+        if (await s.PushBackupPassphrasePageAsync(replacesOne).ConfigureAwait(true) is not { } page) return false;
+        var saved = await page.Completion.ConfigureAwait(true);
+        await s.PopBackupPageAsync(page).ConfigureAwait(true);
+        return saved;
+    }
 
     public async Task<bool> ShowRestoreAsync()
     {

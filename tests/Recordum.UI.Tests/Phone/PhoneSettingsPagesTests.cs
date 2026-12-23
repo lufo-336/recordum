@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -187,7 +188,7 @@ public class PhoneSettingsPagesTests
                     opened.GetVisualDescendants().OfType<Control>().Single(page.IsInstanceOfType).Bounds.Width.Should().BeGreaterThan(300);
                     AssertPageLayout(s.Window, opened);
                     AccessibilityProbe.Problems(opened).Should().BeEmpty("ogni comando ha un nome vero per TalkBack");
-                    opened.GetVisualDescendants().OfType<Button>()
+                    opened.GetVisualDescendants().OfType<TemplatedControl>().Where(b => b is Button or TextBox)
                         .Where(b => b is not Avalonia.Controls.RepeatButton && b.TemplatedParent is null && b.IsEffectivelyVisible)
                         .Where(b => b.FindAncestorOfType<DayHeaderView>() is null)   // l'anteprima è un disegno, non si tocca
                         .Where(b => b is not ToggleSwitch && b.Bounds.Height < 44)
@@ -299,6 +300,31 @@ public class PhoneSettingsPagesTests
             var expected = string.Format(CultureInfo.CurrentCulture, Strings.Phone_Settings_LastBackup, expectedWhen);
 #pragma warning restore CA1863
             statusAfter.Should().Be(expected);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, "folder", true)]
+    [InlineData(true, "failed", true)]
+    [InlineData(true, "", false)]
+    [InlineData(false, "folder", false)]
+    public async Task Backup_status_says_when_the_last_automatic_one_did_not_work(bool enabled, string lastError, bool said)
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        using (var scope = db.Provider.CreateScope())
+        {
+            var settings = scope.ServiceProvider.GetRequiredService<IAppSettingService>();
+            await settings.SetAsync("backup.auto.enabled", enabled ? "true" : "false");
+            await settings.SetAsync("backup.auto.last_error", lastError);
+        }
+        var s = await ShowAsync(db);
+        try
+        {
+            var status = Row(s, SettingsCategoryId.Backup).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "StatusText");
+            status.Text.Should().Be(said ? Strings.Phone_Settings_LastAutoFailed : Strings.Phone_Settings_NoBackup);
+            status.TextLayout.TextLines.Should().ContainSingle().Which.HasCollapsed.Should().BeFalse("a 360 px la frase si legge tutta");
         }
         finally { s.Window.Close(); }
     }
@@ -492,7 +518,8 @@ public class PhoneSettingsPagesTests
 
             Tap(s.Window, Row(s, SettingsCategoryId.Backup));
             var backup = await WaitForCategoryPageAsync(s);
-            backup.GetVisualDescendants().OfType<TextBox>().Should().BeEmpty("sul telefono i backup automatici non ci sono");
+            backup.GetVisualDescendants().OfType<TextBox>().Where(t => t.IsEffectivelyVisible).Select(t => t.Name)
+                .Should().Equal(["FrequencyBox"], "cartella e «Backup da tenere» sono del computer");
             backup.GetVisualDescendants().OfType<TextBlock>().Should().ContainSingle(t => t.Name == "PathText" && t.IsEffectivelyVisible);
             AssertPageLayout(s.Window, backup);
             var restore = backup.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RestoreButton");

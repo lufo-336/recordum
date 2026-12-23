@@ -7,6 +7,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Theming;
+using Recordum.Core.Backup;
 using Recordum.Data.Sync;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
@@ -195,7 +196,7 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
             typeof(IBackupDialogLauncher), typeof(ISaveFileDialog), typeof(IBackupSaveFileDialog),
             typeof(IOpenFileDialog), typeof(IClipboard), typeof(IScreenColorPicker),
             typeof(IAutoBackupKeyStore), typeof(IEditorAvailability), typeof(IFolderPicker), typeof(IFolderOpener),
-            typeof(IHabitNavigator), typeof(ICameraCapture),
+            typeof(IHabitNavigator), typeof(ICameraCapture), typeof(IAutoBackupDestination), typeof(IAutoBackupDocuments),
         ];
         Assert.All(platform, t => Assert.DoesNotContain(t, registered));
     }

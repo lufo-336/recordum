@@ -195,6 +195,32 @@ public class BackupServiceTests
     }
 
     [Fact]
+    public async Task A_file_that_is_written_again_has_one_row_in_the_history_the_latest()
+    {
+        // Sul telefono i backup automatici riscrivono due file a turno: una riga di ieri per un file di oggi direbbe il falso.
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            async Task<DateTime> BackupAsync(string name, BackupKind kind = BackupKind.Auto)
+            {
+                fixture.Clock.Advance(TimeSpan.FromDays(1));
+                await fixture.NewBackupService().CreateAsync(Path.Combine(fixture.Options.TempDirectory, "copy.recbak"), Pass,
+                    new BackupOptions(kind, name, _ => Task.CompletedTask), default);
+                return fixture.Clock.UtcNow.UtcDateTime;
+            }
+
+            var byHand = await BackupAsync("1.recbak", BackupKind.Manual);
+            await BackupAsync("1.recbak");
+            var second = await BackupAsync("2.recbak");
+            var third = await BackupAsync("1.recbak");
+
+            (await fixture.LogService.ListAsync(10)).Select(r => (r.Path, r.Kind, r.CreatedAt)).Should().Equal(
+                ("1.recbak", "Auto", third), ("2.recbak", "Auto", second), ("1.recbak", "Manual", byHand));
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
+
+    [Fact]
     public async Task Create_with_auto_kind_enforces_retention()
     {
         var fixture = await EncryptedDbFixture.SeedAsync();

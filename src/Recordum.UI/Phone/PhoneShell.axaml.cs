@@ -761,6 +761,10 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     public Task<PhoneRestorePage?> PushRestorePageAsync() =>
         PushBackupCoreAsync(scopes => new PhoneRestorePage(scopes));
 
+    /// <summary>Spinge la pagina della passphrase dei backup automatici sulla pila Impostazioni.</summary>
+    public Task<PhoneBackupPassphrasePage?> PushBackupPassphrasePageAsync(bool replacesOne) =>
+        PushBackupCoreAsync(scopes => new PhoneBackupPassphrasePage(scopes, replacesOne));
+
     private async Task<TPage?> PushBackupCoreAsync<TPage>(Func<IServiceScopeFactory, TPage> createPage)
         where TPage : Page, IDisposable
     {
@@ -887,7 +891,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         {
             // Mentre una pagina entra o esce l'indietro si assorbe: niente Pop concorrenti, niente MoveTaskToBack a metà.
             if (nav.IsNavigating) return true;
-            if (nav.CurrentPage is PhoneBackupPage { IsRunning: true } or PhoneRestorePage { IsRunning: true })
+            if (nav.CurrentPage is IPhoneBackupPage { IsRunning: true })
                 return true;
             if (nav.CurrentPage is PhoneNotePage note)
             {
@@ -997,8 +1001,8 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     {
         if (page is PhoneSettingsCategoryPage category && _pushedSettingsPages.Remove(category))
             category.Dispose();
-        else if (page is (PhoneBackupPage or PhoneRestorePage) && _pushedBackupPages.Remove(page))
-            ((IDisposable)page).Dispose();
+        else if (page is IPhoneBackupPage backup && _pushedBackupPages.Remove(page))
+            backup.Dispose();
         else if (page is not null)
         {
             var idx = _pushedChoicePages.FindIndex(e => ReferenceEquals(e.Page, page));
@@ -1153,9 +1157,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         _pushedChoicePages.Clear();
         foreach (var page in Settings.NavigationStack.OfType<PhoneSettingsCategoryPage>())
             page.Dispose();
-        foreach (var page in Settings.NavigationStack.OfType<PhoneBackupPage>())
-            page.Dispose();
-        foreach (var page in Settings.NavigationStack.OfType<PhoneRestorePage>())
+        foreach (var page in Settings.NavigationStack.OfType<IPhoneBackupPage>())
             page.Dispose();
     }
 }

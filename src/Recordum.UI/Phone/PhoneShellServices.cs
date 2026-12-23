@@ -1,7 +1,10 @@
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
+using Recordum.Core.Backup;
+using Recordum.Data.Backup;
 using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
@@ -19,7 +22,8 @@ using Recordum.UI.Services.Null;
 namespace Recordum.UI.Bootstrap;
 
 /// <summary>Registrazioni della testa telefono: servizi Avalonia comuni, <see cref="PhoneNavigator"/>,
-/// selettori di sistema e pagine di backup/ripristino; restano Null i selettori di cartelle (onda 5) e l'esportazione.</summary>
+/// selettori di sistema, pagine di backup/ripristino e i due file dei backup automatici; restano Null i selettori di cartelle e
+/// l'esportazione.</summary>
 public static class PhoneShellServices
 {
     public static IServiceCollection AddRecordumPhoneShell(this IServiceCollection services)
@@ -53,6 +57,17 @@ public static class PhoneShellServices
                 ? OpenAsync(provider, options)
                 : Task.FromResult<IReadOnlyList<IPickedDocument>>([]),
             sp.GetRequiredService<RecordumOptions>().TempDirectory));
+        // I backup automatici del telefono: due file scelti una volta, riscritti a turno.
+        services.AddSingleton(sp => new PhoneBackupDocuments(
+            options => OnStorageAsync(sp, provider => SaveAsync(provider, options)),
+            bookmark => OnStorageAsync(sp, provider => ReopenAsync(provider, bookmark), needed: true),
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<AutoBackupGate>(),
+            sp.GetRequiredService<RecordumOptions>().TempDirectory));
+        // Il telefono si apre per pochi secondi: il primo controllo non può aspettare i due minuti del computer.
+        services.AddSingleton(new BackupSchedulerOptions { InitialDelay = TimeSpan.FromSeconds(10) });
+        services.AddSingleton<IAutoBackupDocuments>(sp => sp.GetRequiredService<PhoneBackupDocuments>());
+        services.AddSingleton<IAutoBackupDestination>(sp => sp.GetRequiredService<PhoneBackupDocuments>());
         services.AddSingleton<IExportDialogLauncher, NullExportDialogLauncher>();
         services.AddSingleton<ISaveFileDialog, NullSaveFileDialog>();
         services.AddSingleton<IFolderPicker, NullFolderPicker>();
@@ -68,6 +83,18 @@ public static class PhoneShellServices
 
         return services;
     }
+
+    /// <summary>Lo scheduler gira sul pool, ma il selettore si prende dalla finestra: sul thread dell'interfaccia. Senza una finestra
+    /// un selettore e' annullato, mentre un file da riscrivere (<paramref name="needed"/>) e' un guasto da dire.</summary>
+    private static Task<IPickedDocument?> OnStorageAsync(
+        IServiceProvider services, Func<IStorageProvider, Task<IPickedDocument?>> use, bool needed = false) =>
+        Dispatcher.UIThread.InvokeAsync(() =>
+            TopLevel.GetTopLevel(services.GetRequiredService<PhoneNavigator>().Shell)?.StorageProvider is { } provider ? use(provider)
+            : needed ? throw new IOException("The app has no window: its documents cannot be reached now.")
+            : Task.FromResult<IPickedDocument?>(null));
+
+    private static async Task<IPickedDocument?> ReopenAsync(IStorageProvider provider, string bookmark) =>
+        await provider.OpenFileBookmarkAsync(bookmark).ConfigureAwait(false) is { } file ? new StorageFileDocument(file) : null;
 
     private static async Task<IPickedDocument?> SaveAsync(IStorageProvider provider, FilePickerSaveOptions options) =>
         await provider.SaveFilePickerAsync(options).ConfigureAwait(false) is { } file ? new StorageFileDocument(file) : null;

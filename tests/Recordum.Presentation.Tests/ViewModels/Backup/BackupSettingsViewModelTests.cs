@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Backup;
@@ -22,13 +23,13 @@ public class BackupSettingsViewModelTests
 
     private static Sut Create(
         IAutoBackupKeyStore? keys = null, IBackupSchedulerRunner? runner = null, IFolderPicker? picker = null, bool enabled = true,
-        string? reason = null, string? lastError = null)
+        string? reason = null, string? lastError = null, IAutoBackupDocuments? documents = null, string frequency = "7")
     {
         var settings = new FakeAppSettingService
         {
             Store =
             {
-                ["backup.auto.enabled"] = enabled ? "true" : "false", ["backup.auto.frequency_days"] = "7",
+                ["backup.auto.enabled"] = enabled ? "true" : "false", ["backup.auto.frequency_days"] = frequency,
                 ["backup.auto.retention_count"] = "8", ["backup.auto.path"] = string.Empty,
             },
         };
@@ -37,7 +38,8 @@ public class BackupSettingsViewModelTests
         var dialogs = new FakeBackupDialogLauncher();
         var fakeRunner = new FakeBackupSchedulerRunner();
         return new Sut(new BackupSettingsViewModel(settings, keys ?? new FakeAutoBackupKeyStore(), runner ?? fakeRunner,
-            picker ?? new FakeFolderPicker(), new FakeBackupStoragePaths(), dialogs), settings, dialogs, fakeRunner);
+            picker ?? new FakeFolderPicker(), documents ?? new FakeAutoBackupDocuments(), new FakeBackupStoragePaths(), dialogs),
+            settings, dialogs, fakeRunner);
     }
 
     private static async Task<Sut> LoadedAsync(
@@ -387,5 +389,210 @@ public class BackupSettingsViewModelTests
         await s.Vm.PendingWrite;
         s.Vm.SaveFailed.Should().BeFalse();
         s.Saved("backup.auto.frequency_days").Should().Be("11");
+    }
+
+    // --- Il telefono: due file scelti al posto della cartella. ---
+
+    private static readonly AutoBackupFiles OnDrive = new("Recordum 1.recbak", "Recordum 2.recbak", AutoBackupFilesPlace.GoogleDrive);
+
+    private static async Task<(Sut Sut, FakeAutoBackupDocuments Documents)> PhoneAsync(
+        AutoBackupFiles? files = null, bool passphrase = false, string frequency = "7", string? lastError = null, IBackupSchedulerRunner? runner = null)
+    {
+        var documents = new FakeAutoBackupDocuments { IsAvailable = true, Files = files };
+        var s = Create(new FakeAutoBackupKeyStore { Has = passphrase }, runner, new FakeFolderPicker { IsAvailable = false },
+            lastError: lastError, documents: documents, frequency: frequency);
+        await s.Vm.LoadAsync();
+        return (s, documents);
+    }
+
+    private static string Format(string text, params object[] args) => string.Format(CultureInfo.CurrentCulture, text, args);
+
+    [Fact]
+    public async Task Each_head_shows_its_own_way_to_choose_a_place()
+    {
+        var computer = (await LoadedAsync()).Vm;
+        (computer.IsAvailable, computer.CanPickFolder, computer.UsesFiles).Should().Be((true, true, false));
+
+        var phone = (await PhoneAsync()).Sut.Vm;
+        (phone.IsAvailable, phone.CanPickFolder, phone.UsesFiles).Should().Be((true, false, true));
+
+        var neither = Create(picker: new FakeFolderPicker { IsAvailable = false }).Vm;
+        neither.IsAvailable.Should().BeFalse("senza un posto dove salvarli il backup automatico non c'e'");
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task On_the_phone_it_needs_a_place_and_a_passphrase_and_says_which_one_is_missing(bool place, bool passphrase)
+    {
+        var (s, _) = await PhoneAsync(place ? OnDrive : null, passphrase);
+
+        s.Vm.Warning.Should().Be((place, passphrase) switch
+        {
+            (false, false) => Strings.Backup_Settings_InertWarning_Both,
+            (false, true) => Strings.Backup_Settings_InertWarning_Place,
+            (true, false) => Strings.Backup_Settings_InertWarning,
+            _ => null,
+        });
+        s.Vm.CanTry.Should().Be(place && passphrase);
+    }
+
+    [Fact]
+    public async Task Choosing_the_two_files_and_the_passphrase_makes_it_ready()
+    {
+        var (s, documents) = await PhoneAsync();
+        s.Vm.FilesHint.Should().Be(Strings.Backup_Settings_Files_Hint);
+        s.Vm.FilesButton.Should().Be(Strings.Backup_Settings_Files_Choose);
+        var changed = new List<string?>();
+        s.Vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        await s.Vm.PickFilesCommand.ExecuteAsync(null);
+        s.Dialogs.PassphraseSet = true;
+        await s.Vm.SetPassphraseCommand.ExecuteAsync(null);
+
+        documents.Asked.Should().Be(1);
+        s.Vm.FilesHint.Should().Be(Format(Strings.Backup_Settings_Files_OnDrive, "Phone 1", "Phone 2"), "l'estensione non dice niente a nessuno");
+        s.Vm.FilesButton.Should().Be(Strings.Backup_Settings_Files_Change);
+        s.Vm.Warning.Should().BeNull();
+        s.Vm.CanTry.Should().BeTrue();
+        changed.Should().Contain([nameof(s.Vm.FilesHint), nameof(s.Vm.FilesButton), nameof(s.Vm.Warning), nameof(s.Vm.CanTry)]);
+    }
+
+    [Theory]
+    [InlineData(AutoBackupFilesPlace.GoogleDrive)]
+    [InlineData(AutoBackupFilesPlace.ThisPhone)]
+    [InlineData(AutoBackupFilesPlace.Elsewhere)]
+    public async Task The_row_says_where_they_go_and_what_that_means(AutoBackupFilesPlace place)
+    {
+        var (s, _) = await PhoneAsync(new AutoBackupFiles("Mio 1.recbak", "Mio.2", place));
+
+        s.Vm.FilesHint.Should().Be(Format(place switch
+        {
+            AutoBackupFilesPlace.GoogleDrive => Strings.Backup_Settings_Files_OnDrive,
+            AutoBackupFilesPlace.ThisPhone => Strings.Backup_Settings_Files_OnPhone,
+            _ => Strings.Backup_Settings_Files_Elsewhere,
+        }, "Mio 1", "Mio.2"));
+    }
+
+    [Fact]
+    public async Task On_the_phone_it_is_daily_unless_the_user_wrote_another_number()
+    {
+        var (s, _) = await PhoneAsync();
+        s.Vm.FrequencyDays.Should().Be("1", "e' il numero che varra' appena si sceglie il posto");
+        await s.Vm.PendingWrite;
+        s.Settings.SetCount.Should().Be(0, "aprire la pagina non scrive niente");
+
+        await s.Vm.PickFilesCommand.ExecuteAsync(null);
+        await s.Vm.PendingWrite;
+        s.Saved("backup.auto.frequency_days").Should().Be("1");
+
+        s.Vm.FrequencyDays = "7";
+        await s.Vm.PickFilesCommand.ExecuteAsync(null);
+        await s.Vm.PendingWrite;
+        s.Saved("backup.auto.frequency_days").Should().Be("7", "cambiare i file non tocca il numero scelto dall'utente");
+        await s.Vm.LoadAsync();
+        s.Vm.FrequencyDays.Should().Be("7");
+    }
+
+    [Theory]
+    [InlineData("7", "3")]
+    [InlineData("7", "7")]
+    [InlineData("14", null)]
+    public async Task A_number_written_before_choosing_the_place_stays(string saved, string? written)
+    {
+        var (s, _) = await PhoneAsync(frequency: saved);
+        if (written is not null) s.Vm.FrequencyDays = written;
+
+        await s.Vm.PickFilesCommand.ExecuteAsync(null);
+        await s.Vm.PendingWrite;
+
+        s.Vm.FrequencyDays.Should().Be(written ?? saved);
+        s.Saved("backup.auto.frequency_days").Should().Be(written ?? saved);
+    }
+
+    [Theory]
+    [InlineData(AutoBackupFilesPick.Cancelled)]
+    [InlineData(AutoBackupFilesPick.SameFile)]
+    [InlineData(AutoBackupFilesPick.NotReusable)]
+    public async Task A_choice_that_did_not_go_through_says_why_and_keeps_the_files_of_before(AutoBackupFilesPick answer)
+    {
+        var (s, documents) = await PhoneAsync(OnDrive, passphrase: true, lastError: "folder");
+        documents.Answer = answer;
+
+        await s.Vm.PickFilesCommand.ExecuteAsync(null);
+        await s.Vm.PendingWrite;
+
+        s.Vm.FilesError.Should().Be(answer switch
+        {
+            AutoBackupFilesPick.SameFile => Strings.Backup_Settings_Files_Same,
+            AutoBackupFilesPick.NotReusable => Strings.Backup_Settings_Files_NotReusable,
+            _ => null,
+        });
+        s.Vm.FilesHint.Should().Be(Format(Strings.Backup_Settings_Files_OnDrive, "Recordum 1", "Recordum 2"));
+        s.Vm.Warning.Should().Be(Strings.Backup_Settings_LastFailed_File, "il guasto di prima c'e' ancora");
+        s.Settings.SetCount.Should().Be(0);
+
+        documents.Answer = AutoBackupFilesPick.Chosen;
+        await s.Vm.PickFilesCommand.ExecuteAsync(null);
+        s.Vm.FilesError.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("folder", true)]
+    [InlineData("failed", false)]
+    public async Task Choosing_two_other_files_answers_the_warning_about_the_old_ones(string code, bool answered)
+    {
+        var (s, _) = await PhoneAsync(OnDrive, passphrase: true, lastError: code);
+        s.Vm.Warning.Should().Be(answered ? Strings.Backup_Settings_LastFailed_File : Strings.Backup_Settings_LastFailed_Other);
+
+        await s.Vm.PickFilesCommand.ExecuteAsync(null);
+        await s.Vm.PendingWrite;
+
+        (s.Vm.Warning is null).Should().Be(answered);
+        s.Saved(LastError).Should().Be(answered ? string.Empty : code);
+    }
+
+    [Fact]
+    public async Task A_choice_that_could_not_be_remembered_is_said()
+    {
+        var (s, documents) = await PhoneAsync();
+        documents.Throw = new InvalidOperationException("database is locked");
+
+        await s.Vm.PickFilesCommand.ExecuteAsync(null);
+
+        s.Vm.SaveFailed.Should().BeTrue();
+        s.Vm.CanTry.Should().BeFalse();
+
+        documents.Throw = null;
+        await s.Vm.PickFilesCommand.ExecuteAsync(null);
+        await s.Vm.PendingWrite;
+        s.Vm.SaveFailed.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Trying_on_the_phone_names_the_file_and_not_a_folder()
+    {
+        var runner = new ScriptedRunner { Throw = new IOException("java.io.FileNotFoundException") };
+        runner.Gate.Set();
+        var (s, _) = await PhoneAsync(OnDrive, passphrase: true, runner: runner);
+
+        await s.Vm.TryNowAsync();
+
+        s.Vm.Warning.Should().Be(Strings.Backup_Settings_LastFailed_File);
+    }
+
+    [Fact]
+    public async Task If_the_place_turns_out_to_be_missing_the_page_goes_back_to_asking_for_it()
+    {
+        var (s, _) = await PhoneAsync(OnDrive, passphrase: true);
+        s.Runner.Outcome = BackupRunOutcome.NoPlace;
+
+        await s.Vm.TryNowAsync();
+
+        s.Vm.TryResult.Should().BeNull("lo dice l'avviso");
+        s.Vm.Warning.Should().Be(Strings.Backup_Settings_InertWarning_Place);
+        s.Vm.IsEnabled.Should().BeTrue();
     }
 }
