@@ -155,6 +155,28 @@ public class PhoneShellTests
         finally { s.Window.Close(); }
     }
 
+    /// <summary>Di ciò che è nel cestino non c'è una schermata da aprire: dalla riga si ripristina.</summary>
+    [AvaloniaFact]
+    public async Task A_row_of_the_trash_opens_no_page()
+    {
+        var db = NewDb();
+        var id = await CreateHabitAsync(db, "Leggere");
+        using (var scope = db.Provider.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().SoftDeleteAsync(id);
+        var s = await ShowAsync(db);
+        try
+        {
+            await s.Home.SwitchTabCommand.ExecuteAsync(HomeTab.Trash);
+            PrivateDbHost.Pump();
+
+            s.Home.SelectRowCommand.Execute(s.Home.Rows.Single(r => r.HabitNodeId == id));
+            await PumpAsync();
+
+            s.Shell.Today.StackDepth.Should().Be(1);
+        }
+        finally { s.Window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task Back_pops_a_pushed_page_and_disposes_its_scope()
     {

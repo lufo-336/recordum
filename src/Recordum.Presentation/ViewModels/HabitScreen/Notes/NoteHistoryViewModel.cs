@@ -35,12 +35,12 @@ public sealed partial class NoteHistoryViewModel(INoteService notes) : Observabl
         RestoreCommand.NotifyCanExecuteChanged();
     }
 
-    private bool CanRestore() => SelectedVersion is not null;
+    private bool CanRestore() => SelectedVersion is { IsCurrent: false };
 
     [RelayCommand(CanExecute = nameof(CanRestore))]
     private async Task Restore(CancellationToken ct)
     {
-        if (SelectedVersion is not { } v) return;
+        if (SelectedVersion is not { IsCurrent: false } v) return;
         await notes.RestoreVersionAsync(_noteId, v.Id, ct).ConfigureAwait(true);
         Restored?.Invoke(this, EventArgs.Empty);
     }

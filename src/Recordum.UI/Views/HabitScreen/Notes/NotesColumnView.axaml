@@ -181,7 +181,8 @@
           </ItemsControl>
         </StackPanel>
 
-        <c:DiaryEditor x:Name="NoteEditor" MinHeight="160" Markdown="{CompiledBinding EditorMarkdown, Mode=TwoWay}"/>
+        <c:DiaryEditor x:Name="NoteEditor" MinHeight="160" Markdown="{CompiledBinding EditorMarkdown, Mode=TwoWay}"
+                       Placeholder="{x:Static res:Strings.Phone_Note_Placeholder}"/>
       </DockPanel>
     </Grid>
 

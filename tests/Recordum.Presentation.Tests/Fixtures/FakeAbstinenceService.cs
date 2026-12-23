@@ -29,8 +29,16 @@ public sealed class FakeAbstinenceService : IAbstinenceService
         return Task.FromResult(state);
     }
 
-    public Task<Guid?> StartAsync(Guid habitNodeId, CancellationToken ct = default)
+    /// <summary>Every <c>day</c> received by <see cref="StartAsync"/>, in call order (null = today).</summary>
+    public List<DateOnly?> StartDays { get; } = new();
+
+    /// <summary>Se valorizzato, StartAsync lancia quello che torna, come il servizio vero su un giorno che non va.</summary>
+    public Func<DateOnly, Exception>? StartFailure { get; set; }
+
+    public Task<Guid?> StartAsync(Guid habitNodeId, DateOnly? day = null, CancellationToken ct = default)
     {
+        StartDays.Add(day);
+        if (StartFailure is { } failure && day is { } asked) return Task.FromException<Guid?>(failure(asked));
         if (List(habitNodeId).Exists(p => p.EndedAtMs is null)) return Task.FromResult<Guid?>(null);
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var id = Guid.NewGuid();

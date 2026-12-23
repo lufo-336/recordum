@@ -43,6 +43,9 @@ public abstract partial class QuickAddViewModelBase : ObservableObject
         CompletionDate = DayBoundary.Today(clock).ToDateTime(TimeOnly.MinValue);
     }
 
+    // Il messaggio parla di ciò che si è provato a registrare quel giorno: su un altro non vale più.
+    partial void OnCompletionDateChanged(DateTime value) => ErrorMessage = null;
+
     public abstract Task SaveAsync(CancellationToken ct = default);
 
     /// <summary>L'utente ha scritto valori che non ha ancora registrato. Solo i moduli con le caselle lo dicono.</summary>
@@ -60,7 +63,7 @@ public abstract partial class QuickAddViewModelBase : ObservableObject
     protected void SetUnexpectedError(Exception ex)
     {
         System.Diagnostics.Debug.WriteLine($"QuickAdd save failed: {ex}");
-        ErrorMessage = Strings.QuickAdd_Error_Unexpected;
+        ErrorMessage = SaveFailure.Cause(ex) ?? Strings.QuickAdd_Error_Unexpected;
     }
 
     /// <summary>Costruisce (istante, ms, retroattiva) per <see cref="CompletionDate"/>.

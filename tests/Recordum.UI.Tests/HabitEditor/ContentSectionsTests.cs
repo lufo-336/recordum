@@ -424,6 +424,21 @@ public class ContentSectionsTests
         finally { o.Window.Close(); }
     }
 
+    /// <summary>DSK-117: il tag appena messo non compariva nel menu «Tag» della Home finché non si riapriva l'app.</summary>
+    [AvaloniaFact]
+    public async Task A_new_tag_is_at_once_among_the_filters_of_the_home()
+    {
+        var name = $"casa{Guid.NewGuid():N}"[..12];
+        var (o, _, s, _) = await OpenSectionAsync<TagsSectionViewModel, TagsSectionView>(e => e.Tags, "TagHome", HabitType.Action);
+        try
+        {
+            s.NewTag = name;
+            await s.AddTagCommand.ExecuteAsync(null);
+            await UntilAsync(() => o.Vm.Home.TagOptions.Any(t => t.Name == name));
+        }
+        finally { o.Window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task With_every_section_open_at_320_px_nothing_extends_past_the_column_and_the_status_stays_visible()
     {

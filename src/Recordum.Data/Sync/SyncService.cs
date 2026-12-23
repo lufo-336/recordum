@@ -14,6 +14,8 @@ using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Backup;
 using Recordum.Data.Services;
+using Recordum.Plugins.Contracts.Events;
+using Recordum.Plugins.Contracts.Hosting;
 
 namespace Recordum.Data.Sync;
 
@@ -32,6 +34,7 @@ public sealed partial class SyncService(
     SyncRunState runState,
     IClock clock,
     DeviceIdentity deviceIdentity,
+    IEventBus events,
     string appVersion,
     ILogger<SyncService>? logger = null,
     Func<string, string, ISyncFileStore>? storeFactory = null,
@@ -112,13 +115,24 @@ public sealed partial class SyncService(
 
     public async Task<SyncJoinState> GetJoinStateAsync(CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(await settings.GetAsync(FolderSettingKey, ct).ConfigureAwait(false))
+        var folder = await settings.GetAsync(FolderSettingKey, ct).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(folder)
             || string.IsNullOrWhiteSpace(await settings.GetAsync(PassphraseSettingKey, ct).ConfigureAwait(false)))
             return SyncJoinState.NotConfigured;
         // Sola lettura: un database senza dati dell'utente risulta collegato, e il primo giro lo scrive.
-        return await IsJoinedAsync(ct).ConfigureAwait(false) || !await HasUserDataAsync(ct).ConfigureAwait(false)
-            ? SyncJoinState.Joined
-            : SyncJoinState.NeedsChoice;
+        if (await IsJoinedAsync(ct).ConfigureAwait(false) || !await HasUserDataAsync(ct).ConfigureAwait(false))
+            return SyncJoinState.Joined;
+        return await MayHavePeersAsync(folder, ct).ConfigureAwait(false) ? SyncJoinState.NeedsChoice : SyncJoinState.FirstDevice;
+    }
+
+    /// <summary>Una cartella che non c'è o non si legge (disco del cloud non montato) non è una cartella vuota: nel dubbio, sì.</summary>
+    private async Task<bool> MayHavePeersAsync(string folder, CancellationToken ct)
+    {
+        // ponytail: la cartella guardata come cartella; lo store SAF del telefono vorrà un membro che dica se si legge.
+        if (!Directory.Exists(folder)) return true;
+        var own = await ReadIdentityAsync(ct).ConfigureAwait(false) is { } id ? BuildOwnFileName(id.Name, id.Id) : string.Empty;
+        try { return (await _storeFactory(folder, own).ListPeerFilesAsync(ct).ConfigureAwait(false)).Count > 0; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
     }
 
     public async Task JoinAsync(SyncJoinChoice choice, CancellationToken ct)
@@ -306,6 +320,9 @@ public sealed partial class SyncService(
                 SecureWipe.DeleteFile(tempZip);
             }
         }
+
+        // Prima di scrivere il proprio file: se la cartella intanto è sparita, ciò che è arrivato è già nel database.
+        if (merged) events.Publish(new AppDataMergedPayload());
 
         if (startFromOthers)
         {

@@ -40,6 +40,7 @@ public partial class HabitRow : UserControl
 
         ApplyCommandGeometry(QuickLog, m, touch);
         ApplyCommandGeometry(SessionToggle, m, touch);
+        ApplyCommandGeometry(BringBack, m, touch);
 
         var cellW = m.Column;
         var cellH = m.CellHeight;
@@ -67,7 +68,7 @@ public partial class HabitRow : UserControl
         TodayIncrementBox.Margin = new Thickness(left - right, 0, 0, 0);
     }
 
-    private static void ApplyCommandGeometry(Button button, HomeRowsMetrics m, bool touch)
+    internal static void ApplyCommandGeometry(Button button, HomeRowsMetrics m, bool touch)
     {
         button.Classes.Set("touch", touch);
         if (touch)

@@ -69,7 +69,7 @@ public sealed partial class ActionQuickAddViewModel(ICompletionService completio
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            SetUnexpectedError(ex);
         }
         finally
         {

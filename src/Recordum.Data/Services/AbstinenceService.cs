@@ -34,20 +34,42 @@ public sealed class AbstinenceService(
             : new AbstinenceState(AbstinenceStatus.Relapsed, null, lastClosed.EndedAtMs);
     }
 
-    public async Task<Guid?> StartAsync(Guid habitNodeId, CancellationToken ct = default)
+    public async Task<Guid?> StartAsync(Guid habitNodeId, DateOnly? day = null, CancellationToken ct = default)
     {
+        // Boundary resolved once, at the top.
+        var boundary = await resetTimes.GetDayBoundaryAsync(habitNodeId, ct).ConfigureAwait(false);
+        var today = boundary.Today(clock);
+        if (day is { } requested && requested > today)
+            throw new ArgumentOutOfRangeException(nameof(day), requested, "An abstinence cannot start on a future day.");
+
         await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
 
         var hasOpen = await db.AbstinencePeriods
             .AnyAsync(p => p.HabitNodeId == habitNodeId && p.EndedAtMs == null, ct).ConfigureAwait(false);
         if (hasOpen) return null; // guard: at most one open period
 
+        var startMs = clock.UtcNowMs;
+        if (day is { } past && past != today)
+        {
+            startMs = boundary.NoonOf(past).ToUnixTimeMilliseconds();
+            // Un periodo a durata zero (riparazione dell'unione) non è una ricaduta: non occupa giorni.
+            var lastEndMs = await db.AbstinencePeriods
+                .Where(p => p.HabitNodeId == habitNodeId && p.EndedAtMs != p.StartedAtMs)
+                .MaxAsync(p => p.EndedAtMs, ct).ConfigureAwait(false);
+            if (lastEndMs >= startMs)
+            {
+                startMs = lastEndMs.Value + 1;
+                if (startMs >= boundary.StartOf(past.AddDays(1)).ToUnixTimeMilliseconds())
+                    throw new AbstinenceStartBeforeLastEndException(habitNodeId, past);
+            }
+        }
+
         var id = Guid.NewGuid();
         db.AbstinencePeriods.Add(new AbstinencePeriod
         {
             Id = id,
             HabitNodeId = habitNodeId,
-            StartedAtMs = clock.UtcNowMs,
+            StartedAtMs = startMs,
         });
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         _events.Publish(new AbstinenceChangedPayload(habitNodeId, WellKnownEvents.AbstinenceStarted));

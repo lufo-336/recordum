@@ -267,6 +267,21 @@ public class HomeLayoutTests
         w.Close();
     }
 
+    /// <summary>«Allenamento della mattina0 di 4»: un nome lungo quanto la riga toccava il conto.</summary>
+    [AvaloniaTheory]
+    [InlineData(280)]
+    [InlineData(340)]
+    public void A_long_group_name_stays_off_the_count(double width)
+    {
+        using var culture = TestCulture.Pin();
+        var (w, view, _) = Show(width, Row("Allenamento della mattina e della sera", type: null) with { HabitNodeId = GroupId }, Row("Corsa", parent: GroupId));
+        var texts = view.GetVisualDescendants().OfType<GroupRow>().Single().GetVisualDescendants().OfType<TextBlock>().ToList();
+        var name = BoundsIn(texts.Single(t => t.Text!.StartsWith("Allenamento", StringComparison.Ordinal)), view);
+        var count = BoundsIn(texts.Single(t => t.Text == "0 di 1"), view);
+        (count.Left - name.Right).Should().BeGreaterThanOrEqualTo(8);
+        w.Close();
+    }
+
     [AvaloniaFact]
     public void Row_menu_items_have_icons()
     {

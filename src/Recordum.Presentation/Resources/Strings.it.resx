@@ -175,7 +175,7 @@ Dettagli: {0}</value>
     <value>Eliminare definitivamente?</value>
   </data>
   <data name="Home.Confirm.PurgeMessage" xml:space="preserve">
-    <value>&#xAB;{0}&#xBB; e il suo contenuto verranno rimossi e non potranno essere recuperati.</value>
+    <value>Con «{0}» si eliminano tutte le sue registrazioni, le note e le foto. Non si potranno recuperare.</value>
   </data>
   <data name="Home.Loading" xml:space="preserve">
     <value>Caricamento…</value>
@@ -3151,7 +3151,7 @@ Dettagli: {0}</value>
     <value>Archivia, o riporta dall'archivio</value>
   </data>
   <data name="Shortcut.Trash" xml:space="preserve">
-    <value>Sposta nel cestino</value>
+    <value>Sposta nel cestino; nel cestino, elimina definitivamente</value>
   </data>
   <data name="Shortcut.Restore" xml:space="preserve">
     <value>Ripristina dal cestino</value>
@@ -4415,5 +4415,74 @@ Dettagli: {0}</value>
   </data>
   <data name="Input.WholeNumbersOnly" xml:space="preserve">
     <value>Solo numeri interi</value>
+  </data>
+  <data name="Abstinence.Error.BeforeLastEnd" xml:space="preserve">
+    <value>Quel giorno il periodo di prima non era ancora finito.</value>
+  </data>
+  <data name="Head.Abstinence.FromOtherDay" xml:space="preserve">
+    <value>da un altro giorno</value>
+  </data>
+  <data name="Head.Abstinence.From" xml:space="preserve">
+    <value>da {0}</value>
+  </data>
+  <data name="Home.ContextMenu.RestoreGroup" xml:space="preserve">
+    <value>Ripristina il gruppo «{0}»</value>
+  </data>
+  <data name="Home.Confirm.PurgeGroupMessage" xml:space="preserve">
+    <value>Con «{0}» si eliminano tutte le abitudini che contiene, con le loro registrazioni, note e foto. Non si potranno recuperare.</value>
+  </data>
+  <data name="Home.Confirm.PurgeManyMessage" xml:space="preserve">
+    <value>Si eliminano {0} elementi con tutto ciò che contengono: registrazioni, note e foto. Non si potranno recuperare.</value>
+  </data>
+  <data name="Editor.Habit.SaveTemplate.Help" xml:space="preserve">
+    <value>L'abitudine com'è adesso, senza ciò che hai registrato. La ritrovi fra i tuoi modelli quando crei qualcosa di nuovo.</value>
+  </data>
+  <data name="Sync.MergeNow.ConnectFirst" xml:space="preserve">
+    <value>Prima collega questo dispositivo, più sotto.</value>
+  </data>
+  <data name="Sync.Working" xml:space="preserve">
+    <value>Unisco…</value>
+  </data>
+  <data name="Sync.Join.First.Hint" xml:space="preserve">
+    <value>Nella cartella non ci sono ancora file di altri dispositivi: questo è il primo. Prima si fa un backup, protetto dalla frase dell'unione.</value>
+  </data>
+  <data name="Sync.Join.First" xml:space="preserve">
+    <value>Comincia da questo dispositivo</value>
+  </data>
+  <data name="Sync.Join.First.Next" xml:space="preserve">
+    <value>Scrive il suo file nella cartella. Poi, sugli altri, scegli la stessa cartella e la stessa frase. Se ne hai già collegato uno, aspetta che arrivi il suo file.</value>
+  </data>
+  <data name="Sync.Status.Peer.OtherDay" xml:space="preserve">
+    <value>{0} — file del {1}</value>
+  </data>
+  <data name="Sync.Errors.Folder" xml:space="preserve">
+    <value>Recordum non riesce a leggere o a scrivere in quella cartella. Controlla che ci sia, che il servizio cloud sia acceso e che il disco non sia pieno.</value>
+  </data>
+  <data name="Sync.Errors.Failed" xml:space="preserve">
+    <value>L'unione non è andata a buon fine. Dettagli: {0}</value>
+  </data>
+  <data name="Sync.Plain.Saved" xml:space="preserve">
+    <value>Salvato in {0}</value>
+  </data>
+  <data name="Sync.Plain.CannotOpen" xml:space="preserve">
+    <value>Il file non si apre: la frase è sbagliata o il file non è ancora arrivato del tutto.</value>
+  </data>
+  <data name="Sync.Plain.NotOurs" xml:space="preserve">
+    <value>Questo non è un file dell'unione di Recordum.</value>
+  </data>
+  <data name="Sync.Plain.Newer" xml:space="preserve">
+    <value>Questo file viene da una versione più nuova di Recordum. Aggiorna l'app per aprirlo.</value>
+  </data>
+  <data name="Sync.Plain.Files" xml:space="preserve">
+    <value>Recordum non riesce a leggere o a scrivere uno dei due file. Controlla che ci siano e che il disco non sia pieno.</value>
+  </data>
+  <data name="Sync.Plain.Failed" xml:space="preserve">
+    <value>Non è andata a buon fine. Dettagli: {0}</value>
+  </data>
+  <data name="Save.Error.DiskFull" xml:space="preserve">
+    <value>Il disco è pieno. Libera un po' di spazio e riprova.</value>
+  </data>
+  <data name="Save.Error.Unexpected" xml:space="preserve">
+    <value>Qualcosa è andato storto. Riprova.</value>
   </data>
 </root>

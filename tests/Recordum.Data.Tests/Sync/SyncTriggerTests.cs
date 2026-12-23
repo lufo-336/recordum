@@ -380,7 +380,7 @@ public sealed class SyncTriggerTests
 
         // Orologio fermo: ExecuteDelete + Add nello stesso millisecondo di TagService.SetTagsAsync.
         a.Clock.Set(DateTimeOffset.FromUnixTimeMilliseconds(2_000));
-        var tagService = new TagService(a.Fixture.Factory, a.Clock, NullLogger<TagService>.Instance);
+        var tagService = new TagService(a.Fixture.Factory, a.Clock, NullLogger<TagService>.Instance, new RecordingEventBus());
         await tagService.SetTagsAsync(h, [t1, t2]);
 
         await b.MergeAsync(await a.WriteFileAsync());

@@ -216,7 +216,7 @@
                     Content="{x:Static res:Strings.Head_Undo}" Command="{CompiledBinding UndoLastCommand}"
                     IsVisible="{CompiledBinding CanUndoLast}"/>
             <Button x:Name="OtherDayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
-                    Content="{x:Static res:Strings.Head_OtherDay}">
+                    Content="{CompiledBinding OtherDayText}">
               <Button.Flyout>
                 <Flyout Placement="TopEdgeAlignedRight">
                   <Calendar x:Name="OtherDayCalendar" SelectionMode="SingleDate"/>
@@ -228,7 +228,7 @@
         <Grid x:Name="OtherDayLine" ColumnDefinitions="*,Auto" IsVisible="{CompiledBinding !IsSelectedDayToday}">
           <TextBlock x:Name="SelectedDayText" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Small}"
                      Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis"
-                     Text="{CompiledBinding SelectedDayLabel, StringFormat={x:Static res:Strings.Head_RecordingFor}}"/>
+                     Text="{CompiledBinding SelectedDayLine}"/>
           <Button Grid.Column="1" x:Name="BackToTodayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
                   Content="{x:Static res:Strings.Head_BackToToday}" Command="{CompiledBinding BackToTodayCommand}"/>
         </Grid>

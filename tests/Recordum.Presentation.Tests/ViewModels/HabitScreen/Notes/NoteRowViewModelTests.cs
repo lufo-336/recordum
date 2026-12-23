@@ -84,11 +84,20 @@ public class NoteRowViewModelTests
     }
 
     [Fact]
-    public void WasModified_is_true_after_an_edit()
+    public void WasModified_is_true_when_it_was_edited_on_another_day()
+    {
+        var created = new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc);
+        var row = new NoteRowViewModel(new Note { CreatedAt = created, UpdatedAtMs = Ms(created.AddDays(2)) }, DayBoundary.Utc);
+        row.WasModified.Should().BeTrue();
+    }
+
+    /// <summary>DSK-119: «+» crea la nota vuota e il testo si salva dopo, quindi ogni nota appena scritta si diceva «Modificata».</summary>
+    [Fact]
+    public void Writing_a_note_is_not_modifying_it()
     {
         var created = new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc);
         var row = new NoteRowViewModel(new Note { CreatedAt = created, UpdatedAtMs = Ms(created.AddMinutes(5)) }, DayBoundary.Utc);
-        row.WasModified.Should().BeTrue();
+        row.WasModified.Should().BeFalse();
     }
 
     [Fact]

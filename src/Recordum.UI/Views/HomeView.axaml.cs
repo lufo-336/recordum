@@ -342,12 +342,13 @@ public partial class HomeView : UserControl
                 e.Handled = true;
                 break;
             case Key.Delete:
-                if (row.SoftDeleteCommand.CanExecute(null)) row.SoftDeleteCommand.Execute(null);
+                var delete = row.ShowPurge ? row.PurgeCommand : row.SoftDeleteCommand;
+                if (delete.CanExecute(null)) delete.Execute(null);
                 e.Handled = true;
                 break;
             case Key.E when e.KeyModifiers == KeyModifiers.Control:
-                var toggle = row.IsArchived ? row.UnarchiveCommand : row.ArchiveCommand;
-                if (toggle.CanExecute(null)) toggle.Execute(null);
+                var toggle = row.ShowUnarchive ? row.UnarchiveCommand : row.ShowArchive ? row.ArchiveCommand : null;
+                if (toggle?.CanExecute(null) == true) toggle.Execute(null);
                 e.Handled = true;
                 break;
             case Key.R when e.KeyModifiers == KeyModifiers.Control:

@@ -119,6 +119,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
         _subs.Add(events.SubscribeOnUi(WellKnownEvents.NoteCreated, OnNoteEvent));
         _subs.Add(events.SubscribeOnUi(WellKnownEvents.NoteUpdated, OnNoteEvent));
         _subs.Add(events.SubscribeOnUi(WellKnownEvents.NoteDeleted, OnNoteEvent));
+        _subs.Add(events.SubscribeOnUi(WellKnownEvents.AppDataMerged, OnNoteEvent));
     }
 
     private async void OnNoteEvent(EventEnvelope env)
@@ -128,9 +129,10 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
             NoteCreatedPayload p => p.HabitNodeId,
             NoteUpdatedPayload p => p.HabitNodeId,
             NoteDeletedPayload p => p.HabitNodeId,
+            AppDataMergedPayload => _habitNodeId,
             _ => Guid.Empty,
         };
-        if (habitId != _habitNodeId) return;
+        if (habitId != _habitNodeId || habitId == Guid.Empty) return;
         // Si rilegge l'elenco tenendo la selezione e il testo non salvato (ApplyFilter): un salvataggio fatto altrove
         // (la nota del giorno, un'altra nota) non svuota l'editor.
         var list = await _notes.ListByHabitAsync(_habitNodeId).ConfigureAwait(true);
@@ -325,7 +327,11 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
             ApplyFilter();
         }
         SelectedNote = Notes.FirstOrDefault(r => r.Id == draft.Id);
+        if (SelectedNote is not null) WritingRequested?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>La nota nuova è aperta: la vista porta la tastiera nell'editor.</summary>
+    public event EventHandler? WritingRequested;
 
     private bool CanSave() => IsDirty;
 
@@ -490,6 +496,8 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
     {
         if (row is null) return;
         SelectedNote = row;
+        // Ciò che si sta scrivendo diventa l'ultima versione: altrimenti la bozza tornerebbe sopra a quella ripristinata.
+        await FlushAsync().ConfigureAwait(true);
         await History.LoadAsync(row.Id, _day.TimeZone, ct).ConfigureAwait(true);
         IsShowingHistory = true;
     }

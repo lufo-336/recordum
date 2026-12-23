@@ -65,6 +65,21 @@ public class NoteHistoryViewModelTests
         raised.Should().BeTrue();
     }
 
+    /// <summary>DSK-120: aprendo le versioni è scelta quella corrente, e «Ripristina» prometteva qualcosa che non succede.</summary>
+    [Fact]
+    public async Task The_current_version_has_nothing_to_restore()
+    {
+        var (vm, svc, noteId) = CreateSut();
+        await vm.LoadAsync(noteId, TimeZoneInfo.Utc);
+        vm.RestoreCommand.CanExecute(null).Should().BeFalse("è scelta la versione corrente");
+
+        await vm.RestoreCommand.ExecuteAsync(null);
+        svc.RestoreCalls.Should().BeEmpty();
+
+        vm.SelectedVersion = vm.Versions[1];
+        vm.RestoreCommand.CanExecute(null).Should().BeTrue();
+    }
+
     [Fact]
     public async Task RestoreCommand_disabled_when_no_selection()
     {

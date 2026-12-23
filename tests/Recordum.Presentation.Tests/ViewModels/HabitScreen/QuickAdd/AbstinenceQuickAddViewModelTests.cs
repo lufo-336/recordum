@@ -93,6 +93,57 @@ public class AbstinenceQuickAddViewModelTests
         changedFired.Should().BeTrue();
     }
 
+    /// <summary>DSK-121: «Inizio» accettava «per un altro giorno» e partiva comunque da adesso.</summary>
+    [Fact]
+    public async Task Start_uses_the_chosen_completion_day()
+    {
+        var (vm, abstinence, _) = Create();
+        await vm.LoadAsync(DayBoundary.Utc);
+        vm.CompletionDate = new DateTime(2026, 5, 12);
+
+        await vm.StartCommand.ExecuteAsync(null);
+
+        abstinence.StartDays.Should().Equal(new DateOnly(2026, 5, 12));
+        vm.Status.Should().Be(AbstinenceStatus.Abstaining);
+    }
+
+    [Fact]
+    public async Task Starting_before_the_last_relapse_says_why_and_changes_nothing()
+    {
+        var (vm, abstinence, _) = Create();
+        await vm.LoadAsync(DayBoundary.Utc);
+        abstinence.StartFailure = day => new Recordum.Core.Errors.AbstinenceStartBeforeLastEndException(vm.Node!.Id, day);
+        var changed = false;
+        vm.Changed += (_, _) => changed = true;
+        vm.CompletionDate = new DateTime(2026, 5, 12);
+
+        await vm.StartCommand.ExecuteAsync(null);
+
+        vm.ErrorMessage.Should().Be(Recordum.Presentation.Resources.Strings.Abstinence_Error_BeforeLastEnd);
+        (vm.Status, changed).Should().Be((AbstinenceStatus.NotStarted, false));
+
+        abstinence.StartFailure = null;
+        await vm.StartCommand.ExecuteAsync(null);
+        vm.ErrorMessage.Should().BeNull("un inizio riuscito cancella l'avviso di prima");
+    }
+
+    /// <summary>«Quel giorno il periodo di prima non era ancora finito» restava sotto «Inizio» anche tornati a oggi.</summary>
+    [Fact]
+    public async Task What_was_wrong_with_a_day_is_not_said_of_the_next()
+    {
+        var (vm, abstinence, _) = Create();
+        await vm.LoadAsync(DayBoundary.Utc);
+        abstinence.StartFailure = day => new Recordum.Core.Errors.AbstinenceStartBeforeLastEndException(vm.Node!.Id, day);
+        vm.CompletionDate = new DateTime(2026, 5, 12);
+        await vm.StartCommand.ExecuteAsync(null);
+        vm.CompletionDate = new DateTime(2026, 5, 12);
+        vm.ErrorMessage.Should().NotBeNull("il giorno è ancora quello");
+
+        vm.CompletionDate = new DateTime(2026, 5, 13);
+
+        vm.ErrorMessage.Should().BeNull();
+    }
+
     [Fact]
     public async Task Lapse_uses_the_chosen_completion_day()
     {
@@ -354,7 +405,7 @@ public class AbstinenceQuickAddViewModelTests
     {
         public Task<AbstinenceState> GetStateAsync(Guid habitNodeId, CancellationToken ct = default)
             => Task.FromResult(new AbstinenceState(AbstinenceStatus.Abstaining, 0, null));
-        public Task<Guid?> StartAsync(Guid habitNodeId, CancellationToken ct = default) => Task.FromResult<Guid?>(null);
+        public Task<Guid?> StartAsync(Guid habitNodeId, DateOnly? day = null, CancellationToken ct = default) => Task.FromResult<Guid?>(null);
         public Task LapseAtAsync(Guid habitNodeId, DateTimeOffset at, CancellationToken ct = default) => Task.CompletedTask;
         public Task LapseAsync(Guid habitNodeId, DateOnly? day = null, CancellationToken ct = default)
             => throw new Recordum.Core.Errors.AbstinenceLapseBeforeStartException(habitNodeId, day ?? default);

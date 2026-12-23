@@ -37,9 +37,24 @@
       <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector="ItemsControl.week Button.day"><Setter Property="Height" Value="44"/></Style>
-    <Style Selector="Button.day.today">
+    <!-- La cornice della cella è del giorno scelto; oggi ha l'anello attorno al numero: due cornici uguali non si distinguevano. -->
+    <Style Selector="Border.today-ring">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Text}"/>
-      <Setter Property="BorderThickness" Value="1.5"/>
+      <Setter Property="BorderThickness" Value="1.25"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Height" Value="20"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.today-ring.lapse">
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6.5"/>
+      <Setter Property="Width" Value="17"/>
+      <Setter Property="Height" Value="13"/>
+      <Setter Property="Margin" Value="3,3,0,0"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
     </Style>
     <Style Selector="Button.day.selected">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
@@ -61,7 +76,7 @@
       <Setter Property="FontSize" Value="9"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
       <Setter Property="VerticalAlignment" Value="Top"/>
-      <Setter Property="Margin" Value="5,3,0,0"/>
+      <Setter Property="Margin" Value="6,4,0,0"/>
       <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
     </Style>
   </UserControl.Styles>
@@ -83,7 +98,7 @@
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><hv:WeekPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="hvm:HistoryDayCell">
-            <Button Classes="day" Classes.fixed="{Binding !#Root.Selectable}" Classes.today="{CompiledBinding IsToday}" Classes.selected="{CompiledBinding IsSelected}"
+            <Button Classes="day" Classes.fixed="{Binding !#Root.Selectable}" Classes.selected="{CompiledBinding IsSelected}"
                     IsEnabled="{CompiledBinding !IsFuture}" HorizontalAlignment="Stretch"
                     Command="{CompiledBinding #Root.((hvm:HistoryMapViewModel)DataContext).SelectCommand}" CommandParameter="{CompiledBinding}"
                     ToolTip.Tip="{CompiledBinding Tip}"
@@ -115,6 +130,15 @@
                       </MultiBinding>
                     </Path.Stroke>
                   </Path>
+                </Border>
+                <Border x:Name="TodayRing" Classes="today-ring" Classes.lapse="{CompiledBinding IsLapse}" IsVisible="{CompiledBinding IsToday}">
+                  <Border.BorderBrush>
+                    <MultiBinding Converter="{StaticResource HeatText}">
+                      <Binding Path="Step"/>
+                      <Binding Path="HabitColor" ElementName="Root"/>
+                      <Binding Path="ActualThemeVariant" RelativeSource="{RelativeSource Self}"/>
+                    </MultiBinding>
+                  </Border.BorderBrush>
                 </Border>
                 <!-- Sulla cella piena il numero prende il colore che ci si legge (GIO-24); su quella vuota resta dello stile. -->
                 <TextBlock x:Name="DayNumber" Classes="day-number" Classes.outside="{CompiledBinding !InRange}"

@@ -45,17 +45,19 @@ public sealed class SyncSchedulerHost(
         await RunLockedOnPoolAsync(ct).ConfigureAwait(false);
     }
 
-    public void Nudge()
+    /// <summary>Un giro fuori dal ritmo dei cinque minuti. Tornare all'app lo chiede spesso, quindi fra due passano 30 secondi;
+    /// <paramref name="now"/> li salta: cartella e frase appena date non possono aspettare il giro dopo.</summary>
+    public void Nudge(bool now = false)
     {
         if (Volatile.Read(ref _disposed) != 0) return;
         lock (_nudgeLock)
         {
-            var now = clock.UtcNow;
-            if (_lastNudgeAt is { } last && now - last < NudgeCooldown)
+            var at = clock.UtcNow;
+            if (!now && _lastNudgeAt is { } last && at - last < NudgeCooldown)
                 return;
             if (!TryStartBackgroundRun())
                 return;
-            _lastNudgeAt = now;
+            _lastNudgeAt = at;
         }
     }
 

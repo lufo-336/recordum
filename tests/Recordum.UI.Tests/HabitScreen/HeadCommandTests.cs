@@ -401,6 +401,32 @@ public class HeadCommandTests
         o.Window.Close();
     }
 
+    /// <summary>DSK-121: chi ha già smesso da giorni lo dice qui; prima si sceglieva il giorno e il conto partiva da adesso.</summary>
+    [AvaloniaFact]
+    public async Task An_abstinence_starts_from_the_chosen_day()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync(HabitType.Resistance);
+        var ab = (AbstinenceQuickAddViewModel)o.Vm.QuickAdd!;
+        var otherDay = Named<Button>(o.View, "OtherDayButton");
+        var chosen = Named<TextBlock>(o.View, "SelectedDayText");
+        otherDay.Content.Should().Be("da un altro giorno");
+
+        await o.Vm.SelectDayAsync(new DateOnly(2026, 10, 3));
+        Pump();
+        (chosen.IsEffectivelyVisible, chosen.Text).Should().Be((true, "da sabato 3 ottobre"));
+        await o.Vm.SelectDayAsync(new DateOnly(2025, 10, 4));
+        Pump();
+        chosen.Text.Should().Be("da sabato 4 ottobre 2025", "un anno fa si dice con l'anno");
+
+        await o.Vm.SelectDayAsync(new DateOnly(2026, 10, 3));
+        Pump();
+        Click(o.Window, Named<Button>(o.Command, "StartButton"));
+        await UntilAsync(() => ab.CanLapse && o.Vm.ScheduleLabel == "dal 3 ott 2026");
+        (otherDay.Content, chosen.Text).Should().Be(("per un altro giorno", "per sabato 3 ottobre"), "adesso si può registrare una ricaduta");
+        o.Window.Close();
+    }
+
     [AvaloniaFact]
     public async Task Abstinence_command_shows_the_error_message()
     {

@@ -239,8 +239,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     {
         try
         {
-            var row = _home.Rows.FirstOrDefault(r => r.HabitNodeId == id);
-            if (row is null) return;
+            if (_home.Rows.FirstOrDefault(r => r.HabitNodeId == id) is not { CanOpen: true } row) return;
             // Letto prima di ogni await: vale solo mentre la Home alza l'evento (registrazione rapida che chiede il valore).
             var recording = _home.RecordRequestedFor == id;
             // Onda 5, Task 3–6: un contatore, uno Stato, un'astinenza in corso o un diario Nota veloce che chiede di registrare

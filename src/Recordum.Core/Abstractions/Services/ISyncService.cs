@@ -34,7 +34,9 @@ public interface ISyncService
 
 public enum SyncJoinChoice { StartFromOthers, KeepThisDeviceToo }
 
-public enum SyncJoinState { NotConfigured, NeedsChoice, Joined }
+/// <summary><see cref="FirstDevice"/>: ha dati suoi e nella cartella non c'è il file di nessun altro, quindi non c'è da scegliere
+/// da chi partire. <see cref="NeedsChoice"/>: ha dati suoi, e altri ci hanno già scritto (o la cartella non si legge).</summary>
+public enum SyncJoinState { NotConfigured, FirstDevice, NeedsChoice, Joined }
 
 public enum SyncPeerProblem { CannotOpen, NewerFormat, BrokenFile, SameIdentity }
 

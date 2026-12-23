@@ -121,6 +121,7 @@ public static class TreeDragDropBehavior
             var delta = e.GetPosition(root) - _start;
             if (Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y) < DragThreshold) return;
             if ((e.Source as StyledElement)?.DataContext is not HomeRowViewModel src) return;
+            if (src.CurrentTab == HomeTab.Trash) return;   // non si sposta ciò che è nel cestino
 
             _pressed = null;
             src.IsBeingDragged = true;

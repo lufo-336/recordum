@@ -497,6 +497,26 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
         finally { o.Window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(HabitType.Counter)]
+    [InlineData(HabitType.Resistance)]
+    public async Task A_habit_as_it_is_now_becomes_a_template(HabitType type)
+    {
+        using var _ = TestCulture.Pin();
+        var (o, pane, editor) = await OpenTypeAsync(type);
+        try
+        {
+            Named<TextBlock>(pane, "SaveTemplateHelp").Text.Should().StartWith("L'abitudine com'è adesso");
+            var saved = Named<TextBlock>(pane, "SaveTemplateDone");
+            Click(o, Named<Button>(pane, "SaveTemplateButton"));
+            await UntilAsync(() => saved.IsEffectivelyVisible);
+            var mine = InScope(sp => sp.GetRequiredService<IHabitTemplateService>().ListAsync().AsTask()).GetAwaiter().GetResult();
+            mine.Where(t => t.Name == editor.Name).Should().ContainSingle();
+            await CaptureAsync(o.Window, $"configura-save-template-{type}");
+        }
+        finally { o.Window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task Builder_preview_still_shows_the_row()
     {

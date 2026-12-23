@@ -169,5 +169,5 @@ public sealed partial class ScalesSectionViewModel : SectionViewModelBase
     }
 
     protected override string Describe(Exception ex) =>
-        ex is InvalidOperationException ? ScaleEditorViewModel.Text(ex.Message, ex.Data["recorded"] as decimal?) : ex.Message;
+        ex is InvalidOperationException ? ScaleEditorViewModel.Text(ex.Message, ex.Data["recorded"] as decimal?) : base.Describe(ex);
 }

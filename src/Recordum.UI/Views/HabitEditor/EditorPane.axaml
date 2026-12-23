@@ -84,7 +84,7 @@
           <local:ConfigRow Section="{CompiledBinding HomeRow}"/>
         </StackPanel>
 
-        <!-- Gruppo 3. Contenuto, 4. Salva come modello -->
+        <!-- Gruppo 3. Contenuto; per tutti, Salva come modello -->
         <StackPanel x:Name="ContentBlock" Classes="blockpanel">
           <TextBlock Classes="block" Text="{x:Static res:Strings.Editor_Block_Content}"/>
           <local:GroupContentView x:Name="GroupContent"/>
@@ -96,7 +96,7 @@
             <TextBlock x:Name="SaveTemplateDone" Text="{x:Static res:Strings.HabitBuilder_TemplateSaved}" Margin="10,0,0,0"
                        VerticalAlignment="Center" Foreground="{DynamicResource Brush.Success}" IsVisible="{CompiledBinding TemplateSaved}"/>
           </WrapPanel>
-          <TextBlock Classes="help" Text="{x:Static res:Strings.Editor_Group_SaveTemplate_Help}"/>
+          <TextBlock x:Name="SaveTemplateHelp" Classes="help"/>
         </StackPanel>
 
         <!-- 5. Avanzate: chiuso di default. Il titolo e' la riga che apre il blocco. -->

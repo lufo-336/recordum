@@ -178,6 +178,25 @@ public class NotesColumnTests
         o.Window.Close();
     }
 
+    /// <summary>DSK-118: dopo «+ Nuova nota» la colonna restava muta: nessun invito e nessun cursore.</summary>
+    [AvaloniaFact]
+    public async Task A_new_note_says_where_to_write_and_takes_the_keyboard()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync();
+        await NewNoteAsync(o);
+        var editor = Editor(o);
+        editor.IsKeyboardFocusWithin.Should().BeTrue("si comincia a scrivere senza un altro clic");
+        var hint = editor.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PlaceholderText");
+        (hint.IsEffectivelyVisible, hint.Text).Should().Be((true, "Scrivi la nota…"));
+
+        o.Window.KeyTextInput("subito");
+        Pump();
+        editor.Markdown.Should().Be("subito");
+        hint.IsEffectivelyVisible.Should().BeFalse();
+        o.Window.Close();
+    }
+
     [AvaloniaFact]
     public async Task A_new_note_in_the_day_view_belongs_to_the_chosen_day()
     {
@@ -262,6 +281,29 @@ public class NotesColumnTests
 
         Click(o.Window, Named<Button>(o.Column, "LightboxCloseButton"));
         viewer.IsVisible.Should().BeFalse("× chiude il visore (Esc: ShellIntegrationTests, lo gestisce MainWindow)");
+        o.Window.Close();
+    }
+
+    /// <summary>Con un testo non ancora salvato, «Ripristina» sembrava non fare niente: la bozza tornava sopra la versione scelta.</summary>
+    [AvaloniaFact]
+    public async Task Opening_the_versions_keeps_what_one_is_writing_as_a_version()
+    {
+        Guid noteId = default;
+        var o = await OpenAsync(async (sp, id) => noteId = await SeedNote(sp, id, "versione uno"));
+        Click(o.Window, await RowAsync(o, "versione uno"));
+        Host.Clock.Now = Now.AddMinutes(5);
+        Editor(o).Markdown = "non ancora salvata";
+        Pump();
+
+        Click(o.Window, Named<Button>(o.Column, "HistoryButton"));
+        var versions = Named<ListBox>(o.Column, "VersionsList");
+        await UntilAsync(() => versions.ItemCount == 2);
+        versions.SelectedIndex = 1;
+        Pump();
+        Click(o.Window, Named<Button>(o.Column, "RestoreButton"));
+
+        await UntilAsync(() => BodyAsync(o, noteId).Result == "versione uno");
+        await UntilAsync(() => !o.Vm.Notes.IsShowingHistory && Editor(o).Markdown == "versione uno");
         o.Window.Close();
     }
 

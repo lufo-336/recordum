@@ -5,6 +5,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Services;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.Plugins.Contracts.Events;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
@@ -25,7 +26,7 @@ public class TagServiceTests
     public async Task AttachAsync_is_idempotent()
     {
         var (fx, habitId) = await SeedAsync();
-        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance);
+        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance, new RecordingEventBus());
         var tagId = await svc.CreateAsync(new Tag { Name = "t" });
         await svc.AttachAsync(habitId, tagId);
         await svc.AttachAsync(habitId, tagId);
@@ -38,7 +39,7 @@ public class TagServiceTests
     public async Task DetachAsync_removes_join_row()
     {
         var (fx, habitId) = await SeedAsync();
-        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance);
+        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance, new RecordingEventBus());
         var tagId = await svc.CreateAsync(new Tag { Name = "t" });
         await svc.AttachAsync(habitId, tagId);
         await svc.DetachAsync(habitId, tagId);
@@ -51,7 +52,7 @@ public class TagServiceTests
     public async Task Delete_removes_tag_and_join_rows()
     {
         var (fx, habitId) = await SeedAsync();
-        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance);
+        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance, new RecordingEventBus());
         var tagId = await svc.CreateAsync(new Tag { Name = "t" });
         await svc.AttachAsync(habitId, tagId);
         await svc.DeleteAsync(tagId);
@@ -71,7 +72,7 @@ public class TagServiceTests
             db.HabitNodes.Add(new HabitNode { Id = other, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "h2" });
             await db.SaveChangesAsync();
         }
-        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance);
+        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance, new RecordingEventBus());
         var ta = await svc.CreateAsync(new Tag { Name = "alpha" });
         var tb = await svc.CreateAsync(new Tag { Name = "beta" });
         var tc = await svc.CreateAsync(new Tag { Name = "gamma" });
@@ -89,7 +90,7 @@ public class TagServiceTests
     public async Task SetTagsAsync_replaces_attachments_idempotently()
     {
         var (fx, habitId) = await SeedAsync();
-        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance);
+        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance, new RecordingEventBus());
         var t1 = await svc.CreateAsync(new Tag { Name = "one" });
         var t2 = await svc.CreateAsync(new Tag { Name = "two" });
         await svc.AttachAsync(habitId, t1);
@@ -106,7 +107,7 @@ public class TagServiceTests
     public async Task SetTagsAsync_with_empty_set_clears_all_attachments()
     {
         var (fx, habitId) = await SeedAsync();
-        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance);
+        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance, new RecordingEventBus());
         var t1 = await svc.CreateAsync(new Tag { Name = "one" });
         var t2 = await svc.CreateAsync(new Tag { Name = "two" });
         await svc.AttachAsync(habitId, t1);
@@ -123,7 +124,7 @@ public class TagServiceTests
     public async Task DeleteAsync_of_an_anchor_tag_nulls_TagId_and_keeps_the_label()
     {
         await using var fx = new DbFixture();
-        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance);
+        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance, new RecordingEventBus());
         var tagId = await svc.CreateAsync(new Tag { Name = "male" });
         Guid anchorId;
         await using (var db = await fx.Factory.CreateDbContextAsync())
@@ -142,5 +143,29 @@ public class TagServiceTests
         var a = await db2.ScaleAnchors.AsNoTracking().SingleAsync(x => x.Id == anchorId);
         a.TagId.Should().BeNull();
         a.Label.Should().Be("Male");
+    }
+
+    /// <summary>DSK-117: un tag messo in Configura non compariva nel filtro della Home, che rilegge solo quando un'abitudine cambia.</summary>
+    [Fact]
+    public async Task Changing_the_tags_of_a_habit_announces_it()
+    {
+        var (fx, habitId) = await SeedAsync();
+        await using var _ = fx;
+        var bus = new RecordingEventBus();
+        var svc = new TagService(fx.Factory, fx.Clock, NullLogger<TagService>.Instance, bus);
+        var tagId = await svc.CreateAsync(new Tag { Name = "casa" });
+        int Announced() => bus.Published.OfType<HabitUpdatedPayload>().Count(p => p.HabitNodeId == habitId);
+        Announced().Should().Be(0, "un tag che nessuno usa ancora non cambia le abitudini");
+
+        await svc.SetTagsAsync(habitId, [tagId]);
+        Announced().Should().Be(1);
+        await svc.DetachAsync(habitId, tagId);
+        Announced().Should().Be(2);
+        await svc.DetachAsync(habitId, tagId);
+        Announced().Should().Be(2, "non c'era più niente da togliere");
+        await svc.AttachAsync(habitId, tagId);
+        Announced().Should().Be(3);
+        await svc.AttachAsync(habitId, tagId);
+        Announced().Should().Be(3, "c'era già");
     }
 }

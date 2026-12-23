@@ -247,6 +247,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             // e sul suo giorno; una ricerca che nasconde la riga non la chiude.
             if (Home.IsRestoringSelection) { _selectedSubject = Home.SelectedRow?.HabitNodeId; return; }
             if (Home.SelectedRow is not { } row) { _selectedSubject = null; Workspace.ActivatePanoramica(); return; }
+            if (!row.CanOpen) return;
             var recording = Home.RecordRequestedFor == row.HabitNodeId;
             var opened = recording || _selectedSubject != row.HabitNodeId;
             _selectedSubject = row.HabitNodeId;
@@ -282,7 +283,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         try
         {
-            if (Home.SelectedRow is not { } row || row.HabitNodeId != habitNodeId) return;
+            if (Home.SelectedRow is not { CanOpen: true } row || row.HabitNodeId != habitNodeId) return;
             await Workspace.OpenSubjectAsync(habitNodeId, KindOf(row), row.Name).ConfigureAwait(true);
             await LandOnHomeDayAsync(row, recording: false).ConfigureAwait(true);
         }
@@ -295,8 +296,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         try
         {
-            var row = Home.Rows.FirstOrDefault(r => r.HabitNodeId == habitNodeId);
-            if (row is null) return;
+            if (Home.Rows.FirstOrDefault(r => r.HabitNodeId == habitNodeId) is not { CanOpen: true } row) return;
             // Letto prima di ogni await: vale solo mentre la Home alza l'evento. Invio apre, non registra.
             var recording = Home.RecordRequestedFor == habitNodeId;
             await Workspace.OpenSubjectAsync(habitNodeId, KindOf(row), row.Name, pin: true).ConfigureAwait(true);

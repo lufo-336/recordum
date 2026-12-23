@@ -34,13 +34,13 @@
       <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Archive}"
                 Command="{CompiledBinding ArchiveCommand}"
                 IsVisible="{CompiledBinding ShowArchive}"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.Archive}"/></MenuItem.Icon></MenuItem>
-      <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Unarchive}"
+      <MenuItem Header="{CompiledBinding UnarchiveLabel}"
                 Command="{CompiledBinding UnarchiveCommand}"
                 IsVisible="{CompiledBinding ShowUnarchive}"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.Archive}"/></MenuItem.Icon></MenuItem>
       <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_SoftDelete}"
                 Command="{CompiledBinding SoftDeleteCommand}"
                 IsVisible="{CompiledBinding ShowSoftDelete}" Classes="danger"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.Trash2}"/></MenuItem.Icon></MenuItem>
-      <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Restore}"
+      <MenuItem Header="{CompiledBinding RestoreLabel}"
                 Command="{CompiledBinding RestoreCommand}"
                 IsVisible="{CompiledBinding ShowRestore}"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.RotateCcw}"/></MenuItem.Icon></MenuItem>
       <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Purge}"
@@ -177,6 +177,16 @@
                   IsVisible="{CompiledBinding ShowSessionToggle}">
             <Path Data="{CompiledBinding SessionToggleGlyph, Converter={x:Static conv:QuickLogIconConverter.Instance}}"
                   Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:OnHabitBrushConverter.Instance}}"/>
+          </Button>
+          <!-- Archivio e Cestino: al posto dei comandi per registrare, quello che la riporta in Home. -->
+          <Button x:Name="BringBack" Classes="quicklog"
+                  VerticalAlignment="Center" HorizontalAlignment="Left"
+                  ToolTip.Tip="{CompiledBinding BringBackLabel}"
+                  AutomationProperties.Name="{CompiledBinding BringBackLabel}"
+                  Command="{CompiledBinding BringBackCommand}"
+                  IsVisible="{CompiledBinding ShowBringBack}">
+            <Path Data="{StaticResource Icon.RotateCcw}"
+                  Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
           </Button>
         </Grid>
       </Grid>

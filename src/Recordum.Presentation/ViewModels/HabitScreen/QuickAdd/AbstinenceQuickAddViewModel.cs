@@ -123,7 +123,16 @@ public sealed partial class AbstinenceQuickAddViewModel : QuickAddViewModelBase,
     [RelayCommand]
     private async Task StartAsync()
     {
-        await _abstinence.StartAsync(Node!.Id).ConfigureAwait(true);
+        try
+        {
+            ErrorMessage = null;
+            await _abstinence.StartAsync(Node!.Id, CompletionDay).ConfigureAwait(true);
+        }
+        catch (AbstinenceStartBeforeLastEndException)
+        {
+            ErrorMessage = Strings.Abstinence_Error_BeforeLastEnd;
+            return;
+        }
         await ReloadAsync().ConfigureAwait(true);
         Changed?.Invoke(this, EventArgs.Empty);
     }

@@ -40,9 +40,6 @@ public sealed partial class NoteRowViewModel(Note note, DayBoundary day) : Obser
     private DateTime Local(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), day.TimeZone);
 
-    private long CreatedAtMs =>
-        new DateTimeOffset(DateTime.SpecifyKind(Note.CreatedAt, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
-
     /// <summary>Stable anchor: assigned calendar day, else creation day. Never changes on edit.</summary>
     public string AnchorDateDisplay =>
         DayText.ShortYear(NoteAnchor.For(Note, day));
@@ -52,8 +49,9 @@ public sealed partial class NoteRowViewModel(Note note, DayBoundary day) : Obser
     /// <summary>Time-of-day the note was written, from CreatedAt.</summary>
     public string CreatedAtTimeDisplay => DayText.Time(Local(Note.CreatedAt));
 
-    /// <summary>True once the note has been edited after creation (1s tolerance for clock granularity).</summary>
-    public bool WasModified => Note.UpdatedAtMs > CreatedAtMs + 1000;
+    /// <summary>Ritoccata in un altro giorno. Nello stesso giorno la si sta ancora scrivendo: «+» la crea vuota e il testo si salva
+    /// dopo, quindi ogni nota appena nata risultava modificata.</summary>
+    public bool WasModified => day.DayOf(Note.UpdatedAtMs) > day.DayOf(Note.CreatedAt);
 
 #pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
     public string ModifiedAtDisplay => string.Format(

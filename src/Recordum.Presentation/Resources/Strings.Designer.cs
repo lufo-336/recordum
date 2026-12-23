@@ -1517,6 +1517,29 @@ public static class Strings
     public static string Editor_Summary_NoteColor => Get("Editor.Summary.NoteColor");
     public static string Input_NumbersOnly => Get("Input.NumbersOnly");
     public static string Input_WholeNumbersOnly => Get("Input.WholeNumbersOnly");
+    public static string Abstinence_Error_BeforeLastEnd => Get("Abstinence.Error.BeforeLastEnd");
+    public static string Head_Abstinence_FromOtherDay => Get("Head.Abstinence.FromOtherDay");
+    public static string Head_Abstinence_From => Get("Head.Abstinence.From");
+    public static string Home_ContextMenu_RestoreGroup => Get("Home.ContextMenu.RestoreGroup");
+    public static string Home_Confirm_PurgeGroupMessage => Get("Home.Confirm.PurgeGroupMessage");
+    public static string Home_Confirm_PurgeManyMessage => Get("Home.Confirm.PurgeManyMessage");
+    public static string Editor_Habit_SaveTemplate_Help => Get("Editor.Habit.SaveTemplate.Help");
+    public static string Sync_MergeNow_ConnectFirst => Get("Sync.MergeNow.ConnectFirst");
+    public static string Sync_Working => Get("Sync.Working");
+    public static string Sync_Join_First_Hint => Get("Sync.Join.First.Hint");
+    public static string Sync_Join_First => Get("Sync.Join.First");
+    public static string Sync_Join_First_Next => Get("Sync.Join.First.Next");
+    public static string Sync_Status_Peer_OtherDay => Get("Sync.Status.Peer.OtherDay");
+    public static string Sync_Errors_Folder => Get("Sync.Errors.Folder");
+    public static string Sync_Errors_Failed => Get("Sync.Errors.Failed");
+    public static string Sync_Plain_Saved => Get("Sync.Plain.Saved");
+    public static string Sync_Plain_CannotOpen => Get("Sync.Plain.CannotOpen");
+    public static string Sync_Plain_NotOurs => Get("Sync.Plain.NotOurs");
+    public static string Sync_Plain_Newer => Get("Sync.Plain.Newer");
+    public static string Sync_Plain_Files => Get("Sync.Plain.Files");
+    public static string Sync_Plain_Failed => Get("Sync.Plain.Failed");
+    public static string Save_Error_DiskFull => Get("Save.Error.DiskFull");
+    public static string Save_Error_Unexpected => Get("Save.Error.Unexpected");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

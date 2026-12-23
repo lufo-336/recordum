@@ -5,7 +5,9 @@ using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Backup;
 using Recordum.Data.Backup;
+using Recordum.Data.Sync;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
@@ -44,11 +46,39 @@ public sealed partial class SyncSettingsViewModel(
     [ObservableProperty] private string? _errorMessage;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsJoinChoice), nameof(IsJoined))]
+    [NotifyPropertyChangedFor(nameof(NeedsJoinChoice), nameof(IsFirstDevice), nameof(FindsOtherDevices), nameof(IsJoined), nameof(MergeNowHint))]
+    [NotifyCanExecuteChangedFor(nameof(MergeNowCommand))]
     private SyncJoinState _joinState = SyncJoinState.NotConfigured;
 
-    public bool NeedsJoinChoice => JoinState == SyncJoinState.NeedsChoice;
+    /// <summary>Cartella e frase ci sono, ma manca un gesto: finché non c'è, non si unisce niente.</summary>
+    public bool NeedsJoinChoice => IsFirstDevice || FindsOtherDevices;
+    public bool IsFirstDevice => JoinState == SyncJoinState.FirstDevice;
+    public bool FindsOtherDevices => JoinState == SyncJoinState.NeedsChoice;
     public bool IsJoined => JoinState == SyncJoinState.Joined;
+
+    /// <summary>Un'unione o un collegamento in corso: con molte foto dura, e la pagina lo dice.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MergeNowHint))]
+    private bool _isWorking;
+    private int _working;
+
+    /// <summary>La riga sotto «Unisci ora»: che cosa fa, che cosa sta facendo, o che cosa manca prima di poterlo usare.</summary>
+    public string MergeNowHint => IsWorking ? Strings.Sync_Working : JoinState switch
+    {
+        SyncJoinState.Joined => Strings.Sync_MergeNow_Hint,
+        SyncJoinState.NotConfigured => Strings.Sync_Join_MissingConfiguration,
+        _ => Strings.Sync_MergeNow_ConnectFirst,
+    };
+
+    /// <summary>Cartella e frase appena date, e manca il gesto: la vista lo porta sotto gli occhi.</summary>
+    public event EventHandler? JoinNeeded;
+
+    /// <summary>L'unione partita da sé dopo la cartella o la frase, fino allo stato riletto (per i test).</summary>
+    internal Task FollowedRound { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Com'è andata l'ultima «Apri in chiaro» o «Ricifra»: dove sta il file, o perché no. Sta sotto i suoi pulsanti.</summary>
+    [ObservableProperty] private string? _plainMessage;
+    [ObservableProperty] private bool _plainFailed;
 
     public ObservableCollection<string> Status { get; } = [];
     public ObservableCollection<SyncItemToFixViewModel> ItemsToFix { get; } = [];
@@ -105,7 +135,7 @@ public sealed partial class SyncSettingsViewModel(
             if (nudge) scheduler.Nudge();
         }
 #pragma warning disable CA1031 // fire-and-forget: l'errore si mostra nella pagina invece di perdersi
-        catch (Exception ex) { ErrorMessage = ex.Message; }
+        catch (Exception ex) { ErrorMessage = Readable(ex); }
 #pragma warning restore CA1031
     }
 
@@ -115,7 +145,11 @@ public sealed partial class SyncSettingsViewModel(
         _ = PersistAsync(IncludePhotosKey, value, nudge: AutoMerge);
     }
 
-    partial void OnPlainPassphraseChanged(string value) => NotifyPlainCommandsCanExecuteChanged();
+    partial void OnPlainPassphraseChanged(string value)
+    {
+        if (value.Length > 0) PlainMessage = null;   // si sta per rifare
+        NotifyPlainCommandsCanExecuteChanged();
+    }
 
     [RelayCommand]
     private async Task ChooseFolderAsync(CancellationToken ct)
@@ -125,14 +159,41 @@ public sealed partial class SyncSettingsViewModel(
         Folder = picked;
         await settings.SetAsync(FolderKey, picked, ct).ConfigureAwait(true);
         await RefreshSyncStateAsync(ct).ConfigureAwait(true);
-        if (AutoMerge) scheduler.Nudge();
+        AfterConfiguring();
     }
+
+    private void AfterConfiguring()
+    {
+        if (NeedsJoinChoice) JoinNeeded?.Invoke(this, EventArgs.Empty);
+        else if (IsJoined && AutoMerge) FollowedRound = FollowAsync();
+    }
+
+    // Il giro finisce dopo il comando: senza rileggere, la pagina resterebbe su «Nessuna unione finora».
+    private async Task FollowAsync()
+    {
+        SetWorking(true);
+        try
+        {
+            await scheduler.CurrentRun.ConfigureAwait(true);   // era partito senza la cartella o senza la frase
+            scheduler.Nudge(now: true);
+            await scheduler.CurrentRun.ConfigureAwait(true);
+            await RefreshSyncStateAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // errore mostrato nella pagina senza far cadere la finestra
+        catch (Exception ex) { ErrorMessage = Readable(ex); }
+#pragma warning restore CA1031
+        finally { SetWorking(false); }
+    }
+
+    // Un conto, non un sì o no: il giro partito da sé e «Unisci ora» possono accavallarsi.
+    private void SetWorking(bool started) => IsWorking = (_working += started ? 1 : -1) > 0;
 
     [RelayCommand(CanExecute = nameof(CanMergeNow))]
     private async Task MergeNowAsync(CancellationToken ct)
     {
-        if (_isMerging) return;   // ExecuteAsync non consulta CanExecute
+        if (!CanMergeNow()) return;   // ExecuteAsync non consulta CanExecute
         _isMerging = true;
+        SetWorking(true);
         MergeNowCommand.NotifyCanExecuteChanged();
         ErrorMessage = null;
         try
@@ -142,16 +203,17 @@ public sealed partial class SyncSettingsViewModel(
             await RefreshSyncStateAsync(CancellationToken.None).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // errore mostrato nella pagina senza far cadere la finestra
-        catch (Exception ex) { ErrorMessage = ex.Message; }
+        catch (Exception ex) { ErrorMessage = Readable(ex); }
 #pragma warning restore CA1031
         finally
         {
             _isMerging = false;
+            SetWorking(false);
             MergeNowCommand.NotifyCanExecuteChanged();
         }
     }
 
-    private bool CanMergeNow() => !_isMerging;
+    private bool CanMergeNow() => IsJoined && !_isMerging;
 
     [RelayCommand(CanExecute = nameof(CanModifyConnection))]
     private async Task SetPassphraseAsync(CancellationToken ct)
@@ -178,10 +240,10 @@ public sealed partial class SyncSettingsViewModel(
             ConfirmPassphrase = string.Empty;
             PassphraseMessage = Strings.Backup_Settings_Saved;
             await RefreshSyncStateAsync(CancellationToken.None).ConfigureAwait(true);
-            if (AutoMerge) scheduler.Nudge();
+            AfterConfiguring();
         }
 #pragma warning disable CA1031 // errore mostrato nella pagina senza far cadere la finestra
-        catch (Exception ex) { PassphraseMessage = ex.Message; }
+        catch (Exception ex) { PassphraseMessage = Readable(ex); }
 #pragma warning restore CA1031
         finally
         {
@@ -201,7 +263,7 @@ public sealed partial class SyncSettingsViewModel(
 
         _isPlainBusy = true;
         NotifyPlainCommandsCanExecuteChanged();
-        ErrorMessage = null;
+        PlainMessage = null;
         string? tempPath = null;
         try
         {
@@ -214,9 +276,10 @@ public sealed partial class SyncSettingsViewModel(
                 await sync.ExportPlainAsync(rcsync, zip, PlainPassphrase, ct).ConfigureAwait(true);
             File.Move(tempPath, target.Path, overwrite: true);
             await target.CommitAsync(ct).ConfigureAwait(true);
+            (PlainMessage, PlainFailed) = (Fill(Strings.Sync_Plain_Saved, target.DisplayLocation), false);
         }
 #pragma warning disable CA1031 // errore mostrato nella pagina senza far cadere la finestra
-        catch (Exception ex) { ErrorMessage = ex.Message; }
+        catch (Exception ex) { (PlainMessage, PlainFailed) = (ReadablePlain(ex), true); }
 #pragma warning restore CA1031
         finally
         {
@@ -239,7 +302,7 @@ public sealed partial class SyncSettingsViewModel(
 
         _isPlainBusy = true;
         NotifyPlainCommandsCanExecuteChanged();
-        ErrorMessage = null;
+        PlainMessage = null;
         string? tempPath = null;
         try
         {
@@ -253,9 +316,10 @@ public sealed partial class SyncSettingsViewModel(
                 await sync.ReencryptAsync(zip, rcsync, PlainPassphrase, ct).ConfigureAwait(true);
             File.Move(tempPath, target.Path, overwrite: true);
             await target.CommitAsync(ct).ConfigureAwait(true);
+            (PlainMessage, PlainFailed) = (Fill(Strings.Sync_Plain_Saved, target.DisplayLocation), false);
         }
 #pragma warning disable CA1031 // errore mostrato nella pagina senza far cadere la finestra
-        catch (Exception ex) { ErrorMessage = ex.Message; }
+        catch (Exception ex) { (PlainMessage, PlainFailed) = (ReadablePlain(ex), true); }
 #pragma warning restore CA1031
         finally
         {
@@ -290,12 +354,27 @@ public sealed partial class SyncSettingsViewModel(
         SetPassphraseCommand.NotifyCanExecuteChanged();
     }
 
-    private static string JoinRefusalMessage(SyncJoinRefusal reason) => reason switch
+    // Un guasto diventa una frase: le eccezioni parlano inglese e di codice.
+    private static string Readable(Exception ex) => ex switch
     {
-        SyncJoinRefusal.MissingConfiguration => Strings.Sync_Join_MissingConfiguration,
-        SyncJoinRefusal.NoReadablePeer => Strings.Sync_Join_NoPeerFile,
-        _ => Strings.Sync_Join_NoPeerFile,
+        SyncJoinRefusedException { Reason: SyncJoinRefusal.MissingConfiguration } => Strings.Sync_Join_MissingConfiguration,
+        SyncJoinRefusedException => Strings.Sync_Join_NoPeerFile,
+        BackupException { Code: "db_busy_retry_later" } => Strings.Backup_Errors_DbBusy,
+        BackupException backup => Fill(Strings.Backup_Errors_Failed, backup.Code),
+        IOException or UnauthorizedAccessException => Strings.Sync_Errors_Folder,
+        _ => Fill(Strings.Sync_Errors_Failed, ex.Message),
     };
+
+    private static string ReadablePlain(Exception ex) => ex switch
+    {
+        SyncFileException { Error: SyncFileError.CannotOpen } => Strings.Sync_Plain_CannotOpen,
+        SyncFileException { Error: SyncFileError.NotASyncFile } => Strings.Sync_Plain_NotOurs,
+        SyncFormatException { IsNewerMajorVersion: true } => Strings.Sync_Plain_Newer,
+        IOException or UnauthorizedAccessException => Strings.Sync_Plain_Files,
+        _ => Fill(Strings.Sync_Plain_Failed, ex.Message),
+    };
+
+    private static string Fill(string format, string value) => string.Format(CultureInfo.CurrentCulture, format, value);
 
     [RelayCommand(CanExecute = nameof(CanModifyConnection))]
     private async Task DisconnectAsync(CancellationToken ct)
@@ -313,7 +392,7 @@ public sealed partial class SyncSettingsViewModel(
             await RefreshSyncStateAsync(CancellationToken.None).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // errore mostrato nella pagina senza far cadere la finestra
-        catch (Exception ex) { ErrorMessage = ex.Message; }
+        catch (Exception ex) { ErrorMessage = Readable(ex); }
 #pragma warning restore CA1031
         finally
         {
@@ -332,13 +411,10 @@ public sealed partial class SyncSettingsViewModel(
         {
             if (!await confirm.ConfirmAsync(Strings.Sync_Join_Confirm_Title, Strings.Sync_Join_Confirm_Message, Strings.Confirm_UseTheirData).ConfigureAwait(true))
                 return;
-            ErrorMessage = null;
-            await sync.JoinAsync(SyncJoinChoice.StartFromOthers, CancellationToken.None).ConfigureAwait(true);
-            await RefreshSyncStateAsync(CancellationToken.None).ConfigureAwait(true);
+            await JoinAsync(SyncJoinChoice.StartFromOthers).ConfigureAwait(true);
         }
-        catch (SyncJoinRefusedException ex) { ErrorMessage = JoinRefusalMessage(ex.Reason); }
 #pragma warning disable CA1031 // errore mostrato nella pagina senza far cadere la finestra
-        catch (Exception ex) { ErrorMessage = ex.Message; }
+        catch (Exception ex) { ErrorMessage = Readable(ex); }
 #pragma warning restore CA1031
         finally
         {
@@ -353,21 +429,36 @@ public sealed partial class SyncSettingsViewModel(
         if (_isJoining) return;   // ExecuteAsync non consulta CanExecute
         _isJoining = true;
         NotifyConnectionCommandsCanExecuteChanged();
-        ErrorMessage = null;
         try
         {
-            await sync.JoinAsync(SyncJoinChoice.KeepThisDeviceToo, CancellationToken.None).ConfigureAwait(true);
-            await RefreshSyncStateAsync(CancellationToken.None).ConfigureAwait(true);
+            if (IsFirstDevice)
+            {
+                // Il cloud ci mette minuti: intanto può essere arrivato il file di un altro, e allora c'è da scegliere.
+                await RefreshSyncStateAsync(CancellationToken.None).ConfigureAwait(true);
+                if (!IsFirstDevice) return;
+            }
+            await JoinAsync(SyncJoinChoice.KeepThisDeviceToo).ConfigureAwait(true);
         }
-        catch (SyncJoinRefusedException ex) { ErrorMessage = JoinRefusalMessage(ex.Reason); }
 #pragma warning disable CA1031 // errore mostrato nella pagina senza far cadere la finestra
-        catch (Exception ex) { ErrorMessage = ex.Message; }
+        catch (Exception ex) { ErrorMessage = Readable(ex); }
 #pragma warning restore CA1031
         finally
         {
             _isJoining = false;
             NotifyConnectionCommandsCanExecuteChanged();
         }
+    }
+
+    private async Task JoinAsync(SyncJoinChoice choice)
+    {
+        ErrorMessage = null;
+        SetWorking(true);
+        try
+        {
+            await sync.JoinAsync(choice, CancellationToken.None).ConfigureAwait(true);
+            await RefreshSyncStateAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+        finally { SetWorking(false); }
     }
 
     private async Task RefreshSyncStateAsync(CancellationToken ct)
@@ -409,7 +500,7 @@ public sealed partial class SyncSettingsViewModel(
             await RefreshSyncStateAsync(CancellationToken.None).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // errore mostrato nella pagina senza far cadere la finestra
-        catch (Exception ex) { ErrorMessage = ex.Message; }
+        catch (Exception ex) { ErrorMessage = Readable(ex); }
 #pragma warning restore CA1031
     }
 
@@ -469,8 +560,9 @@ public sealed partial class SyncSettingsViewModel(
         {
             var local = TimeZoneInfo.ConvertTime(writtenAt, clock.LocalTimeZone);
             var today = TimeZoneInfo.ConvertTime(clock.UtcNow, clock.LocalTimeZone).Date;
-            var formatted = local.Date == today ? local.ToString("t", culture) : local.ToString("g", culture);
-            return string.Format(culture, Strings.Sync_Status_Peer, peer.DeviceName, formatted);
+            return local.Date == today
+                ? string.Format(culture, Strings.Sync_Status_Peer, peer.DeviceName, local.ToString("t", culture))
+                : string.Format(culture, Strings.Sync_Status_Peer_OtherDay, peer.DeviceName, local.ToString("g", culture));
         }
 
         return string.Format(culture, Strings.Sync_Status_Peer, peer.DeviceName, Strings.Sync_Status_Never);

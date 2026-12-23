@@ -103,7 +103,7 @@ public partial class EditorPane : UserControl
         HomeBlock.IsVisible = !group && AnyRow(HomeBlock);
         ForChildrenBlock.IsVisible = group;
         ContentBlock.IsVisible = group;
-        SaveTemplateBlock.IsVisible = group;
+        SaveTemplateHelp.Text = group ? Strings.Editor_Group_SaveTemplate_Help : Strings.Editor_Habit_SaveTemplate_Help;
         AdvancedBlock.IsVisible = AnyRow(AdvancedRows);
     }
 }

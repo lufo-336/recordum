@@ -128,6 +128,13 @@ public sealed class ShellFixture
     public static async Task<(MainWindow Window, MainWindowViewModel Vm)> OpenMainWindowAsync(MainWindowViewModel vm)
     {
         var window = new MainWindow(vm);
+        // L'app ne apre una sola e poi esce; qui il database è di tutta la classe: una Home rimasta in ascolto si rilegge a ogni
+        // registrazione delle prove dopo, e con cinquanta finestre chiuse una prova da un secondo ne chiedeva cinque.
+        window.Closed += (_, _) =>
+        {
+            vm.Home.Dispose();
+            vm.Workspace.Dispose();
+        };
         window.Show();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();

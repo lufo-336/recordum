@@ -158,7 +158,7 @@ public class ActionQuickAddViewModelTests
 
         await sut.SaveAsync();
 
-        sut.ErrorMessage.Should().Be("boom");
+        sut.ErrorMessage.Should().Be(Strings.QuickAdd_Error_Unexpected);
         sut.IsSaving.Should().BeFalse();
     }
 }

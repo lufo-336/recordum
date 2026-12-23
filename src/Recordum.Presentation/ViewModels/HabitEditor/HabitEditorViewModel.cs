@@ -297,24 +297,24 @@ public sealed partial class HabitEditorViewModel : ObservableObject
         SaveAsTemplateCommand.NotifyCanExecuteChanged();
     }
 
-    // ===== Salva come modello (gruppo) =====
+    // ===== Salva come modello =====
 
     private readonly IHabitTemplateService? _templates;
 
-    /// <summary>Il gruppo com'è adesso sta fra i modelli: la riga lo dice, e il comando non ne fa un secondo uguale. Torna falso
-    /// a ogni modifica, sua o delle figlie (<c>HabitScreenViewModel</c>).</summary>
+    /// <summary>L'abitudine o il gruppo com'è adesso sta fra i modelli: la riga lo dice, e il comando non ne fa un secondo uguale.
+    /// Torna falso a ogni modifica, sua o delle figlie (<c>HabitScreenViewModel</c>).</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveAsTemplateCommand))]
     private bool _templateSaved;
 
-    private bool CanSaveAsTemplate() => _templates is not null && Node is { NodeType: NodeType.Group } && !TemplateSaved;
+    private bool CanSaveAsTemplate() => _templates is not null && Node is not null && !TemplateSaved;
 
     [RelayCommand(CanExecute = nameof(CanSaveAsTemplate))]
     private async Task SaveAsTemplateAsync()
     {
-        if (!CanSaveAsTemplate() || Node is not { } group || _templates is not { } templates) return;   // ExecuteAsync non consulta CanExecute
+        if (!CanSaveAsTemplate() || Node is not { } node || _templates is not { } templates) return;   // ExecuteAsync non consulta CanExecute
         var generation = _loadGeneration;
-        await ApplyHeaderAsync(() => templates.CreateFromNodeAsync(group.Id).AsTask());
+        await ApplyHeaderAsync(() => templates.CreateFromNodeAsync(node.Id).AsTask());
         if (generation == _loadGeneration) TemplateSaved = HeaderStatus == EditorStatus.Saved;
     }
 
@@ -443,7 +443,7 @@ public sealed partial class HabitEditorViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            HeaderError = ex.Message;
+            HeaderError = SaveFailure.Cause(ex) ?? Strings.Save_Error_Unexpected;
             HeaderStatus = EditorStatus.Error;
         }
     }

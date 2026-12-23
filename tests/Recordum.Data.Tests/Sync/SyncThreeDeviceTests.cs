@@ -350,6 +350,7 @@ public sealed class SyncThreeDeviceTests(ITestOutputHelper output)
             new SyncRunState(),
             clock,
             identity,
+            new RecordingEventBus(),
             appVersion: "test",
             machineName: name);
 

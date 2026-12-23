@@ -18,24 +18,28 @@ public sealed class FakeHabitNodeService : IHabitNodeService
     public List<Guid> SoftDeleted { get; } = new();
     public ValueTask SoftDeleteAsync(Guid id, CancellationToken ct = default)
     { SoftDeleted.Add(id); return ValueTask.CompletedTask; }
-    public ValueTask RestoreAsync(Guid id, CancellationToken ct = default) => ValueTask.CompletedTask;
+    public List<Guid> Restored { get; } = new();
+    public ValueTask RestoreAsync(Guid id, CancellationToken ct = default) { Restored.Add(id); return ValueTask.CompletedTask; }
     public ValueTask<HabitNode?> GetAsync(Guid id, CancellationToken ct = default) => ValueTask.FromResult<HabitNode?>(null);
     public ValueTask SetPinScopeAsync(Guid id, PinScope scope, CancellationToken ct = default) => ValueTask.CompletedTask;
-    public ValueTask SetArchivedAsync(Guid id, bool archived, CancellationToken ct = default) => ValueTask.CompletedTask;
+    public List<(Guid Id, bool Archived)> ArchivedCalls { get; } = new();
+    public ValueTask SetArchivedAsync(Guid id, bool archived, CancellationToken ct = default) { ArchivedCalls.Add((id, archived)); return ValueTask.CompletedTask; }
 }
 
 public sealed class FakePurgeService : IPurgeService
 {
-    public ValueTask PurgeSubtreeAsync(Guid id, CancellationToken ct = default) => ValueTask.CompletedTask;
+    public List<Guid> Purged { get; } = new();
+    public ValueTask PurgeSubtreeAsync(Guid id, CancellationToken ct = default) { Purged.Add(id); return ValueTask.CompletedTask; }
 }
 
 public sealed class FakeHabitTreeQueryService : IHabitTreeQueryService
 {
     public List<HomeTreeRow> Rows { get; } = new();
+    public List<HomeTreeRow> Trash { get; } = new();
     public ValueTask<IReadOnlyList<HomeTreeRow>> GetHomeTreeAsync(CancellationToken ct = default)
         => ValueTask.FromResult<IReadOnlyList<HomeTreeRow>>(Rows);
     public ValueTask<IReadOnlyList<HomeTreeRow>> GetTrashTreeAsync(CancellationToken ct = default)
-        => ValueTask.FromResult<IReadOnlyList<HomeTreeRow>>(Array.Empty<HomeTreeRow>());
+        => ValueTask.FromResult<IReadOnlyList<HomeTreeRow>>(Trash.ToList());
 }
 
 public static class RowFixture

@@ -460,11 +460,15 @@ public class NotesViewModelTests
         var habitId = Guid.NewGuid();
         var note = new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "v2", UpdatedAtMs = 5 };
         svc.Store[note.Id] = note;
-        svc.Versions[note.Id] = [ new Recordum.Core.Abstractions.Services.Dtos.NoteVersion(Guid.NewGuid(), "v1", new DateTime(2026, 6, 1, 9, 0, 0, DateTimeKind.Utc)) ];
+        svc.Versions[note.Id] =
+        [
+            new Recordum.Core.Abstractions.Services.Dtos.NoteVersion(Guid.NewGuid(), "v1", new DateTime(2026, 6, 1, 9, 0, 0, DateTimeKind.Utc)),
+            new Recordum.Core.Abstractions.Services.Dtos.NoteVersion(Guid.NewGuid(), "v2", new DateTime(2026, 6, 2, 9, 0, 0, DateTimeKind.Utc)),
+        ];
         await sut.LoadAsync(habitId, DayBoundary.Utc);
         await sut.ShowHistoryCommand.ExecuteAsync(sut.Notes.Single());
 
-        sut.History.SelectedVersion = sut.History.Versions[0];
+        sut.History.SelectedVersion = sut.History.Versions[1];
         await sut.History.RestoreCommand.ExecuteAsync(null);
 
         sut.IsShowingHistory.Should().BeFalse();

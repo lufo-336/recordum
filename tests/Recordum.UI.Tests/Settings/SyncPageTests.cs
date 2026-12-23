@@ -35,11 +35,15 @@ public class SyncPageTests
     private sealed class FakeSyncService(SyncJoinState joinState) : ISyncService
     {
         public SyncJoinState State { get; set; } = joinState;
+        public SyncJoinState AfterPassphrase { get; set; } = joinState;
+        public Exception? NextRun { get; set; }
+        public Exception? NextDisconnect { get; set; }
         public List<SyncItemToFix> Items { get; set; } = [];
         public List<Guid> AcceptedRepairs { get; } = [];
 
-        public Task<SyncRunResult> RunAsync(CancellationToken ct) =>
-            Task.FromResult(new SyncRunResult(true, true, []));
+        public Task<SyncRunResult> RunAsync(CancellationToken ct) => NextRun is { } ex
+            ? Task.FromException<SyncRunResult>(ex)
+            : Task.FromResult(new SyncRunResult(true, true, []));
 
         public Task<SyncStatus> GetStatusAsync(CancellationToken ct) =>
             Task.FromResult(new SyncStatus(
@@ -58,10 +62,15 @@ public class SyncPageTests
             return Task.CompletedTask;
         }
 
-        public Task SetPassphraseAsync(string passphrase, CancellationToken ct) => Task.CompletedTask;
+        public Task SetPassphraseAsync(string passphrase, CancellationToken ct) { State = AfterPassphrase; return Task.CompletedTask; }
         public Task<SyncJoinState> GetJoinStateAsync(CancellationToken ct) => Task.FromResult(State);
         public Task JoinAsync(SyncJoinChoice choice, CancellationToken ct) { State = SyncJoinState.Joined; return Task.CompletedTask; }
-        public Task DisconnectAsync(CancellationToken ct) { State = SyncJoinState.NotConfigured; return Task.CompletedTask; }
+        public Task DisconnectAsync(CancellationToken ct)
+        {
+            if (NextDisconnect is { } ex) return Task.FromException(ex);
+            State = SyncJoinState.NotConfigured;
+            return Task.CompletedTask;
+        }
         public Task ExportPlainAsync(Stream rcsync, Stream zipOut, string passphrase, CancellationToken ct) => Task.CompletedTask;
         public Task ReencryptAsync(Stream zipIn, Stream rcsyncOut, string passphrase, CancellationToken ct) => Task.CompletedTask;
     }
@@ -151,6 +160,144 @@ public class SyncPageTests
             window.Close();
             await shown;
         }
+    }
+
+    private static Rect InWindow(Control c, Window w) => new(c.TranslatePoint(default, w)!.Value, c.Bounds.Size);
+
+    /// <summary>Alla misura di partenza della finestra il riquadro stava in fondo, fuori vista: la frase diceva «Salvato.» e «Unisci ora»
+    /// non univa niente, senza dirlo.</summary>
+    [AvaloniaTheory]
+    [InlineData(SyncJoinState.FirstDevice)]
+    [InlineData(SyncJoinState.NeedsChoice)]
+    public async Task The_step_that_is_missing_comes_into_sight(SyncJoinState state)
+    {
+        using var culture = TestCulture.Pin();
+        var sync = new FakeSyncService(SyncJoinState.NotConfigured) { AfterPassphrase = state };
+        var host = new PrivateDbHost($"sync-step-{state}", s =>
+        {
+            s.AddSingleton<IThemeService>(new RecordingTheme());
+            s.AddSingleton<ISyncService>(sync);
+        });
+        var (window, shown) = await SettingsHarness.OpenAsync(host.Provider, SettingsCategoryId.Sync, width: 860, height: 640);
+        try
+        {
+            var page = Page<SyncPage>(window);
+            var vm = (SyncSettingsViewModel)page.DataContext!;
+            Find<Button>(page, "MergeNowButton").IsEffectivelyEnabled.Should().BeFalse();
+            Find<TextBlock>(page, "MergeNowHint").Text.Should().Be("Prima scegli la cartella e imposta la frase dell'unione.");
+
+            (vm.NewPassphrase, vm.ConfirmPassphrase) = ("una frase lunga", "una frase lunga");
+            await vm.SetPassphraseCommand.ExecuteAsync(null);
+            for (var i = 0; i < 3; i++) PrivateDbHost.Pump();
+
+            var section = Find<Border>(page, "JoinSection");
+            section.IsEffectivelyVisible.Should().BeTrue();
+            var r = InWindow(section, window);
+            r.Top.Should().BeGreaterThanOrEqualTo(0);
+            r.Bottom.Should().BeLessThanOrEqualTo(640);
+            Find<Button>(page, "JoinFirstButton").IsEffectivelyVisible.Should().Be(state == SyncJoinState.FirstDevice);
+            Find<Button>(page, "JoinStartFromOthersButton").IsEffectivelyVisible.Should().Be(state == SyncJoinState.NeedsChoice);
+            ScreenshotProbeTests.Capture(window, $"settings-sync-step-{state}");
+        }
+        finally
+        {
+            window.Close();
+            await shown;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task The_plain_file_says_under_its_buttons_how_it_went()
+    {
+        using var culture = TestCulture.Pin();
+        var (window, shown) = await OpenAsync(NewHost("sync-plain", SyncJoinState.Joined));
+        try
+        {
+            var page = Page<SyncPage>(window);
+            var vm = (SyncSettingsViewModel)page.DataContext!;
+            var feedback = Find<TextBlock>(page, "PlainFeedback");
+            feedback.IsVisible.Should().BeFalse();
+
+            vm.PlainMessage = "Salvato in /casa/prova.zip";
+            PrivateDbHost.Pump();
+            feedback.IsEffectivelyVisible.Should().BeTrue();
+            var (buttons, hint) = (InWindow(Find<Button>(page, "ExportPlainButton"), window), InWindow(Find<TextBlock>(page, "PlainHint"), window));
+            InWindow(feedback, window).Top.Should().BeInRange(buttons.Bottom, hint.Top);
+            var normal = feedback.Foreground;
+
+            vm.PlainFailed = true;
+            PrivateDbHost.Pump();
+            feedback.Foreground.Should().NotBe(normal);
+        }
+        finally
+        {
+            window.Close();
+            await shown;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task What_went_wrong_is_in_sight()
+    {
+        using var culture = TestCulture.Pin();
+        var host = new PrivateDbHost("sync-error", s =>
+        {
+            s.AddSingleton<IThemeService>(new RecordingTheme());
+            s.AddSingleton<ISyncService>(new FakeSyncService(SyncJoinState.Joined) { NextRun = new IOException("La cartella non c'è.") });
+        });
+        var (window, shown) = await SettingsHarness.OpenAsync(host.Provider, SettingsCategoryId.Sync, width: 860, height: 640);
+        try
+        {
+            var page = Page<SyncPage>(window);
+            await ((SyncSettingsViewModel)page.DataContext!).MergeNowCommand.ExecuteAsync(null);
+            for (var i = 0; i < 3; i++) PrivateDbHost.Pump();
+
+            var error = Find<TextBlock>(page, "ErrorText");
+            error.IsEffectivelyVisible.Should().BeTrue();
+            InWindow(error, window).Bottom.Should().BeInRange(1, 640);
+        }
+        finally
+        {
+            window.Close();
+            await shown;
+        }
+    }
+
+    /// <summary>«Scollega» è l'ultimo della pagina, e l'errore sta accanto allo stato, in alto.</summary>
+    [AvaloniaFact]
+    public async Task What_went_wrong_at_the_bottom_is_brought_into_sight()
+    {
+        using var culture = TestCulture.Pin();
+        var host = new PrivateDbHost("sync-error-bottom", s =>
+        {
+            s.AddSingleton<IThemeService>(new RecordingTheme());
+            s.AddSingleton<IConfirmationDialog>(new Yes());
+            s.AddSingleton<ISyncService>(new FakeSyncService(SyncJoinState.Joined) { NextDisconnect = new InvalidOperationException("boom") });
+        });
+        var (window, shown) = await SettingsHarness.OpenAsync(host.Provider, SettingsCategoryId.Sync, width: 640, height: 420);
+        try
+        {
+            var page = Page<SyncPage>(window);
+            window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "PageScroll").ScrollToEnd();
+            PrivateDbHost.Pump();
+            var error = Find<TextBlock>(page, "ErrorText");
+
+            await ((SyncSettingsViewModel)page.DataContext!).DisconnectCommand.ExecuteAsync(null);
+            for (var i = 0; i < 3; i++) PrivateDbHost.Pump();
+
+            error.IsEffectivelyVisible.Should().BeTrue();
+            InWindow(error, window).Top.Should().BeInRange(1, 420);
+        }
+        finally
+        {
+            window.Close();
+            await shown;
+        }
+    }
+
+    private sealed class Yes : IConfirmationDialog
+    {
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) => Task.FromResult(true);
     }
 
     [AvaloniaTheory]

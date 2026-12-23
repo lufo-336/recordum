@@ -23,7 +23,7 @@ public sealed class AbstinenceQuickActionHandler(
         var state = await abstinence.GetStateAsync(habitNodeId, ct).ConfigureAwait(false);
         if (state.Status == AbstinenceStatus.Abstaining) return QuickActionResult.OpenSheetOrScreen;
 
-        var periodId = await abstinence.StartAsync(habitNodeId, ct).ConfigureAwait(false);
+        var periodId = await abstinence.StartAsync(habitNodeId, ct: ct).ConfigureAwait(false);
         // null: un altro tocco l'ha aperto nel frattempo; registrato comunque, ma non è nostro da annullare.
         return new QuickActionResult(
             QuickActionOutcomeKind.AbstinenceStarted,

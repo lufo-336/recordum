@@ -285,12 +285,12 @@ public sealed class GroupGoalSectionTests : IDisposable
         var sut = await OpenAsync();
         sut.IsOn = true;
         await SavedAsync();
-        _goals.NextException = new InvalidOperationException("disco pieno");
+        _goals.NextException = new InvalidOperationException("raw internal text");
 
         sut.IsOn = false;
 
         (await SavedAsync()).Should().NotBeNull();
-        (sut.IsOn, sut.HasGoal, sut.Status, sut.ErrorMessage).Should().Be((true, true, EditorStatus.Error, "disco pieno"));
+        (sut.IsOn, sut.HasGoal, sut.Status, sut.ErrorMessage).Should().Be((true, true, EditorStatus.Error, Strings.Save_Error_Unexpected));
     }
 
     /// <summary>«Ogni giorno» si salva come uno su uno: passando a una settimana non diventa «un giorno su sette».</summary>

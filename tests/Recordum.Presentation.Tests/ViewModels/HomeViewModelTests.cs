@@ -345,19 +345,6 @@ public class HomeViewModelTests
     }
 
     [Fact]
-    public async Task Hierarchy_is_flat_in_Archived_and_Trash()
-    {
-        var groupId = NewId("g");
-        _query.HomeRows.Add(SampleRow(name: "G", id: groupId, type: null, archived: true));
-        _query.HomeRows.Add(SampleRow(name: "c", parent: groupId, archived: true));
-        var sut = CreateSut();
-        await sut.LoadCommand.ExecuteAsync(null);
-        await sut.SwitchTabCommand.ExecuteAsync(HomeTab.Archived);
-
-        sut.Rows.All(r => r.IndentLevel == 0).Should().BeTrue();
-    }
-
-    [Fact]
     public async Task SoftDelete_removes_row_from_active_list_without_tab_switch()
     {
         _query.HomeRows.Add(SampleRow(name: "keep"));
@@ -785,21 +772,6 @@ public class HomeViewModelTests
 
         sut.Roots.Should().ContainSingle();
         sut.Roots.Single().Children.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task NonActive_tabs_put_every_row_in_roots()
-    {
-        var g = Guid.NewGuid();
-        _query.TrashRows.Add(SampleRow(name: "G", type: null, id: g));
-        _query.TrashRows.Add(SampleRow(name: "h1", parent: g));
-        var sut = CreateSut();
-        await sut.LoadCommand.ExecuteAsync(null);
-
-        await sut.SwitchTabCommand.ExecuteAsync(HomeTab.Trash);
-
-        sut.Roots.Should().HaveCount(2);
-        sut.Roots.Should().OnlyContain(r => r.Children.Count == 0);
     }
 
     [Fact]

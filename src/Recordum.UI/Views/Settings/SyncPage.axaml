@@ -12,6 +12,10 @@
       <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
+    <Style Selector="TextBlock.failed">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
     <Style Selector="Button.item-open:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
     </Style>
@@ -19,105 +23,24 @@
   <StackPanel>
     <StackPanel Spacing="6">
 
-      <!-- 1. Unisci automaticamente -->
+      <!-- Unisci automaticamente -->
       <CheckBox x:Name="AutoMergeBox" Content="{x:Static res:Strings.Sync_AutoMerge_Label}"
                 IsChecked="{CompiledBinding AutoMerge, Mode=TwoWay}"/>
       <TextBlock x:Name="AutoMergeHint" Classes="hint" Text="{x:Static res:Strings.Sync_AutoMerge_Hint}"/>
 
-      <!-- 2. Unisci ora -->
+      <!-- Unisci ora -->
       <StackPanel Spacing="4" Margin="0,8,0,0">
         <Button x:Name="MergeNowButton" Classes="primary" HorizontalAlignment="Left"
                 Content="{x:Static res:Strings.Sync_MergeNow_Label}"
                 Command="{CompiledBinding MergeNowCommand}"/>
-        <TextBlock x:Name="MergeNowHint" Classes="hint" Text="{x:Static res:Strings.Sync_MergeNow_Hint}"/>
+        <TextBlock x:Name="MergeNowHint" Classes="hint" Text="{CompiledBinding MergeNowHint}"/>
       </StackPanel>
 
-      <!-- 3. Unisci anche le foto -->
+      <!-- Unisci anche le foto -->
       <CheckBox x:Name="IncludePhotosBox" Margin="0,8,0,0"
                 Content="{x:Static res:Strings.Sync_IncludePhotos_Label}"
                 IsChecked="{CompiledBinding IncludePhotos, Mode=TwoWay}"/>
       <TextBlock x:Name="IncludePhotosHint" Classes="hint" Text="{x:Static res:Strings.Sync_IncludePhotos_Hint}"/>
-
-      <!-- 4. Cartella -->
-      <TextBlock FontWeight="SemiBold" Margin="0,12,0,0" Text="{x:Static res:Strings.Sync_Folder_Label}"/>
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <TextBox x:Name="FolderBox" IsReadOnly="True" Text="{CompiledBinding Folder}"
-                 PlaceholderText="{x:Static res:Strings.Sync_Folder_None}"
-                 AutomationProperties.Name="{x:Static res:Strings.Sync_Folder_Label}">
-          <TextBox.Styles>
-            <Style Selector="TextBox#FolderBox /template/ TextBlock#PART_Placeholder">
-              <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-              <Setter Property="MaxWidth" Value="{Binding $parent[ScrollViewer].Bounds.Width}"/>
-            </Style>
-          </TextBox.Styles>
-        </TextBox>
-        <Button x:Name="ChooseFolderButton" Grid.Column="1" Content="{x:Static res:Strings.Sync_Folder_Choose}"
-                Command="{CompiledBinding ChooseFolderCommand}"/>
-      </Grid>
-      <TextBlock x:Name="FolderHint" Classes="hint" Text="{x:Static res:Strings.Sync_Folder_Hint}"/>
-
-      <!-- 5. Frase dell'unione -->
-      <TextBlock FontWeight="SemiBold" Margin="0,12,0,0" Text="{x:Static res:Strings.Sync_Passphrase_Label}"/>
-      <sec:SecretTextBox x:Name="NewPassphraseBox" PasswordChar="●" Text="{CompiledBinding NewPassphrase, Mode=TwoWay}"
-               PlaceholderText="{x:Static res:Strings.Backup_Create_Passphrase}"
-               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
-      <sec:SecretTextBox x:Name="ConfirmPassphraseBox" PasswordChar="●" Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}"
-               PlaceholderText="{x:Static res:Strings.Backup_Create_Confirm}"
-               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
-      <Button x:Name="SetPassphraseButton" HorizontalAlignment="Left"
-              Content="{x:Static res:Strings.Sync_Passphrase_Set}"
-              Command="{CompiledBinding SetPassphraseCommand}"/>
-      <TextBlock x:Name="PassphraseFeedback" Classes="hint"
-                 IsVisible="{CompiledBinding PassphraseMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                 Text="{CompiledBinding PassphraseMessage}"/>
-      <TextBlock x:Name="PassphraseHint" Classes="hint" Text="{x:Static res:Strings.Sync_Passphrase_Hint}"/>
-
-      <!-- 6. Apri in chiaro / Ricifra -->
-      <TextBlock FontWeight="SemiBold" Margin="0,12,0,0" Text="{x:Static res:Strings.Sync_Plain_Label}"/>
-      <sec:SecretTextBox x:Name="PlainPassphraseBox" PasswordChar="●" Text="{CompiledBinding PlainPassphrase, Mode=TwoWay}"
-               PlaceholderText="{x:Static res:Strings.Backup_Create_Passphrase}"
-               AutomationProperties.Name="{x:Static res:Strings.Sync_Plain_Label}"/>
-      <WrapPanel Orientation="Horizontal">
-        <Button x:Name="ExportPlainButton" Margin="0,0,8,4"
-                Content="{x:Static res:Strings.Sync_Plain_Export}"
-                Command="{CompiledBinding ExportPlainCommand}"/>
-        <Button x:Name="ReencryptButton" Margin="0,0,0,4"
-                Content="{x:Static res:Strings.Sync_Plain_Reencrypt}"
-                Command="{CompiledBinding ReencryptCommand}"/>
-      </WrapPanel>
-      <TextBlock x:Name="PlainHint" Classes="hint" Text="{x:Static res:Strings.Sync_Plain_Hint}"/>
-
-      <!-- 7. Collegamento (solo se JoinState == NeedsChoice) -->
-      <Border x:Name="JoinSection" IsVisible="{CompiledBinding NeedsJoinChoice}"
-              Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}"
-              BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,12,0,0">
-        <StackPanel Spacing="6">
-          <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.Sync_Join_Label}"/>
-          <TextBlock x:Name="JoinHint" Classes="hint" Text="{x:Static res:Strings.Sync_Join_Hint}"/>
-          <Button x:Name="JoinStartFromOthersButton" Classes="primary" HorizontalAlignment="Left" Margin="0,4,0,0"
-                  Content="{x:Static res:Strings.Sync_Join_StartFromOthers}"
-                  Command="{CompiledBinding JoinStartFromOthersCommand}"/>
-          <TextBlock x:Name="JoinStartFromOthersHint" Classes="hint"
-                     Text="{x:Static res:Strings.Sync_Join_StartFromOthers_Hint}"/>
-          <Button x:Name="JoinKeepBothButton" HorizontalAlignment="Left" Margin="0,6,0,0"
-                  Content="{x:Static res:Strings.Sync_Join_KeepBoth}"
-                  Command="{CompiledBinding JoinKeepBothCommand}"/>
-          <TextBlock x:Name="JoinKeepBothHint" Classes="hint"
-                     Text="{x:Static res:Strings.Sync_Join_KeepBoth_Hint}"/>
-        </StackPanel>
-      </Border>
-
-      <!-- 8. Scollega questo dispositivo -->
-      <StackPanel Spacing="4" Margin="0,12,0,0">
-        <Button x:Name="DisconnectButton" HorizontalAlignment="Left"
-                Content="{x:Static res:Strings.Sync_Disconnect_Label}"
-                Command="{CompiledBinding DisconnectCommand}"/>
-        <TextBlock x:Name="DisconnectHint" Classes="hint" Text="{x:Static res:Strings.Sync_Disconnect_Hint}"/>
-      </StackPanel>
-
-      <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
-                 IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                 Text="{CompiledBinding ErrorMessage}"/>
 
       <!-- Stato -->
       <StackPanel x:Name="StatusSection" Spacing="4" Margin="0,12,0,0">
@@ -222,6 +145,113 @@
             </ItemsControl>
           </StackPanel>
         </StackPanel>
+      </StackPanel>
+
+      <!-- L'errore, accanto allo stato; finché manca il collegamento sta nel suo riquadro. -->
+      <TextBlock x:Name="ErrorText" Classes="failed" AutomationProperties.LiveSetting="Assertive" Text="{CompiledBinding ErrorMessage}">
+        <TextBlock.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="ErrorMessage" Converter="{x:Static ObjectConverters.IsNotNull}"/>
+            <Binding Path="!NeedsJoinChoice"/>
+          </MultiBinding>
+        </TextBlock.IsVisible>
+      </TextBlock>
+
+      <!-- Cartella -->
+      <TextBlock FontWeight="SemiBold" Margin="0,12,0,0" Text="{x:Static res:Strings.Sync_Folder_Label}"/>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBox x:Name="FolderBox" IsReadOnly="True" Text="{CompiledBinding Folder}"
+                 PlaceholderText="{x:Static res:Strings.Sync_Folder_None}"
+                 AutomationProperties.Name="{x:Static res:Strings.Sync_Folder_Label}">
+          <TextBox.Styles>
+            <Style Selector="TextBox#FolderBox /template/ TextBlock#PART_Placeholder">
+              <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+              <Setter Property="MaxWidth" Value="{Binding $parent[ScrollViewer].Bounds.Width}"/>
+            </Style>
+          </TextBox.Styles>
+        </TextBox>
+        <Button x:Name="ChooseFolderButton" Grid.Column="1" Content="{x:Static res:Strings.Sync_Folder_Choose}"
+                Command="{CompiledBinding ChooseFolderCommand}"/>
+      </Grid>
+      <TextBlock x:Name="FolderHint" Classes="hint" Text="{x:Static res:Strings.Sync_Folder_Hint}"/>
+
+      <!-- Frase dell'unione -->
+      <TextBlock FontWeight="SemiBold" Margin="0,12,0,0" Text="{x:Static res:Strings.Sync_Passphrase_Label}"/>
+      <sec:SecretTextBox x:Name="NewPassphraseBox" PasswordChar="●" Text="{CompiledBinding NewPassphrase, Mode=TwoWay}"
+               PlaceholderText="{x:Static res:Strings.Backup_Create_Passphrase}"
+               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
+      <sec:SecretTextBox x:Name="ConfirmPassphraseBox" PasswordChar="●" Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}"
+               PlaceholderText="{x:Static res:Strings.Backup_Create_Confirm}"
+               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
+      <Button x:Name="SetPassphraseButton" HorizontalAlignment="Left"
+              Content="{x:Static res:Strings.Sync_Passphrase_Set}"
+              Command="{CompiledBinding SetPassphraseCommand}"/>
+      <TextBlock x:Name="PassphraseFeedback" Classes="hint"
+                 IsVisible="{CompiledBinding PassphraseMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 Text="{CompiledBinding PassphraseMessage}"/>
+      <TextBlock x:Name="PassphraseHint" Classes="hint" Text="{x:Static res:Strings.Sync_Passphrase_Hint}"/>
+
+      <!-- Collegamento: solo finché manca il gesto. Subito sotto la frase, perché è ciò che viene dopo. -->
+      <Border x:Name="JoinSection" IsVisible="{CompiledBinding NeedsJoinChoice}"
+              Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}"
+              BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,12,0,0">
+        <StackPanel Spacing="6">
+          <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.Sync_Join_Label}"/>
+
+          <StackPanel x:Name="FirstDevicePanel" Spacing="6" IsVisible="{CompiledBinding IsFirstDevice}">
+            <TextBlock x:Name="JoinFirstHint" Classes="hint" Text="{x:Static res:Strings.Sync_Join_First_Hint}"/>
+            <Button x:Name="JoinFirstButton" Classes="primary" HorizontalAlignment="Left" Margin="0,4,0,0"
+                    Content="{x:Static res:Strings.Sync_Join_First}"
+                    Command="{CompiledBinding JoinKeepBothCommand}"/>
+            <TextBlock x:Name="JoinFirstNext" Classes="hint" Text="{x:Static res:Strings.Sync_Join_First_Next}"/>
+          </StackPanel>
+
+          <StackPanel x:Name="JoinChoicePanel" Spacing="6" IsVisible="{CompiledBinding FindsOtherDevices}">
+            <TextBlock x:Name="JoinHint" Classes="hint" Text="{x:Static res:Strings.Sync_Join_Hint}"/>
+            <Button x:Name="JoinStartFromOthersButton" Classes="primary" HorizontalAlignment="Left" Margin="0,4,0,0"
+                    Content="{x:Static res:Strings.Sync_Join_StartFromOthers}"
+                    Command="{CompiledBinding JoinStartFromOthersCommand}"/>
+            <TextBlock x:Name="JoinStartFromOthersHint" Classes="hint"
+                       Text="{x:Static res:Strings.Sync_Join_StartFromOthers_Hint}"/>
+            <Button x:Name="JoinKeepBothButton" HorizontalAlignment="Left" Margin="0,6,0,0"
+                    Content="{x:Static res:Strings.Sync_Join_KeepBoth}"
+                    Command="{CompiledBinding JoinKeepBothCommand}"/>
+            <TextBlock x:Name="JoinKeepBothHint" Classes="hint"
+                       Text="{x:Static res:Strings.Sync_Join_KeepBoth_Hint}"/>
+          </StackPanel>
+
+          <TextBlock x:Name="JoinWorking" Text="{x:Static res:Strings.Sync_Working}" IsVisible="{CompiledBinding IsWorking}"/>
+          <TextBlock x:Name="JoinErrorText" Classes="failed" AutomationProperties.LiveSetting="Assertive"
+                     IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     Text="{CompiledBinding ErrorMessage}"/>
+        </StackPanel>
+      </Border>
+
+      <!-- Apri in chiaro / Ricifra -->
+      <TextBlock FontWeight="SemiBold" Margin="0,12,0,0" Text="{x:Static res:Strings.Sync_Plain_Label}"/>
+      <sec:SecretTextBox x:Name="PlainPassphraseBox" PasswordChar="●" Text="{CompiledBinding PlainPassphrase, Mode=TwoWay}"
+               PlaceholderText="{x:Static res:Strings.Backup_Create_Passphrase}"
+               AutomationProperties.Name="{x:Static res:Strings.Sync_Plain_Label}"/>
+      <WrapPanel Orientation="Horizontal">
+        <Button x:Name="ExportPlainButton" Margin="0,0,8,4"
+                Content="{x:Static res:Strings.Sync_Plain_Export}"
+                Command="{CompiledBinding ExportPlainCommand}"/>
+        <Button x:Name="ReencryptButton" Margin="0,0,0,4"
+                Content="{x:Static res:Strings.Sync_Plain_Reencrypt}"
+                Command="{CompiledBinding ReencryptCommand}"/>
+      </WrapPanel>
+      <!-- Riuscita o no, e dove: le due finestre dei file si chiudono e qui non cambierebbe niente. -->
+      <TextBlock x:Name="PlainFeedback" TextWrapping="Wrap" Classes.failed="{CompiledBinding PlainFailed}" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{CompiledBinding PlainMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 Text="{CompiledBinding PlainMessage}"/>
+      <TextBlock x:Name="PlainHint" Classes="hint" Text="{x:Static res:Strings.Sync_Plain_Hint}"/>
+
+      <!-- Scollega questo dispositivo -->
+      <StackPanel Spacing="4" Margin="0,12,0,0">
+        <Button x:Name="DisconnectButton" HorizontalAlignment="Left"
+                Content="{x:Static res:Strings.Sync_Disconnect_Label}"
+                Command="{CompiledBinding DisconnectCommand}"/>
+        <TextBlock x:Name="DisconnectHint" Classes="hint" Text="{x:Static res:Strings.Sync_Disconnect_Hint}"/>
       </StackPanel>
     </StackPanel>
   </StackPanel>

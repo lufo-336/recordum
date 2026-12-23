@@ -63,22 +63,31 @@ public class HabitEditorViewModelTests
     public async Task A_template_that_does_not_save_says_so()
     {
         var (sut, _) = await LoadedAsync(NodeType.Group);
-        _templates.NextException = new IOException("disco pieno");
+        _templates.NextException = new IOException("No space left on device", 28);
 
         await sut.SaveAsTemplateCommand.ExecuteAsync(null);
 
         sut.TemplateSaved.Should().BeFalse();
-        sut.StatusText.Should().Contain("disco pieno");
+        sut.StatusText.Should().Be($"{Strings.Editor_Status_Error}: {Strings.Save_Error_DiskFull}");
         sut.SaveAsTemplateCommand.CanExecute(null).Should().BeTrue();
     }
 
+    /// <summary>Principio 8: ogni composizione si salva. Un'abitudine regolata qui si poteva salvare solo dal creatore, cioè prima di averla.</summary>
     [Fact]
-    public async Task A_habit_is_saved_as_a_template_from_the_creator_not_from_here()
+    public async Task A_single_habit_is_saved_as_a_template_too()
     {
-        var (sut, _) = await LoadedAsync(NodeType.Habit);
-        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeFalse();
+        var (sut, id) = await LoadedAsync(NodeType.Habit);
+        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeTrue();
+
         await sut.SaveAsTemplateCommand.ExecuteAsync(null);
-        _templates.SavedNodes.Should().BeEmpty();
+
+        _templates.SavedNodes.Should().Equal(id);
+        sut.TemplateSaved.Should().BeTrue();
+        sut.Scheduling.ScheduleType = ScheduleType.Free;
+        sut.TemplateSaved.Should().BeFalse("il modello salvato non ha questo programma");
+
+        await sut.LoadAsync(null);
+        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeFalse("non c'è niente da salvare");
     }
 
     [Fact]
@@ -262,6 +271,18 @@ public class HabitEditorViewModelTests
         sut.Tags.Status = EditorStatus.Saving;
 
         raised.Should().Contain(nameof(HabitEditorViewModel.StatusText));
+    }
+
+    [Fact]
+    public async Task A_name_that_cannot_be_saved_says_so_in_words()
+    {
+        var (sut, _) = await LoadedAsync(NodeType.Habit);
+        _nodes.NextException = new InvalidOperationException("raw internal text");
+
+        sut.Name = "Corsa lunga";
+        await Task.Delay(20);
+
+        sut.StatusText.Should().Be($"{Strings.Editor_Status_Error}: {Strings.Save_Error_Unexpected}");
     }
 
     [Fact]

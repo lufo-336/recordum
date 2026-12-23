@@ -3,13 +3,16 @@ using Microsoft.Extensions.Logging;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Models;
+using Recordum.Plugins.Contracts.Events;
+using Recordum.Plugins.Contracts.Hosting;
 
 namespace Recordum.Data.Services;
 
 public sealed class TagService(
     IDbContextFactory<RecordumDbContext> dbFactory,
     IClock clock,
-    ILogger<TagService> logger) : ITagService
+    ILogger<TagService> logger,
+    IEventBus eventBus) : ITagService
 {
     public async ValueTask<Guid> CreateAsync(Tag draft, CancellationToken ct = default)
     {
@@ -50,14 +53,19 @@ public sealed class TagService(
         if (exists) return;
         db.HabitNodeTags.Add(new HabitNodeTag { HabitNodeId = habitNodeId, TagId = tagId });
         await db.SaveChangesAsync(ct);
+        AnnounceTagsOf(habitNodeId);
     }
+
+    // I tag sono dell'abitudine: chi ne tiene una copia (le righe e il filtro della Home) la rilegge come dopo ogni altra modifica.
+    private void AnnounceTagsOf(Guid habitNodeId) => eventBus.Publish(new HabitUpdatedPayload(habitNodeId));
 
     public async ValueTask DetachAsync(Guid habitNodeId, Guid tagId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        await db.HabitNodeTags
+        var removed = await db.HabitNodeTags
             .Where(x => x.HabitNodeId == habitNodeId && x.TagId == tagId)
             .ExecuteDeleteAsync(ct);
+        if (removed > 0) AnnounceTagsOf(habitNodeId);
     }
 
     public async ValueTask<IReadOnlyList<Tag>> ListAsync(CancellationToken ct = default)
@@ -86,5 +94,6 @@ public sealed class TagService(
             db.HabitNodeTags.Add(new HabitNodeTag { HabitNodeId = habitNodeId, TagId = id });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        AnnounceTagsOf(habitNodeId);
     }
 }

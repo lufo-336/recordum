@@ -227,6 +227,7 @@ public static class RecordumServiceCollectionExtensions
             sp.GetRequiredService<SyncRunState>(),
             sp.GetRequiredService<IClock>(),
             sp.GetRequiredService<DeviceIdentity>(),
+            sp.GetRequiredService<IEventBus>(),
             appVersion: AppBuild.Current.Version,
             logger: sp.GetService<ILogger<SyncService>>()));
         services.AddScoped<IBackupScheduler>(sp => new BackupScheduler(

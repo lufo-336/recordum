@@ -12,8 +12,11 @@ public interface IAbstinenceService
 {
     Task<AbstinenceState> GetStateAsync(Guid habitNodeId, CancellationToken ct = default);
 
-    /// <summary>Opens a new abstinence period (now) and returns its id; null (no-op) if one is already open.</summary>
-    Task<Guid?> StartAsync(Guid habitNodeId, CancellationToken ct = default);
+    /// <summary>Opens a new abstinence period and returns its id; null (no-op) if one is already open. <paramref name="day"/> null
+    /// or today: now. A past day (habit boundary): noon of that day, or right after the last relapse if noon is not after it;
+    /// throws <c>AbstinenceStartBeforeLastEndException</c> if that relapse came after the day, and
+    /// <see cref="ArgumentOutOfRangeException"/> for a future day.</summary>
+    Task<Guid?> StartAsync(Guid habitNodeId, DateOnly? day = null, CancellationToken ct = default);
 
     /// <summary>Closes the open period. <paramref name="day"/> null or today: now. A past day (habit
     /// boundary): noon of that day, or its last millisecond if noon is not after the start; throws

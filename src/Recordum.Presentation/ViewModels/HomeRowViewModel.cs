@@ -12,6 +12,7 @@ using Recordum.Core.Models;
 using Recordum.Core.Time;
 using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
 using Recordum.Presentation.Templates;
 using Recordum.Presentation.ViewModels.Quick;
 
@@ -21,6 +22,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
 {
     private readonly IHabitNodeService _nodes;
     private readonly IPurgeService _purge;
+    private readonly IConfirmationDialog? _confirm;
     private readonly IStreakAggregator? _streaks;
     private readonly IClock? _clock;
     private QuickActionHandlerSelector? _quickActionSelector;
@@ -38,10 +40,11 @@ public sealed partial class HomeRowViewModel : ObservableObject
 
     partial void OnIsExpandedChanged(bool value) => ExpandToggled?.Invoke(this, EventArgs.Empty);
 
-    public bool CanQuickAction => !IsGroup && HabitType is not null && _quickActionSelector is not null;
+    public bool CanQuickAction => CurrentTab == HomeTab.Active && !IsGroup && HabitType is not null && _quickActionSelector is not null;
 
     /// <summary>Vero quando il contatore a sessioni espone il gesto separato ▶/■ sulla riga (solo su oggi).</summary>
-    public bool ShowSessionToggle => !IsGroup && HabitType == Core.Enums.HabitType.Counter && HasSessionTimer && RecordDay is null;
+    public bool ShowSessionToggle => CurrentTab == HomeTab.Active && !IsGroup
+        && HabitType == Core.Enums.HabitType.Counter && HasSessionTimer && RecordDay is null;
 
     /// <summary>Vero quando il pulsante singolo a destra fa il log rapido (tutto tranne le righe a sessioni su oggi,
     /// dove quel posto lo prende ▶/■ e il +1 sta sulla cella di oggi).</summary>
@@ -254,6 +257,16 @@ public sealed partial class HomeRowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowSoftDelete))]
     [NotifyPropertyChangedFor(nameof(ShowRestore))]
     [NotifyPropertyChangedFor(nameof(ShowPurge))]
+    [NotifyPropertyChangedFor(nameof(CanOpen))]
+    [NotifyPropertyChangedFor(nameof(ShowBringBack))]
+    [NotifyPropertyChangedFor(nameof(BringBackLabel))]
+    [NotifyPropertyChangedFor(nameof(CanQuickAction))]
+    [NotifyPropertyChangedFor(nameof(ShowQuickLogButton))]
+    [NotifyPropertyChangedFor(nameof(ShowSessionToggle))]
+    [NotifyPropertyChangedFor(nameof(ShowTodayIncrement))]
+    [NotifyPropertyChangedFor(nameof(CanSessionToggle))]
+    [NotifyCanExecuteChangedFor(nameof(QuickActionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SessionToggleCommand))]
     private HomeTab _currentTab = HomeTab.Active;
 
     public bool ShowRenameMenu => CurrentTab != HomeTab.Trash;
@@ -264,10 +277,34 @@ public sealed partial class HomeRowViewModel : ObservableObject
     public bool ShowRestore    => CurrentTab == HomeTab.Trash;
     public bool ShowPurge      => CurrentTab == HomeTab.Trash;
 
+    /// <summary>Di ciò che è nel cestino non c'è una schermata: prima si ripristina.</summary>
+    public bool CanOpen => CurrentTab != HomeTab.Trash;
+
+    /// <summary>Archivio e Cestino: al posto dei comandi per registrare la riga ha quello che la riporta in Home.</summary>
+    public bool ShowBringBack => CurrentTab != HomeTab.Active;
+
+    /// <summary>Archivio e Cestino: il più esterno dei suoi gruppi che sta nello stesso elenco. È lì per lui, e da sola non può tornare.</summary>
+    public HomeTreeRow? BroughtBackWith { get; init; }
+
+    /// <summary>Che cosa torna in Home da questa riga: lei, o il gruppo in cui è finita nell'elenco.</summary>
+    public Guid BringBackTarget => BroughtBackWith?.HabitNodeId ?? HabitNodeId;
+
+    public string RestoreLabel => LabelFor(Strings.Home_ContextMenu_Restore);
+    public string UnarchiveLabel => LabelFor(Strings.Home_ContextMenu_Unarchive);
+    public string BringBackLabel => ShowUnarchive ? UnarchiveLabel : RestoreLabel;
+
+#pragma warning disable CA1863 // stringa localizzata, una volta per riga
+    private string LabelFor(string alone) => BroughtBackWith is { } group
+        ? string.Format(CultureInfo.CurrentCulture, Strings.Home_ContextMenu_RestoreGroup, group.Name)
+        : alone;
+#pragma warning restore CA1863
+
     public HomeRowViewModel(
         HomeTreeRow row, int indentLevel, IHabitNodeService nodes, IPurgeService purge,
-        HabitUiPrefs? uiPrefs = null, IStreakAggregator? streaks = null, IClock? clock = null, int daysBack = 0)
+        HabitUiPrefs? uiPrefs = null, IStreakAggregator? streaks = null, IClock? clock = null, int daysBack = 0,
+        IConfirmationDialog? confirm = null)
     {
+        _confirm = confirm;
         _nodes = nodes;
         _purge = purge;
         _streaks = streaks;
@@ -559,6 +596,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
     [RelayCommand]
     private void BeginRename()
     {
+        if (!ShowRenameMenu) return;
         PendingName = Name;
         IsRenaming = true;
     }
@@ -613,7 +651,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
     private async Task UnarchiveAsync()
     {
         if (await HandledAsBulkAsync(RowBulkAction.Unarchive)) return;
-        await _nodes.SetArchivedAsync(HabitNodeId, false);
+        await _nodes.SetArchivedAsync(BringBackTarget, false);
         IsArchived = false;
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -630,17 +668,25 @@ public sealed partial class HomeRowViewModel : ObservableObject
     private async Task RestoreAsync()
     {
         if (await HandledAsBulkAsync(RowBulkAction.Restore)) return;
-        await _nodes.RestoreAsync(HabitNodeId);
+        await _nodes.RestoreAsync(BringBackTarget);
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    [RelayCommand]
+    private Task BringBackAsync() => ShowUnarchive ? UnarchiveAsync() : RestoreAsync();
 
     [RelayCommand]
     private async Task PurgeAsync()
     {
         if (await HandledAsBulkAsync(RowBulkAction.Purge)) return;
+        if (!await ConfirmPurgeAsync(_confirm, IsGroup ? Strings.Home_Confirm_PurgeGroupMessage : Strings.Home_Confirm_PurgeMessage, Name)) return;
         await _purge.PurgeSubtreeAsync(HabitNodeId);
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Cancellare per sempre si chiede sempre: senza un modo di chiedere, la risposta è no.</summary>
+    internal static async Task<bool> ConfirmPurgeAsync(IConfirmationDialog? confirm, string message, object what) => confirm is not null
+        && await confirm.ConfirmAsync(Strings.Home_Confirm_PurgeTitle, string.Format(CultureInfo.CurrentCulture, message, what), Strings.Confirm_Delete);
 
     public event EventHandler<QuickActionExecutedEventArgs>? QuickActionExecuted;
 

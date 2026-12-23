@@ -18,13 +18,13 @@
       <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Archive}"
                 Command="{CompiledBinding ArchiveCommand}"
                 IsVisible="{CompiledBinding ShowArchive}"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.Archive}"/></MenuItem.Icon></MenuItem>
-      <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Unarchive}"
+      <MenuItem Header="{CompiledBinding UnarchiveLabel}"
                 Command="{CompiledBinding UnarchiveCommand}"
                 IsVisible="{CompiledBinding ShowUnarchive}"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.Archive}"/></MenuItem.Icon></MenuItem>
       <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_SoftDelete}"
                 Command="{CompiledBinding SoftDeleteCommand}"
                 IsVisible="{CompiledBinding ShowSoftDelete}" Classes="danger"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.Trash2}"/></MenuItem.Icon></MenuItem>
-      <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Restore}"
+      <MenuItem Header="{CompiledBinding RestoreLabel}"
                 Command="{CompiledBinding RestoreCommand}"
                 IsVisible="{CompiledBinding ShowRestore}"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.RotateCcw}"/></MenuItem.Icon></MenuItem>
       <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Purge}"
@@ -65,11 +65,22 @@
                    Foreground="{DynamicResource Brush.TextMuted}"
                    Text="{CompiledBinding Name}"/>
 
-        <TextBlock Grid.Column="3" Margin="0,0,12,0" VerticalAlignment="Center"
+        <TextBlock Grid.Column="3" Margin="8,0,12,0" VerticalAlignment="Center"
                    FontSize="{StaticResource FontSize.Small}"
                    Foreground="{DynamicResource Brush.TextMuted}"
                    Text="{CompiledBinding GroupProgressText}"
                    IsVisible="{CompiledBinding ShowGroupProgress}"/>
+
+        <!-- Archivio e Cestino: il gruppo torna in Home con ciò che contiene. -->
+        <Button x:Name="BringBack" Grid.Column="3" Classes="quicklog"
+                VerticalAlignment="Center" HorizontalAlignment="Right"
+                ToolTip.Tip="{CompiledBinding BringBackLabel}"
+                AutomationProperties.Name="{CompiledBinding BringBackLabel}"
+                Command="{CompiledBinding BringBackCommand}"
+                IsVisible="{CompiledBinding ShowBringBack}">
+          <Path Data="{StaticResource Icon.RotateCcw}"
+                Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+        </Button>
       </Grid>
     </Border>
   </Panel>

@@ -1,5 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Recordum.Core.Enums;
+using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
 
 namespace Recordum.Presentation.ViewModels.HabitEditor;
 
@@ -56,8 +58,9 @@ public abstract partial class SectionViewModelBase : ObservableObject
 
     internal void ClearStatus() => (Status, ErrorMessage) = (EditorStatus.Idle, null);
 
-    /// <summary>The on-screen text of a failed save; a section whose service speaks in codes translates them here.</summary>
-    protected virtual string Describe(Exception ex) => ex.Message;
+    /// <summary>The on-screen text of a failed save; a section whose service speaks in codes translates them here. The exception's
+    /// own text is English and about code: it never reaches the screen.</summary>
+    protected virtual string Describe(Exception ex) => SaveFailure.Cause(ex) ?? Strings.Save_Error_Unexpected;
 
     /// <summary>
     /// Returns true when this section is relevant for the given node/habit kind.

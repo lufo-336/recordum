@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Tests.Abstractions;
+using Recordum.Data.Sync;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
@@ -226,6 +227,7 @@ public sealed class SyncSettingsViewModelTests : IDisposable
     {
         var sync = new FakeSyncService
         {
+            JoinState = SyncJoinState.Joined,
             Status = new SyncStatus(null, [], 0, 0),
         };
         sync.BlockNextRun();
@@ -235,6 +237,7 @@ public sealed class SyncSettingsViewModelTests : IDisposable
 
         var first = vm.MergeNowCommand.ExecuteAsync(null);
         vm.MergeNowCommand.CanExecute(null).Should().BeFalse();
+        vm.MergeNowHint.Should().Be(Strings.Sync_Working);
         var second = vm.MergeNowCommand.ExecuteAsync(null); // ExecuteAsync non consulta CanExecute: guardia interna
         await sync.Entered;
 
@@ -248,7 +251,133 @@ public sealed class SyncSettingsViewModelTests : IDisposable
 
         sync.RunCalls.Should().Be(1);
         vm.MergeNowCommand.CanExecute(null).Should().BeTrue();
+        vm.MergeNowHint.Should().Be(Strings.Sync_MergeNow_Hint);
         vm.Status.Should().Contain(line => line.Contains("Fedora", StringComparison.Ordinal));
+    }
+
+    /// <summary>«Unisci ora» prima del collegamento finiva subito, senza unire niente e senza dirlo.</summary>
+    [Theory]
+    [InlineData(SyncJoinState.NotConfigured, false)]
+    [InlineData(SyncJoinState.FirstDevice, true)]
+    [InlineData(SyncJoinState.NeedsChoice, true)]
+    public async Task Sync_now_says_what_is_missing_before_the_device_is_connected(SyncJoinState state, bool section)
+    {
+        var sync = new FakeSyncService { JoinState = state };
+        var vm = CreateVm(sync: sync);
+        await vm.LoadAsync();
+
+        vm.MergeNowCommand.CanExecute(null).Should().BeFalse();
+        await vm.MergeNowCommand.ExecuteAsync(null);
+        sync.RunCalls.Should().Be(0);
+        vm.MergeNowHint.Should().Be(section ? Strings.Sync_MergeNow_ConnectFirst : Strings.Sync_Join_MissingConfiguration);
+        vm.NeedsJoinChoice.Should().Be(section);
+
+        await vm.JoinKeepBothCommand.ExecuteAsync(null);
+        vm.MergeNowCommand.CanExecute(null).Should().BeTrue();
+        vm.MergeNowHint.Should().Be(Strings.Sync_MergeNow_Hint);
+    }
+
+    [Fact]
+    public async Task The_first_device_starts_from_its_own_data()
+    {
+        var sync = new FakeSyncService { JoinState = SyncJoinState.FirstDevice };
+        var vm = CreateVm(sync: sync);
+        await vm.LoadAsync();
+        (vm.IsFirstDevice, vm.FindsOtherDevices).Should().Be((true, false));
+
+        await vm.JoinKeepBothCommand.ExecuteAsync(null);
+
+        sync.JoinChoices.Should().Equal(SyncJoinChoice.KeepThisDeviceToo);
+        vm.IsJoined.Should().BeTrue();
+    }
+
+    /// <summary>Il cloud ci mette minuti: con la pagina aperta può arrivare il file di un altro. Partire da qui unirebbe due storie
+    /// senza averlo chiesto: compare la scelta.</summary>
+    [Fact]
+    public async Task The_file_of_another_device_that_arrives_meanwhile_brings_back_the_choice()
+    {
+        var sync = new FakeSyncService { JoinState = SyncJoinState.FirstDevice };
+        var vm = CreateVm(sync: sync);
+        await vm.LoadAsync();
+        sync.JoinState = SyncJoinState.NeedsChoice;
+
+        await vm.JoinKeepBothCommand.ExecuteAsync(null);
+
+        sync.JoinChoices.Should().BeEmpty();
+        vm.FindsOtherDevices.Should().BeTrue();
+
+        await vm.JoinKeepBothCommand.ExecuteAsync(null);
+        sync.JoinChoices.Should().Equal(SyncJoinChoice.KeepThisDeviceToo);
+    }
+
+    [Theory]
+    [InlineData(SyncJoinState.NeedsChoice, 1)]
+    [InlineData(SyncJoinState.Joined, 0)]
+    public async Task Setting_the_passphrase_leads_to_the_choice_that_is_missing(SyncJoinState state, int times)
+    {
+        var sync = new FakeSyncService();
+        var vm = CreateVm(sync: sync);
+        await vm.LoadAsync();
+        var asked = 0;
+        vm.JoinNeeded += (_, _) => asked++;
+        (vm.NewPassphrase, vm.ConfirmPassphrase) = ("una frase lunga", "una frase lunga");
+        sync.JoinState = state;
+
+        await vm.SetPassphraseCommand.ExecuteAsync(null);
+
+        asked.Should().Be(times);
+    }
+
+    /// <summary>Tornare all'app dal selettore della cartella fa già un giro, a vuoto: la frase scritta entro 30 secondi non ne faceva
+    /// partire un altro, e su un dispositivo vuoto non arrivava niente per cinque minuti.</summary>
+    [Fact]
+    public async Task The_passphrase_starts_a_round_even_right_after_another()
+    {
+        var sync = new FakeSyncService();
+        var clock = new FakeClock(new DateTimeOffset(2026, 3, 15, 14, 0, 0, TimeSpan.Zero));
+        var services = new ServiceCollection();
+        services.AddScoped<ISyncService>(_ => sync);
+        await using var provider = services.BuildServiceProvider();
+        using var host = new SyncSchedulerHost(
+            provider.GetRequiredService<IServiceScopeFactory>(), new FakeTickSourceFactory(), clock, NullLogger<SyncSchedulerHost>.Instance);
+        var vm = CreateVm(clock: clock, sync: sync, scheduler: host, folderPicker: new FakeFolderPicker { Result = "/cloud/Recordum" });
+        await vm.LoadAsync();
+        host.Nudge();
+        await vm.ChooseFolderCommand.ExecuteAsync(null);
+        await host.CurrentRun;
+        var before = sync.RunCalls;
+        (vm.NewPassphrase, vm.ConfirmPassphrase) = ("una frase lunga", "una frase lunga");
+        sync.JoinState = SyncJoinState.Joined;
+
+        await vm.SetPassphraseCommand.ExecuteAsync(null);
+        await vm.FollowedRound;
+
+        sync.RunCalls.Should().Be(before + 1);
+    }
+
+    /// <summary>Su un dispositivo vuoto l'unione parte da sola appena c'è la frase: la pagina restava su «Nessuna unione finora».</summary>
+    [Fact]
+    public async Task The_round_that_starts_by_itself_shows_in_the_status()
+    {
+        var sync = new FakeSyncService { JoinState = SyncJoinState.Joined };
+        sync.BlockNextRun();
+        var clock = new FakeClock(new DateTimeOffset(2026, 3, 15, 14, 0, 0, TimeSpan.Zero));
+        var services = new ServiceCollection();
+        services.AddScoped<ISyncService>(_ => sync);
+        await using var provider = services.BuildServiceProvider();
+        using var host = new SyncSchedulerHost(
+            provider.GetRequiredService<IServiceScopeFactory>(), new FakeTickSourceFactory(), clock, NullLogger<SyncSchedulerHost>.Instance);
+        var vm = CreateVm(clock: clock, sync: sync, scheduler: host);
+        await vm.LoadAsync();
+        (vm.NewPassphrase, vm.ConfirmPassphrase) = ("una frase lunga", "una frase lunga");
+
+        await vm.SetPassphraseCommand.ExecuteAsync(null);
+        await sync.Entered;
+        sync.Status = new SyncStatus(new DateTimeOffset(2026, 3, 15, 13, 39, 0, TimeSpan.Zero), [], 0, 2048);
+        sync.Release();
+        await vm.FollowedRound;
+
+        vm.Status[0].Should().NotBe(Strings.Sync_Status_Never);
     }
 
     [Fact]
@@ -295,6 +424,7 @@ public sealed class SyncSettingsViewModelTests : IDisposable
                     new DateTimeOffset(2026, 3, 15, 13, 39, 0, TimeSpan.Zero),
                     [
                         new SyncPeerStatus("Fedora", new DateTimeOffset(2026, 3, 15, 13, 35, 0, TimeSpan.Zero), null),
+                        new SyncPeerStatus("Fisso", new DateTimeOffset(2026, 3, 12, 8, 5, 0, TimeSpan.Zero), null),
                         new SyncPeerStatus("Portatile", null, SyncPeerProblem.CannotOpen),
                         new SyncPeerStatus("Tablet", null, SyncPeerProblem.NewerFormat),
                         new SyncPeerStatus("Vecchio", null, SyncPeerProblem.BrokenFile),
@@ -310,6 +440,7 @@ public sealed class SyncSettingsViewModelTests : IDisposable
             vm.Status.Should().Equal(
                 "Ultima unione: oggi 13:39",
                 "Fedora — file delle 13:35",
+                "Fisso — file del 12/03/2026 08:05",
                 "Il file di Portatile non si apre: la frase è cambiata o il file non è ancora arrivato del tutto.",
                 "Aggiorna Recordum su Tablet.",
                 "Il file di Vecchio è rovinato: è stato modificato a mano?",
@@ -471,6 +602,7 @@ public sealed class SyncSettingsViewModelTests : IDisposable
         public SyncJoinRefusal? RefuseReason { get; set; }
         public Func<Stream, Stream, string, CancellationToken, Task>? OnExportPlain { get; set; }
         public Func<Stream, Stream, string, CancellationToken, Task>? OnReencrypt { get; set; }
+        public Exception? Failure { get; set; }
         public Task Entered => _entered?.Task ?? Task.CompletedTask;
 
         public void BlockNextJoin()
@@ -484,7 +616,7 @@ public sealed class SyncSettingsViewModelTests : IDisposable
         public Task<SyncRunResult> RunAsync(CancellationToken ct)
         {
             Interlocked.Increment(ref _runCalls);
-            return Task.FromResult(new SyncRunResult(true, true, []));
+            return Failure is { } ex ? Task.FromException<SyncRunResult>(ex) : Task.FromResult(new SyncRunResult(true, true, []));
         }
 
         public Task<SyncStatus> GetStatusAsync(CancellationToken ct) =>
@@ -511,6 +643,7 @@ public sealed class SyncSettingsViewModelTests : IDisposable
                 await _release.Task.WaitAsync(ct);
             if (RefuseReason is { } reason)
                 throw new SyncJoinRefusedException(reason, "refused");
+            if (Failure is { } ex) throw ex;
             JoinState = SyncJoinState.Joined;
         }
 
@@ -545,7 +678,7 @@ public sealed class SyncSettingsViewModelTests : IDisposable
             {
                 tempFilesDuringCall = Directory.GetFiles(options.TempDirectory);
                 await dst.WriteAsync(Encoding.UTF8.GetBytes("partial"), ct);
-                throw new InvalidOperationException("wrong passphrase");
+                throw new SyncFileException(SyncFileError.CannotOpen, "Wrong passphrase or incomplete sync file.");
             },
         };
         var clock = new FakeClock(new DateTimeOffset(2026, 3, 15, 14, 0, 0, TimeSpan.Zero));
@@ -568,7 +701,8 @@ public sealed class SyncSettingsViewModelTests : IDisposable
         (await File.ReadAllTextAsync(zipOut)).Should().Be("existing-zip-intact");
         tempFilesDuringCall.Should().ContainSingle("il temporaneo in chiaro deve vivere in TempDirectory");
         Directory.GetFiles(options.TempDirectory).Should().BeEmpty("il temporaneo va eliminato se l'operazione fallisce");
-        vm.ErrorMessage.Should().NotBeNullOrEmpty();
+        (vm.PlainMessage, vm.PlainFailed).Should().Be((Strings.Sync_Plain_CannotOpen, true));
+        vm.ErrorMessage.Should().BeNull("si dice sotto i suoi pulsanti");
         vm.PlainPassphrase.Should().BeEmpty();
     }
 
@@ -603,8 +737,51 @@ public sealed class SyncSettingsViewModelTests : IDisposable
         (await File.ReadAllTextAsync(rcsyncOut)).Should().Be("existing-rcsync-intact");
         filesInOutDirDuringCall.Should().HaveCount(2, "il temporaneo del .rcsync sta accanto a outPath");
         Directory.GetFiles(outDir).Should().Equal(rcsyncOut);
-        vm.ErrorMessage.Should().NotBeNullOrEmpty();
+        (vm.PlainMessage, vm.PlainFailed).Should().Be((string.Format(CultureInfo.CurrentCulture, Strings.Sync_Plain_Failed, "wrong passphrase"), true));
+        vm.ErrorMessage.Should().BeNull("si dice sotto i suoi pulsanti");
         vm.PlainPassphrase.Should().BeEmpty();
+    }
+
+    /// <summary>Si sceglievano due file e non succedeva niente di visibile: riuscito o no, lo si dice, e dove.</summary>
+    [Fact]
+    public async Task What_was_opened_in_plain_says_where_it_is_until_the_next_time()
+    {
+        Directory.CreateDirectory(_tempDir);
+        var (rcsync, zip) = (Path.Combine(_tempDir, "in.rcsync"), Path.Combine(_tempDir, "out.zip"));
+        await File.WriteAllTextAsync(rcsync, "rcsync-bytes");
+        var vm = CreateVm(openDialog: new FakeOpenFileDialog { Result = rcsync }, saveDialog: new FakeBackupSaveFileDialog { Result = zip });
+        vm.PlainPassphrase = "una frase lunga";
+
+        await vm.ExportPlainCommand.ExecuteAsync(null);
+        (vm.PlainMessage, vm.PlainFailed).Should().Be((string.Format(CultureInfo.CurrentCulture, Strings.Sync_Plain_Saved, zip), false));
+
+        vm.PlainPassphrase = "u";
+        vm.PlainMessage.Should().BeNull("si sta per rifare");
+    }
+
+    public static TheoryData<Exception, string> Failures => new()
+    {
+        { new DirectoryNotFoundException("Could not find a part of the path."), Strings.Sync_Errors_Folder },
+        { new UnauthorizedAccessException("Access to the path is denied."), Strings.Sync_Errors_Folder },
+        { new Recordum.Core.Backup.BackupException("db_busy_retry_later"), Strings.Backup_Errors_DbBusy },
+        { new InvalidOperationException("boom"), string.Format(CultureInfo.CurrentCulture, Strings.Sync_Errors_Failed, "boom") },
+    };
+
+    /// <summary>Le eccezioni parlano inglese e di codice: chi unisce legge che cosa controllare.</summary>
+    [Theory]
+    [MemberData(nameof(Failures))]
+    public async Task What_goes_wrong_is_told_in_words(Exception failure, string words)
+    {
+        var sync = new ReviewStubSyncService { JoinState = SyncJoinState.Joined, Failure = failure };
+        var vm = CreateVm(sync: sync);
+        await vm.LoadAsync();
+
+        await vm.MergeNowCommand.ExecuteAsync(null);
+        vm.ErrorMessage.Should().Be(words);
+
+        (vm.ErrorMessage, sync.JoinState) = (null, SyncJoinState.NeedsChoice);
+        await vm.JoinKeepBothCommand.ExecuteAsync(null);
+        vm.ErrorMessage.Should().Be(words);
     }
 
     [Fact]
@@ -666,7 +843,7 @@ public sealed class SyncSettingsViewModelTests : IDisposable
     [Fact]
     public async Task ConfigChanges_nudge_scheduler_only_when_AutoMerge_is_on()
     {
-        var sync = new ReviewStubSyncService();
+        var sync = new ReviewStubSyncService { JoinState = SyncJoinState.Joined };
         var settings = new FakeAppSettingService();
         var ticks = new FakeTickSourceFactory();
         var clock = new FakeClock(new DateTimeOffset(2026, 3, 15, 14, 0, 0, TimeSpan.Zero));
@@ -686,14 +863,14 @@ public sealed class SyncSettingsViewModelTests : IDisposable
         vm.AutoMerge.Should().BeTrue();
 
         await vm.ChooseFolderCommand.ExecuteAsync(null);
-        await host.CurrentRun;
+        await vm.FollowedRound;
         sync.RunCalls.Should().Be(1);
 
         clock.Advance(TimeSpan.FromMinutes(1));
         vm.NewPassphrase = "correct-horse-battery";
         vm.ConfirmPassphrase = "correct-horse-battery";
         await vm.SetPassphraseCommand.ExecuteAsync(null);
-        await host.CurrentRun;
+        await vm.FollowedRound;
         sync.RunCalls.Should().Be(2);
 
         clock.Advance(TimeSpan.FromMinutes(1));

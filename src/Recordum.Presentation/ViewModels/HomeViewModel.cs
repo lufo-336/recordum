@@ -27,6 +27,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private readonly IHabitTreeQueryService _query;
     private readonly IHabitNodeService _nodes;
     private readonly IPurgeService _purge;
+    private readonly IConfirmationDialog? _confirm;
     private readonly IHabitTemplatePickerLauncher? _launcher;
     private readonly QuickActionHandlerSelector? _quickActions;
     private readonly IHabitUiPrefsService? _uiPrefs;
@@ -163,8 +164,10 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         ITickSourceFactory? ticks = null,
         HomeRowsPreference? rows = null,
         ITagService? tags = null,
-        QuickActionOptions? quickOptions = null)
+        QuickActionOptions? quickOptions = null,
+        IConfirmationDialog? confirm = null)
     {
+        _confirm = confirm;
         _sessionToggleFromHome = quickOptions?.SessionTimerFromHome == true;
         _query = query;
         _nodes = nodes;
@@ -206,9 +209,14 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         Track(events?.SubscribeOnUi(WellKnownEvents.TimerStopped, OnRowsInvalidated));
         // Impostazioni › Generale: con un altro inizio della giornata "oggi" può essere un altro giorno.
         Track(events?.SubscribeOnUi(WellKnownEvents.AppDayStartChanged, OnRowsInvalidated));
+        // «Unisci» in sottofondo: ciò che portano gli altri dispositivi entra senza passare dai servizi, quindi senza altri eventi.
+        Track(events?.SubscribeOnUi(WellKnownEvents.AppDataMerged, OnRowsInvalidated));
     }
 
     private readonly bool _sessionToggleFromHome;
+
+    /// <summary>Senza la dialog «Elimina definitivamente» non farebbe niente, in silenzio (lo controlla il test della composizione).</summary>
+    internal bool CanAsk => _confirm is not null;
 
     /// <summary>Un tocco sulla riga ha creato qualcosa che si può annullare (spunta, +1, sessione fermata, periodo
     /// iniziato): sul telefono apre "Annulla" per 5 s (spec §10.1). Il computer non lo ascolta.</summary>
@@ -488,7 +496,11 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     {
         ArgumentNullException.ThrowIfNull(origin);
         if (!HasMultiSelection || !origin.IsSelected) return false;
-        var ids = Rows.Where(r => r.IsSelected).Select(r => r.HabitNodeId).ToList();
+        var back = action is RowBulkAction.Restore or RowBulkAction.Unarchive;
+        var ids = Rows.Where(r => r.IsSelected).Select(r => back ? r.BringBackTarget : r.HabitNodeId).Distinct().ToList();
+        // Un «no» chiude il gesto e lascia la scelta com'era.
+        if (action == RowBulkAction.Purge
+            && !await HomeRowViewModel.ConfirmPurgeAsync(_confirm, Strings.Home_Confirm_PurgeManyMessage, ids.Count)) return true;
         foreach (var id in ids)
         {
             switch (action)
@@ -562,8 +574,8 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     {
         var byId = _lastFetched.ToDictionary(r => r.HabitNodeId);
         var changed = false;
-        for (var cur = byId.GetValueOrDefault(id); cur?.ParentId is { } pid; cur = byId.GetValueOrDefault(pid))
-            changed |= ClosedGroups.Remove(pid);
+        if (byId.TryGetValue(id, out var row))
+            foreach (var group in AncestorsOf(row, byId)) changed |= ClosedGroups.Remove(group.HabitNodeId);
         if (changed) Rebuild();
         SelectedRow = Rows.FirstOrDefault(r => r.HabitNodeId == id);
     }
@@ -740,7 +752,9 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private Guid? _shown;
     private bool? _shownArchived;
 
-    private bool? IsArchived(Guid? id) => id is { } shown ? _lastFetched.FirstOrDefault(r => r.HabitNodeId == shown)?.IsArchived : null;
+    private bool? IsArchived(Guid? id) => id is { } shown && _lastFetched.FirstOrDefault(r => r.HabitNodeId == shown) is { } row
+        ? IsInArchive(row, _lastFetched.ToDictionary(r => r.HabitNodeId))
+        : null;
 
     /// <summary>L'abitudine che si guarda accanto all'elenco (la scheda davanti), o null. L'elenco la segue: è la sua la riga scelta,
     /// se si vede. Una scelta di più righe finisce solo quando si va su un'altra scheda. Non è un'apertura dell'utente: chi
@@ -842,10 +856,11 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         DetachRows();
         Rows.Clear();
         Roots.Clear();
+        var fetched = _lastFetched.ToDictionary(r => r.HabitNodeId);
         var tabRows = (ActiveTab switch
         {
-            HomeTab.Active => _lastFetched.Where(r => !r.IsArchived),
-            HomeTab.Archived => _lastFetched.Where(r => r.IsArchived),
+            HomeTab.Active => _lastFetched.Where(r => !IsInArchive(r, fetched)),
+            HomeTab.Archived => _lastFetched.Where(r => IsInArchive(r, fetched)),
             _ => _lastFetched,
         }).ToList();
         var tabHasRows = tabRows.Count > 0;
@@ -864,11 +879,11 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             q = q.Where(r => Named(r)
                 || (!r.TagIds.IsDefaultOrEmpty && r.TagIds.Any(id =>
                     _tagNames.TryGetValue(id, out var tagName) && TextSearch.Finds(SearchText, tagName)))
-                // Un gruppo trovato per nome si apre su ciò che contiene. Archivio e cestino sono elenchi piatti: il gruppo non si vedrebbe.
-                || (ActiveTab == HomeTab.Active && AncestorsOf(r, byId).Any(Named)));
+                // Un gruppo trovato per nome si apre su ciò che contiene.
+                || AncestorsOf(r, byId).Any(Named));
         }
         _found = IsFinding ? q.Select(r => r.HabitNodeId).ToHashSet() : null;
-        if (_found is { } found && ActiveTab == HomeTab.Active)
+        if (_found is { } found)
         {
             // L'elenco parte da ciò che non sta in nessun gruppo: senza i gruppi che ci portano, ciò che si è trovato dentro non si vedrebbe.
             var kept = found.Concat(found.SelectMany(id => AncestorsOf(byId[id], byId)).Select(r => r.HabitNodeId)).ToHashSet();
@@ -886,8 +901,9 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             {
                 var (row, level) = ordered[i];
                 _prefsByNode.TryGetValue(row.HabitNodeId, out var prefs);
-                var vm = new HomeRowViewModel(row, level, _nodes, _purge, prefs, _streaks, _clock, DaysBack)
+                var vm = new HomeRowViewModel(row, level, _nodes, _purge, prefs, _streaks, _clock, DaysBack, _confirm)
                 {
+                    BroughtBackWith = ActiveTab == HomeTab.Active ? null : AncestorsOf(row, byId).LastOrDefault(),
                     RecordDay = DaysBack == 0 ? null : SelectedDay,
                     FrameSlices = frames[i],
                     CurrentTab = ActiveTab,
@@ -1021,21 +1037,24 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             boundaries.TryGetValue(r.HabitNodeId, out var b) ? b : appDay)));
     }
 
+    // Il conto ferma un gruppo che contenesse sé stesso: dati rovinati, ma l'elenco si deve aprire.
     private static IEnumerable<HomeTreeRow> AncestorsOf(HomeTreeRow row, Dictionary<Guid, HomeTreeRow> byId)
     {
-        for (var up = row.ParentId; up is { } id && byId.TryGetValue(id, out var parent); up = parent.ParentId) yield return parent;
+        var left = byId.Count;
+        for (var up = row.ParentId; left-- > 0 && up is { } id && byId.TryGetValue(id, out var parent); up = parent.ParentId) yield return parent;
     }
+
+    // Un gruppo archiviato si porta dietro ciò che contiene: dalla Home sparisce, e nell'archivio è sotto di lui.
+    private static bool IsInArchive(HomeTreeRow row, Dictionary<Guid, HomeTreeRow> byId)
+        => row.IsArchived || AncestorsOf(row, byId).Any(r => r.IsArchived);
 
     private IEnumerable<(HomeTreeRow Row, int Level)> OrderHierarchically(IReadOnlyList<HomeTreeRow> rows)
     {
-        if (ActiveTab != HomeTab.Active)
-        {
-            foreach (var r in ApplySort(rows)) yield return (r, 0);
-            yield break;
-        }
-
+        // Archivio e Cestino hanno anche ciò che da solo è finito lì. In Home chi ha il gruppo nel cestino (lo può portare l'unione)
+        // parte dal primo livello: è vivo, e altrove non si vedrebbe.
+        var listed = (ActiveTab == HomeTab.Active ? _lastFetched : rows).Select(r => r.HabitNodeId).ToHashSet();
         var byParent = rows.ToLookup(r => r.ParentId);
-        var roots = ApplySort(byParent[null].ToList())
+        var roots = ApplySort(rows.Where(r => r.ParentId is not { } parent || !listed.Contains(parent)).ToList())
             .OrderByDescending(r => r.PinScope == PinScope.Global)
             .ThenByDescending(r => r.PinScope == PinScope.Local)
             .ToList();

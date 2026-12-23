@@ -82,6 +82,25 @@ public class MainWindowViewModelTests
         sut.Workspace.Tabs[0].Title.Should().Be("Corsa");
     }
 
+    /// <summary>Di ciò che è nel cestino non c'è una schermata: si apriva una scheda vuota, col giorno «1 gennaio 0001».</summary>
+    [Fact]
+    public async Task What_is_in_the_trash_opens_no_tab()
+    {
+        var (sut, parts) = CreateSut();
+        var habitId = Guid.NewGuid();
+        parts.Query.TrashRows.Add(SampleRow(habitId, "Corsa"));
+        await sut.InitializeAsync();
+        await sut.Home.SwitchTabCommand.ExecuteAsync(HomeTab.Trash);
+
+        sut.Home.SelectRowCommand.Execute(sut.Home.Rows.Single());
+        sut.Home.SelectRowCommand.Execute(sut.Home.Rows.Single());   // un clic sulla riga già scelta
+        sut.Home.ActivateSelected();                                  // Invio
+        await Task.Delay(30);
+
+        sut.Workspace.Tabs.Should().BeEmpty();
+        sut.Home.SelectedRow!.HabitNodeId.Should().Be(habitId, "scegliere la riga serve per ripristinarla");
+    }
+
     [Fact]
     public async Task ShowHome_on_the_home_workspace_toggles_the_sidebar()
     {

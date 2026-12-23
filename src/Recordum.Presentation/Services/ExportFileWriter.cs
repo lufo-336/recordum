@@ -79,8 +79,7 @@ public static class ExportFileWriter
     internal static ExportWriteProblem Explain(Exception error) => error switch
     {
         UnauthorizedAccessException or DirectoryNotFoundException => ExportWriteProblem.Folder,
-        // ENOSPC su Unix; ERROR_DISK_FULL ed ERROR_HANDLE_DISK_FULL su Windows.
-        IOException { HResult: 28 or unchecked((int)0x80070070) or unchecked((int)0x80070027) } => ExportWriteProblem.Space,
+        _ when SaveFailure.IsDiskFull(error) => ExportWriteProblem.Space,
         _ => ExportWriteProblem.Other,
     };
 

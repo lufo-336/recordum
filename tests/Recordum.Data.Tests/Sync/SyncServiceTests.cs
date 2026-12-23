@@ -15,6 +15,7 @@ using Recordum.Data.Services;
 using Recordum.Data.Sync;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Data.Tests.Fixtures.Sync;
+using Recordum.Plugins.Contracts.Events;
 
 namespace Recordum.Data.Tests.Sync;
 
@@ -374,6 +375,7 @@ public sealed class SyncServiceTests : IDisposable
             new SyncRunState(),
             fx.Clock,
             realIdentity,
+            new RecordingEventBus(),
             appVersion: "test");
         await settings.SetAsync(SyncService.FolderSettingKey, _sharedFolder);
         await settings.SetAsync(SyncService.PassphraseSettingKey, SharedPassphrase);
@@ -424,6 +426,56 @@ public sealed class SyncServiceTests : IDisposable
 
         await b.Service.JoinAsync(SyncJoinChoice.KeepThisDeviceToo, CancellationToken.None);
         b.Backups.Calls.Should().Be(1);
+    }
+
+    /// <summary>Sul primo dispositivo «Parti dai dati degli altri» era la scelta consigliata, e non poteva che essere rifiutata.</summary>
+    [Fact]
+    public async Task The_first_device_has_nobody_to_start_from()
+    {
+        await using var first = await CreateNodeAsync("Fedora", _sharedFolder, joined: false, startMs: 1_000);
+        (await first.Service.GetJoinStateAsync(CancellationToken.None)).Should().Be(SyncJoinState.Joined, "un database vuoto si collega da solo");
+        await first.EditAsync(1_100, db => db.HabitNodes.Add(NewHabit(H1, "First Habit")));
+        (await first.Service.GetJoinStateAsync(CancellationToken.None)).Should().Be(SyncJoinState.FirstDevice);
+
+        await first.Service.JoinAsync(SyncJoinChoice.KeepThisDeviceToo, CancellationToken.None);
+
+        first.Backups.Calls.Should().Be(1, "prima un backup, anche qui");
+        File.Exists(await first.GetOwnFilePathAsync()).Should().BeTrue();
+        (await first.Service.GetJoinStateAsync(CancellationToken.None)).Should().Be(SyncJoinState.Joined);
+
+        await using var second = await CreateNodeAsync("Laptop", _sharedFolder, joined: false, startMs: 2_000);
+        await second.EditAsync(2_100, db => db.HabitNodes.Add(NewHabit(H2, "Local Habit")));
+        (await second.Service.GetJoinStateAsync(CancellationToken.None)).Should().Be(SyncJoinState.NeedsChoice);
+    }
+
+    /// <summary>Con l'app aperta l'unione arrivava nel database e nessuna schermata lo sapeva: sul secondo computer la Home restava
+    /// vuota.</summary>
+    [Fact]
+    public async Task What_the_others_brought_is_announced_even_if_the_own_file_is_not_written()
+    {
+        await using var a = await CreateNodeAsync("Fedora", _sharedFolder, joined: true, startMs: 1_000);
+        await a.EditAsync(1_100, db => db.HabitNodes.Add(NewHabit(H1, "First Habit")));
+        await a.Service.RunAsync(CancellationToken.None);
+        a.Bus.Published.Should().BeEmpty("nessuno ha portato niente");
+
+        var fail = true;
+        await using var b = await CreateNodeAsync("Laptop", _sharedFolder, joined: true, startMs: 2_000,
+            storeFactory: (folder, own) => new FaultyStore(new FolderSyncFileStore(folder, own), () => fail));
+        await FluentActions.Awaiting(() => b.Service.RunAsync(CancellationToken.None)).Should().ThrowAsync<IOException>();
+        b.Bus.Published.Should().ContainSingle().Which.Should().BeOfType<AppDataMergedPayload>();
+
+        fail = false;
+        await b.Service.RunAsync(CancellationToken.None);
+        b.Bus.Published.Should().ContainSingle("il secondo giro non porta niente di nuovo");
+    }
+
+    [Fact]
+    public async Task A_folder_that_is_not_there_is_not_an_empty_one()
+    {
+        await using var a = await CreateNodeAsync("Laptop", Path.Combine(_sharedFolder, "non montata"), joined: false, startMs: 1_000);
+        await a.EditAsync(1_100, db => db.HabitNodes.Add(NewHabit(H1, "Local Habit")));
+
+        (await a.Service.GetJoinStateAsync(CancellationToken.None)).Should().Be(SyncJoinState.NeedsChoice, "non si può dire che sia il primo");
     }
 
     [Theory]
@@ -1626,6 +1678,7 @@ public sealed class SyncServiceTests : IDisposable
 
         var backups = new FakeBackupService();
         var runState = new SyncRunState();
+        var bus = new RecordingEventBus();
         var service = new SyncService(
             fixture.Factory,
             settings,
@@ -1635,11 +1688,12 @@ public sealed class SyncServiceTests : IDisposable
             runState,
             clock,
             realDeviceIdentity,
+            bus,
             appVersion: "test",
             storeFactory: storeFactory,
             machineName: machineName ?? deviceName);
 
-        return new TestNode(fixture, clock, settings, backups, paths, realDeviceIdentity, service, sharedFolder, runState);
+        return new TestNode(fixture, clock, settings, backups, paths, realDeviceIdentity, service, sharedFolder, runState, bus);
     }
 
     private sealed class TestNode(
@@ -1651,9 +1705,11 @@ public sealed class SyncServiceTests : IDisposable
         DeviceIdentity realDeviceIdentity,
         SyncService service,
         string sharedFolder,
-        SyncRunState runState) : IAsyncDisposable
+        SyncRunState runState,
+        RecordingEventBus bus) : IAsyncDisposable
     {
         public SyncRunState RunState { get; } = runState;
+        public RecordingEventBus Bus { get; } = bus;
         public DbFixture Fixture { get; } = fixture;
         public FakeClock Clock { get; } = clock;
         public IAppSettingService Settings { get; } = settings;

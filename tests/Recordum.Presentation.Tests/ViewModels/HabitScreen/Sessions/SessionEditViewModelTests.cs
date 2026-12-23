@@ -236,6 +236,24 @@ public class SessionEditViewModelTests
         addCompleted.Should().Be(0);
     }
 
+    [Fact]
+    public async Task What_cannot_be_saved_is_told_in_words()
+    {
+        var completions = new FakeCompletionService();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 15, 0, 0, TimeSpan.Zero));
+        var row = new SessionRowViewModel(Guid.NewGuid(), new DateOnly(2026, 5, 21), 1, "10:00", 600, "10:00", false, new TimeOnly(10, 0), true);
+        var edit = SessionEditViewModel.ForEdit(Guid.NewGuid(), row, DayBoundary.Utc, completions, new FakeConfirmationDialog(), clock);
+        var add = SessionEditViewModel.ForAdd(Guid.NewGuid(), new DateOnly(2026, 5, 21), DayBoundary.Utc, completions, new FakeConfirmationDialog(), clock);
+
+        completions.NextException = new InvalidOperationException("raw internal text");
+        await edit.SaveCommand.ExecuteAsync(null);
+        completions.NextException = new InvalidOperationException("raw internal text");
+        await add.AddCommand.ExecuteAsync(null);
+
+        edit.ErrorMessage.Should().Be(Strings.QuickAdd_Error_Unexpected);
+        add.ErrorMessage.Should().Be(Strings.QuickAdd_Error_Unexpected);
+    }
+
     // Copre punto 3 della review: svuotare la durata di una sessione che ne aveva una la rende non valida e spegne Salva; una senza può restare senza.
     [Fact]
     public async Task Clearing_duration_invalidates_only_when_session_had_initial_duration()

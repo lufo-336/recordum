@@ -299,7 +299,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = SaveFailure.Cause(ex) ?? Strings.QuickAdd_Error_Unexpected;
         }
         finally
         {
@@ -340,7 +340,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = SaveFailure.Cause(ex) ?? Strings.QuickAdd_Error_Unexpected;
         }
         finally
         {
@@ -367,7 +367,7 @@ public sealed partial class SessionEditViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = SaveFailure.Cause(ex) ?? Strings.QuickAdd_Error_Unexpected;
         }
         finally
         {

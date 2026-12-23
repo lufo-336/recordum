@@ -191,7 +191,7 @@ Details: {0}</value>
     <value>Delete permanently?</value>
   </data>
   <data name="Home.Confirm.PurgeMessage" xml:space="preserve">
-    <value>&#x201C;{0}&#x201D; and its contents will be removed and cannot be recovered.</value>
+    <value>Deleting “{0}” also deletes all its records, notes and photos. You can’t get them back.</value>
   </data>
   <data name="Home.Loading" xml:space="preserve">
     <value>Loading…</value>
@@ -3165,7 +3165,7 @@ Details: {0}</value>
     <value>Archive, or bring back from the archive</value>
   </data>
   <data name="Shortcut.Trash" xml:space="preserve">
-    <value>Move to the trash</value>
+    <value>Move to the trash; in the trash, delete forever</value>
   </data>
   <data name="Shortcut.Restore" xml:space="preserve">
     <value>Restore from the trash</value>
@@ -4429,5 +4429,74 @@ Details: {0}</value>
   </data>
   <data name="Input.WholeNumbersOnly" xml:space="preserve">
     <value>Whole numbers only</value>
+  </data>
+  <data name="Abstinence.Error.BeforeLastEnd" xml:space="preserve">
+    <value>On that day the previous period had not ended yet.</value>
+  </data>
+  <data name="Head.Abstinence.FromOtherDay" xml:space="preserve">
+    <value>from another day</value>
+  </data>
+  <data name="Head.Abstinence.From" xml:space="preserve">
+    <value>from {0}</value>
+  </data>
+  <data name="Home.ContextMenu.RestoreGroup" xml:space="preserve">
+    <value>Restore the group “{0}”</value>
+  </data>
+  <data name="Home.Confirm.PurgeGroupMessage" xml:space="preserve">
+    <value>Deleting “{0}” also deletes every habit inside it, with their records, notes and photos. You can’t get them back.</value>
+  </data>
+  <data name="Home.Confirm.PurgeManyMessage" xml:space="preserve">
+    <value>This deletes {0} items with everything in them: records, notes and photos. You can’t get them back.</value>
+  </data>
+  <data name="Editor.Habit.SaveTemplate.Help" xml:space="preserve">
+    <value>The habit as it is now, without what you have recorded. You will find it among your templates when you create something new.</value>
+  </data>
+  <data name="Sync.MergeNow.ConnectFirst" xml:space="preserve">
+    <value>Connect this device first, further down.</value>
+  </data>
+  <data name="Sync.Working" xml:space="preserve">
+    <value>Syncing…</value>
+  </data>
+  <data name="Sync.Join.First.Hint" xml:space="preserve">
+    <value>There are no other devices' files in the folder yet: this is the first. A backup is made first, protected by the sync passphrase.</value>
+  </data>
+  <data name="Sync.Join.First" xml:space="preserve">
+    <value>Start from this device</value>
+  </data>
+  <data name="Sync.Join.First.Next" xml:space="preserve">
+    <value>It writes its file in the folder. Then, on the others, choose the same folder and the same passphrase. If you have already connected one, wait until its file has arrived.</value>
+  </data>
+  <data name="Sync.Status.Peer.OtherDay" xml:space="preserve">
+    <value>{0} — file from {1}</value>
+  </data>
+  <data name="Sync.Errors.Folder" xml:space="preserve">
+    <value>Recordum can't read or write in that folder. Check that it's there, that your cloud service is running and that the disk isn't full.</value>
+  </data>
+  <data name="Sync.Errors.Failed" xml:space="preserve">
+    <value>The sync didn't complete. Details: {0}</value>
+  </data>
+  <data name="Sync.Plain.Saved" xml:space="preserve">
+    <value>Saved in {0}</value>
+  </data>
+  <data name="Sync.Plain.CannotOpen" xml:space="preserve">
+    <value>The file won't open: the passphrase is wrong, or the file hasn't fully arrived yet.</value>
+  </data>
+  <data name="Sync.Plain.NotOurs" xml:space="preserve">
+    <value>This isn't a sync file made by Recordum.</value>
+  </data>
+  <data name="Sync.Plain.Newer" xml:space="preserve">
+    <value>This file comes from a newer Recordum. Update the app to open it.</value>
+  </data>
+  <data name="Sync.Plain.Files" xml:space="preserve">
+    <value>Recordum can't read or write one of the two files. Check that they're there and that the disk isn't full.</value>
+  </data>
+  <data name="Sync.Plain.Failed" xml:space="preserve">
+    <value>It didn't work. Details: {0}</value>
+  </data>
+  <data name="Save.Error.DiskFull" xml:space="preserve">
+    <value>The disk is full. Free some space and try again.</value>
+  </data>
+  <data name="Save.Error.Unexpected" xml:space="preserve">
+    <value>Something went wrong. Try again.</value>
   </data>
 </root>
