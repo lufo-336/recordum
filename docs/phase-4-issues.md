@@ -12,8 +12,8 @@
 > della sua onda. I problemi trovati dalla revisione del 2026-09-25 (`RV-*`) sono nel piano del Passo 0, non qui; i
 > finding di F1 (`F1-*`) sono nella sezione "Onda F1". **Quando una voce cambia stato, si aggiorna anche questo indice.**
 
-**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — ottantasette difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
-su Windows e Linux con la sezione 6 della checklist. Le cose minori rimandate (M1…M36) sono in fondo a
+**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centodue difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
+su Windows e Linux con la sezione 6 della checklist. Le cose minori rimandate (M1…M40) sono in fondo a
 `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
 **Prima del dogfooding — quel che resta del lotto P-6** (F0-Y1 = A5, W2V-10…15 e F0-M5 sono `fixed`, W2V-20 dall'onda "Giornata")
@@ -2977,7 +2977,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
 ## Desktop verso la v1.0 (`DSK-*`, 2026-12-22/23, branch `desktop-v1`)
 
 Trovati usando l'app da utente nuovo, guardando i PNG e nella review; tutti `fixed`, e tutti **da rivedere a schermo su Windows
-e Linux** (`docs/CHECKLIST.md`, sezione 6). Fra parentesi il commit, dove stanno anche i test. I minori rimandati (M1…M36) e le
+e Linux** (`docs/CHECKLIST.md`, sezione 6). Fra parentesi il commit, dove stanno anche i test. I minori rimandati (M1…M40) e le
 scelte (S1…S185) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
 **Backup, ripristino, export e Impostazioni**
@@ -3104,3 +3104,27 @@ scelte (S1…S185) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decis
 - **DSK-85** · La matita e il "+" della Home aprivano la schermata senza mostrare dove si registra. (`d2ea1dee`)
 - **DSK-86** · Icone fuori centro nei pulsanti. (`007b0a32`)
 - **DSK-87** · I dati demo erano impossibili: registrazioni nel futuro e prima della nascita dell'abitudine. (`70189933`)
+
+**Le due ultime review e l'app riaperta** (tutte in `2c531891`)
+
+- **DSK-88** · La ricerca della Home non trovava un'abitudine già fatta e nascosta, né un nome scritto senza l'accento.
+- **DSK-89** · Le icone si cercavano solo con la parola inglese.
+- **DSK-90** · Il tasto destro su una riga apriva l'abitudine, e a tutta larghezza l'elenco spariva sotto il menu; nei vuoti della
+  riga, e col tasto Menu della tastiera, non succedeva niente.
+- **DSK-91** · Scegliere una riga spostava l'elenco di 3–4 px.
+- **DSK-92** · Un gruppo nuovo con un'abitudine vecchia, non prevista oggi, mostrava 0 giorni di fila e nessuna storia.
+- **DSK-93** · "Ogni X giorni" si contava dalla creazione: chi era puntuale dal primo giorno registrato restava a 0. E i giorni
+  aggiunti prima della creazione non contavano nemmeno per chi l'aveva scelto.
+- **DSK-94** · Cambiando timer o ripetibilità in Configura la mappa restava con le parole di prima; uno zero registrato si leggeva
+  "1 volta".
+- **DSK-95** · Un errore di Configura restava scritto anche dopo aver aperto un'altra abitudine.
+- **DSK-96** · Tornando dall'archivio, la riga della scheda aperta restava spenta.
+- **DSK-97** · In un'astinenza si potevano riempire "Campi" e "Timer", che nessuna schermata leggeva.
+- **DSK-98** · Con la finestra al minimo una scala, o un tempo col cronometro acceso, usciva dalla scheda; un programma lungo passava
+  sotto il comando.
+- **DSK-99** · Frecce ferme sulla mappa dell'anno quando il giorno scelto era in un altro anno.
+- **DSK-100** · Nel calendario "per un altro giorno" e nei selettori di data: oggi bianco su bianco in scuro, numeri a 20, frecce mute per
+  il lettore di schermo. Menu, tendine e finestrelle stavano sul grigio freddo del tema.
+- **DSK-101** · Parole fuori dal glossario: "Pianificazione" in Configura, "Ultimo completamento" e "Nascondi completate oggi" nella
+  Home.
+- **DSK-102** · Sul telefono la testa di un gruppo aveva un menu con la sola voce "Esporta…", che lì non fa niente.

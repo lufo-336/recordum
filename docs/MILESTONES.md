@@ -926,7 +926,7 @@ colonna Dettaglio e motore dei grafici disegnato con le primitive di Avalonia, s
 grafici propri (Ctrl+4); diario a tutta finestra e a schermo intero, con "Diario" nella barra; l'obiettivo di un gruppo si
 compone (quali abitudini contano, quante ne servono; schema 2.23); un gruppo si salva come modello; "Giorni del mese";
 unità proprie corrette da Configura; mappa dell'anno e grafici che si leggono da tastiera e col lettore di schermo.
-Ottantasette difetti corretti strada facendo, elencati nel tracker (`DSK-*`).
+Centodue difetti corretti strada facendo, elencati nel tracker (`DSK-*`).
 
 *Cosa ha insegnato*: i difetti peggiori non li trovava nessuna suite — li ha trovati l'app vera, aperta su una cartella vuota e
 usata da principiante. Il motore dei giorni di fila contava oggi come già perso (0 ogni mattina, da sempre); aprire
@@ -937,9 +937,10 @@ Sul Mac la cultura è inglese neozelandese, in CI americana: le date attese vann
 rilancia in `en_US` prima di ogni push. Un'eccezione dentro un salvataggio in coda spegneva la coda in silenzio: chi scrive
 deve dire quando non ci riesce.
 
-*Review*: quattro review indipendenti di Antigravity fino a `ce28b2cf` (dati, export e grafici, ViewModel, viste), ogni rilievo
-ricontrollato nel codice: quelli veri e che pesano corretti con un test prima rosso, tre infondati, i piccoli rimandati.
+*Review*: sei review indipendenti di Antigravity, quattro fino a `ce28b2cf` (dati, export e grafici, ViewModel, viste) e due sul
+resto (logica, viste: nessun rilievo grave, quattro medi, cinque bassi). Ogni rilievo ricontrollato nel codice: quelli veri e che
+pesano corretti con un test prima rosso, tre infondati, i piccoli rimandati.
 
 *Non consegnato*: niente è stato visto a schermo su Windows e su Linux (`docs/CHECKLIST.md`, sezione 6) né sul Galaxy;
-promemoria, tolleranza e timer di riposo, pausa, "Cerca" unico, cambio della passphrase; 36 cose minori rimandate, in fondo al
+promemoria, tolleranza e timer di riposo, pausa, "Cerca" unico, cambio della passphrase; 40 cose minori rimandate, in fondo al
 documento delle scelte.

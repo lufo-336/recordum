@@ -19,8 +19,10 @@
 - **S136** — schema 2.22/2.23: il telefono va aggiornato prima di ripristinarci un backup del computer.
 - **S138** — date, ore e CSV nel formato del paese.
 - **S171** — l'elenco della Home segue la scheda che si guarda, e cercare apre i gruppi.
+- **S189** — «ogni X giorni» si conta dal primo giorno registrato, non da quando si è creata l'abitudine.
+- **S190** — un'astinenza non ha «Campi» né «Timer».
 
-## Tutte, per parte (185)
+## Tutte, per parte (195)
 
 ### Impostazioni a categorie (Task 1)
 
@@ -233,8 +235,18 @@
 - **S183** · Un campo che diventa «Testo» perde l'unità, e sotto un campo di testo o a scala non ci sono caselle senza senso — costo: tornando a un numero l'unità va riscelta.
 - **S184** · Rinominare un campo o la sua unità rifà la registrazione aperta — diceva il nome di prima — costo: i valori scritti lì e non ancora registrati si perdono.
 - **S185** · Nella testa il nome sta su due righe e non scende sotto i 200 px; caselle, serie e gradini di una scala vanno a capo, e con una scala il comando passa sotto il nome già da 740 px — con tre campi «Salva» finiva fuori dalla finestra e un nome lungo passava sopra le caselle — costo: la testa è più alta quando c'è molto da registrare.
+- **S186** · La ricerca della Home trova anche le abitudini fatte oggi quando sono nascoste, e non guarda gli accenti — chi scrive un nome vuole quella riga, non sapere perché manca — costo: con l'occhio chiuso una fatta ricompare finché si cerca.
+- **S187** · Il tasto destro apre il menu della riga sotto il puntatore senza aprire l'abitudine; la riga resta segnata finché il menu è aperto, e il tasto Menu o Maiusc+F10 aprono quello della riga scelta — prima sceglieva la riga, e a tutta larghezza l'elenco spariva sotto il menu — costo: nullo.
+- **S188** · Ogni icona ha un nome e qualche parola nella lingua dell'app, e si cerca con quelle — si trovavano solo in inglese — costo: quaranta voci in più da tradurre per una lingua nuova.
+- **S189** · «ogni X giorni» si conta dal primo giorno registrato, e chi ha scelto di contare le registrazioni aggiunte dopo si vede contare anche i giorni prima della creazione — contando dalla creazione chi era puntuale restava a zero giorni di fila — costo: registrando un giorno più vecchio degli altri i giorni previsti si spostano.
+- **S190** · Un'astinenza non ha più «Campi» e «Timer» in Configura — nessuna schermata li leggeva — costo: per scrivere qualcosa a ogni ricaduta c'è solo la nota.
+- **S191** · Menu, elenchi a tendina, finestrelle e calendario stanno sul fondo caldo dei popup, i numeri del calendario sono alla misura del testo e oggi si legge anche in scuro — venivano dal tema di serie: grigio freddo, numeri a 20, bianco su bianco — costo: nullo.
+- **S192** · Registrando, il nome di un campo sta accanto alla casella finché ci stanno, poi sopra; un programma lungo va a capo con l'ora abituale — con la finestra al minimo una scala o un cronometro acceso uscivano dalla scheda — costo: a finestra stretta la testa è più alta.
+- **S193** · In Configura «In quali giorni» al posto di «Pianificazione», nella Home «Ultima registrazione» e «Nascondi le abitudini fatte oggi» al posto di «completamento» e «completate» — sono le parole del glossario — costo: nullo.
+- **S194** · Nella mappa dell'anno, se il giorno scelto è in un altro anno, la prima freccia entra dall'ultimo giorno passato — partiva dal 31 dicembre che deve ancora venire, e nessuna freccia faceva niente — costo: nullo.
+- **S195** · Sul telefono la testa di un gruppo non ha il menu «…» — la sua unica voce, «Esporta…», lì non fa niente — costo: quando il telefono esporterà, va rimesso.
 
-## Rimandate (36)
+## Rimandate (40)
 
 Difetti piccoli o lavori di pulizia visti e lasciati lì: nessuno cancella ciò che si è registrato.
 
@@ -274,6 +286,10 @@ Difetti piccoli o lavori di pulizia visti e lasciati lì: nessuno cancella ciò 
 - **M34** · Salvando un modello da un'abitudine con due obiettivi aperti si prende il più vecchio, mentre la scheda mostra il più recente.
 - **M35** · L'anteprima del creatore usa «2» come valore d'esempio anche dove non ha senso (W2V-17 b).
 - **M36** · Un pezzo della suite dell'interfaccia può chiudersi con «Waiting 10 seconds for foreground threads to exit…»: i test sono già finiti.
+- **M37** · Un lettore di schermo dice i colori col loro codice («#2F8FB0»), non con un nome.
+- **M38** · In Impostazioni › Generale un salvataggio riuscito spegne l'avviso di un altro fallito poco prima.
+- **M39** · Lingua e formato delle date cambiano in memoria prima di essere scritti: se la scrittura non riesce valgono fino al riavvio.
+- **M40** · Dietro ogni scheda gira ancora il vecchio calendario, che nessuna vista mostra: qualche lettura in più a ogni registrazione.
 
 ## Rilievi della review risultati infondati
 

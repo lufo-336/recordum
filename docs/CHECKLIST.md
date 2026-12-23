@@ -5,8 +5,8 @@
 > Si spunta qui; un difetto trovato va nel tracker (`docs/phase-4-issues.md`).
 >
 > **Finché la sezione 1 non è fatta, la voce Recordum del menu apre la cartella dati vera: non avviarla.**
-> Le sezioni 3–5 riguardano schermate che le onde "Giornata" e 3b cambieranno: si guardano dopo quelle onde, sulla
-> versione che si userà.
+> Le sezioni 3–5 si guardano sulla versione che si userà: "Giornata", il telefono e il desktop v1.0 (sezione 6) sono già dentro. Dove una voce e
+> la sezione 6 non concordano, vale la sezione 6.
 
 ## 1. Prima dei dati veri — F2d-1, su una COPIA della cartella dati (`--data-dir`)
 
@@ -66,9 +66,8 @@
     riaprire: torna anche la modifica;
   - [ ] ieri dal calendario: le voci di ieri rese con le immagini; una voce nuova scritta lì va su ieri;
   - [ ] chiaro e scuro;
-  - [ ] **export** (F2d2-8: su Avalonia arriva con F6): creare la voce con un'immagine sull'app Avalonia della VM Windows ed
-    esportare da WPF sulla stessa cartella dati — Markdown aperto in Obsidian con le immagini, HTML con l'immagine al suo
-    posto; oppure rimandare questi due punti a F6;
+  - [ ] **export** di una voce con un'immagine: il Markdown aperto in Obsidian mostra le immagini, la pagina web ha l'immagine al
+    suo posto;
 
 ## 5. Telefono — dalla sonda del 2026-11-10 (`docs/design/2026-11-10-android-probe.md`)
 
@@ -93,7 +92,8 @@ telefono: lo schema dati è 2.23.
 
 **Schermata dell'abitudine**
 
-  - [ ] finestra stretta (circa 700 px) con tre campi e un nome lungo: niente esce, "Salva" si vede sempre;
+  - [ ] finestra stretta, fino alla misura minima con l'elenco largo, con tre campi (una scala, un tempo col cronometro acceso) e un
+    nome lungo: niente esce, "Salva" si vede sempre;
   - [ ] registrare per un altro giorno: la riga dice "aggiunta dopo" e passandoci sopra spiega perché i giorni di fila non cambiano;
   - [ ] scrivere valori senza registrarli, cambiare giorno e tornare: ci sono ancora;
   - [ ] lasciare l'app aperta a cavallo dell'inizio della giornata: "Oggi" passa da solo al giorno nuovo;
@@ -111,6 +111,8 @@ telefono: lo schema dati è 2.23.
 **Home e schede**
 
   - [ ] cercare il nome di un'abitudine che sta in un gruppo chiuso; Invio la apre, ↓ passa all'elenco;
+  - [ ] tasto destro su una riga e su un gruppo, anche nel vuoto accanto al nome: il menu si apre lì, la riga resta segnata e
+    l'abitudine non si apre; tasto Menu e Maiusc+F10 sulla riga scelta;
   - [ ] due schede aperte: registrare in una non cambia quella davanti; chiuderla mostra quella accanto;
   - [ ] archiviare, cestinare e ripristinare l'abitudine che si sta guardando.
 
@@ -134,4 +136,4 @@ telefono: lo schema dati è 2.23.
   - [ ] Narratore (Windows) e Orca (Linux) su Home, schermata dell'abitudine, mappa dell'anno, grafici, creatore: ogni comando ha un
     nome e i giorni si leggono a parole;
   - [ ] il tasto decimale del tastierino nelle caselle di registrazione e nell'obiettivo;
-  - [ ] ingrandimento al 125% e al 150%; chiaro e scuro; inglese e italiano.
+  - [ ] ingrandimento al 125% e al 150%; chiaro e scuro, anche dentro menu, tendine e calendari; inglese e italiano.

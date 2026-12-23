@@ -54,8 +54,8 @@ with every key in `Security/CipherPragmas`). Highlights:
   `IgnoreQueryFilters()` for Trash / diagnostics.
 - The **encryption key** comes from an injected `IDbKeyProvider` (DPAPI by default, opt-in Argon2id
   passphrase). Losing a passphrase means losing the data — there is no server-side recovery.
-- **Units of measure**: `IUnitOfMeasureService` creates and corrects the user's own units (never the official ones, never a
-  name already in the list). It has no delete: the foreign key forbids removing a unit in use, and through "Unisci" a delete
+- **Units of measure**: `IUnitOfMeasureService` creates and corrects the user's own units, never the official ones; the form refuses
+  a name already in the list. It has no delete: the foreign key forbids removing a unit in use, and through "Unisci" a delete
   would take the field and its values away on the other device.
 - **Templates** (`HabitTemplateService`) store a composition as a JSON payload. A group carries its whole subtree in
   `children`; a goal keeps `metric` (position of the counted field), `habits` and `required` (a group's goal, by position in
