@@ -10,7 +10,7 @@
   dati al sicuro (portachiavi, backup, ripristino), diario con tag e foto, la direzione visiva fino all'onda 3a, l'onda
   "Giornata", le scale continue.
 - **Su `desktop-v1`, non ancora in `main`**: una catena sola che contiene per intero `unisci` (parte computer),
-  `telefono-onda4`, `telefono-onda5` e il **desktop verso la v1.0**. Una PR da `desktop-v1` porta tutto in `main`; il merge lo
+  `telefono-onda4`, `telefono-onda5` e il **desktop verso la v1.0**. La PR da `desktop-v1` porta tutto in `main`; il merge lo
   esegue l'autore. Schema dati **2.23**.
 - **Il desktop** (piano `docs/superpowers/plans/2026-12-22-desktop-v1.md`, cronaca in `docs/MILESTONES.md`): a codice le
   Impostazioni a categorie, backup e ripristino, export, grafici del Dettaglio, Statistiche, diario a tutta finestra e
@@ -25,9 +25,11 @@
 ### Si riprende da qui: quel che manca alla 1.0
 
 L'autore (2026-12-23) vuole arrivare alla 1.0 sul computer **e** su Android, con attenzione e qualità. In quest'ordine,
-col 7 che corre accanto agli altri:
+col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Windows, è
+`docs/superpowers/plans/2026-12-23-verso-la-1.0.md`.
 
-1. **In `main`**: una PR da `desktop-v1`, che porta anche "Unisci" e il telefono; il merge lo fa l'autore.
+1. **In `main`**: la PR da `desktop-v1`, aperta il 2026-12-23, porta anche "Unisci" e il telefono. Il merge lo fa l'autore,
+   con "Create a merge commit" (i documenti citano i singoli commit).
 2. **Telefono, chiudere l'onda 5** (piano `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`). Serve una macchina con l'Android
    SDK e con la chiave che firma l'app sul Galaxy: oggi è il PC Windows, da un'altra la chiave va copiata prima.
    - APK nuovo con `scripts/android/install-phone.ps1`, avvisando prima (`adb install -r`, mai `adb uninstall`). Porta anche lo
