@@ -51,7 +51,7 @@ public class RestoreDialogViewModelTests
                 new RestorePreviewRow(Strings.Restore_Preview_Records, "3.456"),
                 new RestorePreviewRow(Strings.Restore_Preview_Notes, "7"),
                 new RestorePreviewRow(Strings.Restore_Preview_Photos, "1"),
-                new RestorePreviewRow(Strings.Restore_Preview_Size, "3,0 MB"));
+                new RestorePreviewRow(Strings.Restore_Preview_Size, "3,0\u00A0MB"));
 
             vm.Passphrase = "another-passphrase";
             vm.PreviewTitle.Should().BeNull("è un'altra passphrase: quello che si vedeva non vale più");

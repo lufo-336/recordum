@@ -188,7 +188,7 @@ public sealed class ExportDialogViewModelTests : IDisposable
     {
         var vm = await ExportAsync(ExportFormat.Pdf, "Corsa.pdf");
         (await File.ReadAllBytesAsync(At("Corsa.pdf"))).Should().Equal(1, 2, 3);
-        vm.SavedMessage.Should().Be($"Salvato in {At("Corsa.pdf")} (3 B)");
+        vm.SavedMessage.Should().Be($"Salvato in {At("Corsa.pdf")} (3\u00A0B)");
         (vm.IsBusy, vm.ErrorMessage).Should().Be((false, null));
         _jobs.Recorded.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Format = ExportFormat.Pdf, FilePath = At("Corsa.pdf") });
 
