@@ -131,6 +131,22 @@ public class ColorPickerTests
         finally { w.Close(); }
     }
 
+    /// <summary>Dove i preferiti non si salvano (la linea di un grafico) «Aggiungi ai preferiti» non farebbe niente.</summary>
+    [AvaloniaFact]
+    public void Without_a_place_to_keep_them_favourites_are_not_offered()
+    {
+        var picker = new ColorSwatchPicker { Color = "#123456" };
+        var w = Host(picker);
+        try
+        {
+            Control[] Favourites() => [.. PanelOf(picker).GetLogicalDescendants().OfType<DockPanel>().Where(d => d.Name == "FavoritesHeader")];
+            Favourites().Should().ContainSingle().Which.IsVisible.Should().BeFalse();
+            picker.AddFavoriteCommand = new Relay(_ => { });
+            Favourites().Single().IsVisible.Should().BeTrue();
+        }
+        finally { w.Close(); }
+    }
+
     [AvaloniaFact]
     public void The_remove_favourite_button_shows_the_Lucide_X_path_not_a_text_glyph()
     {

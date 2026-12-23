@@ -41,6 +41,9 @@ public sealed class BackupService(
         var tempAttachments = Path.Combine(tempDir, "attachments");
         Directory.CreateDirectory(tempAttachments);
         var tempZip = Path.Combine(tempDir, "inner.zip");
+        // Written next to the destination and moved over it only when complete: the destination may be the user's previous
+        // backup ("Replace?" "Yes"), and a run that fails halfway must not cost them the good copy.
+        var partial = destinationPath + ".part";
 
         try
         {
@@ -68,26 +71,34 @@ public sealed class BackupService(
             await using (var zfs = File.Create(tempZip))
                 await writer.WriteAsync(zfs, manifest, tempDb, tempAttachments, ct).ConfigureAwait(false);
 
-            // 5. Encrypt envelope to destination
+            // 5. Encrypt the envelope, then put it in place
             await using (var src = File.OpenRead(tempZip))
-            await using (var dst = File.Create(destinationPath))
+            await using (var dst = File.Create(partial))
                 await cipher.EncryptAsync(src, dst, passphrase, ct).ConfigureAwait(false);
+            File.Move(partial, destinationPath, overwrite: true);
 
-            // 6. Log row
+            // 6. Consegna (telefono: copia nel documento scelto) PRIMA dello storico: una consegna fallita non deve
+            //    lasciare una riga che dice "fatto" senza il file. La dimensione si legge prima: la consegna puo'
+            //    cancellare la copia.
+            var sizeBytes = new FileInfo(destinationPath).Length;
+            if (options.DeliverAsync is { } deliver)
+                await deliver(ct).ConfigureAwait(false);
+
+            // 7. Log row
             var id = Guid.NewGuid();
             var row = new BackupLog
             {
                 Id = id,
                 CreatedAt = clock.UtcNow.UtcDateTime,
                 Kind = options.Kind.ToString(),
-                Path = destinationPath,
-                SizeBytes = new FileInfo(destinationPath).Length,
+                Path = options.LoggedPath ?? destinationPath,
+                SizeBytes = sizeBytes,
                 SchemaVersion = manifest.SchemaVersion,
                 AppVersion = manifest.AppVersion,
             };
             await log.RecordAsync(row, ct).ConfigureAwait(false);
 
-            // 7. Retention for Auto
+            // 8. Retention for Auto
             if (options.Kind == BackupKind.Auto)
                 await ApplyRetentionAsync(ct).ConfigureAwait(false);
 
@@ -95,13 +106,21 @@ public sealed class BackupService(
         }
         catch (Exception ex) when (ex is not BackupException)
         {
-            try { if (File.Exists(destinationPath)) File.Delete(destinationPath); } catch { }
+            TryDelete(partial);
+            // Una copia da consegnare non e' un backup dell'utente: se la consegna fallisce non deve restare.
+            if (options.DeliverAsync is not null) TryDelete(destinationPath);
             throw;
         }
         finally
         {
             ShredDirectory(tempDir);
         }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // resta un file di troppo, non un dato di meno
     }
 
     private async Task DumpDbAsync(string targetPath, CancellationToken ct)

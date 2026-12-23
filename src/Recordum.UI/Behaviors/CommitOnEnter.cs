@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Input;
 
 namespace Recordum.UI.Behaviors;
@@ -16,4 +17,13 @@ internal static class CommitOnEnter
             if (e.Key == Key.Enter && e.Source is TextBox { AcceptsReturn: false }) root.Focus();
         });
     }
+
+    /// <summary>Uscendo da un campo si vede ciò che è stato capito («4» diventa «04:00», un campo svuotato torna com'era).
+    /// Il binding da solo non basta: se il valore capito è quello che c'era già, per lui non è cambiato niente e il campo
+    /// resta com'è stato scritto. L'evento sale dal campo, quindi il binding ha già scritto.</summary>
+    public static void ShowWhatWasUnderstood(Control root) =>
+        root.AddHandler(InputElement.LostFocusEvent, (_, e) =>
+        {
+            if (e.Source is TextBox box) BindingOperations.GetBindingExpressionBase(box, TextBox.TextProperty)?.UpdateTarget();
+        });
 }

@@ -9,13 +9,28 @@
              xmlns:ctl="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.HabitEditor.Sections.MetricsSectionView"
              x:DataType="vm:MetricsSectionViewModel">
+  <UserControl.Styles>
+    <!-- Sul telefono ogni casella e ogni pulsante hanno l'altezza di un dito. -->
+    <Style Selector="Button[(ctl|HomeRowsMetrics.Touch)=True], TextBox[(ctl|HomeRowsMetrics.Touch)=True], ComboBox[(ctl|HomeRowsMetrics.Touch)=True]">
+      <Setter Property="MinHeight" Value="{x:Static ctl:HomeRowsMetrics.TouchTarget}"/>
+    </Style>
+    <Style Selector="Button[(ctl|HomeRowsMetrics.Touch)=True]">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBox[(ctl|HomeRowsMetrics.Touch)=True]">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.icononly[(ctl|HomeRowsMetrics.Touch)=True]">
+      <Setter Property="MinWidth" Value="{x:Static ctl:HomeRowsMetrics.TouchTarget}"/>
+    </Style>
+  </UserControl.Styles>
   <StackPanel Spacing="4">
     <ItemsControl x:Name="MetricsList" ItemsSource="{CompiledBinding Metrics}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:MetricRowViewModel">
           <!-- A8: due righe, tutto a larghezza della colonna; niente larghezze fisse da 110 px affiancate. -->
-          <Grid Margin="0,2,0,6" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
-            <TextBox Grid.Row="0" Grid.Column="0" x:Name="MetricNameBox" Text="{CompiledBinding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+          <Grid Margin="0,2,0,6" RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto">
+            <TextBox Grid.Row="0" Grid.Column="0" x:Name="MetricNameBox" AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Name}" Text="{CompiledBinding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
             <Button Grid.Row="0" Grid.Column="1" Classes="icononly" Margin="4,0,0,0"
                     Command="{CompiledBinding $parent[ItemsControl].((vm:MetricsSectionViewModel)DataContext).RemoveMetricCommand}"
                     CommandParameter="{CompiledBinding}"
@@ -24,23 +39,34 @@
                     StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"/>
             </Button>
             <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,4,0,0" ColumnDefinitions="*,4,*">
-              <ComboBox Grid.Column="0" x:Name="MetricTypeBox" HorizontalAlignment="Stretch" ItemsSource="{x:Static s:MetricsSectionView.Types}"
-                        SelectedItem="{CompiledBinding Type, Mode=TwoWay}">
-      <ComboBox.ItemTemplate>
+              <!-- Un campo con una scala non è un intero né un decimale: dice quale scala usa. -->
+              <TextBlock x:Name="ScaleLabel" Grid.ColumnSpan="3" Classes="caption" TextWrapping="Wrap" Text="{CompiledBinding ScaleLabel}"
+                         IsVisible="{CompiledBinding !HasType}"/>
+              <ctl:ChoiceBox Grid.Column="0" x:Name="MetricTypeBox" IsVisible="{CompiledBinding HasType}" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_MetricType}" HorizontalAlignment="Stretch" ItemsSource="{x:Static s:MetricsSectionView.Types}"
+                        SelectedItem="{CompiledBinding Type, Mode=TwoWay}"
+                        TextSearch.TextBinding="{CompiledBinding Converter={x:Static s:MetricsSectionView.TypeLabel}}">
+      <ctl:ChoiceBox.ItemTemplate>
         <DataTemplate x:DataType="core:MetricType">
           <TextBlock Text="{CompiledBinding, Converter={x:Static s:MetricsSectionView.TypeLabel}}" TextWrapping="Wrap"/>
         </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
-              <ComboBox Grid.Column="2" x:Name="MetricUnitBox" HorizontalAlignment="Stretch" ItemsSource="{CompiledBinding Units}"
-                        SelectedValueBinding="{CompiledBinding Id}" SelectedValue="{CompiledBinding UnitOfMeasureId, Mode=TwoWay}">
-                <ComboBox.ItemTemplate>
+      </ctl:ChoiceBox.ItemTemplate>
+    </ctl:ChoiceBox>
+              <ctl:ChoiceBox Grid.Column="2" x:Name="MetricUnitBox" IsVisible="{CompiledBinding HasUnit}" AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Field_Unit}" PlaceholderText="{x:Static res:Strings.HabitBuilder_Field_Unit}" HorizontalAlignment="Stretch" ItemsSource="{CompiledBinding Units}"
+                        SelectedValueBinding="{CompiledBinding Id}" Value="{CompiledBinding UnitOfMeasureId}"
+                        TextSearch.TextBinding="{CompiledBinding Converter={x:Static conv:OfficialNameConverter.Instance}}">
+                <ctl:ChoiceBox.ItemTemplate>
                   <DataTemplate x:DataType="m:UnitOfMeasure">
                     <TextBlock Text="{CompiledBinding, Converter={x:Static conv:OfficialNameConverter.Instance}}" TextTrimming="CharacterEllipsis"/>
                   </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
+                </ctl:ChoiceBox.ItemTemplate>
+              </ctl:ChoiceBox>
             </Grid>
+            <Button Grid.Row="2" Grid.ColumnSpan="2" x:Name="EditUnitButton" Classes="ghost" HorizontalAlignment="Left" Padding="8,4" Margin="0,4,0,0"
+                    VerticalContentAlignment="Center" Content="{CompiledBinding EditUnitLabel}" IsVisible="{CompiledBinding CanEditUnit}" Command="{CompiledBinding EditUnitCommand}"/>
+            <ctl:UnitForm Grid.Row="3" Grid.ColumnSpan="2" x:Name="UnitForm" Margin="0,8,0,0" DataContext="{CompiledBinding UnitForm}"
+                          ReturnFocusTo="{Binding #MetricUnitBox}"
+                          Confirm="{CompiledBinding $parent[Grid].((vm:MetricRowViewModel)DataContext).ConfirmUnitCommand}"
+                          Cancel="{CompiledBinding $parent[Grid].((vm:MetricRowViewModel)DataContext).CancelUnitCommand}"/>
           </Grid>
         </DataTemplate>
       </ItemsControl.ItemTemplate>

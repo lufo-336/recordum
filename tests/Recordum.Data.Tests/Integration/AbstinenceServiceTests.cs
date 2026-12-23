@@ -35,6 +35,36 @@ public class AbstinenceServiceTests
     }
 
     [Fact]
+    public async Task GetState_ignores_a_zero_duration_period()
+    {
+        // Resta solo il periodo a durata zero lasciato dall'unione: nessuna ricaduta vera, quindi NotStarted.
+        await using var fx = new DbFixture();
+        var habitId = await SeedResistanceHabit(fx);
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            db.AbstinencePeriods.Add(new AbstinencePeriod { Id = Guid.NewGuid(), HabitNodeId = habitId, StartedAtMs = 1_000, EndedAtMs = 1_000 });
+            await db.SaveChangesAsync();
+        }
+        var sut = new AbstinenceService(fx.Factory, fx.Clock, new RecordingEventBus(), fx.ResetTimes);
+
+        (await sut.GetStateAsync(habitId)).Status.Should().Be(AbstinenceStatus.NotStarted);
+    }
+
+    [Fact]
+    public async Task Lapse_in_the_same_millisecond_as_start_is_still_a_relapse()
+    {
+        // La durata zero è riservata alla riparazione dell'unione: una ricaduta vera dura almeno un millisecondo.
+        await using var fx = new DbFixture();
+        var habitId = await SeedResistanceHabit(fx);
+        var sut = new AbstinenceService(fx.Factory, fx.Clock, new RecordingEventBus(), fx.ResetTimes);
+
+        await sut.StartAsync(habitId);
+        await sut.LapseAsync(habitId);
+
+        (await sut.GetStateAsync(habitId)).Status.Should().Be(AbstinenceStatus.Relapsed);
+    }
+
+    [Fact]
     public async Task Start_when_none_open_opens_a_period()
     {
         await using var fx = new DbFixture();
@@ -328,5 +358,72 @@ public class AbstinenceServiceTests
         await sut.LapseAsync(habitId);
 
         (await OnlyPeriodEndAsync(fx, habitId)).Should().Be(fx.Clock.UtcNowMs);
+    }
+
+    // ---- DSK-121: si può aver smesso da giorni quando si comincia a registrare ----
+
+    [Fact]
+    public async Task Start_on_a_past_day_begins_at_noon_of_that_day()
+    {
+        var (fx, habitId, sut) = await LapseSetupAsync(null);
+        await using var _ = fx;
+
+        (await sut.StartAsync(habitId, new DateOnly(2026, 8, 3))).Should().NotBeNull();
+
+        (await sut.GetStateAsync(habitId)).CurrentStartedAtMs
+            .Should().Be(new DateTimeOffset(2026, 8, 3, 10, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds());
+    }
+
+    [Fact]
+    public async Task Start_on_today_begins_now()
+    {
+        // Sono le 8:00 locali: mezzogiorno di oggi deve ancora venire.
+        var (fx, habitId, sut) = await LapseSetupAsync(null);
+        await using var _ = fx;
+
+        await sut.StartAsync(habitId, new DateOnly(2026, 8, 20));
+
+        (await sut.GetStateAsync(habitId)).CurrentStartedAtMs.Should().Be(fx.Clock.UtcNowMs);
+    }
+
+    [Fact]
+    public async Task Start_on_the_day_of_the_last_relapse_begins_right_after_it()
+    {
+        // Ricaduta alle 15:00 locali (13:00Z) del 18: a mezzogiorno il periodo di prima non era finito.
+        var (fx, habitId, sut) = await LapseSetupAsync(new DateTimeOffset(2026, 8, 15, 10, 0, 0, TimeSpan.Zero));
+        await using var _ = fx;
+        var relapse = new DateTimeOffset(2026, 8, 18, 13, 0, 0, TimeSpan.Zero);
+        await sut.LapseAtAsync(habitId, relapse);
+
+        await sut.StartAsync(habitId, new DateOnly(2026, 8, 18));
+
+        (await sut.GetStateAsync(habitId)).CurrentStartedAtMs.Should().Be(relapse.ToUnixTimeMilliseconds() + 1);
+    }
+
+    [Theory]
+    [InlineData(5)]    // prima che il periodo chiuso cominciasse: lo coprirebbe tutto
+    [InlineData(16)]   // dentro il periodo chiuso
+    public async Task Start_on_a_day_before_the_last_relapse_throws_and_writes_nothing(int dayOfMonth)
+    {
+        var (fx, habitId, sut) = await LapseSetupAsync(new DateTimeOffset(2026, 8, 15, 10, 0, 0, TimeSpan.Zero));
+        await using var _ = fx;
+        await sut.LapseAsync(habitId, new DateOnly(2026, 8, 18));
+
+        var act = () => sut.StartAsync(habitId, new DateOnly(2026, 8, dayOfMonth));
+
+        await act.Should().ThrowAsync<Recordum.Core.Errors.AbstinenceStartBeforeLastEndException>();
+        (await sut.GetStateAsync(habitId)).Status.Should().Be(AbstinenceStatus.Relapsed);
+    }
+
+    [Fact]
+    public async Task Start_on_a_future_day_throws()
+    {
+        var (fx, habitId, sut) = await LapseSetupAsync(null);
+        await using var _ = fx;
+
+        var act = () => sut.StartAsync(habitId, new DateOnly(2026, 8, 21));
+
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        (await sut.GetStateAsync(habitId)).Status.Should().Be(AbstinenceStatus.NotStarted);
     }
 }

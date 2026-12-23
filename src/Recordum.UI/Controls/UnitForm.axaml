@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.HabitBuilder"
+             xmlns:c="using:Recordum.UI.Controls"
+             x:Class="Recordum.UI.Controls.UnitForm"
+             x:DataType="vm:NewUnitFormViewModel"
+             IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+  <UserControl.Styles>
+    <Style Selector="Button[(c|HomeRowsMetrics.Touch)=True], TextBox[(c|HomeRowsMetrics.Touch)=True]">
+      <Setter Property="MinHeight" Value="{x:Static c:HomeRowsMetrics.TouchTarget}"/>
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontSize" Value="{StaticResource FontSize.Small}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,0,0,2"/>
+    </Style>
+  </UserControl.Styles>
+  <!-- Contorno, non inchiostro: l'inchiostro e' uno per finestra (Crea abitudine). -->
+  <Border Padding="12" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}" Background="{DynamicResource Brush.SurfaceElevated}">
+    <StackPanel>
+      <TextBlock Text="{CompiledBinding Title}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+      <TextBlock Classes="caption" Text="{x:Static res:Strings.HabitBuilder_NewUnit_Name}"/>
+      <TextBox x:Name="UnitFormName" MaxLength="100" AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_NewUnit_Name}"
+               Margin="0,0,0,8" VerticalContentAlignment="Center" Text="{CompiledBinding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+      <TextBlock Classes="caption" Text="{x:Static res:Strings.HabitBuilder_NewUnit_Symbol}"/>
+      <TextBox x:Name="UnitFormSymbol" MaxLength="16" AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_NewUnit_Symbol}"
+               VerticalContentAlignment="Center" Text="{CompiledBinding Symbol, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+      <TextBlock x:Name="UnitFormExample" Classes="caption" Margin="0,6,0,0" Text="{CompiledBinding Example}"
+                 IsVisible="{CompiledBinding Example, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+      <TextBlock x:Name="UnitFormError" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}" Text="{CompiledBinding Error}"
+                 IsVisible="{CompiledBinding Error, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,10,0,0">
+        <Button x:Name="UnitFormCancel" Classes="ghost" Content="{x:Static res:Strings.HabitBuilder_New_Cancel}" Padding="12,5" VerticalContentAlignment="Center"
+                Command="{Binding $parent[c:UnitForm].Cancel}"/>
+        <Button x:Name="UnitFormConfirm" Content="{CompiledBinding ConfirmLabel}" Padding="12,5" VerticalContentAlignment="Center"
+                IsEnabled="{CompiledBinding CanConfirm}" Command="{Binding $parent[c:UnitForm].Confirm}"/>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

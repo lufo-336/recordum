@@ -1,99 +1,133 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions.Services.Dtos;
 using Recordum.Core.Models;
-using Recordum.Presentation.Resources;
+using Recordum.Presentation.Charts;
 
 namespace Recordum.Presentation.ViewModels.Charts;
 
-/// <summary>A pickable metric for a chart series. A null <see cref="Id"/> means the habit's completion count.</summary>
-public sealed record MetricOption(Guid? Id, string Name);
-
-/// <summary>
-/// One row of the chart builder's series editor: a habit picker plus a metric picker, with a
-/// label and colour that are derived automatically until the user edits them. Producing a
-/// <see cref="ChartSeries"/> requires a chosen habit — a row with no habit yields <c>null</c> from
-/// <see cref="ToChartSeries"/> and is dropped at save time. This is what closes F0-1: the old row
-/// persisted <c>HabitNodeId = Guid.Empty</c>, which failed the FK and crashed the builder.
-/// </summary>
+/// <summary>Una riga del modulo di un grafico: un'abitudine, che cosa di lei, e (se l'utente vuole) un nome e un colore suoi.
+/// Finché non li cambia sono quelli dell'abitudine, e la seguono anche dopo una rinomina.</summary>
 public sealed partial class ChartSeriesRowViewModel : ObservableObject
 {
-    private readonly Func<Guid, CancellationToken, Task<IReadOnlyList<MetricDefinition>>> _loadMetrics;
-    private bool _labelTouched;
-    private Task _metricLoad = Task.CompletedTask;
+    private readonly Func<Guid, CancellationToken, Task<IReadOnlyList<ChartMeasure>>> _loadMeasures;
+    private readonly ChartSeries? _saved;
+    private string? _color;
+    private int _generation;
+
+    [ObservableProperty] private IReadOnlyList<HomeTreeRow> _availableHabits;
+    [ObservableProperty] private HomeTreeRow? _selectedHabit;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSeveralMeasures))]
+    private IReadOnlyList<ChartMeasure> _measures = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutoName))]
+    private ChartMeasure? _selectedMeasure;
+
+    /// <summary>Il nome dato dall'utente; vuoto = <see cref="AutoName"/>.</summary>
+    [ObservableProperty] private string? _label;
 
     public ChartSeriesRowViewModel(
-        IReadOnlyList<HomeTreeRow> availableHabits,
-        Func<Guid, CancellationToken, Task<IReadOnlyList<MetricDefinition>>> loadMetrics)
+        IReadOnlyList<HomeTreeRow> availableHabits, Func<Guid, CancellationToken, Task<IReadOnlyList<ChartMeasure>>> loadMeasures, ChartSeries? saved = null)
     {
         ArgumentNullException.ThrowIfNull(availableHabits);
-        ArgumentNullException.ThrowIfNull(loadMetrics);
-        _availableHabits = availableHabits;
-        _loadMetrics = loadMetrics;
-        // Seed the Count option up front so Metrics is never empty — including for a row whose
-        // SelectedHabit is assigned null while it's already null (e.g. LoadAsync resolving a
-        // persisted series against a deleted habit), which CommunityToolkit's generated setter
-        // treats as a no-op (old == new) and so never runs OnHabitChangedAsync at all.
-        Metrics.Add(new MetricOption(null, Strings.Charts_Builder_CountMetric));
+        ArgumentNullException.ThrowIfNull(loadMeasures);
+        (_availableHabits, _loadMeasures, _saved, _label, _color) = (availableHabits, loadMeasures, saved, saved?.Label, saved?.Color);
+        _showsLabel = !string.IsNullOrWhiteSpace(_label);
     }
 
-    /// <summary>Habits the user can chart (groups excluded). Bound by the picker. An
-    /// [ObservableProperty] (not a plain get-only property) because a row can be created before
-    /// the builder's habit list finishes loading (LoadNew fires the load fire-and-forget) — the
-    /// owning ChartBuilderViewModel pushes the loaded list into every existing row once it
-    /// resolves, and the picker's binding needs the change notification to pick that up.</summary>
-    [ObservableProperty] private IReadOnlyList<HomeTreeRow> _availableHabits;
+    /// <summary>Le altre righe del modulo: due righe sulla stessa abitudine partono da due cose diverse.</summary>
+    internal Func<ChartSeriesRowViewModel, IEnumerable<ChartMeasure>> Taken { get; set; } = _ => [];
 
-    /// <summary>Metric options for the selected habit: the count option first, then the real metrics.</summary>
-    public ObservableCollection<MetricOption> Metrics { get; } = [];
+    public bool HasSeveralMeasures => Measures.Count > 1;
 
-    /// <summary>Completes when the in-flight metric load for the current habit has finished.</summary>
-    public Task WhenMetricsLoaded => _metricLoad;
+    /// <summary>Il campo col nome della linea: chiuso finché l'utente non lo chiede, aperto se un nome suo c'è già.</summary>
+    [ObservableProperty] private bool _showsLabel;
 
-    /// <summary>Raised whenever something that affects the persisted / previewed series changes.</summary>
+    /// <summary>Apre il campo del nome; richiuderlo rimette quello automatico, così non ne resta uno scritto che non si vede.</summary>
+    [RelayCommand]
+    private void Rename()
+    {
+        ShowsLabel = !ShowsLabel;
+        if (!ShowsLabel) Label = null;
+    }
+
+    /// <summary>La sua abitudine non c'è più (è nel cestino): la riga resta com'era finché l'utente non ne sceglie un'altra o la toglie.</summary>
+    public bool IsGone => _saved is not null && SelectedHabit is null;
+
+    public bool HasHabit => SelectedHabit is not null;
+
+    /// <summary>«Corsa · Distanza»: come si chiama se l'utente non scrive niente.</summary>
+    public string AutoName => SelectedHabit is { } h ? SelectedMeasure is { } m ? ChartComposer.NameOf(h.Name, m, Measures.Count) : h.Name : _saved?.Label ?? "";
+
+    /// <summary>Il colore scelto, o quello dell'abitudine.</summary>
+    public string? ColorHex
+    {
+        get => _color ?? SelectedHabit?.ColorHex;
+        set
+        {
+            var own = string.Equals(value, SelectedHabit?.ColorHex, StringComparison.OrdinalIgnoreCase) ? null : value;
+            if (own == _color) return;
+            _color = own;
+            OnPropertyChanged();
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public Task WhenMeasuresLoaded { get; private set; } = Task.CompletedTask;
+
+    /// <summary>È cambiato qualcosa che si salva e si vede nell'anteprima.</summary>
     public event EventHandler? Changed;
 
-    [ObservableProperty] private HomeTreeRow? _selectedHabit;
-    [ObservableProperty] private MetricOption? _selectedMetric;
-    [ObservableProperty] private string? _label;
-    [ObservableProperty] private string? _color;
-
-    partial void OnSelectedHabitChanged(HomeTreeRow? value) => _metricLoad = OnHabitChangedAsync(value);
-    partial void OnSelectedMetricChanged(MetricOption? value) { AutoLabel(); Changed?.Invoke(this, EventArgs.Empty); }
-    partial void OnColorChanged(string? value) => Changed?.Invoke(this, EventArgs.Empty);
-
-    /// <summary>Called by the UI when the user edits the label by hand, so auto-labelling stops overwriting it.</summary>
-    public void MarkLabelTouched() => _labelTouched = true;
-
-    private async Task OnHabitChangedAsync(HomeTreeRow? habit)
+    partial void OnSelectedHabitChanged(HomeTreeRow? value)
     {
-        Metrics.Clear();
-        Metrics.Add(new MetricOption(null, Strings.Charts_Builder_CountMetric));
-        if (habit is not null)
-        {
-            foreach (var m in await _loadMetrics(habit.HabitNodeId, default).ConfigureAwait(true))
-                Metrics.Add(new MetricOption(m.Id, m.Name));
-            SelectedMetric = Metrics.Count > 1 ? Metrics[1] : Metrics[0];
-            if (string.IsNullOrWhiteSpace(Color)) Color = habit.ColorHex;
-        }
-        AutoLabel();
+        OnPropertyChanged(nameof(ColorHex));
+        OnPropertyChanged(nameof(HasHabit));
+        OnPropertyChanged(nameof(IsGone));
+        WhenMeasuresLoaded = LoadAsync(value, null, null);
+    }
+
+    partial void OnSelectedMeasureChanged(ChartMeasure? value) => Changed?.Invoke(this, EventArgs.Empty);
+    partial void OnLabelChanged(string? value) => Changed?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Rimette la riga com'era salvata.</summary>
+    internal Task RestoreAsync(string? key)
+    {
+        if (_saved is null || AvailableHabits.FirstOrDefault(h => h.HabitNodeId == _saved.HabitNodeId) is not { } habit) return Task.CompletedTask;
+#pragma warning disable MVVMTK0034 // il campo: la scelta di una misura la fa la riga salvata, non il cambio d'abitudine
+        _selectedHabit = habit;
+#pragma warning restore MVVMTK0034
+        foreach (var name in new[] { nameof(SelectedHabit), nameof(ColorHex), nameof(HasHabit), nameof(IsGone) }) OnPropertyChanged(name);
+        return WhenMeasuresLoaded = LoadAsync(habit, _saved.MetricDefinitionId, key ?? "");
+    }
+
+    private async Task LoadAsync(HomeTreeRow? habit, Guid? field, string? key)
+    {
+        var generation = ++_generation;
+        IReadOnlyList<ChartMeasure> measures;
+        try { measures = habit is null ? [] : await _loadMeasures(habit.HabitNodeId, default).ConfigureAwait(true); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Measures failed: {ex}"); measures = []; }
+        if (generation != _generation) return;
+        Measures = measures;
+        SelectedMeasure = measures.Count == 0 ? null
+            : key is not null ? ChartComposer.Pick(measures, field, key)
+            : measures.FirstOrDefault(m => !Taken(this).Any(m.Is)) ?? measures[0];
+        OnPropertyChanged(nameof(AutoName));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private void AutoLabel()
-    {
-        if (_labelTouched || SelectedHabit is null) return;
-        Label = SelectedMetric?.Id is null ? SelectedHabit.Name : $"{SelectedHabit.Name} — {SelectedMetric.Name}";
-    }
-
-    /// <summary>Materialises the row into a persistable series, or <c>null</c> when no habit is chosen.</summary>
-    public ChartSeries? ToChartSeries(int sortOrder) => SelectedHabit is null ? null : new ChartSeries
-    {
-        Id = Guid.NewGuid(),
-        HabitNodeId = SelectedHabit.HabitNodeId,
-        MetricDefinitionId = SelectedMetric?.Id,
-        Label = Label,
-        Color = Color,
-        SortOrder = sortOrder,
-    };
+    /// <summary>La riga da salvare; null se non dice niente.</summary>
+    public ChartSeries? ToChartSeries(int sortOrder) => SelectedHabit is { } habit
+        ? new ChartSeries
+        {
+            Id = Guid.NewGuid(), HabitNodeId = habit.HabitNodeId, MetricDefinitionId = SelectedMeasure?.FieldId,
+            Label = string.IsNullOrWhiteSpace(Label) ? null : Label.Trim(), Color = _color, SortOrder = sortOrder,
+        }
+        : _saved is null ? null : new ChartSeries
+        {
+            Id = Guid.NewGuid(), HabitNodeId = _saved.HabitNodeId, MetricDefinitionId = _saved.MetricDefinitionId,
+            Label = string.IsNullOrWhiteSpace(Label) ? null : Label.Trim(), Color = _color, SortOrder = sortOrder,
+        };
 }

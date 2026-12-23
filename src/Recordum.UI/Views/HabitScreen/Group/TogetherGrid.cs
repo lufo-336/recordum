@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -186,7 +187,7 @@ public sealed class TogetherGrid : Grid
         {
             if (Owner.Rows is not { Count: > 0 } rows) return;
             var text = Resource(this, "Brush.Text", Brushes.Black);
-            var typeface = new Typeface(FontFamily.Default);
+            var typeface = new Typeface(TextElement.GetFontFamily(this));
             for (var r = 0; r < rows.Count; r++)
             {
                 var indent = Math.Min(rows[r].Depth * Indent, NameColumn / 2);
@@ -223,7 +224,7 @@ public sealed class TogetherGrid : Grid
             var side = Owner.CellSize;
             var pitch = Owner.Pitch;
             var radius = side >= 8 ? 2 : 0;
-            var typeface = new Typeface(FontFamily.Default);
+            var typeface = new Typeface(TextElement.GetFontFamily(this));
 
             if (Owner.Weekly)
             {

@@ -114,7 +114,9 @@ public sealed class TogetherTests : IDisposable
 
         var map = rig.Vm.Panoramica.Map;
         map.Shape.Should().Be(MapShape.Heatmap);
-        map.Weeks.SelectMany(w => w).Single(c => c.Date == D(27)).Step.Should().Be(step);
+        var day = map.Weeks.SelectMany(w => w).Single(c => c.Date == D(27));
+        day.Step.Should().Be(step);
+        day.Tip.Should().MatchRegex($@" · {done} \S+ 4$", "il quadratino dice quante, anche quando nessuna");
     }
 
     [Fact]
@@ -127,7 +129,8 @@ public sealed class TogetherTests : IDisposable
 
         await rig.Vm.LoadAsync(group);
 
-        rig.Vm.Panoramica.Map.Weeks.SelectMany(w => w).Single(c => c.Date == D(26)).Step.Should().Be(0);
+        var free = rig.Vm.Panoramica.Map.Weeks.SelectMany(w => w).Single(c => c.Date == D(26));
+        (free.Step, free.Tip).Should().Be((0, null));
     }
 
     [Fact]

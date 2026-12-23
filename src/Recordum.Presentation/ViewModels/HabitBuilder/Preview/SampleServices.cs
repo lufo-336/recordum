@@ -17,6 +17,7 @@ internal static class SampleServices
         public ValueTask<Guid> RecordAsync(Completion draft, IReadOnlyList<CompletionValue>? values = null,
             IReadOnlyList<CompletionSegment>? segments = null, CancellationToken ct = default) => new(Guid.Empty);
         public ValueTask UpdateAsync(Guid id, Action<Completion> mutate, CancellationToken ct = default) => default;
+        public ValueTask CorrectSessionAsync(Guid completionId, int? durationSeconds, TimeOnly? newTime, CancellationToken ct = default) => default;
         public ValueTask DeleteAsync(Guid id, CancellationToken ct = default) => default;
         public ValueTask<Completion?> GetAsync(Guid id, CancellationToken ct = default) => new((Completion?)null);
         public ValueTask<IReadOnlyList<Completion>> ListByHabitAsync(Guid habitNodeId, DateTimeOffset? fromUtc = null,
@@ -39,12 +40,15 @@ internal static class SampleServices
     {
         public ValueTask<IReadOnlyList<int>> GetHourlyAsync(Guid habitNodeId, DateOnly fromDate,
             DateOnly toDate, CancellationToken ct = default) => new([]);
+        public ValueTask<IReadOnlyList<int>> GetMinutesOfDayAsync(Guid habitNodeId, DateOnly fromDate,
+            DateOnly toDate, CancellationToken ct = default) => new([]);
     }
 
     internal sealed class NoMetrics : IMetricDefinitionService
     {
         public ValueTask<Guid> CreateAsync(MetricDefinition draft, CancellationToken ct = default) => new(Guid.Empty);
         public ValueTask UpdateAsync(Guid id, Action<MetricDefinition> mutate, CancellationToken ct = default) => default;
+        public ValueTask<MetricUsage> GetUsageAsync(Guid id, CancellationToken ct = default) => new(new MetricUsage(0, false, 0));
         public ValueTask DeleteAsync(Guid id, CancellationToken ct = default) => default;
         public ValueTask<IReadOnlyList<MetricDefinition>> ListByHabitAsync(Guid habitNodeId, CancellationToken ct = default) => new([]);
     }
@@ -58,6 +62,7 @@ internal static class SampleServices
         public ValueTask<IReadOnlyList<Goal>> ListByHabitAsync(Guid habitNodeId, CancellationToken ct = default) => new([]);
         public ValueTask<Goal?> GetActiveAsync(Guid habitNodeId, CancellationToken ct = default) => new((Goal?)null);
         public ValueTask UpsertActiveAsync(Guid habitNodeId, Action<Goal> mutate, CancellationToken ct = default) => default;
+        public ValueTask RemoveActiveAsync(Guid habitNodeId, CancellationToken ct = default) => default;
     }
 
     internal sealed class NoReferenceData : IReferenceDataQueryService
@@ -77,8 +82,9 @@ internal static class SampleServices
     {
         public Task<AbstinenceState> GetStateAsync(Guid habitNodeId, CancellationToken ct = default) =>
             Task.FromResult(new AbstinenceState(AbstinenceStatus.NotStarted, null, null));
-        public Task StartAsync(Guid habitNodeId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<Guid?> StartAsync(Guid habitNodeId, DateOnly? day = null, CancellationToken ct = default) => Task.FromResult<Guid?>(null);
         public Task LapseAsync(Guid habitNodeId, DateOnly? day = null, CancellationToken ct = default) => Task.CompletedTask;
+        public Task LapseAtAsync(Guid habitNodeId, DateTimeOffset at, CancellationToken ct = default) => Task.CompletedTask;
         public Task<IReadOnlyList<AbstinencePeriod>> ListPeriodsAsync(Guid habitNodeId, DateOnly from, DateOnly to,
             CancellationToken ct = default) => Task.FromResult<IReadOnlyList<AbstinencePeriod>>([]);
         public Task DeletePeriodAsync(Guid periodId, CancellationToken ct = default) => Task.CompletedTask;

@@ -14,7 +14,7 @@ public static class ExportEngineManifest
         Version = "1.0.0",
         Type = PluginPackageType.Plugin,
         Publisher = new ManifestPublisher { Id = "recordum", DisplayName = "Recordum" },
-        MinRecordumVersion = "3.10.0",
+        MinRecordumVersion = "1.0.0",
         Entry = "in-process",
         ExtensionPoints = ["export.format"],
         SupportedLocales = ["en", "it"],

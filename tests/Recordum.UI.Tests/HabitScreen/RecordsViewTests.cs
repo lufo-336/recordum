@@ -32,7 +32,7 @@ public class RecordsViewTests
     {
         public bool Yes { get; set; }
         public int Asked { get; set; }
-        public Task<bool> ConfirmAsync(string title, string message) { Asked++; return Task.FromResult(Yes); }
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) { Asked++; return Task.FromResult(Yes); }
     }
 
     private sealed record Opened(IServiceScope Scope, HabitScreenViewModel Vm, HabitScreenView View, Window Window, Guid Id);
@@ -104,13 +104,39 @@ public class RecordsViewTests
         try
         {
             // La riga dice il giorno (nascosto nel giorno scelto, ma c'è) e l'ora: "dom 15 mar" · "12:00".
-            static string D(int day) => new DateOnly(2026, 3, day).ToString("ddd d MMM", System.Globalization.CultureInfo.CurrentCulture);
+            static string D(int day) => Recordum.Presentation.Formatting.DayText.Weekday(new DateOnly(2026, 3, day));
             await UntilAsync(() => Lines(o).Contains(D(15)));
             Lines(o).Should().NotContain(D(14));
 
             Click(o.Window, Day(o.View, new DateOnly(2026, 3, 14)));
             await UntilAsync(() => Lines(o).Contains(D(14)));
             Lines(o).Should().NotContain(D(15));
+        }
+        finally { o.Window.Close(); }
+    }
+
+    /// <summary>«0 giorni di fila» accanto a un giorno pieno: la riga di una registrazione aggiunta un altro giorno lo dice, senza
+    /// inventare un'ora, e passandoci sopra spiega che cosa vale.</summary>
+    [AvaloniaFact]
+    public async Task A_record_added_later_says_so_and_explains_itself()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync(HabitType.Action, async (scope, id) =>
+        {
+            var at = Noon.AddDays(-1);
+            await scope.ServiceProvider.GetRequiredService<ICompletionService>().RecordAsync(new Completion
+            {
+                HabitNodeId = id, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(), IsRetroactive = true,
+            });
+        });
+        try
+        {
+            Click(o.Window, Day(o.View, new DateOnly(2026, 3, 14)));
+            await UntilAsync(() => Lines(o).Contains("aggiunta dopo"));
+            Lines(o).Should().NotContain(l => l.Contains("12:00", StringComparison.Ordinal) || l.Contains("13:00", StringComparison.Ordinal));
+            var text = RecordsHost(o).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "aggiunta dopo");
+            ToolTip.GetTip(text).Should().BeOfType<string>().Which.Should().Contain("vale come saltato").And.Contain("«Vale anche registrato dopo»");
+            ScreenshotProbeTests.Capture(o.Window, "record-added-later-light");
         }
         finally { o.Window.Close(); }
     }

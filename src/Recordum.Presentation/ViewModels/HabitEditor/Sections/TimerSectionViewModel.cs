@@ -12,30 +12,25 @@ public sealed partial class TimerSectionViewModel(IHabitConfigService configs) :
 {
     public override string Title => Strings.Editor_Section_Timer;
 
-    public override bool HasAdvanced => true;
+    // GIO-21: ciò che sarebbe avanzato (riposo, richiesta automatica, obiettivo in secondi) si salva ma il timer non lo legge.
+    public override bool HasAdvanced => false;
 
-    public override string Summary
-    {
-        get
-        {
-            if (!HasIntegratedTimer) return Strings.Editor_Summary_Off;
-            var mode = TimerMode switch
-            {
-                Recordum.Core.Enums.TimerMode.Countdown => Strings.Editor_TimerMode_Countdown,
-                Recordum.Core.Enums.TimerMode.Primary => Strings.Editor_TimerMode_Primary,
-                Recordum.Core.Enums.TimerMode.Session => Strings.Editor_TimerMode_Session,
-                _ => Strings.Editor_TimerMode_Stopwatch,
-            };
-            return TimerTargetSeconds is int secs and > 0 ? $"{mode} · {Recordum.Presentation.Formatting.DurationFormat.Format(secs)}" : mode;
-        }
-    }
+    public override string Summary => !HasIntegratedTimer ? Strings.Editor_Summary_Off
+        : TimerMode == Recordum.Core.Enums.TimerMode.Session ? Strings.Editor_TimerMode_Session
+        : Strings.Editor_TimerMode_Stopwatch;
+
+    /// <summary>Le modalità che si possono scegliere: quelle che il cronometro sa fare. Il conto alla rovescia e il «cronometro
+    /// principale» si salvavano, ma il tempo saliva come sempre e l'obiettivo in secondi non lo leggeva nessuno.</summary>
+    public static IReadOnlyList<TimerMode> Modes { get; } =
+        [Recordum.Core.Enums.TimerMode.Stopwatch, Recordum.Core.Enums.TimerMode.Session];
 
     private readonly IHabitConfigService _configs = configs;
     private bool _loading;
+    private bool _awaitsSegment;   // «A intervalli» scelto senza segmenti: si salva quando arriva il primo
     internal Guid NodeId { get; private set; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] private bool _hasIntegratedTimer;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] private TimerMode? _timerMode;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary), nameof(AsksSegments))] private bool _hasIntegratedTimer;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary), nameof(AsksSegments))] private TimerMode? _timerMode;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] private int? _timerTargetSeconds;
     [ObservableProperty] private bool _timerAutoPrompt;
     [ObservableProperty] private int? _restTimerSeconds;
@@ -44,14 +39,19 @@ public sealed partial class TimerSectionViewModel(IHabitConfigService configs) :
 
     public ObservableCollection<SegmentRowViewModel> Segments { get; } = new();
 
+    /// <summary>Solo «A intervalli» scorre i segmenti: è lì che si scrivono.</summary>
+    public bool AsksSegments => HasIntegratedTimer && TimerMode == Recordum.Core.Enums.TimerMode.Session;
+
     public async Task LoadAsync(HabitNode node, HabitConfig? cfg)
     {
         _loading = true;
+        _awaitsSegment = false;
         try
         {
             NodeId = node.Id;
             HasIntegratedTimer = cfg?.HasIntegratedTimer ?? false;
-            TimerMode = cfg?.TimerMode;
+            // Una modalità salvata che non è mai stata costruita fa il cronometro: si dice quello, senza riscriverla.
+            TimerMode = cfg?.TimerMode is { } saved && !Modes.Contains(saved) ? Recordum.Core.Enums.TimerMode.Stopwatch : cfg?.TimerMode;
             TimerTargetSeconds = cfg?.TimerTargetSeconds;
             TimerAutoPrompt = cfg?.TimerAutoPrompt ?? false;
             RestTimerSeconds = cfg?.RestTimerSeconds;
@@ -66,12 +66,23 @@ public sealed partial class TimerSectionViewModel(IHabitConfigService configs) :
     }
 
     public override bool IsApplicable(NodeType node, HabitType? habit) =>
-        node == NodeType.Habit && habit is HabitType.Counter or HabitType.Resistance;
+        node == NodeType.Habit && habit == HabitType.Counter;
 
     partial void OnHasIntegratedTimerChanged(bool value)
     {
         if (_loading || NodeId == Guid.Empty) return;
-        _ = ApplyAsync(() => _configs.UpsertAsync(NodeId, c => c.HasIntegratedTimer = value).AsTask());
+        if (value && TimerMode is null)
+        {
+            // Senza una modalità il cronometro non compare: accenderlo dà subito quello semplice.
+            _loading = true;
+            try { TimerMode = Recordum.Core.Enums.TimerMode.Stopwatch; }
+            finally { _loading = false; }
+        }
+        _ = ApplyAsync(() => _configs.UpsertAsync(NodeId, c =>
+        {
+            c.HasIntegratedTimer = value;
+            if (value) c.TimerMode ??= Recordum.Core.Enums.TimerMode.Stopwatch;
+        }).AsTask());
     }
 
     partial void OnTimerModeChanged(TimerMode? value)
@@ -79,11 +90,18 @@ public sealed partial class TimerSectionViewModel(IHabitConfigService configs) :
         if (_loading || NodeId == Guid.Empty) return;
         if (value == Recordum.Core.Enums.TimerMode.Session && Segments.Count == 0)
         {
+            _awaitsSegment = true;
             ErrorMessage = Strings.Editor_Error_SessionRequiresSegment;
             Status = EditorStatus.Error;
             return;
         }
-        _ = ApplyAsync(() => _configs.UpsertAsync(NodeId, c =>
+        _ = SaveModeAsync(value);
+    }
+
+    private Task SaveModeAsync(TimerMode? value)
+    {
+        _awaitsSegment = false;
+        return ApplyAsync(() => _configs.UpsertAsync(NodeId, c =>
         {
             c.TimerMode = value;
             // Session implies SessionBaseTimer per data invariant (HabitConfigService.ValidateCrossFields).
@@ -134,6 +152,7 @@ public sealed partial class TimerSectionViewModel(IHabitConfigService configs) :
         };
         await ApplyAsync(() => _configs.AddSegmentAsync(NodeId, seg).AsTask());
         Segments.Add(new SegmentRowViewModel(seg, _configs));
+        if (_awaitsSegment && TimerMode == Recordum.Core.Enums.TimerMode.Session) await SaveModeAsync(TimerMode);
     }
 
     [RelayCommand]
@@ -142,6 +161,8 @@ public sealed partial class TimerSectionViewModel(IHabitConfigService configs) :
         if (row is null) return;
         await ApplyAsync(() => _configs.RemoveSegmentAsync(row.Id).AsTask());
         Segments.Remove(row);
+        // Un timer a intervalli senza intervalli è un cronometro con un «Segmento successivo» che non va da nessuna parte.
+        if (Segments.Count == 0 && TimerMode == Recordum.Core.Enums.TimerMode.Session) TimerMode = Recordum.Core.Enums.TimerMode.Stopwatch;
     }
 }
 

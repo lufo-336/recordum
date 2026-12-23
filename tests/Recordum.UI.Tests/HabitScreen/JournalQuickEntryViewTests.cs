@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -98,6 +99,33 @@ public sealed class JournalQuickEntryViewTests(ITestOutputHelper output) : IDisp
         view.GetVisualDescendants().OfType<JournalQuickEntryView>().Should().ContainSingle();
         Find<TextBox>(view, "DraftBox").IsEffectivelyVisible.Should().BeTrue();
         Find<ToggleButton>(view, "ChipDiario").IsVisible.Should().BeTrue("da F2d-2 il chip Diario c'e' per i diari (spec 5.2)");
+    }
+
+    [AvaloniaFact]
+    public async Task The_today_button_puts_the_cursor_in_the_box_and_ctrl_enter_saves()
+    {
+        var (vm, view, window) = await OpenAsync(await CreateAsync(HabitType.Journal, "Diario-ctrl"));
+        Find<TextBox>(view, "DraftBox").IsFocused.Should().BeFalse();
+
+        var button = Find<Button>(view, "PrimaryButton");
+        var p = button.TranslatePoint(new Point(20, 10), window)!.Value;
+        window.MouseDown(p, MouseButton.Left);
+        window.MouseUp(p, MouseButton.Left);
+        PrivateDbHost.Pump();
+        Find<TextBox>(view, "DraftBox").IsFocused.Should().BeTrue();
+
+        window.KeyTextInput("Pranzo da Anna");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.Control);
+        await WaitAsync(() => vm.QuickEntryForDiario!.Entries.Count == 1);
+        vm.QuickEntryForDiario!.Entries.Single().Text.Should().Be("Pranzo da Anna", "Ctrl+Invio non aggiunge una riga");
+        Find<TextBox>(view, "DraftBox").Text.Should().BeNullOrEmpty();
+
+        // «Modifica» si scrive nella riga della voce: il cursore ci va da solo, dove il testo finisce, e Ctrl+Invio salva quella.
+        await vm.QuickEntryForDiario.BeginEditCommand.ExecuteAsync(vm.QuickEntryForDiario.Entries.Single());
+        PrivateDbHost.Pump();
+        window.KeyTextInput(" e Luca");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.Control);
+        await WaitAsync(() => vm.QuickEntryForDiario.Entries.Single() is { IsEditing: false } e && e.Text == "Pranzo da Anna e Luca");
     }
 
     [AvaloniaFact]
@@ -299,8 +327,9 @@ public sealed class JournalQuickEntryViewTests(ITestOutputHelper output) : IDisp
 
             var list = Find<ItemsControl>(view, "EntriesList");
             var row = qe.Entries.Single();
-            row.TimeDisplay.Should().Be("13:42", "11:42 UTC con l'orologio finto a +02:00");
-            list.GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == "13:42");
+            var time = Recordum.Presentation.Formatting.DayText.Time(new TimeOnly(13, 42));
+            row.TimeDisplay.Should().Be(time, "11:42 UTC con l'orologio finto a +02:00");
+            list.GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == time);
             list.GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == "Zuppa #pranzo");
             list.GetVisualDescendants().OfType<Image>().Should().ContainSingle(i => i.Source != null, "la miniatura della voce");
             var chips = list.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("tag-chip")).ToList();

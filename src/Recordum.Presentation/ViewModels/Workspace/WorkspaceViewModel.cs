@@ -29,6 +29,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPanoramicaActive))]
     [NotifyPropertyChangedFor(nameof(IsFocusZen))]
+    [NotifyPropertyChangedFor(nameof(IsDiaryPageShown))]
+    [NotifyPropertyChangedFor(nameof(IsFullScreen))]
     private SubjectTabViewModel? _activeSubjectTab;
 
     [ObservableProperty] private bool _sidebarCollapsed;
@@ -40,6 +42,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
     /// tab strip so the focused panel fills the window — a workspace-level "zen" focus (spec §3.6,
     /// escalated from per-column focus to the whole shell). Session-only; only the *active* tab drives it.</summary>
     public bool IsFocusZen => ActiveSubjectTab?.Screen.IsFocusActive == true;
+
+    /// <summary>La scheda attiva è un diario a tutta finestra o a schermo intero.</summary>
+    public bool IsDiaryPageShown => ActiveSubjectTab?.Screen.DiarySize is DiarySize.Window or DiarySize.FullScreen;
+
+    /// <summary>La scheda attiva è un diario a schermo intero: la finestra toglie tutto il resto.</summary>
+    public bool IsFullScreen => ActiveSubjectTab?.Screen.IsFullScreen == true;
+
+    // Lo schermo intero vale finché si guarda quella scheda: lasciandola finisce, e tornandoci la pagina è a tutta finestra.
+    partial void OnActiveSubjectTabChanging(SubjectTabViewModel? oldValue, SubjectTabViewModel? newValue)
+        => oldValue?.Screen.LeaveFullScreen();
 
     // Keep IsFocusZen in sync with the active screen's focus toggle: follow only the active tab's
     // screen, re-pointing the subscription whenever the active tab changes.
@@ -53,13 +65,17 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
     {
         if (e.PropertyName == nameof(HabitScreenViewModel.IsFocusActive))
             OnPropertyChanged(nameof(IsFocusZen));
+        else if (e.PropertyName == nameof(HabitScreenViewModel.DiarySize))
+            OnPropertyChanged(nameof(IsDiaryPageShown));
+        else if (e.PropertyName == nameof(HabitScreenViewModel.IsFullScreen))
+            OnPropertyChanged(nameof(IsFullScreen));
     }
 
     /// <summary>Raised when a tab asks to export its subject (bubbled from the tab's screen).</summary>
-    public event EventHandler<Guid>? ExportRequested;
-    /// <summary>Raised when something inside a tab (e.g. a Panoramica child row) asks to open another subject.</summary>
-    public event EventHandler<Guid>? SubjectActivationRequested;
+    public event EventHandler<SubjectTabViewModel>? ExportRequested;
 
+    /// <summary>La pagina di un gruppo vuoto chiede un'abitudine dentro di sé.</summary>
+    public event EventHandler<Guid>? NewHabitRequested;
     public WorkspaceViewModel(ISubjectScreenFactory screenFactory, IAppSettingService appSettings)
     {
         ArgumentNullException.ThrowIfNull(screenFactory);
@@ -129,8 +145,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
         var created = _screenFactory.Create();
         var tab = new SubjectTabViewModel(subjectId, kind, title, created.Screen, created.Scope, isPreview: !pin);
         tab.AllColumnsClosed += (_, _) => CloseTab(tab);
-        tab.ExportRequested += (_, _) => ExportRequested?.Invoke(this, tab.SubjectId);
-        tab.ChildSelected += (_, id) => SubjectActivationRequested?.Invoke(this, id);
+        tab.ExportRequested += (_, _) => ExportRequested?.Invoke(this, tab);
+        tab.ChildSelected += (_, id) => _ = OpenChildAsync(tab, id);
+        tab.NewHabitRequested += (_, groupId) => NewHabitRequested?.Invoke(this, groupId);
+        tab.SubjectGone += (_, _) => CloseTab(tab);
+
+        // Valori digitati e non ancora registrati (le serie di una sessione): l'anteprima diventa una scheda sua, invece di
+        // sparire con quello che c'è dentro. Un testo a metà si salva da solo.
+        if (!pin && _previewTab is { Screen.HasUnrecordedValues: true } typing) { typing.Pin(); _previewTab = null; }
 
         var previewIdx = !pin && _previewTab is not null ? Tabs.IndexOf(_previewTab) : -1;
         if (previewIdx >= 0)
@@ -150,6 +172,18 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
         await tab.Loading.ConfigureAwait(true);
     }
 
+    /// <summary>Una riga della Panoramica apre la sua scheda. Nome e tipo li sa il gruppo che la mostra: l'elenco della Home
+    /// può non averla (gruppo chiuso, filtro, «nascondi completate»).</summary>
+    private async Task OpenChildAsync(SubjectTabViewModel group, Guid id)
+    {
+        try
+        {
+            if (group.Screen.Panoramica.Children.FirstOrDefault(c => c.HabitNodeId == id) is not { } child) return;
+            await OpenSubjectAsync(id, child.IsGroup ? WorkspaceTabKind.Group : WorkspaceTabKind.Habit, child.Name).ConfigureAwait(true);
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"OpenChildAsync failed: {ex}"); }
+    }
+
     public void PinActiveTab()
     {
         if (ActiveSubjectTab is { } t)
@@ -166,9 +200,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
         var idx = Tabs.IndexOf(tab);
         if (idx < 0) return;
         if (_previewTab == tab) _previewTab = null;
+        // Si guarda prima di toglierla: la striscia, legata nei due versi, azzera la scheda davanti appena la sua sparisce.
+        var inFront = ActiveSubjectTab == tab;
         Tabs.RemoveAt(idx);
-        if (ActiveSubjectTab == tab)
-            ActiveSubjectTab = Tabs.Count == 0 ? null : Tabs[Math.Min(idx, Tabs.Count - 1)];
+        if (inFront) ActiveSubjectTab = Tabs.Count == 0 ? null : Tabs[Math.Min(idx, Tabs.Count - 1)];
         tab.Dispose();
     }
 
@@ -238,7 +273,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
             if (state.SidebarWidth > 0) SidebarWidth = Math.Min(state.SidebarWidth, MaxSidebarWidth);
 
             foreach (var t in state.Tabs)
+            {
                 await OpenSubjectAsync(t.SubjectId, t.Kind, titleResolver(t.SubjectId, t.Kind), pin: true, ct).ConfigureAwait(true);
+                // Sparita mentre l'app era chiusa («Unisci», un backup ripristinato): una scheda vuota non serve a nessuno.
+                if (Tabs.FirstOrDefault(x => x.SubjectId == t.SubjectId) is { Screen.HasNode: false } empty) CloseTab(empty);
+            }
 
             if (state.ActiveTabId == WorkspaceState.PanoramicaId || !Guid.TryParse(state.ActiveTabId, out var activeId))
                 ActivatePanoramica();

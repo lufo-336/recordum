@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.Settings"
+             xmlns:enums="using:Recordum.Core.Enums"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:conv="using:Recordum.UI.Converters"
+             xmlns:ctl="using:Recordum.UI.Controls"
+             x:Class="Recordum.UI.Views.Settings.GeneralPage"
+             x:DataType="vm:GeneralSettingsViewModel">
+  <!-- Impostazioni › Generale: la lingua, come si scrivono date e numeri, a che ora comincia la giornata. -->
+  <StackPanel>
+    <ctl:SettingRow Title="{x:Static res:Strings.Settings_Language}" Hint="{x:Static res:Strings.Settings_Language_Hint}">
+      <WrapPanel x:Name="LanguageSegments" ItemSpacing="4" LineSpacing="4">
+        <RadioButton x:Name="LanguageSystem" Classes="segment" GroupName="language" Content="{x:Static res:Strings.Settings_Culture_System}"
+                     IsChecked="{CompiledBinding UiLanguage, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:AppCulture.System}}"/>
+        <RadioButton x:Name="LanguageEnglish" Classes="segment" GroupName="language" Content="{x:Static res:Strings.Settings_Culture_English}"
+                     IsChecked="{CompiledBinding UiLanguage, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:AppCulture.English}}"/>
+        <RadioButton x:Name="LanguageItalian" Classes="segment" GroupName="language" Content="{x:Static res:Strings.Settings_Culture_Italian}"
+                     IsChecked="{CompiledBinding UiLanguage, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:AppCulture.Italian}}"/>
+      </WrapPanel>
+    </ctl:SettingRow>
+
+    <ctl:SettingRow x:Name="FormatRow" Title="{x:Static res:Strings.Settings_Format}" Hint="{CompiledBinding FormatPreview}">
+      <WrapPanel x:Name="FormatSegments" ItemSpacing="4" LineSpacing="4">
+        <RadioButton x:Name="FormatSystem" Classes="segment" GroupName="format" Content="{x:Static res:Strings.Settings_Culture_System}"
+                     IsChecked="{CompiledBinding RegionalFormat, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:AppCulture.System}}"/>
+        <RadioButton x:Name="FormatEnglish" Classes="segment" GroupName="format" Content="{x:Static res:Strings.Settings_Culture_English}"
+                     IsChecked="{CompiledBinding RegionalFormat, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:AppCulture.English}}"/>
+        <RadioButton x:Name="FormatItalian" Classes="segment" GroupName="format" Content="{x:Static res:Strings.Settings_Culture_Italian}"
+                     IsChecked="{CompiledBinding RegionalFormat, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:AppCulture.Italian}}"/>
+      </WrapPanel>
+    </ctl:SettingRow>
+
+    <Border x:Name="RestartNotice" Classes="settingsnote" IsVisible="{CompiledBinding RestartNeeded}">
+      <TextBlock Text="{x:Static res:Strings.Settings_Culture_RestartNotice}"/>
+    </Border>
+
+    <ctl:SettingRow x:Name="DayStartRow" Title="{x:Static res:Strings.Settings_General_DailyResetTime}"
+                    Hint="{x:Static res:Strings.Settings_General_DailyResetTime_Hint}" Error="{CompiledBinding DayStartError}">
+      <TextBox x:Name="DayStartBox" Width="96" HorizontalContentAlignment="Center" MaxLength="16"
+               Text="{CompiledBinding DailyResetTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+    </ctl:SettingRow>
+
+    <TextBlock x:Name="SaveFailedText" Classes="settingserror" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive"
+               IsVisible="{CompiledBinding SaveFailed}" Text="{x:Static res:Strings.Settings_SaveFailed}"/>
+  </StackPanel>
+</UserControl>

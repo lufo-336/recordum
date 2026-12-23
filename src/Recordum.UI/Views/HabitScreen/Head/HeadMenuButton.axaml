@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Views.HabitScreen.Head.HeadMenuButton"
+             x:DataType="vm:HabitScreenViewModel">
+  <!-- Il menu ⋯ della testa, di un'abitudine o di un gruppo (direzione visiva §8): ciò che non registra e non è una colonna. -->
+  <Button x:Name="MenuButton" Classes="ghost" Width="28" Height="28" Padding="0"
+          ToolTip.Tip="{x:Static res:Strings.Head_More}" AutomationProperties.Name="{x:Static res:Strings.Head_More}">
+    <Path Width="14" Stretch="Uniform" VerticalAlignment="Center" Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
+          StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource Icon.Ellipsis}"/>
+    <Button.Flyout>
+      <MenuFlyout Placement="BottomEdgeAlignedRight">
+        <MenuItem x:Name="ExportItem" Header="{x:Static res:Strings.Export_Run}" Command="{CompiledBinding ExportCommand}">
+          <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.Upload}"/></MenuItem.Icon>
+        </MenuItem>
+      </MenuFlyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

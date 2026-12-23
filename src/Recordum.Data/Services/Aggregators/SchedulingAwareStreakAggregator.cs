@@ -1,8 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Time;
 
 namespace Recordum.Data.Services.Aggregators;
@@ -41,7 +42,8 @@ public sealed class SchedulingAwareStreakAggregator(
     [FromKeyedServices(StreakRecovery.Retroactive)] IStreakRecoveryPolicy retroRec,
     IAbstinenceService abstinence,
     IClock clock,
-    IResetTimeResolver resetTimes) : IStreakAggregator
+    IResetTimeResolver resetTimes,
+    IHabitStartQueryService starts) : IStreakAggregator
 {
     public async ValueTask<IReadOnlyList<StreakRun>> GetHistoryAsync(
         Guid habitNodeId, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default)
@@ -65,8 +67,11 @@ public sealed class SchedulingAwareStreakAggregator(
         var history = await configs.ListHistoryAsync(habitNodeId, ct).ConfigureAwait(false);
         var timeline = new HabitConfigTimeline(cfg, history, dayBoundary);
         var habitCreatedDate = dayBoundary.DayOf(habitNode.CreatedAt);
+        // Il primo giorno delle altre cifre: può venire prima della creazione, con una registrazione aggiunta dopo.
+        var firstDay = await starts.GetStartDayAsync(habitNodeId, ct).ConfigureAwait(false);
 
-        var heatmap = await completions.GetHeatmapAsync(habitNodeId, fromDate, toDate, ct).ConfigureAwait(false);
+        // Dal lunedì: una settimana tagliata dalla finestra si giudica intera.
+        var heatmap = await completions.GetHeatmapAsync(habitNodeId, ScheduleAdherence.MondayOf(fromDate), toDate, ct).ConfigureAwait(false);
         var dailyLive = heatmap.ToDictionary(c => c.Date, c => c.Count - c.RetroactiveCount);
         var dailyAll = heatmap.ToDictionary(c => c.Date, c => c.Count);
 
@@ -110,23 +115,29 @@ public sealed class SchedulingAwareStreakAggregator(
                 continue;
             }
 
+            // Frequenza «Libera» (solo storico): il giorno non conta e non rompe, prima di ogni valutatore —
+            // Occurrences e Weekly ignorano IsScheduled e farebbero comunque una serie.
+            if (cfgForDay.ScheduleType == ScheduleType.Free) continue;
+
             var rules = new ScheduledRules(
                 cfgForDay.ScheduleType,
                 cfgForDay.ScheduleDaysJson,
                 cfgForDay.ScheduleWeeklyTarget,
                 cfgForDay.ScheduleEveryXDays,
                 cfgForDay.ScheduleMonthlyDaysJson,
-                habitCreatedDate);
+                firstDay);
 
-            var isScheduled = scheduler.IsScheduled(day, rules);
-            var completedCount = cfgForDay.StreakRecovery == StreakRecovery.Retroactive
-                ? dailyAll.GetValueOrDefault(day, 0)
-                : dailyLive.GetValueOrDefault(day, 0);
-            var weekState = BuildWeekState(day, cfgForDay, dailyLive, habitCreatedDate);
+            // Le registrazioni fatte dopo contano solo per chi lo ha scelto: nel giorno, nella sua settimana, e prima della creazione.
+            var (daily, judgedFrom) = cfgForDay.StreakRecovery == StreakRecovery.Retroactive ? (dailyAll, firstDay) : (dailyLive, habitCreatedDate);
+            var isScheduled = day >= judgedFrom && scheduler.IsScheduled(day, rules);
+            var completedCount = daily.GetValueOrDefault(day, 0);
+            var weekState = BuildWeekState(day, cfgForDay, daily, judgedFrom, today);
             var ctx = new DayContext(day, isScheduled, IsPaused: false, CompletedValue: 0m,
                                      CompletedCount: completedCount, WeekState: weekState);
             var verdict = modeEvaluators[cfgForDay.StreakMode].Evaluate(ctx);
 
+            // Oggi non è finito: quel che manca si può ancora fare, e fino a domani non è perso.
+            if (verdict == DayVerdict.Misses && day == today) verdict = DayVerdict.Neutral;
             if (verdict == DayVerdict.Neutral) continue;
 
             if (verdict == DayVerdict.Counts)
@@ -179,7 +190,10 @@ public sealed class SchedulingAwareStreakAggregator(
 
         if (runStart is { } rsFinal)
         {
-            var isCurrent = runEnd >= today.AddDays(-1);
+            // Letto fino a oggi, un periodo che nessun giorno perso ha chiuso è quello in corso, anche se l'ultimo giorno buono
+            // è venerdì e oggi è domenica (giorni liberi, settimane contate alla fine). Una lettura che si ferma prima non sa
+            // che cosa è successo dopo: lì vale solo se arriva a ieri.
+            var isCurrent = toDate >= today || runEnd >= today.AddDays(-1);
             runs.Add(new StreakRun(rsFinal, runEnd, length, isCurrent, recoveriesUsed, null));
         }
 
@@ -214,6 +228,7 @@ public sealed class SchedulingAwareStreakAggregator(
         var runs = new List<StreakRun>();
         foreach (var p in periods)
         {
+            if (p.EndedAtMs == p.StartedAtMs) continue;   // durata zero (riparazione dell'unione): non è una ricaduta
             var startDay = day.DayOf(p.StartedAtMs);
             var isOpen = p.EndedAtMs is null;
             var endDay = isOpen
@@ -230,17 +245,21 @@ public sealed class SchedulingAwareStreakAggregator(
     }
 
     private static WeeklyPeriodState? BuildWeekState(
-        DateOnly day, HabitConfig cfg, IReadOnlyDictionary<DateOnly, int> dailyLive, DateOnly createdDate)
+        DateOnly day, HabitConfig cfg, IReadOnlyDictionary<DateOnly, int> daily, DateOnly judgedFrom, DateOnly today)
     {
         if (cfg.StreakMode != StreakMode.Weekly && cfg.StreakMode != StreakMode.Both) return null;
-        var target = cfg.ScheduleWeeklyTarget ?? 1;
-        // ISO week boundaries: Monday..Sunday.
-        var dow = ((int)day.DayOfWeek + 6) % 7; // Mon=0
-        var weekStart = day.AddDays(-dow);
+        var weekStart = ScheduleAdherence.MondayOf(day);
         var weekEnd = weekStart.AddDays(6);
+        if (judgedFrom > weekEnd) return null;   // prima di nascere non ci sono settimane
+        // La settimana in cui nasce chiede solo la sua parte; di domenica può non chiedere niente, e allora vale solo se è fatta.
+        var first = weekStart < judgedFrom ? judgedFrom : weekStart;
+        var share = ScheduleAdherence.WeekShare(cfg.ScheduleWeeklyTarget ?? 1, first);
         var completionsSoFar = 0;
-        for (var d = weekStart; d <= day; d = d.AddDays(1))
-            if (d >= createdDate) completionsSoFar += dailyLive.GetValueOrDefault(d, 0);
-        return new WeeklyPeriodState(target, completionsSoFar, day == weekEnd);
+        for (var d = first; d <= day; d = d.AddDays(1))
+            completionsSoFar += daily.GetValueOrDefault(d, 0);
+        // La settimana in corso si giudica a oggi: raggiunto il numero vale subito, come vale subito il giorno fatto. Contando
+        // «entrambe» il numero sono giorni, e una settimana raggiunta il venerdì non ne deve aggiungere uno che sabato sparisce.
+        var closes = day == weekEnd || (day == today && cfg.StreakMode == StreakMode.Weekly);
+        return new WeeklyPeriodState(Math.Max(1, share), completionsSoFar, closes && (share > 0 || completionsSoFar > 0));
     }
 }

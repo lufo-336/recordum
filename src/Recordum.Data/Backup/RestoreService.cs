@@ -5,6 +5,7 @@ using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Backup;
 using Recordum.Data.Interceptors;
 using Recordum.Data.Security;
+using Recordum.Data.Sync;
 using Recordum.Plugins.Contracts.Hosting;
 
 namespace Recordum.Data.Backup;
@@ -19,7 +20,8 @@ public sealed class RestoreService(
     IPluginManager plugins,
     IClock clock,
     DatabaseGate gate,
-    TimeSpan? quiesceTimeout = null) : IRestoreService
+    TimeSpan? quiesceTimeout = null,
+    DeviceIdentity? deviceIdentity = null) : IRestoreService
 {
     /// <summary>Quanto il restore aspetta che gli altri utenti del database chiudano le connessioni (F2c-2).</summary>
     public static readonly TimeSpan DefaultQuiesceTimeout = TimeSpan.FromSeconds(10);
@@ -28,13 +30,17 @@ public sealed class RestoreService(
     // version is read from the DB at runtime (see GetCurrentSchemaVersionAsync). Keep aligned
     // with AppSettingSeed's schema_version so it never drifts stale (same class of issue as CR8).
     private const string FallbackSchemaVersion = "2.15";
+    private const string SchemaVersionKey = "schema_version";
+    private static readonly string[] SyncTablesToClear = ["sync_meta", "sync_base"];
+
+    private readonly record struct LocalSettingRow(string Key, string Value, string UpdatedAt, long UpdatedAtMs);
 
     public async Task<RestorePreview> PreviewAsync(string sourcePath, string passphrase, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(passphrase);
         if (!File.Exists(sourcePath))
-            throw new RestoreException("invalid_format", $"Backup file not found: {sourcePath}");
+            throw new RestoreException("unreadable", $"Backup file not found: {sourcePath}");
 
         Directory.CreateDirectory(paths.TempDirectory);   // può mancare se qualcuno l'ha svuotata ad app aperta
         var tempZip = Path.Combine(paths.TempDirectory, $"recordum-rs-{Guid.NewGuid():N}.zip");
@@ -85,6 +91,11 @@ public sealed class RestoreService(
             }
         }
 
+        // Spec §8.4: prima dello staging leggiamo le impostazioni locali del dispositivo (esclusa schema_version,
+        // che descrive il file ripristinato): il telefono che ripristina il backup del computer tiene la sua
+        // Home Compatta e non si collega alla cartella dell'unione del computer.
+        var localSettings = await ReadLocalSettingsAsync(ct).ConfigureAwait(false);
+
         // 2. Decrypt + extract into a STAGING area, re-encrypt there, then swap atomically (CR1).
         //    The live DB and attachments are not touched until both new copies are fully built, so staging runs with
         //    the gate open: the gate is closed only for the swap (F2c-2).
@@ -109,7 +120,7 @@ public sealed class RestoreService(
 
             // Re-encrypt the plain DB into the staging file (NOT over the live DB).
             using (var key = await keyProvider.GetKeyAsync(ct).ConfigureAwait(false))
-                await ReEncryptDbAsync(tempPlainDb, stagedDb, key.RawKey).ConfigureAwait(false);
+                await ReEncryptDbAsync(tempPlainDb, stagedDb, key.RawKey, localSettings, clock).ConfigureAwait(false);
 
             // 3. Close the gate: no other user of the DB (auto-backup tick, UI queries) holds the file or writes into
             //    the wrong copy. Then drain the pool, whose idle connections still hold the file open.
@@ -128,6 +139,7 @@ public sealed class RestoreService(
                 }
                 // F2c-3: the restored file keeps the source's mode; bring it back to 0600 now, not at the next start.
                 DatabaseFilePermissions.Realign(dbPath);
+                deviceIdentity?.Invalidate();
                 // Success: the DB was replaced and the app exits; until then nobody opens it.
                 quiet.KeepClosed();
             }
@@ -156,7 +168,12 @@ public sealed class RestoreService(
         return new RestoreResult(unavailable);
     }
 
-    private static async Task ReEncryptDbAsync(string plainSourcePath, string destinationPath, byte[] keyBytes)
+    private static async Task ReEncryptDbAsync(
+        string plainSourcePath,
+        string destinationPath,
+        byte[] keyBytes,
+        IReadOnlyList<LocalSettingRow> localSettings,
+        IClock clock)
     {
         // There is no sqlcipher_export: the plaintext dump is encrypted in place, in SQLCipher 4 format (D9 probe §2), and
         // only then moved to the destination. It stays in TempDirectory while it is plaintext; if anything fails, the
@@ -165,11 +182,147 @@ public sealed class RestoreService(
         await using (var conn = new SqliteConnection($"Data Source={plainSourcePath};Pooling=False"))
         {
             await conn.OpenAsync();
+            await using (var mem = conn.CreateCommand())
+            {
+                mem.CommandText = "PRAGMA journal_mode = MEMORY;";
+                await mem.ExecuteNonQueryAsync();
+            }
+            // Spec §8.4-bis: sul database ripristinato si azzerano identità e base dell'unione prima che diventi vivo.
+            await ClearSyncIdentityAndBaseAsync(conn);
+            // Spec §8.4: rimettiamo le impostazioni locali del dispositivo prima del rekey. I trigger trg_sync_* di
+            // app_settings chiamano le funzioni dell'unione: SQLite le risolve quando prepara il trigger, anche se la
+            // condizione sulle chiavi che viaggiano poi lo salta. Senza, ogni scrittura risponde "no such function".
+            SyncConnectionInterceptor.Register(conn, clock);
+            await ReplaceLocalSettingsAsync(conn, localSettings).ConfigureAwait(false);
             await using var rekey = conn.CreateCommand();
-            rekey.CommandText = $"PRAGMA journal_mode = MEMORY; {CipherPragmas.Format} {CipherPragmas.Rekey(keyBytes)}";
+            rekey.CommandText = $"{CipherPragmas.Format} {CipherPragmas.Rekey(keyBytes)}";
             await rekey.ExecuteNonQueryAsync();
         }
         File.Move(plainSourcePath, destinationPath);
+    }
+
+    private static bool IsBackupOwnedSettingKey(string key) =>
+        key == SchemaVersionKey || SyncCatalog.TravellingSettingKeys.Contains(key);
+
+    private async Task<List<LocalSettingRow>> ReadLocalSettingsAsync(CancellationToken ct)
+    {
+        // Leggiamo updated_at come testo grezzo per riscriverlo identico senza passare dal formato DateTime.
+        await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        await db.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var conn = db.Database.GetDbConnection();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT \"key\", \"value\", \"updated_at\", \"updated_at_ms\" FROM \"app_settings\"";
+            List<LocalSettingRow> rows = [];
+            await using var r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await r.ReadAsync(ct).ConfigureAwait(false))
+            {
+                var key = r.GetString(0);
+                if (IsBackupOwnedSettingKey(key))
+                    continue;
+                rows.Add(new LocalSettingRow(key, r.GetString(1), r.GetString(2), r.GetInt64(3)));
+            }
+            return rows;
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync().ConfigureAwait(false);
+        }
+    }
+
+    private static async Task ReplaceLocalSettingsAsync(SqliteConnection conn, IReadOnlyList<LocalSettingRow> local)
+    {
+        var hasAppSettings = false;
+        var hasUpdatedAtMs = false;
+        await using (var info = conn.CreateCommand())
+        {
+            info.CommandText = "PRAGMA table_info(\"app_settings\")";
+            await using var r = await info.ExecuteReaderAsync().ConfigureAwait(false);
+            while (await r.ReadAsync().ConfigureAwait(false))
+            {
+                hasAppSettings = true;
+                if (string.Equals(r.GetString(1), "updated_at_ms", StringComparison.OrdinalIgnoreCase))
+                    hasUpdatedAtMs = true;
+            }
+        }
+        if (!hasAppSettings)
+            return;
+
+        // I trigger trg_sync_* di app_settings agiscono solo sulle chiavi che viaggiano: qui si toccano solo chiavi locali,
+        // nessuna lapide e nessun updated_at_ms cambiato (le funzioni le ha registrate il chiamante).
+        await using var tx = (SqliteTransaction)await conn.BeginTransactionAsync().ConfigureAwait(false);
+
+        List<string> keysToDelete = [];
+        await using (var select = conn.CreateCommand())
+        {
+            select.Transaction = tx;
+            select.CommandText = "SELECT \"key\" FROM \"app_settings\"";
+            await using var r = await select.ExecuteReaderAsync().ConfigureAwait(false);
+            while (await r.ReadAsync().ConfigureAwait(false))
+            {
+                var key = r.GetString(0);
+                if (!IsBackupOwnedSettingKey(key))
+                    keysToDelete.Add(key);
+            }
+        }
+
+        if (keysToDelete.Count > 0)
+        {
+            await using var del = conn.CreateCommand();
+            del.Transaction = tx;
+            del.CommandText = "DELETE FROM \"app_settings\" WHERE \"key\" = @key";
+            var keyParam = del.Parameters.Add("@key", SqliteType.Text);
+            foreach (var key in keysToDelete)
+            {
+                keyParam.Value = key;
+                await del.ExecuteNonQueryAsync().ConfigureAwait(false);
+            }
+        }
+
+        if (local.Count > 0)
+        {
+            await using var ins = conn.CreateCommand();
+            ins.Transaction = tx;
+            if (hasUpdatedAtMs)
+                ins.CommandText = "INSERT INTO \"app_settings\" (\"key\", \"value\", \"updated_at\", \"updated_at_ms\") VALUES (@key, @value, @updated_at, @updated_at_ms)";
+            else
+                ins.CommandText = "INSERT INTO \"app_settings\" (\"key\", \"value\", \"updated_at\") VALUES (@key, @value, @updated_at)";
+
+            var keyParam = ins.Parameters.Add("@key", SqliteType.Text);
+            var valueParam = ins.Parameters.Add("@value", SqliteType.Text);
+            var updatedAtParam = ins.Parameters.Add("@updated_at", SqliteType.Text);
+            var updatedAtMsParam = hasUpdatedAtMs ? ins.Parameters.Add("@updated_at_ms", SqliteType.Integer) : null;
+            foreach (var row in local)
+            {
+                keyParam.Value = row.Key;
+                valueParam.Value = row.Value;
+                updatedAtParam.Value = row.UpdatedAt;
+                if (updatedAtMsParam is not null)
+                    updatedAtMsParam.Value = row.UpdatedAtMs;
+                await ins.ExecuteNonQueryAsync().ConfigureAwait(false);
+            }
+        }
+
+        await tx.CommitAsync().ConfigureAwait(false);
+    }
+
+    private static async Task ClearSyncIdentityAndBaseAsync(SqliteConnection conn)
+    {
+        foreach (var table in SyncTablesToClear)
+        {
+            await using var check = conn.CreateCommand();
+            check.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = @name";
+            check.Parameters.AddWithValue("@name", table);
+            if (await check.ExecuteScalarAsync() is null)
+                continue;
+
+#pragma warning disable CA2100 // literal table names from fixed two-element array
+            await using var del = conn.CreateCommand();
+            del.CommandText = $"DELETE FROM \"{table}\"";
+            await del.ExecuteNonQueryAsync();
+#pragma warning restore CA2100
+        }
     }
 
     // CR2: the real schema version this build supports = the value the live (migrated) DB carries.

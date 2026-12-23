@@ -13,6 +13,7 @@ using Recordum.Core.Models;
 using Recordum.Core.Time;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.HabitEditor;
@@ -26,6 +27,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private readonly IHabitTreeQueryService _query;
     private readonly IHabitNodeService _nodes;
     private readonly IPurgeService _purge;
+    private readonly IConfirmationDialog? _confirm;
     private readonly IHabitTemplatePickerLauncher? _launcher;
     private readonly QuickActionHandlerSelector? _quickActions;
     private readonly IHabitUiPrefsService? _uiPrefs;
@@ -41,6 +43,16 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private IReadOnlyList<HomeTreeRow> _lastFetched = Array.Empty<HomeTreeRow>();
     private bool _suppressRebuild;
     private readonly HashSet<Guid> _collapsedGroupIds = [];
+    private readonly HashSet<Guid> _closedWhileFinding = [];
+
+    /// <summary>Si cerca qualcosa (testo, tag, tipo). «Nascondi le fatte» no: si tiene acceso tutto il giorno.</summary>
+    private bool IsFinding => !string.IsNullOrWhiteSpace(SearchText) || !TagFilter.IsEmpty || !TypeFilter.IsEmpty;
+
+    /// <summary>I gruppi chiusi in ciò che si vede adesso. Mentre si cerca sono tutti aperti, o ciò che si è trovato non si vedrebbe; chi
+    /// ne chiude uno lo chiude per quella ricerca, e dopo tornano com'erano.</summary>
+    private HashSet<Guid> ClosedGroups => IsFinding ? _closedWhileFinding : _collapsedGroupIds;
+
+    private HashSet<Guid>? _found;   // ciò che si è trovato, senza i gruppi che ci portano; null quando non si cerca
     private bool _rebuilding;
     private readonly HashSet<Guid> _selectedIds = [];
     private Guid? _selectionAnchor;
@@ -100,6 +112,10 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     /// <summary>Accanto al titolo: oggi la data lunga ("mercoledì 28 ottobre"), su un giorno passato "ieri" / "3 giorni fa".</summary>
     [ObservableProperty] private string _dateLabel = string.Empty;
 
+    /// <summary>Le stesse due in breve, per una colonna stretta: «Mer 21 ott» e «mer 28 ott». Null dove non c'è un giorno da accorciare.</summary>
+    [ObservableProperty] private string? _titleBrief;
+    [ObservableProperty] private string? _dateBrief;
+
     /// <summary>"4 di 9": le abitudini non archiviate fatte nel giorno scelto sul totale.</summary>
     [ObservableProperty] private string _dayCountText = string.Empty;
 
@@ -151,8 +167,12 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         IResetTimeResolver? resetTimes = null,
         ITickSourceFactory? ticks = null,
         HomeRowsPreference? rows = null,
-        ITagService? tags = null)
+        ITagService? tags = null,
+        QuickActionOptions? quickOptions = null,
+        IConfirmationDialog? confirm = null)
     {
+        _confirm = confirm;
+        _sessionToggleFromHome = quickOptions?.SessionTimerFromHome == true;
         _query = query;
         _nodes = nodes;
         _purge = purge;
@@ -177,15 +197,42 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         // SubscribeOnUi marshals onto the UI dispatcher: the bus invokes handlers on the publisher's
         // thread (quick-action handlers record with ConfigureAwait(false)), so events can arrive off
         // the UI thread, and OnRowsInvalidated touches Rows (an ObservableCollection bound to the view).
-        events?.SubscribeOnUi(WellKnownEvents.CompletionRecorded, OnRowsInvalidated);
-        events?.SubscribeOnUi(WellKnownEvents.CompletionUpdated, OnRowsInvalidated);
-        events?.SubscribeOnUi(WellKnownEvents.CompletionDeleted, OnRowsInvalidated);
-        events?.SubscribeOnUi(WellKnownEvents.HabitUpdated, OnRowsInvalidated);
+        Track(events?.SubscribeOnUi(WellKnownEvents.CompletionRecorded, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.CompletionUpdated, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.CompletionDeleted, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.HabitUpdated, OnRowsInvalidated));
         // Abstinence (U9) records no completion, so none of the above ever fires for a resistance
         // habit: the row kept a live clock running on a period that had already closed (W2V-6).
-        events?.SubscribeOnUi(WellKnownEvents.AbstinenceStarted, OnRowsInvalidated);
-        events?.SubscribeOnUi(WellKnownEvents.AbstinenceLapsed, OnRowsInvalidated);
-        events?.SubscribeOnUi(WellKnownEvents.AbstinencePeriodDeleted, OnRowsInvalidated);
+        Track(events?.SubscribeOnUi(WellKnownEvents.AbstinenceStarted, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.AbstinenceLapsed, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.AbstinencePeriodDeleted, OnRowsInvalidated));
+        // TEL5-1: sia il telefono sia il computer mostrano ▶/■ e il cronometro vivo sulle righe delle sessioni.
+        Track(events?.SubscribeOnUi(WellKnownEvents.TimerStarted, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.TimerPaused, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.TimerResumed, OnRowsInvalidated));
+        Track(events?.SubscribeOnUi(WellKnownEvents.TimerStopped, OnRowsInvalidated));
+        // Impostazioni › Generale: con un altro inizio della giornata "oggi" può essere un altro giorno.
+        Track(events?.SubscribeOnUi(WellKnownEvents.AppDayStartChanged, OnRowsInvalidated));
+        // «Unisci» in sottofondo: ciò che portano gli altri dispositivi entra senza passare dai servizi, quindi senza altri eventi.
+        Track(events?.SubscribeOnUi(WellKnownEvents.AppDataMerged, OnRowsInvalidated));
+    }
+
+    private readonly bool _sessionToggleFromHome;
+
+    /// <summary>Senza la dialog «Elimina definitivamente» non farebbe niente, in silenzio (lo controlla il test della composizione).</summary>
+    internal bool CanAsk => _confirm is not null;
+
+    /// <summary>Un tocco sulla riga ha creato qualcosa che si può annullare (spunta, +1, sessione fermata, periodo
+    /// iniziato): sul telefono apre "Annulla" per 5 s (spec §10.1). Il computer non lo ascolta.</summary>
+    public event EventHandler<UndoableActionEventArgs>? UndoableActionExecuted;
+
+    // GIO-11: sul telefono la Home si butta con la sua pagina; Dispose rilascia queste sottoscrizioni al bus.
+    private readonly List<IDisposable> _subscriptions = [];
+    private bool _disposed;
+
+    private void Track(IDisposable? subscription)
+    {
+        if (subscription is not null) _subscriptions.Add(subscription);
     }
 
     private void OnRowsInvalidated(EventEnvelope env) => _ = ReloadPreservingSelectionAsync();
@@ -193,6 +240,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     [RelayCommand]
     private async Task LoadAsync()
     {
+        if (_disposed) return;
         State = HomeState.Loading;
         ErrorMessage = null;
         try
@@ -209,6 +257,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         {
             ErrorMessage = ex.Message;
             State = HomeState.Error;
+            DetachRows();
             Rows.Clear();
         }
     }
@@ -347,6 +396,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         ResetFilters();
         SelectedRow = null;
         await LoadAsync();
+        RestoreSelection([]);   // la riga di ciò che si guarda, se era nascosta e in questo elenco c'è
     }
 
     /// <summary>Un clic sulla riga già scelta: <see cref="SelectedRow"/> non cambia, ma è un gesto dell'utente e la
@@ -373,6 +423,12 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         var current = SelectedRow ?? (HasMultiSelection ? Rows.FirstOrDefault(r => r.HabitNodeId == _selectionAnchor) : null);
         var at = current is null ? -1 : Rows.IndexOf(current);
         SelectedRow = Rows[at < 0 ? (step > 0 ? 0 : Rows.Count - 1) : Math.Clamp(at + step, 0, Rows.Count - 1)];
+    }
+
+    /// <summary>Dalla casella di ricerca all'elenco: la prima riga trovata. I gruppi che portano lì non contano.</summary>
+    public void SelectFirstFound()
+    {
+        if (Rows.FirstOrDefault(r => _found?.Contains(r.HabitNodeId) != false) is { } row) SelectedRow = row;
     }
 
     /// <summary>Invio (A2): apre e fissa la scheda della riga scelta. Non è una richiesta di registrare.</summary>
@@ -444,7 +500,11 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     {
         ArgumentNullException.ThrowIfNull(origin);
         if (!HasMultiSelection || !origin.IsSelected) return false;
-        var ids = Rows.Where(r => r.IsSelected).Select(r => r.HabitNodeId).ToList();
+        var back = action is RowBulkAction.Restore or RowBulkAction.Unarchive;
+        var ids = Rows.Where(r => r.IsSelected).Select(r => back ? r.BringBackTarget : r.HabitNodeId).Distinct().ToList();
+        // Un «no» chiude il gesto e lascia la scelta com'era.
+        if (action == RowBulkAction.Purge
+            && !await HomeRowViewModel.ConfirmPurgeAsync(_confirm, Strings.Home_Confirm_PurgeManyMessage, ids.Count)) return true;
         foreach (var id in ids)
         {
             switch (action)
@@ -513,14 +573,13 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         await LoadCommand.ExecuteAsync(null);
     }
 
-    /// <summary>Selects a node by id, expanding any collapsed ancestor so its row is visible
-    /// (used by the group Panoramica child navigation, spec §A.3).</summary>
+    /// <summary>Selects a node by id, expanding any collapsed ancestor so its row is visible.</summary>
     public void SelectById(Guid id)
     {
         var byId = _lastFetched.ToDictionary(r => r.HabitNodeId);
         var changed = false;
-        for (var cur = byId.GetValueOrDefault(id); cur?.ParentId is { } pid; cur = byId.GetValueOrDefault(pid))
-            changed |= _collapsedGroupIds.Remove(pid);
+        if (byId.TryGetValue(id, out var row))
+            foreach (var group in AncestorsOf(row, byId)) changed |= ClosedGroups.Remove(group.HabitNodeId);
         if (changed) Rebuild();
         SelectedRow = Rows.FirstOrDefault(r => r.HabitNodeId == id);
     }
@@ -544,15 +603,42 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private async Task OpenNewHabitAsync()
     {
         if (_launcher is null) return;
-        var newId = await _launcher.PickAsync(ResolveCreationParentId());
-        if (newId is null) return;
-        ++_reloadGeneration;   // un ricaricamento partito con il selettore aperto porta la vecchia selezione: qui vince la nuova
-        await LoadAsync();
-        SelectedRow = Rows.FirstOrDefault(r => r.HabitNodeId == newId);
+        var newId = await _launcher.PickAsync(_createIn ?? ResolveCreationParentId());
+        if (newId is { } id) await ShowCreatedAsync(id);
     }
 
-    // ＋Nuova▾ context: group selected → inside it; habit selected → sibling; nothing → root.
-    private Guid? ResolveCreationParentId() => SelectedRow switch
+    /// <summary>Come «Nuova», ma dentro questo gruppo, qualunque riga sia scelta: lo chiede la sua pagina.</summary>
+    public async Task OpenNewHabitInAsync(Guid groupId)
+    {
+        if (OpenNewHabitCommand.IsRunning) return;
+        _createIn = groupId;
+        try { await OpenNewHabitCommand.ExecuteAsync(null); }
+        finally { _createIn = null; }
+    }
+
+    private Guid? _createIn;
+
+    /// <summary>Ciò che l'utente ha appena creato si vede, ed è scelto: dall'archivio e dal cestino si torna alle attive, una ricerca
+    /// finisce, i gruppi che lo contengono si aprono.</summary>
+    private async Task ShowCreatedAsync(Guid id)
+    {
+        ++_reloadGeneration;   // un ricaricamento partito con il selettore aperto porta la vecchia selezione: qui vince la nuova
+        if (ActiveTab != HomeTab.Active)
+        {
+            ActiveTab = HomeTab.Active;
+            ResetFilters();
+        }
+        else
+        {
+            StopFinding();
+        }
+        await LoadAsync();
+        SelectById(id);
+    }
+
+    // ＋Nuova▾ context: group selected → inside it; habit selected → sibling; nothing → root. Dentro un gruppo archiviato o
+    // cestinato non si vedrebbe.
+    private Guid? ResolveCreationParentId() => ActiveTab != HomeTab.Active ? null : SelectedRow switch
     {
         null => null,
         { IsGroup: true } row => row.HabitNodeId,
@@ -569,8 +655,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             Color = "#808080",
             ParentId = ResolveCreationParentId(),
         });
-        await LoadAsync();
-        SelectedRow = Rows.FirstOrDefault(r => r.HabitNodeId == id);
+        await ShowCreatedAsync(id);
         GroupCreated?.Invoke(this, id);
     }
 
@@ -585,35 +670,34 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private void FilterByTag(Guid? id) =>
         TagFilter = id is { } g ? ImmutableHashSet.Create(g) : ImmutableHashSet<Guid>.Empty;
 
-    partial void OnTypeFilterChanged(ImmutableHashSet<HabitType> value) { if (!_suppressRebuild) RebuildPreservingSelection(); }
+    partial void OnTypeFilterChanged(ImmutableHashSet<HabitType> value) => OnFindingChanged();
     partial void OnTagFilterChanged(ImmutableHashSet<Guid> value)
     {
         RefreshTagOptions();
-        if (!_suppressRebuild) RebuildPreservingSelection();
+        OnFindingChanged();
     }
     partial void OnHideCompletedTodayChanged(bool value) { if (!_suppressRebuild) RebuildPreservingSelection(); }
-    partial void OnSearchTextChanged(string? value) { if (!_suppressRebuild) RebuildPreservingSelection(); }
+    partial void OnSearchTextChanged(string? value) => OnFindingChanged();
+
+    private void OnFindingChanged()
+    {
+        _closedWhileFinding.Clear();
+        if (!_suppressRebuild) RebuildPreservingSelection();
+    }
     partial void OnSortOptionChanged(HomeSort value) { if (!_suppressRebuild) RebuildPreservingSelection(); }
 
     [RelayCommand]
     private void ClearFilters()
     {
+        StopFinding();
         _suppressRebuild = true;
-        try
-        {
-            SearchText = null;
-            TypeFilter = ImmutableHashSet<HabitType>.Empty;
-            TagFilter = ImmutableHashSet<Guid>.Empty;
-            HideCompletedToday = false;
-        }
-        finally
-        {
-            _suppressRebuild = false;
-        }
+        try { HideCompletedToday = false; }
+        finally { _suppressRebuild = false; }
         RebuildPreservingSelection();
     }
 
-    private void ResetFilters()
+    /// <summary>Toglie ciò che si cercava, senza rifare le righe.</summary>
+    private void StopFinding()
     {
         _suppressRebuild = true;
         try
@@ -621,6 +705,16 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             SearchText = null;
             TypeFilter = ImmutableHashSet<HabitType>.Empty;
             TagFilter = ImmutableHashSet<Guid>.Empty;
+        }
+        finally { _suppressRebuild = false; }
+    }
+
+    private void ResetFilters()
+    {
+        StopFinding();
+        _suppressRebuild = true;
+        try
+        {
             HideCompletedToday = false;
             SortOption = HomeSort.Manual;
             DaysBack = 0;   // cambiare scheda riporta a oggi
@@ -637,12 +731,19 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         // Overlapping bus events (completion/note/habit) fire fire-and-forget reloads. Without a guard
         // two reloads interleave Rebuild + selection on the same Rows; the stale one must not re-apply
         // its selection over the newer reload's result (CR18 — HabitScreen/Detail already do this).
+        if (_disposed) return;
         var generation = ++_reloadGeneration;
         var keep = _selectedIds.ToList();
         await LoadAsync();
         if (generation != _reloadGeneration) return;
         var target = _selectedIds.SetEquals(keep) ? keep : _selectedIds.ToList();
         RestoreSelection(target);
+        // Archiviata, o tolta dall'archivio, mentre la si guardava: in questo elenco non c'è più, e si torna all'elenco. Per una
+        // cestinata non serve: la sua scheda si chiude da sé.
+        var archived = IsArchived(_shown);
+        var moved = _shownArchived is { } before && archived is { } now && now != before;
+        _shownArchived = archived;
+        if (moved) ClickBackground();
     }
 
     private void RebuildPreservingSelection()
@@ -652,19 +753,40 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         RestoreSelection(keep);
     }
 
+    private Guid? _shown;
+    private bool? _shownArchived;
+
+    private bool? IsArchived(Guid? id) => id is { } shown && _lastFetched.FirstOrDefault(r => r.HabitNodeId == shown) is { } row
+        ? IsInArchive(row, _lastFetched.ToDictionary(r => r.HabitNodeId))
+        : null;
+
+    /// <summary>L'abitudine che si guarda accanto all'elenco (la scheda davanti), o null. L'elenco la segue: è la sua la riga scelta,
+    /// se si vede. Una scelta di più righe finisce solo quando si va su un'altra scheda. Non è un'apertura dell'utente: chi
+    /// ascolta lo sa da <see cref="IsRestoringSelection"/>.</summary>
+    public void Follow(Guid? shown)
+    {
+        _shown = shown;
+        _shownArchived = IsArchived(shown);
+        if (shown is null ? _selectedIds.Count != 1 : _selectedIds.Count == 1 && SelectedRow?.HabitNodeId == shown) return;
+        RestoreSelection(shown is { } id ? [id] : []);
+        if (SelectedRow is { } row) _selectionAnchor = row.HabitNodeId;
+    }
+
     private void RestoreSelection(List<Guid> keep)
     {
         _selectedIds.Clear();
         foreach (var id in keep.Where(id => Rows.Any(r => r.HabitNodeId == id)))
             _selectedIds.Add(id);
+        // Nascosta da una ricerca o da un gruppo chiuso, e poi tornata: è ancora quella che si guarda.
+        if (_selectedIds.Count == 0 && _shown is { } shown && Rows.Any(r => r.HabitNodeId == shown)) _selectedIds.Add(shown);
         ApplySelectionToRows();
         IsRestoringSelection = true;
         try { SyncSelectedRowFromSet(); }
         finally { IsRestoringSelection = false; }
     }
 
-    /// <summary>Vero mentre la Home rimette la selezione dopo aver rifatto le righe (un filtro, una ricarica): il cambio di
-    /// <see cref="SelectedRow"/> che ne segue non è un'apertura dell'utente (GIO-11). Come <see cref="RecordRequestedFor"/>,
+    /// <summary>Vero mentre la Home rimette la selezione dopo aver rifatto le righe (un filtro, una ricarica) o segue la scheda che si
+    /// guarda: il cambio di <see cref="SelectedRow"/> che ne segue non è un'apertura dell'utente (GIO-11). Come <see cref="RecordRequestedFor"/>,
     /// l'host lo legge in modo sincrono dentro il cambio.</summary>
     public bool IsRestoringSelection { get; private set; }
 
@@ -683,8 +805,8 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     public event EventHandler? BackgroundClicked;
 
     /// <summary>Empty-space click in the tree (Model A): deselect any row AND signal a return to the
-    /// full-width Home. Fires even when no row is selected — tabs are independent of the tree selection,
-    /// so a tab can be active with <see cref="SelectedRow"/> already null (re-activated from the strip).</summary>
+    /// full-width Home. Fires even when no row is selected: the active tab's row can be hidden by a filter or a closed
+    /// group, and then <see cref="SelectedRow"/> is already null.</summary>
     public void ClickBackground()
     {
         SelectedRow = null;
@@ -697,7 +819,11 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         // (see OnCompletionEvent) — nothing to do here.
         // recorded == false: one-click recording doesn't apply (State/Resistance/Journal),
         // so open the detail and let the user record the value via the QuickAdd panel.
-        if (e.Recorded || sender is not HomeRowViewModel row) return;
+        if (_disposed || sender is not HomeRowViewModel row) return;
+        if (e.Result.Undo is not null)
+            UndoableActionExecuted?.Invoke(this, new UndoableActionEventArgs(row.HabitNodeId, row.Name, e.Result));
+        // Una riga già buttata da un ricaricamento non apre niente (GIO-11).
+        if (e.Recorded || !Rows.Contains(row)) return;
         RecordRequestedFor = row.HabitNodeId;
         try
         {
@@ -715,36 +841,57 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     /// distinguere "voglio registrare" da "ho selezionato la riga".</summary>
     public Guid? RecordRequestedFor { get; private set; }
 
-    private void Rebuild()
+    // GIO-11: una riga buttata (ricaricamento, errore, Dispose) non tocca più la Home. Resta solo l'esito di un tocco
+    // ancora in volo: la sua registrazione stessa ricarica la lista prima che il tocco finisca, e senza l'esito l'Annulla
+    // andrebbe perso (onda 5). OnRowQuickActionExecuted ignora le righe buttate per tutto il resto.
+    private void DetachRows()
     {
         foreach (var old in Rows)
         {
             old.Changed -= OnRowChanged;
-            old.QuickActionExecuted -= OnRowQuickActionExecuted;
+            old.ExpandToggled -= OnRowExpandToggled;
         }
+    }
+
+    private void Rebuild()
+    {
+        // Un caricamento in volo quando la Home è stata buttata non ricostruisce righe iscritte a lei.
+        if (_disposed) return;
+        DetachRows();
         Rows.Clear();
         Roots.Clear();
+        var fetched = _lastFetched.ToDictionary(r => r.HabitNodeId);
         var tabRows = (ActiveTab switch
         {
-            HomeTab.Active => _lastFetched.Where(r => !r.IsArchived),
-            HomeTab.Archived => _lastFetched.Where(r => r.IsArchived),
+            HomeTab.Active => _lastFetched.Where(r => !IsInArchive(r, fetched)),
+            HomeTab.Archived => _lastFetched.Where(r => IsInArchive(r, fetched)),
             _ => _lastFetched,
         }).ToList();
         var tabHasRows = tabRows.Count > 0;
+        var byId = tabRows.ToDictionary(r => r.HabitNodeId);
         IEnumerable<HomeTreeRow> q = tabRows;
         if (!TypeFilter.IsEmpty)
             q = q.Where(r => r.HabitType.HasValue && TypeFilter.Contains(r.HabitType.Value));
         if (!TagFilter.IsEmpty)
             q = q.Where(r => !r.TagIds.IsDefaultOrEmpty && r.TagIds.Any(TagFilter.Contains));
-        if (HideCompletedToday && ActiveTab == HomeTab.Active)
-            q = q.Where(r => !GroupProgress.IsDoneOn(r, GroupProgress.CellBack(r, DaysBack, _clock)));
+        // Chi scrive un nome sa che cosa cerca: una fatta si trova anche mentre le fatte sono nascoste.
+        if (HideCompletedToday && ActiveTab == HomeTab.Active && string.IsNullOrWhiteSpace(SearchText))
+            q = q.Where(r => r.IsFreeSchedule || !GroupProgress.IsDoneOn(r, GroupProgress.CellBack(r, DaysBack, _clock)));
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
-            var needle = SearchText.Trim();
-            q = q.Where(r => r.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
+            bool Named(HomeTreeRow r) => TextSearch.Finds(SearchText, r.Name);
+            q = q.Where(r => Named(r)
                 || (!r.TagIds.IsDefaultOrEmpty && r.TagIds.Any(id =>
-                    _tagNames.TryGetValue(id, out var tagName)
-                    && tagName.Contains(needle, StringComparison.OrdinalIgnoreCase))));
+                    _tagNames.TryGetValue(id, out var tagName) && TextSearch.Finds(SearchText, tagName)))
+                // Un gruppo trovato per nome si apre su ciò che contiene.
+                || AncestorsOf(r, byId).Any(Named));
+        }
+        _found = IsFinding ? q.Select(r => r.HabitNodeId).ToHashSet() : null;
+        if (_found is { } found)
+        {
+            // L'elenco parte da ciò che non sta in nessun gruppo: senza i gruppi che ci portano, ciò che si è trovato dentro non si vedrebbe.
+            var kept = found.Concat(found.SelectMany(id => AncestorsOf(byId[id], byId)).Select(r => r.HabitNodeId)).ToHashSet();
+            q = tabRows.Where(r => kept.Contains(r.HabitNodeId));
         }
         _rebuilding = true;
         _clockTicker.Clear();
@@ -758,15 +905,17 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             {
                 var (row, level) = ordered[i];
                 _prefsByNode.TryGetValue(row.HabitNodeId, out var prefs);
-                var vm = new HomeRowViewModel(row, level, _nodes, _purge, prefs, _streaks, _clock, DaysBack)
+                var vm = new HomeRowViewModel(row, level, _nodes, _purge, prefs, _streaks, _clock, DaysBack, _confirm)
                 {
+                    BroughtBackWith = ActiveTab == HomeTab.Active ? null : AncestorsOf(row, byId).LastOrDefault(),
                     RecordDay = DaysBack == 0 ? null : SelectedDay,
                     FrameSlices = frames[i],
                     CurrentTab = ActiveTab,
-                    IsExpanded = !_collapsedGroupIds.Contains(row.HabitNodeId),
+                    IsExpanded = !ClosedGroups.Contains(row.HabitNodeId),
+                    SessionToggleFromHome = _sessionToggleFromHome,
                 };
                 if (_quickActions is not null) vm.AttachQuickActionSelector(_quickActions);
-                if (vm.IsResistanceClock) _clockTicker.Register(vm.RefreshClock);
+                if (vm.IsResistanceClock || vm.IsSessionClock) _clockTicker.Register(vm.RefreshClock);
                 if (vm.TracksDayLag) _clockTicker.Register(vm.RefreshDayLag);
                 vm.Changed += OnRowChanged;
                 vm.QuickActionExecuted += OnRowQuickActionExecuted;
@@ -815,24 +964,27 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
 #pragma warning restore CA1863
     }
 
+    private static string Capital(string text) => char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..];
+
     /// <summary>La testa della Home dal giorno scelto: titolo, data, fascia e i 14 giorni dell'intestazione. Non legge
     /// niente: senza il giorno dell'app resta "Oggi" e basta.</summary>
     private void RefreshHead()
     {
         var culture = CultureInfo.CurrentCulture;
-        string LongDay(DateOnly day) => CompletionDay.LongLabel(day, culture);
 
         var onActive = ActiveTab == HomeTab.Active;
-        var selected = onActive && _today is not null && DaysBack > 0 ? LongDay(SelectedDay) : null;
+        var selected = onActive && _today is not null && DaysBack > 0 ? DayText.Long(SelectedDay) : null;
         Title = ActiveTab switch
         {
             HomeTab.Archived => Strings.Home_Tab_Archived,
             HomeTab.Trash => Strings.Home_Tab_Trash,
-            _ => selected is null ? Strings.Home_Title_Today : char.ToUpper(selected[0], culture) + selected[1..],
+            _ => selected is null ? Strings.Home_Title_Today : Capital(selected),
         };
+        TitleBrief = selected is null ? null : Capital(DayText.Weekday(SelectedDay));
+        DateBrief = onActive && DaysBack == 0 && _today is { } now ? DayText.Weekday(now) : null;
 #pragma warning disable CA1863 // stringhe localizzate, una volta per ricostruzione
         DateLabel = !onActive || _today is not { } today ? string.Empty
-            : DaysBack == 0 ? LongDay(today)
+            : DaysBack == 0 ? DayText.Long(today)
             : DaysBack == 1 ? Strings.Home_Day_Yesterday
             : string.Format(culture, Strings.Home_Day_DaysAgo, DaysBack);
         PastDayBanner = selected is null ? null : string.Format(culture, Strings.Home_PastDay_Banner, selected);
@@ -847,7 +999,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
                 var name = day.ToDateTime(TimeOnly.MinValue).ToString("ddd", culture);
                 cells.Add(new DayHeaderCell(
                     back == 0 ? Strings.Home_StripHeader_Today : name,
-                    culture.TextInfo.ToLower(name[..1]), LongDay(day), back, back == 0, back == DaysBack));
+                    culture.TextInfo.ToLower(name[..1]), DayText.Long(day), back, back == 0, back == DaysBack));
             }
             DayHeader = cells.MoveToImmutable();
         }
@@ -893,16 +1045,24 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             boundaries.TryGetValue(r.HabitNodeId, out var b) ? b : appDay)));
     }
 
+    // Il conto ferma un gruppo che contenesse sé stesso: dati rovinati, ma l'elenco si deve aprire.
+    private static IEnumerable<HomeTreeRow> AncestorsOf(HomeTreeRow row, Dictionary<Guid, HomeTreeRow> byId)
+    {
+        var left = byId.Count;
+        for (var up = row.ParentId; left-- > 0 && up is { } id && byId.TryGetValue(id, out var parent); up = parent.ParentId) yield return parent;
+    }
+
+    // Un gruppo archiviato si porta dietro ciò che contiene: dalla Home sparisce, e nell'archivio è sotto di lui.
+    private static bool IsInArchive(HomeTreeRow row, Dictionary<Guid, HomeTreeRow> byId)
+        => row.IsArchived || AncestorsOf(row, byId).Any(r => r.IsArchived);
+
     private IEnumerable<(HomeTreeRow Row, int Level)> OrderHierarchically(IReadOnlyList<HomeTreeRow> rows)
     {
-        if (ActiveTab != HomeTab.Active)
-        {
-            foreach (var r in ApplySort(rows)) yield return (r, 0);
-            yield break;
-        }
-
+        // Archivio e Cestino hanno anche ciò che da solo è finito lì. In Home chi ha il gruppo nel cestino (lo può portare l'unione)
+        // parte dal primo livello: è vivo, e altrove non si vedrebbe.
+        var listed = (ActiveTab == HomeTab.Active ? _lastFetched : rows).Select(r => r.HabitNodeId).ToHashSet();
         var byParent = rows.ToLookup(r => r.ParentId);
-        var roots = ApplySort(byParent[null].ToList())
+        var roots = ApplySort(rows.Where(r => r.ParentId is not { } parent || !listed.Contains(parent)).ToList())
             .OrderByDescending(r => r.PinScope == PinScope.Global)
             .ThenByDescending(r => r.PinScope == PinScope.Local)
             .ToList();
@@ -938,15 +1098,15 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private void OnRowExpandToggled(object? sender, EventArgs e)
     {
         if (_rebuilding || sender is not HomeRowViewModel row || !row.IsGroup) return;
-        if (row.IsExpanded) _collapsedGroupIds.Remove(row.HabitNodeId);
-        else _collapsedGroupIds.Add(row.HabitNodeId);
+        if (row.IsExpanded) ClosedGroups.Remove(row.HabitNodeId);
+        else ClosedGroups.Add(row.HabitNodeId);
         RebuildPreservingSelection();
     }
 
     private IEnumerable<(HomeTreeRow Row, int Level)> WalkSubtree(HomeTreeRow node, int level, ILookup<Guid?, HomeTreeRow> byParent)
     {
         yield return (node, level);
-        if (_collapsedGroupIds.Contains(node.HabitNodeId)) yield break;
+        if (ClosedGroups.Contains(node.HabitNodeId)) yield break;
         var children = byParent[node.HabitNodeId].ToList();
         var sortedChildren = ApplySort(children)
             .OrderByDescending(c => c.PinScope == PinScope.Local)
@@ -970,7 +1130,20 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     /// rows preference a singleton, so it also lets go of that.</summary>
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        foreach (var subscription in _subscriptions) subscription.Dispose();
+        _subscriptions.Clear();
+        DetachRows();
         _clockTicker.Dispose();
         if (_rowsPreference is not null) _rowsPreference.Changed -= OnRowsPreferenceChanged;
     }
+}
+
+/// <summary>Un tocco annullabile dalla Home: l'abitudine (col nome per il toast) e l'esito del tocco.</summary>
+public sealed class UndoableActionEventArgs(Guid habitNodeId, string habitName, QuickActionResult result) : EventArgs
+{
+    public Guid HabitNodeId { get; } = habitNodeId;
+    public string HabitName { get; } = habitName;
+    public QuickActionResult Result { get; } = result ?? throw new ArgumentNullException(nameof(result));
 }

@@ -3,9 +3,20 @@
              x:Class="Recordum.UI.Controls.IconPicker">
     <!-- Il trigger mostra l'icona scelta; il Flyout (pannello costruito in code-behind, come HeatmapStrip:
          celle da un elenco fisso, nessun template con binding) porta ricerca, "nessuna icona" e la griglia. -->
+    <UserControl.Styles>
+        <Style Selector="Path#TriggerGlyph">
+            <Setter Property="Stroke" Value="{DynamicResource Brush.Text}"/>
+        </Style>
+        <!-- Senza icona un «+» tenue: il riquadro vuoto non diceva che cosa si sceglie qui. -->
+        <Style Selector="Path#TriggerGlyph.invite">
+            <Setter Property="Stroke" Value="{DynamicResource Brush.TextMuted}"/>
+        </Style>
+    </UserControl.Styles>
     <Button x:Name="Trigger" Width="28" Height="28" Padding="4" CornerRadius="3"
+            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
             Background="Transparent" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
-        <Path x:Name="TriggerGlyph" Stretch="Uniform" Stroke="{DynamicResource Brush.Text}" StrokeThickness="1.5"
+        <Path x:Name="TriggerGlyph" MaxWidth="18" MaxHeight="18" Stretch="Uniform" StrokeThickness="1.5"
+              HorizontalAlignment="Center" VerticalAlignment="Center"
               StrokeLineCap="Round" StrokeJoin="Round"/>
     </Button>
 </UserControl>

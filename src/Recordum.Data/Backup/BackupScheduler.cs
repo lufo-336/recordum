@@ -31,7 +31,18 @@ public sealed partial class BackupScheduler(
     public const string DisabledReasonKey = "backup.auto.disabled_reason";
     public const string NoPassphrase = "no_passphrase";
 
-    public async Task<BackupRunOutcome> RunDueAsync(CancellationToken ct = default)
+    /// <summary>Perche' l'ultimo backup automatico non e' riuscito (<see cref="FolderError"/>, <see cref="OtherError"/>);
+    /// vuoto dopo uno riuscito. Locale al dispositivo: ogni computer fa i suoi.</summary>
+    public const string LastErrorKey = "backup.auto.last_error";
+    public const string FolderError = "folder";
+    public const string OtherError = "failed";
+
+
+    public Task<BackupRunOutcome> RunDueAsync(CancellationToken ct = default) => RunAsync(evenIfNotDue: false, ct);
+
+    public Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default) => RunAsync(evenIfNotDue: true, ct);
+
+    private async Task<BackupRunOutcome> RunAsync(bool evenIfNotDue, CancellationToken ct)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
         var settings = await db.AppSettings.AsTracking()
@@ -44,7 +55,7 @@ public sealed partial class BackupScheduler(
         if (!enabled) return BackupRunOutcome.Disabled;
 
         var frequencyDays = settings.TryGetValue("backup.auto.frequency_days", out var freqSetting)
-            && int.TryParse(freqSetting.Value, out var d) ? d : 7;
+            && int.TryParse(freqSetting.Value, out var d) ? Math.Clamp(d, 1, 365) : 7;   // un numero assurdo non deve fermare il giro
 
         var lastRunStr = settings.TryGetValue("backup.auto.last_run_utc", out var lastRunSetting)
             ? lastRunSetting.Value : string.Empty;
@@ -55,7 +66,7 @@ public sealed partial class BackupScheduler(
         var nextRun = lastRun.AddDays(frequencyDays);
         NextRunUtc = nextRun;
 
-        if (clock.UtcNow.UtcDateTime < nextRun) return BackupRunOutcome.NotDue;
+        if (!evenIfNotDue && clock.UtcNow.UtcDateTime < nextRun) return BackupRunOutcome.NotDue;
 
         // Senza una passphrase leggibile l'auto-backup non può girare: si spegne, e ora lo scrive nel log. Prima si
         // spegneva in silenzio, e l'utente continuava a credere che i suoi dati fossero salvati (RV-5).
@@ -75,13 +86,7 @@ public sealed partial class BackupScheduler(
                 s.Value = "false";
                 s.UpdatedAt = clock.UtcNow.UtcDateTime;
                 // Il segnale per la pagina Impostazioni (R10): senza, uno spegnimento da solo e' uguale a una scelta dell'utente.
-                if (settings.TryGetValue(DisabledReasonKey, out var reason))
-                {
-                    reason.Value = NoPassphrase;
-                    reason.UpdatedAt = s.UpdatedAt;
-                }
-                else
-                    db.AppSettings.Add(new AppSetting { Key = DisabledReasonKey, Value = NoPassphrase, UpdatedAt = s.UpdatedAt });
+                Put(DisabledReasonKey, NoPassphrase);
                 await db.SaveChangesAsync(ct).ConfigureAwait(false);
             }
             IsEnabled = false;
@@ -93,17 +98,37 @@ public sealed partial class BackupScheduler(
             && !string.IsNullOrWhiteSpace(pathSetting.Value)
             ? pathSetting.Value
             : paths.BackupsDirectory;
-        Directory.CreateDirectory(folder);
 
-        var dest = Path.Combine(folder, $"auto-{clock.UtcNow.UtcDateTime:yyyyMMdd-HHmmss}.recbak");
-        await backupService.CreateAsync(dest, passphrase, new BackupOptions(BackupKind.Auto), ct).ConfigureAwait(false);
-
-        if (settings.TryGetValue("backup.auto.last_run_utc", out var lastRunEntry))
+        try
         {
-            lastRunEntry.Value = clock.UtcNow.UtcDateTime.ToString("O");
-            lastRunEntry.UpdatedAt = clock.UtcNow.UtcDateTime;
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            Directory.CreateDirectory(folder);
+            var dest = Path.Combine(folder, $"auto-{clock.UtcNow.UtcDateTime:yyyyMMdd-HHmmss}.recbak");
+            await backupService.CreateAsync(dest, passphrase, new BackupOptions(BackupKind.Auto), ct).ConfigureAwait(false);
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Il giro lo scrive nel log, che nessun utente legge: la pagina Impostazioni deve poterlo dire. L'ultimo giro
+            // riuscito resta quello di prima, quindi al prossimo controllo si riprova.
+            Put(LastErrorKey, ex is IOException or UnauthorizedAccessException ? FolderError : OtherError);
+            await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+
+        Put("backup.auto.last_run_utc", clock.UtcNow.UtcDateTime.ToString("O"));
+        if (settings.ContainsKey(LastErrorKey)) Put(LastErrorKey, string.Empty);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return BackupRunOutcome.Created;
+
+        void Put(string key, string value)
+        {
+            if (!settings.TryGetValue(key, out var row))
+            {
+                row = new AppSetting { Key = key, Value = value };
+                settings[key] = row;
+                db.AppSettings.Add(row);
+            }
+            row.Value = value;
+            row.UpdatedAt = clock.UtcNow.UtcDateTime;
+        }
     }
 }

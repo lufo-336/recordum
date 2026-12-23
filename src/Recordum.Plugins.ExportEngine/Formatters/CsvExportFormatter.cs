@@ -1,52 +1,30 @@
-using System.Globalization;
 using System.Text;
 using Recordum.Core.Enums;
 using Recordum.Plugins.Contracts.Export;
 
 namespace Recordum.Plugins.ExportEngine.Formatters;
 
+/// <summary>La tabella per il foglio di calcolo, come lo apre quello dell'utente: il separatore del suo paese, e il segno
+/// iniziale senza cui Excel sbaglia le lettere accentate.</summary>
 public sealed class CsvExportFormatter : ExportFormatterBase
 {
     public override ExportFormat Format => ExportFormat.Csv;
 
     public override ExportOutput Write(ExportModel model)
     {
-        ArgumentNullException.ThrowIfNull(model);
-        var sb = new StringBuilder();
-        // The value stays a bare number and the unit gets its own column: a consumer that wants to
-        // compute on the values must not have to strip "hours" off them first.
-        sb.Append("habit,date,value,metric,unit,retroactive\r\n");
-        foreach (var habit in model.Habits)
-        {
-            foreach (var c in habit.Completions)
-            {
-                sb.Append(Q(habit.Name)).Append(',')
-                  .Append(c.CompletedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(',')
-                  .Append(c.Value?.ToString(CultureInfo.InvariantCulture) ?? "").Append(',')
-                  .Append(Q(c.Metric ?? "")).Append(',')
-                  .Append(Q(c.Unit ?? "")).Append(',')
-                  .Append(c.Retroactive ? "true" : "false").Append("\r\n");
-            }
-        }
-
-        var withPeriods = model.Habits.Where(h => h.Periods.Count > 0).ToList();
-        if (withPeriods.Count > 0)
-        {
-            sb.Append("\r\nhabit,started,ended,duration,outcome\r\n");
-            foreach (var habit in withPeriods)
-                foreach (var p in habit.Periods)
-                    sb.Append(Q(habit.Name)).Append(',')
-                      .Append(p.StartedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)).Append(',')
-                      .Append(p.EndedAt?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "").Append(',')
-                      .Append(FormatPeriodDuration(p.Duration)).Append(',')
-                      .Append(p.IsOpen ? "open" : "relapsed").Append("\r\n");
-        }
-
+        var sheet = Reading(model).Sheet ?? throw new ArgumentException("CSV lays out ExportReading.Sheet.", nameof(model));
+        var sb = new StringBuilder("\uFEFF");
+        sb.AppendJoin(sheet.Separator, sheet.Headers.Select(h => Quote(h, sheet.Separator))).Append("\r\n");
+        foreach (var row in sheet.Rows)
+            sb.AppendJoin(sheet.Separator, row.Select(c => Quote(c.IsText ? Harmless(c.Value) : c.Value, sheet.Separator))).Append("\r\n");
         return ExportOutput.Single(Encoding.UTF8.GetBytes(sb.ToString()));
     }
 
-    private static string Q(string s)
-        => s.Contains(',', StringComparison.Ordinal) || s.Contains('"', StringComparison.Ordinal) || s.Contains('\n', StringComparison.Ordinal)
-            ? "\"" + s.Replace("\"", "\"\"", StringComparison.Ordinal) + "\""
-            : s;
+    /// <summary>Una cella che comincia così il foglio di calcolo la esegue: «=…» in una nota sarebbe una formula, e «-latte»
+    /// un errore. L'apostrofo davanti è il modo in cui si scrive «questo è testo».</summary>
+    private static string Harmless(string s) => s.Length > 0 && s[0] is '=' or '+' or '-' or '@' or '\t' or '\r' ? "'" + s : s;
+
+    private static string Quote(string s, char separator) => s.AsSpan().ContainsAny([separator, '"', '\n', '\r'])
+        ? "\"" + s.Replace("\"", "\"\"", StringComparison.Ordinal) + "\""
+        : s;
 }

@@ -1,0 +1,24 @@
+<ContentPage xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:phone="using:Recordum.UI.Phone"
+             x:Class="Recordum.UI.Phone.ComingSoonPage"
+             x:DataType="phone:ComingSoonPage"
+             FontFamily="{DynamicResource Font.Default}"
+             Background="{DynamicResource Brush.Background}">
+  <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Margin="24">
+    <TextBlock Text="{x:Static res:Strings.Phone_ComingSoon}"
+               FontFamily="{DynamicResource Font.Serif}"
+               FontSize="{DynamicResource FontSize.Heading}"
+               FontWeight="SemiBold"
+               HorizontalAlignment="Center"
+               Foreground="{DynamicResource Brush.Text}"/>
+    <TextBlock x:Name="MessageText"
+               TextWrapping="Wrap"
+               MaxWidth="280"
+               TextAlignment="Center"
+               HorizontalAlignment="Center"
+               Foreground="{DynamicResource Brush.TextMuted}"
+               IsVisible="False"/>
+  </StackPanel>
+</ContentPage>

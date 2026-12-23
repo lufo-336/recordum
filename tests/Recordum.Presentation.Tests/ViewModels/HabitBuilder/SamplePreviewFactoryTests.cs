@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Recordum.Core.Enums;
 using Recordum.Core.HomeRow;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitBuilder.Preview;
 using Recordum.Presentation.ViewModels.HabitScreen.Today;
@@ -73,7 +74,7 @@ public class SamplePreviewFactoryTests
     {
         var preview = Factory().Build(Input(HabitType.Resistance));
 
-        preview.HomeRow.KeyFigure.Should().Be("20g 4:12");
+        preview.HomeRow.KeyFigure.Should().Be($"{DurationFormat.FormatDays(20)} 4:12", "i giorni nella lingua dell'app: «20g» o «20d»");
         preview.HomeRow.StripStyle.Should().Be(StripStyle.Band);
         // Resistance is the one type whose strip defaults to 14 days (HomeRowPresentation).
         preview.HomeRow.Counts.Should().HaveCount(14);
@@ -135,6 +136,20 @@ public class SamplePreviewFactoryTests
         preview.Recording.Kind.Should().Be(RecordingPreviewKind.QuickNote);
     }
 
+    /// <summary>Le sessioni con durata si avviano e si fermano: l'anteprima mostrava un riquadro vuoto sotto un «+ Registra» che
+    /// quell'abitudine non ha.</summary>
+    [Fact]
+    public void A_session_counter_previews_its_stopwatch_and_its_extra_fields()
+    {
+        var preview = Factory().Build(Input(HabitType.Counter, [new PreviewField("Capitolo", FieldNature.Quantity, null, [])]) with { IsSessionCounter = true });
+
+        preview.Recording.Kind.Should().Be(RecordingPreviewKind.Session);
+        preview.Recording.ShowsFields.Should().BeTrue();
+        preview.Recording.Fields.Should().ContainSingle().Which.Name.Should().Be("Capitolo");
+        preview.Today.Should().BeNull();
+        Factory().Build(Input(HabitType.Counter, countsOccurrences: true)).Recording.ShowsFields.Should().BeFalse();
+    }
+
     [Fact]
     public void A_bare_tap_counter_previews_the_plus_one_and_no_fields()
     {
@@ -184,5 +199,18 @@ public class SamplePreviewFactoryTests
         // two runs that produce the very same numbers would still not be Equal.
         first.HomeRow.Should().BeEquivalentTo(second.HomeRow);
         first.Recording.Should().BeEquivalentTo(second.Recording);
+    }
+
+    [Fact]
+    public void Free_action_row_previews_last_seen_and_hides_streak_today()
+    {
+        var input = Input(HabitType.Action) with { IsFreeSchedule = true };
+
+        var preview = Factory().Build(input);
+
+        preview.HomeRow.KeyFigure.Should().Be(Recordum.Presentation.Resources.Strings.Home_KeyFigure_LastSeen_Today);
+        var today = preview.Today.Should().BeOfType<ActionTodayContent>().Subject;
+        today.IsFreeSchedule.Should().BeTrue();
+        today.ShowStreakAndPct.Should().BeFalse();
     }
 }

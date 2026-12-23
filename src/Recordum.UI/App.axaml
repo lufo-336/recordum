@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:themes="using:Recordum.UI.Themes"
              x:Class="Recordum.UI.App"
              RequestedThemeVariant="Default">
   <!-- Themes/Tokens.axaml (branch avalonia-linux-slice, sonda styling): merge a livello Application
@@ -10,6 +11,8 @@
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
+        <!-- Per primo, quindi cercato per ultimo: le sue poche chiavi non rallentano le altre. -->
+        <themes:ThemeTexts/>
         <ResourceInclude Source="/Themes/Tokens.axaml"/>
         <ResourceInclude Source="/Themes/Icons.axaml"/>
       </ResourceDictionary.MergedDictionaries>
@@ -40,6 +43,7 @@
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"/>
     <StyleInclude Source="/Themes/ControlStyles.axaml"/>
     <StyleInclude Source="/Themes/RecordumStyles.axaml"/>
+    <StyleInclude Source="/Themes/SettingsStyles.axaml"/>
     <!-- Stili delle righe della Home: inclusi qui una volta, non in ogni riga. Inclusi per riga
          costavano un terzo del tempo della Home con 300 righe (F1-PERF1). -->
     <StyleInclude Source="/Views/Rows/RowCardStyles.axaml"/>

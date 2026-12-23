@@ -1,11 +1,29 @@
 using FluentAssertions;
 using Recordum.Presentation.Formatting;
+using Recordum.Presentation.Tests.Fixtures;
 using Xunit;
 
 namespace Recordum.Presentation.Tests.Formatting;
 
-public class DurationFormatTests
+/// <summary>Le lettere di giorni e anni sono parole: «g» e «a» in italiano, «d» e «y» in inglese.</summary>
+[Collection(ProcessGlobalCultureCollection.Name)]
+public sealed class DurationFormatTests : IDisposable
 {
+    private readonly CultureScope _italian = new("it-IT");
+    public void Dispose() => _italian.Dispose();
+
+    [Fact]
+    public void In_english_days_and_years_have_their_own_letters()
+    {
+        using var _ = new CultureScope("en-US");
+        DurationFormat.Format(90061).Should().Be("1d 1:01:01");
+        DurationFormat.FormatDays(771).Should().Be("2y 41d");
+        DurationFormat.FormatStopwatch(new TimeSpan(21, 6, 14, 9)).Should().Be("21d 6:14:09");
+        DurationFormat.FormatWords(86400 + 7200).Should().Be("1d 2h");
+        DurationFormat.FormatElapsed(TimeSpan.FromDays(41) + TimeSpan.FromHours(6)).Should().Be("41d 6h");
+        DurationFormat.FormatElapsed(TimeSpan.FromSeconds(20)).Should().Be("just now");
+    }
+
     [Theory]
     [InlineData("45", 45)]          // solo cifre: ultime 2 = secondi
     [InlineData("130", 90)]         // "1:30"

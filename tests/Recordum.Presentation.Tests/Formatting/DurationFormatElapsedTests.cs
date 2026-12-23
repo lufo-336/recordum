@@ -1,11 +1,16 @@
 using FluentAssertions;
 using Recordum.Presentation.Formatting;
+using Recordum.Presentation.Tests.Fixtures;
 using Xunit;
 
 namespace Recordum.Presentation.Tests.Formatting;
 
-public class DurationFormatElapsedTests
+[Collection(ProcessGlobalCultureCollection.Name)]
+public sealed class DurationFormatElapsedTests : IDisposable
 {
+    private readonly CultureScope _italian = new("it-IT");
+    public void Dispose() => _italian.Dispose();
+
     [Fact]
     public void Years_and_days() =>
         DurationFormat.FormatElapsed(TimeSpan.FromDays(2 * 365 + 41) + TimeSpan.FromHours(6))

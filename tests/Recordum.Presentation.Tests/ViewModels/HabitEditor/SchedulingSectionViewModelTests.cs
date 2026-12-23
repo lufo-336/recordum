@@ -24,10 +24,10 @@ public class SchedulingSectionViewModelTests
     public async Task Changing_ScheduleType_persists_via_config_service()
     {
         var sut = CreateSut();
-        sut.ScheduleType = ScheduleType.SpecificDays;
+        sut.ScheduleType = ScheduleType.Free;
         await Task.Delay(20);
 
-        _configs.Store[_node.Id].ScheduleType.Should().Be(ScheduleType.SpecificDays);
+        _configs.Store[_node.Id].ScheduleType.Should().Be(ScheduleType.Free);
         sut.Status.Should().Be(EditorStatus.Saved);
     }
 

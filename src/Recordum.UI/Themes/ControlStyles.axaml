@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Recordum.UI.Controls">
 
     <!--
     Stili globali (F1 Task 2). A differenza di BaseStyles.xaml in WPF (1046 righe, quasi tutte
@@ -141,6 +142,10 @@
         </ControlTemplate>
       </Setter>
     </Style>
+    <!-- Sul telefono si tocca col dito: i giorni stanno uno accanto all'altro e uno sotto l'altro. -->
+    <Style Selector="ToggleButton.pill[(c|HomeRowsMetrics.Touch)=True]">
+      <Setter Property="MinHeight" Value="{x:Static c:HomeRowsMetrics.TouchTarget}"/>
+    </Style>
     <Style Selector="ToggleButton.pill:pointerover">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
     </Style>
@@ -192,14 +197,62 @@
       <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}"/>
     </Style>
     <Style Selector="Path.record-glyph">
-      <Setter Property="Width" Value="14"/>
-      <Setter Property="Height" Value="14"/>
+      <Setter Property="MaxWidth" Value="14"/>
+      <Setter Property="MaxHeight" Value="14"/>
       <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
       <Setter Property="StrokeThickness" Value="1.8"/>
       <Setter Property="StrokeLineCap" Value="Round"/>
       <Setter Property="StrokeJoin" Value="Round"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}"/>
+    </Style>
+
+    <!-- Le frecce e i vuoti di una barra di scorrimento: il tema li chiama «Line up», «Page down» in inglese. Chi ascolta la
+         pagina scorre col lettore, non con quattro pulsanti per barra: restano fuori dall'elenco dei controlli. -->
+    <Style Selector="ScrollBar /template/ RepeatButton">
+      <Setter Property="AutomationProperties.AccessibilityView" Value="Raw"/>
+    </Style>
+
+    <!-- Il calendarietto (un altro giorno, un intervallo): i numeri alla misura del testo, non a 20, e un fondo solo. Dietro ai giorni
+         e ai mesi il tema mette il colore del bordo; lo scrive nel template, e solo uno stile con una condizione lo supera. -->
+    <Style Selector="CalendarItem:not(:disabled) /template/ Border#BackgroundLayer">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="CalendarItem:not(:disabled) /template/ Grid#PART_YearView">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <!-- Il bordo c'è già: è della finestrella. Quello del selettore di date sta per conto suo e lo tiene. -->
+    <Style Selector="FlyoutPresenter > Calendar">
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="CalendarDayButton, CalendarButton">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}"/>
+    </Style>
+    <Style Selector="CalendarDayButton /template/ Border, CalendarButton /template/ Border">
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <Style Selector="CalendarItem /template/ Button#PART_HeaderButton">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="CalendarItem /template/ Button#PART_PreviousButton">
+      <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.Calendar.Previous}"/>
+    </Style>
+    <Style Selector="CalendarItem /template/ Button#PART_NextButton">
+      <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.Calendar.Next}"/>
+    </Style>
+
+    <!-- Senza una data scelta il tema scrive il suo formato («<dd/MM/yyyy>»): si dice in parole. -->
+    <Style Selector="CalendarDatePicker">
+      <Setter Property="PlaceholderText" Value="{DynamicResource Text.DatePicker.Placeholder}"/>
+    </Style>
+    <!-- Il nome dato a un selettore di data non arriva da solo alla casella e al pulsante di cui è fatto. -->
+    <Style Selector="CalendarDatePicker /template/ TextBox#PART_TextBox">
+      <Setter Property="AutomationProperties.Name" Value="{Binding $parent[CalendarDatePicker].(AutomationProperties.Name)}"/>
+    </Style>
+    <Style Selector="CalendarDatePicker /template/ Button#PART_Button">
+      <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.DatePicker.Open}"/>
     </Style>
 
 </Styles>

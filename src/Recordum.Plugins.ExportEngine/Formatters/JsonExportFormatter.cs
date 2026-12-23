@@ -1,4 +1,4 @@
-using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Recordum.Core.Enums;
@@ -6,13 +6,22 @@ using Recordum.Plugins.Contracts.Export;
 
 namespace Recordum.Plugins.ExportEngine.Formatters;
 
+/// <summary>I dati per un altro programma: numeri, istanti e nomi com'erano registrati, senza parole dell'app né unità
+/// tradotte. La forma è dichiarata in testa, così chi la legge sa quale sta leggendo.</summary>
 public sealed class JsonExportFormatter : ExportFormatterBase
 {
+    /// <summary>Sale quando un campo cambia nome o significato; un campo in più non la cambia.</summary>
+    private const int Version = 1;
+
+    private sealed record Root(string Format, int Version, ExportSubject Subject, string Title, DateOnly From, DateOnly To,
+        DateTimeOffset GeneratedAt, IReadOnlyList<ExportHabitModel> Habits);
+
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        Converters = { new PeriodRowConverter() },
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,   // un file da leggere, non testo dentro una pagina: «è» resta «è»
+        Converters = { new PeriodRowConverter(), new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
     };
 
     public override ExportFormat Format => ExportFormat.Json;
@@ -20,7 +29,8 @@ public sealed class JsonExportFormatter : ExportFormatterBase
     public override ExportOutput Write(ExportModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return ExportOutput.Single(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(model, Options)));
+        return ExportOutput.Single(JsonSerializer.SerializeToUtf8Bytes(
+            new Root("recordum-export", Version, model.Subject, model.Title, model.From, model.To, model.GeneratedAt, model.Habits), Options));
     }
 
     /// <summary>

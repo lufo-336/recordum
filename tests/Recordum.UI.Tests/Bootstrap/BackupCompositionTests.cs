@@ -36,7 +36,7 @@ public sealed class BackupCompositionTests : IDisposable
 
     private async Task<ServiceProvider> BuildAsync(ISecretStore secrets, bool windows)
     {
-        var sp = AppComposition.BuildServices(Options(), new FixedKey(), secrets, windows);
+        var sp = AppComposition.BuildServices(Options(), new FixedKey(), secrets, new Fixtures.FakeAppHead { UsesWindowsDpapi = windows });
         await sp.GetRequiredService<CoreInitializer>().InitializeAsync();
         return sp;
     }
@@ -140,19 +140,22 @@ public sealed class BackupCompositionTests : IDisposable
     }
 
     [Fact]
-    public async Task InitializeAsync_starts_the_backup_host_after_the_core_initializer()
+    public async Task The_backup_host_starts_after_the_core_initializer()
     {
         var threads = new List<int>();
         var services = new ServiceCollection();
         services.AddRecordumCore(Options());
-        services.AddRecordumAvaloniaShell();
+        services.AddRecordumAvaloniaCommon().AddRecordumDesktopShell();
+        AppComposition.AddHeadDependentServices(services, new Fixtures.FakeAppHead());
         services.AddSingleton<IDbKeyProvider>(new FixedKey());
         AppComposition.AddBackupKeyStores(services, Options(), new FakeSecrets("pw"), windows: false);
         services.AddScoped<IBackupScheduler>(_ => new ThreadRecorder(threads));
         services.AddSingleton(new BackupSchedulerOptions { InitialDelay = TimeSpan.FromMilliseconds(20), Interval = TimeSpan.FromMilliseconds(20) });
         using var sp = services.BuildServiceProvider();
 
+        // Task 3 dell'onda 4: InitializeAsync non avvia piu' gli scheduler, lo fa AppStartup dopo la Home.
         await AppComposition.InitializeAsync(sp);
+        AppComposition.StartBackupScheduler(sp);
         await Task.Delay(500);
 
         lock (threads) threads.Should().NotBeEmpty();
@@ -161,6 +164,7 @@ public sealed class BackupCompositionTests : IDisposable
     private sealed class ThreadRecorder(List<int> threads) : IBackupScheduler
     {
         public Task<BackupRunOutcome> RunDueAsync(CancellationToken ct = default) { lock (threads) threads.Add(Environment.CurrentManagedThreadId); return Task.FromResult(BackupRunOutcome.NotDue); }
+        public Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public DateTime? NextRunUtc => null;
         public bool IsEnabled => true;
     }

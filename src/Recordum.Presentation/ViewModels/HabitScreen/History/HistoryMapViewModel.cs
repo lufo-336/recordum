@@ -95,10 +95,12 @@ public sealed partial class HistoryMapViewModel : ObservableObject
     {
         var lapse = m.Tint == MarkerTint.Danger && m.TintStep == 4;
         var gap = m.Tint == MarkerTint.Danger && m.TintStep == 1;
-        c.IsLapse = lapse && c.InRange; // fuori mese resta il solo numero attenuato
+        c.Value = m.Number;
+        c.Words = m.Words;
+        if (!c.InRange) return; // fuori mese resta il solo numero attenuato
+        c.IsLapse = lapse;
         c.Step = gap || lapse ? 0 : m.TintStep;
         c.NoteCount = m.NoteCount;
-        c.Value = m.Number;
     }
 
     public void SetSelected(DateOnly? day)

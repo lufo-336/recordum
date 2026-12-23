@@ -9,15 +9,18 @@
              x:DataType="c:DiaryEditor">
 
   <!-- Una sola superficie: il markdown si rende mentre si scrive, tranne sulla riga del cursore, che resta grezza.
-       Lo stile e i marcatori sono in code-behind (DiaryColorizer, DiaryElementGenerator). Lo sfondo lo mette chi
-       ospita il controllo. -->
-  <ae:TextEditor x:Name="Editor"
-                 ShowLineNumbers="False"
-                 WordWrap="True"
-                 Padding="10,8"
-                 FontFamily="{DynamicResource Font.Serif}"
-                 FontSize="{DynamicResource FontSize.Body}"
-                 Background="Transparent"
-                 Foreground="{DynamicResource Brush.Text}"/>
+       Lo stile e i marcatori sono in code-behind (DiaryColorizer, DiaryElementGenerator). Lo sfondo e la misura del
+       testo (FontSize, LineSpacing) li dice chi ospita il controllo. -->
+  <Panel>
+    <TextBlock x:Name="PlaceholderText" Margin="10,8" VerticalAlignment="Top" IsHitTestVisible="False" IsVisible="False"
+               FontFamily="{DynamicResource Font.Serif}" Foreground="{DynamicResource Brush.TextFaint}"/>
+    <ae:TextEditor x:Name="Editor"
+                   ShowLineNumbers="False"
+                   WordWrap="True"
+                   Padding="10,8"
+                   FontFamily="{DynamicResource Font.Serif}"
+                   Background="Transparent"
+                   Foreground="{DynamicResource Brush.Text}"/>
+  </Panel>
 
 </UserControl>

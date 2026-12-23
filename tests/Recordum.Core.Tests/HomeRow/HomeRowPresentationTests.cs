@@ -89,4 +89,37 @@ public class HomeRowPresentationTests
     {
         HomeRowPresentation.ResolveStripStyle((HabitType)99).Should().Be(StripStyle.Squares);
     }
+
+    [Fact]
+    public void Free_row_uses_last_seen_key_figure()
+    {
+        HomeRowPresentation.ResolveKeyFigure(HabitType.Action, null, isFreeSchedule: true)
+            .Should().Be(KeyFigureKind.LastSeen);
+        HomeRowPresentation.ResolveKeyFigure(HabitType.Action, new HabitUiPrefs { KeyFigure = "streak" }, isFreeSchedule: true)
+            .Should().Be(KeyFigureKind.LastSeen);
+        HomeRowPresentation.ResolveKeyFigure(HabitType.Action, new HabitUiPrefs { KeyFigure = "doneToday" }, isFreeSchedule: true)
+            .Should().Be(KeyFigureKind.DoneToday);
+
+        HomeRowPresentation.ResolveKeyFigure(HabitType.Counter, null, isFreeSchedule: true)
+            .Should().Be(KeyFigureKind.CounterTotal);
+        HomeRowPresentation.ResolveKeyFigure(HabitType.Counter, new HabitUiPrefs { KeyFigure = "streak" }, isFreeSchedule: true)
+            .Should().Be(KeyFigureKind.LastSeen);
+
+        HomeRowPresentation.AllowedKeyFigures(HabitType.Action, isFreeSchedule: true)
+            .Should().NotContain(KeyFigureKind.Streak).And.Contain(KeyFigureKind.LastSeen);
+        HomeRowPresentation.AllowedKeyFigures(HabitType.Counter, isFreeSchedule: true)
+            .Should().NotContain(KeyFigureKind.Streak).And.Contain(KeyFigureKind.LastSeen);
+    }
+
+    [Fact]
+    public void Session_counter_defaults_to_sessions_today_and_resolves_its_id()
+    {
+        HomeRowPresentation.ResolveKeyFigure(HabitType.Counter, null, isFreeSchedule: false, isSessionCounter: true)
+            .Should().Be(KeyFigureKind.SessionsToday);
+        HomeRowPresentation.ResolveKeyFigure(HabitType.Counter, new HabitUiPrefs { KeyFigure = "sessionsToday" }, isFreeSchedule: true, isSessionCounter: true)
+            .Should().Be(KeyFigureKind.SessionsToday);
+        HomeRowPresentation.AllowedKeyFigures(HabitType.Counter, isFreeSchedule: false, isSessionCounter: true)
+            .Should().Equal(KeyFigureKind.SessionsToday, KeyFigureKind.CounterTotal, KeyFigureKind.Streak, KeyFigureKind.None);
+        HomeRowPresentation.IdFor(KeyFigureKind.SessionsToday).Should().Be("sessionsToday");
+    }
 }

@@ -3,6 +3,7 @@
              xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen"
              xmlns:m="using:Recordum.Core.Models"
              xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:head="using:Recordum.UI.Views.HabitScreen.Head"
              x:Class="Recordum.UI.Views.HabitScreen.TimerControlView"
              x:DataType="vm:TimerControlViewModel">
 
@@ -10,18 +11,22 @@
        "testo" del colore, Pausa/Riprendi, Segmento successivo (solo a segmenti), Ferma. -->
   <Border x:Name="Root" IsVisible="{CompiledBinding IsApplicable}">
     <StackPanel>
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <!-- "Inizia" fuori dalla riga del tempo: sul telefono (CommandAlignment Stretch) prende tutta la larghezza, sul
+           computer resta a destra come prima (onda 5, Task 3). -->
+      <Button x:Name="StartButton" Classes="record"
+              HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment, FallbackValue=Right}"
+              HorizontalContentAlignment="Center"
+              Command="{CompiledBinding StartCommand}" IsVisible="{CompiledBinding !IsActive}"
+              AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Timer_Start}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Path Classes="record-glyph" Data="{StaticResource Icon.Play}"/>
+          <TextBlock Text="{x:Static res:Strings.Head_Session_Start}"/>
+        </StackPanel>
+      </Button>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" IsVisible="{CompiledBinding IsActive}">
         <TextBlock x:Name="Elapsed" Text="{CompiledBinding ElapsedDisplay}" IsVisible="{CompiledBinding IsActive}"
                    FontFeatures="+tnum" FontSize="{DynamicResource FontSize.Title}" FontWeight="SemiBold"
                    Foreground="{DynamicResource Brush.HabitText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-        <Button x:Name="StartButton" Classes="record"
-                Command="{CompiledBinding StartCommand}" IsVisible="{CompiledBinding !IsActive}"
-                AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Timer_Start}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Path Classes="record-glyph" Data="{StaticResource Icon.Play}"/>
-            <TextBlock Text="{x:Static res:Strings.Head_Session_Start}"/>
-          </StackPanel>
-        </Button>
         <StackPanel Orientation="Horizontal" IsVisible="{CompiledBinding IsActive}">
           <Button x:Name="PauseButton" Width="30" Height="30" Padding="0" Margin="0,0,6,0"
                   Command="{CompiledBinding PauseCommand}" IsVisible="{CompiledBinding !IsPaused}"

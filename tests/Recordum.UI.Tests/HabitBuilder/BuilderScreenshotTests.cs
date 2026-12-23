@@ -126,7 +126,7 @@ public class BuilderScreenshotTests(ITestOutputHelper output)
     [AvaloniaTheory]
     [InlineData("Light")]
     [InlineData("Dark")]
-    public async Task The_creator_shows_the_five_blocks(string variant)
+    public async Task The_creator_shows_its_blocks(string variant)
     {
         using var culture = TestCulture.Pin();
         var (scope, vm, view, w) = await OpenFramedAsync(variant, 1100, 1000);
@@ -140,7 +140,7 @@ public class BuilderScreenshotTests(ITestOutputHelper output)
 
             var stack = BuilderBlocksTests.Named<StackPanel>(view, "BlocksStack");
             BuilderBlocksTests.BlockTitles(stack).OrderBy(t => BuilderBlocksTests.Top(t, view)).Select(t => t.Text).Should().Equal(
-                Strings.Editor_Block_Identity, Strings.Editor_Block_Record, Strings.Editor_Block_When, Strings.Editor_Block_Advanced);
+                Strings.Editor_Block_Identity, Strings.Editor_Block_Record, Strings.Editor_Block_When);
             var home = BuilderBlocksTests.BlockTitles(BuilderBlocksTests.Named<Border>(view, "PreviewHost")).Should().ContainSingle().Subject;
             home.Text.Should().Be(Strings.Editor_Block_Home);
             BuilderBlocksTests.Left(home, view).Should().BeGreaterThan(stack.Bounds.Right, "la Home e' la colonna di destra");
@@ -153,34 +153,30 @@ public class BuilderScreenshotTests(ITestOutputHelper output)
     [AvaloniaTheory]
     [InlineData("Light")]
     [InlineData("Dark")]
-    public async Task The_creator_advanced_block_opens_on_its_fields(string variant)
+    public async Task The_creator_shows_what_each_choice_asks_beside_it(string variant)
     {
         using var culture = TestCulture.Pin();
-        var (scope, vm, view, w) = await OpenFramedAsync(variant, 1100, 900);
+        var (scope, vm, view, w) = await OpenFramedAsync(variant, 1100, 1300);
         try
         {
             vm.Name = "Corsa";
             vm.AddFieldCommand.Execute(Recordum.Core.Enums.FieldNature.Quantity);
             vm.GoalBrick.HasGoal = true;
             vm.GoalBrick.Target = 3m;
-            vm.GoalBrick.RollingWindowDays = 7;
+            vm.GoalBrick.Period = Recordum.Presentation.ViewModels.Goals.GoalPeriodChoice.LastDays;
             vm.SessionBrick.HasSession = true;
             Settle();
-            BuilderBlocksTests.Named<Avalonia.Controls.Primitives.ToggleButton>(view, "AdvancedToggle").IsChecked = true;
-            Settle();
-            var rows = BuilderBlocksTests.Named<StackPanel>(view, "AdvancedRows");
             BuilderBlocksTests.Named<ScrollViewer>(view, "BlocksScroll").ScrollToEnd();
             Settle();
-            output.WriteLine(ScreenshotProbeTests.Capture(w, $"builder-advanced-{variant.ToLowerInvariant()}"));
+            output.WriteLine(ScreenshotProbeTests.Capture(w, $"builder-choices-{variant.ToLowerInvariant()}"));
 
-            foreach (var n in new[] { "RollingDaysBox", "SegmentsList", "AutoPromptBox", "AiSharingRow" })
+            foreach (var n in new[] { "RollingDaysBox", "SegmentsList", "GoalPeriodBox", "GoalTargetUnit", "StreakModeHelp", "StreakRecoveryHelp" })
             {
-                var c = BuilderBlocksTests.Named<Control>(rows, n);
+                var c = BuilderBlocksTests.Named<Control>(view, n);
                 c.IsEffectivelyVisible.Should().BeTrue(n);
                 c.Bounds.Height.Should().BeGreaterThan(0, n);
             }
-            BuilderBlocksTests.Named<Avalonia.Controls.Shapes.Path>(view, "AdvancedChevron").RenderTransform.Should().NotBeNull("la freccia gira");
-            BuilderBlocksTests.Named<TextBox>(rows, "RollingDaysBox").Text.Should().Be("7");
+            BuilderBlocksTests.Named<TextBox>(view, "RollingDaysBox").Text.Should().Be("7");
             BuilderBlocksTests.Named<Button>(view, "LaunchButton").IsEffectivelyEnabled.Should().BeTrue();
         }
         finally { w.Close(); scope.Dispose(); }
@@ -189,7 +185,7 @@ public class BuilderScreenshotTests(ITestOutputHelper output)
     [AvaloniaTheory]
     [InlineData("Light")]
     [InlineData("Dark")]
-    public async Task The_narrow_creator_puts_the_preview_under_the_blocks(string variant)
+    public async Task The_narrow_creator_puts_the_preview_above_the_blocks(string variant)
     {
         using var culture = TestCulture.Pin();
         var (scope, vm, view, w) = await OpenFramedAsync(variant, 600, 1000);
@@ -197,13 +193,18 @@ public class BuilderScreenshotTests(ITestOutputHelper output)
         {
             vm.Name = "Acqua";
             vm.AddFieldCommand.Execute(Recordum.Core.Enums.FieldNature.Quantity);
+            vm.GoalBrick.HasGoal = true;
+            vm.GoalBrick.Target = 3m;
+            vm.GoalBrick.Period = Recordum.Presentation.ViewModels.Goals.GoalPeriodChoice.LastDays;
+            vm.SessionBrick.HasSession = true;
             Settle();
             output.WriteLine(ScreenshotProbeTests.Capture(w, $"builder-narrow-{variant.ToLowerInvariant()}"));
 
             var host = BuilderBlocksTests.Named<Border>(view, "PreviewHost");
             host.IsEffectivelyVisible.Should().BeTrue();
-            BuilderBlocksTests.Top(host, view).Should().BeGreaterThan(
-                BuilderBlocksTests.Top(BuilderBlocksTests.Named<StackPanel>(view, "AdvancedBlock"), view), "l'anteprima scende sotto i blocchi");
+            // Telefono onda 4, Task 8b: stretto, l'anteprima della riga sta in cima (mockup della cornice, schermo 3b).
+            BuilderBlocksTests.Top(host, view).Should().BeLessThan(
+                BuilderBlocksTests.Top(BuilderBlocksTests.Named<StackPanel>(view, "WhenBlock"), view), "l'anteprima sale sopra i blocchi");
             var overflow = view.GetVisualDescendants().OfType<Control>()
                 .Where(c => c.IsEffectivelyVisible && c.Bounds.Width > 0)
                 .Select(c => (c, right: c.TranslatePoint(new Avalonia.Point(c.Bounds.Width, 0), view)!.Value.X))
@@ -211,7 +212,9 @@ public class BuilderScreenshotTests(ITestOutputHelper output)
                 .Select(x => $"{x.c.GetType().Name}#{x.c.Name} → {x.right:F0}")
                 .ToList();
             overflow.Should().BeEmpty("a 600 px nessun controllo esce dal bordo destro");
-            host.Parent.Should().BeSameAs(BuilderBlocksTests.Named<StackPanel>(view, "BlocksStack"), "a 600 px l'anteprima sta in fondo ai blocchi");
+            var blocks = BuilderBlocksTests.Named<StackPanel>(view, "BlocksStack");
+            host.Parent.Should().BeSameAs(blocks, "a 600 px l'anteprima sta fra i blocchi");
+            blocks.Children.IndexOf(host).Should().Be(0, "a 600 px l'anteprima è il primo blocco");
             // GIO-25: il titolo di una tessera sta nella sua colonna ("Testo libero" finiva sotto il "+").
             foreach (var tile in new[] { "AddQuantityButton", "AddTimeButton", "AddScaleButton", "AddTextButton" })
             {

@@ -8,6 +8,17 @@ public sealed class FakeGoalService : IGoalService
     public Dictionary<Guid, Goal> Store { get; } = new();
     public Exception? NextException { get; set; }
 
+    /// <summary>Le scritture dell'obiettivo aspettano qui: per provare che cosa succede fra un gesto e il suo salvataggio.</summary>
+    public Task Gate { get; set; } = Task.CompletedTask;
+    public int Waiting { get; private set; }
+
+    private async Task PassGateAsync()
+    {
+        Waiting++;
+        await Gate;
+        Waiting--;
+    }
+
     public ValueTask<Guid> CreateAsync(Goal draft, CancellationToken ct = default)
     {
         Throw();
@@ -49,9 +60,10 @@ public sealed class FakeGoalService : IGoalService
         return new(Store.Values.FirstOrDefault(g => g.HabitNodeId == habitNodeId && !g.IsClosed));
     }
 
-    public ValueTask UpsertActiveAsync(Guid habitNodeId, Action<Goal> mutate, CancellationToken ct = default)
+    public async ValueTask UpsertActiveAsync(Guid habitNodeId, Action<Goal> mutate, CancellationToken ct = default)
     {
         Throw();
+        await PassGateAsync();
         var g = Store.Values.FirstOrDefault(x => x.HabitNodeId == habitNodeId && !x.IsClosed);
         if (g is null)
         {
@@ -59,7 +71,13 @@ public sealed class FakeGoalService : IGoalService
             Store[g.Id] = g;
         }
         mutate(g);
-        return ValueTask.CompletedTask;
+    }
+
+    public async ValueTask RemoveActiveAsync(Guid habitNodeId, CancellationToken ct = default)
+    {
+        Throw();
+        await PassGateAsync();
+        foreach (var g in Store.Values.Where(x => x.HabitNodeId == habitNodeId && !x.IsClosed).ToList()) Store.Remove(g.Id);
     }
 
     private void Throw()

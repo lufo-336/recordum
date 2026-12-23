@@ -1,5 +1,7 @@
+using System.Globalization;
 using FluentAssertions;
-using Recordum.Core.Abstractions.Security;
+using Recordum.Core.Models;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.Backup;
 using Xunit;
@@ -8,117 +10,68 @@ namespace Recordum.Presentation.Tests.ViewModels.Backup;
 
 public class DataAndBackupPageViewModelTests
 {
-    private sealed class FakeSecrets(bool dbKeyPresent) : ISecretStore
+    private sealed record Sut(DataAndBackupPageViewModel Page, FakeBackupDialogLauncher Launcher, FakeBackupLogService Log, FakeExportDialogLauncher Export)
     {
-        public bool DbKeyPresent { get; private set; } = dbKeyPresent;
-        public bool IsAvailable => true;
-        public string? TryRead(SecretKind kind) => kind == SecretKind.DbKey && DbKeyPresent ? "k" : null;
-        public void Write(SecretKind kind, string value) { }
-        public void Delete(SecretKind kind) { if (kind == SecretKind.DbKey) DbKeyPresent = false; }
+        public void ABackupAppears(string kind = "Manual") => Log.Rows.Add(new BackupLog
+        {
+            Id = Guid.NewGuid(), CreatedAt = DateTime.UtcNow, Kind = kind, Path = "/x", SizeBytes = 1, SchemaVersion = "2.21", AppVersion = "1.0.0",
+        });
     }
 
-    private static (DataAndBackupPageViewModel Page, FakeSecrets Secrets, FakeConfirmationDialog Confirm,
-        FakeAutoBackupKeyStore Keys, FakeBackupDialogLauncher Launcher, FakeAppSettingService Settings) Build(
-        bool dbKey = true, bool showDeviceKey = true, bool autoBackupKey = false, bool enabled = false)
+    private static async Task<Sut> LoadedAsync(bool restored = false)
     {
-        var settings = new FakeAppSettingService();
-        settings.Store["backup.auto.enabled"] = enabled ? "true" : "false";
-        var keys = new FakeAutoBackupKeyStore { Has = autoBackupKey };
-        var secrets = new FakeSecrets(dbKey);
-        var confirm = new FakeConfirmationDialog();
-        var launcher = new FakeBackupDialogLauncher();
+        var settings = new FakeAppSettingService { Store = { ["backup.auto.enabled"] = "true" } };
+        var launcher = new FakeBackupDialogLauncher { Restored = restored };
+        var log = new FakeBackupLogService();
+        var export = new FakeExportDialogLauncher();
         var page = new DataAndBackupPageViewModel(
-            new BackupSettingsViewModel(settings, keys, new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths()),
-            new BackupHistoryViewModel(new FakeBackupLogService(), new FakeFolderOpener()), launcher, secrets, confirm, new PhotoImportSettingsViewModel(settings), showDeviceKey);
-        return (page, secrets, confirm, keys, launcher, settings);
+            new BackupSettingsViewModel(settings, new FakeAutoBackupKeyStore { Has = true }, new FakeBackupSchedulerRunner(),
+                new FakeFolderPicker(), new FakeBackupStoragePaths(), launcher),
+            new BackupHistoryViewModel(log, new FakeFolderOpener(), new FakeClock(), new FakeConfirmationDialog()), launcher, export);
+        await page.LoadAsync();
+        return new Sut(page, launcher, log, export);
     }
 
     [Fact]
-    public async Task ShowDeviceKey_is_what_the_composition_says_in_both_directions()
+    public async Task A_finished_backup_says_where_it_went_and_joins_the_history()
     {
-        (await LoadedAsync(showDeviceKey: true)).ShowDeviceKey.Should().BeTrue();
-        (await LoadedAsync(showDeviceKey: false)).ShowDeviceKey.Should().BeFalse();
-    }
+        var s = await LoadedAsync();
+        s.Launcher.SavedTo = "/home/me/recordum.recbak";
+        s.ABackupAppears();
 
-    private static async Task<DataAndBackupPageViewModel> LoadedAsync(bool showDeviceKey)
-    {
-        var b = Build(showDeviceKey: showDeviceKey);
-        await b.Page.LoadAsync();
-        return b.Page;
-    }
+        await s.Page.BackupNowCommand.ExecuteAsync(null);
 
-    [Fact]
-    public async Task Load_reflects_the_remembered_key_and_the_button_commands_open_the_dialogs()
-    {
-        var b = Build(dbKey: true);
-        await b.Page.LoadAsync();
-        b.Page.IsDeviceKeyRemembered.Should().BeTrue();
-        await b.Page.BackupNowCommand.ExecuteAsync(null);
-        await b.Page.RestoreCommand.ExecuteAsync(null);
-        (b.Launcher.BackupShown, b.Launcher.RestoreShown).Should().Be((1, 1));
+        s.Launcher.BackupShown.Should().Be(1);
+        s.Page.SavedMessage.Should().Be(string.Format(CultureInfo.CurrentCulture, Strings.Backup_Create_Success, "/home/me/recordum.recbak"));
+        s.Page.History.Rows.Should().ContainSingle();
 
-        var none = Build(dbKey: false);
-        await none.Page.LoadAsync();
-        none.Page.IsDeviceKeyRemembered.Should().BeFalse();
+        s.Launcher.SavedTo = null;
+        await s.Page.BackupNowCommand.ExecuteAsync(null);
+        s.Page.SavedMessage.Should().BeNull("questa volta ha annullato: quello di prima non c'entra");
     }
 
     [Fact]
-    public async Task Forget_confirmed_deletes_the_db_key_and_the_state_turns_to_not_remembered()
+    public async Task Trying_the_automatic_backup_updates_the_history_too()
     {
-        var b = Build();
-        await b.Page.LoadAsync();
-        await b.Page.ForgetDeviceKeyCommand.ExecuteAsync(null);
-        b.Confirm.Calls.Should().Be(1);
-        b.Secrets.DbKeyPresent.Should().BeFalse();
-        b.Page.IsDeviceKeyRemembered.Should().BeFalse();
+        var s = await LoadedAsync();
+        s.ABackupAppears("Auto");
+
+        await s.Page.TryNowCommand.ExecuteAsync(null);
+
+        s.Page.Settings.TryResult.Should().Be(Strings.Backup_Settings_TestCreated, "dice di guardare nella cronologia: dev'esserci");
+        s.Page.History.Rows.Should().ContainSingle();
     }
 
     [Fact]
-    public async Task Forget_declined_leaves_the_key_alone()
+    public async Task Everything_can_be_exported_from_here_where_exporting_exists()
     {
-        var b = Build();
-        b.Confirm.Result = false;
-        await b.Page.LoadAsync();
-        await b.Page.ForgetDeviceKeyCommand.ExecuteAsync(null);
-        b.Secrets.DbKeyPresent.Should().BeTrue();
-        b.Page.IsDeviceKeyRemembered.Should().BeTrue();
-    }
+        var s = await LoadedAsync();
+        s.Page.CanExport.Should().BeTrue();
+        await s.Page.ExportAllCommand.ExecuteAsync(null);
+        s.Export.LibraryCount.Should().Be(1);
 
-    [Fact]
-    public async Task AutoBackupOffWarning_shows_when_enabled_without_a_readable_passphrase_and_not_with_one()
-    {
-        var without = Build(enabled: true, autoBackupKey: false);
-        await without.Page.LoadAsync();
-        without.Page.AutoBackupOffWarning.Should().BeTrue();
-
-        var with = Build(enabled: true, autoBackupKey: true);
-        await with.Page.LoadAsync();
-        with.Page.AutoBackupOffWarning.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Self_disabled_by_the_scheduler_shows_its_own_warning_and_re_enabling_with_a_passphrase_clears_it()
-    {
-        var b = Build(enabled: false, autoBackupKey: false);
-        b.Settings.Store["backup.auto.disabled_reason"] = "no_passphrase";
-        await b.Page.LoadAsync();
-        b.Page.AutoBackupOffWarning.Should().BeTrue("acceso in passato, ora spento: l'utente non e' stato lui");
-        b.Page.AutoBackupOffText.Should().Be(Recordum.Presentation.Resources.Strings.Backup_Settings_SelfDisabledWarning);
-
-        b.Page.Settings.IsEnabled = true;
-        b.Page.Settings.NewPassphrase = b.Page.Settings.ConfirmPassphrase = "passphrase-1234567890";
-        await b.Page.Settings.SaveCommand.ExecuteAsync(null);
-
-        b.Settings.Store["backup.auto.disabled_reason"].Should().BeEmpty();
-        b.Page.AutoBackupOffWarning.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Without_the_signal_a_user_choice_to_switch_off_shows_no_warning()
-    {
-        var b = Build(enabled: false, autoBackupKey: false);
-        await b.Page.LoadAsync();
-        b.Page.AutoBackupOffWarning.Should().BeFalse();
+        s.Export.IsAvailable = false;
+        s.Page.CanExport.Should().BeFalse();
     }
 
     [Theory]
@@ -128,16 +81,12 @@ public class DataAndBackupPageViewModelTests
     {
         // F2c-2: dopo un restore riuscito il database resta chiuso fino all'uscita; rileggere lo storico aspetterebbe
         // per sempre (era il blocco della suite UI su Linux in CI 39299317717).
-        var log = new FakeBackupLogService();
-        var launcher = new FakeBackupDialogLauncher { Restored = restored };
-        var page = new DataAndBackupPageViewModel(
-            new BackupSettingsViewModel(new FakeAppSettingService(), new FakeAutoBackupKeyStore(), new FakeBackupSchedulerRunner(), new FakeFolderPicker(), new FakeBackupStoragePaths()),
-            new BackupHistoryViewModel(log, new FakeFolderOpener()), launcher, new FakeSecrets(true), new FakeConfirmationDialog(), new PhotoImportSettingsViewModel(new FakeAppSettingService()), true);
-        await page.LoadAsync();
-        log.Rows.Add(new Recordum.Core.Models.BackupLog { Id = Guid.NewGuid(), CreatedAt = DateTime.UtcNow, Kind = "PreRestore", Path = "/x", SizeBytes = 1, SchemaVersion = "2.19", AppVersion = "1.0.0" });
+        var s = await LoadedAsync(restored);
+        s.ABackupAppears("PreRestore");
 
-        await page.RestoreCommand.ExecuteAsync(null);
+        await s.Page.RestoreCommand.ExecuteAsync(null);
 
-        page.History.Rows.Should().HaveCount(rowsAfter);
+        s.Launcher.RestoreShown.Should().Be(1);
+        s.Page.History.Rows.Should().HaveCount(rowsAfter);
     }
 }

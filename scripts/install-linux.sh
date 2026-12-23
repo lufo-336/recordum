@@ -54,16 +54,18 @@ fi
 # Sorgente pulito del ref scelto, fuori dalla copia di lavoro.
 rm -rf "$src"
 mkdir -p "$src"
+# Il percorso vero: attraverso un collegamento (una home spostata) MSBuild non ritrova i progetti e si ferma su una fila di CS0012.
+src="$(cd "$src" && pwd -P)"
 git -C "$repo" archive "$commit" | tar -x -C "$src"
 
 rm -rf "$app.new"
-DOTNET_ROOT="$dotnet_root" "$dotnet_bin" publish "$src/src/Recordum.UI/Recordum.UI.csproj" \
+DOTNET_ROOT="$dotnet_root" "$dotnet_bin" publish "$src/src/Recordum.Desktop/Recordum.Desktop.csproj" \
     -c Release -r linux-x64 --self-contained false -o "$app.new" -nologo -v quiet -clp:ErrorsOnly
 
 cat > "$app.new/recordum" <<EOF
 #!/bin/sh
 export DOTNET_ROOT="$dotnet_root"
-exec "$dotnet_bin" "$app/Recordum.UI.dll" "\$@"
+exec "$dotnet_bin" "$app/Recordum.Desktop.dll" "\$@"
 EOF
 chmod 755 "$app.new/recordum"
 echo "$commit" > "$app.new/COMMIT"

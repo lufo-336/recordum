@@ -5,10 +5,16 @@
              xmlns:rows="using:Recordum.UI.Views.Rows"
              xmlns:hist="using:Recordum.UI.Views.HabitScreen.History"
              xmlns:grp="using:Recordum.UI.Views.HabitScreen.Group"
+             xmlns:c="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.HabitScreen.Group.PanoramicaColumnView"
              x:DataType="vm:HabitScreenViewModel">
   <!-- Il corpo della colonna Panoramica di un gruppo: Oggi (le righe sono quelle della Home, si registra da qui),
        Insieme (una riga per figlia sul periodo) e la mappa del gruppo. Lo costruisce HabitScreenView solo a colonna aperta. -->
+  <UserControl.Styles>
+    <Style Selector="Button#AddHabitButton[(c|HomeRowsMetrics.Touch)=True]">
+      <Setter Property="MinHeight" Value="{x:Static c:HomeRowsMetrics.TouchTarget}"/>
+    </Style>
+  </UserControl.Styles>
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="12,8,12,16" Spacing="16">
       <StackPanel Spacing="6">
@@ -20,6 +26,9 @@
         <TextBlock x:Name="EmptyText" Text="{x:Static res:Strings.HabitScreen_Panoramica_Empty}" TextWrapping="Wrap"
                    FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"
                    IsVisible="{CompiledBinding !Panoramica.HasChildren}"/>
+        <!-- Contorno, non inchiostro: l'azione principale della finestra è «Nuova» nell'elenco. -->
+        <Button x:Name="AddHabitButton" Content="{x:Static res:Strings.HabitScreen_Panoramica_Add}" HorizontalAlignment="Left"
+                VerticalContentAlignment="Center" Margin="0,4,0,0" Command="{CompiledBinding Panoramica.NewHabitCommand}" IsVisible="{CompiledBinding Panoramica.CanAddHabit}"/>
       </StackPanel>
 
       <StackPanel x:Name="TogetherSection" Spacing="8" IsVisible="{CompiledBinding Panoramica.HasChildren}">
@@ -27,12 +36,16 @@
           <TextBlock Text="{x:Static res:Strings.Group_Section_Together}" FontSize="{DynamicResource FontSize.Label}"
                      FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center"/>
           <!-- B8: su un periodo lungo le righe sono settimane; qui si aprono giorno per giorno, una mappa per figlia. -->
-          <Button x:Name="TogetherToggle" Grid.Column="1" Classes="ghost" Click="OnTogetherToggle"
-                  IsVisible="{Binding #Together.Weekly}">
-            <Panel>
-              <TextBlock Text="{x:Static res:Strings.Group_Together_ShowDays}" IsVisible="{Binding !#Together.Expanded}"/>
-              <TextBlock Text="{x:Static res:Strings.Group_Together_ShowWeeks}" IsVisible="{Binding #Together.Expanded}"/>
-            </Panel>
+          <Button x:Name="TogetherToggle" Grid.Column="1" Classes="ghost" Classes.days="{Binding #Together.Expanded}"
+                  Click="OnTogetherToggle" IsVisible="{Binding #Together.Weekly}">
+            <Button.Styles>
+              <Style Selector="Button#TogetherToggle">
+                <Setter Property="Content" Value="{x:Static res:Strings.Group_Together_ShowDays}"/>
+              </Style>
+              <Style Selector="Button#TogetherToggle.days">
+                <Setter Property="Content" Value="{x:Static res:Strings.Group_Together_ShowWeeks}"/>
+              </Style>
+            </Button.Styles>
           </Button>
         </Grid>
         <hist:PeriodBarView x:Name="PeriodBar" DataContext="{CompiledBinding Period}"/>

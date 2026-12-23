@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Recordum.UI.Tests.Icons;
 
-/// <summary>Il catalogo delle 77 icone Lucide (Themes/Icons.axaml). Tre cose diverse possono andare
+/// <summary>Il catalogo delle 98 icone Lucide (Themes/Icons.axaml). Tre cose diverse possono andare
 /// storte e ognuna ha il proprio test: le chiavi (WPF le chiede per nome, una mancante è un Path
 /// vuoto muto), il parsing (una stringa malformata esplode alla prima richiesta, non al caricamento),
 /// e il SIGNIFICATO dei tratti (una stringa che si legge senza errori ma disegna la cosa sbagliata).</summary>
@@ -26,7 +26,7 @@ public class IconCatalogTests
         "Icon.Droplet", "Icon.GlassWater", "Icon.House", "Icon.Bath", "Icon.Brush", "Icon.Shirt",
         "Icon.Sprout", "Icon.Cigarette", "Icon.Wine", "Icon.Ban", "Icon.ShieldCheck", "Icon.Flame",
         "Icon.Star", "Icon.CheckCircle", "Icon.Calendar", "Icon.Clock", "Icon.Square", "Icon.Music",
-        "Icon.Play", "Icon.Pause", "Icon.Trash2", "Icon.Plus", "Icon.Maximize2", "Icon.X", "Icon.ImageOff",
+        "Icon.Play", "Icon.Pause", "Icon.Trash2", "Icon.Plus", "Icon.Maximize2", "Icon.X", "Icon.ImageOff", "Icon.Camera", "Icon.Image",
         // Direzione visiva, onda 1: i glifi della Home e della cornice.
         "Icon.Check", "Icon.EyeOff", "Icon.ArrowUpDown", "Icon.Archive", "Icon.Pencil", "Icon.RotateCcw",
         // Onda 2b: la colonna Panoramica del gruppo.
@@ -37,6 +37,13 @@ public class IconCatalogTests
         "Icon.Tag",
         // Onda 3a, Task 6: la tessera "Gruppo vuoto" del selettore dei modelli.
         "Icon.Folder",
+        // Unisci, Ruling 22: le righe delle "voci da sistemare" (nota, periodo doppio).
+        "Icon.FileText", "Icon.Hourglass",
+        // Statistiche: i tipi di grafico (le barre sono Icon.BarChart3).
+        "Icon.ChartLine", "Icon.ChartArea", "Icon.ChartStacked", "Icon.ChartScatter", "Icon.ChartPie",
+        // La pagina del diario: la barra dell'editor e le tre misure.
+        "Icon.Type", "Icon.Heading1", "Icon.Heading2", "Icon.Bold", "Icon.Italic", "Icon.List", "Icon.ListOrdered", "Icon.Quote",
+        "Icon.Hash", "Icon.Maximize", "Icon.Minimize", "Icon.Minimize2",
     ];
 
     /// <summary>Le stringhe dei path così come stanno nel file (incorporato nell'assembly di test, v. il
@@ -57,11 +64,11 @@ public class IconCatalogTests
         [.. PathGeometry.Parse(RawPaths()[key]).Figures!];
 
     [Fact]
-    public void The_catalog_holds_exactly_the_77_expected_keys()
+    public void The_catalog_holds_exactly_the_98_expected_keys()
     {
         var keys = RawPaths().Keys;
 
-        ExpectedKeys.Should().HaveCount(77);
+        ExpectedKeys.Should().HaveCount(98);
         keys.Should().BeEquivalentTo(ExpectedKeys, "una chiave in meno è un'icona d'abitudine che sparisce; "
             + "una in più è un'icona che nessun test guarda");
     }
@@ -195,5 +202,22 @@ public class IconCatalogTests
                 default: throw new InvalidOperationException($"segmento non gestito: {s.GetType().Name}");
             }
         }
+    }
+
+    /// <summary>Una lineetta è alta zero, e lo stiramento proporzionale la riduce a un puntino: il «−» del contatore era un pulsante vuoto.</summary>
+    [AvaloniaFact]
+    public void No_icon_vanishes_when_it_is_scaled()
+    {
+        var vanished = ExpectedKeys.Where(key =>
+        {
+            Application.Current!.TryGetResource(key, ThemeVariant.Light, out var data).Should().BeTrue(key);
+            var glyph = new Avalonia.Controls.Shapes.Path { Width = 14, Height = 14, Stretch = Stretch.Uniform, Stroke = Brushes.Black, Data = (Geometry)data! };
+            glyph.Measure(new Size(14, 14));
+            glyph.Arrange(new Rect(0, 0, 14, 14));
+            var drawn = glyph.RenderedGeometry!.Bounds;
+            return Math.Max(drawn.Width, drawn.Height) < 13;
+        }).ToList();
+
+        vanished.Should().BeEmpty();
     }
 }

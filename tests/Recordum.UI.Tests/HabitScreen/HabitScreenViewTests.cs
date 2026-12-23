@@ -18,6 +18,8 @@ using Recordum.Core.Models;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.UI.Tests.Fixtures;
 using Recordum.UI.Views.HabitScreen;
+using Recordum.UI.Views.HabitScreen.Head;
+using Recordum.UI.Views.HabitScreen.Today;
 using Xunit;
 
 namespace Recordum.UI.Tests.HabitScreen;
@@ -161,13 +163,14 @@ public class HabitScreenViewTests
         w.RequestedThemeVariant = ThemeVariant.Light;
         Pump();
         var header = view.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "HabitName");
-        var lightBg = Pixel(w, header, 340, 0);
+        // A destra del nome, che ora occupa tutta la larghezza che gli resta.
+        var lightBg = Pixel(w, header, 60, 0);
         Near(lightBg, "#F4F3F1").Should().BeTrue("sfondo chiaro (Brush.Surface)");
 
         w.RequestedThemeVariant = ThemeVariant.Dark;
         Pump();
         Near(Pixel(w, probe), "#E6E5E1").Should().BeTrue("Brush.Accent resta l'inchiostro anche in scuro");
-        Near(Pixel(w, header, 340, 0), "#181817").Should().BeTrue("lo sfondo segue il tema (Brush.Surface scuro)");
+        Near(Pixel(w, header, 60, 0), "#181817").Should().BeTrue("lo sfondo segue il tema (Brush.Surface scuro)");
         w.Close();
     }
 
@@ -181,14 +184,34 @@ public class HabitScreenViewTests
     }
 
     [AvaloniaFact]
-    public async Task The_column_buttons_are_cronologia_note_configura()
+    public async Task The_column_buttons_are_log_detail_notes_and_configure()
     {
         var id = await CreateHabitAsync("Chip", Red);
         var (_, view, w) = await OpenAsync(id);
         var chips = view.GetVisualDescendants().OfType<ToggleButton>().Where(c => c.Classes.Contains("column")).ToList();
-        chips.Should().HaveCount(4);
-        chips.Where(c => c.IsVisible).Select(c => c.Name).Should().Equal("ChipCronologia", "ChipNote", "ChipConfigura");
-        view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ExportButton").IsVisible.Should().BeFalse();
+        chips.Should().HaveCount(5);
+        chips.Where(c => c.IsVisible).Select(c => c.Name).Should().Equal("ChipCronologia", "ChipDettaglio", "ChipNote", "ChipConfigura");
+        w.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_menu_of_the_head_asks_to_export_this_habit()
+    {
+        var id = await CreateHabitAsync("Da esportare", Red);
+        var (vm, view, w) = await OpenAsync(id);
+        var asked = 0;
+        vm.ExportRequested += (_, _) => asked++;
+        var menu = view.GetVisualDescendants().OfType<HeadMenuButton>().Single(m => m.IsEffectivelyVisible);
+        var button = menu.FindControl<Button>("MenuButton")!;
+        Avalonia.Automation.AutomationProperties.GetName(button).Should().Be(Recordum.Presentation.Resources.Strings.Head_More);
+
+        button.Flyout!.ShowAt(button);
+        Pump();
+        var item = ((MenuFlyout)button.Flyout).Items.OfType<MenuItem>().Single(i => i.Name == "ExportItem");
+        item.Header.Should().Be(Recordum.Presentation.Resources.Strings.Export_Run);
+        item.IsEffectivelyEnabled.Should().BeTrue();
+        item.Command!.Execute(null);
+        asked.Should().Be(1);
         w.Close();
     }
 
@@ -223,5 +246,39 @@ public class HabitScreenViewTests
             .Should().Equal("ChipPanoramica", "ChipNote", "ChipConfigura");
         view.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "HabitName" && t.IsEffectivelyVisible).Text.Should().Be("Gruppo");
         w.Close();
+    }
+
+    // Copre punto 7 della review: ActionTodayView nasconde serie e Pct30 per un'abitudine Action con frequenza Libera.
+    [AvaloniaFact]
+    public void Free_action_hides_streak_and_pct30_in_today_strip()
+    {
+        // ActionTodayView si vede nell'anteprima del creatore (BuilderPreviewPane): la si monta da sola.
+        using var scope = ShellFixture.Shared.Services.CreateScope();
+        var sp = scope.ServiceProvider;
+        var content = new Recordum.Presentation.ViewModels.HabitScreen.Today.ActionTodayContent(
+            sp.GetRequiredService<ICompletionService>(), sp.GetRequiredService<IStreakAggregator>(),
+            sp.GetRequiredService<IHourlyDistributionQueryService>(), sp.GetRequiredService<Recordum.Core.Abstractions.IClock>())
+        {
+            CurrentStreak = 3,
+            Pct30 = 80,
+        };
+        var view = new ActionTodayView { DataContext = content };
+        var w = new Window { Width = 600, Height = 200, Content = view };
+        w.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            TextBlock Streak() => view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "Streak");
+            TextBlock Pct() => view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text != null && t.Text.Contains('%'));
+            Streak().IsEffectivelyVisible.Should().BeTrue();
+            Pct().IsEffectivelyVisible.Should().BeTrue();
+
+            content.IsFreeSchedule = true;
+            Dispatcher.UIThread.RunJobs();
+
+            Streak().IsEffectivelyVisible.Should().BeFalse();
+            Pct().IsEffectivelyVisible.Should().BeFalse();
+        }
+        finally { w.Close(); }
     }
 }

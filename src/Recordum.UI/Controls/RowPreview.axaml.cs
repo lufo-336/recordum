@@ -22,6 +22,7 @@ public partial class RowPreview : UserControl
     static RowPreview()
     {
         HomeRowsMetrics.RowsProperty.Changed.AddClassHandler<RowPreview>((preview, _) => preview.ApplyRows());
+        HomeRowsMetrics.TouchProperty.Changed.AddClassHandler<RowPreview>((preview, _) => preview.ApplyRows());
     }
 
     public RowPreview()

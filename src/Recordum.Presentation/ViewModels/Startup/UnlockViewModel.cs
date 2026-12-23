@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
 
 namespace Recordum.Presentation.ViewModels.Startup;
 
@@ -17,27 +18,50 @@ public sealed partial class UnlockViewModel : ObservableObject
     private readonly IDbUnlockService _service;
     private readonly DbUnlockState _state;
     private readonly RememberUnavailableReason _rememberUnavailable;
+    private readonly DeviceUnlockMode? _declinedMode;
+    private readonly DeviceUnlockMode? _proposedMode;
+    private readonly Func<Task<StoredKeyResult>>? _retryStoredKeyAsync;
     private readonly TaskCompletionSource<IDbKeyProvider> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private SecretDeclineReason? _declined;
 
     /// <param name="canRememberOnDevice">Il portachiavi c'e'. Lo decide chi costruisce la finestra, fuori dal thread UI
     /// (la sonda puo' bloccare): il ViewModel non lo chiede al servizio.</param>
     /// <param name="storedKeyRejected">La chiave ricordata e' stata provata e non apriva piu' i dati.</param>
     /// <param name="rememberUnavailable">Perche' la casella e' spenta, quando lo e': cambia la spiegazione (F2c-5).</param>
-    public UnlockViewModel(IDbUnlockService service, DbUnlockState state, bool canRememberOnDevice, bool storedKeyRejected,
-        RememberUnavailableReason rememberUnavailable = RememberUnavailableReason.NoKeyring)
+    /// <param name="declined">Ragione per cui lo sblocco con impronta/blocco schermo ha chiesto la passphrase.</param>
+    /// <param name="declinedMode">Modo a cui si riferiva <paramref name="declined"/> (distingue impronta e blocco schermo su <c>KeyInvalidated</c>).</param>
+    /// <param name="proposedMode">Modo proposto dalla testa per la casella "Ricorda" (Android: Biometric/ScreenLock/null; Desktop: null).</param>
+    /// <param name="rememberOnDeviceDefault">Stato iniziale della casella quando attiva; <c>null</c> = <paramref name="canRememberOnDevice"/> (Desktop).</param>
+    /// <param name="retryStoredKeyAsync">Richiama il tentativo biometrico dal pulsante "Riprova".</param>
+    public UnlockViewModel(
+        IDbUnlockService service,
+        DbUnlockState state,
+        bool canRememberOnDevice,
+        bool storedKeyRejected,
+        RememberUnavailableReason rememberUnavailable = RememberUnavailableReason.NoKeyring,
+        SecretDeclineReason? declined = null,
+        DeviceUnlockMode? declinedMode = null,
+        DeviceUnlockMode? proposedMode = null,
+        bool? rememberOnDeviceDefault = null,
+        Func<Task<StoredKeyResult>>? retryStoredKeyAsync = null)
     {
         ArgumentNullException.ThrowIfNull(service);
         _service = service;
         _state = state;
         CanRemember = canRememberOnDevice;
-        _rememberOnDevice = canRememberOnDevice;
-        StoredKeyRejected = storedKeyRejected;
+        _rememberOnDevice = canRememberOnDevice && (rememberOnDeviceDefault ?? true);
+        _storedKeyRejected = storedKeyRejected;
         _rememberUnavailable = rememberUnavailable;
+        _declinedMode = declinedMode;
+        _proposedMode = proposedMode;
+        _retryStoredKeyAsync = retryStoredKeyAsync;
         if (state == DbUnlockState.Unsupported) _errorMessage = Strings.Unlock_Unsupported;
+        ApplyDeclinedState(declined);
     }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RetryBiometricCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -53,6 +77,24 @@ public sealed partial class UnlockViewModel : ObservableObject
     [ObservableProperty]
     private bool _rememberOnDevice;
 
+    /// <summary>Mostra la riga sopra il campo: la chiave ricordata non apre piu' i dati.</summary>
+    [ObservableProperty]
+    private bool _storedKeyRejected;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDeclined))]
+    private string? _declinedMessage;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RetryBiometricCommand))]
+    private bool _showRetryBiometric;
+
+    [ObservableProperty]
+    private string _rememberLabel = Strings.Unlock_RememberOnDevice;
+
+    [ObservableProperty]
+    private string? _biometricFallbackHint;
+
     /// <summary>Il portachiavi c'e': la casella e' modificabile.</summary>
     public bool CanRemember { get; }
 
@@ -62,8 +104,8 @@ public sealed partial class UnlockViewModel : ObservableObject
     /// <summary>La spiegazione al posto della casella attiva: senza portachiavi la passphrase si chiede a ogni avvio.</summary>
     public bool ShowRememberUnavailable => ShowRemember && !CanRemember;
 
-    /// <summary>Mostra la riga sopra il campo: la chiave ricordata non apre piu' i dati.</summary>
-    public bool StoredKeyRejected { get; }
+    /// <summary>Mostra la riga gialla quando lo sblocco biometrico o con blocco schermo è stato rifiutato.</summary>
+    public bool ShowDeclined => DeclinedMessage is not null;
 
     /// <summary>Solo la creazione chiede di ripetere la passphrase: chi la sta scegliendo, e non ne
     /// esiste un recupero, non deve poterla sbagliare a digitare.</summary>
@@ -87,7 +129,7 @@ public sealed partial class UnlockViewModel : ObservableObject
 
     public string SubmitLabel => Strings.Unlock_Submit;
 
-    public string RememberLabel => Strings.Unlock_RememberOnDevice;
+    public string RetryBiometricLabel => Strings.Unlock_RetryBiometric;
 
     public string RememberUnavailableHint => _rememberUnavailable switch
     {
@@ -106,6 +148,92 @@ public sealed partial class UnlockViewModel : ObservableObject
     public void Cancel() => _result.TrySetCanceled();
 
     private bool CanSubmit() => !IsBusy && !IsUnsupported && !_result.Task.IsCompleted;
+
+    private bool CanRetryBiometric() =>
+        !IsBusy && !IsUnsupported && !_result.Task.IsCompleted && _declined == SecretDeclineReason.Cancelled;
+
+    private void ApplyDeclinedState(SecretDeclineReason? declined)
+    {
+        _declined = declined;
+        DeclinedMessage = FormatDeclinedMessage(declined, _declinedMode);
+        ShowRetryBiometric = !IsUnsupported && declined == SecretDeclineReason.Cancelled;
+        RememberLabel = FormatRememberLabel(_proposedMode, declined);
+        BiometricFallbackHint = ShowRemember && CanRemember && _proposedMode is DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock
+            ? Strings.Unlock_Biometric_Fallback
+            : null;
+        if (declined == SecretDeclineReason.KeyInvalidated && CanRemember &&
+            _proposedMode is DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock)
+        {
+            RememberOnDevice = true;
+        }
+    }
+
+    private static string? FormatDeclinedMessage(SecretDeclineReason? declined, DeviceUnlockMode? declinedMode) =>
+        declined switch
+        {
+            SecretDeclineReason.Cancelled => Strings.Unlock_Declined_Cancelled,
+            SecretDeclineReason.KeyInvalidated => declinedMode == DeviceUnlockMode.ScreenLock
+                ? Strings.Unlock_Declined_KeyInvalidated_ScreenLock
+                : Strings.Unlock_Declined_KeyInvalidated,
+            SecretDeclineReason.TooManyAttempts => Strings.Unlock_Declined_TooManyAttempts,
+            SecretDeclineReason.Unavailable => Strings.Unlock_Declined_Unavailable,
+            _ => null,
+        };
+
+    private static string FormatRememberLabel(DeviceUnlockMode? proposedMode, SecretDeclineReason? declined) =>
+        proposedMode switch
+        {
+            DeviceUnlockMode.Biometric => declined == SecretDeclineReason.KeyInvalidated
+                ? Strings.Unlock_Biometric_ReEnable
+                : Strings.Unlock_Biometric_Enable,
+            DeviceUnlockMode.ScreenLock => Strings.Unlock_ScreenLock_Enable,
+            _ => Strings.Unlock_RememberOnDevice,
+        };
+
+    [RelayCommand(CanExecute = nameof(CanRetryBiometric))]
+    private async Task RetryBiometricAsync()
+    {
+        if (!CanRetryBiometric()) return;
+        ErrorMessage = null;
+        IsBusy = true;
+        try
+        {
+            var attempt = _retryStoredKeyAsync is not null
+                ? await _retryStoredKeyAsync().ConfigureAwait(true)
+                : await Task.Run(() => _service.TryUnlockWithStoredKeyAsync()).ConfigureAwait(true);
+
+            switch (attempt.Outcome)
+            {
+                case StoredKeyOutcome.Unlocked when attempt.Provider is not null:
+                    Passphrase = "";
+                    Confirmation = "";
+                    _result.TrySetResult(attempt.Provider);
+                    break;
+                case StoredKeyOutcome.Declined:
+                    ApplyDeclinedState(attempt.Declined);
+                    break;
+                case StoredKeyOutcome.StoredKeyRejected:
+                    StoredKeyRejected = true;
+                    ApplyDeclinedState(null);
+                    break;
+                default:
+                    ApplyDeclinedState(SecretDeclineReason.Unavailable);
+                    break;
+            }
+        }
+#pragma warning disable CA1031 // un guasto imprevisto del portachiavi non deve lasciare la finestra appesa a "occupato"
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            ApplyDeclinedState(SecretDeclineReason.Unavailable);
+        }
+        finally
+        {
+            IsBusy = false;
+            SubmitCommand.NotifyCanExecuteChanged();
+            RetryBiometricCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanSubmit))]
     private async Task SubmitAsync()
@@ -154,6 +282,7 @@ public sealed partial class UnlockViewModel : ObservableObject
         {
             IsBusy = false;
             SubmitCommand.NotifyCanExecuteChanged();   // dopo un successo, CanSubmit diventa false
+            RetryBiometricCommand.NotifyCanExecuteChanged();
         }
     }
 }

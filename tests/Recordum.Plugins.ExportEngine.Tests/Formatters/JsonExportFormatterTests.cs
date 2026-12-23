@@ -8,6 +8,8 @@ namespace Recordum.Plugins.ExportEngine.Tests.Formatters;
 
 public sealed class JsonExportFormatterTests
 {
+    private static string Text() => Encoding.UTF8.GetString(new JsonExportFormatter().Write(SampleModel.Data()).Document);
+
     [Fact]
     public void Identity_and_format()
     {
@@ -20,57 +22,52 @@ public sealed class JsonExportFormatterTests
     }
 
     [Fact]
-    public void Write_produces_parseable_json_with_the_title()
+    public void It_says_what_it_is_and_in_which_version()
     {
-        var bytes = new JsonExportFormatter().Write(SampleModel.One()).Document;
-        using var doc = JsonDocument.Parse(Encoding.UTF8.GetString(bytes));
-        Assert.Equal("Run", doc.RootElement.GetProperty("title").GetString());
-        Assert.Equal(1, doc.RootElement.GetProperty("habits").GetArrayLength());
+        // Chi scrive un programma fra due anni deve sapere quale forma sta leggendo.
+        using var doc = JsonDocument.Parse(Text());
+        var root = doc.RootElement;
+        Assert.Equal(["format", "version"], root.EnumerateObject().Take(2).Select(p => p.Name));
+        Assert.Equal("recordum-export", root.GetProperty("format").GetString());
+        Assert.Equal(1, root.GetProperty("version").GetInt32());
+        Assert.Equal("library", root.GetProperty("subject").GetString());
+        Assert.Equal("2026-11-23", root.GetProperty("from").GetString());
+        Assert.Equal("2026-12-22T18:30:00+01:00", root.GetProperty("generated_at").GetString());
+        Assert.Equal(2, root.GetProperty("habits").GetArrayLength());
     }
 
     [Fact]
-    public void Write_carries_the_unit_alongside_the_numeric_value()
+    public void Every_value_keeps_its_number_unit_and_set()
     {
-        var bytes = new JsonExportFormatter().Write(SampleModel.One()).Document;
-        using var doc = JsonDocument.Parse(Encoding.UTF8.GetString(bytes));
-        var row = doc.RootElement.GetProperty("habits")[0].GetProperty("completions")[0];
-        Assert.Equal(5, row.GetProperty("value").GetDecimal());
-        Assert.Equal("km", row.GetProperty("unit").GetString());
+        using var doc = JsonDocument.Parse(Text());
+        var habit = doc.RootElement.GetProperty("habits")[0];
+        Assert.Equal("counter", habit.GetProperty("habit_type").GetString());
+        var row = habit.GetProperty("completions")[0];
+        Assert.Equal("2026-12-20", row.GetProperty("day").GetString());
+        Assert.Equal("spalla ok", row.GetProperty("note").GetString());
+        var value = row.GetProperty("values")[0];
+        Assert.Equal((62.5m, "kg", "Riscaldamento"), (value.GetProperty("value").GetDecimal(), value.GetProperty("unit").GetString(), value.GetProperty("series_name").GetString()));
+        Assert.Equal("Massimale", habit.GetProperty("summary").GetProperty("goal_name").GetString());
     }
 
     [Fact]
-    public void Write_renders_periods_array_for_resistance_habit()
+    public void Periods_have_their_seconds_and_say_whether_they_are_open()
     {
-        var bytes = new JsonExportFormatter().Write(SampleModel.WithAbstinencePeriods()).Document;
-        using var doc = JsonDocument.Parse(Encoding.UTF8.GetString(bytes));
-        var periods = doc.RootElement.GetProperty("habits")[0].GetProperty("periods");
-        Assert.Equal(2, periods.GetArrayLength());
-        Assert.Contains(periods.EnumerateArray(), p => p.GetProperty("open").GetBoolean());
-
-        var closed = periods.EnumerateArray().First(p => !p.GetProperty("open").GetBoolean());
-        Assert.Equal("2026-06-13T09:00:00+00:00", closed.GetProperty("started_at").GetString());
-        Assert.Equal("2026-07-01T19:00:00+00:00", closed.GetProperty("ended_at").GetString());
-        Assert.Equal((18 * 86400) + (10 * 3600), closed.GetProperty("duration_seconds").GetInt64());
-
-        var open = periods.EnumerateArray().First(p => p.GetProperty("open").GetBoolean());
-        Assert.Equal(JsonValueKind.Null, open.GetProperty("ended_at").ValueKind);
-        Assert.Equal(4 * 3600 + 30 * 60, open.GetProperty("duration_seconds").GetInt64());
+        using var doc = JsonDocument.Parse(Text());
+        var periods = doc.RootElement.GetProperty("habits")[1].GetProperty("periods");
+        Assert.Equal((18 * 86400L, false), (periods[0].GetProperty("duration_seconds").GetInt64(), periods[0].GetProperty("open").GetBoolean()));
+        Assert.Equal(JsonValueKind.Null, periods[1].GetProperty("ended_at").ValueKind);
+        Assert.Equal((4 * 3600 + 1800L, true), (periods[1].GetProperty("duration_seconds").GetInt64(), periods[1].GetProperty("open").GetBoolean()));
     }
 
     [Fact]
-    public void Write_includes_attachments_array_but_never_the_content()
+    public void Accents_are_letters_and_pictures_stay_out()
     {
-        var bytes = new JsonExportFormatter().Write(SampleModel.WithNoteAttachments("someone-private-bytes"u8.ToArray())).Document;
-        using var doc = JsonDocument.Parse(Encoding.UTF8.GetString(bytes));
-        var attachments = doc.RootElement.GetProperty("habits")[0].GetProperty("notes")[0].GetProperty("attachments");
-        Assert.Equal(2, attachments.GetArrayLength());
-
-        var lake = attachments.EnumerateArray().First(a => a.GetProperty("filename").GetString() == "lake.jpg");
-        Assert.Equal("image/jpeg", lake.GetProperty("mime_type").GetString());
-        Assert.Equal("images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg", lake.GetProperty("relative_path").GetString());
-
-        // The photo bytes must never leak into the exported JSON (size, and the photo itself).
-        Assert.False(lake.TryGetProperty("content", out _));
-        Assert.DoesNotContain(Convert.ToBase64String("someone-private-bytes"u8.ToArray()), Encoding.UTF8.GetString(bytes), StringComparison.Ordinal);
+        var text = Text();
+        Assert.Contains("Panca è", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(Convert.ToBase64String(SampleModel.Pixel), text, StringComparison.Ordinal);
+        Assert.DoesNotContain("heatmap", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("reading", text, StringComparison.Ordinal);
+        Assert.Contains("lago.jpg", text, StringComparison.Ordinal);
     }
 }

@@ -26,7 +26,7 @@
       <!-- La cornice tratteggiata: un Rectangle sotto la casella senza bordo (Border non tratteggia). -->
       <Panel x:Name="DayNoteFrame" Background="Transparent">
         <Rectangle Stroke="{DynamicResource Brush.FieldBorder}" StrokeThickness="1" StrokeDashArray="4,3" RadiusX="6" RadiusY="6"/>
-        <TextBox x:Name="DayNoteBox" Text="{CompiledBinding DayNote.Text, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
+        <TextBox x:Name="DayNoteBox" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_DayNote_Title}" Text="{CompiledBinding DayNote.Text, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
                  MinHeight="64" FontFamily="{DynamicResource Font.Serif}" FontSize="{DynamicResource FontSize.Body}"
                  Background="Transparent" BorderThickness="0"
                  PlaceholderText="{x:Static res:Strings.History_DayNote_Placeholder}"/>

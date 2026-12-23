@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -40,11 +41,13 @@ internal static class ControlGallery
         var plain = new Button { Content = "Annulla" };
         var primary = new Button { Content = "Salva", Classes = { "primary" } };
         var field = new TextBox { Text = "Nome abitudine", Width = 180 };
+        AutomationProperties.SetName(field, "Nome");
         var on = new CheckBox { Content = "Ripetibile", IsChecked = true };
         var off = new CheckBox { Content = "Nascondi completate", IsChecked = false };
         var segOn = new RadioButton { Content = "Attive", GroupName = "g", IsChecked = true, Classes = { "segment" } };
         var segOff = new RadioButton { Content = "Archiviate", GroupName = "g", Classes = { "segment" } };
         var combo = new ComboBox { Width = 160, ItemsSource = new[] { "Manuale", "Nome", "Streak" }, SelectedIndex = 1 };
+        AutomationProperties.SetName(combo, "Ordina per");
         var list = new ListBox { Width = 160, Height = 90, ItemsSource = new[] { "Home", "Grafici", "Backup" }, SelectedIndex = 1 };
         var scroll = new ScrollViewer
         {

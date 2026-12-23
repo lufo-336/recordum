@@ -33,12 +33,40 @@ public sealed class GroupProgressTests : IDisposable
     }
 
     private static HomeTreeRow Row(Guid id, Guid? parent, HabitType? type, bool today = false,
-        AbstinenceStatus status = AbstinenceStatus.NotStarted)
+        AbstinenceStatus status = AbstinenceStatus.NotStarted, bool free = false)
         => new(id, parent, "n", "#112233", type, null, 0, today, PinScope.None, 0, false,
-            ImmutableArray.Create(0, 0, 0, 0, 0, 0, 0), ImmutableArray<Guid>.Empty, AbstinenceStatus: status);
+            ImmutableArray.Create(0, 0, 0, 0, 0, 0, 0), ImmutableArray<Guid>.Empty, AbstinenceStatus: status,
+            IsFreeSchedule: free);
 
-    private void Add(HabitType type, bool today = false, AbstinenceStatus status = AbstinenceStatus.NotStarted)
-        => _tree.HomeRows.Add(Row(Guid.NewGuid(), _group, type, today, status));
+    private void Add(HabitType type, bool today = false, AbstinenceStatus status = AbstinenceStatus.NotStarted, bool free = false)
+        => _tree.HomeRows.Add(Row(Guid.NewGuid(), _group, type, today, status, free));
+
+    [Fact]
+    public async Task Free_rows_are_not_in_the_denominator_and_never_pending()
+    {
+        Add(HabitType.Action, today: true);
+        Add(HabitType.Counter, free: true);              // Libera mai registrata oggi: non è "da fare"
+        Add(HabitType.Counter, today: true, free: true); // Libera registrata: non conta nemmeno come fatta
+
+        var (home, group) = await BothAsync();
+
+        home.Should().Be("1 di 1");
+        group.Should().Be("Oggi 1/1");
+    }
+
+    [Fact]
+    public async Task Done_filter_never_hides_a_free_row_recorded_today()
+    {
+        var free = Guid.NewGuid();
+        _tree.HomeRows.Add(Row(free, _group, HabitType.Counter, today: true, free: true));
+        Add(HabitType.Action, today: true);
+        var home = new HomeViewModel(_tree, new FakeHabitNodeService(), new FakePurgeService());
+        await home.LoadCommand.ExecuteAsync(null);
+
+        home.HideCompletedToday = true;
+
+        home.Rows.Should().Contain(r => r.HabitNodeId == free, "una Libera non ha un fatto: il filtro Fatte non la nasconde");
+    }
 
     private async Task<(string Home, string Group)> BothAsync()
     {

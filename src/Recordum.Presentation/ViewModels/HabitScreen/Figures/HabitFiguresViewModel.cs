@@ -4,8 +4,10 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Composition;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Time;
 using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
@@ -25,6 +27,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
     private readonly IReferenceDataQueryService _refData;
     private readonly IGoalService _goals;
     private readonly IHourlyDistributionQueryService _hourly;
+    private readonly IHabitSeriesQueryService _series;
     private readonly IClock _clock;
     private readonly IScheduleEvaluator _scheduler;
     private readonly ITickSourceFactory? _ticks;
@@ -40,7 +43,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
     public HabitFiguresViewModel(
         ICompletionService completions, IStreakAggregator streaks, IAbstinenceService abstinence,
         IMetricDefinitionService metrics, IReferenceDataQueryService refData, IGoalService goals,
-        IHourlyDistributionQueryService hourly, IClock clock, IScheduleEvaluator? scheduler = null,
+        IHourlyDistributionQueryService hourly, IHabitSeriesQueryService series, IClock clock, IScheduleEvaluator? scheduler = null,
         ITickSourceFactory? ticks = null)
     {
         ArgumentNullException.ThrowIfNull(completions);
@@ -50,6 +53,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         ArgumentNullException.ThrowIfNull(refData);
         ArgumentNullException.ThrowIfNull(goals);
         ArgumentNullException.ThrowIfNull(hourly);
+        ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(clock);
         _completions = completions;
         _streaks = streaks;
@@ -58,6 +62,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         _refData = refData;
         _goals = goals;
         _hourly = hourly;
+        _series = series;
         _clock = clock;
         _scheduler = scheduler ?? new Recordum.Data.Services.Evaluators.ScheduleEvaluator();
         _ticks = ticks;
@@ -106,25 +111,39 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
 
     // ---- casi ----
 
+    /// <summary>Con «conta le settimane» il motore dei giorni di fila dà settimane.</summary>
+    private static bool ByWeeks(Ctx c) => c.Config?.StreakMode == StreakMode.Weekly;
+    private static HabitFigure InARow(Ctx c, int run) => new(Int(run), StreakLabels.InARow(run, ByWeeks(c)));
+    private static bool IsFree(Ctx c) => c.Config?.ScheduleType == ScheduleType.Free;
+    private static DateOnly? LastDayOf(Dictionary<DateOnly, int> counts) => counts.Count == 0 ? null : counts.Keys.Max();
+
+    private static int ThisWeekCount(Ctx c, Dictionary<DateOnly, int> counts)
+    {
+        var monday = c.Today.AddDays(-(((int)c.Today.DayOfWeek + 6) % 7));
+        return counts.Where(kv => kv.Key >= monday && kv.Key <= c.Today).Sum(kv => kv.Value);
+    }
+
     private async Task<ImmutableArray<HabitFigure>> ActionAsync(Ctx c, CancellationToken ct)
     {
         var counts = await CountsAsync(c, ct).ConfigureAwait(true);
-        var (current, best) = await StreaksAsync(c, ct).ConfigureAwait(true);
-        var start = c.WindowStart(30);
-        var scheduled = 0;
-        var done = 0;
-        for (var d = start; d <= c.Today; d = d.AddDays(1))
+        if (IsFree(c))
         {
-            if (!IsScheduled(c, d)) continue;
-            scheduled++;
-            if (counts.ContainsKey(d)) done++;
+            return
+            [
+                new(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen),
+                new(Int(ThisWeekCount(c, counts)), Strings.Figures_ThisWeek),
+                new(Int(counts.Count), Strings.Figures_Total),
+            ];
         }
-        var pct = scheduled == 0 ? 0 : (int)Math.Round(100.0 * done / scheduled, MidpointRounding.AwayFromZero);
+        var (current, best) = await StreaksAsync(c, ct).ConfigureAwait(true);
+        var (expected, done) = ScheduleAdherence.Between(
+            _scheduler, Rules(c), c.WindowStart(30), c.Today, counts.Keys.ToHashSet(), c.Today) ?? (0, 0);
+        var pct = expected == 0 ? (int?)null : (int)Math.Round(100.0 * done / expected, MidpointRounding.AwayFromZero);
         return
         [
-            new(Int(current), Strings.Figures_CurrentStreak),
-            new(Int(best), Strings.Figures_BestStreak),
-            new(Pct(pct), Strings.Figures_Pct30),
+            InARow(c, current),
+            new(Int(best), ByWeeks(c) ? Strings.Figures_BestStreakWeeks : Strings.Figures_BestStreak),
+            new(HabitFigure.Percent(pct), Strings.Figures_Pct30),
             new(Int(counts.Count), Strings.Figures_Total),
         ];
     }
@@ -132,17 +151,45 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
     private async Task<ImmutableArray<HabitFigure>> CounterTapAsync(Ctx c, CancellationToken ct)
     {
         var counts = await CountsAsync(c, ct).ConfigureAwait(true);
+        var window = WindowSum(c, counts, 30);
+        if (IsFree(c))
+        {
+            return
+            [
+                new(Int(counts.GetValueOrDefault(c.Today)), Strings.Figures_Today),
+                new(Dec((decimal)window / c.WindowDays(30)), Strings.Figures_Avg30),
+                new(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen),
+                new(Int(counts.Values.Sum()), Strings.Figures_Total),
+            ];
+        }
         var (current, _) = await StreaksAsync(c, ct).ConfigureAwait(true);
         var goal = await _goals.GetActiveAsync(c.Node.Id, ct).ConfigureAwait(true);
-        if (IsCurrent(c)) DailyTarget = goal is { PeriodType: GoalPeriodType.Rolling } && (goal.RollingDays ?? 1) <= 1 ? goal.TargetValue : null;
-        var window = WindowSum(c, counts, 30);
+        var daily = goal is { PeriodType: GoalPeriodType.Rolling } && (goal.RollingDays ?? 1) <= 1 ? goal.TargetValue : (decimal?)null;
+        if (IsCurrent(c)) DailyTarget = daily;
+        // «N volte a settimana» non prevede giorni: lì un giorno sotto l'obiettivo non interrompe niente, e restano i giorni di fila.
+        var onGoal = daily is { } target && c.Config?.ScheduleType != ScheduleType.WeeklyX ? DaysOnGoal(c, counts, target) : (int?)null;
         return
         [
             new(Int(counts.GetValueOrDefault(c.Today)), Strings.Figures_Today),
             new(Dec((decimal)window / c.WindowDays(30)), Strings.Figures_Avg30),
-            new(Int(current), Strings.Figures_GoalStreak),
+            onGoal is { } days ? new(Int(days), StreakLabels.OnGoal(days)) : InARow(c, current),
             new(Int(counts.Values.Sum()), Strings.Figures_Total),
         ];
+    }
+
+    /// <summary>I giorni previsti, uno dopo l'altro, che hanno raggiunto l'obiettivo del giorno. Oggi è aperto: finché non c'è arrivato
+    /// non aggiunge e non interrompe.</summary>
+    private int DaysOnGoal(Ctx c, Dictionary<DateOnly, int> counts, decimal target)
+    {
+        var rules = Rules(c);
+        var run = 0;
+        for (var day = c.Today; day >= c.Created; day = day.AddDays(-1))
+        {
+            if (!_scheduler.IsScheduled(day, rules)) continue;
+            if (counts.GetValueOrDefault(day) >= target) run++;
+            else if (day != c.Today) break;
+        }
+        return run;
     }
 
     private async Task<ImmutableArray<HabitFigure>> StateAsync(Ctx c, CancellationToken ct)
@@ -179,15 +226,16 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
     private async Task<ImmutableArray<HabitFigure>> JournalAsync(Ctx c, CancellationToken ct)
     {
         var counts = await CountsAsync(c, ct).ConfigureAwait(true);
-        var (current, _) = await StreaksAsync(c, ct).ConfigureAwait(true);
-        var monday = c.Today.AddDays(-(((int)c.Today.DayOfWeek + 6) % 7));
-        var week = counts.Where(kv => kv.Key >= monday && kv.Key <= c.Today).Sum(kv => kv.Value);
+        var week = ThisWeekCount(c, counts);
+        var second = IsFree(c)
+            ? new HabitFigure(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen)
+            : InARow(c, (await StreaksAsync(c, ct).ConfigureAwait(true)).Current);
         // "tag del mese" è facoltativo nella spec e non ha una fonte economica: escluso.
         return
         [
-            new(Int(week), Strings.Figures_EntriesWeek),
-            new(Int(current), Strings.Figures_Streak),
-            new(Int(counts.Values.Sum()), Strings.Figures_Entries),
+            Counted(week, Strings.Figures_EntriesWeek_One, Strings.Figures_EntriesWeek),
+            second,
+            Counted(counts.Values.Sum(), Strings.Figures_Entries_One, Strings.Figures_Entries),
         ];
     }
 
@@ -204,71 +252,86 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
             new(Amount(sums.Values.Sum(), isTime), Strings.Figures_Total),
         };
 
+        if (IsFree(c))
+        {
+            var counts = await CountsAsync(c, ct).ConfigureAwait(true);
+            return [new(Amount(sums.GetValueOrDefault(c.Today), isTime), Strings.Figures_Today),
+                    new(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen),
+                    .. tail];
+        }
+
         var goal = new Detail.GoalProgressCardViewModel(_goals, _completions, _metrics, _refData, _clock);
-        await goal.LoadAsync(c.Node, c.Day, ct).ConfigureAwait(true);
+        await goal.LoadAsync(c.Node, c.Day, c.Created, ct).ConfigureAwait(true);
         if (!goal.IsEmpty)
         {
             var label = goal.PeriodLabel.Length > 0
                 ? char.ToLower(goal.PeriodLabel[0], CultureInfo.CurrentCulture) + goal.PeriodLabel[1..]
                 : goal.PeriodLabel;
-            return [new(Dec(goal.Actual), label),
+            return [new(Amount(goal.Raw, goal.IsTime), label),
                     new(Pct((int)Math.Round(goal.PercentComplete * 100, MidpointRounding.AwayFromZero)), Strings.Figures_GoalPct),
                     .. tail];
         }
         var (current, _) = await StreaksAsync(c, ct).ConfigureAwait(true);
         return [new(Amount(sums.GetValueOrDefault(c.Today), isTime), Strings.Figures_Today),
-                new(Int(current), Strings.Figures_CurrentStreak),
+                InARow(c, current),
                 .. tail];
     }
 
+    /// <summary>Più misure insieme. Le serie di un allenamento stanno anche tutte in una registrazione e si contano una per una;
+    /// senza ripetizioni (una corsa con distanza e durata) si dice quante volte.</summary>
     private async Task<ImmutableArray<HabitFigure>> SeriesAsync(Ctx c, CancellationToken ct)
     {
-        var counts = await CountsAsync(c, ct).ConfigureAwait(true);
+        var sets = c.Config?.Repeatable == true;
+        var counts = (await _series.GetAsync(c.Node.Id, SeriesWhat.Times, null, c.Created, c.Today, ct).ConfigureAwait(true)).ToDictionary(d => d.Day, d => (int)d.Sum);
         // "Volume" = il primo campo quantità (intero o decimale, non una scala), mai un prodotto fra campi.
         var quantity = (await _metrics.ListByHabitAsync(c.Node.Id, ct).ConfigureAwait(true))
             .Where(m => m.Type is MetricType.Integer or MetricType.Decimal && m.ScaleTemplateId is null)
             .OrderBy(m => m.SortOrder).FirstOrDefault();
         HabitFigure second;
-        if (quantity is null)
+        if (quantity is not null)
         {
-            second = new(Int(counts.Values.Sum()), Strings.Figures_SetsTotal);
-        }
-        else
-        {
-            var today = await _completions.GetDailySumAsync(c.Node.Id, quantity.Id, c.Today, c.Today, ct).ConfigureAwait(true);
-            second = new(Dec(today.Where(v => v.Date == c.Today).Sum(v => v.Sum)),
+            var volume = await _completions.GetDailySumAsync(c.Node.Id, quantity.Id, c.Today, c.Today, ct).ConfigureAwait(true);
+            second = new(Dec(volume.Where(v => v.Date == c.Today).Sum(v => v.Sum)),
                 Fmt(Strings.Figures_VolumeToday, quantity.Name));
         }
+        else second = sets ? Counted(counts.Values.Sum(), Strings.Figures_SetsTotal_One, Strings.Figures_SetsTotal) : new(LastSeenFormat.Format(c.Today, LastDayOf(counts)), Strings.Figures_LastSeen);
         var start28 = c.WindowStart(28);
-        var days28 = counts.Keys.Count(d => d >= start28);
+        var perWeek = Dec(counts.Keys.Count(d => d >= start28) * 7m / c.WindowDays(28));
+        var today = counts.GetValueOrDefault(c.Today);
         return
         [
-            new(Int(counts.GetValueOrDefault(c.Today)), Strings.Figures_SetsToday),
+            sets ? Counted(today, Strings.Figures_SetsToday_One, Strings.Figures_SetsToday)
+                : Counted(today, Strings.Figures_TimesToday_One, Strings.Figures_TimesToday),
             second,
-            new(Dec(days28 * 7m / c.WindowDays(28)), Strings.Figures_DaysPerWeek),
-            new(Int(counts.Count), Strings.Figures_Sessions),
+            new(perWeek, perWeek == "1" ? Strings.Figures_DaysPerWeek_One : Strings.Figures_DaysPerWeek),
+            sets ? Counted(counts.Count, Strings.Figures_Sessions_One, Strings.Figures_Sessions)
+                : Counted(counts.Values.Sum(), Strings.Figures_TimesTotal_One, Strings.Figures_TimesTotal),
         ];
     }
 
     private async Task<ImmutableArray<HabitFigure>> SessionAsync(Ctx c, CancellationToken ct)
     {
-        // Il timer scrive la durata sulla registrazione (ActiveTimerService.StopAsync); "+ a mano" scrive il campo tempo.
-        // Una registrazione conta la sua durata, altrimenti il primo campo tempo.
-        var time = (await _metrics.ListByHabitAsync(c.Node.Id, ct).ConfigureAwait(true))
-            .Where(m => m.Type == MetricType.Seconds).OrderBy(m => m.SortOrder).FirstOrDefault();
+        // Per un contatore a sessioni nuovo legge solo Completion.DurationSeconds; il fallback sulla prima metrica
+        // Seconds resta solo per le vecchie abitudini fuori regola.
+        var metricsList = await _metrics.ListByHabitAsync(c.Node.Id, ct).ConfigureAwait(true);
+        var time = SessionCounterRules.IsSessionCounter(c.Node.HabitType, c.Config, metricsList)
+            ? null
+            : metricsList.Where(m => m.Type == MetricType.Seconds).OrderBy(m => m.SortOrder).FirstOrDefault();
         var (from, toExclusive) = c.Day.RangeOf(c.Created, c.Today);
         var list = await _completions.ListByHabitAsync(c.Node.Id, from, toExclusive.AddMilliseconds(-1), ct: ct).ConfigureAwait(true);
         var seconds = list.GroupBy(x => c.Day.DayOf(x.CompletedAtMs)).ToDictionary(
             g => g.Key,
             g => (decimal)g.Sum(x => x.DurationSeconds
                 ?? x.Values.Where(v => time is not null && v.MetricDefinitionId == time.Id).Sum(v => v.ValueSeconds ?? 0)));
-        var (current, _) = await StreaksAsync(c, ct).ConfigureAwait(true);
+        var second = IsFree(c)
+            ? new HabitFigure(LastSeenFormat.Format(c.Today, list.Count == 0 ? (DateOnly?)null : list.Max(x => c.Day.DayOf(x.CompletedAtMs))), Strings.Figures_LastSeen)
+            : InARow(c, (await StreaksAsync(c, ct).ConfigureAwait(true)).Current);
         var start = c.WindowStart(30);
         var avg = seconds.Where(kv => kv.Key >= start).Sum(kv => kv.Value) / c.WindowDays(30);
         return
         [
             new(Amount(seconds.GetValueOrDefault(c.Today), isTime: true), Strings.Figures_Today),
-            new(Int(current), Strings.Figures_Streak),
+            second,
             new(Amount(avg, isTime: true), Strings.Figures_Avg30),
             new(Hours(seconds.Values.Sum()), Strings.Figures_Total),
         ];
@@ -278,7 +341,10 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
 
     private async Task<ImmutableArray<HabitFigure>> AbstinenceAsync(Ctx c, CancellationToken ct)
     {
-        var periods = await _abstinence.ListPeriodsAsync(c.Node.Id, c.Created, c.Today, ct).ConfigureAwait(true);
+        // Un periodo chiuso a durata zero (riparazione dell'unione) non conta nelle ricadute né nelle statistiche.
+        var periods = (await _abstinence.ListPeriodsAsync(c.Node.Id, c.Created, c.Today, ct).ConfigureAwait(true))
+            .Where(p => p.EndedAtMs != p.StartedAtMs)
+            .ToList();
         var nowMs = _clock.UtcNowMs;
         double Days(AbstinencePeriod p) => ((p.EndedAtMs ?? nowMs) - p.StartedAtMs) / 86_400_000d;
         var longest = periods.Count == 0 ? 0 : (int)Math.Floor(periods.Max(Days));
@@ -306,7 +372,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         [
             new(now, Strings.Figures_Now),
             new(DaysText(longest), Strings.Figures_Longest),
-            new(Int(lapses), Strings.Figures_Lapses90),
+            Counted(lapses, Strings.Figures_Lapses90_One, Strings.Figures_Lapses90),
             new(DaysText(clean), Strings.Figures_CleanDays),
         ];
     }
@@ -345,13 +411,9 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         return (runs.FirstOrDefault(r => r.IsCurrent)?.Length ?? 0, runs.Count == 0 ? 0 : runs.Max(r => r.Length));
     }
 
-    private bool IsScheduled(Ctx c, DateOnly d)
-    {
-        var cfg = c.Config;
-        return _scheduler.IsScheduled(d, new ScheduledRules(
-            cfg?.ScheduleType ?? ScheduleType.Daily, cfg?.ScheduleDaysJson, cfg?.ScheduleWeeklyTarget,
-            cfg?.ScheduleEveryXDays, cfg?.ScheduleMonthlyDaysJson, c.Created));
-    }
+    private static ScheduledRules Rules(Ctx c) => new(
+        c.Config?.ScheduleType ?? ScheduleType.Daily, c.Config?.ScheduleDaysJson, c.Config?.ScheduleWeeklyTarget,
+        c.Config?.ScheduleEveryXDays, c.Config?.ScheduleMonthlyDaysJson, c.Created);
 
     private async Task<(MetricDefinition? Metric, ScaleTemplate? Scale)> ScaleAsync(Guid habitId, CancellationToken ct)
     {
@@ -368,26 +430,35 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
 
     private async Task<string?> UsualHourAsync(Ctx c, CancellationToken ct)
     {
-        var hours = await _hourly.GetHourlyAsync(c.Node.Id, c.Today.AddDays(-89), c.Today, ct).ConfigureAwait(true);
-        var peak = -1;
-        var max = 0;
-        for (var h = 0; h < hours.Count; h++)
-            if (hours[h] > max) { max = hours[h]; peak = h; }
-        return peak < 0 ? null : new TimeOnly(peak, 0).ToString("t", CultureInfo.CurrentCulture);
+        var minutes = await _hourly.GetMinutesOfDayAsync(c.Node.Id, c.Today.AddDays(-89), c.Today, ct).ConfigureAwait(true);
+        return UsualHourRule.Of(minutes)?.ToString("t", CultureInfo.CurrentCulture);
     }
 
     // ---- formati ----
 
     private static string Int(int n) => n.ToString("N0", CultureInfo.CurrentCulture);
 
-    /// <summary>Una quantità, o un tempo in secondi scritto in minuti interi.</summary>
-    private static string Amount(decimal value, bool isTime) => isTime
-        ? Fmt(Strings.Figures_Value_Minutes, Int((int)Math.Round(value / 60m, MidpointRounding.AwayFromZero)))
-        : Dec(value);
+    /// <summary>Una cosa sola si dice al singolare: il primo giorno di un diario è «1 voce».</summary>
+    private static HabitFigure Counted(int n, string one, string many) => new(Int(n), n == 1 ? one : many);
+
+    /// <summary>Una quantità, o un tempo in secondi scritto in minuti interi (in secondi sotto il minuto).</summary>
+    private static string Amount(decimal value, bool isTime)
+    {
+        if (!isTime) return Dec(value);
+        if (value > 0m && value < 60m)
+        {
+            var secs = (int)Math.Round(value, MidpointRounding.AwayFromZero);
+            if (secs is > 0 and < 60)
+                return Fmt(Strings.Figures_Value_Seconds, Int(secs));
+        }
+        return Fmt(Strings.Figures_Value_Minutes, Int((int)Math.Round(value / 60m, MidpointRounding.AwayFromZero)));
+    }
 
     /// <summary>Secondi in ore: una cifra decimale sotto le 10 ore, intere da lì.</summary>
+    // Sotto l'ora parla come le altre cifre: «0 h» dopo due minuti e «0,5 h» accanto a «30 min oggi» si leggono male.
     private static string Hours(decimal seconds)
     {
+        if (Math.Round(seconds / 60m, MidpointRounding.AwayFromZero) < 60m) return Amount(seconds, isTime: true);
         var h = seconds / 3600m;
         var text = h < 10 ? Dec(h) : Int((int)Math.Round(h, MidpointRounding.AwayFromZero));
         return Fmt(Strings.Figures_Value_Hours, text);

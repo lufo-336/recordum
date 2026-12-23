@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
@@ -97,6 +97,14 @@ public sealed partial class HabitConfigService(
 
     private static void ValidateCrossFields(HabitConfig c)
     {
+        if (c.ScheduleType == ScheduleType.Free)
+        {
+            // Solo storico: nessun campo di frequenza ha senso, e uno rimasto da prima mentirebbe nei dati.
+            c.ScheduleDaysJson = null;
+            c.ScheduleWeeklyTarget = null;
+            c.ScheduleEveryXDays = null;
+            c.ScheduleMonthlyDaysJson = null;
+        }
         if (c.ScheduleType == ScheduleType.WeeklyX && (c.ScheduleWeeklyTarget is null or <= 0))
             throw new InvalidOperationException("ScheduleWeeklyTarget must be > 0 when ScheduleType is WeeklyX.");
         if (c.ScheduleType == ScheduleType.EveryXDays && (c.ScheduleEveryXDays is null or <= 0))

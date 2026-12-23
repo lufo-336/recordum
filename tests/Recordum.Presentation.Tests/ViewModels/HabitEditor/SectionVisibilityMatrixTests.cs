@@ -15,12 +15,12 @@ public class SectionVisibilityMatrixTests
 {
     public static IEnumerable<object?[]> Cases() => new[]
     {
-        new object?[] { NodeType.Group, (HabitType?)null,            "L1,Goal,Notifications,Tags,AiSharing,ResetTime" },
-        new object?[] { NodeType.Habit, (HabitType?)HabitType.Action,    "L1,Scheduling,Streak,Goal,Notifications,Tags,HomeRow,AiSharing,DataSource,ResetTime" },
-        new object?[] { NodeType.Habit, (HabitType?)HabitType.Counter,   "L1,Scheduling,Streak,Timer,Metrics,Goal,Notifications,Tags,HomeRow,AiSharing,DataSource,ResetTime" },
-        new object?[] { NodeType.Habit, (HabitType?)HabitType.Resistance,"L1,Timer,Metrics,Goal,Notifications,Tags,HomeRow,AiSharing,DataSource,ResetTime" },
-        new object?[] { NodeType.Habit, (HabitType?)HabitType.Journal,   "L1,Scheduling,Streak,Goal,Notifications,Tags,HomeRow,AiSharing,ResetTime" },
-        new object?[] { NodeType.Habit, (HabitType?)HabitType.State,     "L1,Scheduling,Streak,Scales,Goal,Notifications,Tags,HomeRow,AiSharing,DataSource,ResetTime" },
+        new object?[] { NodeType.Group, (HabitType?)null,            "L1,Goal,Notifications,Tags,ResetTime" },
+        new object?[] { NodeType.Habit, (HabitType?)HabitType.Action,    "L1,Scheduling,Streak,Goal,Notifications,Tags,HomeRow,DataSource,ResetTime" },
+        new object?[] { NodeType.Habit, (HabitType?)HabitType.Counter,   "L1,Scheduling,Streak,Timer,Metrics,Goal,Notifications,Tags,HomeRow,DataSource,ResetTime" },
+        new object?[] { NodeType.Habit, (HabitType?)HabitType.Resistance,"L1,Notifications,Tags,HomeRow,DataSource,ResetTime" },
+        new object?[] { NodeType.Habit, (HabitType?)HabitType.Journal,   "L1,Scheduling,Streak,Goal,Notifications,Tags,HomeRow,ResetTime" },
+        new object?[] { NodeType.Habit, (HabitType?)HabitType.State,     "L1,Scheduling,Streak,Scales,Goal,Notifications,Tags,HomeRow,DataSource,ResetTime" },
     };
 
     [Theory, MemberData(nameof(Cases))]

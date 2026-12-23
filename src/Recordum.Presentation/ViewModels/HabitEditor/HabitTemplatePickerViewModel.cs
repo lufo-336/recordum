@@ -6,6 +6,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Errors;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.Templates;
@@ -21,9 +22,9 @@ namespace Recordum.Presentation.ViewModels.HabitEditor;
 /// empty node) and surfaces the new id via <see cref="CreatedHabitNodeId"/> for the modal host
 /// to close itself and load it into the editor.
 /// <para>Il selettore di spec §7.2 (Avalonia) aggiunge la ricerca, la scheda scelta col suo dettaglio, "Usa questo modello" e
-/// "Personalizza…": entrambi passano dal creatore (<paramref name="builders"/>, dalla DI), cosi' un modello crea la stessa
-/// abitudine che il creatore comporrebbe (principio 8) e i testi ufficiali si traducono in un punto solo. WPF usa
-/// <see cref="PickAsync"/> com'era.</para>
+/// "Personalizza…": un modello ufficiale passa sempre dal creatore (<paramref name="builders"/>, dalla DI), cosi' crea la stessa
+/// abitudine che il creatore comporrebbe (principio 8) e i testi si traducono in un punto solo; uno dell'utente, usato com'e',
+/// rifa' esattamente cio' che si era salvato.</para>
 /// </summary>
 public sealed partial class HabitTemplatePickerViewModel(
     IHabitTemplateService templates,
@@ -70,10 +71,10 @@ public sealed partial class HabitTemplatePickerViewModel(
         var official = new List<PickerOption>();
         foreach (var t in await _templates.ListAsync(ct))
         {
-            var (color, type, repeatable, gesture) = HabitBuilderViewModel.DescribeTemplate(t.PayloadJson);
+            var outline = HabitBuilderViewModel.DescribeTemplate(t.PayloadJson);
             var option = new PickerOption(OfficialTexts.TemplateName(t), OfficialTexts.TemplateDescription(t) ?? "", t.Id,
-                NodeType.Habit, parentId, !t.IsOfficial,
-                string.IsNullOrWhiteSpace(color) ? PickerOption.NeutralColor : color, TypeLine(type, repeatable, gesture));
+                outline.NodeType, parentId, !t.IsOfficial,
+                string.IsNullOrWhiteSpace(outline.Color) ? PickerOption.NeutralColor : outline.Color, TypeLine(outline));
             if (t.IsOfficial)
                 official.Add(option);
             else
@@ -109,14 +110,8 @@ public sealed partial class HabitTemplatePickerViewModel(
             : null;
     }
 
-    // Sul testo che l'utente vede (tradotto), senza maiuscole ne' accenti: "umóre" trova "Umore".
-    private static bool Matches(PickerOption o, string query)
-    {
-        if (query.Length == 0) return true;
-        var compare = CultureInfo.CurrentCulture.CompareInfo;
-        const CompareOptions options = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
-        return compare.IndexOf(o.Name, query, options) >= 0 || compare.IndexOf(o.Description, query, options) >= 0;
-    }
+    // Sul testo che l'utente vede, tradotto.
+    private static bool Matches(PickerOption o, string query) => TextSearch.Finds(query, o.Name, o.Description);
 
     // Toglie e inserisce senza svuotare: la scheda scelta, se resta visibile, non esce mai dalla lista (e la lista non perde
     // la selezione a ogni tasto). Le due sequenze seguono lo stesso ordine, quindi basta inserire al proprio indice.
@@ -132,8 +127,12 @@ public sealed partial class HabitTemplatePickerViewModel(
     // ===== Scheda scelta e dettaglio =====
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsCustomize))]
     [NotifyCanExecuteChangedFor(nameof(UseSelectedCommand), nameof(CustomizeSelectedCommand))]
     private PickerOption? _selected;
+
+    /// <summary>"Personalizza…" apre il creatore, che compone un'abitudine: per il modello di un gruppo non c'è.</summary>
+    public bool ShowsCustomize => Selected?.NodeType != NodeType.Group;
 
     /// <summary>Il dettaglio della scheda scelta, letto da un creatore caricato col modello (la stessa fonte di "Usa"). Mentre
     /// si carica quello di una nuova scheda resta il precedente (niente lampo del segnaposto); null senza scheda o se non si
@@ -174,9 +173,18 @@ public sealed partial class HabitTemplatePickerViewModel(
         var failed = false;
         try
         {
-            var builder = await LoadedBuilderAsync(templateId).ConfigureAwait(true);
-            detail = new TemplateDetailViewModel(option.Name, option.Description, builder.Preview!.HomeRow,
-                TypeLine(builder.DerivedType, builder.Repeatable, builder.JournalGesture), Contents(builder));
+            if (option.NodeType == NodeType.Group)
+            {
+                if (await _templates.GetAsync(templateId).ConfigureAwait(true) is { } group)
+                    detail = new TemplateDetailViewModel(option.Name, option.Description, null, option.TypeLine,
+                        ChildRows(HabitBuilderViewModel.DescribeTemplate(group.PayloadJson), string.Empty).ToList());
+            }
+            else
+            {
+                var builder = await LoadedBuilderAsync(templateId).ConfigureAwait(true);
+                detail = new TemplateDetailViewModel(option.Name, option.Description, builder.Preview!.HomeRow,
+                    TypeLine(builder.DerivedType, builder.Repeatable, builder.JournalGesture), Contents(builder));
+            }
         }
         catch (HabitTemplateNotFoundException) { }   // eliminato nel frattempo: niente dettaglio
         catch (Exception ex)
@@ -198,6 +206,18 @@ public sealed partial class HabitTemplatePickerViewModel(
         await builder.LoadTemplateAsync(templateId).ConfigureAwait(true);
         return builder;
     }
+
+    // Le figlie nell'ordine in cui stanno, quelle di un sottogruppo rientrate sotto di lui.
+    private static IEnumerable<TemplateDetailRow> ChildRows(TemplateOutline group, string indent) =>
+        group.Children.SelectMany(c => ChildRows(c, indent + "\u2003").Prepend(new TemplateDetailRow(indent + c.Name, TypeLine(c))));
+
+    /// <summary>"gruppo · 5 abitudini", o la riga dell'abitudine.</summary>
+    private static string TypeLine(TemplateOutline o) =>
+        o.NodeType != NodeType.Group ? TypeLine(o.Type, o.Repeatable, o.Gesture)
+        : o.HabitCount == 1 ? Strings.HabitTemplatePicker_GroupType_One
+        : Fill(Strings.HabitTemplatePicker_GroupType, o.HabitCount);
+
+    private static string Fill(string format, int n) => string.Format(CultureInfo.CurrentCulture, format, n);
 
     /// <summary>"journal · più volte al giorno": la parola del tipo come in Home e, per contatore e diario, il riassunto della
     /// Registrazione di Configura (il diario a note veloci si registra piu' volte al giorno, quello a voce una).</summary>
@@ -262,10 +282,12 @@ public sealed partial class HabitTemplatePickerViewModel(
     [ObservableProperty] private Guid? _customizeTemplateRequested;
 
     private bool HasSelectedTemplate() => Selected?.TemplateId is not null;
+    private bool CanCustomizeSelected() => HasSelectedTemplate() && ShowsCustomize;
 
     /// <summary>"Usa questo modello": crea l'abitudine con un creatore nuovo caricato dal modello, senza mostrarlo. Se il creatore
     /// non la puo' creare cosi' com'e' (un'unita' o una scala che non c'e', una finestra mobile senza giorni), non tace:
-    /// lo chiede aperto, come "Personalizza…", e la sua riga del perche' lo spiega.</summary>
+    /// lo chiede aperto, come "Personalizza…", e la sua riga del perche' lo spiega. Un modello dell'utente puo' portare cio' che
+    /// il creatore non conosce: superato lo stesso controllo, si ripete com'e'.</summary>
     [RelayCommand(CanExecute = nameof(HasSelectedTemplate))]
     private async Task UseSelectedAsync()
     {
@@ -275,19 +297,20 @@ public sealed partial class HabitTemplatePickerViewModel(
         _picking = true;
         try
         {
-            if (_builders is null) { await PickCoreAsync(option); return; }
+            if (_builders is null || option.NodeType == NodeType.Group) { await PickCoreAsync(option); return; }
             var builder = await LoadedBuilderAsync(id).ConfigureAwait(true);
             if (!builder.CanLaunch) { CustomizeTemplateRequested = id; return; }
+            if (option.IsCustom) { await PickCoreAsync(option); return; }
             await builder.LaunchCommand.ExecuteAsync(null).ConfigureAwait(true);
             CreatedHabitNodeId = builder.CreatedHabitNodeId;
         }
         finally { _picking = false; }
     }
 
-    [RelayCommand(CanExecute = nameof(HasSelectedTemplate))]
+    [RelayCommand(CanExecute = nameof(CanCustomizeSelected))]
     private void CustomizeSelected()
     {
-        if (Selected?.TemplateId is not { } id || _picking || CreatedHabitNodeId is not null) return;
+        if (Selected?.TemplateId is not { } id || !ShowsCustomize || _picking || CreatedHabitNodeId is not null) return;
         CustomizeTemplateRequested = id;
     }
 
@@ -310,7 +333,7 @@ public sealed partial class HabitTemplatePickerViewModel(
 #pragma warning disable CA1863 // CompositeFormat caching not worth it for a once-per-click UI string
         var message = string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.HabitTemplatePicker_DeleteConfirm_Message, option.Name);
 #pragma warning restore CA1863
-        if (!await confirm.ConfirmAsync(Strings.HabitTemplatePicker_DeleteConfirm_Title, message)) return;
+        if (!await confirm.ConfirmAsync(Strings.HabitTemplatePicker_DeleteConfirm_Title, message, Strings.Confirm_Delete)) return;
         await _templates.DeleteAsync(id);
         await LoadAsync(ParentForBuilder);
     }
@@ -361,8 +384,8 @@ public sealed record PickerOption(string Name, string Description, Guid? Templat
     public const string NeutralColor = "#808080";
 }
 
-/// <summary>Il dettaglio della scheda scelta: come apparira' in Home, il tipo e cosa contiene.</summary>
-public sealed record TemplateDetailViewModel(string Name, string Description, HomeRowPreviewModel HomeRow, string TypeLine,
+/// <summary>Il dettaglio della scheda scelta: come apparira' in Home (null per un gruppo), il tipo e cosa contiene.</summary>
+public sealed record TemplateDetailViewModel(string Name, string Description, HomeRowPreviewModel? HomeRow, string TypeLine,
     IReadOnlyList<TemplateDetailRow> Contents);
 
 /// <summary>Una riga di "Cosa contiene": "Cosa registri · Ore dormite (h), Qualità del sonno (1–5)".</summary>

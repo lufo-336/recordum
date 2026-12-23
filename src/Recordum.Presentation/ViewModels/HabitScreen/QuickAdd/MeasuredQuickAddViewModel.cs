@@ -29,6 +29,16 @@ public sealed partial class MeasuredQuickAddViewModel(
     private SeriesRowViewModel _row = new(Array.Empty<MetricDefinition>());
     [ObservableProperty] private string? _notes;
 
+    protected override bool HasValues => Row.IsValid;
+
+    partial void OnRowChanged(SeriesRowViewModel? oldValue, SeriesRowViewModel newValue)
+    {
+        if (oldValue is not null) oldValue.PropertyChanged -= OnRowPropertyChanged;
+        newValue.PropertyChanged += OnRowPropertyChanged;
+    }
+
+    private void OnRowPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => OnCellsChanged(e);
+
     private const int MaxSteps = 10;
 
     /// <summary>I gradini del comando in testa (direzione visiva §6.2): solo con una cella scala sola e al più
@@ -109,6 +119,7 @@ public sealed partial class MeasuredQuickAddViewModel(
                 Notes = Notes,
             };
             await Completions.RecordAsync(draft, values, ct: ct).ConfigureAwait(true);
+            MarkRecorded();
             await LoadDayAsync(ct).ConfigureAwait(true);
         }
         catch (Exception ex)

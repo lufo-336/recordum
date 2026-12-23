@@ -29,15 +29,41 @@ public sealed class FakeAbstinenceService : IAbstinenceService
         return Task.FromResult(state);
     }
 
-    public Task StartAsync(Guid habitNodeId, CancellationToken ct = default)
+    /// <summary>Every <c>day</c> received by <see cref="StartAsync"/>, in call order (null = today).</summary>
+    public List<DateOnly?> StartDays { get; } = new();
+
+    /// <summary>Se valorizzato, StartAsync lancia quello che torna, come il servizio vero su un giorno che non va.</summary>
+    public Func<DateOnly, Exception>? StartFailure { get; set; }
+
+    public Task<Guid?> StartAsync(Guid habitNodeId, DateOnly? day = null, CancellationToken ct = default)
     {
+        StartDays.Add(day);
+        if (StartFailure is { } failure && day is { } asked) return Task.FromException<Guid?>(failure(asked));
+        if (List(habitNodeId).Exists(p => p.EndedAtMs is null)) return Task.FromResult<Guid?>(null);
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var id = Guid.NewGuid();
         List(habitNodeId).Add(new AbstinencePeriod
         {
-            Id = Guid.NewGuid(), HabitNodeId = habitNodeId, StartedAtMs = nowMs, EndedAtMs = null,
+            Id = id, HabitNodeId = habitNodeId, StartedAtMs = nowMs, EndedAtMs = null,
         });
         Recompute(habitNodeId);
         Publish(habitNodeId, WellKnownEvents.AbstinenceStarted);
+        return Task.FromResult<Guid?>(id);
+    }
+
+    /// <summary>Every instant received by <see cref="LapseAtAsync"/>, in call order.</summary>
+    public List<DateTimeOffset> LapseInstants { get; } = new();
+
+    public Task LapseAtAsync(Guid habitNodeId, DateTimeOffset at, CancellationToken ct = default)
+    {
+        LapseInstants.Add(at);
+        var open = List(habitNodeId).FirstOrDefault(p => p.EndedAtMs is null);
+        if (open is not null)
+        {
+            open.EndedAtMs = at.ToUnixTimeMilliseconds();
+            Recompute(habitNodeId);
+            Publish(habitNodeId, WellKnownEvents.AbstinenceLapsed);
+        }
         return Task.CompletedTask;
     }
 

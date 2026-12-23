@@ -2,121 +2,120 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
              xmlns:res="using:Recordum.Presentation.Resources"
-             xmlns:conv="using:Recordum.UI.Converters"
-             xmlns:enums="using:Recordum.Core.Enums"
+             xmlns:ctl="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.Settings.DataAndBackupPage"
              x:DataType="vm:DataAndBackupPageViewModel">
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="24" Spacing="6">
-      <TextBlock Classes="h1" FontFamily="{DynamicResource Font.Serif}" FontSize="22" Margin="0,0,0,8"
-                 Text="{x:Static res:Strings.Settings_DataAndBackup}"/>
+  <!-- Impostazioni › Dati e backup (mockup impostazioni.html): il backup automatico, i tre gesti, la cronologia. Niente
+       «Salva»: ogni scelta vale subito. Sul telefono la prima parte non c'è. -->
+  <StackPanel>
+    <TextBlock x:Name="Lead" Classes="settingslead" Text="{x:Static res:Strings.Backup_Lead}"/>
 
-      <!-- Backup automatico -->
-      <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.Backup_Settings_Title}"/>
-      <CheckBox Name="EnabledBox" Content="{x:Static res:Strings.Backup_Settings_Enabled}"
-                IsChecked="{CompiledBinding Settings.IsEnabled, Mode=TwoWay}"/>
-      <TextBlock Text="{x:Static res:Strings.Backup_Settings_Frequency}"/>
-      <TextBox Name="FrequencyBox" Text="{CompiledBinding Settings.FrequencyDays, Mode=TwoWay}"
-               AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Frequency}"/>
-      <TextBlock Text="{x:Static res:Strings.Backup_Settings_Retention}"/>
-      <TextBox Name="RetentionBox" Text="{CompiledBinding Settings.RetentionCount, Mode=TwoWay}"
-               AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Retention}"/>
-      <TextBlock Text="{x:Static res:Strings.Backup_Settings_Folder}"/>
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <TextBox Name="FolderBox" Text="{CompiledBinding Settings.Folder, Mode=TwoWay}"
-                 PlaceholderText="{CompiledBinding Settings.DefaultFolder}"
-                 AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Folder}">
-          <!-- Il placeholder e' la cartella di default, che su Windows e' lunga: lo ScrollViewer del TextBox gli da'
-               larghezza infinita, quindi lo si tiene alla larghezza visibile e lo si tronca. -->
-          <TextBox.Styles>
-            <Style Selector="TextBox#FolderBox /template/ TextBlock#PART_Placeholder">
-              <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-              <Setter Property="MaxWidth" Value="{Binding $parent[ScrollViewer].Bounds.Width}"/>
-            </Style>
-          </TextBox.Styles>
-        </TextBox>
-        <Button Name="BrowseFolderButton" Grid.Column="1" Content="{x:Static res:Strings.Backup_Settings_Browse}"
-                AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Browse}"
-                Command="{CompiledBinding Settings.BrowseFolderCommand}"/>
-      </Grid>
-      <TextBlock Text="{x:Static res:Strings.Backup_Create_Passphrase}"/>
-      <TextBox Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Settings.NewPassphrase, Mode=TwoWay}"
-               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
-      <TextBlock Text="{x:Static res:Strings.Backup_Create_Confirm}"/>
-      <TextBox Name="ConfirmBox" PasswordChar="●" Text="{CompiledBinding Settings.ConfirmPassphrase, Mode=TwoWay}"
-               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
-      <TextBlock Name="OffWarning" TextWrapping="Wrap" IsVisible="{CompiledBinding AutoBackupOffWarning}"
-                 Foreground="{DynamicResource Brush.Danger}" Text="{CompiledBinding AutoBackupOffText}"/>
-      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-        <Button Name="TestButton" Content="{x:Static res:Strings.Backup_Settings_Test}"
-                Command="{CompiledBinding Settings.TestCommand}"/>
-        <Button Name="SaveButton" Classes="primary" Content="{x:Static res:Strings.Backup_Settings_Save}"
-                Command="{CompiledBinding Settings.SaveCommand}"/>
+    <StackPanel x:Name="AutoBackupPanel" IsVisible="{CompiledBinding Settings.CanPickFolder}">
+      <ctl:SettingRow Title="{x:Static res:Strings.Backup_Settings_Enabled}" Hint="{x:Static res:Strings.Backup_Settings_Enabled_Hint}">
+        <ToggleSwitch x:Name="EnabledBox" Classes="settingsswitch"
+                      IsChecked="{CompiledBinding Settings.IsEnabled, Mode=TwoWay}"/>
+      </ctl:SettingRow>
+
+      <StackPanel x:Name="AutoBackupDetails" IsVisible="{CompiledBinding Settings.ShowsDetails}">
+        <ctl:SettingRow Title="{x:Static res:Strings.Backup_Settings_Frequency}">
+          <TextBox x:Name="FrequencyBox" Width="60" MaxLength="4" HorizontalContentAlignment="Right"
+                   Text="{CompiledBinding Settings.FrequencyDays, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+        </ctl:SettingRow>
+        <ctl:SettingRow Title="{x:Static res:Strings.Backup_Settings_Retention}" Hint="{x:Static res:Strings.Backup_Settings_Retention_Hint}">
+          <TextBox x:Name="RetentionBox" Width="60" MaxLength="4" HorizontalContentAlignment="Right"
+                   Text="{CompiledBinding Settings.RetentionCount, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+        </ctl:SettingRow>
+        <ctl:SettingRow Title="{x:Static res:Strings.Backup_Settings_Folder}" Hint="{x:Static res:Strings.Backup_Settings_Folder_Hint}"
+                        Error="{CompiledBinding Settings.FolderError}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBox x:Name="FolderBox" Width="230"
+                     Text="{CompiledBinding Settings.Folder, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                     PlaceholderText="{CompiledBinding Settings.DefaultFolder}"
+                     ToolTip.Tip="{CompiledBinding #FolderBox.Text}"
+                     ToolTip.ServiceEnabled="{CompiledBinding #FolderBox.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Folder}">
+              <!-- Il placeholder e' la cartella di default, che su Windows e' lunga: lo ScrollViewer del TextBox gli da'
+                   larghezza infinita, quindi lo si tiene alla larghezza visibile e lo si tronca. -->
+              <TextBox.Styles>
+                <Style Selector="TextBox#FolderBox /template/ TextBlock#PART_Placeholder">
+                  <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                  <Setter Property="MaxWidth" Value="{Binding $parent[ScrollViewer].Bounds.Width}"/>
+                </Style>
+              </TextBox.Styles>
+            </TextBox>
+            <Button x:Name="BrowseFolderButton" Content="{x:Static res:Strings.Backup_Settings_Browse}"
+                    AutomationProperties.Name="{x:Static res:Strings.Backup_Settings_Browse}"
+                    Command="{CompiledBinding Settings.BrowseFolderCommand}"/>
+          </StackPanel>
+        </ctl:SettingRow>
+        <ctl:SettingRow Title="{x:Static res:Strings.Backup_Settings_Passphrase}" Hint="{x:Static res:Strings.Backup_Settings_Passphrase_Hint}">
+          <Button x:Name="PassphraseButton" Content="{CompiledBinding Settings.PassphraseButton}"
+                  Command="{CompiledBinding Settings.SetPassphraseCommand}"/>
+        </ctl:SettingRow>
+        <Border x:Name="OffWarning" Classes="settingsnote warning"
+                IsVisible="{CompiledBinding Settings.Warning, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <Path Classes="menuicon" VerticalAlignment="Top" Margin="0,1,0,0" Data="{StaticResource Icon.AlertTriangle}"/>
+            <TextBlock x:Name="OffWarningText" Grid.Column="1" AutomationProperties.LiveSetting="Polite"
+                       Text="{CompiledBinding Settings.Warning}"/>
+          </Grid>
+        </Border>
+        <ctl:SettingRow x:Name="TryRow" Title="{x:Static res:Strings.Backup_Settings_Try}" Hint="{CompiledBinding Settings.TryHint}"
+                        IsVisible="{CompiledBinding Settings.CanTry}">
+          <Button x:Name="TryButton" Content="{x:Static res:Strings.Backup_Settings_Try_Button}" Command="{CompiledBinding TryNowCommand}"/>
+        </ctl:SettingRow>
       </StackPanel>
-      <TextBlock Name="TestResult" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextMuted}"
-                 Text="{CompiledBinding Settings.TestResultMessage}"/>
 
-      <!-- Backup ora / Ripristina -->
-      <WrapPanel Orientation="Horizontal" Margin="0,16,0,0">
-        <Button Name="BackupNowButton" Margin="0,0,8,8" Content="{x:Static res:Strings.Backup_Menu_Create}"
-                Command="{CompiledBinding BackupNowCommand}"/>
-        <Button Name="RestoreButton" Margin="0,0,8,8" Content="{x:Static res:Strings.Backup_Menu_Restore}"
-                Command="{CompiledBinding RestoreCommand}"/>
-      </WrapPanel>
+      <TextBlock x:Name="SaveFailedText" Classes="settingserror" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive"
+                 IsVisible="{CompiledBinding Settings.SaveFailed}" Text="{x:Static res:Strings.Settings_SaveFailed}"/>
+    </StackPanel>
 
-      <!-- Storico -->
-      <TextBlock FontWeight="SemiBold" Margin="0,8,0,0" Text="{x:Static res:Strings.Backup_History_Title}"/>
-      <TextBlock Name="HistoryEmpty" Foreground="{DynamicResource Brush.TextMuted}"
-                 IsVisible="{CompiledBinding !History.Rows.Count}" Text="{x:Static res:Strings.Backup_History_Empty}"/>
-      <ItemsControl Name="HistoryList" ItemsSource="{CompiledBinding History.Rows}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:BackupHistoryRowViewModel">
-            <Grid ColumnDefinitions="*,Auto" Margin="0,4">
-              <StackPanel Grid.Column="0">
-                <TextBlock TextWrapping="Wrap">
-                  <Run Text="{CompiledBinding CreatedAtDisplay}"/><Run Text="  ·  "/><Run Text="{CompiledBinding KindDisplay}"/><Run Text="  ·  "/><Run Text="{CompiledBinding SizeDisplay}"/>
+    <ctl:SettingRow x:Name="BackupNowRow" Title="{x:Static res:Strings.Backup_Now}" Hint="{CompiledBinding BackupNowHint}">
+      <Button x:Name="BackupNowButton" Classes="primary" Content="{x:Static res:Strings.Backup_Now_Button}"
+              Command="{CompiledBinding BackupNowCommand}"/>
+    </ctl:SettingRow>
+    <ctl:SettingRow Title="{x:Static res:Strings.Backup_Restore}" Hint="{x:Static res:Strings.Backup_Restore_Hint}">
+      <Button x:Name="RestoreButton" Content="{x:Static res:Strings.Backup_Restore_Button}" Command="{CompiledBinding RestoreCommand}"/>
+    </ctl:SettingRow>
+    <ctl:SettingRow x:Name="ExportRow" Title="{x:Static res:Strings.Export_Title_All}" Hint="{x:Static res:Strings.Export_Everything_Hint}"
+                    IsVisible="{CompiledBinding CanExport}">
+      <Button x:Name="ExportAllButton" Content="{x:Static res:Strings.Export_Run}" Command="{CompiledBinding ExportAllCommand}"/>
+    </ctl:SettingRow>
+
+    <TextBlock Classes="settingssection" Text="{x:Static res:Strings.Backup_History_Title}"/>
+    <TextBlock x:Name="HistoryMessage" Classes="settingserror" AutomationProperties.LiveSetting="Polite"
+               IsVisible="{CompiledBinding History.Message, Converter={x:Static ObjectConverters.IsNotNull}}"
+               Text="{CompiledBinding History.Message}"/>
+    <TextBlock x:Name="HistoryEmpty" Classes="settingslead" Margin="0,4,0,0"
+               IsVisible="{CompiledBinding !History.Rows.Count}" Text="{x:Static res:Strings.Backup_History_Empty}"/>
+    <ItemsControl x:Name="HistoryList" ItemsSource="{CompiledBinding History.Rows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:BackupHistoryRowViewModel">
+          <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,9">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" FontSize="{StaticResource FontSize.Label}">
+                  <Run FontWeight="Medium" Text="{CompiledBinding CreatedAtDisplay}"/><Run Text="  ·  "/><Run Text="{CompiledBinding KindDisplay}"/><Run Text="  ·  "/><Run Text="{CompiledBinding SizeDisplay}"/>
                 </TextBlock>
-                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Brush.TextMuted}"
-                           Text="{CompiledBinding Path}"/>
+                <TextBlock x:Name="PathText" FontSize="{StaticResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"
+                           TextTrimming="PathSegmentEllipsis" Text="{CompiledBinding Path}" ToolTip.Tip="{CompiledBinding Path}"/>
               </StackPanel>
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <Button Name="OpenFolderButton" Content="{x:Static res:Strings.Backup_History_OpenFolder}"
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                <Button x:Name="OpenFolderButton" Classes="ghost" Content="{x:Static res:Strings.Backup_History_OpenFolder}"
                         AutomationProperties.Name="{x:Static res:Strings.Backup_History_OpenFolder}"
+                        AutomationProperties.HelpText="{CompiledBinding CreatedAtDisplay}"
+                        IsVisible="{CompiledBinding $parent[ItemsControl].((vm:DataAndBackupPageViewModel)DataContext).History.CanOpenFolder}"
                         Command="{CompiledBinding $parent[ItemsControl].((vm:DataAndBackupPageViewModel)DataContext).History.OpenFolderCommand}"
                         CommandParameter="{CompiledBinding}"/>
-                <Button Name="DeleteBackupButton" Content="{x:Static res:Strings.Backup_History_Delete}"
+                <Button x:Name="DeleteBackupButton" Classes="ghost" Content="{x:Static res:Strings.Backup_History_Delete}"
+                        AutomationProperties.HelpText="{CompiledBinding CreatedAtDisplay}"
                         Command="{CompiledBinding $parent[ItemsControl].((vm:DataAndBackupPageViewModel)DataContext).History.DeleteCommand}"
                         CommandParameter="{CompiledBinding}"/>
               </StackPanel>
             </Grid>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-
-      <!-- Foto: come si conservano quelle scelte per le voci del diario (D10) -->
-      <StackPanel Name="PhotosPanel" Spacing="4" Margin="0,16,0,0">
-        <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.Settings_Photos_Title}"/>
-        <RadioButton Name="PhotoModeResizeAndClean" GroupName="PhotoMode" Content="{x:Static res:Strings.Settings_Photos_Mode_ResizeAndClean}"
-                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.ResizeAndClean}}"/>
-        <RadioButton Name="PhotoModeCleanOnly" GroupName="PhotoMode" Content="{x:Static res:Strings.Settings_Photos_Mode_CleanOnly}"
-                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.CleanOnly}}"/>
-        <RadioButton Name="PhotoModeKeepOriginal" GroupName="PhotoMode" Content="{x:Static res:Strings.Settings_Photos_Mode_KeepOriginal}"
-                     IsChecked="{CompiledBinding Photos.Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.KeepOriginal}}"/>
-        <TextBlock Name="PhotoGpsWarning" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
-                   IsVisible="{CompiledBinding Photos.ShowsGpsWarning}" Text="{x:Static res:Strings.Settings_Photos_GpsWarning}"/>
-        <TextBlock Name="PhotoError" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
-                   IsVisible="{CompiledBinding Photos.ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                   Text="{CompiledBinding Photos.ErrorMessage}"/>
-      </StackPanel>
-
-      <!-- Chiave del dispositivo: solo dove c'e' un portachiavi (la decide la composizione) -->
-      <StackPanel Name="DeviceKeyPanel" Spacing="6" Margin="0,16,0,0" IsVisible="{CompiledBinding ShowDeviceKey}">
-        <TextBlock Name="DeviceKeyText" TextWrapping="Wrap" Text="{CompiledBinding DeviceKeyText}"/>
-        <Button Name="ForgetButton" HorizontalAlignment="Left" Content="{x:Static res:Strings.Settings_DeviceKey_Forget}"
-                IsEnabled="{CompiledBinding IsDeviceKeyRemembered}" Command="{CompiledBinding ForgetDeviceKeyCommand}"/>
-        <TextBlock Name="DeviceKeyError" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
-                   Text="{CompiledBinding DeviceKeyError}"/>
-      </StackPanel>
-    </StackPanel>
-  </ScrollViewer>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
 </UserControl>

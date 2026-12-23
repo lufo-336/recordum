@@ -54,8 +54,9 @@ public sealed partial class SessionBrickViewModel : ObservableObject
     partial void OnRestTimerSecondsChanged(int? value) => Raise();
     partial void OnTimerAutoPromptChanged(bool value) => Raise();
 
-    /// <summary>False when the session is on with a rest that is not positive.</summary>
-    public bool IsComplete => !HasSession || RestTimerSeconds is null or > 0;
+    /// <summary>False when the session is on without a named segment (nothing to go through: Configura refuses it too) or with
+    /// a rest that is not positive.</summary>
+    public bool IsComplete => !HasSession || (RestTimerSeconds is null or > 0) && Segments.Any(s => !string.IsNullOrWhiteSpace(s.Name));
 
     partial void OnIsAvailableChanged(bool value)
     {

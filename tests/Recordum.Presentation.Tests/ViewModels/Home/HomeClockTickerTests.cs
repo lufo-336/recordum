@@ -3,6 +3,7 @@ using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Services.Dtos;
 using Recordum.Core.Enums;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Home;
@@ -73,7 +74,7 @@ public class HomeClockTickerTests
 
         clock.Advance(new TimeSpan(20, 4, 12, 0));
         ticker.TickNow();
-        row.KeyFigureText.Should().Be("20g 4:12:09");
+        row.KeyFigureText.Should().Be(DurationFormat.FormatStopwatch(new TimeSpan(20, 4, 12, 9)));
     }
 
     private static HomeTreeRow ResistanceRow(Guid id, long sinceMs) =>

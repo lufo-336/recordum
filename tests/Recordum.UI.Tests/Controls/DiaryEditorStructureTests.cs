@@ -71,7 +71,8 @@ public class DiaryEditorStructureTests
         var rendered = Visual(editor, QuoteLine);
         rendered.GetVisualColumn(2).Should().Be(1, "i due caratteri di '> ' diventano la sola colonna della barra");
         rendered.VisualLength.Should().Be(docLine.Length - 1);
-        InlineControl<Border>(rendered).Width.Should().Be(3, "al posto di '> ' c'è la barra");
+        DiaryQuoteBars.Of(editor.TextArea.TextView, caretLine: -1).Should().ContainSingle("al posto di '> ' c'è la barra")
+            .Which.Top.Should().BeApproximately(rendered.VisualTop, 0.1);
 
         control.CaretOffset = docLine.Offset + 4;
         Settle();
@@ -91,7 +92,7 @@ public class DiaryEditorStructureTests
     }
 
     [AvaloniaFact]
-    public void A_tag_is_painted_in_the_accent_colour()
+    public void A_tag_is_painted_in_the_colour_of_the_habit()
     {
         var (editor, control, _) = Show();
         var docLine = editor.Document.GetLineByNumber(TagLine);
@@ -99,7 +100,7 @@ public class DiaryEditorStructureTests
         var visual = Visual(editor, TagLine);
 
         var element = visual.Elements.Single(e => e.RelativeTextOffset == tagColumn);
-        control.TryFindResource("Brush.Accent", control.ActualThemeVariant, out var accent).Should().BeTrue();
+        control.TryFindResource("Brush.HabitText", control.ActualThemeVariant, out var accent).Should().BeTrue();
         element.TextRunProperties.ForegroundBrush.Should().BeAssignableTo<ISolidColorBrush>()
             .Which.Color.Should().Be(((ISolidColorBrush)accent!).Color);
     }

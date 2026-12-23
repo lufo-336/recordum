@@ -2,9 +2,14 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Recordum.Presentation.ViewModels.HabitScreen.History;
 using Recordum.UI.Converters;
@@ -20,6 +25,7 @@ namespace Recordum.UI.Views.HabitScreen.History;
 public sealed class HeatGrid : Control
 {
     public const double Cell = 11, MaxCell = 18, Gap = 2, MonthsHeight = 16;
+    private const double ScrollBarRoom = 8;
 
     /// <summary>Lato della cella più lo spazio, con la larghezza di adesso.</summary>
     public double Pitch => _cell + Gap;
@@ -58,7 +64,7 @@ public sealed class HeatGrid : Control
     static HeatGrid()
     {
         AffectsMeasure<HeatGrid>(WeeksProperty);
-        AffectsRender<HeatGrid>(HabitColorProperty);
+        AffectsRender<HeatGrid>(HabitColorProperty, TextElement.FontFamilyProperty);
         FocusableProperty.OverrideDefaultValue<HeatGrid>(true);
         HorizontalAlignmentProperty.OverrideDefaultValue<HeatGrid>(Avalonia.Layout.HorizontalAlignment.Left);
         CursorProperty.OverrideDefaultValue<HeatGrid>(new Cursor(StandardCursorType.Hand));
@@ -90,11 +96,18 @@ public sealed class HeatGrid : Control
         if (_host is not null) _host.PropertyChanged += OnHostChanged;
     }
 
-    // Lo ScrollViewer misura il contenuto con larghezza infinita: la larghezza da riempire è la sua.
+    // Lo ScrollViewer misura il contenuto con larghezza infinita: la larghezza da riempire è la sua. Se cambia (si apre un'altra colonna
+    // accanto) oggi resta all'estremo destro: un anno che prima ci stava tutto si troverebbe fermo su gennaio.
     private void OnHostChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == BoundsProperty) InvalidateMeasure();
+        if (e.Property != BoundsProperty) return;
+        InvalidateMeasure();
+        if (_host is null || _shown is null || Math.Abs(_host.Offset.X - Math.Min(_placed, Room)) > 1) return;   // ha scorso da sé
+        _shown = null;
+        PostShowToday();
     }
+
+    private double Room => _host is null ? 0 : Math.Max(0, _host.Extent.Width - _host.Viewport.Width);
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -106,7 +119,9 @@ public sealed class HeatGrid : Control
     }
 
     private readonly List<HistoryDayCell> _cells = [];
-    private bool _attached;
+    private bool _attached, _showPending;
+    private (DateOnly From, DateOnly To)? _shown;
+    private double _placed;
 
     // La collezione è la stessa a ogni caricamento (svuotata e riempita): si ascolta anche lei, non solo la proprietà.
     private void Hook(object? weeks, bool on)
@@ -128,9 +143,71 @@ public sealed class HeatGrid : Control
         foreach (var c in _cells) c.PropertyChanged += OnCellChanged;
         InvalidateMeasure();
         InvalidateVisual();
+        if (_cells.Count > 0) PostShowToday();
     }
 
-    private void OnCellChanged(object? sender, PropertyChangedEventArgs e) => InvalidateVisual();
+    // Dopo la misura: prima, lo ScrollViewer non sa quanto è larga la mappa.
+    private void PostShowToday()
+    {
+        if (_showPending) return;
+        _showPending = true;
+        Dispatcher.UIThread.Post(ShowToday, DispatcherPriority.Loaded);
+    }
+
+    // Dove un anno non ci sta si apriva su gennaio, con i giorni fatti fuori vista: oggi va all'estremo destro, come in
+    // «Insieme»; un periodo passato mostra la sua fine. Una volta per periodo: chi sta guardando marzo e registra ci resta.
+    private void ShowToday()
+    {
+        _showPending = false;
+        var days = _cells.Where(c => c.InRange).ToList();
+        if (_host is null || Weeks is not { } weeks || days.Count == 0 || _shown == (days[0].Date, days[^1].Date)) return;
+        _shown = (days[0].Date, days[^1].Date);
+        var today = weeks.ToList().FindIndex(w => w.Any(c => c is { InRange: true, IsToday: true }));
+        var x = today < 0 ? Room : (today + 1) * Pitch - _host.Viewport.Width;
+        _host.Offset = _host.Offset.WithX(Math.Clamp(x, 0, Room));
+        _placed = _host.Offset.X;
+    }
+
+    private void OnCellChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        InvalidateVisual();
+        if (e.PropertyName is nameof(HistoryDayCell.IsSelected) or nameof(HistoryDayCell.AccessibleName)) Say();
+    }
+
+    // ---- lettore di schermo: la mappa è un controllo solo, e dice il giorno scelto (UX2A-7) ----
+
+    private string? _spoken;
+    private Peer? _peer;
+
+    private string? Spoken => _cells.FirstOrDefault(c => c is { IsSelected: true, InRange: true })?.AccessibleName;
+
+    // Una scelta passa per due cambi (via la vecchia, dentro la nuova): in mezzo non c'è niente da dire.
+    private void Say()
+    {
+        if (Spoken is not { } now || now == _spoken) return;
+        var before = _spoken;
+        _spoken = now;
+        _peer?.Say(before, now);
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer()
+    {
+        _spoken = Spoken;
+        return _peer = new Peer(this);
+    }
+
+    private sealed class Peer(HeatGrid owner) : ControlAutomationPeer(owner), IValueProvider
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+        protected override bool IsControlElementCore() => true;
+        protected override bool IsContentElementCore() => true;
+
+        public bool IsReadOnly => true;
+        public string? Value => ((HeatGrid)Owner).Spoken;
+        public void SetValue(string? value) => throw new InvalidOperationException("La mappa si legge soltanto.");
+
+        internal void Say(string? before, string now) => RaisePropertyChangedEvent(ValuePatternIdentifiers.ValueProperty, before, now);
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -138,7 +215,8 @@ public sealed class HeatGrid : Control
         var room = double.IsFinite(availableSize.Width) ? availableSize.Width : _host?.Bounds.Width ?? 0;
         _cell = count > 0 && room > 0 ? Math.Clamp(room / count - Gap, Cell, MaxCell) : Cell;
         Months = MonthsOf(Weeks);
-        return new Size(count * Pitch, Top + 7 * Pitch);
+        // Se si scorre, sotto resta il posto della barra: sennò passa sopra l'ultima riga di giorni.
+        return new Size(count * Pitch, Top + 7 * Pitch + (count * Pitch > room + 1 ? ScrollBarRoom : 0));
     }
 
     private static List<(int, string)> MonthsOf(IReadOnlyList<IReadOnlyList<HistoryDayCell>>? weeks)
@@ -159,7 +237,7 @@ public sealed class HeatGrid : Control
         var ink = this.TryFindResource("Brush.Ink", theme, out var i) && i is IBrush b ? b : Avalonia.Media.Brushes.Black;
         var selected = new Pen(ink, 2);
         var muted = this.TryFindResource("Brush.TextMuted", theme, out var m) && m is IBrush mb ? mb : Avalonia.Media.Brushes.Gray;
-        var typeface = new Typeface(FontFamily.Default);
+        var typeface = new Typeface(TextElement.GetFontFamily(this));
         var free = double.MinValue; // un nome che toccherebbe il precedente (celle strette) si salta
         foreach (var (column, text) in Months)
         {
@@ -167,7 +245,7 @@ public sealed class HeatGrid : Control
                 typeface, 11, muted);
             var x = column * Pitch + Gap / 2;
             if (x < free) continue;
-            context.DrawText(label, new Point(x, 0));
+            context.DrawText(label, new Point(x, MonthsHeight - 1 - label.Height)); // sotto il contorno del fuoco, che è di 2 px
             free = x + label.Width + 6;
         }
         var fills = Enumerable.Range(0, 5).Select(step => (IBrush?)Brushes.Convert([step, HabitColor, theme], typeof(IBrush), null,
@@ -208,10 +286,12 @@ public sealed class HeatGrid : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        ToolTip.SetTip(this, CellAt(e.GetPosition(this))?.Value);
+        // La data sempre: da un quadratino fra 365 non si capisce che giorno è.
+        ToolTip.SetTip(this, CellAt(e.GetPosition(this))?.AccessibleName);
     }
 
-    // Tastiera: ← → una settimana, ↑ ↓ un giorno, dal giorno scelto (o dall'ultimo del blocco).
+    // Tastiera: ← → una settimana, ↑ ↓ un giorno, dal giorno scelto. Se il giorno scelto è altrove, la prima freccia entra
+    // dall'ultimo giorno passato del blocco: l'ultimo e basta, nell'anno in corso, è il 31 dicembre.
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -219,8 +299,12 @@ public sealed class HeatGrid : Control
         if (step == 0 || !Selectable || Weeks is not { } weeks) return;
         var cells = weeks.SelectMany(w => w).Where(c => c.InRange).ToList();
         if (cells.Count == 0) return;
-        var from = cells.FirstOrDefault(c => c.IsSelected)?.Date ?? cells[^1].Date;
-        Choose(cells.FirstOrDefault(c => c.Date == from.AddDays(step)));
+        var next = cells.FirstOrDefault(c => c.IsSelected) is { } chosen
+            ? cells.FirstOrDefault(c => c.Date == chosen.Date.AddDays(step))
+            : cells.LastOrDefault(c => !c.IsFuture);
+        Choose(next);
+        if (next is { IsFuture: false })
+            this.BringIntoView(new Rect(weeks.ToList().FindIndex(w => w.Contains(next)) * Pitch, 0, Pitch, Bounds.Height));
         e.Handled = true;
     }
 }

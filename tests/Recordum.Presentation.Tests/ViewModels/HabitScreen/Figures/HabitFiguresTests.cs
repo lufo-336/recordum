@@ -27,6 +27,7 @@ public sealed class HabitFiguresTests : IDisposable
     private readonly FakeReferenceData _refData = new();
     private readonly FakeGoalService _goals = new();
     private readonly FakeHourlyDistributionQueryService _hourly = new();
+    private readonly FakeHabitSeriesQueryService _series = new();
     private readonly FakeClock _clock = new(new DateTimeOffset(2026, 10, 28, 10, 0, 0, TimeSpan.Zero));
     private readonly Guid _id = Guid.NewGuid();
 
@@ -41,7 +42,7 @@ public sealed class HabitFiguresTests : IDisposable
         CultureInfo.CurrentUICulture = _uiCulture;
     }
 
-    private HabitFiguresViewModel Vm() => new(_completions, _streaks, _abstinence, _metrics, _refData, _goals, _hourly, _clock);
+    private HabitFiguresViewModel Vm() => new(_completions, _streaks, _abstinence, _metrics, _refData, _goals, _hourly, _series, _clock);
 
     private HabitNode Node(HabitType type, DateTime? created = null) => new()
     {
@@ -50,6 +51,13 @@ public sealed class HabitFiguresTests : IDisposable
     };
 
     private static HabitConfig Daily() => new() { ScheduleType = ScheduleType.Daily };
+    private static HabitConfig Workout() => new() { ScheduleType = ScheduleType.Daily, Repeatable = true };
+
+    /// <summary>Le serie di un giorno, come le conta il servizio: ogni riga di una registrazione è una serie.</summary>
+    private void Sets(params (DateOnly Day, int Count)[] days)
+    {
+        foreach (var (day, count) in days) _series.Add(_id, SeriesWhat.Times, day, [.. Enumerable.Repeat(1m, count)]);
+    }
 
     private void Heat(params (DateOnly Day, int Count)[] cells)
         => _completions.HeatmapByHabit[_id] = cells.Select(c => new HeatmapCell(c.Day, c.Count)).ToList();
@@ -94,7 +102,7 @@ public sealed class HabitFiguresTests : IDisposable
         await vm.LoadAsync(Node(HabitType.Action), Daily(), HabitCase.Action, Boundary);
 
         Values(vm).Should().Equal("4", "12", "63%", "148");
-        vm.Items.Select(f => f.Caption).Should().Equal("di fila ora", "record di fila", "30 giorni", "in tutto");
+        vm.Items.Select(f => f.Caption).Should().Equal("giorni di fila", "record, giorni", "30 giorni", "in tutto");
     }
 
     [Fact]
@@ -124,6 +132,30 @@ public sealed class HabitFiguresTests : IDisposable
     }
 
     [Fact]
+    public async Task Three_times_a_week_kept_is_a_hundred_percent()
+    {
+        // «3 volte a settimana» rispettato per un mese: prima la testa diceva 43%, come se chiedesse tutti i giorni.
+        Heat(Days(Today.AddDays(-35), Today).Where(d => d.Item1.DayOfWeek is DayOfWeek.Tuesday or DayOfWeek.Thursday or DayOfWeek.Saturday).ToArray());
+
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Action), new HabitConfig { ScheduleType = ScheduleType.WeeklyX, ScheduleWeeklyTarget = 3 }, HabitCase.Action, Boundary);
+
+        vm.Items[2].Value.Should().Be("100%");
+    }
+
+    [Fact]
+    public async Task A_day_still_open_does_not_lower_the_percentage()
+    {
+        // Ventinove giorni su ventinove, oggi non ancora: la mattina la testa non deve dire 97%.
+        Heat(Days(Today.AddDays(-29), Today.AddDays(-1)).ToArray());
+
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Action), Daily(), HabitCase.Action, Boundary);
+
+        vm.Items[2].Value.Should().Be("100%");
+    }
+
+    [Fact]
     public async Task Action_pct_counts_only_scheduled_days()
     {
         Heat(Days(Today.AddDays(-29), Today).Where(d => d.Item1.DayOfWeek is DayOfWeek.Monday or DayOfWeek.Wednesday or DayOfWeek.Friday).ToArray());
@@ -146,13 +178,63 @@ public sealed class HabitFiguresTests : IDisposable
         cells.Add((new DateOnly(2025, 6, 1), 1932 - 29 * 6 - 5));
         Heat(cells.ToArray());
         _streaks.Runs.Add(new StreakRun(Today.AddDays(-8), Today, 9, IsCurrent: true));
-        _goals.Store[Guid.NewGuid()] = new Goal { HabitNodeId = _id, TargetValue = 8, PeriodType = GoalPeriodType.Rolling, RollingDays = 1 };
+        _goals.Store[Guid.NewGuid()] = new Goal { HabitNodeId = _id, TargetValue = 6, PeriodType = GoalPeriodType.Rolling, RollingDays = 1 };
 
         var vm = Vm();
         await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.CounterTap, Boundary);
 
-        Values(vm).Should().Equal("5", "6", "9", "1.932");
-        vm.DailyTarget.Should().Be(8);
+        Values(vm).Should().Equal("5", "6", "29", "1.932");
+        vm.Items[2].Caption.Should().Be("giorni a obiettivo");
+        vm.DailyTarget.Should().Be(6);
+    }
+
+    /// <summary>«9 giorni a obiettivo» con sei bicchieri su otto: contava i giorni con almeno un tocco. Sono quelli in cui
+    /// l'obiettivo è stato raggiunto; oggi, finché non c'è arrivato, non interrompe, e i giorni liberi si saltano.</summary>
+    [Fact]
+    public async Task Days_on_goal_are_the_days_that_reached_it()
+    {
+        // Oggi mercoledì 28: 26, 27 e 28 da otto in su, il 25 (domenica) sei.
+        Heat((Today.AddDays(-5), 9), (Today.AddDays(-3), 6), (Today.AddDays(-2), 8), (Today.AddDays(-1), 10), (Today, 3));
+        _streaks.Runs.Add(new StreakRun(Today.AddDays(-3), Today, 4, IsCurrent: true));
+        var goal = _goals.Store[Guid.NewGuid()] = new Goal { HabitNodeId = _id, TargetValue = 8, PeriodType = GoalPeriodType.Rolling, RollingDays = 1 };
+        async Task<(string, string)> RunAsync(HabitConfig config)
+        {
+            var vm = Vm();
+            await vm.LoadAsync(Node(HabitType.Counter), config, HabitCase.CounterTap, Boundary);
+            return (vm.Items[2].Value, vm.Items[2].Caption);
+        }
+
+        (await RunAsync(Daily())).Should().Be(("2", "giorni a obiettivo"));
+        (await RunAsync(new HabitConfig { ScheduleType = ScheduleType.SpecificDays, ScheduleDaysJson = """["Mon","Tue","Wed","Fri"]""" }))
+            .Should().Be(("3", "giorni a obiettivo"), "sabato e domenica non erano previsti: prima viene venerdì, con nove");
+        goal.TargetValue = 10;
+        (await RunAsync(Daily())).Should().Be(("1", "giorno a obiettivo"));
+
+        // Senza un obiettivo del giorno non c'è niente «a obiettivo»: sono i giorni di fila.
+        goal.RollingDays = 7;
+        (await RunAsync(Daily())).Should().Be(("4", "giorni di fila"));
+        _goals.Store.Clear();
+        (await RunAsync(Daily())).Should().Be(("4", "giorni di fila"));
+        (await RunAsync(new HabitConfig { ScheduleType = ScheduleType.WeeklyX, ScheduleWeeklyTarget = 3, StreakMode = StreakMode.Weekly }))
+            .Should().Be(("4", "settimane di fila"));
+    }
+
+    /// <summary>Il primo giorno di chiunque: «1 giorni di fila».</summary>
+    [Theory]
+    [InlineData(StreakMode.Daily, 1, "giorno di fila")]
+    [InlineData(StreakMode.Weekly, 1, "settimana di fila")]
+    [InlineData(StreakMode.Daily, 0, "giorni di fila")]
+    [InlineData(StreakMode.Daily, 2, "giorni di fila")]
+    public async Task One_day_in_a_row_is_one_day(StreakMode mode, int length, string caption)
+    {
+        if (length > 0) _streaks.Runs.Add(new StreakRun(Today.AddDays(1 - length), Today, length, IsCurrent: true));
+        var config = new HabitConfig { ScheduleType = ScheduleType.Daily, StreakMode = mode };
+        foreach (var (type, @case, at) in new[] { (HabitType.Action, HabitCase.Action, 0), (HabitType.Counter, HabitCase.Measured, 1), (HabitType.Counter, HabitCase.Session, 1), (HabitType.Journal, HabitCase.Journal, 1), (HabitType.Counter, HabitCase.CounterTap, 2) })
+        {
+            var vm = Vm();
+            await vm.LoadAsync(Node(type), config, @case, Boundary);
+            (vm.Items[at].Value, vm.Items[at].Caption).Should().Be((length.ToString(CultureInfo.CurrentCulture), caption), "{0}", @case);
+        }
     }
 
     [Fact]
@@ -257,6 +339,36 @@ public sealed class HabitFiguresTests : IDisposable
         vm.Items[0].Value.Should().Be("ok");
     }
 
+    /// <summary>Il primo giorno di un diario era «1 voci», quello di una corsa «1 volte oggi»: una cosa sola si dice al singolare.</summary>
+    [Theory]
+    [InlineData("it-IT", "voce della settimana, voce", "serie oggi, serie in tutto, giorno a settimana, seduta", "volta oggi, volta in tutto", "ricaduta in 90 g")]
+    [InlineData("en-US", "entry this week, entry", "set today, set in total, day a week, session", "time today, time in total", "relapse in 90 days")]
+    public async Task One_of_something_is_said_as_one(string culture, string diary, string sets, string times, string lapses)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo(culture);
+        async Task<IReadOnlyList<HabitFigure>> Of(HabitType type, HabitCase @case, HabitConfig config, DateTime? created = null)
+        {
+            var vm = Vm();
+            await vm.LoadAsync(Node(type, created), config, @case, Boundary);
+            return vm.Items;
+        }
+
+        Heat((Today, 1));
+        Sets((Today, 1));
+        Metric("note", MetricType.Text);
+        var week = Today.AddDays(-6).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);   // una settimana sola: un giorno a settimana
+        var ended = _clock.UtcNow.AddDays(-2);
+        _abstinence.Periods[_id] = [new AbstinencePeriod { HabitNodeId = _id, StartedAtMs = Ms(ended.AddDays(-1)), EndedAtMs = Ms(ended) }];
+
+        var journal = await Of(HabitType.Journal, HabitCase.Journal, Daily());
+        string.Join(", ", journal[0].Caption, journal[2].Caption).Should().Be(diary);
+        (await Of(HabitType.Counter, HabitCase.Series, Workout(), week)).Should().OnlyContain(f => f.Value == "1")
+            .And.Subject.Select(f => f.Caption).Should().Equal(sets.Split(", "));
+        var run = await Of(HabitType.Counter, HabitCase.Series, Daily());
+        string.Join(", ", run[0].Caption, run[3].Caption).Should().Be(times);
+        (await Of(HabitType.Resistance, HabitCase.Abstinence, Daily()))[2].Should().Be(new HabitFigure("1", lapses));
+    }
+
     [Fact]
     public async Task Journal_has_three_figures()
     {
@@ -268,7 +380,7 @@ public sealed class HabitFiguresTests : IDisposable
         await vm.LoadAsync(Node(HabitType.Journal), Daily(), HabitCase.Journal, Boundary);
 
         Values(vm).Should().Equal("3", "3", "10");
-        vm.Items.Select(f => f.Caption).Should().Equal("voci della settimana", "di fila", "voci");
+        vm.Items.Select(f => f.Caption).Should().Equal("voci della settimana", "giorni di fila", "voci");
     }
 
     [Fact]
@@ -288,7 +400,7 @@ public sealed class HabitFiguresTests : IDisposable
     {
         var vm = Vm();
         await vm.LoadAsync(Node(HabitType.Action, new DateTime(2026, 10, 28, 8, 0, 0, DateTimeKind.Utc)), Daily(), HabitCase.Action, Boundary);
-        Values(vm).Should().Equal("0", "0", "0%", "0");
+        Values(vm).Should().Equal(new[] { "0", "0", "—", "0" }, "il primo giorno è ancora aperto: non c'è niente da giudicare");
 
         Heat(Days(Today.AddDays(-4), Today).ToArray());
         await vm.LoadAsync(Node(HabitType.Action, new DateTime(2026, 10, 24, 8, 0, 0, DateTimeKind.Utc)), Daily(), HabitCase.Action, Boundary);
@@ -309,6 +421,19 @@ public sealed class HabitFiguresTests : IDisposable
         await vm.LoadAsync(Node(HabitType.Action), Daily(), HabitCase.Action, Boundary);
 
         vm.UsualHour.Should().Be("19:00");
+    }
+
+    [Fact]
+    public async Task One_record_is_not_a_usual_hour()
+    {
+        _hourly.Minutes = [21 * 60 + 50];
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Action), Daily(), HabitCase.Action, Boundary);
+        vm.UsualHour.Should().BeNull("una volta non è «di solito»");
+
+        _hourly.Minutes = [.. Enumerable.Repeat(21 * 60 + 50, 5)];
+        await vm.LoadAsync(Node(HabitType.Action), Daily(), HabitCase.Action, Boundary);
+        vm.UsualHour.Should().Be("22:00", "le 21:50 sono verso le 22, non verso le 21");
     }
 
     [Fact]
@@ -370,6 +495,46 @@ public sealed class HabitFiguresTests : IDisposable
         vm.Items[3].Value.Should().Be("96");
     }
 
+    /// <summary>Un tempo con un obiettivo diceva «1,5» e basta: uno e mezzo che cosa? Le cifre accanto dicono «90 min».</summary>
+    [Fact]
+    public async Task Measured_time_with_a_goal_says_minutes_like_the_figures_next_to_it()
+    {
+        var hours = new UnitOfMeasure { Id = Guid.NewGuid(), Code = "hours", Name = "Hours", Symbol = "h", IsOfficial = true };
+        _refData.Units.Add(hours);
+        var time = Metric("tempo", MetricType.Seconds);
+        time.UnitOfMeasureId = hours.Id;
+        Record(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), null, (time, 5400));
+        _completions.DailySumByKey[(_id, time.Id)] = [new DailyValue(Today, 5400)];
+        _goals.Store[Guid.NewGuid()] = new Goal
+        {
+            HabitNodeId = _id, TargetValue = 3, MetricDefinitionId = time.Id, PeriodType = GoalPeriodType.Rolling, RollingDays = 7,
+        };
+
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Measured, Boundary);
+
+        vm.Items[0].Value.Should().Be("90 min");
+        vm.Items[1].Value.Should().Be("50%");
+        vm.Items[3].Value.Should().Be("90 min");
+    }
+
+    [Fact]
+    public async Task A_goal_since_always_counts_what_was_recorded_before_the_habit_was_made()
+    {
+        var pages = Metric("pagine", MetricType.Integer);
+        Record(new DateTimeOffset(2024, 12, 20, 12, 0, 0, TimeSpan.Zero), null, (pages, 60));
+        Record(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), null, (pages, 36));
+        _completions.DailySumByKey[(_id, pages.Id)] = [new DailyValue(new DateOnly(2024, 12, 20), 60), new DailyValue(Today, 36)];
+        _goals.Store[Guid.NewGuid()] = new Goal { HabitNodeId = _id, TargetValue = 192, MetricDefinitionId = pages.Id, PeriodType = GoalPeriodType.Open };
+
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Measured, Boundary, start: new DateOnly(2024, 12, 20));
+
+        vm.Items[0].Value.Should().Be("96", "«in tutto», accanto, dice 96");
+        vm.Items[1].Value.Should().Be("50%");
+        vm.Items[3].Value.Should().Be("96");
+    }
+
     [Fact]
     public async Task Measured_without_goal()
     {
@@ -380,7 +545,7 @@ public sealed class HabitFiguresTests : IDisposable
         var vm = Vm();
         await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Measured, Boundary);
 
-        vm.Items.Select(f => f.Caption).Should().Equal("oggi", "di fila ora", "media al giorno", "in tutto");
+        vm.Items.Select(f => f.Caption).Should().Equal("oggi", "giorno di fila", "media al giorno", "in tutto");
         vm.Items.Select(f => f.Value).Should().Equal("20", "1", "0,7", "20");
     }
 
@@ -396,37 +561,74 @@ public sealed class HabitFiguresTests : IDisposable
         vm.Items[0].Value.Should().Be("25 min");
     }
 
+    /// <summary>Quattro serie in una registrazione sola sono quattro serie: prima la testa diceva «1».</summary>
     [Fact]
-    public async Task Series_volume_is_the_first_quantity_field()
+    public async Task Sets_are_counted_even_when_they_are_in_one_record()
     {
         var reps = Metric("ripetizioni", MetricType.Integer, 0);
-        var kg = Metric("kg", MetricType.Decimal, 1);
-        for (var i = 0; i < 4; i++)
-            Record(new DateTimeOffset(2026, 10, 28, 9, i, 0, TimeSpan.Zero), null, (reps, 10), (kg, 40));
-        Heat((Today, 4), (Today.AddDays(-2), 3), (new DateOnly(2026, 9, 1), 2));
+        Metric("kg", MetricType.Decimal, 1);
+        Heat((Today, 1), (Today.AddDays(-2), 1), (new DateOnly(2026, 9, 1), 1));
+        Sets((Today, 4), (Today.AddDays(-2), 3), (new DateOnly(2026, 9, 1), 2));
         _completions.DailySumByKey[(_id, reps.Id)] = [new DailyValue(Today, 40)];
 
         var vm = Vm();
-        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Series, Boundary);
+        await vm.LoadAsync(Node(HabitType.Counter), Workout(), HabitCase.Series, Boundary);
 
-        vm.Items[0].Value.Should().Be("4");
-        vm.Items[1].Value.Should().Be("40");
-        vm.Items[1].Caption.Should().Be("ripetizioni oggi");
-        vm.Items[2].Value.Should().Be("0,5");   // 2 giorni negli ultimi 28 = 0,5 a settimana
-        vm.Items[3].Value.Should().Be("3");     // sedute = giorni con registrazioni
+        vm.Items.Select(f => (f.Value, f.Caption)).Should().Equal(
+            ("4", "serie oggi"), ("40", "ripetizioni oggi"),
+            ("0,5", "giorni a settimana"),   // 2 giorni negli ultimi 28
+            ("3", "sedute"));                // giorni con registrazioni
     }
 
     [Fact]
-    public async Task Series_without_quantity_shows_total_sets()
+    public async Task Sets_without_a_quantity_say_how_many_in_all()
     {
         Metric("note", MetricType.Text);
-        Heat((Today, 2), (Today.AddDays(-1), 3));
+        Sets((Today, 2), (Today.AddDays(-1), 3));
+
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Counter), Workout(), HabitCase.Series, Boundary);
+
+        (vm.Items[1].Value, vm.Items[1].Caption).Should().Be(("5", "serie in tutto"));
+    }
+
+    /// <summary>Una corsa con distanza e durata non si fa a serie: si fa una volta, o due.</summary>
+    [Fact]
+    public async Task Two_measures_together_are_not_sets()
+    {
+        var km = Metric("Distanza", MetricType.Decimal, 0);
+        Metric("Durata", MetricType.Seconds, 1);
+        Sets((Today, 1), (Today.AddDays(-2), 2));
+        _completions.DailySumByKey[(_id, km.Id)] = [new DailyValue(Today, 8.5m)];
 
         var vm = Vm();
         await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Series, Boundary);
+        vm.Items.Select(f => (f.Value, f.Caption)).Should().Equal(("1", "volta oggi"), ("8,5", "Distanza oggi"), ("0,5", "giorni a settimana"), ("3", "volte in tutto"));
 
-        vm.Items[1].Value.Should().Be("5");
-        vm.Items[1].Caption.Should().Be("serie in tutto");
+        _metrics.Store.Clear();
+        Metric("note", MetricType.Text);
+        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Series, Boundary);
+        (vm.Items[1].Value, vm.Items[1].Caption).Should().Be(("oggi", "Ultima volta"));
+    }
+
+    /// <summary>Con «conta le settimane» il motore dà settimane: «3 giorni di fila» sarebbe falso.</summary>
+    [Theory]
+    [InlineData(HabitType.Action, HabitCase.Action, 0)]
+    [InlineData(HabitType.Journal, HabitCase.Journal, 1)]
+    [InlineData(HabitType.Counter, HabitCase.Measured, 1)]
+    [InlineData(HabitType.Counter, HabitCase.Session, 1)]
+    public async Task A_streak_counted_in_weeks_says_weeks(HabitType type, HabitCase c, int at)
+    {
+        _streaks.Runs.Add(new StreakRun(Today.AddDays(-20), Today, 3, IsCurrent: true));
+        var config = new HabitConfig { ScheduleType = ScheduleType.WeeklyX, ScheduleWeeklyTarget = 3, StreakMode = StreakMode.Weekly };
+        var vm = Vm();
+        await vm.LoadAsync(Node(type), config, c, Boundary);
+        (vm.Items[at].Value, vm.Items[at].Caption).Should().Be(("3", "settimane di fila"));
+        if (c == HabitCase.Action) vm.Items[1].Caption.Should().Be("record, settimane");
+
+        config.StreakMode = StreakMode.Daily;
+        await vm.LoadAsync(Node(type), config, c, Boundary);
+        vm.Items[at].Caption.Should().Be("giorni di fila");
     }
 
     [Fact]
@@ -443,7 +645,7 @@ public sealed class HabitFiguresTests : IDisposable
         await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Session, Boundary);
 
         vm.Items.Select(f => f.Value).Should().Equal("12 min", "2", "20 min", "10 h");
-        vm.Items.Select(f => f.Caption).Should().Equal("oggi", "di fila", "media 30 g", "in tutto");
+        vm.Items.Select(f => f.Caption).Should().Equal("oggi", "giorni di fila", "media 30 g", "in tutto");
     }
 
     private static long Ms(DateTimeOffset t) => t.ToUnixTimeMilliseconds();
@@ -467,7 +669,7 @@ public sealed class HabitFiguresTests : IDisposable
         vm.Items[1].Value.Should().Be("41 g");
         vm.Items[2].Value.Should().Be("1");
         vm.Items[3].Value.Should().Be("63 g");
-        vm.Items.Select(f => f.Caption).Should().Equal("adesso", "il più lungo", "ricadute in 90 g", "giorni liberi in tutto");
+        vm.Items.Select(f => f.Caption).Should().Equal("adesso", "il più lungo", "ricaduta in 90 g", "giorni liberi in tutto");
         vm.UsualHour.Should().BeNull();
     }
 
@@ -479,5 +681,100 @@ public sealed class HabitFiguresTests : IDisposable
 
         vm.Items[0].Value.Should().Be(Recordum.Presentation.Resources.Strings.Abstinence_NotStarted);
         vm.Items.Skip(1).Select(f => f.Value).Should().Equal("0 g", "0", "0 g");
+    }
+
+    [Fact]
+    public async Task Abstinence_zero_duration_period_does_not_count_as_lapse()
+    {
+        var day1 = new DateTimeOffset(2026, 10, 20, 10, 0, 0, TimeSpan.Zero);
+        var day3 = new DateTimeOffset(2026, 10, 22, 14, 0, 0, TimeSpan.Zero);
+        _abstinence.Periods[_id] =
+        [
+            new AbstinencePeriod { HabitNodeId = _id, StartedAtMs = Ms(day1), EndedAtMs = null },
+            new AbstinencePeriod { HabitNodeId = _id, StartedAtMs = Ms(day3), EndedAtMs = Ms(day3) },
+        ];
+        _abstinence.States[_id] = new AbstinenceState(AbstinenceStatus.Abstaining, Ms(day1), null);
+
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Resistance), Daily(), HabitCase.Abstinence, Boundary);
+
+        vm.Items[2].Value.Should().Be("0", "un periodo a durata zero non è una ricaduta");
+        vm.Items[3].Value.Should().Be("8 g");
+    }
+
+    [Fact]
+    public async Task Free_habit_shows_last_seen_and_this_week_instead_of_streak()
+    {
+        // Today = mercoledì 2026-10-28 → lunedì della settimana corrente = 2026-10-26.
+        // Due registrazioni in settimana (26 e 28), una più vecchia (18).
+        Heat((Today.AddDays(-10), 1), (Today.AddDays(-2), 1), (Today, 1));
+        var free = new HabitConfig { ScheduleType = ScheduleType.Free };
+        var vm = Vm();
+
+        // Action Libera: Ultima volta + Questa settimana + in tutto (niente serie né Pct30).
+        await vm.LoadAsync(Node(HabitType.Action), free, HabitCase.Action, Boundary);
+        Values(vm).Should().Equal("oggi", "2", "3");
+        vm.Items.Select(f => f.Caption).Should().Equal("Ultima volta", "Questa settimana", "in tutto");
+
+        // CounterTap Libero con un Goal salvato: niente DailyTarget, Ultima volta al posto di GoalStreak.
+        _goals.Store[Guid.NewGuid()] = new Goal { HabitNodeId = _id, TargetValue = 8, PeriodType = GoalPeriodType.Rolling, RollingDays = 1 };
+        await vm.LoadAsync(Node(HabitType.Counter), free, HabitCase.CounterTap, Boundary);
+        vm.DailyTarget.Should().BeNull();
+        vm.Items[2].Caption.Should().Be("Ultima volta");
+        vm.Items[2].Value.Should().Be("oggi");
+
+        // Measured Libero con un Goal salvato: niente obiettivo, Ultima volta al posto della serie.
+        var pages = Metric("pagine", MetricType.Integer);
+        _completions.DailySumByKey[(_id, pages.Id)] = [new DailyValue(Today, 20)];
+        await vm.LoadAsync(Node(HabitType.Counter), free, HabitCase.Measured, Boundary);
+        vm.Items.Select(f => f.Caption).Should().Equal("oggi", "Ultima volta", "media al giorno", "in tutto");
+        vm.Items[1].Value.Should().Be("oggi");
+
+        // Journal Libero: Ultima volta al posto di Serie.
+        await vm.LoadAsync(Node(HabitType.Journal), free, HabitCase.Journal, Boundary);
+        vm.Items[1].Caption.Should().Be("Ultima volta");
+
+        // Session Libero: Ultima volta al posto di Serie.
+        Record(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero), 600);
+        await vm.LoadAsync(Node(HabitType.Counter), free, HabitCase.Session, Boundary);
+        vm.Items[1].Caption.Should().Be("Ultima volta");
+        vm.Items[1].Value.Should().Be("ieri");
+    }
+
+    /// <summary>Dopo la prima mezz'ora di studio «0,5 h in tutto» accanto a «30 min oggi», e dopo due minuti «0 h»: sotto l'ora il
+    /// totale parla in minuti come le altre cifre.</summary>
+    [Fact]
+    public async Task A_session_total_under_an_hour_is_in_minutes()
+    {
+        async Task<string> TotalOfAsync(int seconds)
+        {
+            _completions.Store.Clear();
+            Record(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), seconds);
+            var vm = Vm();
+            await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Session, Boundary);
+            return vm.Items[3].Value;
+        }
+
+        (await TotalOfAsync(3)).Should().Be("3 s");
+        (await TotalOfAsync(1800)).Should().Be("30 min");
+        (await TotalOfAsync(3599)).Should().Be("1 h", "59 minuti e 59 secondi non sono 60 minuti");
+        (await TotalOfAsync(5400)).Should().Be("1,5 h");
+    }
+
+    [Fact]
+    public async Task Session_under_one_minute_shows_seconds_and_zero_stays_minutes()
+    {
+        var vm = Vm();
+        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Session, Boundary);
+        vm.Items[0].Value.Should().Be("0 min");
+
+        Record(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), 9);
+        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Session, Boundary);
+        vm.Items[0].Value.Should().Be("9 s");
+
+        _completions.Store.Clear();
+        Record(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), 90);
+        await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Session, Boundary);
+        vm.Items[0].Value.Should().Be("2 min");
     }
 }

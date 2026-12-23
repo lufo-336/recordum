@@ -24,7 +24,7 @@
   <StackPanel Spacing="8">
     <StackPanel Spacing="2">
       <TextBlock Classes="caption" Text="{x:Static res:Strings.HabitBuilder_NewUnit_Name}"/>
-      <TextBox x:Name="NameBox" Text="{CompiledBinding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+      <TextBox x:Name="NameBox" AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_NewUnit_Name}" Text="{CompiledBinding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                IsReadOnly="{CompiledBinding IsReadOnly}" MaxLength="100"/>
       <ItemsControl x:Name="NameErrorList" ItemsSource="{CompiledBinding NameErrors}">
       <ItemsControl.ItemTemplate>

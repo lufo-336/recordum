@@ -3,6 +3,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Theming;
 using Recordum.Presentation.Services;
+using Recordum.Presentation.ViewModels.Settings;
 using Recordum.Presentation.ViewModels.Backup;
 using Recordum.Presentation.ViewModels.Export;
 using Recordum.Presentation.ViewModels.HabitBuilder;
@@ -24,7 +25,7 @@ public static class ShellDoubles
         services.AddSingleton<IApplicationLifetime, FakeApplicationLifetime>();
         services.AddSingleton<IConfirmationDialog, FakeConfirmationDialog>();
         services.AddSingleton<IHabitTemplatePickerLauncher, FakeHabitTemplatePickerLauncher>();
-        services.AddSingleton<IHabitBuilderLauncher, StubHabitBuilderLauncher>();
+        services.AddSingleton<IHabitBuilderLauncher, FakeHabitBuilderLauncher>();
         services.AddSingleton<ISettingsWindowLauncher, FakeSettingsWindowLauncher>();
         services.AddSingleton<IExportDialogLauncher, FakeExportDialogLauncher>();
         services.AddSingleton<IBackupDialogLauncher, FakeBackupDialogLauncher>();
@@ -33,24 +34,31 @@ public static class ShellDoubles
         services.AddSingleton<IOpenFileDialog, FakeOpenFileDialog>();
         services.AddSingleton<IFolderPicker, FakeFolderPicker>();
         services.AddSingleton<IFolderOpener, FakeFolderOpener>();
+        services.AddSingleton<ICameraCapture, StubCameraCapture>();
+        services.AddSingleton<IHabitNavigator, StubHabitNavigator>();
         services.AddSingleton<IClipboard, StubClipboard>();
+        services.AddSingleton(ShortcutList.None);
         services.AddSingleton<IScreenColorPicker, FakeScreenColorPicker>();
         services.AddSingleton<IAutoBackupKeyStore, FakeAutoBackupKeyStore>();
         services.AddSingleton<IEditorAvailability>(new FakeEditorAvailability(available: false));
         return services;
     }
 
-    private sealed class StubHabitBuilderLauncher : IHabitBuilderLauncher
-    {
-        public Task<Guid?> LaunchAsync(Guid? parentId = null, CancellationToken ct = default) =>
-            Task.FromResult<Guid?>(null);
-
-        public Task<Guid?> LaunchFromTemplateAsync(Guid templateId, Guid? parentId = null, CancellationToken ct = default) =>
-            Task.FromResult<Guid?>(null);
-    }
-
     private sealed class StubClipboard : IClipboard
     {
         public void SetText(string text) { }
+    }
+
+    private sealed class StubHabitNavigator : IHabitNavigator
+    {
+        public Task OpenHabitAtDayAsync(Guid habitNodeId, string title, DateOnly day) => Task.CompletedTask;
+    }
+
+    private sealed class StubCameraCapture : ICameraCapture
+    {
+        public bool IsAvailable => false;
+
+        public Task<CameraCaptureResult> CaptureAsync(CancellationToken ct = default) =>
+            Task.FromResult(new CameraCaptureResult(CameraCaptureStatus.Unavailable));
     }
 }

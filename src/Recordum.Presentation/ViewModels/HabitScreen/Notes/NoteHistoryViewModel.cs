@@ -19,13 +19,13 @@ public sealed partial class NoteHistoryViewModel(INoteService notes) : Observabl
 
     public event EventHandler? Restored;
 
-    public async Task LoadAsync(Guid noteId, CancellationToken ct = default)
+    public async Task LoadAsync(Guid noteId, TimeZoneInfo zone, CancellationToken ct = default)
     {
         _noteId = noteId;
         var versions = await notes.ListVersionsAsync(noteId, ct).ConfigureAwait(true);
         Versions.Clear();
         for (var i = 0; i < versions.Count; i++)
-            Versions.Add(new NoteVersionRowViewModel(versions[i], isCurrent: i == 0));
+            Versions.Add(new NoteVersionRowViewModel(versions[i], isCurrent: i == 0, zone));
         SelectedVersion = Versions.FirstOrDefault();
     }
 
@@ -35,12 +35,12 @@ public sealed partial class NoteHistoryViewModel(INoteService notes) : Observabl
         RestoreCommand.NotifyCanExecuteChanged();
     }
 
-    private bool CanRestore() => SelectedVersion is not null;
+    private bool CanRestore() => SelectedVersion is { IsCurrent: false };
 
     [RelayCommand(CanExecute = nameof(CanRestore))]
     private async Task Restore(CancellationToken ct)
     {
-        if (SelectedVersion is not { } v) return;
+        if (SelectedVersion is not { IsCurrent: false } v) return;
         await notes.RestoreVersionAsync(_noteId, v.Id, ct).ConfigureAwait(true);
         Restored?.Invoke(this, EventArgs.Empty);
     }

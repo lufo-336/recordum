@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:home="using:Recordum.Presentation.ViewModels.Home"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PhoneUndoToast"
+             x:DataType="home:UndoToastViewModel"
+             IsVisible="{CompiledBinding IsVisible, FallbackValue=False}">
+  <UserControl.Styles>
+    <Style Selector="Button#UndoButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button#UndoButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+      <Setter Property="Opacity" Value="0.8"/>
+    </Style>
+    <Style Selector="Button#UndoButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+      <Setter Property="Opacity" Value="0.5"/>
+    </Style>
+  </UserControl.Styles>
+  <Border x:Name="ToastBar"
+          Margin="10,4,10,6"
+          Padding="14,2,6,2"
+          CornerRadius="10"
+          Background="{DynamicResource Brush.Ink}">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="MessageText"
+                 Grid.Column="0"
+                 Text="{CompiledBinding Message}"
+                 Foreground="{DynamicResource Brush.OnInk}"
+                 FontSize="{StaticResource FontSize.Body}"
+                 TextTrimming="CharacterEllipsis"
+                 VerticalAlignment="Center"/>
+      <Button x:Name="UndoButton"
+              Grid.Column="1"
+              Margin="8,0,0,0"
+              MinHeight="40"
+              Padding="12,8"
+              Background="Transparent"
+              BorderBrush="Transparent"
+              BorderThickness="0"
+              Foreground="{DynamicResource Brush.OnInk}"
+              FontSize="{StaticResource FontSize.Body}"
+              FontWeight="SemiBold"
+              VerticalAlignment="Center"
+              VerticalContentAlignment="Center"
+              HorizontalContentAlignment="Center"
+              Cursor="Hand"
+              Command="{CompiledBinding UndoCommand}"
+              Content="{x:Static res:Strings.Undo_Action}"/>
+    </Grid>
+  </Border>
+</UserControl>

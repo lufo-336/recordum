@@ -87,6 +87,70 @@ public class TagsSectionViewModelTests
         _tags.Attachments.Should().Contain((_node.Id, tagB.Id));
     }
 
+    /// <summary>Un tag d'abitudine si poteva solo scegliere: senza passare dal diario non se ne creava nessuno.</summary>
+    [Theory]
+    [InlineData("salute")]
+    [InlineData("  #salute ")]
+    public async Task A_new_name_makes_a_tag_and_puts_it_on_the_habit(string typed)
+    {
+        var sut = await CreateSutAsync("alba", "sport");
+        sut.NewTag = typed;
+
+        await sut.AddTagCommand.ExecuteAsync(null);
+
+        sut.AvailableTags.Select(c => (c.Name, c.IsSelected)).Should().Equal(("alba", false), ("salute", true), ("sport", false));
+        var made = _tags.Tags.Values.Single(t => t.Name == "salute");
+        _tags.Attachments.Should().Equal((_node.Id, made.Id));
+        sut.NewTag.Should().BeEmpty("la casella è pronta per il prossimo");
+        sut.Summary.Should().Be("salute");
+    }
+
+    [Fact]
+    public async Task A_name_that_exists_is_picked_whatever_its_capitals()
+    {
+        var sut = await CreateSutAsync("Salute");
+        sut.NewTag = "salute";
+        await sut.AddTagCommand.ExecuteAsync(null);
+        _tags.Tags.Should().ContainSingle();
+        sut.AvailableTags.Single().IsSelected.Should().BeTrue();
+
+        sut.NewTag = "SALUTE";
+        await sut.AddTagCommand.ExecuteAsync(null);
+        sut.AvailableTags.Single().IsSelected.Should().BeTrue("scriverlo di nuovo non lo toglie");
+        sut.NewTag.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_tag_born_meanwhile_in_the_diary_is_not_made_twice()
+    {
+        var sut = await CreateSutAsync();
+        var born = await _tags.CreateAsync(new Tag { Name = "mare" });
+        sut.NewTag = "Mare";
+        await sut.AddTagCommand.ExecuteAsync(null);
+        _tags.Tags.Should().ContainSingle();
+        _tags.Attachments.Should().Equal((_node.Id, born));
+        sut.AvailableTags.Single().Name.Should().Be("mare");
+    }
+
+    [Theory]
+    [InlineData("due parole")]
+    [InlineData("2026")]
+    [InlineData("a.b")]
+    public async Task A_name_the_diary_could_not_read_back_is_refused_with_the_reason(string typed)
+    {
+        var sut = await CreateSutAsync();
+        sut.NewTag = typed;
+        await sut.AddTagCommand.ExecuteAsync(null);
+        _tags.Tags.Should().BeEmpty();
+        sut.Status.Should().Be(Recordum.Presentation.ViewModels.HabitEditor.EditorStatus.Error);
+        sut.ErrorMessage.Should().Be(Recordum.Presentation.Resources.Strings.Editor_Error_TagName);
+        sut.NewTag.Should().Be(typed, "si corregge, non si riscrive");
+
+        sut.NewTag = "";
+        await sut.AddTagCommand.ExecuteAsync(null);
+        sut.Status.Should().Be(Recordum.Presentation.ViewModels.HabitEditor.EditorStatus.Idle, "svuotata la casella non c'è più niente di sbagliato");
+    }
+
     [Fact]
     public async Task ToggleTagCommand_adds_then_removes_via_SetTagsAsync()
     {

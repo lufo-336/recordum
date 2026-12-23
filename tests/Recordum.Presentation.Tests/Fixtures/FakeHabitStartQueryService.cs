@@ -6,6 +6,8 @@ public sealed class FakeHabitStartQueryService : IHabitStartQueryService
 {
     public DateOnly? Start { get; set; }
 
+    public Dictionary<Guid, DateOnly> PerHabit { get; } = [];
+
     public ValueTask<DateOnly> GetStartDayAsync(Guid habitNodeId, CancellationToken ct = default)
-        => new(Start ?? DateOnly.FromDayNumber(0));
+        => new(PerHabit.TryGetValue(habitNodeId, out var own) ? own : Start ?? DateOnly.FromDayNumber(0));
 }

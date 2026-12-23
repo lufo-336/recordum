@@ -32,7 +32,7 @@
     <Path Classes="emptyicon"
           Classes.archived="{CompiledBinding ActiveTab, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:HomeTab.Archived}}"
           Classes.trash="{CompiledBinding ActiveTab, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static vm:HomeTab.Trash}}"
-          Width="46" Height="46" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,16"
+          MaxWidth="46" MaxHeight="46" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,16"
           Opacity="0.45"
           Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.4"
           StrokeLineCap="Round" StrokeJoin="Round"/>

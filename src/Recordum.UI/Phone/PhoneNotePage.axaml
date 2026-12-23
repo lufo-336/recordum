@@ -1,0 +1,290 @@
+<ContentPage xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen.Notes"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:conv="using:Recordum.UI.Converters"
+             xmlns:c="using:Recordum.UI.Controls"
+             xmlns:local="using:Recordum.UI.Phone"
+             x:Class="Recordum.UI.Phone.PhoneNotePage"
+             x:DataType="vm:NotesViewModel"
+             Background="{DynamicResource Brush.Background}">
+  <!-- La nota a tutto schermo sul telefono (TEL5-16, mockup A): stessa intestazione e stesso editor del diario
+       (PhoneDiaryPage), con le foto sopra la barra e la barra sopra la tastiera. Nessuna riscrittura riflessa del testo
+       verso la vista (IME Android); la pagina non possiede il ViewModel. -->
+  <ContentPage.Styles>
+    <Style Selector="TextBox#EditorBox">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="TextBox#EditorBox:pointerover, TextBox#EditorBox:focus">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="TextBox#EditorBox:pointerover /template/ Border#PART_BorderElement, TextBox#EditorBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="ListBox#VersionsList > ListBoxItem" x:DataType="vm:NoteVersionRowViewModel">
+      <Setter Property="AutomationProperties.Name" Value="{CompiledBinding AccessibleName}"/>
+    </Style>
+    <Style Selector="Button#SaveButton">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Label}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="14,6"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button#SaveButton /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+    </Style>
+    <Style Selector="Button#SaveButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button#SaveButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+      <Setter Property="Opacity" Value="0.88"/>
+    </Style>
+    <Style Selector="Button#SaveButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnInk}"/>
+      <Setter Property="Opacity" Value="0.5"/>
+    </Style>
+    <Style Selector="Button.toolbar-btn">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.toolbar-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.toolbar-btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+    </Style>
+    <Style Selector="Button.toolbar-btn:disabled">
+      <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="Path.note-icon">
+      <Setter Property="MaxWidth" Value="12"/>
+      <Setter Property="MaxHeight" Value="12"/>
+      <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="StrokeThickness" Value="1.6"/>
+      <Setter Property="StrokeLineCap" Value="Round"/>
+      <Setter Property="StrokeJoin" Value="Round"/>
+      <Setter Property="Stroke" Value="{DynamicResource Brush.Text}"/>
+    </Style>
+    <!-- La versione scelta: la tinta leggera dell'abitudine, come nella colonna. -->
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.HabitTint}"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.HabitTint}"/>
+    </Style>
+    <Style Selector="TextBlock.meta">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Small}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Small}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+  </ContentPage.Styles>
+
+  <Panel>
+    <!-- Il corpo: intestazione, editor che riempie lo spazio, in fondo foto, barra o conferma di eliminazione. -->
+    <DockPanel x:Name="MainPane" IsVisible="{CompiledBinding !IsShowingHistory}">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="12,10,12,6">
+        <Button x:Name="BackButton" Classes="ghost" Width="40" Height="40" MinHeight="40" Padding="0"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                AutomationProperties.Name="{x:Static res:Strings.Phone_Note_Back}"
+                ToolTip.Tip="{x:Static res:Strings.Phone_Note_Back}">
+          <Path Data="{StaticResource Icon.ChevronRight}" MaxWidth="18" MaxHeight="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                StrokeThickness="1.75" StrokeLineCap="Round" StrokeJoin="Round"
+                Stroke="{DynamicResource Brush.TextMuted}" RenderTransform="scaleX(-1)" RenderTransformOrigin="50%,50%"/>
+        </Button>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+          <TextBlock x:Name="TitleText" FontSize="16" FontWeight="SemiBold"
+                     Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="SubtitleText" FontSize="{DynamicResource FontSize.Small}"
+                     Foreground="{DynamicResource Brush.TextMuted}" FontFeatures="+tnum"
+                     TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <Button Grid.Column="2" x:Name="SaveButton" MinHeight="40" VerticalAlignment="Center"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                Content="{x:Static res:Strings.Notes_Save}"
+                Command="{CompiledBinding SaveCommand}"/>
+      </Grid>
+
+      <StackPanel DockPanel.Dock="Bottom" Spacing="0">
+        <!-- Allegati: miniature, tocco = visore, × per togliere. Visibile solo con almeno una foto. -->
+        <ScrollViewer x:Name="AttachmentsStrip" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                      Margin="12,6,12,6" IsVisible="{CompiledBinding Attachments.Count}">
+          <ItemsControl x:Name="Attachments" ItemsSource="{CompiledBinding Attachments}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AttachmentViewModel">
+                <Panel Width="56" Height="56" HorizontalAlignment="Left">
+                  <Button x:Name="ThumbnailButton" Padding="0" MinHeight="0" Width="56" Height="56" Cursor="Hand"
+                          Background="{DynamicResource Brush.Surface}" BorderThickness="0"
+                          Command="{CompiledBinding $parent[local:PhoneNotePage].((vm:NotesViewModel)DataContext).OpenLightboxCommand}"
+                          CommandParameter="{CompiledBinding}"
+                          AutomationProperties.Name="{CompiledBinding Filename}">
+                    <Panel>
+                      <Border CornerRadius="4" ClipToBounds="True" IsVisible="{CompiledBinding !ShowsPlaceholder}">
+                        <Image Stretch="UniformToFill" Source="{CompiledBinding Thumbnail, Converter={x:Static conv:BytesToBitmapConverter.Instance}}"/>
+                      </Border>
+                      <Path Data="{StaticResource Icon.ImageOff}" Width="24" Height="24" Stretch="Uniform"
+                            StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
+                            Stroke="{DynamicResource Brush.TextMuted}" IsVisible="{CompiledBinding ShowsPlaceholder}"
+                            ToolTip.Tip="{x:Static res:Strings.Diario_Photo_Missing}"/>
+                    </Panel>
+                  </Button>
+                  <Button x:Name="RemoveAttachmentButton" Classes="ghost" Width="20" Height="20" Padding="0" MinHeight="0"
+                          HorizontalAlignment="Right" VerticalAlignment="Top"
+                          Background="{DynamicResource Brush.SurfaceElevated}"
+                          Command="{CompiledBinding $parent[local:PhoneNotePage].((vm:NotesViewModel)DataContext).DeleteAttachmentCommand}"
+                          CommandParameter="{CompiledBinding}"
+                          ToolTip.Tip="{x:Static res:Strings.Notes_Attachments_Delete}"
+                          AutomationProperties.Name="{x:Static res:Strings.Notes_Attachments_Delete}">
+                    <Path Data="{StaticResource Icon.X}" Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.6"
+                          StrokeLineCap="Round" StrokeJoin="Round" Stroke="{DynamicResource Brush.Text}"/>
+                  </Button>
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Barra degli strumenti: scatta · galleria · cronologia · elimina. Tutti Focusable=False: toccarli non chiude la tastiera. -->
+        <Border x:Name="ToolbarBar" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0"
+                Background="{DynamicResource Brush.Pane}" IsVisible="{CompiledBinding !IsConfirmingDelete}">
+          <UniformGrid Rows="1">
+            <!-- Come il diario: scatta (se il dispositivo ha la fotocamera) e scegli dalla galleria, due tocchi distinti. -->
+            <Button x:Name="TakePhotoButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                    Command="{CompiledBinding TakePhotoCommand}"
+                    IsVisible="{CompiledBinding CanCapturePhoto}"
+                    ToolTip.Tip="{x:Static res:Strings.Diario_QuickEntry_TakePhoto}"
+                    AutomationProperties.Name="{x:Static res:Strings.Diario_QuickEntry_TakePhoto}">
+              <Path Data="{StaticResource Icon.Camera}" MaxWidth="18" MaxHeight="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
+                    StrokeLineCap="Round" StrokeJoin="Round"/>
+            </Button>
+            <Button x:Name="AddPhotoButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                    Command="{CompiledBinding AddAttachmentCommand}"
+                    ToolTip.Tip="{x:Static res:Strings.Diario_QuickEntry_FromGallery}"
+                    AutomationProperties.Name="{x:Static res:Strings.Diario_QuickEntry_FromGallery}">
+              <Path Data="{StaticResource Icon.Image}" Width="18" Height="18" Stretch="Uniform"
+                    Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
+                    StrokeLineCap="Round" StrokeJoin="Round"/>
+            </Button>
+            <Button x:Name="HistoryButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                    Content="{x:Static res:Strings.Notes_History}"
+                    Command="{CompiledBinding ShowHistoryCommand}" CommandParameter="{CompiledBinding SelectedNote}"/>
+            <Button x:Name="DeleteButton" Classes="toolbar-btn" Focusable="False" MinHeight="44"
+                    Command="{CompiledBinding RequestDeleteCommand}"
+                    ToolTip.Tip="{x:Static res:Strings.Notes_Delete}"
+                    AutomationProperties.Name="{x:Static res:Strings.Notes_Delete}">
+              <Path Data="{StaticResource Icon.Trash2}" Width="18" Height="18" Stretch="Uniform"
+                    Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.75"
+                    StrokeLineCap="Round" StrokeJoin="Round"/>
+            </Button>
+          </UniformGrid>
+        </Border>
+
+        <!-- Riga di conferma: al posto della barra mentre si chiede se eliminare. -->
+        <StackPanel x:Name="ConfirmDeleteRow" Orientation="Horizontal" Spacing="6" MinHeight="44"
+                    Margin="12,6,12,6" IsVisible="{CompiledBinding IsConfirmingDelete}">
+          <TextBlock Text="{x:Static res:Strings.Notes_ConfirmDelete}" VerticalAlignment="Center"/>
+          <Button x:Name="ConfirmDeleteButton" MinHeight="44" Content="{x:Static res:Strings.Notes_Confirm}"/>
+          <Button x:Name="CancelDeleteButton" Classes="ghost" MinHeight="44" Content="{x:Static res:Strings.Notes_Cancel}"
+                  Command="{CompiledBinding CancelDeleteCommand}"/>
+        </StackPanel>
+      </StackPanel>
+
+      <TextBox x:Name="EditorBox"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               FontFamily="{DynamicResource Font.Serif}"
+               FontSize="16"
+               Padding="18,8,18,16"
+               VerticalAlignment="Stretch"
+               HorizontalAlignment="Stretch"
+               VerticalContentAlignment="Top"
+               ScrollViewer.VerticalScrollBarVisibility="Auto"
+               AutomationProperties.Name="{x:Static res:Strings.Phone_Note_Placeholder}"/>
+    </DockPanel>
+
+    <!-- Le versioni della nota: elenco, anteprima in sola lettura, Ripristina, Indietro. Sopra la pagina. -->
+    <Border x:Name="HistoryPane" Background="{DynamicResource Brush.Background}" Padding="12,10,12,12"
+            IsVisible="{CompiledBinding IsShowingHistory}">
+      <DockPanel>
+        <Button DockPanel.Dock="Top" x:Name="HistoryBackButton" AutomationProperties.Name="{x:Static res:Strings.Notes_Column_Back}" Classes="ghost" HorizontalAlignment="Left" Padding="6,2"
+                Command="{CompiledBinding HideHistoryCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Path Classes="note-icon" Data="{StaticResource Icon.ChevronRight}" RenderTransform="scaleX(-1)" RenderTransformOrigin="50%,50%"/>
+            <TextBlock Text="{x:Static res:Strings.Notes_Column_Back}"/>
+          </StackPanel>
+        </Button>
+        <ListBox DockPanel.Dock="Top" x:Name="VersionsList" AutomationProperties.Name="{x:Static res:Strings.Notes_History}" Margin="0,8,0,0" MaxHeight="200" Background="Transparent"
+                 ItemsSource="{CompiledBinding History.Versions}" SelectedItem="{CompiledBinding History.SelectedVersion}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:NoteVersionRowViewModel">
+              <StackPanel Spacing="2" Margin="0,2">
+                <TextBlock Classes="meta" Text="{CompiledBinding TimestampDisplay}"/>
+                <TextBlock Text="{CompiledBinding Summary}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.Text}"/>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <Button DockPanel.Dock="Bottom" x:Name="RestoreButton" Classes="primary" HorizontalAlignment="Left" Margin="0,10,0,0"
+                Content="{x:Static res:Strings.Notes_History_Restore}" Command="{CompiledBinding History.RestoreCommand}"/>
+        <c:DiaryEditor x:Name="VersionPreview" Margin="0,10,0,0" IsReadOnly="True"
+                       Markdown="{CompiledBinding History.PreviewMarkdown}"/>
+      </DockPanel>
+    </Border>
+
+    <!-- Il visore: tutta la pagina, ‹ › fra le foto della nota, × chiude. -->
+    <Grid x:Name="Lightbox" Background="{DynamicResource Brush.Background}" IsVisible="{CompiledBinding IsLightboxOpen}"
+          ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,*,Auto">
+      <Button Grid.Column="2" x:Name="LightboxCloseButton" Classes="ghost" Width="28" Height="28" Padding="0" Margin="8"
+              Command="{CompiledBinding CloseLightboxCommand}"
+              ToolTip.Tip="{x:Static res:Strings.Notes_Lightbox_Close}" AutomationProperties.Name="{x:Static res:Strings.Notes_Lightbox_Close}">
+        <Path Classes="note-icon" Data="{StaticResource Icon.X}"/>
+      </Button>
+      <Button Grid.Row="1" x:Name="LightboxPreviousButton" Classes="ghost" Width="32" Height="32" Padding="0" Margin="4"
+              IsVisible="{CompiledBinding CanNavigateLightbox}" Command="{CompiledBinding LightboxPreviousCommand}"
+              ToolTip.Tip="{x:Static res:Strings.Notes_Lightbox_Previous}" AutomationProperties.Name="{x:Static res:Strings.Notes_Lightbox_Previous}">
+        <Path Classes="note-icon" Data="{StaticResource Icon.ChevronRight}" RenderTransform="scaleX(-1)" RenderTransformOrigin="50%,50%"/>
+      </Button>
+      <Image Grid.Row="1" Grid.Column="1" x:Name="LightboxImage" Stretch="Uniform" Margin="0,0,0,12"
+             Source="{CompiledBinding LightboxContent, Converter={x:Static conv:BytesToBitmapConverter.FullSize}}"/>
+      <Button Grid.Row="1" Grid.Column="2" x:Name="LightboxNextButton" Classes="ghost" Width="32" Height="32" Padding="0" Margin="4"
+              IsVisible="{CompiledBinding CanNavigateLightbox}" Command="{CompiledBinding LightboxNextCommand}"
+              ToolTip.Tip="{x:Static res:Strings.Notes_Lightbox_Next}" AutomationProperties.Name="{x:Static res:Strings.Notes_Lightbox_Next}">
+        <Path Classes="note-icon" Data="{StaticResource Icon.ChevronRight}"/>
+      </Button>
+      <TextBlock Grid.Row="2" Grid.Column="1" x:Name="LightboxOriginHint" Classes="hint"
+                 HorizontalAlignment="Center" Margin="8,0,8,12"
+                 Text="{CompiledBinding LightboxOriginalElsewhereText}"
+                 IsVisible="{CompiledBinding LightboxOriginalElsewhereText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    </Grid>
+  </Panel>
+</ContentPage>

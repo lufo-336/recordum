@@ -27,16 +27,13 @@ public static class MainWindowViewModelFactory
         var ats = new FakeActiveTimerService();
         var timerStatusBar = new TimerStatusBarViewModel(ats, clock, nodes, new FakeEventBus(), NullTickSourceFactory.Instance);
         var workspace = new WorkspaceViewModel(new FakeSubjectScreenFactory(), settings);
-        var charts = new ChartsWorkspaceViewModel(
-            new FakeChartService(), new FakeChartQueryService(),
-            new ExtensionPointRegistry(),
-            new ChartBuilderViewModel(new FakeChartService(), new FakeHabitTreeQueryService(), new FakeMetricDefinitionService(),
-                new FakeChartQueryService(), new ExtensionPointRegistry(), null));
+        var charts = new ViewModels.Charts.ChartRig().Workspace;
         var exportLauncher = new FakeExportDialogLauncher();
         var backupLauncher = launcher ?? new FakeBackupDialogLauncher();
         var backupLog = log ?? new FakeBackupLogService();
-        var backupHistory = new BackupHistoryViewModel(backupLog, new FakeFolderOpener());
+        var backupHistory = new BackupHistoryViewModel(backupLog, new FakeFolderOpener(), new FakeClock(), new FakeConfirmationDialog());
 
-        return new MainWindowViewModel(home, settings, timerStatusBar, workspace, charts, exportLauncher, backupLauncher, backupHistory, new FakeSettingsWindowLauncher(), new FakeApplicationLifetime());
+        var diary = new DiaryEntranceViewModel(query, new FakeHabitUiPrefsService(), new FakeHabitTemplateService(), new FakeHabitBuilderLauncher());
+        return new MainWindowViewModel(home, settings, timerStatusBar, workspace, charts, diary, exportLauncher, backupLauncher, backupHistory, new FakeSettingsWindowLauncher(), new FakeApplicationLifetime());
     }
 }

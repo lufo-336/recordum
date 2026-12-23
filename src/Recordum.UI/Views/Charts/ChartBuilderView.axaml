@@ -1,0 +1,228 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.Charts"
+             xmlns:v="using:Recordum.UI.Views.Charts"
+             xmlns:pch="using:Recordum.Presentation.Charts"
+             xmlns:span="using:Recordum.Core.Services"
+             xmlns:kinds="using:Recordum.Plugins.Contracts.Charts"
+             xmlns:dto="using:Recordum.Core.Abstractions.Services.Dtos"
+             xmlns:ctl="using:Recordum.UI.Controls"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:conv="using:Recordum.UI.Converters"
+             x:Class="Recordum.UI.Views.Charts.ChartBuilderView"
+             x:DataType="vm:ChartBuilderViewModel">
+  <UserControl.Styles>
+    <!-- Una tessera per tipo di grafico: il disegno e il nome; la scelta è una cornice d'inchiostro. -->
+    <Style Selector="RadioButton.kind">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="4,9,4,7">
+            <StackPanel Spacing="5">
+              <Path Classes="menuicon" Width="18" Height="18" HorizontalAlignment="Center" Data="{TemplateBinding Tag}"/>
+              <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton.kind TextBlock">
+      <Setter Property="FontSize" Value="{StaticResource FontSize.Small}"/>
+    </Style>
+    <Style Selector="RadioButton.kind:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+    </Style>
+    <Style Selector="RadioButton.kind:checked">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="RadioButton.kind:checked /template/ Path">
+      <Setter Property="Stroke" Value="{DynamicResource Brush.Text}"/>
+    </Style>
+    <Style Selector="RadioButton.kind:focus-visible">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+    </Style>
+    <!-- I due pulsantini di una riga: nome della linea, togli. -->
+    <Style Selector="Button.rowicon">
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.rowicon Path">
+      <Setter Property="Width" Value="13"/>
+      <Setter Property="Height" Value="13"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid ColumnDefinitions="372,*">
+    <Border Background="{DynamicResource Brush.Background}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,1,0">
+      <Grid RowDefinitions="*,Auto">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="20,20,20,16">
+            <TextBlock x:Name="BuilderTitle" Classes="dialogtitle"/>
+
+            <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Charts_Builder_Series}"/>
+            <TextBlock x:Name="NoHabitsText" Classes="settingslead" Text="{x:Static res:Strings.Charts_Builder_NoHabits}" IsVisible="{CompiledBinding HasNoHabits}"/>
+            <ItemsControl x:Name="SeriesRows" ItemsSource="{CompiledBinding Series}" IsVisible="{CompiledBinding !HasNoHabits}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ChartSeriesRowViewModel">
+                  <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,8">
+                    <StackPanel Spacing="8">
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                        <ctl:ColorSwatchPicker x:Name="SwatchPicker" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{CompiledBinding HasHabit}"
+                                               Color="{CompiledBinding ColorHex, Mode=TwoWay, TargetNullValue=#808080}"/>
+                        <ctl:ChoiceBox x:Name="HabitBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" MaxDropDownHeight="360"
+                                  ItemsSource="{CompiledBinding AvailableHabits}" SelectedItem="{CompiledBinding SelectedHabit, Mode=TwoWay}"
+                                  PlaceholderText="{x:Static res:Strings.Charts_Builder_PickHabit}"
+                                  TextSearch.TextBinding="{CompiledBinding Name, DataType={x:Type dto:HomeTreeRow}}"
+                                  AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_Habit}">
+                          <ctl:ChoiceBox.ItemTemplate>
+                            <DataTemplate x:DataType="dto:HomeTreeRow">
+                              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+                                <TextBlock Grid.Column="1" Text="{CompiledBinding Name}" TextTrimming="CharacterEllipsis"/>
+                              </Grid>
+                            </DataTemplate>
+                          </ctl:ChoiceBox.ItemTemplate>
+                          <!-- Scelta, il colore lo dice già la tessera accanto. -->
+                          <ctl:ChoiceBox.SelectionBoxItemTemplate>
+                            <DataTemplate x:DataType="dto:HomeTreeRow">
+                              <TextBlock Text="{CompiledBinding Name}" TextTrimming="CharacterEllipsis"/>
+                            </DataTemplate>
+                          </ctl:ChoiceBox.SelectionBoxItemTemplate>
+                        </ctl:ChoiceBox>
+                        <Button x:Name="RenameButton" Grid.Column="2" Classes="rowicon" Margin="4,0,0,0" Command="{CompiledBinding RenameCommand}" Click="OnRename"
+                                IsVisible="{CompiledBinding HasHabit}" ToolTip.Tip="{x:Static res:Strings.Charts_Builder_Label}" AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_Label}">
+                          <Path Classes="menuicon" Data="{StaticResource Icon.Pencil}"/>
+                        </Button>
+                        <Button x:Name="RemoveButton" Grid.Column="3" Classes="rowicon"
+                                Command="{CompiledBinding $parent[ItemsControl].((vm:ChartBuilderViewModel)DataContext).RemoveSeriesCommand}" CommandParameter="{CompiledBinding}"
+                                IsVisible="{CompiledBinding $parent[ItemsControl].((vm:ChartBuilderViewModel)DataContext).CanRemoveSeries}"
+                                ToolTip.Tip="{x:Static res:Strings.Charts_Builder_RemoveSeries}" AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_RemoveSeries}">
+                          <Path Classes="menuicon" Data="{StaticResource Icon.X}"/>
+                        </Button>
+                      </Grid>
+                      <TextBlock x:Name="GoneText" Classes="settingshint" Text="{x:Static res:Strings.Charts_Builder_Gone}" IsVisible="{CompiledBinding IsGone}"/>
+                      <ctl:ChoiceBox x:Name="MeasureBox" HorizontalAlignment="Stretch" MinWidth="0" IsVisible="{CompiledBinding HasSeveralMeasures}"
+                                ItemsSource="{CompiledBinding Measures}" SelectedItem="{CompiledBinding SelectedMeasure, Mode=TwoWay}"
+                                ToolTip.Tip="{x:Static res:Strings.Charts_Builder_Metric}" AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_Metric}"
+                                TextSearch.TextBinding="{CompiledBinding Name, DataType={x:Type pch:ChartMeasure}}">
+                        <ctl:ChoiceBox.ItemTemplate>
+                          <DataTemplate x:DataType="pch:ChartMeasure">
+                            <TextBlock Text="{CompiledBinding Name}" TextTrimming="CharacterEllipsis"/>
+                          </DataTemplate>
+                        </ctl:ChoiceBox.ItemTemplate>
+                      </ctl:ChoiceBox>
+                      <TextBox x:Name="LabelBox" Text="{CompiledBinding Label, Mode=TwoWay}" PlaceholderText="{CompiledBinding AutoName}" IsVisible="{CompiledBinding ShowsLabel}"
+                               ToolTip.Tip="{x:Static res:Strings.Charts_Builder_Label}" AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_Label}"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="AddSeriesButton" Classes="ghost" HorizontalAlignment="Left" Padding="6,4" IsVisible="{CompiledBinding !HasNoHabits}"
+                    Command="{CompiledBinding AddSeriesCommand}" Click="OnAddSeries" AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_AddSeries}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="menuicon" Width="13" Height="13" Data="{StaticResource Icon.Plus}" VerticalAlignment="Center"/>
+                <TextBlock Text="{x:Static res:Strings.Charts_Builder_AddSeries}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+
+            <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Charts_Builder_Type}"/>
+            <UniformGrid x:Name="Kinds" Columns="3" Margin="0,0,-8,-8">
+              <RadioButton Classes="kind" GroupName="chart-kind" Tag="{StaticResource Icon.BarChart3}" Content="{x:Static res:Strings.Charts_Kind_Bar}"
+                           IsChecked="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static kinds:ChartKind.Bar}}"/>
+              <RadioButton Classes="kind" GroupName="chart-kind" Tag="{StaticResource Icon.ChartLine}" Content="{x:Static res:Strings.Charts_Kind_Line}"
+                           IsChecked="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static kinds:ChartKind.Line}}"/>
+              <RadioButton Classes="kind" GroupName="chart-kind" Tag="{StaticResource Icon.ChartArea}" Content="{x:Static res:Strings.Charts_Kind_Area}"
+                           IsChecked="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static kinds:ChartKind.Area}}"/>
+              <RadioButton Classes="kind" GroupName="chart-kind" Tag="{StaticResource Icon.ChartStacked}" Content="{x:Static res:Strings.Charts_Kind_StackedBar}"
+                           IsChecked="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static kinds:ChartKind.StackedBar}}"/>
+              <RadioButton Classes="kind" GroupName="chart-kind" Tag="{StaticResource Icon.ChartScatter}" Content="{x:Static res:Strings.Charts_Kind_Scatter}"
+                           IsChecked="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static kinds:ChartKind.Scatter}}"/>
+              <RadioButton Classes="kind" GroupName="chart-kind" Tag="{StaticResource Icon.ChartPie}" Content="{x:Static res:Strings.Charts_Kind_Pie}"
+                           IsChecked="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static kinds:ChartKind.Pie}}"/>
+            </UniformGrid>
+
+            <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Charts_Builder_Range}"/>
+            <WrapPanel x:Name="Periods" Margin="-4,0,0,0">
+              <RadioButton Classes="segment" GroupName="chart-period" Content="{x:Static res:Strings.Detail_Trend_Range_30d}"
+                           IsChecked="{CompiledBinding Period, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static pch:ChartPeriod.Days30}}"/>
+              <RadioButton Classes="segment" GroupName="chart-period" Content="{x:Static res:Strings.Detail_Trend_Range_90d}"
+                           IsChecked="{CompiledBinding Period, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static pch:ChartPeriod.Days90}}"/>
+              <RadioButton Classes="segment" GroupName="chart-period" Content="{x:Static res:Strings.Detail_Trend_Range_1y}"
+                           IsChecked="{CompiledBinding Period, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static pch:ChartPeriod.Year}}"/>
+              <RadioButton Classes="segment" GroupName="chart-period" Content="{x:Static res:Strings.Period_All}"
+                           IsChecked="{CompiledBinding Period, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static pch:ChartPeriod.All}}"/>
+              <RadioButton Classes="segment" GroupName="chart-period" Content="{x:Static res:Strings.Period_Custom}"
+                           IsChecked="{CompiledBinding Period, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static pch:ChartPeriod.Custom}}"/>
+            </WrapPanel>
+            <Grid x:Name="CustomRange" ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8" Margin="0,8,0,0" IsVisible="{CompiledBinding IsCustom}">
+              <TextBlock Text="{x:Static res:Strings.Period_From}" VerticalAlignment="Center"/>
+              <CalendarDatePicker x:Name="FromPicker" Grid.Column="1" MinWidth="0" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static res:Strings.Period_From}"
+                                  SelectedDate="{CompiledBinding From, Mode=TwoWay, Converter={x:Static conv:DayToDateConverter.Instance}}"/>
+              <TextBlock Grid.Column="2" Text="{x:Static res:Strings.Period_To}" VerticalAlignment="Center"/>
+              <CalendarDatePicker x:Name="ToPicker" Grid.Column="3" MinWidth="0" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static res:Strings.Period_To}"
+                                  SelectedDate="{CompiledBinding To, Mode=TwoWay, Converter={x:Static conv:DayToDateConverter.Instance}}"/>
+            </Grid>
+
+            <StackPanel IsVisible="{CompiledBinding UsesSpan}">
+              <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Charts_Builder_Bucket}"/>
+              <WrapPanel x:Name="Spans" Margin="-4,0,0,0">
+                <RadioButton Classes="segment" GroupName="chart-span" Content="{x:Static res:Strings.Charts_Span_Day}"
+                             IsChecked="{CompiledBinding Span, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static span:SeriesSpan.Day}}"/>
+                <RadioButton Classes="segment" GroupName="chart-span" Content="{x:Static res:Strings.Charts_Span_Week}"
+                             IsChecked="{CompiledBinding Span, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static span:SeriesSpan.Week}}"/>
+                <RadioButton Classes="segment" GroupName="chart-span" Content="{x:Static res:Strings.Charts_Span_Month}"
+                             IsChecked="{CompiledBinding Span, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static span:SeriesSpan.Month}}"/>
+              </WrapPanel>
+            </StackPanel>
+
+            <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Charts_Builder_Name}"/>
+            <TextBox x:Name="NameBox" Text="{CompiledBinding Name, Mode=TwoWay}" PlaceholderText="{CompiledBinding AutoName}" KeyDown="OnNameKeyDown"
+                     AutomationProperties.Name="{x:Static res:Strings.Charts_Builder_Name}"/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" Padding="20,12">
+          <StackPanel Spacing="8">
+            <TextBlock x:Name="ErrorText" Classes="settingserror" AutomationProperties.LiveSetting="Assertive" Text="{CompiledBinding ErrorMessage}"
+                       IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            <!-- Niente IsDefault/IsCancel: ascoltano la finestra intera, anche quando le Statistiche non si vedono. -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+              <Button x:Name="CancelButton" Classes="ghost" Content="{x:Static res:Strings.Dialog_Cancel}" Command="{CompiledBinding CancelCommand}"/>
+              <Button x:Name="SaveButton" Classes="primary" Content="{x:Static res:Strings.Charts_Builder_Save}" Command="{CompiledBinding SaveCommand}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <Border Grid.Column="1" Background="{DynamicResource Brush.Pane}">
+      <Panel>
+        <TextBlock x:Name="PreviewEmpty" Classes="settingslead" MaxWidth="320" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Text="{x:Static res:Strings.Charts_Builder_PreviewEmpty}" IsVisible="{CompiledBinding !CanSave}"/>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                      IsVisible="{CompiledBinding Preview, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Margin="32,20,32,28" MaxWidth="980" HorizontalAlignment="Stretch">
+            <TextBlock x:Name="PictureTitle" Classes="dialogtitle" Text="{CompiledBinding Title}"/>
+            <TextBlock x:Name="PictureCaption" Classes="settingslead" Text="{CompiledBinding Preview.Caption, FallbackValue={x:Null}}"/>
+            <v:ChartPictureView Margin="0,20,0,0" Picture="{CompiledBinding Preview}"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Panel>
+    </Border>
+  </Grid>
+</UserControl>

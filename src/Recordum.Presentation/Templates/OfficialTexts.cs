@@ -112,4 +112,12 @@ public static class OfficialTexts
 
     public static string UnitName(UnitOfMeasure u) =>
         UnitName(u.Code, u.Name, u.IsOfficial);
+
+    /// <summary>In ordine alfabetico per come si leggono: il database le ordina col nome inglese, e in un elenco italiano
+    /// «Chilogrammo» stava fra «Ore» e «Litro».</summary>
+    public static List<UnitOfMeasure> Sorted(IEnumerable<UnitOfMeasure> units) =>
+        [.. units.OrderBy(UnitName, StringComparer.CurrentCultureIgnoreCase)];
+
+    public static List<ScaleTemplate> Sorted(IEnumerable<ScaleTemplate> scales) =>
+        [.. scales.OrderBy(ScaleName, StringComparer.CurrentCultureIgnoreCase)];
 }

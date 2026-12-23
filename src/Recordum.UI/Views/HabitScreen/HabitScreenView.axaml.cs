@@ -4,8 +4,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.UI.Converters;
+using Recordum.UI.Views.HabitScreen.Journal;
 
 namespace Recordum.UI.Views.HabitScreen;
 
@@ -48,9 +51,9 @@ public partial class HabitScreenView : UserControl
     {
         if (_vm is not { } vm) return;
         // La Cronologia ha larghezza in pixel (e la maniglia) solo quando la Configura le sta accanto.
-        var both = vm.ShowCronologia && vm.ShowConfigura && !vm.ShowNote;
+        var both = vm.ShowCronologia && vm.ShowConfigura && !vm.ShowNote && !vm.ShowDettaglio;
         var defs = ColumnsGrid.ColumnDefinitions;
-        // Colonne: 0 Panoramica (solo gruppi), 1 Diario (solo diari), 2 Cronologia, 3 Note, 4 Configura. Le altre si dividono il resto a stella.
+        // Colonne: 0 Panoramica (solo gruppi), 1 Diario (solo diari), 2 Cronologia, 3 Dettaglio, 4 Note, 5 Configura. Si dividono il resto a stella.
         static GridLength Star(bool open) => open ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         defs[0].Width = Star(vm.ShowPanoramica);
         defs[0].MinWidth = vm.ShowPanoramica ? 320 : 0;
@@ -58,10 +61,12 @@ public partial class HabitScreenView : UserControl
         defs[1].MinWidth = vm.ShowDiario ? 320 : 0;
         defs[2].Width = both ? new GridLength(vm.CronologiaWidth) : Star(vm.ShowCronologia);
         defs[2].MinWidth = vm.ShowCronologia ? 320 : 0;
-        defs[3].Width = Star(vm.ShowNote);
-        defs[3].MinWidth = vm.ShowNote ? 320 : 0;
-        defs[4].Width = Star(vm.ShowConfigura);
-        defs[4].MinWidth = vm.ShowConfigura ? 320 : 0;
+        defs[3].Width = Star(vm.ShowDettaglio);
+        defs[3].MinWidth = vm.ShowDettaglio ? 320 : 0;
+        defs[4].Width = Star(vm.ShowNote);
+        defs[4].MinWidth = vm.ShowNote ? 320 : 0;
+        defs[5].Width = Star(vm.ShowConfigura);
+        defs[5].MinWidth = vm.ShowConfigura ? 320 : 0;
         ColumnsGrid.MinWidth = both ? vm.CronologiaWidth + 320 * (vm.ShowDiario ? 2 : 1) : vm.OpenColumnsMinWidth;
         ColumnResizeThumb.IsVisible = both;
         if (vm.ShowPanoramica && PanoramicaHost.Child is null)
@@ -70,6 +75,9 @@ public partial class HabitScreenView : UserControl
         if (vm.ShowCronologia && CronologiaHost.Child is null)
             CronologiaHost.Child = new CronologiaColumnView { DataContext = vm };
         else if (!vm.ShowCronologia) CronologiaHost.Child = null;
+        if (vm.ShowDettaglio && DettaglioHost.Child is null)
+            DettaglioHost.Child = new Detail.DetailColumnView { DataContext = vm.Detail };
+        else if (!vm.ShowDettaglio) DettaglioHost.Child = null;
         // Note: stessa regola; chiudendola, il testo non salvato si salva (mai perso).
         if (vm.ShowNote && NoteHost.Child is null)
             NoteHost.Child = new Notes.NotesColumnView { DataContext = vm.Notes };
@@ -84,26 +92,80 @@ public partial class HabitScreenView : UserControl
         else if (!vm.ShowConfigura) ConfiguraHost.Child = null;
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        HonourWriteRequest();
+    }
+
+    // La finestra che si chiude toglie la vista senza passare dalla colonna: il testo della nota si salva anche così.
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (NoteHost.Child is not null) _vm?.Notes.SavePending();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnWriteRequested(object? sender, EventArgs e) => HonourWriteRequest();
+
+    // «Scrivi la voce di oggi», «Diario» dalla barra a sinistra: il cursore va dove si scrive. Dopo il layout, perché la
+    // colonna o la scheda possono nascere adesso.
+    private void HonourWriteRequest()
+    {
+        if (!this.IsAttachedToVisualTree() || _vm?.TakeWriteRequest() != true) return;
+        Dispatcher.UIThread.Post(() => DiarioHost.GetVisualDescendants().OfType<IWritingSurface>().FirstOrDefault()?.TakeFocus(), DispatcherPriority.Loaded);
+    }
+
+    // Le colonne che non entrano scorrono: quella appena aperta si vede tutta. Dopo il layout, perché la sua larghezza nasce adesso.
+    private void OnColumnOpened(object? sender, HabitColumn column)
+    {
+        Border opened = column switch
+        {
+            HabitColumn.Panoramica => PanoramicaColumn,
+            HabitColumn.Diario => DiarioColumn,
+            HabitColumn.Cronologia => CronologiaColumn,
+            HabitColumn.Dettaglio => DettaglioColumn,
+            HabitColumn.Note => NoteColumn,
+            _ => ConfiguraColumn,
+        };
+        Dispatcher.UIThread.Post(() => opened.BringIntoView(), DispatcherPriority.Loaded);
+    }
+
     private void Rebind()
     {
-        if (_vm is not null) _vm.PropertyChanged -= OnVmPropertyChanged;
+        if (_vm is not null)
+        {
+            _vm.PropertyChanged -= OnVmPropertyChanged;
+            _vm.WriteRequested -= OnWriteRequested;
+            _vm.ColumnOpened -= OnColumnOpened;
+        }
         if (NoteHost.Child is not null) _vm?.Notes.SavePending();
         _vm = DataContext as HabitScreenViewModel;
-        if (_vm is not null) _vm.PropertyChanged += OnVmPropertyChanged;
+        if (_vm is not null)
+        {
+            _vm.PropertyChanged += OnVmPropertyChanged;
+            _vm.WriteRequested += OnWriteRequested;
+            _vm.ColumnOpened += OnColumnOpened;
+        }
         ApplyAccent();
+        ApplyDiarySize();
         ConfiguraHost.Child = null;
         NoteHost.Child = null;
+        DettaglioHost.Child = null;
         PanoramicaHost.Child = null;
         CronologiaHost.Child = null;   // un altro ViewModel: il corpo si ricostruisce col nuovo contesto
         UpdateColumns();
+        HonourWriteRequest();
     }
+
+    private void ApplyDiarySize() => Classes.Set("diarypage", _vm is { DiarySize: not DiarySize.Column });
 
     // Il tab riusato per un'altra abitudine (anteprima) cambia Node senza ricostruire la view.
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(HabitScreenViewModel.Node)) ApplyAccent();
+        if (e.PropertyName == nameof(HabitScreenViewModel.DiarySize)) ApplyDiarySize();
         if (e.PropertyName is nameof(HabitScreenViewModel.ShowPanoramica) or nameof(HabitScreenViewModel.ShowCronologia) or nameof(HabitScreenViewModel.ShowConfigura)
-            or nameof(HabitScreenViewModel.ShowDiario) or nameof(HabitScreenViewModel.ShowNote)
+            or nameof(HabitScreenViewModel.ShowDiario) or nameof(HabitScreenViewModel.ShowNote) or nameof(HabitScreenViewModel.ShowDettaglio)
             or nameof(HabitScreenViewModel.CronologiaWidth) or nameof(HabitScreenViewModel.ConfiguraWidth)
             or nameof(HabitScreenViewModel.OpenColumnsMinWidth)) UpdateColumns();
     }

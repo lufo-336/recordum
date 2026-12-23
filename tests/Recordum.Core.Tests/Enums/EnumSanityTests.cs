@@ -8,7 +8,7 @@ public class EnumSanityTests
     [Theory]
     [InlineData(typeof(NodeType), 2)]
     [InlineData(typeof(HabitType), 5)]
-    [InlineData(typeof(ScheduleType), 6)]
+    [InlineData(typeof(ScheduleType), 7)]
     [InlineData(typeof(StreakMode), 4)]
     [InlineData(typeof(StreakRecovery), 4)]
     [InlineData(typeof(TimerMode), 4)]

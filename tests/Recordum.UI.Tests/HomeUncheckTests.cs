@@ -30,7 +30,7 @@ public class HomeUncheckTests
     {
         public bool Yes { get; set; }
         public int Asked { get; set; }
-        public Task<bool> ConfirmAsync(string title, string message) { Asked++; return Task.FromResult(Yes); }
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) { Asked++; return Task.FromResult(Yes); }
     }
 
     private sealed record Opened(IServiceScope Scope, HomeViewModel Vm, HomeView View, Window Window, Guid Id);

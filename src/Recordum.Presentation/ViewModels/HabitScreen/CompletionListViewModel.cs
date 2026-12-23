@@ -48,6 +48,10 @@ public sealed partial class CompletionListViewModel : ObservableObject
     /// ("Night"/"Nap") instead of the positional fallback (W23-VF3). Null/blank entries fall back.</summary>
     public string? SeriesLabelsJson { get; set; }
 
+    /// <summary>Che cosa vale nei giorni di fila una registrazione aggiunta un altro giorno (<see cref="StreakLabels.LateHelp"/>):
+    /// lo dice chi ospita la lista, prima di caricarla.</summary>
+    public string? LateHelp { get; set; }
+
     /// <summary>Il confine ricevuto dallo screen (B12). La finestra [da, a] si ritaglia sul giorno
     /// dell'abitudine: con reset 04:00 una registrazione dell'una di notte appartiene al giorno prima,
     /// e la mezzanotte UTC la pescherebbe nel giorno sbagliato.</summary>
@@ -133,7 +137,8 @@ public sealed partial class CompletionListViewModel : ObservableObject
                 canInlineEdit: !IsJournal,
                 dayBoundary: DayBoundary,
                 confirm: _confirm,
-                tagChips: hasEntry ? TagChip.From(entry!.Tags) : []));
+                tagChips: hasEntry ? TagChip.From(entry!.Tags) : [],
+                lateHelp: LateHelp));
         }
         ApplyFilter();
     }

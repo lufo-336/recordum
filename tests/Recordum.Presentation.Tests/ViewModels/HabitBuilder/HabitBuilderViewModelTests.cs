@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
@@ -5,6 +6,7 @@ using Recordum.Core.Enums;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.Tests.Fixtures;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitBuilder.Preview;
 using Xunit;
@@ -12,8 +14,15 @@ using Xunit;
 namespace Recordum.Presentation.Tests.ViewModels.HabitBuilder;
 
 [Collection(ProcessGlobalCultureCollection.Name)]
-public class HabitBuilderViewModelTests
+public class HabitBuilderViewModelTests : IDisposable
 {
+    private readonly CultureInfo? _previousCulture = Strings.Culture;
+
+    // I segmenti di partenza nascono nella lingua dell'app ("Work"/"Lavoro"): senza fissarla queste prove passavano solo in inglese.
+    public HabitBuilderViewModelTests() => Strings.Culture = CultureInfo.GetCultureInfo("en-US");
+
+    public void Dispose() => Strings.Culture = _previousCulture;
+
     private static HabitBuilderViewModel NewSut(
         IComposedHabitService? composed = null,
         IHabitTemplateService? templates = null,
@@ -30,6 +39,43 @@ public class HabitBuilderViewModelTests
 
     // Alias for plan compatibility — same as NewSut()
     private static HabitBuilderViewModel CreateVm() => NewSut();
+
+    [Fact]
+    public async Task HasUnsavedEdits_follows_what_the_user_changed_after_MarkPristine()
+    {
+        // TEL5-21: l'Indietro del telefono chiede conferma solo se c'e' qualcosa da perdere.
+        var sut = NewSut();
+        await sut.InitializeAsync();
+        sut.MarkPristine();
+        sut.HasUnsavedEdits.Should().BeFalse();
+
+        sut.Name = "Corsa";
+        sut.HasUnsavedEdits.Should().BeTrue();
+
+        sut.Name = "  ";
+        sut.HasUnsavedEdits.Should().BeFalse("un nome di soli spazi non e' un nome");
+
+        sut.Description = "al parco";
+        sut.HasUnsavedEdits.Should().BeTrue();
+        sut.Description = null;
+
+        sut.Color = "#123456";
+        sut.HasUnsavedEdits.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task HasUnsavedEdits_is_false_once_the_habit_is_created()
+    {
+        var sut = NewSut();
+        await sut.InitializeAsync();
+        sut.MarkPristine();
+        sut.Name = "Corsa";
+
+        await sut.LaunchCommand.ExecuteAsync(null);
+
+        sut.CreatedHabitNodeId.Should().NotBeNull();
+        sut.HasUnsavedEdits.Should().BeFalse();
+    }
 
     [Fact]
     public async Task InitializeAsync_loads_recent_colors()
@@ -344,8 +390,24 @@ public class HabitBuilderViewModelTests
 
         await sut.InitializeAsync();
 
-        sut.AvailableUnits.Should().BeEquivalentTo(refData.Units);
+        sut.AvailableUnits.Skip(1).Should().BeEquivalentTo(refData.Units);
         sut.AvailableScales.Should().BeEquivalentTo(refData.Scales);
+    }
+
+    [Fact]
+    public async Task The_first_choice_takes_the_unit_away()
+    {
+        var sut = await InitializedVmAsync();
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+        var field = sut.Fields[0];
+        field.UnitOfMeasureId = sut.AvailableUnits.Single(u => u.Code == "l").Id;
+        field.MetricType.Should().Be(MetricType.Decimal);
+
+        sut.AvailableUnits[0].Name.Should().Be(Recordum.Presentation.Resources.Strings.Unit_None);
+        field.UnitOfMeasureId = sut.AvailableUnits[0].Id;
+        field.UnitOfMeasureId.Should().BeNull();
+        field.MetricType.Should().Be(MetricType.Integer);
+        sut.AvailableTimeUnits.Should().NotContain(u => u.Id == Guid.Empty, "a un tempo l'unità serve");
     }
 
     [Fact]
@@ -708,6 +770,54 @@ public class HabitBuilderViewModelTests
         fake.LastRequest.Goal.TargetValue.Should().Be(2m);
     }
 
+    /// <summary>Contava il primo campo qualunque fosse: di «peso» o «fatica» il totale di un giorno non vuol dire niente.</summary>
+    [Fact]
+    public async Task The_goal_counts_the_first_field_that_adds_up()
+    {
+        var fake = new FakeComposedHabitService();
+        var sut = NewSut(composed: fake);
+        await sut.InitializeAsync();
+        sut.Name = "Panca";
+        sut.AddFieldCommand.Execute(FieldNature.Scale);
+        sut.Fields[0].ScaleTemplateId = sut.AvailableScales[0].Id;
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+        sut.Fields[1].Name = "Ripetizioni";
+        sut.GoalBrick.HasGoal = true;
+        sut.GoalBrick.Target = 30m;
+        sut.GoalBrick.TargetUnit.Should().Be("Ripetizioni");
+
+        await sut.LaunchCommand.ExecuteAsync(null);
+        fake.LastRequest!.Goal!.MetricDefinitionId.Should().Be(fake.LastRequest.Metrics[1].Id);
+    }
+
+    [Fact]
+    public void Without_a_field_that_adds_up_the_goal_counts_the_times()
+    {
+        var sut = CreateVm();
+        sut.Name = "Bevi acqua";
+        sut.CountsOccurrences = true;
+        sut.GoalBrick.HasGoal = true;
+        sut.GoalBrick.Target = 8m;
+        sut.GoalBrick.TargetUnit.Should().Be(Recordum.Presentation.Resources.Strings.Editor_Goal_Time_Many);
+        sut.BuildRequestForTest().Goal!.MetricDefinitionId.Should().BeNull();
+    }
+
+    /// <summary>Come in Configura: «a intervalli» senza un segmento non ha niente da scorrere.</summary>
+    [Fact]
+    public void Intervals_need_a_segment_and_say_so()
+    {
+        var sut = CreateVm();
+        sut.Name = "Tabata";
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+        sut.SessionBrick.HasSession = true;
+        sut.CanLaunch.Should().BeTrue("nasce con Lavoro e Riposo");
+        foreach (var s in sut.SessionBrick.Segments) s.Name = " ";
+        sut.CanLaunch.Should().BeFalse();
+        sut.LaunchBlockedReason.Should().Be(Recordum.Presentation.Resources.Strings.Editor_Error_SessionRequiresSegment);
+        sut.SessionBrick.Segments[0].Name = "Scatto";
+        sut.CanLaunch.Should().BeTrue();
+    }
+
     [Fact]
     public async Task Launch_omits_the_goal_when_the_brick_is_off()
     {
@@ -976,11 +1086,9 @@ public class HabitBuilderViewModelTests
     }
 
     [Fact]
-    public async Task A_launched_goal_is_always_open()
+    public async Task A_launched_goal_is_for_each_day_and_carries_what_its_period_asks()
     {
-        // F1: Fixed/Rolling pretendono period_start/period_end o rolling_days
-        // (ck_goal_period_consistency). Il builder non ha quei campi, quindi compone solo goal aperti;
-        // il periodo si sceglie in Configura.
+        // F1: Fixed/Rolling pretendono period_start/period_end o rolling_days (ck_goal_period_consistency).
         var fake = new FakeComposedHabitService();
         var sut = NewSut(composed: fake);
         sut.Name = "Acqua";
@@ -990,10 +1098,10 @@ public class HabitBuilderViewModelTests
 
         await sut.LaunchCommand.ExecuteAsync(null);
 
-        fake.LastRequest!.Goal!.PeriodType.Should().Be(GoalPeriodType.Open);
+        fake.LastRequest!.Goal!.PeriodType.Should().Be(GoalPeriodType.Rolling);
+        fake.LastRequest.Goal.RollingDays.Should().Be(1);
         fake.LastRequest.Goal.PeriodStart.Should().BeNull();
         fake.LastRequest.Goal.PeriodEnd.Should().BeNull();
-        fake.LastRequest.Goal.RollingDays.Should().BeNull();
     }
 
     [Fact]
@@ -1051,13 +1159,32 @@ public class HabitBuilderViewModelTests
         sut.AddFieldCommand.Execute(FieldNature.Quantity);
 
         sut.BeginAddCustomUnit(sut.Fields[0]);
-        sut.UnitForm!.Name = "Litre"; // the seed catalogue already has code "l", but not "litre"
+        sut.UnitForm!.Name = "Cup (big)";
         sut.ConfirmCustomUnitCommand.Execute(null);
         sut.BeginAddCustomUnit(sut.Fields[0]);
-        sut.UnitForm!.Name = "Litre"; // …now it does
+        sut.UnitForm!.Name = "Cup big"; // another name, the same code
         sut.ConfirmCustomUnitCommand.Execute(null);
 
-        sut.StagedUnits.Select(u => u.Code).Should().Equal("litre", "litre-2");
+        sut.StagedUnits.Select(u => u.Code).Should().Equal("cup-big", "cup-big-2");
+    }
+
+    /// <summary>W2V-13: «Facciate» creata due volte dava due voci uguali, e la seconda si leggeva «facciate-2».</summary>
+    [Fact]
+    public async Task A_unit_already_in_the_list_is_not_created_twice()
+    {
+        var sut = await InitializedVmAsync();
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+        sut.BeginAddCustomUnit(sut.Fields[0]);
+        sut.UnitForm!.Name = "Cups";
+        sut.ConfirmCustomUnitCommand.Execute(null);
+
+        sut.BeginAddCustomUnit(sut.Fields[0]);
+        sut.UnitForm!.Name = " cups ";
+        sut.UnitForm.Error.Should().NotBeNullOrEmpty();
+        sut.ConfirmCustomUnitCommand.Execute(null);
+
+        sut.StagedUnits.Should().ContainSingle();
+        sut.UnitForm.Should().NotBeNull("resta aperta, col perché");
     }
 
     [Fact]
@@ -1231,6 +1358,28 @@ public class HabitBuilderViewModelTests
             .Should().Equal("Notte", "Riposino");
     }
 
+    /// <summary>Un modello a intervalli senza segmenti (da Configura si potevano togliere tutti) accenderebbe un mattone vuoto,
+    /// e il creatore non si lascerebbe più confermare.</summary>
+    [Theory]
+    [InlineData("", false)]
+    [InlineData(""","segments":[{"name":" ","sort_order":0}]""", false)]
+    [InlineData(""","segments":[{"name":"Scatto","sort_order":0}]""", true)]
+    public async Task A_template_with_no_named_segment_loads_without_intervals(string segments, bool lit)
+    {
+        var templates = new FakeHabitTemplateService();
+        var id = await templates.CreateAsync(new Recordum.Core.Models.HabitTemplate
+        {
+            Name = "Vuoto",
+            PayloadJson = """{"node":{"name":"Vuoto","habit_type":"Counter"},"metrics":[{"name":"Rip","type":"Integer"}],"config":{"has_integrated_timer":true,"timer_mode":"Session"}""" + segments + "}",
+        });
+        var sut = NewSut(templates: templates);
+        await sut.LoadTemplateAsync(id);
+
+        sut.Fields.Should().ContainSingle("il modello si è letto");
+        sut.SessionBrick.HasSession.Should().Be(lit);
+        sut.LaunchBlockedReason.Should().BeNull();
+    }
+
     [Fact]
     public async Task The_payload_carries_the_session_brick_as_timer_flags_and_segments()
     {
@@ -1275,7 +1424,8 @@ public class HabitBuilderViewModelTests
         var goal = PayloadOf(sut).GetProperty("goal");
 
         goal.GetProperty("target").GetDecimal().Should().Be(2m);
-        goal.GetProperty("period_type").GetString().Should().Be("Open");
+        goal.GetProperty("period_type").GetString().Should().Be("Rolling");
+        goal.GetProperty("rolling_days").GetInt32().Should().Be(1);
         goal.GetProperty("unit").GetString().Should().Be("l");
     }
 
@@ -1380,5 +1530,154 @@ public class HabitBuilderViewModelTests
             form.AddRowCommand.Execute(null);
             form.Rows[^1].Label = n;
         }
+    }
+
+    [Fact]
+    public void Switching_to_free_with_incomplete_goal_does_not_block_launch()
+    {
+        var sut = CreateVm();
+        sut.Name = "Gioco";
+        sut.CountsOccurrences = true;
+        sut.GoalBrick.HasGoal = true; // target assente
+        sut.SetInputRejected(BuilderNumberInput.Tolerance, true);
+        sut.CanLaunch.Should().BeFalse();
+
+        sut.Schedule.ScheduleType = ScheduleType.Free;
+
+        sut.CanLaunch.Should().BeTrue();
+        sut.LaunchBlockedReason.Should().BeNull();
+        sut.LaunchCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Free_schedule_hides_goal_and_streak_and_drops_them_from_payload()
+    {
+        var sut = await InitializedVmAsync();
+        sut.Name = "Gioco";
+        sut.CountsOccurrences = true;
+        sut.GoalBrick.IsAvailable.Should().BeTrue();
+        sut.GoalBrick.HasGoal = true;
+        sut.GoalBrick.Target = 5m;
+        (sut.GoalBrick.Period, sut.GoalBrick.Days) = (GoalPeriodChoice.LastDays, 7);
+        sut.Schedule.StreakMode = StreakMode.Weekly;
+        sut.Schedule.StreakRecovery = StreakRecovery.Manual;
+        sut.Schedule.StreakToleranceMinutes = 90;
+        sut.ShowStreak.Should().BeTrue();
+
+        sut.Schedule.ScheduleType = ScheduleType.Free;
+
+        sut.GoalBrick.IsAvailable.Should().BeFalse();
+        sut.GoalBrick.HasGoal.Should().BeFalse();
+        sut.ShowStreak.Should().BeFalse();
+
+        var request = sut.BuildRequestForTest();
+        request.Goal.Should().BeNull();
+        request.Config!.ScheduleType.Should().Be(ScheduleType.Free);
+        request.Config.StreakToleranceMinutes.Should().BeNull();
+
+        using var doc = JsonDocument.Parse(sut.BuildTemplatePayloadJsonForTest());
+        doc.RootElement.TryGetProperty("goal", out _).Should().BeFalse();
+        var cfg = doc.RootElement.GetProperty("config");
+        cfg.GetProperty("schedule_type").GetString().Should().Be("Free");
+        cfg.TryGetProperty("streak_mode", out _).Should().BeFalse();
+        cfg.TryGetProperty("streak_recovery", out _).Should().BeFalse();
+        cfg.TryGetProperty("streak_tolerance_minutes", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Sessions_choice_builds_counter_with_stopwatch_and_no_time_field()
+    {
+        var sut = CreateVm();
+        sut.Name = "Meditazione";
+
+        sut.CounterModeOptions.Select(o => o.Mode).Should().Equal(
+            CounterCountingMode.Times,
+            CounterCountingMode.Sessions,
+            CounterCountingMode.Values);
+
+        sut.CounterMode = CounterCountingMode.Sessions;
+
+        sut.Sessions.Should().BeTrue();
+        sut.CountsOccurrences.Should().BeFalse();
+        sut.DerivedType.Should().Be(HabitType.Counter);
+        sut.FieldsAllowed.Should().BeTrue("campi aggiuntivi Quantity/Scale restano ammessi");
+        sut.CanAddField(FieldNature.Quantity).Should().BeTrue();
+        sut.CanAddField(FieldNature.Scale).Should().BeTrue();
+        sut.CanAddField(FieldNature.Time).Should().BeFalse();
+        sut.TimeTile.IsEnabled.Should().BeFalse();
+        sut.TimeTile.Hint.Should().Be(Strings.HabitBuilder_Field_TimeInSessions_Hint);
+        sut.TextTile.IsEnabled.Should().BeFalse();
+        sut.TextTile.Hint.Should().Be(Strings.HabitBuilder_Tile_Disabled_TextInSessions, "non c'è nessun altro campo da togliere");
+        sut.SessionBrick.IsAvailable.Should().BeFalse();
+        sut.SessionBrick.HasSession.Should().BeFalse();
+
+        // Ammette campi aggiuntivi (es. intensità/ripetizioni) mantenendo il tipo contatore a sessioni.
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+        sut.Fields.Should().ContainSingle().Which.Nature.Should().Be(FieldNature.Quantity);
+        sut.DerivedType.Should().Be(HabitType.Counter);
+
+        var req = sut.BuildRequestForTest();
+        req.Node.HabitType.Should().Be(HabitType.Counter);
+        req.Config!.HasIntegratedTimer.Should().BeTrue();
+        req.Config.TimerMode.Should().Be(TimerMode.Stopwatch);
+    }
+
+    [Fact]
+    public void Count_how_is_offered_before_any_counter_choice()
+    {
+        var sut = CreateVm();
+
+        sut.DerivedType.Should().Be(HabitType.Action);
+        sut.ShowCountHow.Should().BeTrue();
+        sut.IsCountTimes.Should().BeFalse();
+        sut.IsCountSessions.Should().BeFalse();
+        sut.IsCountValues.Should().BeFalse();
+        sut.ShowCountValuesHint.Should().BeFalse();
+
+        sut.IsCountSessions = true;
+
+        sut.DerivedType.Should().Be(HabitType.Counter);
+        sut.Sessions.Should().BeTrue();
+        sut.CountsOccurrences.Should().BeFalse();
+        sut.IsCountSessions.Should().BeTrue();
+        sut.IsCountTimes.Should().BeFalse();
+        sut.IsCountValues.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Count_how_is_hidden_for_abstinence_and_journal()
+    {
+        var sut = CreateVm();
+        sut.ShowCountHow.Should().BeTrue();
+
+        sut.Abstinence = true;
+        sut.DerivedType.Should().Be(HabitType.Resistance);
+        sut.ShowCountHow.Should().BeFalse();
+
+        sut.Abstinence = false;
+        sut.ShowCountHow.Should().BeTrue();
+
+        sut.AddFieldCommand.Execute(FieldNature.Text);
+        sut.DerivedType.Should().Be(HabitType.Journal);
+        sut.ShowCountHow.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Values_without_measured_field_shows_hint_and_stays_action()
+    {
+        var sut = CreateVm();
+        sut.ShowCountValuesHint.Should().BeFalse();
+
+        sut.IsCountValues = true;
+
+        sut.DerivedType.Should().Be(HabitType.Action);
+        sut.IsCountValues.Should().BeFalse();
+        sut.ShowCountValuesHint.Should().BeTrue();
+
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+
+        sut.DerivedType.Should().Be(HabitType.Counter);
+        sut.IsCountValues.Should().BeTrue();
+        sut.ShowCountValuesHint.Should().BeFalse();
     }
 }

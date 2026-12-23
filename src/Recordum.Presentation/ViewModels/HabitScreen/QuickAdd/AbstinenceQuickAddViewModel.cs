@@ -1,8 +1,10 @@
-using System.Globalization;
+﻿using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Enums;
 using Recordum.Core.Errors;
+using Recordum.Core.Models;
 using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Core.Time;
@@ -16,17 +18,20 @@ public sealed partial class AbstinenceQuickAddViewModel : QuickAddViewModelBase,
 {
     private readonly IAbstinenceService _abstinence;
     private readonly ITickSource? _tick;
+    private readonly INoteService? _notes;
     private long? _startedMs;
 
     public AbstinenceQuickAddViewModel(
         ICompletionService completions,
         IAbstinenceService abstinence,
         IClock clock,
-        ITickSourceFactory? ticks)
+        ITickSourceFactory? ticks,
+        INoteService? notes = null)
         : base(completions, clock)
     {
         ArgumentNullException.ThrowIfNull(abstinence);
         _abstinence = abstinence;
+        _notes = notes;
 
         _tick = ticks?.Create(TimeSpan.FromSeconds(1));
         if (_tick is not null)
@@ -49,13 +54,16 @@ public sealed partial class AbstinenceQuickAddViewModel : QuickAddViewModelBase,
     public bool CanStart => Status != AbstinenceStatus.Abstaining;
     public bool CanLapse  => Status == AbstinenceStatus.Abstaining;
 
+    /// <summary>The start of the open period (null when none is open): the lower bound of a relapse time.</summary>
+    public DateTimeOffset? StartedAt => _startedMs is { } s ? DateTimeOffset.FromUnixTimeMilliseconds(s) : null;
+
     public string RelapsedOnDisplay
     {
         get
         {
             if (RelapsedOn is not { } d) return string.Empty;
 #pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
-            return string.Format(CultureInfo.CurrentCulture, Strings.Abstinence_RelapsedOn, d.ToString("d MMM", CultureInfo.CurrentCulture));
+            return string.Format(CultureInfo.CurrentCulture, Strings.Abstinence_RelapsedOn, DayText.Short(d));
 #pragma warning restore CA1863
         }
     }
@@ -95,6 +103,8 @@ public sealed partial class AbstinenceQuickAddViewModel : QuickAddViewModelBase,
         // CanStart / CanLapse / RelapsedOnDisplay are computed; notify bindings.
         OnPropertyChanged(nameof(CanStart));
         OnPropertyChanged(nameof(CanLapse));
+        OnPropertyChanged(nameof(StartedAt));
+        OnPropertyChanged(nameof(FreeForDisplay));
         OnPropertyChanged(nameof(RelapsedOnDisplay));
 
         RefreshElapsed();
@@ -113,7 +123,16 @@ public sealed partial class AbstinenceQuickAddViewModel : QuickAddViewModelBase,
     [RelayCommand]
     private async Task StartAsync()
     {
-        await _abstinence.StartAsync(Node!.Id).ConfigureAwait(true);
+        try
+        {
+            ErrorMessage = null;
+            await _abstinence.StartAsync(Node!.Id, CompletionDay).ConfigureAwait(true);
+        }
+        catch (AbstinenceStartBeforeLastEndException)
+        {
+            ErrorMessage = Strings.Abstinence_Error_BeforeLastEnd;
+            return;
+        }
         await ReloadAsync().ConfigureAwait(true);
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -133,6 +152,82 @@ public sealed partial class AbstinenceQuickAddViewModel : QuickAddViewModelBase,
         }
         await ReloadAsync().ConfigureAwait(true);
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Closes the open period at <paramref name="at"/> (the phone's relapse sheet: "Now" or "Earlier…" with day
+    /// and time) and, when <paramref name="note"/> has text, saves it as a quick note on the relapse's day. The instant
+    /// must lie in (start, now]: otherwise <see cref="QuickAddViewModelBase.ErrorMessage"/> says why and nothing is
+    /// written. False when nothing was recorded.</summary>
+    public async Task<bool> LapseAtAsync(DateTimeOffset at, string? note, CancellationToken ct = default)
+    {
+        if (!CanLapse || Node is null) return false;
+        if (at > Clock.UtcNow)
+        {
+            ErrorMessage = Strings.Abstinence_Error_Future;
+            return false;
+        }
+        if (StartedAt is { } started && at <= started)
+        {
+            ErrorMessage = Strings.Abstinence_Error_BeforeStartTime;
+            return false;
+        }
+        try
+        {
+            ErrorMessage = null;
+            await _abstinence.LapseAtAsync(Node.Id, at, ct).ConfigureAwait(true);
+        }
+        catch (AbstinenceLapseBeforeStartException)
+        {
+            // Il periodo è cambiato fra la lettura e la scrittura (un'unione, un'altra scheda).
+            ErrorMessage = Strings.Abstinence_Error_BeforeStartTime;
+            return false;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            ErrorMessage = Strings.Abstinence_Error_Future;
+            return false;
+        }
+        if (_notes is not null && !string.IsNullOrWhiteSpace(note))
+        {
+            await _notes.CreateAsync(new Note
+            {
+                HabitNodeId = Node.Id,
+                Category = NoteCategory.Veloce,
+                BodyMd = note.Trim(),
+                TargetDate = _day.DayOf(at),
+            }, ct).ConfigureAwait(true);
+        }
+        await ReloadAsync(ct).ConfigureAwait(true);
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>"free for 23g 4h" for the relapse sheet's header; empty when no period is open.</summary>
+    public string FreeForDisplay
+    {
+        get
+        {
+            if (StartedAt is not { } started) return string.Empty;
+#pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
+            return string.Format(CultureInfo.CurrentCulture, Strings.Sheet_Relapse_FreeFor,
+                DurationFormat.FormatElapsed(Clock.UtcNow - started));
+#pragma warning restore CA1863
+        }
+    }
+
+    /// <summary>Now on the wall clock of the device: "today at 14:32" in the relapse sheet.</summary>
+    public DateTimeOffset LocalNow => TimeZoneInfo.ConvertTime(Clock.UtcNow, Clock.LocalTimeZone);
+
+    /// <summary>The start of the open period on the device's wall clock; null when none is open.</summary>
+    public DateTimeOffset? LocalStartedAt => StartedAt is { } s ? TimeZoneInfo.ConvertTime(s, Clock.LocalTimeZone) : null;
+
+    /// <summary>The instant of <paramref name="time"/> on <paramref name="day"/> on the device's wall clock ("Earlier…"
+    /// with day and time). A time skipped by the spring change moves forward by the gap: for a time that does not exist
+    /// <see cref="TimeZoneInfo.GetUtcOffset(DateTime)"/> gives the standard offset (2:30 → 3:30, measured in the tests).</summary>
+    public DateTimeOffset LocalInstant(DateOnly day, TimeOnly time)
+    {
+        var wall = day.ToDateTime(time, DateTimeKind.Unspecified);
+        return new DateTimeOffset(wall, Clock.LocalTimeZone.GetUtcOffset(wall)).ToUniversalTime();
     }
 
     private bool _lapsePromptPending;

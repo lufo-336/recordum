@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Time;
+using Recordum.Presentation.Formatting;
 
 namespace Recordum.Presentation.ViewModels.HabitScreen.Calendar;
 
@@ -11,8 +12,10 @@ namespace Recordum.Presentation.ViewModels.HabitScreen.Calendar;
 /// <para><see cref="Tint"/> sceglie fra il colore di completamento del navigatore
 /// (<see cref="CalendarNavigatorViewModel.CompletedColorHex"/>, il default) e quello di pericolo
 /// per questo giorno specifico (es. una ricaduta) — non sovrascrive <c>CompletedColorHex</c> con un
-/// esadecimale proprio: la view risolve la tinta contro il tema corrente.</para></summary>
-public sealed record CalendarDayMarker(DateOnly Date, int TintStep, string? Number, int NoteCount, MarkerTint Tint = MarkerTint.Default);
+/// esadecimale proprio: la view risolve la tinta contro il tema corrente.</para>
+/// <para><see cref="Words"/>: che cosa dire di quel giorno (suggerimento, lettore di schermo) quando il numero non basta.</para></summary>
+public sealed record CalendarDayMarker(DateOnly Date, int TintStep, string? Number, int NoteCount, MarkerTint Tint = MarkerTint.Default,
+    string? Words = null);
 
 /// <summary>Day-markers for a date range, supplied by the host.</summary>
 public sealed record CalendarMarkers(IReadOnlyList<CalendarDayMarker> Days);
@@ -209,9 +212,9 @@ public sealed partial class CalendarNavigatorViewModel : ObservableObject
         var culture = CultureInfo.CurrentCulture;
         return ViewMode switch
         {
-            CalendarViewMode.Week => $"{Cells[0].Date.ToString("d MMM", culture)} – {Cells[^1].Date.ToString("d MMM yyyy", culture)}",
+            CalendarViewMode.Week => DayText.Range(Cells[0].Date, Cells[^1].Date),
             CalendarViewMode.Year => DisplayYear.ToString(culture),
-            _ => new DateOnly(DisplayYear, DisplayMonth, 1).ToString("MMMM yyyy", culture),
+            _ => DayText.Month(new DateOnly(DisplayYear, DisplayMonth, 1)),
         };
     }
 

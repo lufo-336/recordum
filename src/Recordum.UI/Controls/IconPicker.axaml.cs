@@ -63,14 +63,22 @@ public partial class IconPicker : UserControl
         if (change.Property == IconProperty) { Refresh(); Fill(); }
     }
 
-    private void Refresh() => TriggerGlyph.Data = IconKeyToGeometryConverter.Instance.Convert(Icon, typeof(Geometry), null, System.Globalization.CultureInfo.InvariantCulture) as Geometry;
+    private void Refresh()
+    {
+        TriggerGlyph.Data = GeometryOf(Icon) ?? GeometryOf("Icon.Plus");
+        TriggerGlyph.Classes.Set("invite", GeometryOf(Icon) is null);
+        TriggerGlyph.MaxWidth = TriggerGlyph.MaxHeight = GeometryOf(Icon) is null ? 11 : 18;
+    }
+
+    private static Geometry? GeometryOf(string? key) =>
+        IconKeyToGeometryConverter.Instance.Convert(key, typeof(Geometry), null, System.Globalization.CultureInfo.InvariantCulture) as Geometry;
 
     private void Fill()
     {
         _grid.Children.Clear();
         foreach (var key in IconCatalog.Search(_search.Text))
         {
-            var name = key.StartsWith("Icon.", StringComparison.Ordinal) ? key[5..] : key;
+            var name = IconCatalog.NameOf(key);
             var cell = new Button
             {
                 Tag = "icon",

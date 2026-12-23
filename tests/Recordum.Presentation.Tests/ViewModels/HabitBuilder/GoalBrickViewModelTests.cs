@@ -1,62 +1,108 @@
 using FluentAssertions;
 using Recordum.Core.Enums;
+using Recordum.Presentation.Tests.Fixtures;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitBuilder;
+using Recordum.Presentation.ViewModels.HabitEditor.Sections;
 using Xunit;
 
 namespace Recordum.Presentation.Tests.ViewModels.HabitBuilder;
 
+[Collection(ProcessGlobalCultureCollection.Name)]
 public class GoalBrickViewModelTests
 {
+    private static readonly Guid Node = Guid.NewGuid();
+
     [Fact]
-    public void Defaults_have_no_goal_and_open_period()
+    public void Starts_without_a_goal_and_a_new_one_is_for_each_day()
     {
         var vm = new GoalBrickViewModel();
-        vm.HasGoal.Should().BeFalse();
-        vm.Target.Should().BeNull();
-        vm.IsAvailable.Should().BeFalse();
+        (vm.HasGoal, vm.Target, vm.IsAvailable, vm.AsksDays).Should().Be((false, null, false, false));
+        vm.Period.Should().Be(GoalPeriodChoice.EachDay, "«2 l» vuol dire al giorno: «da sempre» lo raggiungerebbe una volta sola");
     }
 
     [Fact]
     public void Build_returns_null_when_goal_is_off()
     {
-        var vm = new GoalBrickViewModel { HasGoal = false, Target = 2m };
-        vm.Build(Guid.NewGuid(), "Acqua", null).Should().BeNull();
+        new GoalBrickViewModel { HasGoal = false, Target = 2m }.Build(Node, "Acqua").Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Build_returns_null_when_target_is_missing_or_not_positive(int? target)
+    {
+        var vm = new GoalBrickViewModel { HasGoal = true, Target = target };
+        vm.Build(Node, "Acqua").Should().BeNull();
+        vm.IsComplete.Should().BeFalse();
     }
 
     [Fact]
-    public void Build_returns_null_when_target_is_missing_or_not_positive()
+    public void Build_binds_the_habit_name_and_what_the_goal_counts()
     {
-        var vm = new GoalBrickViewModel { HasGoal = true, Target = null };
-        vm.Build(Guid.NewGuid(), "Acqua", null).Should().BeNull();
+        var field = Guid.NewGuid();
+        var vm = new GoalBrickViewModel { HasGoal = true, Target = 2m, Measure = new GoalMeasure(field, "Quanta", "l", "l") };
+        var goal = vm.Build(Node, "Acqua")!;
+        goal.Name.Should().Be("Acqua");           // CR9: mai literal hardcoded
+        (goal.HabitNodeId, goal.MetricDefinitionId, goal.TargetValue).Should().Be((Node, field, 2m));
+        new GoalBrickViewModel { HasGoal = true, Target = 5m }.Build(Node, "Flessioni")!.MetricDefinitionId.Should().BeNull("conta le volte");
+    }
 
-        vm.Target = 0m;
-        vm.Build(Guid.NewGuid(), "Acqua", null).Should().BeNull();
+    [Theory]
+    [InlineData(GoalPeriodChoice.EachDay, 7, GoalPeriodType.Rolling, 1)]
+    [InlineData(GoalPeriodChoice.LastDays, 14, GoalPeriodType.Rolling, 14)]
+    [InlineData(GoalPeriodChoice.AllTime, 7, GoalPeriodType.Open, null)]
+    public void The_period_is_written_as_configura_writes_it(GoalPeriodChoice period, int days, GoalPeriodType type, int? rolling)
+    {
+        var vm = new GoalBrickViewModel { HasGoal = true, Target = 2m, Name = "  Settimana  ", Period = period, Days = days };
+        var goal = vm.Build(Node, "Acqua")!;
+        (goal.Name, goal.PeriodType, goal.RollingDays).Should().Be(("Settimana", type, rolling));
+        vm.AsksDays.Should().Be(period == GoalPeriodChoice.LastDays);
+        vm.IsComplete.Should().BeTrue();
+    }
 
-        vm.Target = -1m;
-        vm.Build(Guid.NewGuid(), "Acqua", null).Should().BeNull();
+    [Theory]
+    [InlineData(GoalPeriodType.Rolling, 1, GoalPeriodChoice.EachDay, 7)]
+    [InlineData(GoalPeriodType.Rolling, 14, GoalPeriodChoice.LastDays, 14)]
+    [InlineData(GoalPeriodType.Rolling, null, GoalPeriodChoice.LastDays, null)]
+    [InlineData(GoalPeriodType.Open, null, GoalPeriodChoice.AllTime, 7)]
+    [InlineData(GoalPeriodType.Fixed, null, GoalPeriodChoice.AllTime, 7)]   // le due date restano a Configura
+    public void A_loaded_goal_shows_its_period(GoalPeriodType type, int? rolling, GoalPeriodChoice period, int? days)
+    {
+        var vm = new GoalBrickViewModel();
+        vm.Load(3m, "Estate", type, rolling);
+        (vm.HasGoal, vm.Target, vm.Name, vm.Period, vm.Days).Should().Be((true, 3m, "Estate", period, days));
+        vm.IsComplete.Should().Be(days is not null);
+    }
+
+    /// <summary>Mentre si scrive «14» la casella passa da «1»: la scelta non deve saltare a «Ogni giorno» e portarsela via.</summary>
+    [Fact]
+    public void Typing_the_days_never_changes_the_period()
+    {
+        var vm = new GoalBrickViewModel { HasGoal = true, Target = 2m, Period = GoalPeriodChoice.LastDays };
+        vm.Days = 1;
+        vm.Period.Should().Be(GoalPeriodChoice.LastDays);
+        vm.Days = null;
+        (vm.Period, vm.IsComplete).Should().Be((GoalPeriodChoice.LastDays, false));
+        vm.Days = 0;
+        vm.IsComplete.Should().BeFalse();
+        vm.Days = 14;
+        vm.IsComplete.Should().BeTrue();
     }
 
     [Fact]
-    public void Build_returns_goal_bound_to_habit_name_and_first_metric()
+    public void The_unit_beside_the_target_follows_the_number_and_the_measure()
     {
-        var vm = new GoalBrickViewModel { HasGoal = true, Target = 2m };
-        var metricId = Guid.NewGuid();
-        var nodeId = Guid.NewGuid();
-        var goal = vm.Build(nodeId, "Acqua", metricId);
-        goal.Should().NotBeNull();
-        goal!.Name.Should().Be("Acqua");           // CR9: mai literal hardcoded
-        goal.HabitNodeId.Should().Be(nodeId);
-        goal.MetricDefinitionId.Should().Be(metricId);
-        goal.TargetValue.Should().Be(2m);
-    }
-
-    [Fact]
-    public void Build_accepts_a_null_metric_id_for_a_tap_counter()
-    {
-        var vm = new GoalBrickViewModel { HasGoal = true, Target = 5m };
-        var goal = vm.Build(Guid.NewGuid(), "Push-up", null);
-        goal.Should().NotBeNull();
-        goal!.MetricDefinitionId.Should().BeNull();
+        using var _ = new CultureScope("it-IT");
+        var vm = new GoalBrickViewModel { HasGoal = true, Target = 1m };
+        vm.TargetUnit.Should().Be("volta");
+        vm.Target = 5m;
+        vm.TargetUnit.Should().Be("volte");
+        vm.Measure = new GoalMeasure(Guid.NewGuid(), "Pagine", null, null);
+        vm.TargetUnit.Should().Be("Pagine", "un campo senza unità si dice col suo nome");
+        vm.Measure = new GoalMeasure(Guid.NewGuid(), "Quanta", "l", "l");
+        vm.TargetUnit.Should().Be("l");
     }
 
     [Fact]
@@ -65,93 +111,19 @@ public class GoalBrickViewModelTests
         var vm = new GoalBrickViewModel();
         var raised = 0;
         vm.Changed += (_, _) => raised++;
-
         vm.HasGoal = true;
         vm.Target = 3m;
-        vm.Target = 7m;
-
-        raised.Should().BeGreaterThanOrEqualTo(3);
+        vm.Name = "n";
+        vm.Period = GoalPeriodChoice.LastDays;
+        vm.Days = 3;
+        raised.Should().Be(5);
     }
 
     [Fact]
     public void Turning_availability_off_forces_HasGoal_off_so_the_draft_never_carries_an_orphaned_goal()
     {
         var vm = new GoalBrickViewModel { IsAvailable = true, HasGoal = true, Target = 4m };
-
         vm.IsAvailable = false;
-
         vm.HasGoal.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Build_carries_name_and_rolling_period()
-    {
-        var vm = new GoalBrickViewModel
-        {
-            HasGoal = true, Target = 2m, Name = "  Settimana  ",
-            PeriodType = GoalPeriodType.Rolling, RollingDays = 7,
-        };
-        var goal = vm.Build(Guid.NewGuid(), "Acqua", null)!;
-        goal.Name.Should().Be("Settimana");
-        goal.PeriodType.Should().Be(GoalPeriodType.Rolling);
-        goal.RollingDays.Should().Be(7);
-    }
-
-    [Fact]
-    public void Build_falls_back_to_the_habit_name_and_drops_stale_rolling_days_when_open()
-    {
-        var vm = new GoalBrickViewModel { HasGoal = true, Target = 2m, Name = " ", RollingDays = 7 };
-        var goal = vm.Build(Guid.NewGuid(), "Acqua", null)!;
-        goal.Name.Should().Be("Acqua");
-        goal.PeriodType.Should().Be(GoalPeriodType.Open);
-        goal.RollingDays.Should().BeNull();
-    }
-
-    [Fact]
-    public void Fixed_is_never_complete_because_the_creator_has_no_dates()
-    {
-        var vm = new GoalBrickViewModel { HasGoal = true, Target = 2m, PeriodType = GoalPeriodType.Fixed };
-        vm.IsComplete.Should().BeFalse();
-    }
-
-    // ---- Fix round 1 (Ruling 7): "Conta sugli ultimi [N] giorni" in Avanzate ----------------------------
-
-    [Fact]
-    public void The_window_row_makes_the_goal_rolling_with_a_number_and_open_without()
-    {
-        var vm = new GoalBrickViewModel { HasGoal = true, Target = 2m };
-        vm.RollingWindowDays.Should().BeNull();
-
-        vm.RollingWindowDays = 7;
-        vm.PeriodType.Should().Be(GoalPeriodType.Rolling);
-        vm.RollingDays.Should().Be(7);
-
-        vm.RollingWindowDays = null;
-        vm.PeriodType.Should().Be(GoalPeriodType.Open);
-        vm.RollingDays.Should().BeNull();
-        vm.IsComplete.Should().BeTrue();
-    }
-
-    [Fact]
-    public void The_window_row_reads_what_a_load_wrote_and_says_so()
-    {
-        var vm = new GoalBrickViewModel { HasGoal = true, Target = 2m };
-        var raised = new List<string?>();
-        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
-        vm.PeriodType = GoalPeriodType.Rolling;
-        vm.RollingDays = 14;
-        vm.RollingWindowDays.Should().Be(14);
-        raised.Should().Contain(nameof(GoalBrickViewModel.RollingWindowDays));
-
-        vm.PeriodType = GoalPeriodType.Fixed;
-        vm.RollingWindowDays.Should().BeNull("solo un periodo mobile ha una finestra");
-    }
-
-    [Fact]
-    public void A_zero_window_is_kept_as_typed_and_blocks()
-    {
-        var vm = new GoalBrickViewModel { HasGoal = true, Target = 2m, RollingWindowDays = 0 };
-        vm.PeriodType.Should().Be(GoalPeriodType.Rolling);
-        vm.IsComplete.Should().BeFalse("cio' che si salva e' cio' che si vede: uno zero non diventa 'aperto' in silenzio");
     }
 }

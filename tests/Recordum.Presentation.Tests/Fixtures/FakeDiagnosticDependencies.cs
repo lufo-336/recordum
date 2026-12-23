@@ -5,18 +5,20 @@ using Recordum.Presentation.Services;
 
 namespace Recordum.Presentation.Tests.Fixtures;
 
-// Shared fakes for tests that need to construct DiagnosticInfoViewModel
-// (promoted from DiagnosticInfoViewModelTests' private nested fakes).
+// Shared fakes for tests that need to construct AboutViewModel and the backup pages.
 
 public sealed class FakeBackupStoragePaths : IBackupStoragePaths
 {
-    public string DatabasePath => "C:/fake/recordum.db";
-    public string KeyFilePath => "C:/fake/db.key";
-    public string SaltFilePath => "C:/fake/db.salt";
-    public string AttachmentsDirectory => "C:/fake/attachments";
-    public string BackupsDirectory => "C:/fake/backups";
-    public string AutoBackupKeyPath => "C:/fake/autobackup.key";
-    public string TempDirectory => "C:/fake/tmp";
+    /// <summary>La cartella dei dati finta.</summary>
+    public string Root { get; init; } = "C:/fake";
+
+    public string DatabasePath => $"{Root}/recordum.db";
+    public string KeyFilePath => $"{Root}/db.key";
+    public string SaltFilePath => $"{Root}/db.salt";
+    public string AttachmentsDirectory => $"{Root}/attachments";
+    public string BackupsDirectory => $"{Root}/backups";
+    public string AutoBackupKeyPath => $"{Root}/autobackup.key";
+    public string TempDirectory => $"{Root}/tmp";
 }
 
 public sealed class FakePluginManagerDiag : IPluginManager

@@ -27,29 +27,53 @@ public sealed class AbstinenceService(
             return new AbstinenceState(AbstinenceStatus.Abstaining, open.StartedAtMs, null);
 
         var lastClosed = await db.AbstinencePeriods.AsNoTracking()
-            .Where(p => p.HabitNodeId == habitNodeId && p.EndedAtMs != null)
+            .Where(p => p.HabitNodeId == habitNodeId && p.EndedAtMs != null && p.EndedAtMs != p.StartedAtMs) // durata zero: non è una ricaduta
             .OrderByDescending(p => p.EndedAtMs).FirstOrDefaultAsync(ct).ConfigureAwait(false);
         return lastClosed is null
             ? new AbstinenceState(AbstinenceStatus.NotStarted, null, null)
             : new AbstinenceState(AbstinenceStatus.Relapsed, null, lastClosed.EndedAtMs);
     }
 
-    public async Task StartAsync(Guid habitNodeId, CancellationToken ct = default)
+    public async Task<Guid?> StartAsync(Guid habitNodeId, DateOnly? day = null, CancellationToken ct = default)
     {
+        // Boundary resolved once, at the top.
+        var boundary = await resetTimes.GetDayBoundaryAsync(habitNodeId, ct).ConfigureAwait(false);
+        var today = boundary.Today(clock);
+        if (day is { } requested && requested > today)
+            throw new ArgumentOutOfRangeException(nameof(day), requested, "An abstinence cannot start on a future day.");
+
         await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
 
         var hasOpen = await db.AbstinencePeriods
             .AnyAsync(p => p.HabitNodeId == habitNodeId && p.EndedAtMs == null, ct).ConfigureAwait(false);
-        if (hasOpen) return; // guard: at most one open period
+        if (hasOpen) return null; // guard: at most one open period
 
+        var startMs = clock.UtcNowMs;
+        if (day is { } past && past != today)
+        {
+            startMs = boundary.NoonOf(past).ToUnixTimeMilliseconds();
+            // Un periodo a durata zero (riparazione dell'unione) non è una ricaduta: non occupa giorni.
+            var lastEndMs = await db.AbstinencePeriods
+                .Where(p => p.HabitNodeId == habitNodeId && p.EndedAtMs != p.StartedAtMs)
+                .MaxAsync(p => p.EndedAtMs, ct).ConfigureAwait(false);
+            if (lastEndMs >= startMs)
+            {
+                startMs = lastEndMs.Value + 1;
+                if (startMs >= boundary.StartOf(past.AddDays(1)).ToUnixTimeMilliseconds())
+                    throw new AbstinenceStartBeforeLastEndException(habitNodeId, past);
+            }
+        }
+
+        var id = Guid.NewGuid();
         db.AbstinencePeriods.Add(new AbstinencePeriod
         {
-            Id = Guid.NewGuid(),
+            Id = id,
             HabitNodeId = habitNodeId,
-            StartedAtMs = clock.UtcNowMs,
+            StartedAtMs = startMs,
         });
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         _events.Publish(new AbstinenceChangedPayload(habitNodeId, WellKnownEvents.AbstinenceStarted));
+        return id;
     }
 
     public async Task LapseAsync(Guid habitNodeId, DateOnly? day = null, CancellationToken ct = default)
@@ -70,7 +94,8 @@ public sealed class AbstinenceService(
         long endMs;
         if (day is not { } past || past == today)
         {
-            endMs = clock.UtcNowMs;
+            // Almeno un ms: la durata zero è riservata alla riparazione dell'unione, che non è una ricaduta.
+            endMs = Math.Max(clock.UtcNowMs, open.StartedAtMs + 1);
         }
         else
         {
@@ -84,6 +109,30 @@ public sealed class AbstinenceService(
         }
 
         open.EndedAtMs = endMs;
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        _events.Publish(new AbstinenceChangedPayload(habitNodeId, WellKnownEvents.AbstinenceLapsed));
+    }
+
+    public async Task LapseAtAsync(Guid habitNodeId, DateTimeOffset at, CancellationToken ct = default)
+    {
+        var atMs = at.ToUnixTimeMilliseconds();
+        if (atMs > clock.UtcNowMs)
+            throw new ArgumentOutOfRangeException(nameof(at), at, "A relapse cannot be logged in the future.");
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        var open = await db.AbstinencePeriods
+            .Where(p => p.HabitNodeId == habitNodeId && p.EndedAtMs == null)
+            .OrderByDescending(p => p.StartedAtMs).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        if (open is null) return; // guard
+
+        // Durata zero riservata alla riparazione dell'unione: la fine sta dopo l'inizio, almeno di un ms.
+        if (atMs <= open.StartedAtMs)
+        {
+            var boundary = await resetTimes.GetDayBoundaryAsync(habitNodeId, ct).ConfigureAwait(false);
+            throw new AbstinenceLapseBeforeStartException(habitNodeId, boundary.DayOf(at));
+        }
+
+        open.EndedAtMs = atMs;
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         _events.Publish(new AbstinenceChangedPayload(habitNodeId, WellKnownEvents.AbstinenceLapsed));
     }

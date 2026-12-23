@@ -149,6 +149,42 @@ public class HabitScreenColumnsTests
         finally { w.Close(); scope.Dispose(); }
     }
 
+    /// <summary>Chi preme «Configura» vuole vedere Configura: se le colonne non entrano, si scorre fino a quella appena
+    /// aperta. Aprire un'abitudine con le sue colonne, invece, comincia dalla prima.</summary>
+    [AvaloniaFact]
+    public async Task A_column_that_opens_comes_into_view()
+    {
+        var (vm, view, w, scope) = await OpenAsync(760);
+        try
+        {
+            vm.IsDettaglioOpen = true;
+            PrivateDbHost.Pump();
+            var scroll = Named<ScrollViewer>(view, "ColumnsScroll");
+            scroll.Offset.X.Should().Be(0, "due colonne da 320 entrano in 760");
+
+            vm.IsConfiguraOpen = true;
+            PrivateDbHost.Pump();
+            var column = Named<Border>(view, "ConfiguraColumn");
+            var left = column.TranslatePoint(new Point(0, 0), scroll)!.Value.X;
+            left.Should().BeGreaterThanOrEqualTo(-1);
+            (left + column.Bounds.Width).Should().BeLessThanOrEqualTo(scroll.Bounds.Width + 1, "Configura si vede tutta");
+
+            // Chiusa e riaperta la prima, si torna a lei.
+            vm.IsCronologiaOpen = false;
+            PrivateDbHost.Pump();
+            vm.IsCronologiaOpen = true;
+            PrivateDbHost.Pump();
+            Named<Border>(view, "CronologiaColumn").TranslatePoint(new Point(0, 0), scroll)!.Value.X.Should().BeGreaterThanOrEqualTo(-1);
+
+            // Un'altra scheda con le stesse colonne: si parte dalla prima, senza scorrere da soli.
+            var again = new HabitScreenView { DataContext = vm };
+            w.Content = again;
+            PrivateDbHost.Pump();
+            Named<ScrollViewer>(again, "ColumnsScroll").Offset.X.Should().Be(0);
+        }
+        finally { w.Close(); scope.Dispose(); }
+    }
+
     [AvaloniaFact]
     public async Task In_a_wide_window_the_two_columns_fill_the_width_without_scrolling()
     {
@@ -226,7 +262,7 @@ public class HabitScreenColumnsTests
 
             Named<Border>(view, "CronologiaColumn").IsVisible.Should().BeFalse();
             Named<Border>(view, "ConfiguraColumn").IsVisible.Should().BeTrue();
-            Named<WrapPanel>(view, "ColumnButtons").IsVisible.Should().BeFalse();
+            Named<WrapPanel>(view, "ColumnButtons").IsEffectivelyVisible.Should().BeFalse();
             var exit = Named<Button>(view, "ExitFocusButton");
             exit.IsVisible.Should().BeTrue();
             var scroll = Named<ScrollViewer>(view, "ColumnsScroll");
@@ -235,7 +271,7 @@ public class HabitScreenColumnsTests
             exit.Command!.Execute(exit.CommandParameter);
             PrivateDbHost.Pump();
             Named<Border>(view, "CronologiaColumn").IsVisible.Should().BeTrue();
-            Named<WrapPanel>(view, "ColumnButtons").IsVisible.Should().BeTrue();
+            Named<WrapPanel>(view, "ColumnButtons").IsEffectivelyVisible.Should().BeTrue();
         }
         finally { w.Close(); scope.Dispose(); }
     }

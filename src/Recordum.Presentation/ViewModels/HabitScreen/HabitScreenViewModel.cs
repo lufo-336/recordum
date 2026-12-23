@@ -1,9 +1,10 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
 using Recordum.Presentation.Formatting;
@@ -55,6 +56,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private readonly IConfirmationDialog _confirmationDialog;
     private readonly ITickSourceFactory? _ticks;
     private readonly IEventBus _events;
+    private readonly ICameraCapture? _camera;
     private readonly AbstinencePeriodListViewModel _periodList;
     private readonly List<IDisposable> _subscriptions = [];
 
@@ -94,7 +96,13 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
 
     partial void OnIsDiarioOpenChanged(bool value) { OnColumnFlag(HabitColumn.Diario, value); NotifyShowFlags(); }
     partial void OnIsCronologiaOpenChanged(bool value) { OnColumnFlag(HabitColumn.Cronologia, value); NotifyShowFlags(); }
-    partial void OnIsDettaglioOpenChanged(bool value) { OnColumnFlag(HabitColumn.Dettaglio, value); NotifyShowFlags(); }
+    partial void OnIsDettaglioOpenChanged(bool value)
+    {
+        OnColumnFlag(HabitColumn.Dettaglio, value);
+        Detail.IsOpen = value;
+        if (value && !_restoringColumns) _ = LoadDetailAsync();   // ripristinando le colonne legge LoadAsync, sul soggetto nuovo
+        NotifyShowFlags();
+    }
     partial void OnIsNoteOpenChanged(bool value) { OnColumnFlag(HabitColumn.Note, value); NotifyShowFlags(); }
     partial void OnIsPanoramicaOpenChanged(bool value) { OnColumnFlag(HabitColumn.Panoramica, value); NotifyShowFlags(); }
     partial void OnIsConfiguraOpenChanged(bool value)
@@ -102,6 +110,19 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         OnColumnFlag(HabitColumn.Configura, value);
         if (value && !_restoringColumns) _ = LoadEditorAsync();
         NotifyShowFlags();
+    }
+
+    private async Task LoadDetailAsync()
+    {
+        try { await Detail.RefreshAsync().ConfigureAwait(true); }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"Detail load failed: {ex}"); }
+    }
+
+    // «Imposta un obiettivo…» nel Dettaglio: si fa in Configura, con la sua sezione già aperta.
+    private void OnGoalRequested(object? sender, EventArgs e)
+    {
+        Editor.Goal.IsExpanded = true;
+        IsConfiguraOpen = true;
     }
 
     /// <summary>Loads the Configura column's editor for the current subject. This wiring lived in
@@ -126,6 +147,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
 
     partial void OnFocusedColumnChanged(HabitColumn? value)
     {
+        if (value != HabitColumn.Diario) IsFullScreen = false;
         OnPropertyChanged(nameof(IsFocusActive));
         OnPropertyChanged(nameof(ShowChipBar));
         NotifyShowFlags();
@@ -208,6 +230,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(NotesForColumn));
         OnPropertyChanged(nameof(ShowConfigura));
         OnPropertyChanged(nameof(OpenColumnsMinWidth));
+        NotifyDiaryPage();
     }
 
     partial void OnNodeChanged(HabitNode? value)
@@ -216,11 +239,16 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         NotifyQuickAddRouting();
     }
 
+    /// <summary>Qualcuno ha chiesto questa colonna adesso (il suo pulsante, «Imposta un obiettivo…», un gruppo appena creato):
+    /// la vista la porta sotto gli occhi. Le colonne ritrovate aprendo un'abitudine non lo dicono.</summary>
+    public event EventHandler<HabitColumn>? ColumnOpened;
+
     private void OnColumnFlag(HabitColumn column, bool open)
     {
         if (open) { if (!_openOrder.Contains(column)) _openOrder.Add(column); }
         else { _openOrder.Remove(column); if (FocusedColumn == column) FocusedColumn = null; }
         if (_restoringColumns) return;
+        if (open) ColumnOpened?.Invoke(this, column);
         _ = PersistOpenColumnsAsync();      // legacy global (kept warm for brand-new habits)
         _ = PersistSubjectColumnsAsync();   // per-habit prefs (the authoritative set from now on)
         if (!open)
@@ -241,6 +269,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         _restoringColumns = true;
         try { IsConfiguraOpen = true; }
         finally { _restoringColumns = false; }
+        ColumnOpened?.Invoke(this, HabitColumn.Configura);
         await PersistSubjectColumnsAsync().ConfigureAwait(true);
         await LoadEditorAsync().ConfigureAwait(true);
     }
@@ -481,13 +510,50 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSelectedDayToday))]
     [NotifyPropertyChangedFor(nameof(SelectedDayLabel))]
+    [NotifyPropertyChangedFor(nameof(SelectedDayLine))]
     private DateOnly _selectedDay;
 
-    /// <summary>Il giorno scelto per esteso ("lunedì 27 ottobre"), per la riga "per …" sotto il comando.</summary>
-    public string SelectedDayLabel => SelectedDay.ToString("dddd d MMMM", System.Globalization.CultureInfo.CurrentCulture);
+    /// <summary>Il giorno scelto per esteso ("lunedì 27 ottobre"; di un altro anno, anche l'anno).</summary>
+    public string SelectedDayLabel => DayText.Long(SelectedDay, CurrentDay);
 
-    /// <summary>Il programma in una riga sotto il nome ("Ogni giorno").</summary>
+    /// <summary>Un'astinenza ferma comincia "da" un giorno; ogni altra cosa si registra "per" un giorno.</summary>
+    private bool StartsFromTheDay => QuickAdd is AbstinenceQuickAddViewModel { CanStart: true };
+
+    /// <summary>Il collegamento che apre il calendario accanto al comando.</summary>
+    public string OtherDayText => StartsFromTheDay ? Resources.Strings.Head_Abstinence_FromOtherDay : Resources.Strings.Head_OtherDay;
+
+    /// <summary>La riga sotto il comando quando il giorno scelto non è oggi: "per lunedì 27 ottobre", "da lunedì 27 ottobre".</summary>
+#pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
+    public string SelectedDayLine => string.Format(System.Globalization.CultureInfo.CurrentCulture,
+        StartsFromTheDay ? Resources.Strings.Head_Abstinence_From : Resources.Strings.Head_RecordingFor, SelectedDayLabel);
+#pragma warning restore CA1863
+
+    private void NotifyDayWords()
+    {
+        OnPropertyChanged(nameof(OtherDayText));
+        OnPropertyChanged(nameof(SelectedDayLine));
+    }
+
+    /// <summary>La riga sotto il nome: il programma ("Ogni giorno"). Un'astinenza non ne ha uno: dice da quando dura il periodo in
+    /// corso, e niente se non ce n'è uno (lo dice già il comando).</summary>
     [ObservableProperty] private string _scheduleLabel = string.Empty;
+
+    private async Task<string> ScheduleLineAsync(HabitNode node, HabitConfig? config, CancellationToken ct)
+    {
+        if (node.HabitType != HabitType.Resistance) return ScheduleText.Describe(config, System.Globalization.CultureInfo.CurrentUICulture);
+        var state = await _abstinence.GetStateAsync(node.Id, ct).ConfigureAwait(true);
+#pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
+        return state.CurrentStartedAtMs is { } startedMs
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Resources.Strings.Abstinence_Since, DayText.ShortYear(_dayBoundary.DayOf(startedMs)))
+            : string.Empty;
+#pragma warning restore CA1863
+    }
+
+    private async Task RefreshScheduleLineAsync(HabitNode node)
+    {
+        var line = await ScheduleLineAsync(node, _config, CancellationToken.None).ConfigureAwait(true);
+        if (Node?.Id == node.Id) ScheduleLabel = line;
+    }
 
     public bool IsSelectedDayToday => SelectedDay == CurrentDay;
 
@@ -504,7 +570,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     /// <summary>Sotto il nome di un gruppo: quante abitudini contiene e a che ora comincia la sua giornata (quella del gruppo).</summary>
 #pragma warning disable CA1863 // CompositeFormat non vale la pena per una stringa a bassa frequenza
     public string GroupSubtitle => string.Format(System.Globalization.CultureInfo.CurrentCulture,
-        Resources.Strings.Group_Head_Subtitle, Panoramica.TotalChildren, _dayBoundary.ResetTime.ToString("t", System.Globalization.CultureInfo.CurrentCulture));
+        Panoramica.TotalChildren == 1 ? Resources.Strings.Group_Head_Subtitle_One : Resources.Strings.Group_Head_Subtitle, Panoramica.TotalChildren, _dayBoundary.ResetTime.ToString("t", System.Globalization.CultureInfo.CurrentCulture));
 
     /// <summary>"3 di 5": il numero grande in testa al gruppo.</summary>
     public string GroupProgressCount => string.Format(System.Globalization.CultureInfo.CurrentCulture,
@@ -521,10 +587,11 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private async Task ReloadGroupAsync()
     {
         if (Node is not { NodeType: NodeType.Group } group) return;
+        Editor.TemplateSaved = false;   // le figlie sono cambiate: il modello salvato non è più questo gruppo
         var generation = _loadGeneration;
         await Panoramica.LoadAsync(group, _dayBoundary, CancellationToken.None).ConfigureAwait(true);
         if (generation != _loadGeneration || Node?.Id != group.Id) return;
-        await Task.WhenAll(LoadGroupFiguresAsync(CancellationToken.None), ReloadHistoryAsync(CancellationToken.None)).ConfigureAwait(true);
+        await Task.WhenAll(LoadGroupFiguresAsync(CancellationToken.None), ReloadHistoryAsync(CancellationToken.None), Editor.Goal.RefreshHabitsAsync()).ConfigureAwait(true);
     }
 
     /// <summary>Dopo <c>Panoramica.LoadAsync</c>, che carica l'obiettivo del gruppo che il terzo numero legge.</summary>
@@ -551,6 +618,23 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     /// <summary>L'elenco della Cronologia: le registrazioni (o i periodi) del periodo scelto, dalla più nuova.
     /// <see cref="Records"/> resta il giorno scelto.</summary>
     public HabitRecordsViewModel PeriodRecords { get; }
+
+    /// <summary>Elenco delle sessioni del giorno selezionato per un contatore a sessioni (TEL5-1); null per gli altri tipi.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSessions))]
+    private Sessions.SessionListViewModel? _sessions;
+
+    public bool HasSessions => Sessions is not null;
+
+    private bool _isSessionCounter;
+
+    private void SwapSessions(Sessions.SessionListViewModel? next)
+    {
+        if (ReferenceEquals(Sessions, next)) return;
+        Sessions?.Dispose();
+        Sessions = next;
+    }
+
     public TimerControlViewModel TimerControl { get; }
     public NotesViewModel Notes { get; }
 
@@ -596,6 +680,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     // UX2A-1: l'inizio dell'abitudine sola e' il piu' vecchio fra creazione e prima registrazione; per un gruppo, quello di
     // GroupFiguresViewModel. Null = la creazione (host senza i servizi).
     private readonly IHabitStartQueryService? _starts;
+    private readonly IHabitSeriesQueryService _series;
     private DateOnly? _startDay;
     internal bool HasStartQuery => _starts is not null;
 
@@ -663,6 +748,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(QuickEntryForDiario));
         OnPropertyChanged(nameof(QuickEntryShownInDiario));
         OnPropertyChanged(nameof(QuickAddForCronologia));
+        NotifyDayWords();
     }
 
     public event EventHandler? ExportRequested;
@@ -676,9 +762,8 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         IHabitConfigService configs,
         INoteService noteService,
         IGoalService goals,
-        IIntensityRampResolver ramp,
         IStreakAggregator streaks,
-        ITrendQueryService trend,
+        IHabitSeriesQueryService series,
         IHourlyDistributionQueryService hourly,
         IAbstinenceService abstinence,
         IClock clock,
@@ -699,9 +784,12 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         IGroupHistoryQueryService? groupHistory = null,
         IPurgeService? purge = null,
         Quick.QuickActionHandlerSelector? quickActions = null,
-        IHabitStartQueryService? starts = null)
+        IHabitStartQueryService? starts = null,
+        ICameraCapture? camera = null)
     {
         _starts = starts;
+        _series = series;
+        _camera = camera;
         ArgumentNullException.ThrowIfNull(appSettings);
         ArgumentNullException.ThrowIfNull(uiPrefs);
         ArgumentNullException.ThrowIfNull(editor);
@@ -718,7 +806,6 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(configs);
         ArgumentNullException.ThrowIfNull(noteService);
         ArgumentNullException.ThrowIfNull(goals);
-        ArgumentNullException.ThrowIfNull(ramp);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(resetTimes);
         ArgumentNullException.ThrowIfNull(events);
@@ -743,6 +830,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         _openFileDialog = openFileDialog;
         _confirmationDialog = confirmationDialog;
         _ticks = ticks;
+        _dayWatch = new Home.HomeClockTicker(ticks);
         _events = events;
         Editor = editor;
         Availability = availability;
@@ -753,14 +841,15 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             new CompletionListViewModel(completions, metrics, refData, diary, confirmationDialog),
             new AbstinencePeriodListViewModel(abstinence, confirmationDialog, clock, ticks), clock);
         TimerControl = new TimerControlViewModel(timers, configs, clock, ticks, events);
-        Notes = new NotesViewModel(noteService, events, clock, availability, attachments, photoImporter, openFileDialog, confirmationDialog);
-        Detail = new DetailViewModel(goals, streaks, trend, hourly, completions, metrics, refData, ramp, configs, abstinence, clock, events, ticks);
+        Notes = new NotesViewModel(noteService, events, clock, availability, attachments, photoImporter, openFileDialog, confirmationDialog, camera);
+        Detail = new DetailViewModel(goals, streaks, series, hourly, completions, metrics, refData, configs, abstinence, clock, events, ticks, starts);
+        Detail.GoalRequested += OnGoalRequested;
         // Le figlie segnabili come nella Home: servono la query dei giorni del gruppo e il servizio di cestino delle righe.
         Panoramica = groupHistory is not null && purge is not null
             ? new PanoramicaViewModel(tree, goals, completions, metrics, refData, clock, nodes, purge, groupHistory,
-                uiPrefs, streaks, quickActions, resetTimes, ticks)
+                uiPrefs, streaks, quickActions, resetTimes, ticks, events)
             : new PanoramicaViewModel(tree, goals, completions, metrics, refData, clock);
-        TodayStrip = new TodayStripViewModel(abstinence, completions, streaks, hourly, metrics, refData, goals, uiPrefs, clock, ticks);
+        TodayStrip = new TodayStripViewModel(abstinence, completions, streaks, hourly, metrics, refData, goals, uiPrefs, clock, ticks, configs);
         Panoramica.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(PanoramicaViewModel.TotalChildren) or nameof(PanoramicaViewModel.CompletedToday))
@@ -770,7 +859,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             }
         };
         GroupFigures = groupHistory is null ? null : new Figures.GroupFiguresViewModel(groupHistory, clock);
-        Figures = new Figures.HabitFiguresViewModel(completions, streaks, abstinence, metrics, refData, goals, hourly, clock, ticks: ticks);
+        Figures = new Figures.HabitFiguresViewModel(completions, streaks, abstinence, metrics, refData, goals, hourly, series, clock, ticks: ticks);
         // "+ Registra" / journal gestures ask the host to open the matching column.
         TodayStrip.ActionRequested += OnTodayStripAction;
         Calendar = new CalendarNavigatorViewModel(clock) { MarkerProvider = LoadMarkersAsync };
@@ -787,16 +876,22 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.NoteUpdated, OnNoteEvent));
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.NoteDeleted, OnNoteEvent));
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.HabitUpdated, OnHabitUpdatedEvent));
+        _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.HabitCreated, OnTreeChanged));
+        _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.HabitMoved, OnTreeChanged));
+        _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.HabitDeleted, OnTreeChanged));
         // Inizia/Ricaduta/eliminazione di un periodo non scrivono registrazioni: il servizio le annuncia sempre sul bus,
         // da qualunque punto partano (Home, riga del gruppo, casella, striscia, elenchi dei periodi). È l'unico segnale
         // che ricarica la schermata, così un gesto fatto qui non la ricarica due volte (GIO-10).
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.AbstinenceStarted, OnAbstinenceEvent));
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.AbstinenceLapsed, OnAbstinenceEvent));
         _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.AbstinencePeriodDeleted, OnAbstinenceEvent));
+        _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.AppDayStartChanged, OnDayStartChanged));
+        _subscriptions.Add(events.SubscribeOnUi(WellKnownEvents.AppDataMerged, OnDataMerged));
     }
 
     public void Dispose()
     {
+        _dayWatch.Dispose();
         Calendar.SelectedDateChanged -= OnCalendarDateSelected;
         Period.Changed -= OnPeriodChanged;
         Map.DaySelected -= OnCalendarDateSelected;
@@ -805,11 +900,13 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         TodayStrip.ActionRequested -= OnTodayStripAction;
         if (QuickAdd is IDisposable qd) qd.Dispose();
         Notes.Dispose();
+        Detail.GoalRequested -= OnGoalRequested;
         Detail.Dispose();
         Records.Dispose();
         PeriodRecords.Dispose(); // anche l'elenco del periodo può avere la riga "In corso" col suo orologio
         TodayStrip.Dispose();
         TimerControl.Dispose();
+        SwapSessions(null);
         foreach (var s in _subscriptions) s.Dispose();
         _subscriptions.Clear();
     }
@@ -819,8 +916,40 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     // a newer one must not clobber state or dereference a Node the newer load already nulled.
     private int _loadGeneration;
 
+    // Il battito che si accorge del giorno nuovo, e il giorno che per la schermata è «oggi» da quando si è caricata.
+    private readonly Home.HomeClockTicker _dayWatch;
+    private DateOnly _shownToday;
+
+    /// <summary>Il computer resta acceso la notte: passata la mezzanotte (o l'ora in cui comincia la giornata
+    /// dell'abitudine) chi era su oggi passa al giorno nuovo, sennò il pulsante registrerebbe su ieri senza dirlo. Un giorno
+    /// scelto a mano e un testo a metà restano dove sono, e la schermata dice quale giorno è.</summary>
+    private async void CheckDayRollover()
+    {
+        try
+        {
+            if (Node is not { } node || CurrentDay == _shownToday) return;
+            var before = _shownToday;
+            _shownToday = CurrentDay;   // prima di ogni attesa: il battito dopo non deve ricominciare
+            OnPropertyChanged(nameof(CurrentDay));
+            OnPropertyChanged(nameof(IsSelectedDayToday));
+            Period.FollowToday(before);
+            if (node.NodeType == NodeType.Group)
+            {
+                SelectedDay = _shownToday;   // un gruppo sta sempre su oggi, come la sua Panoramica
+                await ReloadGroupAsync().ConfigureAwait(true);
+                return;
+            }
+            if (SelectedDay == before && !HasWritingInProgress) await SelectDayAsync(_shownToday).ConfigureAwait(true);
+            if (Node?.Id != node.Id) return;
+            await Task.WhenAll(TodayStrip.LoadAsync(node, _dayBoundary), Detail.LoadAsync(node, _dayBoundary),
+                LoadFiguresAsync(CancellationToken.None), Calendar.JumpAsync(), ReloadHistoryAsync(CancellationToken.None)).ConfigureAwait(true);
+        }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"CheckDayRollover failed: {ex}"); }
+    }
+
     public async Task LoadAsync(Guid? habitNodeId, CancellationToken ct = default)
     {
+        _dayWatch.Clear();   // si riparte dal giorno del nuovo caricamento
         // Un clic su un'altra abitudine non perde il testo del blocco del giorno: si salva sulla sua (contesto ancora vecchio).
         if (DayNote.CanSave) await DayNote.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
         var generation = ++_loadGeneration;
@@ -830,6 +959,8 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             Node = null;
             QuickAdd = null;
             Case = null;
+            _isSessionCounter = false;
+            SwapSessions(null);
             OnPropertyChanged(nameof(HasNode));
             OnPropertyChanged(nameof(Name));
             return;
@@ -848,6 +979,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         Notes.IsReadOnlyLegacy = isJournal;
         // Una colonna a tutta scheda che qui non esiste (Note su un diario, Cronologia su un gruppo) lascerebbe lo schermo vuoto.
         if (node is not null && FocusedColumn is { } focused && !IsColumnApplicable(focused, node)) FocusedColumn = null;
+        if (node?.Id != Node?.Id) LeaveFullScreen();   // lo schermo intero era per quell'altro diario
         Node = node;
         NotifyShowFlags();   // ricaricando lo stesso soggetto Node non cambia: le colonne si notificano comunque
         OnPropertyChanged(nameof(HasNode));
@@ -886,17 +1018,33 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         // before the parallel block because the lists must know the series names BEFORE they populate.
         var config = await _configs.GetAsync(node.Id, ct).ConfigureAwait(true);
         if (generation != _loadGeneration) return;
-        CompletionList.SeriesLabelsJson = config?.SeriesLabelsJson;
-        Case = node.NodeType == NodeType.Group ? null
-            : HabitCases.Resolve(node.HabitType ?? HabitType.Action, config,
-                (await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true)).Count);
+        ShareWithLists(config);
+        var metricsList = node.NodeType == NodeType.Group
+            ? (IReadOnlyList<MetricDefinition>)Array.Empty<MetricDefinition>()
+            : await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true);
         if (generation != _loadGeneration) return;
+        Case = node.NodeType == NodeType.Group ? null
+            : HabitCases.Resolve(node.HabitType ?? HabitType.Action, config, metricsList.Count);
         _config = config;
+        _isSessionCounter = node.NodeType != NodeType.Group
+            && Recordum.Core.Composition.SessionCounterRules.IsSessionCounter(node.HabitType, config, metricsList);
+        if (_isSessionCounter)
+        {
+            if (Sessions is null)
+                SwapSessions(new Sessions.SessionListViewModel(_completions, _confirmationDialog, _clock, _events));
+        }
+        else
+        {
+            SwapSessions(null);
+        }
         // Un gruppo (Ruling 4): il suo inizio l'ha già calcolato GroupFiguresViewModel, caricato sopra.
         _startDay = node.NodeType == NodeType.Group ? GroupFigures?.StartDay
             : _starts is not null ? await _starts.GetStartDayAsync(node.Id, ct).ConfigureAwait(true) : null;
         if (generation != _loadGeneration) return;
-        ScheduleLabel = ScheduleText.Describe(config, System.Globalization.CultureInfo.CurrentUICulture);
+        var line = await ScheduleLineAsync(node, config, ct).ConfigureAwait(true);
+        if (generation != _loadGeneration) return;
+        // Il telefono apre la prima scheda quando arriva questa riga: si annuncia anche se è la stessa di prima, o vuota.
+        if (line == ScheduleLabel) OnPropertyChanged(nameof(ScheduleLabel)); else ScheduleLabel = line;
         await LoadFiguresAsync(ct).ConfigureAwait(true);
         if (generation != _loadGeneration) return;
 
@@ -931,6 +1079,8 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         PeriodRecords.SetContext(node.Id, node.HabitType == HabitType.Journal,
             isResistance: node.HabitType == HabitType.Resistance, seriesLabelsJson: config?.SeriesLabelsJson);
         SelectedDay = Calendar.SelectedDate ?? today;
+        _shownToday = today;
+        _dayWatch.Register(CheckDayRollover);
         // Il periodo di partenza: Anno per un gruppo (la mappa dell'anno), Mese per un'abitudine; passando da un tipo
         // all'altro riparte dal suo; fra soggetti dello stesso tipo resta la scelta dell'utente.
         var isGroup = node.NodeType == NodeType.Group;
@@ -948,40 +1098,55 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             await DayNote.LoadDayAsync(sel, ct).ConfigureAwait(true);
             await PushDaySummaryAsync(sel, ct).ConfigureAwait(true);
             await Records.ShowDayAsync(sel, ct).ConfigureAwait(true);
+            if (Sessions is not null)
+                await Sessions.LoadAsync(node.Id, _dayBoundary, sel, ct).ConfigureAwait(true);
+        }
+        else if (Sessions is not null)
+        {
+            await Sessions.LoadAsync(node.Id, _dayBoundary, today, ct).ConfigureAwait(true);
         }
 
         await TimerControl.SetContextAsync(node, config, ct).ConfigureAwait(true);
     }
 
     // Cio' che il quick-add mostra della config e delle metriche: se cambia, la forma e' vecchia e si ricostruisce;
-    // se non cambia (rinomina, ricolora, scritture non correlate) i valori digitati restano.
+    // se non cambia (l'abitudine rinominata o ricolorata, scritture non correlate) i valori digitati restano.
     private string _quickAddShape = "";
 
-    // GIO-23: la scala fa parte della forma (estremi, precisione, scaglioni): una scala modificata in Configura ricostruisce il quick-add.
-    private static string QuickAddShape(HabitConfig? cfg, IReadOnlyList<MetricDefinition> defs, IReadOnlyList<ScaleTemplate> scales) =>
-        $"{cfg?.Repeatable == true}|" + string.Join(";", defs.OrderBy(m => m.SortOrder).Select(m =>
-            $"{m.Id}/{m.Type}/{m.UnitOfMeasureId}/{m.ScaleTemplateId}"
+    // GIO-23: la scala fa parte della forma (estremi, precisione, scaglioni): una scala modificata in Configura ricostruisce il
+    // quick-add. Anche le parole accanto alle caselle: il nome del campo e quello della sua unita' (W2V-11).
+    private async Task<string> QuickAddShapeAsync(HabitConfig? cfg, IReadOnlyList<MetricDefinition> defs, CancellationToken ct)
+    {
+        var scales = await _refData.ListScalesAsync(ct).ConfigureAwait(true);
+        var units = await _refData.ListUnitsAsync(ct).ConfigureAwait(true);
+        return $"{cfg?.Repeatable == true}|" + string.Join(";", defs.OrderBy(m => m.SortOrder).Select(m =>
+            $"{m.Id}/{m.Name}/{m.Type}/{m.ScaleTemplateId}/{m.UnitOfMeasureId}"
+            + (units.FirstOrDefault(u => u.Id == m.UnitOfMeasureId) is { } unit ? $"={Templates.UnitLabel.For(unit)}" : "")
             + (scales.FirstOrDefault(sc => sc.Id == m.ScaleTemplateId) is { } sc
                 ? $"/{sc.MinValue}:{sc.MaxValue}:{sc.Precision}:" + string.Join(",", sc.Anchors.OrderBy(a => a.Value).Select(a => $"{a.Value}={a.Label}"))
                 : "")));
+    }
 
     private async Task BuildQuickAddAsync(HabitNode node, CancellationToken ct)
     {
-        _quickAddShape = QuickAddShape(await _configs.GetAsync(node.Id, ct).ConfigureAwait(true),
-            await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true),
-            await _refData.ListScalesAsync(ct).ConfigureAwait(true));
+        _quickAddShape = await QuickAddShapeAsync(await _configs.GetAsync(node.Id, ct).ConfigureAwait(true),
+            await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true), ct).ConfigureAwait(true);
         _isQuickNoteJournal = false;
         JournalQuickEntry = null;
         if (node.HabitType == HabitType.Journal)
         {
             var prefs = await _uiPrefs.GetAsync(node.Id, ct).ConfigureAwait(true);
+            await LoadDiaryPageAsync(prefs.JournalGesture != JournalPrimaryGesture.QuickNote, ct).ConfigureAwait(true);
             // Senza l'editor Markdown (Avalonia fino a F2d-2, WPF senza WebView2) ogni diario apre la nota veloce.
             _isQuickNoteJournal = prefs.JournalGesture == JournalPrimaryGesture.QuickNote || !Availability.IsAvailable;
             if (_isQuickNoteJournal)
             {
                 var composer = new JournalQuickEntryViewModel(
-                    _diary, _noteService, _attachments, _photoImporter, _tags, _openFileDialog, _confirmationDialog, _clock, _appSettings);
+                    _diary, _noteService, _attachments, _photoImporter, _tags, _openFileDialog, _confirmationDialog, _clock, _appSettings, _camera);
                 await composer.LoadAsync(node, _dayBoundary, prefs.JournalGesture != JournalPrimaryGesture.QuickNote, ct).ConfigureAwait(true);
+                // A schermo intero la voce salvata sparirebbe e basta: nella finestra si legge sotto l'editor.
+                composer.EntrySaved += (_, _) => LeaveFullScreen();
+                composer.EditStarted += (_, _) => RequestWriting();
                 JournalQuickEntry = composer;
                 QuickAdd = null;          // niente editor Markdown per questa abitudine
                 NotifyQuickAddRouting();
@@ -993,7 +1158,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         {
             HabitType.Action => new ActionQuickAddViewModel(_completions, _clock),
             HabitType.Counter => await BuildCounterQuickAddAsync(ct).ConfigureAwait(true),
-            HabitType.Resistance => new AbstinenceQuickAddViewModel(_completions, _abstinence, _clock, _ticks),
+            HabitType.Resistance => new AbstinenceQuickAddViewModel(_completions, _abstinence, _clock, _ticks, _noteService),
             HabitType.Journal => new JournalQuickAddViewModel(_completions, _clock, _diary),
             HabitType.State => new MeasuredQuickAddViewModel(_completions, _metrics, _refData, _clock, _timers, _ticks, _events),
             _ => null,
@@ -1043,25 +1208,30 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             };
             // Una registrazione di una figlia sposta i numeri del gruppo che si sta guardando.
             if (IsGroupNode) { await ReloadGroupIfDescendantAsync(habitId).ConfigureAwait(true); return; }
-            if (habitId != Node.Id) return;
-            var reloads = new List<Task>
-            {
-                CompletionList.LoadAsync(Node.Id),
-                Records.ReloadAsync(),
-                TodayStrip.LoadAsync(Node, _dayBoundary),
-                Calendar.JumpAsync(),
-                ReloadHistoryAsync(CancellationToken.None),
-            };
-            // The tap quick-add counts the day in a local field it bumps per tap, so a completion
-            // deleted from the records list would leave it reading high (W23-VF1). Re-read from the DB.
-            if (QuickAdd is not null) reloads.Add(QuickAdd.LoadDayAsync());
-            reloads.Add(RefreshUndoAsync(CancellationToken.None));
-            reloads.Add(LoadFiguresAsync(CancellationToken.None));
-            // Una voce cancellata dalla Cronologia non deve restare nella colonna Diario (M4).
-            if (JournalQuickEntry is { } journal && IsJournal) reloads.Add(journal.RefreshEntriesAsync());
-            await Task.WhenAll(reloads).ConfigureAwait(true);
+            if (habitId == Node.Id) await ReloadRecordsAsync(Node).ConfigureAwait(true);
         }
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnCompletionEvent failed: {ex}"); }
+    }
+
+    /// <summary>Rilegge tutto ciò che legge le registrazioni dell'abitudine, senza toccare il giorno scelto.</summary>
+    private Task ReloadRecordsAsync(HabitNode node)
+    {
+        var reloads = new List<Task>
+        {
+            CompletionList.LoadAsync(node.Id),
+            Records.ReloadAsync(),
+            TodayStrip.LoadAsync(node, _dayBoundary),
+            Calendar.JumpAsync(),
+            ReloadHistoryAsync(CancellationToken.None),
+        };
+        // The tap quick-add counts the day in a local field it bumps per tap, so a completion
+        // deleted from the records list would leave it reading high (W23-VF1). Re-read from the DB.
+        if (QuickAdd is not null) reloads.Add(QuickAdd.LoadDayAsync());
+        reloads.Add(RefreshUndoAsync(CancellationToken.None));
+        reloads.Add(LoadFiguresAsync(CancellationToken.None));
+        // Una voce cancellata dalla Cronologia non deve restare nella colonna Diario (M4).
+        if (JournalQuickEntry is { } journal && IsJournal) reloads.Add(journal.RefreshEntriesAsync());
+        return Task.WhenAll(reloads);
     }
 
     /// <summary>Rilegge tutto ciò che legge lo stato dell'astinenza: il riepilogo del Dettaglio, i segni del
@@ -1071,15 +1241,17 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     {
         var reloads = new List<Task>
         {
-            Detail.LoadAsync(node, _dayBoundary, CancellationToken.None),
+            Detail.LoadAsync(node, _dayBoundary),
             Calendar.JumpAsync(),
             ReloadHistoryAsync(CancellationToken.None),
             Records.ReloadAsync(),
             TodayStrip.LoadAsync(node, _dayBoundary),
             LoadFiguresAsync(CancellationToken.None),
+            RefreshScheduleLineAsync(node),
         };
         if (QuickAdd is AbstinenceQuickAddViewModel ab) reloads.Add(ab.LoadAsync(_dayBoundary));
         await Task.WhenAll(reloads).ConfigureAwait(true);
+        NotifyDayWords();
     }
 
     private async void OnAbstinenceEvent(EventEnvelope envelope)
@@ -1091,6 +1263,74 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             else if (a.HabitNodeId == node.Id) await ReloadAbstinenceAsync(node).ConfigureAwait(true);
         }
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnAbstinenceEvent failed: {ex}"); }
+    }
+
+    // L'inizio della giornata dell'app (Impostazioni › Generale) sposta il confine del giorno di tutta la schermata: si
+    // rifà il caricamento, come per l'inizio della giornata della singola abitudine. Un testo in corso resta sul suo giorno.
+    private async void OnDayStartChanged(EventEnvelope envelope)
+    {
+        try
+        {
+            if (Node is { } node && !HasWritingInProgress) await LoadAsync(node.Id).ConfigureAwait(true);
+        }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnDayStartChanged failed: {ex}"); }
+    }
+
+    // Un'unione, di solito in sottofondo, può aver cambiato tutto ciò che si guarda, o averlo tolto. Si rilegge come dopo un
+    // gesto fatto altrove: il giorno scelto e ciò che si sta scrivendo restano. La colonna Note si rilegge da sé.
+    private async void OnDataMerged(EventEnvelope envelope)
+    {
+        try
+        {
+            if (Node is not { } node) return;
+            var exists = await _nodes.GetAsync(node.Id).ConfigureAwait(true) is not null;
+            var day = await _resetTimes.GetDayBoundaryAsync(node.Id).ConfigureAwait(true);
+            if (Node?.Id != node.Id) return;
+            if (!exists) { SubjectGone?.Invoke(this, EventArgs.Empty); return; }
+            // Può arrivare anche un altro inizio della giornata (dell'app, di un gruppo): vale ciò che vale per OnDayStartChanged.
+            if (day != _dayBoundary && !HasWritingInProgress) { await LoadAsync(node.Id).ConfigureAwait(true); return; }
+            await RefreshSubjectAsync(node).ConfigureAwait(true);
+            if (Node is not { NodeType: NodeType.Habit } habit || habit.Id != node.Id) return;
+            await ReloadRecordsAsync(habit).ConfigureAwait(true);
+            if (habit.HabitType == HabitType.Resistance) await ReloadAbstinenceAsync(habit).ConfigureAwait(true);
+            if (DayNote.HasDate && !DayNote.CanSave) await DayNote.LoadDayAsync(SelectedDay).ConfigureAwait(true);
+        }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnDataMerged failed: {ex}"); }
+    }
+
+    /// <summary>L'abitudine (o il gruppo) che la schermata mostra è finita nel cestino.</summary>
+    public event EventHandler? SubjectGone;
+
+    private bool _treeReloadPending;
+
+    // Qualcuno è nato, si è spostato o è finito nel cestino. Se è chi si guarda: sparito, la schermata non ha più senso;
+    // spostato, può essere cambiato l'inizio della sua giornata (lo eredita dal gruppo). Un gruppo rilegge le sue figlie: chi
+    // esce non è più fra quelle di adesso e chi entra non c'è ancora, quindi si rilegge sempre, una volta per ondata.
+    private async void OnTreeChanged(EventEnvelope envelope)
+    {
+        try
+        {
+            if (Node is not { } node) return;
+            var (id, gone) = envelope.Payload switch
+            {
+                HabitDeletedPayload d => (d.HabitNodeId, true),
+                HabitMovedPayload m => (m.HabitNodeId, false),
+                HabitCreatedPayload c => (c.HabitNodeId, false),
+                _ => (Guid.Empty, false),
+            };
+            if (id == node.Id)
+            {
+                if (gone) SubjectGone?.Invoke(this, EventArgs.Empty);
+                else if (!HasWritingInProgress) await LoadAsync(node.Id).ConfigureAwait(true);
+                return;
+            }
+            if (!IsGroupNode || _treeReloadPending) return;
+            _treeReloadPending = true;
+            await Task.Yield();   // gli altri annunci della stessa ondata sono già in coda
+            _treeReloadPending = false;
+            await ReloadGroupAsync().ConfigureAwait(true);
+        }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnTreeChanged failed: {ex}"); }
     }
 
     /// <summary>Solo un evento di un'abitudine (o sottogruppo) del gruppo lo rilegge: su un gruppo grande costa.</summary>
@@ -1132,58 +1372,87 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
                 if (IsGroupNode) await ReloadGroupIfDescendantAsync(p.HabitNodeId).ConfigureAwait(true);
                 return;
             }
-            var refreshed = await _nodes.GetAsync(Node.Id).ConfigureAwait(true);
-            if (refreshed is null || Node is null || refreshed.Id != Node.Id) return;
-            // reset_time non e' versionato (CLAUDE.md §5): cambiarlo sposta il confine del giorno di tutta la
-            // schermata (calendario "oggi", Cronologia, fascia Oggi). Il confine si risolve in LoadAsync, una volta:
-            // qui si rifa' il caricamento invece di ritoccare un pannello alla volta.
-            if (refreshed.ResetTime != Node.ResetTime)
-            {
-                await LoadAsync(refreshed.Id).ConfigureAwait(true);
-                return;
-            }
-            Node = refreshed;
-            OnPropertyChanged(nameof(Name));
-            Calendar.CompletedColorHex = refreshed.Color;
-            // Un gruppo: l'obiettivo (GoalService pubblica HabitUpdated del gruppo) sta nella Panoramica e nei numeri della testa.
-            await Task.WhenAll(Calendar.JumpAsync(),
-                IsGroupNode ? ReloadGroupAsync() : ReloadHistoryAsync(CancellationToken.None)).ConfigureAwait(true);
-
-            // A config write (HabitConfigService publishes HabitUpdated) can re-shape the open screen: a "repeatable"
-            // flip rebuilds the registration module, a timer change re-reads the Cronologia stopwatch. Both only when
-            // the value actually changed, so a rename/recolor never wipes half-typed values.
-            var cfg = await _configs.GetAsync(refreshed.Id).ConfigureAwait(true);
-            var defs = await _metrics.ListByHabitAsync(refreshed.Id).ConfigureAwait(true);
-            var segs = cfg?.TimerMode == TimerMode.Session ? await _configs.ListSegmentsAsync(refreshed.Id).ConfigureAwait(true) : [];
-            if (Node is null || Node.Id != refreshed.Id) return;
-            if (refreshed.NodeType != NodeType.Group)
-                Case = HabitCases.Resolve(refreshed.HabitType ?? HabitType.Action, cfg, defs.Count);
-            _config = cfg;
-            ScheduleLabel = ScheduleText.Describe(cfg, System.Globalization.CultureInfo.CurrentUICulture);
-            await LoadFiguresAsync(CancellationToken.None).ConfigureAwait(true);
-            if (QuickAdd is not null && QuickAddShape(cfg, defs, await _refData.ListScalesAsync().ConfigureAwait(true)) != _quickAddShape)
-            {
-                await BuildQuickAddAsync(refreshed, CancellationToken.None).ConfigureAwait(true);
-                // Il comando ricostruito nasce su oggi: torna sul giorno scelto, o registrerebbe nel giorno sbagliato.
-                if (QuickAdd is { } rebuilt)
-                {
-                    rebuilt.CompletionDate = SelectedDay.ToDateTime(TimeOnly.MinValue);
-                    await rebuilt.LoadDayAsync().ConfigureAwait(true);
-                }
-            }
-            var segmentsChanged = !segs.Select(x => (x.Id, x.Name, x.IsRest)).SequenceEqual(TimerControl.Segments.Select(x => (x.Id, x.Name, x.IsRest)));
-            if (segmentsChanged || cfg?.TimerMode != TimerControl.Mode || (cfg?.HasIntegratedTimer == true && cfg.TimerMode is not null) != TimerControl.IsApplicable)
-                await TimerControl.SetContextAsync(refreshed, cfg).ConfigureAwait(true);
-
-            // Obiettivo, unita', etichette di scala, ritmo e streak vivono nella fascia Oggi e nelle liste della
-            // Cronologia: si rileggono, senza toccare il giorno scelto ne' i valori digitati nel quick-add.
-            CompletionList.SeriesLabelsJson = cfg?.SeriesLabelsJson;
-            // UX2A-8: l'elenco del periodo (Cronologia) porta le stesse etichette: senza, restava vecchio fino al prossimo evento.
-            PeriodRecords.Records.SeriesLabelsJson = cfg?.SeriesLabelsJson;
-            await Task.WhenAll(TodayStrip.LoadAsync(refreshed, _dayBoundary), CompletionList.LoadAsync(refreshed.Id),
-                Records.ReloadAsync(), PeriodRecords.ShowRangeAsync(Period.From, Period.To)).ConfigureAwait(true);
+            await RefreshSubjectAsync(Node).ConfigureAwait(true);
         }
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnHabitUpdatedEvent failed: {ex}"); }
+    }
+
+    /// <summary>L'abitudine (o il gruppo) e la sua configurazione, rilette sul posto: il giorno scelto e i valori digitati restano.</summary>
+    private async Task RefreshSubjectAsync(HabitNode node)
+    {
+        var refreshed = await _nodes.GetAsync(node.Id).ConfigureAwait(true);
+        if (refreshed is null || Node is null || refreshed.Id != Node.Id) return;
+        // reset_time non e' versionato (CLAUDE.md §5): cambiarlo sposta il confine del giorno di tutta la
+        // schermata (calendario "oggi", Cronologia, fascia Oggi). Il confine si risolve in LoadAsync, una volta:
+        // qui si rifa' il caricamento invece di ritoccare un pannello alla volta.
+        if (refreshed.ResetTime != Node.ResetTime)
+        {
+            await LoadAsync(refreshed.Id).ConfigureAwait(true);
+            return;
+        }
+        Node = refreshed;
+        OnPropertyChanged(nameof(Name));
+        Calendar.CompletedColorHex = refreshed.Color;
+
+        // A config write (HabitConfigService publishes HabitUpdated) can re-shape the open screen: a "repeatable"
+        // flip rebuilds the registration module, a timer change re-reads the Cronologia stopwatch. Both only when
+        // the value actually changed, so a rename/recolor never wipes half-typed values.
+        var cfg = await _configs.GetAsync(refreshed.Id).ConfigureAwait(true);
+        var defs = await _metrics.ListByHabitAsync(refreshed.Id).ConfigureAwait(true);
+        var segs = cfg?.TimerMode == TimerMode.Session ? await _configs.ListSegmentsAsync(refreshed.Id).ConfigureAwait(true) : [];
+        if (Node is null || Node.Id != refreshed.Id) return;
+        if (refreshed.NodeType != NodeType.Group)
+            Case = HabitCases.Resolve(refreshed.HabitType ?? HabitType.Action, cfg, defs.Count);
+        _config = cfg;
+        _isSessionCounter = refreshed.NodeType != NodeType.Group
+            && Recordum.Core.Composition.SessionCounterRules.IsSessionCounter(refreshed.HabitType, cfg, defs);
+        // Dopo la configurazione, che decide tinte e parole dei giorni. Un gruppo: l'obiettivo (GoalService pubblica HabitUpdated
+        // del gruppo) sta nella Panoramica e nei numeri della testa.
+        await Task.WhenAll(Calendar.JumpAsync(),
+            IsGroupNode ? ReloadGroupAsync() : ReloadHistoryAsync(CancellationToken.None)).ConfigureAwait(true);
+        if (Node is null || Node.Id != refreshed.Id) return;
+        if (_isSessionCounter)
+        {
+            if (Sessions is null)
+                SwapSessions(new Sessions.SessionListViewModel(_completions, _confirmationDialog, _clock, _events));
+            await Sessions!.LoadAsync(refreshed.Id, _dayBoundary, SelectedDay).ConfigureAwait(true);
+        }
+        else
+        {
+            SwapSessions(null);
+        }
+        await RefreshScheduleLineAsync(refreshed).ConfigureAwait(true);
+        await LoadFiguresAsync(CancellationToken.None).ConfigureAwait(true);
+        if (QuickAdd is not null && await QuickAddShapeAsync(cfg, defs, CancellationToken.None).ConfigureAwait(true) != _quickAddShape)
+        {
+            await BuildQuickAddAsync(refreshed, CancellationToken.None).ConfigureAwait(true);
+            // Il comando ricostruito nasce su oggi: torna sul giorno scelto, o registrerebbe nel giorno sbagliato.
+            if (QuickAdd is { } rebuilt)
+            {
+                rebuilt.CompletionDate = SelectedDay.ToDateTime(TimeOnly.MinValue);
+                await rebuilt.LoadDayAsync().ConfigureAwait(true);
+            }
+        }
+        var segmentsChanged = !segs.Select(x => (x.Id, x.Name, x.IsRest)).SequenceEqual(TimerControl.Segments.Select(x => (x.Id, x.Name, x.IsRest)));
+        if (segmentsChanged || cfg?.TimerMode != TimerControl.Mode || (cfg?.HasIntegratedTimer == true && cfg.TimerMode is not null) != TimerControl.IsApplicable)
+            await TimerControl.SetContextAsync(refreshed, cfg).ConfigureAwait(true);
+
+        // Obiettivo, unita', etichette di scala, ritmo e streak vivono nella fascia Oggi e nelle liste della
+        // Cronologia: si rileggono, senza toccare il giorno scelto ne' i valori digitati nel quick-add.
+        ShareWithLists(cfg);
+        await Task.WhenAll(TodayStrip.LoadAsync(refreshed, _dayBoundary), Detail.LoadAsync(refreshed, _dayBoundary),
+            CompletionList.LoadAsync(refreshed.Id), Records.ReloadAsync(), PeriodRecords.ShowRangeAsync(Period.From, Period.To)).ConfigureAwait(true);
+    }
+
+    /// <summary>Ciò che le righe prendono dalla configurazione, uguale per tutti gli elenchi (UX2A-8: quello dimenticato restava vecchio
+    /// fino al prossimo evento). Va dato prima di caricarli.</summary>
+    private void ShareWithLists(HabitConfig? config)
+    {
+        foreach (var list in new[] { CompletionList, Records.Records, PeriodRecords.Records })
+        {
+            list.SeriesLabelsJson = config?.SeriesLabelsJson;
+            list.LateHelp = StreakLabels.LateHelp(config);
+        }
     }
 
     private async Task<CalendarMarkers> LoadMarkersAsync(DateOnly from, DateOnly to, CancellationToken ct)
@@ -1195,6 +1464,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             return await BuildAbstinenceMarkersAsync(node, from, to, ct).ConfigureAwait(true);
 
         var magByDate = new Dictionary<DateOnly, decimal>();
+        var secByDate = new Dictionary<DateOnly, long>();
         var noteByDate = new Dictionary<DateOnly, int>();
 
         var last = new DateOnly(to.Year, to.Month, 1);
@@ -1213,14 +1483,20 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         await Task.WhenAll(monthTasks.SelectMany(t => new Task[] { t.Mags, t.Notes })).ConfigureAwait(true);
         foreach (var (magsTask, notesTask) in monthTasks)
         {
-            foreach (var m in magsTask.Result) magByDate[m.Date] = m.Magnitude;
+            foreach (var m in magsTask.Result)
+            {
+                magByDate[m.Date] = m.Magnitude;
+                secByDate[m.Date] = m.Seconds;
+            }
             foreach (var n in notesTask.Result) noteByDate[n.Date] = n.Count;
         }
 
         var rangeMax = magByDate.Count > 0 ? magByDate.Values.Max() : 0m;
+        var rangeMaxSec = secByDate.Count > 0 ? secByDate.Values.Max() : 0L;
         var type = node.HabitType ?? HabitType.Action;
         // A State's intensity is where the value sits on its scale, not how it compares to the month's best.
         var stateScale = type == HabitType.State ? (await ResolvePrimaryDisplayAsync(node, ct).ConfigureAwait(true)).scale : null;
+        var words = await DayWordsAsync(node, from, to, ct).ConfigureAwait(true);
 
         var days = new List<CalendarDayMarker>();
         foreach (var date in magByDate.Keys.Union(noteByDate.Keys).Distinct())
@@ -1230,10 +1506,35 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             // while a date that only carries a note (no completion) stays untinted.
             var hasCompletion = magByDate.TryGetValue(date, out var mv);
             var mag = hasCompletion ? mv : 0m;
+            var secs = hasCompletion && secByDate.TryGetValue(date, out var sv) ? sv : 0L;
             var noteCount = noteByDate.TryGetValue(date, out var nc) ? nc : 0;
-            days.Add(new CalendarDayMarker(date, TintStepFor(type, mag, rangeMax, hasCompletion, stateScale), NumberFor(type, mag, hasCompletion), noteCount));
+            var tint = _isSessionCounter
+                ? TintStepFor(type, secs, rangeMaxSec, hasCompletion)
+                : TintStepFor(type, mag, rangeMax, hasCompletion, stateScale);
+            days.Add(new CalendarDayMarker(date, tint, NumberFor(type, mag, hasCompletion), noteCount, Words: hasCompletion ? words(date, mag) : null));
         }
         return new CalendarMarkers(days);
+    }
+
+    /// <summary>Che cosa dire di un giorno registrato: quello che ne direbbe un grafico della stessa abitudine («12 L», «1 h 30 min»,
+    /// «Bene»). Quante registrazioni sono si dice solo quando non c'è altro.</summary>
+    private async Task<Func<DateOnly, decimal, string?>> DayWordsAsync(HabitNode node, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        string Times(decimal n) => _isSessionCounter
+            ? AmountText.Count(n, Resources.Strings.Sessions_Count_One, Resources.Strings.Sessions_Count_Many)
+            : AmountText.Count(n, Resources.Strings.Count_Times_One, Resources.Strings.Count_Times_Many);
+        var type = node.HabitType ?? HabitType.Action;
+        if (type is not (HabitType.Counter or HabitType.State)) return (_, n) => n > 1 ? Times(n) : null;
+
+        var measure = Presentation.Charts.ChartMeasures.Of(type, _config,
+            await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true),
+            await _refData.ListUnitsAsync(ct).ConfigureAwait(true),
+            await _refData.ListScalesAsync(ct).ConfigureAwait(true))[0];
+        if (measure.What == SeriesWhat.Days) return (_, _) => null;
+        if (measure.What == SeriesWhat.Times) return (_, n) => Times(n);
+        var values = (await _series.GetAsync(node.Id, measure.What, measure.FieldId, from, to, ct).ConfigureAwait(true))
+            .ToDictionary(d => d.Day, d => SeriesBuckets.ValueOf(d, measure.Rule));
+        return (day, n) => values.TryGetValue(day, out var value) ? measure.Write(value) : Times(n);
     }
 
     /// <summary>Calendar marker builder for <see cref="HabitType.Resistance"/> habits. Derives day colors
@@ -1253,7 +1554,10 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private async Task<CalendarMarkers> BuildAbstinenceMarkersAsync(
         HabitNode node, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        var periods = await _abstinence.ListPeriodsAsync(node.Id, from, to, ct).ConfigureAwait(true);
+        // Periodo a durata zero (riparazione dell'unione): resta nell'elenco ma non segna ricadute o buchi.
+        var periods = (await _abstinence.ListPeriodsAsync(node.Id, from, to, ct).ConfigureAwait(true))
+            .Where(p => p.EndedAtMs != p.StartedAtMs)
+            .ToList();
         // R10: era QUI che la colorazione del calendario diceva un giorno e la griglia un altro —
         // i marker in UTC, il navigatore in locale. Ora la sorgente e' una sola.
         var today = _dayBoundary.Today(_clock);
@@ -1324,7 +1628,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
                     days.Add(new CalendarDayMarker(day, TintStep: 4, Number: null, NoteCount: noteCount, Tint: MarkerTint.Danger));
                 else
                     // Clean day: inside a period (not the lapse end) → habit color (default tint).
-                    days.Add(new CalendarDayMarker(day, TintStep: 3, Number: null, NoteCount: noteCount));
+                    days.Add(new CalendarDayMarker(day, TintStep: 3, Number: null, NoteCount: noteCount, Words: Resources.Strings.History_Day_Free));
             }
             else if (day > firstStart)
             {
@@ -1345,15 +1649,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private static int TintStepFor(HabitType type, decimal mag, decimal monthMax, bool hasCompletion, ScaleTemplate? stateScale = null)
     {
         if (!hasCompletion) return 0; // only a note that day, no completion → no tint
-        if (type is HabitType.Action or HabitType.Journal) return 4; // binario: fatto = pieno
-        // State: the intensity is the scale's own fraction; a recorded 0 still gets the lowest step (CR5).
-        if (stateScale is not null) return Math.Clamp((int)Math.Ceiling(ScaleText.Fraction(stateScale, mag) * 4), 1, 4);
-        // A recorded day always gets at least the lowest non-empty step. State on a 0-based (or
-        // negative) scale can legitimately record mag <= 0 yet must still show as filled (CR5);
-        // Counter/Resistance always floor at 1.
-        if (monthMax <= 0 || mag <= 0) return 1;
-        var step = (int)Math.Ceiling((double)(mag / monthMax) * 4);
-        return Math.Clamp(step, 1, 4);
+        return DayIntensity.Step(type, mag, monthMax, stateScale is null ? null : (decimal)ScaleText.Fraction(stateScale, mag));
     }
 
     private static string? NumberFor(HabitType type, decimal mag, bool hasCompletion)
@@ -1426,6 +1722,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         await DayNote.LoadDayAsync(date).ConfigureAwait(true);
         await PushDaySummaryAsync(date, CancellationToken.None).ConfigureAwait(true);
         if (Node is not null) await Records.ShowDayAsync(date).ConfigureAwait(true);
+        if (Node is not null && Sessions is not null) await Sessions.LoadAsync(Node.Id, _dayBoundary, date).ConfigureAwait(true);
         // B1: l'elenco del periodo restituisce il giorno di prima e cede quello nuovo.
         if (Node is { NodeType: NodeType.Habit })
         {
@@ -1436,9 +1733,13 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         await RefreshUndoAsync(CancellationToken.None).ConfigureAwait(true);
     }
 
-    /// <summary>Una scrittura non ancora salvata sul giorno scelto: la bozza o una modifica aperta del diario, la nota
-    /// del giorno. Chi sposta la schermata senza che l'utente l'abbia chiesto qui (la Home, GIO-6) la lascia dov'è.</summary>
-    public bool HasWritingInProgress => JournalQuickEntry is { HasUnsavedWriting: true } || DayNote.CanSave;
+    /// <summary>Qualcosa di scritto per il giorno scelto e non ancora salvato: la bozza o una modifica aperta del diario, la
+    /// nota del giorno, i valori digitati nel comando in testa. Chi sposta o rilegge la schermata senza che l'utente l'abbia
+    /// chiesto qui (la Home, GIO-6; il giorno nuovo; un cambio di gruppo) la lascia com'è.</summary>
+    public bool HasWritingInProgress => JournalQuickEntry is { HasUnsavedWriting: true } || DayNote.CanSave || HasUnrecordedValues;
+
+    /// <summary>Valori digitati nel comando in testa e non ancora registrati (le serie di una sessione, una misura).</summary>
+    public bool HasUnrecordedValues => QuickAdd?.HasUnrecordedValues == true;
 
     [RelayCommand]
     private Task BackToTodayAsync() => SelectDayAsync(_dayBoundary.Today(_clock));
@@ -1554,6 +1855,16 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             _ => HabitColumn.Cronologia, // OpenRecordModule
         };
         SetColumnFlag(column, true);
+        if (column == HabitColumn.Diario) RequestWriting();
+    }
+
+    /// <summary>Dalla Home si è chiesto di registrare, e serve questa schermata: davanti va il posto dove si fa. Un'astinenza in
+    /// corso propone la ricaduta; uno stato si registra nella testa, che c'è sempre.</summary>
+    public void StartRecording()
+    {
+        if (QuickAdd is AbstinenceQuickAddViewModel abstinence) abstinence.RequestLapsePrompt();
+        else if (JournalQuickEntry is not null) OnTodayStripAction(this, TodayContentAction.OpenDiario);
+        else if (Node?.HabitType is HabitType.Action or HabitType.Counter) OnTodayStripAction(this, TodayContentAction.OpenRecordModule);
     }
 
     /// <summary>Test seam: OnTodayStripAction e' privato e normalmente arriva da un evento della fascia.</summary>

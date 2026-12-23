@@ -48,8 +48,26 @@ public sealed class MetricDefinitionService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var habitId = await db.MetricDefinitions.Where(x => x.Id == id).Select(x => (Guid?)x.HabitNodeId).FirstOrDefaultAsync(ct);
-        await db.MetricDefinitions.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
-        if (habitId is { } h) Announce(h);
+        if (habitId is not { } h) return;
+        // Le chiavi esterne verso il campo sono Restrict: chi lo usa va via prima, tutto o niente.
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await db.CompletionValues.Where(v => v.MetricDefinitionId == id).ExecuteDeleteAsync(ct);
+            await db.Goals.Where(g => g.MetricDefinitionId == id).ExecuteDeleteAsync(ct);
+            await db.ChartSeries.Where(s => s.MetricDefinitionId == id).ExecuteDeleteAsync(ct);
+            await db.MetricDefinitions.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        Announce(h);
+    }
+
+    public async ValueTask<MetricUsage> GetUsageAsync(Guid id, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return new MetricUsage(
+            await db.CompletionValues.CountAsync(v => v.MetricDefinitionId == id, ct),
+            await db.Goals.AnyAsync(g => g.MetricDefinitionId == id && !g.IsClosed, ct),
+            await db.ChartSeries.CountAsync(s => s.MetricDefinitionId == id, ct));
     }
 
     public async ValueTask<IReadOnlyList<MetricDefinition>> ListByHabitAsync(Guid habitNodeId, CancellationToken ct = default)

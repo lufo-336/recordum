@@ -27,14 +27,14 @@ public sealed class BackupLocalizationTests : IDisposable
     [InlineData("Imported", "Imported")]   // sconosciuto: resta com'e'
     public void History_rows_show_the_kind_in_the_user_language(string kind, string shown)
     {
-        var row = new BackupHistoryRowViewModel(new BackupLog { Id = Guid.NewGuid(), CreatedAt = DateTime.UtcNow, Kind = kind, Path = "/x", SizeBytes = 1, SchemaVersion = "2.19", AppVersion = "1.0.0" });
+        var row = new BackupHistoryRowViewModel(new BackupLog { Id = Guid.NewGuid(), CreatedAt = DateTime.UtcNow, Kind = kind, Path = "/x", SizeBytes = 1, SchemaVersion = "2.19", AppVersion = "1.0.0" }, TimeZoneInfo.Utc);
         row.KindDisplay.Should().Be(shown);
     }
 
     [Fact]
     public async Task Restore_preview_names_an_inactive_plugin_in_the_user_language()
     {
-        var vm = new RestoreDialogViewModel(new FakeRestoreService { InactivePlugins = ["io.example.charts"] }, new FakeOpenFileDialog { Result = "x.recbak" });
+        var vm = new RestoreDialogViewModel(new FakeRestoreService { InactivePlugins = ["io.example.charts"] }, new FakeOpenFileDialog { Result = "x.recbak" }, new FakeClock());
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
 
@@ -46,7 +46,7 @@ public sealed class BackupLocalizationTests : IDisposable
     [Fact]
     public async Task An_unknown_restore_code_is_wrapped_in_a_sentence_not_shown_raw()
     {
-        var vm = new RestoreDialogViewModel(new FakeRestoreService { RestoreThrows = new RestoreException("weird_code") }, new FakeOpenFileDialog { Result = "x.recbak" });
+        var vm = new RestoreDialogViewModel(new FakeRestoreService { RestoreThrows = new RestoreException("weird_code") }, new FakeOpenFileDialog { Result = "x.recbak" }, new FakeClock());
         vm.BrowseCommand.Execute(null);
         vm.Passphrase = "a-passphrase-long";
         await vm.PreviewCommand.ExecuteAsync(null);
@@ -78,7 +78,7 @@ public sealed class BackupLocalizationTests : IDisposable
         var save = new FakeBackupSaveFileDialog();
         new BackupDialogViewModel(new FakeBackupService(), save, new FakeClock()).BrowseCommand.Execute(null);
         var open = new FakeOpenFileDialog();
-        new RestoreDialogViewModel(new FakeRestoreService(), open).BrowseCommand.Execute(null);
+        new RestoreDialogViewModel(new FakeRestoreService(), open, new FakeClock()).BrowseCommand.Execute(null);
 
         save.LastFilter.Should().Be("Backup di Recordum (*.recbak)|*.recbak");
         open.LastFilter.Should().Be("Backup di Recordum (*.recbak)|*.recbak");

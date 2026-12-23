@@ -12,6 +12,7 @@ using Recordum.Core.Models;
 using Recordum.Data.Backup;
 using Recordum.Data.Interceptors;
 using Recordum.Data.Security;
+using Recordum.Data.Sync;
 using Recordum.Plugins.Contracts.Hosting;
 using Recordum.Plugins.Contracts.Manifest;
 
@@ -32,6 +33,7 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
     public IDbKeyProvider KeyProvider { get; }
     public IBackupLogService LogService { get; }
     public FakeClock Clock { get; }
+    public FakeDeviceIdentity DeviceIdentity { get; }
     public IPluginManager PluginManager { get; }
 
     private EncryptedDbFixture(
@@ -41,6 +43,7 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         IDbKeyProvider keyProvider,
         IBackupLogService logService,
         FakeClock clock,
+        FakeDeviceIdentity deviceIdentity,
         IPluginManager pluginManager)
     {
         RootDir = rootDir;
@@ -49,6 +52,7 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         KeyProvider = keyProvider;
         LogService = logService;
         Clock = clock;
+        DeviceIdentity = deviceIdentity;
         PluginManager = pluginManager;
     }
 
@@ -86,15 +90,19 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         }
         SqliteConnection.ClearAllPools();
 
+        var deviceIdentity = new FakeDeviceIdentity();
         var gate = new DatabaseGate();
         var dbFactory = new EncryptedDbContextFactory(dbPath, keyProvider,
-            new TimestampInterceptor(clock, new FakePluginContext()),
-            new HabitConfigHistoryInterceptor(clock, NullLogger<HabitConfigHistoryInterceptor>.Instance), gate);
+            new TimestampInterceptor(clock, new FakePluginContext(), deviceIdentity),
+            new HabitConfigHistoryInterceptor(clock, NullLogger<HabitConfigHistoryInterceptor>.Instance), gate,
+            new SyncConnectionInterceptor(clock));
+        await using (var db = await dbFactory.CreateDbContextAsync())
+            await SyncTriggerInstaller.EnsureAsync(db, CancellationToken.None);
 
         var logService = new EncryptedBackupLogService(dbFactory);
         var pluginManager = new StubPluginManager();
 
-        return new EncryptedDbFixture(rootDir, options, dbFactory, keyProvider, logService, clock, pluginManager) { Gate = gate };
+        return new EncryptedDbFixture(rootDir, options, dbFactory, keyProvider, logService, clock, deviceIdentity, pluginManager) { Gate = gate };
     }
 
     // ── Backup/Restore helpers ──────────────────────────────────────────────
@@ -137,9 +145,9 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         }
     }
 
-    public BackupService NewBackupService() => new(
+    public BackupService NewBackupService(IBackupCipher? cipher = null) => new(
         DbFactory, KeyProvider, Options,
-        new AesGcmBackupCipher(), new BackupArchiveWriter(),
+        cipher ?? new AesGcmBackupCipher(), new BackupArchiveWriter(),
         LogService, PluginManager, Clock, appVersion: "3.10.0");
 
     /// <summary>Il restore riuscito lascia il cancello chiuso fino all'uscita (F2c-2); i test che poi leggono il database
@@ -230,7 +238,8 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         IDbKeyProvider keyProvider,
         TimestampInterceptor timestamp,
         HabitConfigHistoryInterceptor history,
-        DatabaseGate gate) : IDbContextFactory<RecordumDbContext>
+        DatabaseGate gate,
+        SyncConnectionInterceptor sync) : IDbContextFactory<RecordumDbContext>
     {
         // Use connection-string based access so EF Core owns the connection pool.
         // The key is applied via SqlCipherKeyConnectionInterceptor whenever the connection opens.
@@ -239,7 +248,7 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
             var opts = new DbContextOptionsBuilder<RecordumDbContext>()
                 .UseSqlite($"Data Source={dbPath}")
                 .UseSnakeCaseNamingConvention()
-                .AddInterceptors(history, timestamp, gate, new SqlCipherKeyConnectionInterceptor(keyProvider))
+                .AddInterceptors(history, timestamp, gate, new SqlCipherKeyConnectionInterceptor(keyProvider), sync)
                 .Options;
             return new RecordumDbContext(opts);
         }

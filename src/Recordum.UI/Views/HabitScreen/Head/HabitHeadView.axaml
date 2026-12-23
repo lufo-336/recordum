@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<head:HabitCommandScope xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen"
                           xmlns:res="using:Recordum.Presentation.Resources"
@@ -8,24 +8,24 @@
              x:DataType="vm:HabitScreenViewModel">
   <!-- La testa della schermata (spec direzione visiva §6.1): nome nel colore, un solo comando che registra, i numeri, i
        pulsanti delle colonne. Sostituisce la riga del nome, la fascia "Oggi" e la barra dei chip (UX-7, UX-8). -->
-  <UserControl.Resources>
+  <head:HabitCommandScope.Resources>
     <conv:HabitTextBrushConverter x:Key="HabitText"/>
-  </UserControl.Resources>
-  <UserControl.Styles>
+  </head:HabitCommandScope.Resources>
+  <head:HabitCommandScope.Styles>
     <StyleInclude Source="/Views/HabitScreen/Head/ColumnButtonStyles.axaml"/>
-  </UserControl.Styles>
+  </head:HabitCommandScope.Styles>
 
   <StackPanel Margin="16,12,16,6">
     <Grid x:Name="TopGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
       <StackPanel x:Name="NameBlock" Grid.Column="0" VerticalAlignment="Top" Margin="0,0,16,0">
-        <StackPanel Orientation="Horizontal">
-          <Path x:Name="IconPath" Width="20" Height="20" Margin="0,0,8,0" Stretch="Uniform" VerticalAlignment="Center"
+        <Grid ColumnDefinitions="Auto,*">
+          <Path x:Name="IconPath" Width="20" Height="20" Margin="0,2,8,0" Stretch="Uniform" VerticalAlignment="Top"
                 StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
                 Data="{CompiledBinding Node.Icon, Converter={x:Static conv:IconKeyToGeometryConverter.Instance}}"
                 IsVisible="{Binding #IconPath.Data, Converter={x:Static ObjectConverters.IsNotNull}}"
                 Stroke="{Binding #HabitName.Foreground}"/>
-          <TextBlock x:Name="HabitName" Text="{CompiledBinding Name}" FontSize="{DynamicResource FontSize.Title}"
-                     FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+          <TextBlock x:Name="HabitName" Grid.Column="1" Text="{CompiledBinding Name}" FontSize="{DynamicResource FontSize.Title}"
+                     FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
             <TextBlock.Foreground>
               <MultiBinding Converter="{StaticResource HabitText}">
                 <Binding Path="Node.Color"/>
@@ -33,15 +33,15 @@
               </MultiBinding>
             </TextBlock.Foreground>
           </TextBlock>
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+        </Grid>
+        <WrapPanel Margin="0,2,0,0">
           <TextBlock x:Name="ScheduleText" Text="{CompiledBinding ScheduleLabel}" FontSize="{DynamicResource FontSize.Small}"
-                     Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,8,0"
+                     Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,8,0" TextWrapping="Wrap"
                      IsVisible="{CompiledBinding ScheduleLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <TextBlock x:Name="UsualHour" FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"
                      Text="{CompiledBinding Figures.UsualHour, StringFormat={x:Static res:Strings.Head_UsualHour}}"
                      IsVisible="{CompiledBinding Figures.UsualHour, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-        </StackPanel>
+        </WrapPanel>
       </StackPanel>
 
       <StackPanel x:Name="CommandBlock" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
@@ -51,7 +51,7 @@
                   Content="{x:Static res:Strings.Head_Undo}" Command="{CompiledBinding UndoLastCommand}"
                   IsVisible="{CompiledBinding CanUndoLast}"/>
           <Button x:Name="OtherDayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
-                  Content="{x:Static res:Strings.Head_OtherDay}">
+                  Content="{CompiledBinding OtherDayText}">
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">
                 <Calendar x:Name="OtherDayCalendar" SelectionMode="SingleDate"/>
@@ -63,44 +63,51 @@
                     IsVisible="{CompiledBinding !IsSelectedDayToday}">
           <TextBlock x:Name="SelectedDayText" VerticalAlignment="Center" FontSize="{DynamicResource FontSize.Small}"
                      Foreground="{DynamicResource Brush.Text}"
-                     Text="{CompiledBinding SelectedDayLabel, StringFormat={x:Static res:Strings.Head_RecordingFor}}"/>
+                     Text="{CompiledBinding SelectedDayLine}"/>
           <Button x:Name="BackToTodayButton" Classes="ghost" Padding="6,2" FontSize="{DynamicResource FontSize.Small}"
                   Content="{x:Static res:Strings.Head_BackToToday}" Command="{CompiledBinding BackToTodayCommand}"/>
         </StackPanel>
       </StackPanel>
-      <!-- Export arriva con F6: nascosto come prima. -->
-      <Button Grid.Column="1" x:Name="ExportButton" IsVisible="False" Content="{x:Static res:Strings.Export_Button}"/>
     </Grid>
 
     <head:FiguresView x:Name="FiguresHost" Margin="0,12,0,0" Items="{CompiledBinding Figures.Items}" HabitColor="{CompiledBinding Node.Color}"/>
 
-    <WrapPanel x:Name="ColumnButtons" Orientation="Horizontal" Margin="0,10,0,0" IsVisible="{CompiledBinding ShowChipBar}">
-      <ToggleButton x:Name="ChipDiario" Classes="column" IsChecked="{CompiledBinding IsDiarioOpen, Mode=TwoWay}"
-                    IsVisible="{CompiledBinding IsJournal}">
-        <StackPanel Orientation="Horizontal">
-          <Path Classes="column-glyph" Data="{StaticResource Icon.PenLine}"/>
-          <TextBlock Text="{x:Static res:Strings.HabitScreen_Column_Diary}"/>
-        </StackPanel>
-      </ToggleButton>
-      <ToggleButton x:Name="ChipCronologia" Classes="column" IsChecked="{CompiledBinding IsCronologiaOpen, Mode=TwoWay}">
-        <StackPanel Orientation="Horizontal">
-          <Path Classes="column-glyph" Data="{StaticResource Icon.Calendar}"/>
-          <TextBlock Text="{x:Static res:Strings.HabitScreen_Column_Cronologia}"/>
-        </StackPanel>
-      </ToggleButton>
-      <ToggleButton x:Name="ChipNote" Classes="column" IsChecked="{CompiledBinding IsNoteOpen, Mode=TwoWay}"
-                    IsVisible="{CompiledBinding IsNoteColumnAvailable}">
-        <StackPanel Orientation="Horizontal">
-          <Path Classes="column-glyph" Data="{StaticResource Icon.BookOpen}"/>
-          <TextBlock Text="{x:Static res:Strings.HabitScreen_Tab_Notes}"/>
-        </StackPanel>
-      </ToggleButton>
-      <ToggleButton x:Name="ChipConfigura" Classes="column" IsChecked="{CompiledBinding IsConfiguraOpen, Mode=TwoWay}">
-        <StackPanel Orientation="Horizontal">
-          <Path Classes="column-glyph" Data="{StaticResource Icon.SlidersHorizontal}"/>
-          <TextBlock Text="{x:Static res:Strings.HabitScreen_Configure}"/>
-        </StackPanel>
-      </ToggleButton>
-    </WrapPanel>
+    <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0" IsVisible="{CompiledBinding ShowChipBar}">
+      <WrapPanel x:Name="ColumnButtons" Orientation="Horizontal">
+        <ToggleButton x:Name="ChipDiario" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Column_Diary}" Classes="column" IsChecked="{CompiledBinding IsDiarioOpen, Mode=TwoWay}"
+                      IsVisible="{CompiledBinding IsJournal}">
+          <StackPanel Orientation="Horizontal">
+            <Path Classes="column-glyph" Data="{StaticResource Icon.PenLine}"/>
+            <TextBlock Text="{x:Static res:Strings.HabitScreen_Column_Diary}"/>
+          </StackPanel>
+        </ToggleButton>
+        <ToggleButton x:Name="ChipCronologia" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Column_Cronologia}" Classes="column" IsChecked="{CompiledBinding IsCronologiaOpen, Mode=TwoWay}">
+          <StackPanel Orientation="Horizontal">
+            <Path Classes="column-glyph" Data="{StaticResource Icon.Calendar}"/>
+            <TextBlock Text="{x:Static res:Strings.HabitScreen_Column_Cronologia}"/>
+          </StackPanel>
+        </ToggleButton>
+        <ToggleButton x:Name="ChipDettaglio" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Tab_Detail}" Classes="column" IsChecked="{CompiledBinding IsDettaglioOpen, Mode=TwoWay}">
+          <StackPanel Orientation="Horizontal">
+            <Path Classes="column-glyph" Data="{StaticResource Icon.BarChart3}"/>
+            <TextBlock Text="{x:Static res:Strings.HabitScreen_Tab_Detail}"/>
+          </StackPanel>
+        </ToggleButton>
+        <ToggleButton x:Name="ChipNote" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Tab_Notes}" Classes="column" IsChecked="{CompiledBinding IsNoteOpen, Mode=TwoWay}"
+                      IsVisible="{CompiledBinding IsNoteColumnAvailable}">
+          <StackPanel Orientation="Horizontal">
+            <Path Classes="column-glyph" Data="{StaticResource Icon.BookOpen}"/>
+            <TextBlock Text="{x:Static res:Strings.HabitScreen_Tab_Notes}"/>
+          </StackPanel>
+        </ToggleButton>
+        <ToggleButton x:Name="ChipConfigura" AutomationProperties.Name="{x:Static res:Strings.HabitScreen_Configure}" Classes="column" IsChecked="{CompiledBinding IsConfiguraOpen, Mode=TwoWay}">
+          <StackPanel Orientation="Horizontal">
+            <Path Classes="column-glyph" Data="{StaticResource Icon.SlidersHorizontal}"/>
+            <TextBlock Text="{x:Static res:Strings.HabitScreen_Configure}"/>
+          </StackPanel>
+        </ToggleButton>
+      </WrapPanel>
+      <head:HeadMenuButton x:Name="Menu" Grid.Column="1" VerticalAlignment="Top"/>
+    </Grid>
   </StackPanel>
-</UserControl>
+</head:HabitCommandScope>

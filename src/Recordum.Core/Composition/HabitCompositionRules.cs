@@ -12,26 +12,26 @@ public static class HabitCompositionRules
         if (c.Abstinence) return HabitType.Resistance;                                 // #2
         bool hasMeasured = c.Fields.Any(f => f is FieldNature.Quantity or FieldNature.Time);
         bool hasScale = c.Fields.Contains(FieldNature.Scale);
-        if (hasScale && !hasMeasured && !c.CountsOccurrences) return HabitType.State;  // #3
-        if (c.CountsOccurrences || hasMeasured) return HabitType.Counter;              // #4
+        bool counts = c.CountsOccurrences || c.Sessions;
+        if (hasScale && !hasMeasured && !counts) return HabitType.State;               // #3
+        if (counts || hasMeasured) return HabitType.Counter;                           // #4
         return HabitType.Action;                                                       // #5
     }
 
     public static bool CanAddField(HabitComposition c, FieldNature nature)
     {
         ArgumentNullException.ThrowIfNull(c);
-        if (c.CountsOccurrences) return false; // il contatore nudo non ha campi (spec §3.3 nota 2)
+        if (c.CountsOccurrences && !c.Sessions) return false; // il contatore nudo non ha campi (spec §3.3 nota 2)
         bool hasText = c.Fields.Contains(FieldNature.Text);
         switch (nature)
         {
-            case FieldNature.Text:
-                return !hasText && !c.Abstinence && c.Fields.All(f => f == FieldNature.Time);
+            case FieldNature.Text: // il testo sta da solo: il diario non sa registrare altro
+                return !c.Abstinence && !c.Sessions && c.Fields.Count == 0;
             case FieldNature.Quantity:
             case FieldNature.Scale:
                 return !hasText;
             case FieldNature.Time:
-                if (hasText) return !c.Fields.Contains(FieldNature.Time);
-                return true;
+                return !hasText && !c.Sessions; // in una sessione la durata sta su completion.duration_seconds
             case FieldNature.Count: // non è più un campo: mattone dedicato CountsOccurrences
             default:
                 return false;
@@ -48,6 +48,6 @@ public static class HabitCompositionRules
     public static bool CanEnableAbstinence(HabitComposition c)
     {
         ArgumentNullException.ThrowIfNull(c);
-        return !c.Fields.Contains(FieldNature.Text) && !c.CountsOccurrences;
+        return !c.Fields.Contains(FieldNature.Text) && !c.CountsOccurrences && !c.Sessions;
     }
 }

@@ -17,6 +17,8 @@ public static class AppSettingSeed
     private static readonly DateTime SeedDateV218 = new(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime SeedDateV219 = new(2026, 10, 21, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime SeedDateV220 = new(2026, 11, 17, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime SeedDateV221 = new(2026, 11, 22, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime SeedDateV223 = new(2026, 12, 22, 0, 0, 0, DateTimeKind.Utc);
 
     public static IReadOnlyList<AppSetting> All { get; } =
     [
@@ -37,6 +39,6 @@ public static class AppSettingSeed
         new AppSetting { Key = "backup.auto.retention_count", Value = "8",        UpdatedAt = SeedDateV27 },
         new AppSetting { Key = "backup.auto.last_run_utc",    Value = "",         UpdatedAt = SeedDateV27 },
         new AppSetting { Key = "backup.auto.path",            Value = "",         UpdatedAt = SeedDateV27 },
-        new AppSetting { Key = "schema_version",              Value = "2.20",     UpdatedAt = SeedDateV220 },
+        new AppSetting { Key = "schema_version",              Value = "2.23",     UpdatedAt = SeedDateV223 },
     ];
 }

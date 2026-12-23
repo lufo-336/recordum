@@ -1,9 +1,11 @@
 using System.Globalization;
+using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.Formatting;
 
 /// <summary>Parse/format di durate per la cella tempo (spec multivalue §4.1, scelta A: mask mm:ss).
-/// Solo cifre = mm:ss compattato ("130" → 1:30). Format auto-scala: mm:ss → h:mm:ss → "Ng h:mm:ss" → "Na Ng".</summary>
+/// Solo cifre = mm:ss compattato ("130" → 1:30). Format auto-scala: mm:ss → h:mm:ss → "Ng h:mm:ss" → "Na Ng".
+/// Le lettere di giorni e anni seguono la lingua ("21g" / "21d"); gli esempi qui sotto sono in italiano.</summary>
 public static class DurationFormat
 {
     public static bool TryParse(string? text, out int seconds)
@@ -53,7 +55,7 @@ public static class DurationFormat
         {
             int d = seconds / Day, rest = seconds % Day;
             return string.Create(CultureInfo.InvariantCulture,
-                $"{d}g {rest / 3600}:{rest % 3600 / 60:00}:{rest % 60:00}");
+                $"{d}{Strings.Duration_DayLetter} {rest / 3600}:{rest % 3600 / 60:00}:{rest % 60:00}");
         }
         if (seconds >= 3600)
             return string.Create(CultureInfo.InvariantCulture,
@@ -79,8 +81,8 @@ public static class DurationFormat
     {
         if (days < 0) days = 0;
         return days < 365
-            ? string.Create(CultureInfo.InvariantCulture, $"{days}g")
-            : string.Create(CultureInfo.InvariantCulture, $"{days / 365}a {days % 365}g");
+            ? string.Create(CultureInfo.InvariantCulture, $"{days}{Strings.Duration_DayLetter}")
+            : string.Create(CultureInfo.InvariantCulture, $"{days / 365}{Strings.Duration_YearLetter} {days % 365}{Strings.Duration_DayLetter}");
     }
 
     /// <summary>Elapsed-time display for the Resistance current streak: the two most significant
@@ -90,15 +92,14 @@ public static class DurationFormat
     {
         if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
         int totalDays = (int)elapsed.TotalDays;
-        if (totalDays >= 365)
-            return string.Create(CultureInfo.InvariantCulture, $"{totalDays / 365}a {totalDays % 365}g");
+        if (totalDays >= 365) return FormatDays(totalDays);
         if (totalDays >= 1)
-            return string.Create(CultureInfo.InvariantCulture, $"{totalDays}g {elapsed.Hours}h");
+            return string.Create(CultureInfo.InvariantCulture, $"{totalDays}{Strings.Duration_DayLetter} {elapsed.Hours}h");
         if (elapsed.TotalHours >= 1)
             return string.Create(CultureInfo.InvariantCulture, $"{elapsed.Hours}h {elapsed.Minutes}m");
         if (elapsed.TotalMinutes >= 1)
             return string.Create(CultureInfo.InvariantCulture, $"{elapsed.Minutes}m");
-        return "appena ora";
+        return Strings.Duration_JustNow;
     }
 
     /// <summary>Live stopwatch format for the abstinence clock: seconds always visible.
@@ -109,7 +110,7 @@ public static class DurationFormat
         int days = (int)elapsed.TotalDays;
         int h = elapsed.Hours, m = elapsed.Minutes, s = elapsed.Seconds;
         return days >= 1
-            ? string.Create(CultureInfo.InvariantCulture, $"{days}g {h}:{m:00}:{s:00}")
+            ? string.Create(CultureInfo.InvariantCulture, $"{days}{Strings.Duration_DayLetter} {h}:{m:00}:{s:00}")
             : string.Create(CultureInfo.InvariantCulture, $"{h}:{m:00}:{s:00}");
     }
 }

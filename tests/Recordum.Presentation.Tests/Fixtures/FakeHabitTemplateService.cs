@@ -21,6 +21,16 @@ public sealed class FakeHabitTemplateService : IHabitTemplateService
         return new(draft.Id);
     }
 
+    /// <summary>I nodi salvati come modello, nell'ordine.</summary>
+    public List<Guid> SavedNodes { get; } = new();
+
+    public ValueTask<Guid> CreateFromNodeAsync(Guid nodeId, CancellationToken ct = default)
+    {
+        Throw();
+        SavedNodes.Add(nodeId);
+        return new(Guid.NewGuid());
+    }
+
     public ValueTask UpdateAsync(Guid id, Action<HabitTemplate> mutate, CancellationToken ct = default)
     {
         Throw();

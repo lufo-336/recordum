@@ -19,23 +19,30 @@
             Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
     <Setter Property="Opacity" Value="{DynamicResource Opacity.RowTint}"/>
   </Style>
+  <Style Selector="Border.habitblock Border.todaytint">
+    <Setter Property="Opacity" Value="{DynamicResource Opacity.RowTint}"/>
+  </Style>
   <!-- L'intestazione di un gruppo non è una card: niente pannello sotto, solo la barra e il nome. -->
   <Style Selector="Border.habitblock.group">
     <Setter Property="Background" Value="Transparent"/>
   </Style>
-  <Style Selector="Border.habitblock.selected Border.tint, Border.habitblock.droptarget Border.tint">
+  <Style Selector="Border.habitblock.selected:not(.touch) Border.tint, Border.habitblock.droptarget Border.tint, Border.habitblock.selected:not(.touch) Border.todaytint, Border.habitblock.droptarget Border.todaytint">
     <Setter Property="Opacity" Value="{DynamicResource Opacity.RowTintSelected}"/>
   </Style>
-  <Style Selector="Border.habitblock.selected" x:DataType="vm:HomeRowViewModel">
+  <!-- Padding = il bordo cambiato di segno: accendere una riga non la fa crescere, e l'elenco sotto non salta.
+       Sul telefono (.touch) la selezione non si disegna: serve solo ad aprire la pagina (TEL5-25 d). -->
+  <Style Selector="Border.habitblock.selected:not(.touch), Border.habitblock.menuopen:not(.touch)" x:DataType="vm:HomeRowViewModel">
     <Setter Property="BorderBrush"
             Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
     <Setter Property="BorderThickness" Value="1.5"/>
+    <Setter Property="Padding" Value="-1.5"/>
   </Style>
   <!-- DOPO `selected`, di proposito: a parità di specificità vince l'ultimo dichiarato, ed è così
        che l'affordance di rilascio prevale sulla selezione come nei DataTrigger WPF. -->
   <Style Selector="Border.habitblock.droptarget" x:DataType="vm:HomeRowViewModel">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
     <Setter Property="BorderThickness" Value="1.5"/>
+    <Setter Property="Padding" Value="-1.5"/>
   </Style>
 
   <Style Selector="Border.habitblock.dragging">
@@ -45,11 +52,13 @@
   <Style Selector="Border.habitblock.dropbefore">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
     <Setter Property="BorderThickness" Value="0,2,0,0"/>
+    <Setter Property="Padding" Value="0,-2,0,0"/>
   </Style>
 
   <Style Selector="Border.habitblock.dropafter">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
     <Setter Property="BorderThickness" Value="0,0,0,2"/>
+    <Setter Property="Padding" Value="0,0,0,-2"/>
   </Style>
 
   <!-- Il log rapido: il solo comando nel colore dell'abitudine (§4.4), a contorno, l'icona del tipo nel colore. -->
@@ -70,19 +79,93 @@
     <Setter Property="BorderBrush"
             Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
   </Style>
+  <!-- TEL5-1: ▶/■ pieno nel colore dell'abitudine, glifo ad alto contrasto. -->
+  <Style Selector="Button.quicklog.sessiontoggle" x:DataType="vm:HomeRowViewModel">
+    <Setter Property="Background"
+            Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+    <Setter Property="BorderBrush"
+            Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+    <Setter Property="Foreground"
+            Value="{CompiledBinding ColorHex, Converter={x:Static conv:OnHabitBrushConverter.Instance}}"/>
+  </Style>
+  <Style Selector="Button.quicklog.sessiontoggle:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.quicklog.sessiontoggle:pressed /template/ ContentPresenter#PART_ContentPresenter" x:DataType="vm:HomeRowViewModel">
+    <Setter Property="Background"
+            Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+    <Setter Property="BorderBrush"
+            Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+    <Setter Property="Opacity" Value="0.9"/>
+  </Style>
+  <!-- Telefono (onda 4, Task 12): 40 × 40 d'area attiva, a vista il comando di sempre. Il bordo trasparente fa parte del
+       template, quindi il tocco lì è del pulsante. Gli stili Fluent puntano a PART_ContentPresenter e restano validi. -->
+  <Style Selector="Button.quicklog.touch">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent" Padding="4">
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Padding="{TemplateBinding Padding}"
+                            RecognizesAccessKey="True"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
   <Style Selector="Button.quicklog Path">
-    <Setter Property="Width" Value="14"/>
-    <Setter Property="Height" Value="14"/>
+    <Setter Property="MaxWidth" Value="14"/>
+    <Setter Property="MaxHeight" Value="14"/>
     <Setter Property="Stretch" Value="Uniform"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
     <Setter Property="StrokeThickness" Value="2"/>
     <Setter Property="StrokeLineCap" Value="Round"/>
     <Setter Property="StrokeJoin" Value="Round"/>
   </Style>
 
-  <!-- Cifra chiave a zero: smorzata, non nascosta (2.1-bis, A13a). -->
+  <!-- TEL5-13: +1 sopra la cella di oggi per i contatori a sessioni; l'area toccabile è >= 32 px × riga. -->
+  <Style Selector="Button.todayincrement">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.todayincrement:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Opacity" Value="0.85"/>
+  </Style>
+  <Style Selector="Button.todayincrement:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Opacity" Value="0.7"/>
+  </Style>
+
+  <!-- Cifra chiave: muta di default, smorzata a zero (2.1-bis, A13a), rossa col cronometro acceso (TEL5-1). -->
+  <Style Selector="TextBlock.keyfigure">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+  </Style>
   <Style Selector="TextBlock.keyfigure.zero">
     <Setter Property="Opacity" Value="0.45"/>
     <Setter Property="FontWeight" Value="Normal"/>
+  </Style>
+  <Style Selector="TextBlock.keyfigure.live">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
 
   <!-- Chevron del gruppo: ▸ che diventa ▾. In WPF era un ControlTemplate intero; qui bastano i

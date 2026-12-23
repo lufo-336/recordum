@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
@@ -7,10 +8,11 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 
 namespace Recordum.Data.Services;
 
-public sealed class HabitTemplateService(
+public sealed partial class HabitTemplateService(
     IDbContextFactory<RecordumDbContext> dbFactory,
     IClock clock,
     IPluginContext pluginContext,
@@ -73,6 +75,13 @@ public sealed class HabitTemplateService(
         if (tmpl is null) throw new HabitTemplateNotFoundException(templateId);
 
         var payload = ParsePayload(tmpl.PayloadJson);
+        // Un modello dell'utente si chiama come lo chiama l'utente: rinominato, dà il nome nuovo.
+        return await InstantiateTreeAsync(payload, tmpl.IsOfficial ? payload.Node?.Name ?? tmpl.Name : tmpl.Name, tmpl.Description, parentId, 0, [], ct);
+    }
+
+    private async ValueTask<Guid> InstantiateTreeAsync(
+        TemplatePayload payload, string name, string? description, Guid? parentId, int sortOrder, List<Guid> habits, CancellationToken ct)
+    {
         var node = new HabitNode
         {
             ParentId = parentId,
@@ -80,13 +89,45 @@ public sealed class HabitTemplateService(
             HabitType = payload.Node?.HabitType is { } ht
                 ? ParseEnum<HabitType>(ht, HabitType.Action)
                 : null,
-            Name = payload.Node?.Name ?? tmpl.Name,
-            Description = tmpl.Description,
+            Name = name,
+            Description = description,
+            SortOrder = sortOrder,
             Color = string.IsNullOrWhiteSpace(payload.Node?.Color) ? "#808080" : payload.Node!.Color!,
             Icon = payload.Node?.Icon,
+            ResetTime = TimeOnly.TryParseExact(payload.Node?.ResetTime, ResetTimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var reset) ? reset : null,
         };
         var newId = await nodes.CreateAsync(node, ct);
+        try
+        {
+            await FillAsync(newId, node, payload, ct);
+            if (node.NodeType == NodeType.Habit) habits.Add(newId);
+            var before = habits.Count;
+            var children = node.NodeType == NodeType.Group ? payload.Children ?? [] : [];
+            for (var i = 0; i < children.Count; i++)
+                await InstantiateTreeAsync(children[i], children[i].Node?.Name ?? name, children[i].Node?.Description, newId, i, habits, ct);
+            if (node.NodeType == NodeType.Group && payload.Goal?.Habits is { } places)
+                await ChooseGoalHabitsAsync(newId, [.. places.Where(p => p >= 0 && p < habits.Count - before).Select(p => habits[before + p])], ct);
+        }
+        catch
+        {
+            // Mezza composizione in Home sarebbe peggio di nessuna: finisce nel cestino, tutta insieme.
+            await nodes.SoftDeleteAsync(newId, CancellationToken.None);
+            throw;
+        }
+        return newId;
+    }
 
+    // L'obiettivo di un gruppo nomina le sue abitudini, che nascono dopo di lui.
+    private async Task ChooseGoalHabitsAsync(Guid groupId, IReadOnlyCollection<Guid> chosen, CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        foreach (var goal in await db.Goals.Where(g => g.HabitNodeId == groupId).ToListAsync(ct))
+            goal.CountedHabitsJson = GroupGoalRule.WriteHabits(chosen);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task FillAsync(Guid newId, HabitNode node, TemplatePayload payload, CancellationToken ct)
+    {
         if (node.NodeType == NodeType.Habit)
         {
             await configs.UpsertAsync(newId, c =>
@@ -106,6 +147,7 @@ public sealed class HabitTemplateService(
                 c.ScheduleDaysJson = payload.Config.ScheduleDaysJson;
                 c.ScheduleWeeklyTarget = payload.Config.ScheduleWeeklyTarget;
                 c.ScheduleEveryXDays = payload.Config.ScheduleEveryXDays;
+                c.ScheduleMonthlyDaysJson = payload.Config.ScheduleMonthlyDaysJson;
                 c.StreakMode = ParseEnum(payload.Config.StreakMode, StreakMode.Daily);
                 c.StreakRecovery = ParseEnum(payload.Config.StreakRecovery, StreakRecovery.None);
                 c.HasIntegratedTimer = payload.Config.HasIntegratedTimer ?? false;
@@ -116,26 +158,28 @@ public sealed class HabitTemplateService(
                 c.StreakToleranceMinutes = payload.Config.StreakToleranceMinutes;
                 c.RestTimerSeconds = payload.Config.RestTimerSeconds;
                 c.TimerAutoPrompt = payload.Config.TimerAutoPrompt ?? false;
+                c.SessionBaseTimer = payload.Config.SessionBaseTimer ?? false;
                 if (c.TimerMode == Recordum.Core.Enums.TimerMode.Session) c.SessionBaseTimer = true;
+                c.SessionCountdownSeconds = payload.Config.SessionCountdownSeconds;
+                c.SessionRepeatCount = payload.Config.SessionRepeatCount;
+                c.NoteMarkerColor = payload.Config.NoteMarkerColor;
+                c.QuickComplete = payload.Config.QuickComplete ?? false;
                 c.Repeatable = payload.Config.Repeatable ?? payload.RepeatableLegacy ?? false;
                 c.SeriesLabelsJson = payload.Config.SeriesLabels is { Count: > 0 }
                     ? JsonSerializer.Serialize(payload.Config.SeriesLabels)
                     : null;
             }, ct);
-
-            await MaterializeMetricsSegmentsGoalAsync(newId, node.Name, payload, ct);
         }
+        await MaterializeMetricsSegmentsGoalAsync(newId, node.Name, payload, ct);
 
         // Presentazione per-nodo: si scrive solo se il template la dichiara, così un template
         // che non dice niente lascia ui_prefs_json NULL = "default del tipo" (governance §6).
-        if (payload.UiPrefs?.JournalGesture is { } gestureText
-            && Enum.TryParse<JournalPrimaryGesture>(gestureText, ignoreCase: true, out var gesture))
-        {
-            var prefs = await uiPrefs.GetAsync(newId, ct);
-            await uiPrefs.SetAsync(newId, prefs with { JournalGesture = gesture }, ct);
-        }
-
-        return newId;
+        if (payload.UiPrefs is not { } declared) return;
+        JournalPrimaryGesture? gesture = Enum.TryParse<JournalPrimaryGesture>(declared.JournalGesture, ignoreCase: true, out var g) ? g : null;
+        HomeStrip? strip = Enum.TryParse<HomeStrip>(declared.Strip, ignoreCase: true, out var s) ? s : null;
+        if (gesture is null && strip is null && declared.KeyFigure is null) return;
+        var prefs = await uiPrefs.GetAsync(newId, ct);
+        await uiPrefs.SetAsync(newId, prefs with { JournalGesture = gesture, Strip = strip, KeyFigure = declared.KeyFigure }, ct);
     }
 
     // Materializes the rich parts of a template payload that node + config alone drop: metrics (with
@@ -193,7 +237,7 @@ public sealed class HabitTemplateService(
             scalesByCode[scale.Code] = scale.Id;
         }
 
-        Guid? firstMetricId = null;
+        var metricIds = new Dictionary<int, Guid>();   // per posto nel payload: un obiettivo dice di quale campo è
         if (payload.Metrics is { Count: > 0 })
         {
             for (var i = 0; i < payload.Metrics.Count; i++)
@@ -216,7 +260,7 @@ public sealed class HabitTemplateService(
                 };
                 MetricDefinitionService.CoerceScaleType(metric);
                 db.MetricDefinitions.Add(metric);
-                firstMetricId ??= metric.Id;
+                metricIds[i] = metric.Id;
             }
         }
 
@@ -233,6 +277,7 @@ public sealed class HabitTemplateService(
                     IsRest = s.IsRest,
                     SortOrder = s.SortOrder,
                     Color = s.Color,
+                    DurationSeconds = s.DurationSeconds,
                 });
             }
         }
@@ -246,10 +291,13 @@ public sealed class HabitTemplateService(
                 // Il nome proprio dell'obiettivo se il modello lo dichiara; altrimenti quello dell'abitudine
                 // (CR9: mai un literal hardcoded).
                 Name = string.IsNullOrWhiteSpace(g.Name) ? habitName : g.Name,
-                MetricDefinitionId = firstMetricId,
+                MetricDefinitionId = g.Metric is { } place
+                    ? metricIds.TryGetValue(place, out var own) ? own : null
+                    : metricIds.Count > 0 ? metricIds[metricIds.Keys.Min()] : null,
                 TargetValue = g.Target,
                 PeriodType = ParseEnum(g.PeriodType, GoalPeriodType.Open),
                 RollingDays = g.RollingDays,
+                RequiredCount = g.Required,
             });
         }
 
@@ -288,6 +336,9 @@ public sealed class HabitTemplateService(
         public List<UnitDefPayload>? Units { get; set; }
         public List<ScaleDefPayload>? Scales { get; set; }
 
+        /// <summary>Le figlie di un gruppo, nell'ordine in cui stanno: ognuna è un payload intero, anche un sottogruppo.</summary>
+        public List<TemplatePayload>? Children { get; set; }
+
         /// <summary>Compatibility read only (I5): pre-Task-3 builder templates wrote "repeatable" at
         /// the payload root instead of nested under "config". The writer no longer produces this
         /// shape — see the comment at its read site in <see cref="HabitTemplateService.InstantiateAsync"/>.</summary>
@@ -300,6 +351,8 @@ public sealed class HabitTemplateService(
         /// <summary>"Diary" | "QuickNote". Chiave snake_case, valore PascalCase, come gli altri enum
         /// del payload. Null = il nodo resta senza prefs e usa il default del tipo.</summary>
         public string? JournalGesture { get; set; }
+        public string? KeyFigure { get; set; }
+        public string? Strip { get; set; }
     }
 
     private sealed class MetricPayload
@@ -316,6 +369,7 @@ public sealed class HabitTemplateService(
         public bool IsRest { get; set; }
         public int SortOrder { get; set; }
         public string? Color { get; set; }
+        public int? DurationSeconds { get; set; }
     }
 
     private sealed class UnitDefPayload
@@ -360,11 +414,27 @@ public sealed class HabitTemplateService(
         public string? Unit { get; set; }
         public string? PeriodType { get; set; }
         public int? RollingDays { get; set; }
+
+        /// <summary>Il posto del campo contato fra le metriche; assente = il primo (i modelli di prima), <see cref="NoMetric"/> =
+        /// l'obiettivo conta le registrazioni.</summary>
+        public int? Metric { get; set; }
+        internal const int NoMetric = -1;
+
+        /// <summary>Solo per un gruppo: i posti delle abitudini che contano, fra tutte quelle del gruppo contate in ordine
+        /// d'albero (i sottogruppi si attraversano); assente = tutte.</summary>
+        public List<int>? Habits { get; set; }
+
+        /// <summary>Solo per un gruppo: quante ne servono in un giorno; assente = tutte.</summary>
+        public int? Required { get; set; }
     }
 
     private sealed class NodePayload
     {
         public string? Name { get; set; }
+        /// <summary>Solo per le figlie: quella della radice è la descrizione del modello.</summary>
+        public string? Description { get; set; }
+        /// <summary>L'inizio della giornata proprio del nodo, "HH:mm".</summary>
+        public string? ResetTime { get; set; }
         public string? NodeType { get; set; }
         public string? HabitType { get; set; }
         public string? Color { get; set; }
@@ -387,5 +457,11 @@ public sealed class HabitTemplateService(
         public int? StreakToleranceMinutes { get; set; }
         public int? RestTimerSeconds { get; set; }
         public bool? TimerAutoPrompt { get; set; }
+        public string? ScheduleMonthlyDaysJson { get; set; }
+        public bool? SessionBaseTimer { get; set; }
+        public int? SessionCountdownSeconds { get; set; }
+        public int? SessionRepeatCount { get; set; }
+        public string? NoteMarkerColor { get; set; }
+        public bool? QuickComplete { get; set; }
     }
 }

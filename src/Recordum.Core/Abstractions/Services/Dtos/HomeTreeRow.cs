@@ -47,4 +47,15 @@ public sealed record HomeTreeRow(
     // di ricaduta non è un giorno pulito (GIO-9): lì la banda vale 0, anche se nello stesso giorno si è ricominciato.
     ImmutableArray<bool> LapsesLast14Days = default,
     // Lo Stato: la scala della metrica primaria, con gli scaglioni (il nome del valore lo legge Presentation).
-    Recordum.Core.Models.ScaleTemplate? StateScale = null);
+    Recordum.Core.Models.ScaleTemplate? StateScale = null,
+    // Onda 5: contatore senza campi con un timer integrato (la riga del telefono mostra ▶/■) e se quel timer corre.
+    bool HasSessionTimer = false,
+    bool IsSessionTimerRunning = false,
+    // Frequenza «Libera» (solo storico, TEL5-1): mai da fare, fuori dal «x di y», niente serie.
+    bool IsFreeSchedule = false,
+    // Contatore a sessioni (TEL5-1): conteggio e somma delle durate di oggi, più i tempi del timer attivo.
+    int TodaySessionCount = 0,
+    long TodaySessionSeconds = 0,
+    long? SessionTimerStartedAtMs = null,
+    long SessionTimerAccumulatedPausedMs = 0,
+    long? SessionTimerPausedAtMs = null);

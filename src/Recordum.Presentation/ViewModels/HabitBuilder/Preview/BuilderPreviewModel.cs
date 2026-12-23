@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Recordum.Core.Enums;
 using Recordum.Core.HomeRow;
+using Recordum.Core.Models;
 using Recordum.Presentation.ViewModels.HabitScreen.Today;
 
 namespace Recordum.Presentation.ViewModels.HabitBuilder.Preview;
@@ -27,7 +28,10 @@ public sealed record BuilderPreviewInput(
     IReadOnlyList<PreviewField> Fields,
     IReadOnlyList<string> SeriesLabels,
     IReadOnlyList<string> SegmentNames,
-    decimal? GoalTarget);
+    decimal? GoalTarget,
+    bool IsFreeSchedule = false,
+    bool IsSessionCounter = false,
+    HabitUiPrefs? RowPrefs = null);
 
 /// <summary>The minimal visual model of a Home row (spec §3): the production
 /// <c>HomeRowViewModel</c> is too coupled to be reused here — four services and the tree machinery —
@@ -53,7 +57,11 @@ public sealed record RecordingPreviewModel(
     IReadOnlyList<RecordingFieldPreview> Fields,
     IReadOnlyList<string> SeriesLabels,
     IReadOnlyList<string> SegmentNames,
-    string? Clock);
+    string? Clock)
+{
+    /// <summary>Una riga per campo: dove si scrivono valori, e nelle sessioni che ne hanno oltre alla durata.</summary>
+    public bool ShowsFields => Kind is RecordingPreviewKind.Fields or RecordingPreviewKind.Session;
+}
 
 public enum RecordingPreviewKind
 {
@@ -63,6 +71,8 @@ public enum RecordingPreviewKind
     Tap,
     /// <summary>Counter / State with fields: a row per field.</summary>
     Fields,
+    /// <summary>Sessioni con durata: il cronometro da avviare, e «+ a mano».</summary>
+    Session,
     /// <summary>Resistance: start / relapse plus the (static) clean-streak clock.</summary>
     Abstinence,
     /// <summary>Journal with the Diary gesture: a static stand-in for the Markdown editor.</summary>

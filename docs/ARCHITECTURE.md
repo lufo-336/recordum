@@ -7,23 +7,25 @@ overview.
 ## The big picture
 
 Recordum is a layered .NET solution. The lower layers know nothing about the UI, so they can be
-reused unchanged by future front-ends (mobile, web, sync).
+reused unchanged by any front-end (desktop, mobile, future web).
 
 ```
-Recordum.WPF ──────────────► the Windows desktop app (Views + ViewModels + DI bootstrap)
-     │
-     ├──► Recordum.Data ────► EF Core + SQLite3MC (SQLCipher 4 format): DbContext, migrations, service impls
-     │        │
-     │        └──► Recordum.Core ─► domain models + abstractions (interfaces, IClock). Pure C#.
-     │
-     └──► Recordum.Plugins ─► plugin runtime (in-process host, event bus, extension points)
-              │
-              └──► Recordum.Plugins.Contracts ─► the stable plugin-facing surface. ─► Core
+Recordum.Desktop ──┐       (Windows, Linux: Program, DesktopHead)
+                   ├──► Recordum.UI ─────► Avalonia 12 UI library (Views, Phone/, AppStartup, IAppHead)
+Recordum.Android ──┘       │               (ViewModels in Recordum.Presentation)
+(net10.0-android APK:      │
+ AndroidHead, Keystore)    ├──► Recordum.Data ────► EF Core + SQLite3MC (SQLCipher 4 format): DbContext, migrations, service impls
+                           │        │
+                           │        └──► Recordum.Core ─► domain models + abstractions (interfaces, IClock). Pure C#.
+                           │
+                           └──► Recordum.Plugins ─► plugin runtime (in-process host, event bus, extension points)
+                                    │
+                                    └──► Recordum.Plugins.Contracts ─► the stable plugin-facing surface. ─► Core
 ```
 
 **Dependency rule:** dependencies point *downward* only. `Recordum.Core` has no dependency on EF,
-WPF, or anything else — it is the shared vocabulary. `Recordum.Data` implements Core's service
-interfaces against EF Core. `Recordum.WPF` composes everything via dependency injection.
+the UI, or anything else — it is the shared vocabulary. `Recordum.Data` implements Core's service
+interfaces against EF Core. `Recordum.UI` composes everything via dependency injection.
 
 ## Layer by layer
 
@@ -42,8 +44,8 @@ with every key in `Security/CipherPragmas`). Highlights:
 
 - **`RecordumDbContext`** with Fluent configurations. All cascade rules and indexes are declared
   **explicitly** — never left to EF defaults.
-- **Migrations** are the source of truth for the schema (currently **v2.12**). Add one with
-  `dotnet ef migrations add <Name> --project src/Recordum.Data --startup-project src/Recordum.WPF`,
+- **Migrations** are the source of truth for the schema (currently **v2.23**). Add one with
+  `dotnet ef migrations add <Name> --project src/Recordum.Data --startup-project src/Recordum.Data`,
   and verify the generated SQL against the schema docs before applying. The generated
   `*.Designer.cs` / `*ModelSnapshot.cs` files are **never** hand-edited (a repo hook enforces this).
 - **`TimestampInterceptor`** auto-populates `CreatedAt` / `UpdatedAt` / `UpdatedAtMs` (and plugin
@@ -52,6 +54,13 @@ with every key in `Security/CipherPragmas`). Highlights:
   `IgnoreQueryFilters()` for Trash / diagnostics.
 - The **encryption key** comes from an injected `IDbKeyProvider` (DPAPI by default, opt-in Argon2id
   passphrase). Losing a passphrase means losing the data — there is no server-side recovery.
+- **Units of measure**: `IUnitOfMeasureService` creates and corrects the user's own units, never the official ones; the form refuses
+  a name already in the list. It has no delete: the foreign key forbids removing a unit in use, and through "Unisci" a delete
+  would take the field and its values away on the other device.
+- **Templates** (`HabitTemplateService`) store a composition as a JSON payload. A group carries its whole subtree in
+  `children`; a goal keeps `metric` (position of the counted field), `habits` and `required` (a group's goal, by position in
+  tree order); `reset_time`, `key_figure`, `strip`, `note_marker_color` and `schedule_monthly_days_json` travel too. Old
+  payloads read as before: a missing key means the old behaviour.
 
 #### `habit_node.ui_prefs_json` keys (per-node presentation prefs)
 
@@ -71,17 +80,38 @@ capabilities through extension points, rather than reaching into the core direct
 is the stable surface plugins compile against; `Recordum.Plugins` is the runtime (in-process host,
 `EventBus`, `ExtensionPointRegistry`, API router). A sandboxed WebView2 host is planned for later.
 
-### Recordum.WPF — the app
-MVVM with `CommunityToolkit.Mvvm`. `Bootstrap/` wires up DI, applies migrations at startup
-(`ApplicationInitializer`), and shows a localized fatal dialog on failure. Views bind to ViewModels;
-ViewModels depend only on Core interfaces.
+- **Chart engine**: `Recordum.Plugins.ChartEngine/Layout` is pure geometry (a `ChartRenderModel` in, positions out, no UI
+  types). `AvaloniaChartRenderer` (`Recordum.UI/Charts`) draws it with Avalonia primitives, and views look it up through
+  `ChartHost.Registry`, an inherited property the window hands to its children. No charting package. One service gives the
+  numbers, day by day (`IHabitSeriesQueryService`); `ChartComposer` (Presentation) turns them into what a chart says, so
+  Dettaglio, Statistics and the map of the year tell the same figures in the same words.
+- **Export engine**: formatters (PDF, HTML, Markdown, CSV, JSON) lay out an `ExportModel` whose words were already written in the
+  app's language by `ExportReadingBuilder`; JSON is the raw data. `ExportFileWriter` writes beside the destination and then
+  moves, so a failure half way never spoils the previous file.
+- Both engines are referenced by `Recordum.Desktop` only. `FirstPartyEnginesStep` activates them at startup; one that fails is
+  logged and the app starts without it.
+- **Events**: `habit.created`, `habit.updated`, `habit.moved`, `habit.deleted`, plus completions, timers and
+  `app.day_start.changed`. Open screens follow the habit through them; a move announces only itself. A merge writes past the
+  services, so it announces once per round that brought something (`app.data.merged`) and open screens read their data again.
+
+### Recordum.UI, Recordum.Desktop, and Recordum.Android — the UI library and heads
+`Recordum.UI` is a `net10.0` Avalonia 12 library holding all shared views, the mobile shell (`Phone/`),
+the off-UI-thread startup pipeline (`AppStartup`), and the head abstraction (`IAppHead`).
+ViewModels (`CommunityToolkit.Mvvm`) live in `Recordum.Presentation`, which has no UI reference
+(`PlatformNeutralityTests` and `NoWpfReferenceTests` assert no `TargetPlatformAttribute` on shared assemblies).
+Two thin heads implement `IAppHead`: `Recordum.Desktop` (Windows, Linux: `Program`, `DesktopHead`,
+`DesktopStartupHost`) and `Recordum.Android` (`net10.0-android`, `minSdk` 30: `RecordumAndroidApplication`,
+`MainActivity`, `AndroidHead`). The old WPF shell was removed on 2026-11-24.
 
 ## The domain model
 
 Everything is a **`HabitNode`** — both habits and groups — arranged in a recursive tree via
 `parent_id`.
 
-- A **group** aggregates children and can carry its own goal; it is not directly completable.
+- A **group** aggregates children and can carry its own goal; it is not directly completable. Its goal says which of its
+  habits count (`goals.counted_habits_json`, null = all of them, later ones included) and how many a day needs
+  (`goals.required_count`, null = all). `GroupGoalRule` (Core) is the only place that decides whether a day is kept: Configure
+  writes it, the figures in the group's head read it.
 - A **habit** has a `habit_type` and its own completion history, config, streak, goal, and
   notifications. The five types:
 
@@ -102,29 +132,196 @@ row, the calendar, and the Cronologia "records" list all read from these periods
 
 Other domain concepts to know: **config versioning** (every `HabitConfig` change snapshots into
 `HabitConfigHistory`), the **`reset_time` cascade** (a habit's streak day-boundary falls back through
-ancestor groups to a global default), and **scales** (a local `MetricDefinition.labels_json` overrides
-a shared `ScaleTemplate` — CSS-style specificity; the stored value is always the integer).
+ancestor groups to a global default), and **scales** (`scale_anchors` is the only source of the names on a
+scale; the stored value is the true one, in `value_decimal`, even between two anchors).
 
 ## The desktop UI shape
 
-`Recordum.WPF` is organized around a **workspace shell**: a home tree on the left and a habit screen
-made of toggleable side-by-side **columns** (Panoramica, Diario, Cronologia, Dettaglio, Note,
-Configura). Each column is a focused ViewModel:
+`Recordum.UI` is organized around a **workspace shell**. A narrow bar on the left switches between the home tree, the diary,
+**Statistics** (`ChartsView`, Ctrl+4) and Settings; habits open as tabs beside the tree. The lit row of the tree is always the
+one of the tab in front (`MainWindowViewModel`), so recording in one tab, searching or closing a tab never swaps what is
+being read.
 
-- **Cronologia** — calendar + quick-add + the "records" list. For abstinence habits the records list
-  shows period cards (live clock for the open period, elapsed interval + relapse date for closed
-  ones, delete-with-confirmation).
-- **Dettaglio** — year heatmap, streak summary + timeline, trend chart, hourly distribution, goal
-  progress. Visualizations that don't apply to a given type are hidden (e.g. completion charts for
-  abstinence).
+A habit's screen has a **head** — name, the figures that matter for its type, and the command that records — and side-by-side
+**columns** that can be toggled, each with its own ViewModel:
 
-Cross-cutting UI concerns: theming (light/dark), an `IClock`-driven live-elapsed clock helper reused
-across the quick-add / detail / records views, and an `EventBus` that lets one mutation refresh the
-other columns.
+- **Cronologia** — the map (week, month, three months, year, everything, or two dates; `HistoryMapView` and, for the long
+  periods, the drawn `HeatGrid`), the chosen day with its records, and the list of the period. Every day of the map has a
+  sentence of its own (`HistoryDayCell.AccessibleName`), the same the tooltip shows.
+- **Dettaglio** — how far the goal is, the trend in a measure of choice, the longest runs, the usual hour. It reads its data
+  only once it is open, and leaves out what makes no sense for the type.
+- **Diario** — the same writing surface in three sizes: column, whole window, full screen (F11). Esc steps back one size at a
+  time and the draft moves along. "Diario" in the bar opens today's page.
+- **Note** and **Configura** (five blocks shared with the creator, `HabitBuilderView`). What a choice asks for sits right under
+  that choice; there is no "Advanced" section.
+
+A **group's** screen has the same frame: its days complete, "Insieme" (one row per habit) and its own goal.
+
+**Settings** is a list of categories (`SettingsCategoryId`: General, Appearance, Diary and photos, Data and backup, Security,
+Unisci, About). `SettingsPageFactory` builds the page from its ViewModel, and the phone pushes the same pages.
+
+Rules that keep the screens honest, each with a guard test:
+
+- One drop-down for the whole app, `ChoiceBox`: it binds `Value` and never writes back when the value is not in its list. A plain
+  `ComboBox` there rewrote data just by opening a screen.
+- Dates and hours come from `DayText` and the country's order; text drawn by hand takes the font from its parent.
+- Every PNG of the headless tests also checks that controls have an accessible name and icons are centred.
+- A command that does nothing yet is not shown.
+
+Cross-cutting concerns: theming (light/dark), an `IClock`-driven live clock shared by the figures, the head and the records, and
+the `EventBus` that lets one mutation refresh whatever else is open.
+
+## The Android head and mobile UI
+
+`Recordum.Android` (`io.github.lufo336.recordum`) reuses the same domain, data, and ViewModel layers
+while adapting navigation, storage pickers, security, and lifecycle to Android.
+
+- **`IAppHead` and shared startup (`AppStartup`, `IStartupHost`)**:
+  - `AppStartup` runs slow initialization steps off the UI thread (`Task.Run`) behind `WaitingView`
+    and marshals UI transitions (`ShowWaiting`, `UnlockAsync`, `ShowFatal`, `ShowMain`) via
+    `IStartupHost` (`DesktopStartupHost` on desktop, `PhoneStartupHost` on Android).
+  - `IAppHead` isolates head differences: `AndroidHead` supplies empty CLI args,
+    `RecordumOptions.Default()` (private app storage under `FilesDir`), `AndroidKeystoreSecretStore`,
+    `StoredKeyCap = Timeout.InfiniteTimeSpan`, `UsesWindowsDpapi = false`,
+    `ShowsDeviceKeyInBackupPage = false`, `HomeRows.Compact` as `DefaultHomeRows`,
+    `AddRecordumPhoneShell()` plus Android services (`AndroidApplicationLifetime`,
+    `AndroidDeviceKeyAccess`), `RunsSync = false` (until a SAF `ISyncFileStore` is added),
+    device-probed `ProposedUnlockMode` / `DefaultRememberOnDevice` / `DeclinedUnlockMode`,
+    `ElapsedSinceProcessStart()` (via `SystemClock.ElapsedRealtime() - Process.StartElapsedRealtime`),
+    and `Report()` writing to both Android `logcat` (`"Recordum"`) and `CrashLogger`.
+- **Navigation frame (`TabbedPage` / `NavigationPage`) and pages**:
+  - `PhoneShell` wraps a `PageNavigationHost` containing a bottom `TabbedPage` (`TabPlacement.Bottom`)
+    with four `NavigationPage` tabs: **Today** (`HomeView` + `TimerStatusBarView` above the tab bar),
+    **Search** (`ComingSoonPage`), **Statistics** (`ComingSoonPage`), and **Settings**
+    (`PhoneSettingsPage`). `PhoneShell` activates touch-sized row targets (`HomeRowsMetrics.SetTouch(this, true)`).
+  - `PhoneNavigator` implements `IHabitNavigator`, `IHabitTemplatePickerLauncher`,
+    `IHabitBuilderLauncher`, and `ISettingsWindowLauncher` by pushing `ContentPage` instances onto
+    `Today` or `Settings` and disposing each page's DI scope on pop:
+    - Tapping a habit/group pushes `PhoneHabitPage` (`PhoneHabitView`: header with two-row figures,
+      segmented `RadioButton` switcher showing one section at a time among Panoramica, Diario,
+      Cronologia, Note, and Configura, and a bottom command bar that runs one-tap actions or opens
+      the quick-add/type view inside `SheetHost`).
+    - `+` on Today pushes `PhoneTemplatePickerPage` (`HabitTemplatePickerView`) and replaces it with
+      `PhoneCreatorPage` (`HabitBuilderView`) for "from scratch" or "customize".
+    - `PhoneSettingsPage` renders categories from `SettingsWindowViewModel.Categories`; openable
+      categories (`General`, `Appearance`, `Diary`, `Backup`, `Security`, `About`) push `PhoneSettingsCategoryPage` (holding a
+      per-page `IServiceScope`). `PhoneBackupLauncher` pushes `PhoneBackupPage` /
+      `PhoneRestorePage`; `PhoneOpenFileDialog` and `PhoneBackupSaveFileDialog` copy SAF
+      `content://` documents through `TempDirectory` with `SecureWipe` cleanup (folder pickers/openers
+      remain `NullFolderPicker` / `NullFolderOpener` in wave 4).
+- **Bottom sheets (`SheetHost`) and confirmations (`PhoneConfirmationDialog`)**:
+  - `SheetHost` is a `Panel` layered above `PageNavigationHost` in `PhoneShell`. It renders a
+    theme-aware scrim (tapping dismisses with `null`) and a bottom-docked elevated surface with a
+    drag handle, accepting Avalonia `Control` instances via `ShowAsync(Control)`.
+  - Because `targetSdk` 36 edge-to-edge ignores `AdjustResize`, `PhoneShell` (on
+    `NavigationHost.Margin` when no sheet is open) and `SheetHost` (`BottomInset`) listen to
+    `TopLevel.InputPane` (`OccludedRect`) and `InsetsManager.SafeAreaPadding` to stay above the
+    keyboard and system navigation bar.
+  - `PhoneConfirmationDialog` implements `IConfirmationDialog` inside `SheetHost`, stacking the
+    action-verb button above `Strings.Dialog_Cancel` without decorative red styling.
+  - Back handling (`PhoneShell.HandleBack()` via `TopLevel.BackRequested`): closes an open
+    `SheetHost` first, absorbs while `IsNavigating` or backup/restore is running, pops a pushed
+    page on the active `NavigationPage` (disposing its scope), switches back to Today from another
+    tab's root, and leaves Today's root unhandled so `MainActivity.Finish()` calls
+    `MoveTaskToBack(true)`.
+- **Security (fingerprint, screen lock, passphrase, Keystore)**:
+  - `DeviceUnlockMode` supports `Biometric` (strong fingerprint only, invalidated on new biometric
+    enrollment), `ScreenLock` (strong biometric or device PIN/pattern/password, survives new
+    enrollments), `Remembered` (no prompt, relies on phone screen lock), and
+    `PassphraseEachTime` (no stored key; Argon2id passphrase every launch), coordinated through
+    `IDeviceKeyAccess` (`AndroidDeviceKeyAccess`) and `SecuritySettingsViewModel`.
+  - `AndroidKeystoreSecretStore` stores encrypted blobs under `keystore/` in the private data
+    directory (`dbkey.bio`, `dbkey.lock`, `dbkey.plain`, and `autobackup.plain` always encrypted
+    with `recordum.plain`). Interactive aliases (`recordum.bio`, `recordum.lock`) use RSA-2048 OAEP
+    (`SHA-256`, MGF1 `SHA-1`): writing encrypts with the public key without a prompt (after probing
+    the private key for `KeyPermanentlyInvalidatedException`), while reading decrypts via
+    `BiometricPrompt` + `CryptoObject` on the UI thread through `BiometricGate`. `recordum.plain`
+    uses AES-256-GCM without authentication.
+  - Cancelled, locked-out, or invalidated reads throw `SecretStoreUnavailableException` with
+    `SecretDeclineReason`, surfacing the reason and re-enable checkbox in `UnlockViewModel`.
+  - While running, `SecurityPreferences` (local `app_settings` keys, never synced and preserved
+    across restores by `RestoreService`), `AccessPolicy`, `AppLockViewModel`, and `LockOverlay`
+    cover the shell after `RelockMinutes` in the background (keeping the database open, disabling
+    the shell underneath, closing any open sheet, and unlocking via `ConfirmUserAsync` or
+    `IPassphraseCheck` with `PassphraseAttempts` backoff). On API 33+, `MainActivity` toggles
+    `SetRecentsScreenshotEnabled(!HideInRecents)` without blocking screenshots (`FLAG_SECURE`).
+    `PassphraseReminderViewModel` / `PassphraseReminderPage` offer optional periodic passphrase
+    checks (off by default).
+- **Lifecycle (process vs. activity, restart)**:
+  - `RecordumAndroidApplication` (`AvaloniaAndroidApplication<App>`) owns the process-wide
+    `DataDirectoryLock`, unlocked key, DI container, `AppStartup`, and `PhoneStartupHost`.
+  - `MainActivity` (`LaunchMode.SingleTop`, handling `Orientation | ScreenSize | UiMode |
+    ScreenLayout | SmallestScreenSize` configuration changes) tracks `MainActivity.Current` for
+    `BiometricGate`, forwards `OnPause`/`OnResume` to `PhoneStartupHost`, and on any `OnCreate`
+    after the first in the same process calls `PhoneStartupHost.RebuildShell()` so a recreated
+    activity gets a fresh `PhoneShell` over the same `HomeViewModel`, `TimerStatusBarViewModel`,
+    `AppLockViewModel`, and services (disposing the old shell and any pushed page scopes).
+  - After a database restore, `AndroidApplicationLifetime.Shutdown()` starts `RestartActivity` in an
+    isolated `:restart` process (where `RecordumAndroidApplication` sets `Head = null` to avoid
+    acquiring `DataDirectoryLock`), kills the main PID, and relaunches `MainActivity`.
+
+## Sync ("Unisci")
+
+Cross-device synchronization relies on encrypted `.rcsync` exchange files on a shared folder
+(computer) or SAF documents (phone), without a central server
+(spec `docs/superpowers/specs/2026-11-22-unisci-design.md`).
+
+- **Catalog (`SyncCatalog`)**: frozen contract of what travels (26 user data entities and
+  only the `daily_reset_time`, `monthly_summary_day`, `monthly_summary_time` keys of
+  `app_settings`) and what stays local to the device (`active_timer`, `backup_log`,
+  `export_jobs`, `ai_insights`, `sync_meta`, `sync_tombstone`, `sync_base`, `sync_field_ms`,
+  local settings, and `sync.*`). Maps internal columns to stable public `snake_case` names,
+  separating the format from the SQLite schema. Guard tests on the EF model fail if a
+  table, column, `app_settings` key, or unique index is not classified.
+- **Triggers (`SyncTriggerInstaller`, `SyncConnectionInterceptor`, `SyncConnectionState`)**: because
+  dozens of writes (`ExecuteUpdate`/`ExecuteDelete`, raw SQL, cascades) bypass
+  `TimestampInterceptor`, capture happens in the database. `SyncTriggerInstaller.EnsureAsync`
+  recreates at every startup the `trg_sync_del_*`, `trg_sync_upd_*`, `trg_sync_ins_*`, and
+  `trg_sync_fms_*` triggers on catalog tables. Triggers write tombstones to `sync_tombstone`,
+  advance `updated_at_ms` (`MAX(recordum_now_ms(), OLD.updated_at_ms + 1)`), and record in
+  `sync_field_ms` the prior timestamp of unmodified fields. The timestamp comes from `IClock` via
+  the per-connection SQLite function `recordum_now_ms()`, registered at connection open by
+  `SyncConnectionInterceptor` alongside `recordum_sync_applying()`. During merge,
+  `SyncConnectionState.Applying` (on the connection opened by EF) disables triggers to preserve
+  remote timestamps and avoid generating tombstones.
+- **Format (`SyncFileCipher`, `SyncArchiveWriter`, `SyncArchiveReader`, `SyncRowCodec`)**: every
+  device writes its full state into an `.rcsync` file. On the outside, `SyncFileCipher`
+  applies the authenticated `RCSY` envelope (Argon2id + AES-256-GCM, with in-memory caching of
+  derived keys per salt). Inside is a ZIP archive containing `manifest.json`, one JSON Lines file
+  `data/<entity>.jsonl` per entity (with timestamps of individual fields in `_field_ms` when lower than
+  `updated_at_ms`), `tombstones.jsonl`, and binaries in `photos/`. Full public contract
+  specifications: [`formats/sync-file.md`](formats/sync-file.md).
+- **Engine (`SyncMerger`, `TextConflictBlock`, `NaturalKeyUnifier`, `DomainInvariantRepair`,
+  `SyncFieldTimes`)**: applies a peer's snapshot in a single transaction with parameterized SQL
+  built from the catalog, without EF tracking. Fields with their own timestamp (local
+  `sync_field_ms`, `_field_ms` in the file) merge field-by-field under the LWW rule (Ruling 20); on
+  timestamp ties, the value with the smaller canonical UTF-8 representation wins (for photos, the
+  smaller hexadecimal SHA-256 hash). The per-peer base (`sync_base`) and the manifest's
+  `merged_from` map are used only for rule B of free text (`note.body_md`, `completion.notes`) and
+  for rescuing as a quick note deleted text that the deleter had not seen: if both sides
+  have new text, `TextConflictBlock` appends the losing version to the same entry
+  (`— <device> · yyyy-MM-dd HH:mm —`). `NaturalKeyUnifier` merges duplicates by natural key
+  (`tag.name`, `unit_of_measure.code`, `scale_template.code`, `scale_anchor`) onto the smaller
+  GUID, rewrites foreign keys, and records a tombstone with `alias_of`. At the end of the merge,
+  `DomainInvariantRepair` closes excess open abstinence periods to zero duration (keeping open
+  the one started earlier) and breaks cycles in `habit_nodes.parent_id` by reverting the most
+  recent move (preserving field timestamps via `SyncFieldTimes`).
+- **Service and scheduler (`SyncService`, `FolderSyncFileStore`, `SyncSchedulerHost`)**: only
+  one run at a time across the entire process (`SyncRunState`). On a computer, `FolderSyncFileStore`
+  reads others' `.rcsync` files in the folder and atomically writes its own (`.tmp` with disk
+  flush and rename), skipping the write if the state signature is unchanged; plaintext
+  temporaries reside only in `TempDirectory` and are destroyed with `SecureWipe`.
+  Identity (`device_id`, `device_name`) lives in `sync_meta` and regenerates, zeroing `sync_base`,
+  after a restore or if the machine name changes (also detecting a local file written by a
+  clone with the same identity). On the first connection of a database with user data
+  (`JoinAsync`), the user chooses whether to start from others' data or also keep their own,
+  always after an automatic backup encrypted with the sync passphrase. `SyncSchedulerHost` starts a
+  run at startup, every 5 minutes, upon prompt (`Nudge` with a 30 s cooldown), and at shutdown
+  (`FlushAsync`).
 
 ## Conventions cheat-sheet
 
-- Time only via `IClock`; a `DispatcherTimer` is created only when a WPF app is actually running
+- Time only via `IClock`; timers go through `ITickSource`
   (so headless unit tests stay deterministic).
 - User strings in `.resx` (English first). Adding one = an entry in `Strings.resx` + `Strings.it.resx`
   + one accessor line in `Strings.Designer.cs` (this designer is hand-maintained, not codegen).

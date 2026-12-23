@@ -156,6 +156,7 @@ public class HabitTemplatePickerViewModelTests
             return await inner.InstantiateAsync(templateId, parentId, ct);
         }
         public ValueTask<Guid> CreateAsync(HabitTemplate draft, CancellationToken ct = default) => inner.CreateAsync(draft, ct);
+        public ValueTask<Guid> CreateFromNodeAsync(Guid nodeId, CancellationToken ct = default) => inner.CreateFromNodeAsync(nodeId, ct);
         public ValueTask UpdateAsync(Guid id, Action<HabitTemplate> mutate, CancellationToken ct = default) => inner.UpdateAsync(id, mutate, ct);
         public ValueTask DeleteAsync(Guid id, CancellationToken ct = default) => inner.DeleteAsync(id, ct);
         public ValueTask<HabitTemplate?> GetAsync(Guid id, CancellationToken ct = default) => inner.GetAsync(id, ct);
@@ -388,6 +389,87 @@ public sealed class HabitTemplatePickerTemplateTests : IDisposable
         sut.CustomizeTemplateRequested.Should().Be(id, "il creatore si apre caricato e dice perche'");
     }
 
+    private const string GymPayload = """
+        {"node":{"name":"Palestra","node_type":"Group","color":"#16a34a"},"children":[
+          {"node":{"name":"Panca","node_type":"Habit","habit_type":"Counter"},"config":{"repeatable":true}},
+          {"node":{"name":"Riscaldamento","node_type":"Group"},"children":[{"node":{"name":"Corda","node_type":"Habit","habit_type":"Action"}}]},
+          {"node":{"name":"Dolore","node_type":"Habit","habit_type":"State"}}]}
+        """;
+
+    /// <summary>Un gruppo salvato: si vede cosa contiene, si usa così com'è, e il creatore (che compone una abitudine) non c'entra.</summary>
+    [Fact]
+    public async Task A_group_template_says_what_it_holds_and_is_used_as_it_is()
+    {
+        Pin("it-IT");
+        var id = await _templates.CreateAsync(new HabitTemplate { Name = "Palestra", Description = "Tre giorni", PayloadJson = GymPayload });
+        var parent = Guid.NewGuid();
+        var sut = await LoadedAsync(parent);
+        var card = Card(sut, id);
+        (card.NodeType, card.Color, card.TypeLine).Should().Be((NodeType.Group, "#16a34a", "gruppo · 3 abitudini"));
+
+        sut.ShowsCustomize.Should().BeTrue();
+        sut.Selected = card;
+        await sut.DetailLoad;
+
+        sut.ShowsCustomize.Should().BeFalse();
+        sut.CustomizeSelectedCommand.CanExecute(null).Should().BeFalse();
+        var detail = sut.Detail!;
+        (detail.Name, detail.Description, detail.TypeLine).Should().Be(("Palestra", "Tre giorni", "gruppo · 3 abitudini"));
+        detail.HomeRow.Should().BeNull("un gruppo in Home è la testa delle sue righe");
+        detail.Contents.Should().Equal(
+            new TemplateDetailRow("Panca", "contatore · più volte al giorno"),
+            new TemplateDetailRow("Riscaldamento", "gruppo · 1 abitudine"),
+            new TemplateDetailRow("\u2003Corda", "azione"),
+            new TemplateDetailRow("Dolore", "stato"));
+
+        await sut.UseSelectedCommand.ExecuteAsync(null);
+
+        var call = _templates.InstantiateCalls.Should().ContainSingle().Subject;
+        (call.TemplateId, call.ParentId).Should().Be((id, parent));
+        sut.CreatedHabitNodeId.Should().Be(call.NewNodeId);
+        _composed.Requests.Should().BeEmpty();
+
+        // ExecuteAsync non consulta CanExecute: la regola vale anche dentro.
+        sut.CustomizeSelectedCommand.Execute(null);
+        sut.CustomizeTemplateRequested.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_renamed_template_gives_its_new_name()
+    {
+        Pin("it-IT");
+        var id = await _templates.CreateAsync(new HabitTemplate
+        {
+            Name = "Lettura serale", PayloadJson = """{"node":{"name":"Lettura","node_type":"Habit","habit_type":"Action"}}""",
+        });
+        var sut = await LoadedAsync();
+        sut.Selected = Card(sut, id);
+        await sut.DetailLoad;
+        sut.Detail!.HomeRow!.Name.Should().Be("Lettura serale");
+    }
+
+    /// <summary>«Usa» passava dal creatore, che non conosce tutto ciò che un'abitudine può avere: l'inizio della giornata, il
+    /// cronometro e l'obiettivo di un'azione si perdevano senza dirlo.</summary>
+    [Fact]
+    public async Task Use_on_my_template_makes_the_habit_exactly_as_it_was_saved()
+    {
+        Pin("it-IT");
+        var id = await _templates.CreateAsync(new HabitTemplate
+        {
+            Name = "Palestra", PayloadJson = """{"node":{"name":"Palestra","node_type":"Habit","habit_type":"Action","reset_time":"04:00"},"goal":{"target":3,"period_type":"Rolling","rolling_days":7,"metric":-1}}""",
+        });
+        var parent = Guid.NewGuid();
+        var sut = await LoadedAsync(parent);
+        sut.Selected = Card(sut, id);
+
+        await sut.UseSelectedCommand.ExecuteAsync(null);
+
+        var call = _templates.InstantiateCalls.Should().ContainSingle().Subject;
+        (call.TemplateId, call.ParentId).Should().Be((id, parent));
+        sut.CreatedHabitNodeId.Should().Be(call.NewNodeId);
+        _composed.Requests.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Detail_lists_what_the_template_records()
     {
@@ -399,7 +481,7 @@ public sealed class HabitTemplatePickerTemplateTests : IDisposable
 
         var detail = sut.Detail!;
         detail.Name.Should().Be("Monitor del sonno");
-        detail.HomeRow.Name.Should().Be("Monitor del sonno");
+        detail.HomeRow!.Name.Should().Be("Monitor del sonno");
         detail.TypeLine.Should().Be("contatore · più volte al giorno");
         var values = detail.Contents.Select(r => r.Value).ToList();
         values.Should().Contain(v => v.Contains("Ore dormite (h)"));
@@ -508,6 +590,7 @@ public sealed class HabitTemplatePickerTemplateTests : IDisposable
             return await inner.GetAsync(id, ct);
         }
         public ValueTask<Guid> CreateAsync(HabitTemplate draft, CancellationToken ct = default) => inner.CreateAsync(draft, ct);
+        public ValueTask<Guid> CreateFromNodeAsync(Guid nodeId, CancellationToken ct = default) => inner.CreateFromNodeAsync(nodeId, ct);
         public ValueTask UpdateAsync(Guid id, Action<HabitTemplate> mutate, CancellationToken ct = default) => inner.UpdateAsync(id, mutate, ct);
         public ValueTask DeleteAsync(Guid id, CancellationToken ct = default) => inner.DeleteAsync(id, ct);
         public ValueTask<IReadOnlyList<HabitTemplate>> ListAsync(CancellationToken ct = default) => inner.ListAsync(ct);

@@ -1,13 +1,23 @@
+using System.Globalization;
 using FluentAssertions;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Xunit;
 
 namespace Recordum.Presentation.Tests.ViewModels.HabitBuilder;
 
-public class SessionBrickViewModelTests
+[Collection(ProcessGlobalCultureCollection.Name)]
+public class SessionBrickViewModelTests : IDisposable
 {
+    private readonly CultureInfo? _previousCulture = Strings.Culture;
+
+    // I segmenti di partenza nascono nella lingua dell'app ("Work"/"Lavoro"): senza fissarla queste prove passavano solo in inglese.
+    public SessionBrickViewModelTests() => Strings.Culture = CultureInfo.GetCultureInfo("en-US");
+
+    public void Dispose() => Strings.Culture = _previousCulture;
+
     [Fact]
     public void Defaults_have_no_session_and_are_unavailable()
     {

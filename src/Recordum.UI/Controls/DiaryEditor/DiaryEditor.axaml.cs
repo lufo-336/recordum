@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -10,9 +11,12 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
+using Recordum.Core.Text;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.ViewModels.HabitScreen.Journal;
 
 namespace Recordum.UI.Controls;
 
@@ -20,6 +24,8 @@ namespace Recordum.UI.Controls;
 /// L'editor del diario (decisione 9): un solo <c>AvaloniaEdit.TextEditor</c> il cui markdown si rende mentre si
 /// scrive (titoli, grassetto, corsivo, elenchi, citazioni, <c>#tag</c>, immagini) tranne sulla riga del cursore,
 /// che resta grezza. Ctrl+B / Ctrl+I avvolgono la selezione; Invio su una voce d'elenco ne apre un'altra.
+/// <para>Quanto è grande il testo lo dice chi ospita il controllo, con <c>FontSize</c> (ereditato, come per ogni testo) e
+/// <see cref="LineSpacing"/>.</para>
 /// <para><b>Tastiera dell'host</b> (menu <c>#</c>): chi ospita il controllo si aggancia con
 /// <c>editor.AddHandler(KeyDownEvent, handler, RoutingStrategies.Tunnel)</c>. Il tunnel arriva al
 /// <see cref="DiaryEditor"/> prima che all'area di testo, dove l'editor gestisce i suoi tasti: un tasto che l'host
@@ -44,6 +50,26 @@ public partial class DiaryEditor : UserControl
 
     public static readonly StyledProperty<IReadOnlyDictionary<Guid, byte[]?>?> PhotosProperty =
         AvaloniaProperty.Register<DiaryEditor, IReadOnlyDictionary<Guid, byte[]?>?>(nameof(Photos));
+
+    /// <summary>L'interlinea in multipli della misura del testo (1,6 su 16 px = 25,6 px); 0 = quella del carattere.</summary>
+    public static readonly StyledProperty<double> LineSpacingProperty =
+        AvaloniaProperty.Register<DiaryEditor, double>(nameof(LineSpacing));
+
+    /// <summary>Che cosa dire sulla prima riga finché non c'è niente di scritto.</summary>
+    public static readonly StyledProperty<string?> PlaceholderProperty =
+        AvaloniaProperty.Register<DiaryEditor, string?>(nameof(Placeholder));
+
+    public double LineSpacing
+    {
+        get => GetValue(LineSpacingProperty);
+        set => SetValue(LineSpacingProperty, value);
+    }
+
+    public string? Placeholder
+    {
+        get => GetValue(PlaceholderProperty);
+        set => SetValue(PlaceholderProperty, value);
+    }
 
     public string Markdown
     {
@@ -72,6 +98,21 @@ public partial class DiaryEditor : UserControl
         set => Editor.CaretOffset = Math.Clamp(value, 0, Editor.Document.TextLength);
     }
 
+    /// <summary>AvaloniaEdit nasce per il codice: ha un pannello di ricerca suo, in inglese, che si prende anche Esc, e Ctrl+D che
+    /// cancella la riga, qui un paragrafo intero.</summary>
+    private void DropCodeEditorKeys()
+    {
+        // Il pannello nasce col modello del controllo.
+        Editor.TemplateApplied += (_, _) => Editor.SearchPanel?.Uninstall();
+        var commands = Editor.TextArea.DefaultInputHandler.Editing.CommandBindings;
+        foreach (var binding in commands.Where(b => b.Command == AvaloniaEditCommands.DeleteLine).ToList()) commands.Remove(binding);
+        // Senza selezione Ctrl+X porterebbe via la riga del cursore, cioè il paragrafo.
+        Editor.Options.CutCopyWholeLine = false;
+    }
+
+    /// <summary>Il cursore nel testo, dov'era.</summary>
+    public void TakeFocus() => Editor.TextArea.Focus();
+
     /// <summary>Il testo o il cursore sono cambiati (per digitazione, per <see cref="ReplaceText"/> o per binding).</summary>
     public event EventHandler? TextOrCaretChanged;
 
@@ -93,11 +134,20 @@ public partial class DiaryEditor : UserControl
     public DiaryEditor()
     {
         InitializeComponent();
+        DropCodeEditorKeys();
+        AddTextMenu();
 
         var view = Editor.TextArea.TextView;
-        view.LineTransformers.Add(new DiaryColorizer(RawLine, Brush));
+        view.LineTransformers.Add(new DiaryColorizer(RawLine, Brush, () => FontSize));
         view.ElementGenerators.Add(new DiaryElementGenerator(RawLine, PhotoView));
+        view.BackgroundRenderers.Add(new DiaryQuoteBars(RawLine, Brush));
+        // La barra delle citazioni sta nel margine, fuori dal riquadro del testo. A tagliare resta l'editor, che il margine lo ha dentro.
+        view.ClipToBounds = false;
+        Editor.TextArea.ClipToBounds = false;
         ActualThemeVariantChanged += (_, _) => view.Redraw();
+
+        // Il carattere è una risorsa: arriva quando l'editor entra in una finestra, dopo che l'ospite ha detto le misure.
+        Editor.PropertyChanged += (_, e) => { if (e.Property == FontFamilyProperty) ApplyTextMetrics(); };
 
         Editor.TextArea.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
 
@@ -121,9 +171,70 @@ public partial class DiaryEditor : UserControl
         Editor.Document.TextChanged += (_, _) =>
         {
             if (!_pushingText) SetCurrentValue(MarkdownProperty, Editor.Document.Text);
+            ShowPlaceholder();
             TextOrCaretChanged?.Invoke(this, EventArgs.Empty);
             BringCaretIntoView();
         };
+    }
+
+    /// <summary>Il tasto destro: le tre voci che il tema dà a ogni casella di testo (AvaloniaEdit non ne ha). Fuori dalla
+    /// selezione il clic sposta anche il cursore, così si incolla dove si è cliccato.</summary>
+    private void AddTextMenu()
+    {
+        var cut = new MenuItem { Header = Strings.Text_Cut, InputGesture = TextBox.CutGesture };
+        var copy = new MenuItem { Header = Strings.Text_Copy, InputGesture = TextBox.CopyGesture };
+        var paste = new MenuItem { Header = Strings.Text_Paste, InputGesture = TextBox.PasteGesture };
+        cut.Click += (_, _) => Editor.Cut();
+        copy.Click += (_, _) => Editor.Copy();
+        paste.Click += (_, _) => Editor.Paste();
+        Editor.ContextFlyout = new MenuFlyout { Items = { cut, copy, paste } };
+
+        // Sull'area di testo, che sta dentro l'editor: gira prima che si apra il menu, e può dire di no.
+        Editor.TextArea.ContextRequested += (_, e) =>
+        {
+            if (e.TryGetPosition(Editor, out var at)) MoveCaretTo(at);
+            var selected = Editor.SelectionLength > 0;
+            cut.IsVisible = paste.IsVisible = !IsReadOnly;
+            cut.IsEnabled = copy.IsEnabled = selected;
+            if (IsReadOnly && !selected) e.Handled = true;   // un menu con la sola voce spenta
+        };
+    }
+
+    private void MoveCaretTo(Point at)
+    {
+        var offset = Editor.GetPositionFromPoint(at) is { } place
+            ? Editor.Document.GetOffset(place.Location)
+            : Editor.Document.TextLength;   // sotto l'ultima riga
+        if (Editor.SelectionLength > 0 && offset >= Editor.SelectionStart && offset <= Editor.SelectionStart + Editor.SelectionLength) return;
+        Editor.TextArea.ClearSelection();
+        Editor.CaretOffset = offset;
+        Editor.TextArea.Focus();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == FontSizeProperty || change.Property == LineSpacingProperty) ApplyTextMetrics();
+        else if (change.Property == PlaceholderProperty || change.Property == IsReadOnlyProperty) ShowPlaceholder();
+    }
+
+    // LineHeightFactor moltiplica l'altezza naturale del carattere (1,371 per Source Serif 4): l'interlinea chiesta è
+    // invece sulla misura del testo, come in un foglio di stile, e si divide per quella.
+    private void ApplyTextMetrics()
+    {
+        if (Editor is null) return;   // durante InitializeComponent
+        var natural = FontManager.Current.TryGetGlyphTypeface(new Typeface(Editor.FontFamily), out var glyphs)
+            ? (double)glyphs.Metrics.LineSpacing / glyphs.Metrics.DesignEmHeight
+            : 1;
+        Editor.Options.LineHeightFactor = LineSpacing > 0 ? LineSpacing / natural : 1;
+        PlaceholderText.LineHeight = LineSpacing > 0 ? LineSpacing * FontSize : double.NaN;
+    }
+
+    private void ShowPlaceholder()
+    {
+        if (Editor is null) return;
+        PlaceholderText.Text = Placeholder;
+        PlaceholderText.IsVisible = !IsReadOnly && !string.IsNullOrEmpty(Placeholder) && Editor.Document.TextLength == 0;
     }
 
     private bool _bringPending;
@@ -131,7 +242,7 @@ public partial class DiaryEditor : UserControl
     // Dentro una lista l'editor cresce col testo e il suo ScrollViewer non scorre mai: il cursore lo deve mostrare chi
     // contiene l'editor. BringIntoView sale dal controllo, quindi raggiunge lo ScrollViewer esterno. Dopo il layout, cosi'
     // la riga nuova c'e' gia'; solo con il fuoco dentro, cosi' un testo dal binding non fa scorrere la colonna.
-    private void BringCaretIntoView()
+    internal void BringCaretIntoView()
     {
         if (_bringPending || !IsKeyboardFocusWithin) return;
         _bringPending = true;
@@ -154,11 +265,29 @@ public partial class DiaryEditor : UserControl
         return view.TranslatePoint(top, this) is { } p ? new Rect(p.X, p.Y, 1, bottom.Y - top.Y) : null;
     }
 
-    /// <summary>Sostituisce tutto il testo (un passo solo di annulla) e mette il cursore a <paramref name="caret"/>.</summary>
+    /// <summary>Il testo diventa <paramref name="text"/> (un passo solo di annulla) e il cursore va a <paramref name="caret"/>.</summary>
     public void ReplaceText(string text, int caret)
     {
-        Editor.Document.Replace(0, Editor.Document.TextLength, text);
+        // Solo il tratto che cambia: riscrivere tutto rifarebbe ogni riga, e una pagina lunga salterebbe.
+        var old = Editor.Document.Text;
+        var shortest = Math.Min(old.Length, text.Length);
+        var head = 0;
+        while (head < shortest && old[head] == text[head]) head++;
+        var tail = 0;
+        while (tail < shortest - head && old[^(tail + 1)] == text[^(tail + 1)]) tail++;
+        if (head + tail < Math.Max(old.Length, text.Length))
+            Editor.Document.Replace(head, old.Length - head - tail, text[head..(text.Length - tail)]);
         CaretOffset = caret;
+    }
+
+    /// <summary>Un comando della barra (<see cref="MarkdownToolbarEditor"/>) sulla selezione, che resta sulle stesse parole.</summary>
+    public void Apply(Func<string?, int, int, TextEditResult> command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (IsReadOnly) return;
+        var result = command(Editor.Document.Text, Editor.SelectionStart, Editor.SelectionLength);
+        ReplaceText(result.Text, result.SelectionStart);
+        Editor.Select(result.SelectionStart, result.SelectionLength);
     }
 
     private int RawLine() => IsReadOnly || !Editor.TextArea.IsFocused ? -1 : _caretLine;
@@ -174,8 +303,8 @@ public partial class DiaryEditor : UserControl
 
     private Control PhotoView(Guid id)
     {
-        if (Photos is null || !Photos.TryGetValue(id, out var bytes)) return Placeholder(Strings.Diario_Editor_PhotoNotSaved);
-        if (Decode(id, bytes) is not { } bitmap) return Placeholder(Strings.Diario_Photo_Missing);
+        if (Photos is null || !Photos.TryGetValue(id, out var bytes)) return MissingPhoto(Strings.Diario_Editor_PhotoNotSaved);
+        if (Decode(id, bytes) is not { } bitmap) return MissingPhoto(Strings.Diario_Photo_Missing);
         return new Image
         {
             Source = bitmap,
@@ -214,7 +343,7 @@ public partial class DiaryEditor : UserControl
         }
     }
 
-        private static TextBlock Placeholder(string text)
+    private static TextBlock MissingPhoto(string text)
     {
         var block = new TextBlock { Text = text, FontStyle = FontStyle.Italic };
         block.SetResourceReference(TextBlock.ForegroundProperty, "Brush.TextMuted");
@@ -226,23 +355,13 @@ public partial class DiaryEditor : UserControl
         if (IsReadOnly) return;
         if (e.KeyModifiers == KeyModifiers.Control && e.Key is Key.B or Key.I)
         {
-            Wrap(e.Key == Key.B ? "**" : "*");
+            Apply(e.Key == Key.B ? MarkdownToolbarEditor.ToggleBold : MarkdownToolbarEditor.ToggleItalic);
             e.Handled = true;
         }
         else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = ContinueList();
         }
-    }
-
-    /// <summary>Avvolge la selezione nei marcatori; senza selezione inserisce la coppia con il cursore in mezzo.</summary>
-    private void Wrap(string marker)
-    {
-        var start = Editor.SelectionStart;
-        var length = Editor.SelectionLength;
-        Editor.Document.Replace(start, length, marker + Editor.Document.GetText(start, length) + marker);
-        if (length == 0) Editor.CaretOffset = start + marker.Length;
-        else Editor.Select(start + marker.Length, length);
     }
 
     /// <summary>Invio su una voce d'elenco: apre la voce successiva (numero +1); su una voce vuota svuota la riga e

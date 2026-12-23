@@ -3,20 +3,15 @@ using Recordum.Presentation.Services;
 
 namespace Recordum.Presentation.Tests.Fixtures;
 
+/// <summary>Il selettore di sistema: risponde col percorso dato (null = annullato) e ricorda che nome gli è stato proposto.</summary>
 public sealed class FakeSaveFileDialog : ISaveFileDialog
 {
     public string? Result { get; set; }
-    public string? LastSavedPath { get; private set; }
-    public byte[]? LastBytes { get; private set; }
-    public List<(string Path, byte[] Bytes)> Writes { get; } = [];
+    public List<(string Name, ExportFormat Format)> Asked { get; } = [];
 
-    public string? Prompt(string suggestedFileName, ExportFormat format) => Result;
-
-    public Task WriteAsync(string path, byte[] bytes, CancellationToken ct = default)
+    public Task<string?> PromptAsync(string suggestedFileName, ExportFormat format)
     {
-        LastSavedPath = path;
-        LastBytes = bytes;
-        Writes.Add((path, bytes));
-        return Task.CompletedTask;
+        Asked.Add((suggestedFileName, format));
+        return Task.FromResult(Result);
     }
 }

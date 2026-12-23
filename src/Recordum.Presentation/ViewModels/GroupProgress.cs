@@ -77,7 +77,8 @@ public static class GroupProgress
                 var (d, t) = Count(byParent, child.HabitNodeId, isDone);
                 done += d; total += t;
             }
-            else if (child.HabitType == HabitType.Resistance && child.AbstinenceStatus == AbstinenceStatus.NotStarted)
+            else if (child.IsFreeSchedule
+                || (child.HabitType == HabitType.Resistance && child.AbstinenceStatus == AbstinenceStatus.NotStarted))
             {
                 continue;
             }

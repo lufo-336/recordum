@@ -24,7 +24,8 @@
          accento 2px sul tab attivo. Si tinge la parte del template Fluent (PART_ContentPresenter),
          non si riscrive il template: gli stili del ControlTheme Fluent colorano proprio quella
          parte, quindi un Setter sul solo ListBoxItem.Background perderebbe contro di loro. -->
-    <Style Selector="ListBox.tabstrip > ListBoxItem">
+    <Style Selector="ListBox.tabstrip > ListBoxItem" x:DataType="wsvm:SubjectTabViewModel">
+      <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
       <Setter Property="Padding" Value="0"/>
       <Setter Property="Margin" Value="0,0,2,0"/>
     </Style>
@@ -59,7 +60,7 @@
          attiva (selezione nativa); doppio tap fissa (code-behind). -->
     <ListBox DockPanel.Dock="Top"
              Name="TabStrip"
-             Classes="tabstrip"
+             Classes="tabstrip" AutomationProperties.Name="{x:Static res:Strings.Workspace_Tabs}"
              ItemsSource="{Binding Tabs}"
              SelectedItem="{Binding ActiveSubjectTab, Mode=TwoWay}"
              IsVisible="{Binding !IsFocusZen}"
@@ -89,6 +90,7 @@
                     Margin="8,0,0,0" Padding="2,0"
                     Background="Transparent" BorderThickness="0"
                     ToolTip.Tip="{x:Static res:Strings.Workspace_PinTab}"
+                    AutomationProperties.Name="{x:Static res:Strings.Workspace_PinTab}"
                     Command="{Binding $parent[ListBox].((wsvm:WorkspaceViewModel)DataContext).TogglePinCommand}"
                     CommandParameter="{Binding}">
               <Path Classes="pinicon" Classes.preview="{Binding IsPreview}"
@@ -101,6 +103,7 @@
                     Margin="6,0,0,0" Padding="3" Width="20" Height="20"
                     Background="Transparent" BorderThickness="0"
                     ToolTip.Tip="{x:Static res:Strings.Workspace_CloseTab}"
+                    AutomationProperties.Name="{x:Static res:Strings.Workspace_CloseTab}"
                     Command="{Binding $parent[ListBox].((wsvm:WorkspaceViewModel)DataContext).CloseTabCmdCommand}"
                     CommandParameter="{Binding}">
               <Path Width="9" Height="9" Stretch="Uniform"
@@ -123,7 +126,7 @@
                   HorizontalAlignment="Center" VerticalAlignment="Center"
                   MaxWidth="320" Margin="24"
                   IsVisible="{Binding IsPanoramicaActive}">
-        <Path Width="46" Height="46" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,16"
+        <Path MaxWidth="46" MaxHeight="46" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,16"
               Opacity="0.45" Data="{StaticResource Icon.BookOpen}"
               Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.4"
               StrokeLineCap="Round" StrokeJoin="Round"/>

@@ -11,10 +11,7 @@ public sealed class BothStreakModeEvaluator(
 
     public DayVerdict Evaluate(DayContext ctx)
     {
-        var d = daily.Evaluate(ctx);
-        var w = weekly.Evaluate(ctx);
-        if (d == DayVerdict.Misses || w == DayVerdict.Misses) return DayVerdict.Misses;
-        if (d == DayVerdict.Counts || w == DayVerdict.Counts) return DayVerdict.Counts;
-        return DayVerdict.Neutral;
+        // Il numero sono giorni: la settimana può solo interromperli, non aggiungerne uno la domenica in cui finisce.
+        return weekly.Evaluate(ctx) == DayVerdict.Misses ? DayVerdict.Misses : daily.Evaluate(ctx);
     }
 }

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Recordum.Core.Enums;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitEditor;
 using Xunit;
 
@@ -47,7 +48,7 @@ public class SectionViewModelBaseTests
         await sut.RunAsync(() => throw new InvalidOperationException("boom"));
 
         sut.Status.Should().Be(EditorStatus.Error);
-        sut.ErrorMessage.Should().Be("boom");
+        sut.ErrorMessage.Should().Be(Strings.Save_Error_Unexpected, "il testo dell'eccezione è in inglese e parla di codice");
     }
 
     [Fact]
@@ -55,7 +56,7 @@ public class SectionViewModelBaseTests
     {
         var sut = new TestSection();
         await sut.RunAsync(() => throw new InvalidOperationException("first"));
-        sut.ErrorMessage.Should().Be("first");
+        sut.ErrorMessage.Should().NotBeNull();
 
         await sut.RunAsync(() => Task.CompletedTask);
 

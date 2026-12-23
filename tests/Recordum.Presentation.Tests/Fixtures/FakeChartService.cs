@@ -9,11 +9,13 @@ public sealed class FakeChartService : IChartService
     public List<(Chart chart, IReadOnlyList<ChartSeries> series)> Created { get; } = new();
     public List<Guid> SeriesReplaced { get; } = new();
     public Exception? NextException { get; set; }
+    public Exception? NextListException { get; set; }
 
     public ValueTask<Guid> CreateAsync(Chart draft, IReadOnlyList<ChartSeries>? series = null, CancellationToken ct = default)
     {
         Throw();
         if (draft.Id == Guid.Empty) draft.Id = Guid.NewGuid();
+        draft.Series = [.. series ?? []];
         Store[draft.Id] = draft;
         Created.Add((draft, series ?? []));
         return ValueTask.FromResult(draft.Id);
@@ -30,6 +32,7 @@ public sealed class FakeChartService : IChartService
     {
         Throw();
         SeriesReplaced.Add(chartId);
+        if (Store.TryGetValue(chartId, out var c)) c.Series = [.. series];
         return ValueTask.CompletedTask;
     }
 
@@ -44,7 +47,10 @@ public sealed class FakeChartService : IChartService
         => ValueTask.FromResult(Store.TryGetValue(id, out var c) ? c : null);
 
     public ValueTask<IReadOnlyList<Chart>> ListAsync(CancellationToken ct = default)
-        => ValueTask.FromResult<IReadOnlyList<Chart>>(Store.Values.OrderBy(c => c.Name).ToList());
+    {
+        if (NextListException is { } e) { NextListException = null; throw e; }
+        return ValueTask.FromResult<IReadOnlyList<Chart>>(Store.Values.OrderBy(c => c.Name).ToList());
+    }
 
     private void Throw()
     {

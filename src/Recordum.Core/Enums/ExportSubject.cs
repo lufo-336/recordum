@@ -1,3 +1,3 @@
 namespace Recordum.Core.Enums;
 
-public enum ExportSubject { SingleHabit, Library }
+public enum ExportSubject { SingleHabit, Group, Library }

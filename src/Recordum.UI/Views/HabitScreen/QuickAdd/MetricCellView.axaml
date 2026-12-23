@@ -9,37 +9,68 @@
              x:DataType="qa:SeriesCellViewModel">
   <!-- Una cella per metrica: [nome] [ingresso] [unita]. L'ingresso e' scelto da Kind/Type; i rami non attivi sono
        IsVisible=False (qui non c'e' un template statico da materializzare: sono controlli leggeri). -->
-  <StackPanel Orientation="Horizontal" Margin="0,3,12,3" VerticalAlignment="Center">
-    <TextBlock Text="{CompiledBinding Name}" MinWidth="110" VerticalAlignment="Center" Margin="0,0,8,0"
+  <!-- "stacked": il nome sopra. Lo decide la misura (MetricCellView.axaml.cs): sul telefono per ogni scala, altrove quando accanto non ci sta. -->
+  <!-- I valori di base stanno negli stili, non sugli elementi: un valore locale vincerebbe sullo stile "stacked". -->
+  <UserControl.Styles>
+    <Style Selector="StackPanel#Layout">
+      <Setter Property="Orientation" Value="Horizontal"/>
+    </Style>
+    <Style Selector="TextBlock.CellName">
+      <Setter Property="MinWidth" Value="110"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+    </Style>
+    <Style Selector="StackPanel#Layout.row > TextBlock.CellName">
+      <Setter Property="MinWidth" Value="0"/>
+    </Style>
+    <Style Selector="StackPanel#ScalePanel">
+      <Setter Property="MinWidth" Value="200"/>
+      <Setter Property="MaxWidth" Value="300"/>
+    </Style>
+    <Style Selector="StackPanel#Layout.stacked">
+      <Setter Property="Orientation" Value="Vertical"/>
+    </Style>
+    <Style Selector="StackPanel#Layout.stacked > TextBlock.CellName">
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="StackPanel#Layout.stacked StackPanel#ScalePanel">
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="MaxWidth" Value="Infinity"/>
+    </Style>
+  </UserControl.Styles>
+  <StackPanel x:Name="Layout" Margin="0,3,12,3" VerticalAlignment="Center">
+    <TextBlock Classes="CellName" Text="{CompiledBinding Name}" VerticalAlignment="Center"
                Foreground="{DynamicResource Brush.TextMuted}"/>
+    <Grid x:Name="InputRow" ColumnDefinitions="Auto,Auto,Auto,Auto">
     <Panel VerticalAlignment="Center">
       <StackPanel x:Name="MeasuredPanel" Orientation="Horizontal"
                   IsVisible="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static qa:MetricInputKind.Measured}}">
-        <TextBox x:Name="IntegerBox" Width="90" Text="{CompiledBinding IntegerValue, Mode=TwoWay}"
+        <TextBox x:Name="IntegerBox" AutomationProperties.Name="{CompiledBinding Name}" Width="90" Text="{CompiledBinding IntegerValue, Mode=TwoWay, Converter={x:Static conv:SheetNumberConverter.Whole}}"
                  IsVisible="{CompiledBinding Type, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:MetricType.Integer}}"/>
-        <TextBox x:Name="DecimalBox" Width="90" Text="{CompiledBinding DecimalValue, Mode=TwoWay}"
+        <TextBox x:Name="DecimalBox" AutomationProperties.Name="{CompiledBinding Name}" Width="90" Text="{CompiledBinding DecimalValue, Mode=TwoWay, Converter={x:Static conv:SheetNumberConverter.Fractional}}"
                  IsVisible="{CompiledBinding Type, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:MetricType.Decimal}}"/>
         <StackPanel x:Name="DurationPanel" Orientation="Horizontal" IsVisible="{CompiledBinding IsDuration}">
-          <TextBox x:Name="DurationBox" Width="70" Text="{CompiledBinding DurationValue, Mode=TwoWay}"/>
-          <ComboBox x:Name="DurationUnitBox" Width="96" Margin="4,0,0,0"
+          <TextBox x:Name="DurationBox" AutomationProperties.Name="{CompiledBinding Name}" Width="70" Text="{CompiledBinding DurationValue, Mode=TwoWay}"/>
+          <ctl:ChoiceBox x:Name="DurationUnitBox" AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Field_Unit}" Width="96" Margin="4,0,0,0"
                     ItemsSource="{x:Static qa:SeriesCellViewModel.TimeUnitOptions}"
                     SelectedValueBinding="{CompiledBinding Unit}" DisplayMemberBinding="{CompiledBinding Label}"
-                    SelectedValue="{CompiledBinding DurationUnit, Mode=TwoWay}"/>
+                    Value="{CompiledBinding DurationUnit}"/>
         </StackPanel>
       </StackPanel>
-      <TextBox x:Name="TextBoxValue" Width="140" Text="{CompiledBinding TextValue, Mode=TwoWay}"
+      <TextBox x:Name="TextBoxValue" AutomationProperties.Name="{CompiledBinding Name}" Width="140" Text="{CompiledBinding TextValue, Mode=TwoWay}"
                IsVisible="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static qa:MetricInputKind.Text}}"/>
-      <StackPanel x:Name="ScalePanel" MinWidth="200" MaxWidth="300"
+      <StackPanel x:Name="ScalePanel"
                   IsVisible="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static qa:MetricInputKind.Scale}}">
         <TextBlock x:Name="ScaleCaption" Text="{CompiledBinding CurrentLabel}" HorizontalAlignment="Center"
                    Margin="0,0,0,2" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Accent}"/>
         <!-- Il VM semina il minimo, quindi lo slider non e' mai null: si registra il valore vero (GIO-23). Le tacche
              (una per intero se sono al piu' 12, altrimenti gli scaglioni) vengono da Points, non dal passo. -->
-        <Slider x:Name="ScaleSlider" Minimum="{CompiledBinding Min}" Maximum="{CompiledBinding Max}"
+        <Slider x:Name="ScaleSlider" AutomationProperties.Name="{CompiledBinding Name}" Minimum="{CompiledBinding Min}" Maximum="{CompiledBinding Max}"
                 Value="{CompiledBinding SliderValue, Mode=TwoWay}"
                 IsSnapToTickEnabled="True" TickFrequency="{CompiledBinding Step}"/>
         <ctl:ScaleMarksBar x:Name="ScaleMarks" Margin="10,-6,10,0" ShowNames="False" Points="{CompiledBinding Points}"/>
-        <TextBox x:Name="ScaleValueBox" Width="72" HorizontalAlignment="Center" Margin="0,2,0,0"
+        <TextBox x:Name="ScaleValueBox" AutomationProperties.Name="{CompiledBinding Name}" Width="72" HorizontalAlignment="Center" Margin="0,2,0,0"
                  Text="{CompiledBinding ValueText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
         <Grid Margin="8,1,8,0" IsVisible="{CompiledBinding ShowReferencePoints}">
           <TextBlock x:Name="ScaleMin" Text="{CompiledBinding ScaleMinLabel}" HorizontalAlignment="Left"
@@ -49,7 +80,7 @@
         </Grid>
       </StackPanel>
     </Panel>
-    <Button x:Name="ChronoButton" Width="28" Height="28" Padding="0" Margin="6,0,0,0" VerticalAlignment="Center"
+    <Button x:Name="ChronoButton" Grid.Column="1" Width="28" Height="28" Padding="0" Margin="6,0,0,0" VerticalAlignment="Center"
             Background="Transparent" BorderThickness="0" IsVisible="{CompiledBinding IsDuration}"
             Command="{CompiledBinding #Root.Host.ToggleChronoCommand}" CommandParameter="{CompiledBinding}"
             Classes.running="{CompiledBinding IsChronoRunning}">
@@ -73,10 +104,11 @@
               IsVisible="{CompiledBinding IsChronoRunning}"/>
       </Panel>
     </Button>
-    <TextBlock x:Name="ChronoDisplay" Margin="8,0,0,0" VerticalAlignment="Center" FontFamily="{DynamicResource Font.Default}" FontFeatures="+tnum"
+    <TextBlock x:Name="ChronoDisplay" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" FontFamily="{DynamicResource Font.Default}" FontFeatures="+tnum"
                Foreground="{DynamicResource Brush.Accent}" IsVisible="{CompiledBinding IsChronoRunning}"
                Text="{CompiledBinding #Root.Host.ChronoClock.Display}"/>
-    <TextBlock Text="{CompiledBinding UnitLabel}" Margin="6,0,0,0" VerticalAlignment="Center"
+    <TextBlock Grid.Column="3" Text="{CompiledBinding UnitLabel}" Margin="6,0,0,0" VerticalAlignment="Center"
                Foreground="{DynamicResource Brush.TextMuted}" IsVisible="{CompiledBinding ShowUnitLabel}"/>
+    </Grid>
   </StackPanel>
 </UserControl>

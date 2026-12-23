@@ -2,6 +2,7 @@ using System.Text;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Backup;
 using Recordum.Data.Backup;
 using Recordum.Data.Tests.Fixtures;
@@ -27,7 +28,7 @@ public class BackupServiceTests
             File.Exists(dest).Should().BeTrue();
             new FileInfo(dest).Length.Should().BeGreaterThan(0);
             result.Manifest.Kind.Should().Be(BackupKind.Manual);
-            result.Manifest.SchemaVersion.Should().Be("2.20");
+            result.Manifest.SchemaVersion.Should().Be("2.23");
 
             (await fixture.LogService.ListAsync(10)).Should().ContainSingle(r => r.Path == dest && r.Kind == "Manual");
 
@@ -36,6 +37,102 @@ public class BackupServiceTests
             result.Manifest.Counts.Should().NotBeNull();
         }
         finally { await fixture.DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task A_logged_path_replaces_the_written_path_in_the_history()
+    {
+        // Sul telefono il backup si scrive in una copia temporanea e poi si consegna al documento scelto (spec §9.3):
+        // lo storico deve dire dove sta il file, non la copia che non c'è più.
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            var dest = Path.Combine(fixture.Options.TempDirectory, "recordum-save-1.recbak");
+            await fixture.NewBackupService().CreateAsync(dest, Pass,
+                new BackupOptions(BackupKind.Manual, LoggedPath: "recordum-20260304-0506.recbak"), default);
+
+            (await fixture.LogService.ListAsync(10)).Should().ContainSingle()
+                .Which.Path.Should().Be("recordum-20260304-0506.recbak");
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task A_failed_delivery_fails_the_backup_and_leaves_no_history_row()
+    {
+        // Review Task 9 (Argon, Neon): la riga dello storico si scrive solo dopo che il file e' arrivato dove l'utente l'ha
+        // scelto. Drive offline durante la consegna = backup fallito, nessun "Ultimo backup" falso.
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            var dest = Path.Combine(fixture.Options.TempDirectory, "recordum-save-2.recbak");
+            var delivered = false;
+            var act = () => fixture.NewBackupService().CreateAsync(dest, Pass,
+                new BackupOptions(BackupKind.Manual, "x.recbak", _ => throw new IOException("drive offline")), default);
+
+            await act.Should().ThrowAsync<IOException>();
+            (await fixture.LogService.ListAsync(10)).Should().BeEmpty();
+            File.Exists(dest).Should().BeFalse("la copia di un backup fallito non resta");
+
+            await fixture.NewBackupService().CreateAsync(dest, Pass,
+                new BackupOptions(BackupKind.Manual, "x.recbak", _ => { delivered = true; return Task.CompletedTask; }), default);
+            delivered.Should().BeTrue();
+            (await fixture.LogService.ListAsync(10)).Should().ContainSingle().Which.Path.Should().Be("x.recbak");
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task A_backup_that_fails_over_an_existing_one_leaves_the_old_file_as_it_was()
+    {
+        // Chi rifà il backup ogni volta sullo stesso file («Sostituire?» «Sì») non deve perdere quello buono se il nuovo
+        // non arriva in fondo: prima il file si troncava subito e un guasto lo cancellava.
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            var dest = Path.Combine(fixture.Options.BackupsDirectory, "sempre-lo-stesso.recbak");
+            Directory.CreateDirectory(fixture.Options.BackupsDirectory);
+            await File.WriteAllTextAsync(dest, "il backup buono");
+
+            var act = () => fixture.NewBackupService(new FailingCipher()).CreateAsync(dest, Pass, new BackupOptions(BackupKind.Manual), default);
+
+            await act.Should().ThrowAsync<IOException>();
+            (await File.ReadAllTextAsync(dest)).Should().Be("il backup buono");
+            Directory.EnumerateFiles(fixture.Options.BackupsDirectory).Should().ContainSingle("nemmeno un pezzo di quello nuovo");
+            (await fixture.LogService.ListAsync(10)).Should().BeEmpty();
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task A_backup_over_an_existing_one_replaces_it_when_it_is_complete()
+    {
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            var dest = Path.Combine(fixture.Options.BackupsDirectory, "sempre-lo-stesso.recbak");
+            Directory.CreateDirectory(fixture.Options.BackupsDirectory);
+            await File.WriteAllTextAsync(dest, "vecchio");
+
+            await fixture.NewBackupService().CreateAsync(dest, Pass, new BackupOptions(BackupKind.Manual), default);
+
+            new FileInfo(dest).Length.Should().BeGreaterThan(1000);
+            Directory.EnumerateFiles(fixture.Options.BackupsDirectory).Should().ContainSingle();
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
+
+    /// <summary>Scrive un pezzo e poi si ferma, come un disco pieno.</summary>
+    private sealed class FailingCipher : IBackupCipher
+    {
+        public async Task EncryptAsync(Stream input, Stream output, string passphrase, CancellationToken ct = default)
+        {
+            await output.WriteAsync(new byte[64], ct);
+            throw new IOException("No space left on device");
+        }
+
+        public Task DecryptAsync(Stream input, Stream output, string passphrase, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 
     [Fact]

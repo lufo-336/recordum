@@ -1,35 +1,66 @@
-# Roadmap verso la v1.0
+﻿# Roadmap verso la v1.0
 
 > Una pagina: dove siamo e cosa viene dopo. A fine sessione si aggiornano **"Dove siamo"** e gli stati del percorso.
 > Qui non entra cronaca (sta in `docs/MILESTONES.md`) e non entrano checklist (stanno in `docs/CHECKLIST.md`).
 > Il *perché* del prodotto è in `docs/PRODUCT.md`; i finding nel tracker `docs/phase-4-issues.md`.
 
-## Dove siamo — 2026-11-17
+## Dove siamo — 2026-12-23
 
-- **In `main`** (`40c31c12`, fast-forward del 2026-11-17, CI verde): la shell Avalonia con Home, registrazione dei
-  cinque tipi, creare e configurare, dati al sicuro (portachiavi, backup, ripristino), diario con tag e foto, SQLite3MC,
-  la direzione visiva fino all'onda 2b, l'**onda 3a** (creatore e selettore dei modelli) e l'**onda "Giornata"**.
-- **Branch di lavoro**: nessuno aperto; il prossimo parte da `main`.
-- **Il percorso è stato ridisegnato il 2026-11-10**
-  (`docs/superpowers/specs/2026-11-10-v1-ux-review-and-path-design.md`, con le decisioni dell'autore al §6):
-  la giornata prima delle schermate; **un APK Android nella v1.0** (l'autore userà l'app soprattutto dal telefono, il
-  computer è lo "studio" per grafici e diario lungo); due dispositivi che **uniscono** i dati attraverso una cartella.
-- **Sonda Android fatta** (`docs/design/2026-11-10-android-probe.md`): sul Galaxy S21 il database cifrato si apre e la
-  Home si disegna; il lavoro è la cornice da telefono, i servizi di piattaforma, il tempo d'avvio (≈ 6 s oggi).
-- **WPF** è congelata: riferimento di comportamento, si spegne a F8.
+- **In `main`** (`d27df7f0`, 2026-11-19): la shell Avalonia con Home, registrazione dei cinque tipi, creare e configurare,
+  dati al sicuro (portachiavi, backup, ripristino), diario con tag e foto, la direzione visiva fino all'onda 3a, l'onda
+  "Giornata", le scale continue.
+- **Su `desktop-v1`, non ancora in `main`**: una catena sola che contiene per intero `unisci` (parte computer),
+  `telefono-onda4`, `telefono-onda5` e il **desktop verso la v1.0**. La PR da `desktop-v1` porta tutto in `main`; il merge lo
+  esegue l'autore. Schema dati **2.23**.
+- **Il desktop** (piano `docs/superpowers/plans/2026-12-22-desktop-v1.md`, cronaca in `docs/MILESTONES.md`): a codice le
+  Impostazioni a categorie, backup e ripristino, export, grafici del Dettaglio, Statistiche, diario a tutta finestra e
+  obiettivo di un gruppo a scelta, più i difetti trovati usando l'app da utente nuovo (tracker, `DSK-*`). Nessuna schermata del
+  computer dice più "in arrivo". Le scelte fatte lungo la strada, numerate, stanno in
+  `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
+- **Provato** coi test, coi PNG e con l'app vera sul Mac; **mai a schermo su Windows e su Linux**: è la sezione 6 di
+  `docs/CHECKLIST.md`.
 - **Dati veri**: finché le sezioni 1 e 2 di `docs/CHECKLIST.md` non sono fatte, la voce Recordum del menu apre la
   cartella dati vera — **non avviarla**.
-- **Onda "Giornata" in `main`** (2026-11-17): piano `docs/superpowers/plans/2026-11-11-giornata-wave.md`, 15 task
-  più l'8b, scritta in cooperazione con Antigravity (cronaca in `docs/MILESTONES.md`). La revisione dei PNG con l'autore
-  (2026-11-16/17) ha chiuso GIO-2, 4, 6, 9, 12…22, 24, 25 (tracker, sezione "Giornata"); GIO-23 (scale continue), GIO-1, 5, 8, 10 in main il
-  2026-11-18; di GIO-11 restano le sottoscrizioni della Home, da fare con la testa Android.
-- **Scale continue (GIO-23) a codice completo** su `gio23-scales` (2026-11-18, CI verde, attende i PNG e il merge
-  dell'autore): schema **2.20**, scaglioni con nome libero e tag ricavato (`scale_anchors`), valore vero in
-  `value_decimal`. In parallelo `agy-minori` (GIO-1, 5, 8, 11 in parte), CI verde, attende il merge.
-- **Prossimo — si riprende da qui**: (1) scrivere la spec dell'"unisci" (dentro: `home.rows` vale per dispositivo; le
-  righe di `scale_anchors` e i tag ricavati viaggiano coi dati); (2) il passo 3, dati protetti e dogfooding sul computer.
-  Resta da decidere dall'autore: obiettivi su una metrica di scala non convertiti dalla 2.20 (nessuna
-  strada di oggi ne crea uno).
+
+### Si riprende da qui: quel che manca alla 1.0
+
+L'autore (2026-12-23) vuole arrivare alla 1.0 sul computer **e** su Android, con attenzione e qualità. In quest'ordine,
+col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Windows, è
+`docs/superpowers/plans/2026-12-23-verso-la-1.0.md`.
+
+1. **In `main`**: la PR da `desktop-v1`, aperta il 2026-12-23, porta anche "Unisci" e il telefono. Il merge lo fa l'autore,
+   con "Create a merge commit" (i documenti citano i singoli commit).
+2. **Telefono, chiudere l'onda 5** (piano `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`). Serve una macchina con l'Android
+   SDK e con la chiave che firma l'app sul Galaxy: oggi è il PC Windows, da un'altra la chiave va copiata prima.
+   - APK nuovo con `scripts/android/install-phone.ps1`, avvisando prima (`adb install -r`, mai `adb uninstall`). Porta anche lo
+     schema 2.23: **va fatto prima di ripristinare sul telefono un backup del computer**;
+   - prova sul Galaxy: Alan Wake II ricreato con "Sessioni con durata" (TEL5-1), poi TEL5-2, 3, 5, 6, 17, 18, 20, 21, 22, 25 (a, b,
+     d, e, g), 27 e 29; PNG del manifesto (`phone-manifesto-*`) con l'autore;
+   - a codice: **Task 9** (cartella del selettore e backup automatico: oggi sul telefono si fa solo a mano, TEL5-26), **Task 8**
+     (notifica del timer), TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il
+     **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
+     (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
+3. **Telefono, quel che una 1.0 deve avere** (discusso il 2026-11-10, ribadito dall'autore il 2026-12-23): "Cerca" fra nomi, voci e note;
+   "Statistiche" con i grafici da guardare; la parte telefono di "Unisci" (piano da scrivere: file scelti dal selettore, non una
+   cartella; il motore è lo stesso del computer); i promemoria. Oggi le prime tre dicono ancora "In arrivo".
+4. **Computer**: sezione 6 della checklist su Windows e su Linux; "Unisci" su due computer e col cloud vero (sul Mac, fra tre
+   dispositivi finti, funziona dal 2026-12-23). I difetti che ne escono, e le decisioni qui sotto. Per la 1.0 restano anche "Cerca"
+   unico, pausa e cambio della passphrase, accettati il 2026-11-10 e da rivedere dopo due settimane d'uso.
+5. **Pulizia di ciò che è pubblico** (chiesta dall'autore il 2026-12-23): dopo il merge in `main` e prima di qualunque pacchetto. Prima
+   un piano e una copia completa del repository; niente si cancella e niente si riscrive senza il suo sì.
+   - *Rami*: `unisci`, `unisci-spec`, `telefono-onda4` e `telefono-onda5` sono già per intero in `desktop-v1`;
+     `telefono-onda5-task7-fix` e `spike/telefono-sonda` hanno commit loro, da guardare; `davide/test` è di un'altra persona.
+   - *Storia*: 1733 commit. Tenerla com'è, o ripartire in pubblico da una storia nuova con quella intera in un archivio privato.
+   - *Documenti*: 239 file, 107 già in `docs/superpowers/archive/`, quasi tutti appunti di lavoro in italiano. Decidere che cosa resta
+     per chi arriva (in inglese, aggiornato) e che cosa va in archivio; togliere ciò che è superato (`docs/decisions/0001` sostiene
+     ancora WPF) e ciò che è personale.
+   - *Pagina*: descrizione e argomenti, README con le immagini, come si contribuisce, come si segnala un problema di sicurezza.
+6. **Verso il pubblico**: un numero di versione solo (oggi il computer dice 1.0.0, che è il valore di serie, e il telefono 0.4);
+   pacchetti per Windows e Linux che non chiedano .NET già installato (oggi c'è solo `install-linux.sh`, che lo chiede) e APK firmato
+   con la chiave della pubblicazione; primo avvio per chi non sa niente; revisione di sicurezza.
+7. **Dati protetti e dogfooding** (autore), in parallelo e il prima possibile: le quattro settimane, confermate il 2026-12-23,
+   decidono la data. Comincia appena il telefono ha il backup automatico (punto 2). Sul computer prima le sezioni 1 e 2 della
+   checklist, poi `install-linux.sh`.
 
 ## Il percorso
 
@@ -37,11 +68,11 @@
 |---|---|---|---|
 | 1 | **Chiudere 3a** | ✓ | PNG guardati dall'autore, merge |
 | 2 | **Onda "Giornata"** — la Home col giorno corrente e la testa su una riga; la tastiera; voce e nota; le parole (`docs/GLOSSARY.md` con la guardia); i difetti B1–B6 della revisione; la fixture "manifesto" coi PNG della Home piena; le righe della Home a scelta in Impostazioni › Aspetto, tre versioni (Compatta, Segni, Larga) su computer e telefono | ✓ | PNG della Home piena in chiaro e scuro, nelle tre versioni; CI verde |
-| 3 | **Dati protetti → ★ dogfooding sul computer** (prova generale) | ☐ | sezioni 1 e 2 della checklist; `install-linux.sh` |
-| 4 | **Testa Android** — `Recordum.UI` diventa libreria con due teste (`Recordum.Desktop`, `Recordum.Android`); avvio fuori dal thread UI con la schermata d'attesa; la cornice (barra in basso, pagine, fogli dal basso); portachiavi di Android e impronta | ☐ | l'APK apre la Home dei dati veri; tempo dall'icona alla Home misurato |
-| 5 | **Telefono: registrare tutto** — i cinque tipi, il diario in un campo di testo con la barra, la fotocamera, il timer in background → **★ dogfooding vero**, sul telefono (i dati ci passano con un ripristino) | ☐ | il manifesto di `DOGFOODING.md` coperto dal telefono |
-| 6 | **"Unisci"** — sincronizzazione attraverso una cartella: ogni dispositivo scrive il proprio file cifrato e unisce quello dell'altro; lapidi per le cancellazioni | ☐ | spec approvata; due dispositivi che scrivono e non perdono niente, provato con test |
-| 7 | **In parallelo al dogfooding**: 3b (Impostazioni a categorie, backup, diario a tutta finestra — disegnate una volta per computer e telefono) · export · grafici del Dettaglio · Statistiche e builder dei grafici (computer; sul telefono si guardano) · promemoria (telefono) · **tolleranza della serie e timer di riposo** (GIO-21: oggi si salvano e niente li legge, quindi sono nascosti; decidere cosa fa la tolleranza, farli funzionare, spiegarli in una riga, unità a scelta) · pausa · "Cerca" unico · cambia passphrase · F8 (WPF si spegne) | ☐ | ogni onda: review di branch, CI verde, PNG |
+| 3 | **Dati protetti → ★ dogfooding sul computer** (prova generale; in parallelo al telefono) | ☐ | sezioni 1 e 2 della checklist; `install-linux.sh` |
+| 4 | **Testa Android** — `Recordum.UI` diventa libreria con due teste (`Recordum.Desktop`, `Recordum.Android`); avvio fuori dal thread UI con la schermata d'attesa; la cornice (barra in basso, pagine, fogli dal basso); portachiavi di Android e impronta | a codice; resta l'avvio sotto i 3 s | l'APK apre la Home dei dati veri; tempo dall'icona alla Home misurato |
+| 5 | **Telefono: registrare tutto** — i cinque tipi, il diario in un campo di testo con la barra, la fotocamera, il timer in background → **★ dogfooding vero**, sul telefono (i dati ci passano con un ripristino) | in corso: restano notifica del timer, backup dal telefono, chiusura | il manifesto di `DOGFOODING.md` coperto dal telefono |
+| 6 | **"Unisci"** — sincronizzazione attraverso una cartella: ogni dispositivo scrive il proprio file cifrato e unisce quello dell'altro; lapidi per le cancellazioni. Parte telefono dopo la testa Android | parte computer a codice, da provare a mano | spec approvata; due dispositivi che scrivono e non perdono niente, provato con test |
+| 7 | **In parallelo al dogfooding**: Impostazioni a categorie, backup, diario a tutta finestra, export, grafici del Dettaglio, Statistiche e builder dei grafici (sul telefono si guardano) — poi promemoria (telefono) · **tolleranza della serie e timer di riposo** (GIO-21: oggi si salvano e niente li legge, quindi sono nascosti; decidere cosa fa la tolleranza, farli funzionare, spiegarli in una riga, unità a scelta) · pausa · "Cerca" unico · cambia passphrase | la prima metà a codice sul computer (2026-12-23), da provare a schermo; il resto ☐ | ogni onda: review di branch, CI verde, PNG |
 | 8 | **Verso il pubblico** — verità sul core e tempi d'avvio; APK firmato e pacchetti per Windows e Linux; onboarding; revisione di sicurezza; beta | ☐ | i criteri qui sotto |
 
 Dopo due settimane di dogfooding si rivede lo scope con i dati dell'uso vero.
@@ -60,10 +91,26 @@ globale, import CSV, risparmio e "voglia resistita", routine ordinata.
 
 | # | Decisione | Stato |
 |---|---|---|
-| D8 | Repository pubblico o privato | aperta — quando si decide di pubblicare |
+| D8 | Repository pubblico o privato | **pubblico**, e l'autore lo sa (2026-12-23); va ripulito prima dei pacchetti (punto 5), e la revisione di sicurezza è ancora da fare |
 | — | Promemoria nella v1.0 del computer | aperta — dopo due settimane di dogfooding (sul telefono servono) |
-| D6 | Builder dei grafici e Statistiche | **nella v1.0** (2026-11-10) |
+| D6 | Builder dei grafici e Statistiche | **nella v1.0** (2026-11-10); a codice sul computer il 2026-12-22 |
 | D1, D11 | Dove vivono i dati | superate il 2026-11-10: il telefono è la casa dei dati, il computer unisce |
+
+**Da decidere, emerse costruendo desktop e telefono** (fra parentesi dove si legge di più):
+
+- *Dati*: backup automatico acceso di serie, oggi spento; se sul telefono "Elimina" nello storico dei backup debba togliere
+  anche il file, oggi toglie la riga e lo dice (TEL5-29); obiettivi su una metrica di scala non convertiti dalla 2.20 (nessuna strada di oggi ne crea uno).
+- *Modello*: l'intensità della mappa di un contatore misurato, oggi uguale per 1 L e per 12 L (W2V-5; consiglio: il totale del
+  giorno); obiettivo di un'astinenza; se una registrazione aggiunta il giorno dopo debba contare nei giorni di fila di
+  partenza; scrittura cronometrata nel diario.
+- *Funzioni nascoste perché non fanno ancora niente*: tolleranza della serie, timer di riposo e richiesta automatica (GIO-21),
+  conto alla rovescia, modelli di export, AI e plugin nelle Impostazioni, cambio della passphrase (F2c-9).
+- *Interfaccia*: nella Home stretta a 340 px i nomi si riducono a due lettere (quattro giorni invece di cinque, orologio
+  dell'astinenza senza secondi, o elenco più largo); il cursore di una scala parte dal minimo con "Salva" già acceso; se
+  svuotare le caselle dopo aver registrato; una pagina di riepilogo già pronta nelle Statistiche; obiettivo di un'azione già dal
+  creatore; come si ritira la testa sul telefono, il menu dell'elenco e la conferma rossa (TEL5-20, 25 c/f); un formato solo per
+  le durate (TEL5-19); "Cerca" e "Statistiche" del telefono, che dicono ancora "In arrivo".
+- *Pubblicazione*: onboarding, pacchetti, numero di versione.
 
 Ancora valide: D2 (niente promemoria prima del dogfooding), D3 (su Linux lo sblocco dal portachiavi), D4 (merge in
 `main` a ogni onda), D5 (piani di decisioni, interfacce e test), D7 (su Linux la barra del titolo di sistema), D9
@@ -88,12 +135,18 @@ Si rilascia quando è vero tutto questo, verificato e non presunto:
 ## Regole del percorso
 
 - Fino al dogfooding conta solo ciò che serve all'uso quotidiano.
-- WPF non riceve funzioni; si correggono sempre i difetti di dati e di sicurezza.
+- I difetti di dati e di sicurezza si correggono sempre, anche fuori onda.
 - Ciò che si disegna da qui in poi si disegna per computer e telefono insieme.
 - Ogni onda chiusa entra in `main` (il merge lo esegue l'autore).
 
 ## Riferimenti
 
+- Desktop verso la v1.0: piano `docs/superpowers/plans/2026-12-22-desktop-v1.md`, scelte numerate
+  `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`
+- Telefono: spec `docs/superpowers/specs/2026-11-24-telefono-onde-4-5-design.md`, piani `2026-11-24-telefono-onda-4.md`,
+  `2026-12-04-telefono-onda-5.md` e `2026-12-11-sessioni-con-durata.md`; sonde `docs/design/2026-11-24-telefono-sonde.md`
+- "Unisci": spec `docs/superpowers/specs/2026-11-22-unisci-design.md`, piani `2026-11-22-unisci.md` e
+  `2026-11-24-unisci-ruling-21-24.md`; formato `docs/formats/sync-file.md`
 - Revisione e percorso del 2026-11-10: `docs/superpowers/specs/2026-11-10-v1-ux-review-and-path-design.md`
 - Mockup: `docs/design/2026-11-10-giornata-mockups/`, `docs/design/2026-11-10-telefono-mockups/`
 - Direzione visiva: `docs/superpowers/specs/2026-10-28-ux-direction-design.md`

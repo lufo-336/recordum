@@ -3,6 +3,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 
@@ -18,7 +19,7 @@ public sealed class ActionQuickActionHandler(
 {
     public HabitType HabitType => HabitType.Action;
 
-    public async ValueTask<bool> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
+    public async ValueTask<QuickActionResult> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
     {
         // La conferma apre una finestra modale: restiamo sul thread dell'interfaccia per tutto il flusso.
         var boundary = await resetTimes.GetDayBoundaryAsync(habitNodeId, ct).ConfigureAwait(true);
@@ -36,22 +37,22 @@ public sealed class ActionQuickActionHandler(
                 CompletedAtMs = stamp.Ms,
                 IsRetroactive = stamp.IsRetroactive,
             };
-            await completions.RecordAsync(draft, ct: ct).ConfigureAwait(true);
-            return true;
+            var id = await completions.RecordAsync(draft, ct: ct).ConfigureAwait(true);
+            return new QuickActionResult(QuickActionOutcomeKind.Checked, new CompletionUndoToken(habitNodeId, id));
         }
 
         var label = target == today
             ? Strings.Home_StripHeader_Today
-            : CompletionDay.LongLabel(target, CultureInfo.CurrentCulture);
+            : DayText.Long(target);
 #pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
         var message = string.Format(CultureInfo.CurrentCulture, Strings.Home_Uncheck_Message, label);
 #pragma warning restore CA1863
-        var ok = await confirm.ConfirmAsync(Strings.Home_Uncheck_Title, message).ConfigureAwait(true);
-        if (ok)
-        {
-            var latestId = existing.OrderByDescending(c => c.CompletedAtMs).First().Id;
-            await completions.DeleteAsync(latestId, ct).ConfigureAwait(true);
-        }
-        return true;
+        var ok = await confirm.ConfirmAsync(Strings.Home_Uncheck_Title, message, Strings.Confirm_Uncheck).ConfigureAwait(true);
+        if (!ok) return new QuickActionResult(QuickActionOutcomeKind.Declined);
+
+        var latestId = existing.OrderByDescending(c => c.CompletedAtMs).First().Id;
+        await completions.DeleteAsync(latestId, ct).ConfigureAwait(true);
+        // Togliere ha già chiesto conferma: niente "Annulla" (spec §10.1 lo dà dopo un tocco che registra).
+        return new QuickActionResult(QuickActionOutcomeKind.Unchecked);
     }
 }

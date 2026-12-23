@@ -1,38 +1,58 @@
 <v:RecordumWindow xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="using:Recordum.UI.Views"
+        xmlns:b="using:Recordum.UI.Views.Backup"
+        xmlns:sec="using:Recordum.UI.Controls"
         xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
         xmlns:res="using:Recordum.Presentation.Resources"
         x:Class="Recordum.UI.Views.Backup.RestoreDialog"
         x:DataType="vm:RestoreDialogViewModel"
         Title="{x:Static res:Strings.Restore_Title}"
-        Width="560" SizeToContent="Height" CanResize="False"
+        Width="520" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner">
-  <!-- Gemella di RestoreDialog.xaml (WPF). A restore riuscito si chiude e il lanciatore chiude l'app, come in WPF. -->
-  <StackPanel Margin="16" Spacing="8">
-    <DockPanel>
-      <Button Name="BrowseButton" DockPanel.Dock="Right" Content="…" Width="32" Margin="6,0,0,0"
-              Command="{CompiledBinding BrowseCommand}"
-              AutomationProperties.Name="{x:Static res:Strings.Restore_Title}"
-              ToolTip.Tip="{x:Static res:Strings.Restore_Title}"/>
-      <TextBox Name="SourceBox" Text="{CompiledBinding SourcePath, Mode=TwoWay}"
-               AutomationProperties.Name="{x:Static res:Strings.Restore_Title}"/>
-    </DockPanel>
-    <TextBox Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Passphrase, Mode=TwoWay}"
-             AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"
-             Watermark="{x:Static res:Strings.Backup_Create_Passphrase}"/>
-    <Button Name="PreviewButton" Content="{x:Static res:Strings.Restore_Preview}"
-            Command="{CompiledBinding PreviewCommand}" HorizontalAlignment="Left" MinWidth="120"/>
-    <TextBlock Name="SchemaText" IsVisible="{CompiledBinding IsPreviewLoaded}">
-      <Run Text="{x:Static res:Strings.Backup_History_Column_Schema}"/><Run Text=": "/><Run Text="{CompiledBinding Manifest.SchemaVersion}"/>
-    </TextBlock>
-    <ItemsControl ItemsSource="{CompiledBinding Warnings}"/>
-    <TextBlock Name="ErrorText" TextWrapping="Wrap" Text="{CompiledBinding ErrorMessage}"
-               Foreground="{DynamicResource Brush.Danger}"/>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
-      <Button Name="CancelButton" Content="{x:Static res:Strings.Restore_Cancel}" MinWidth="96" Click="OnCancel"/>
-      <Button Name="RunButton" Classes="primary" Content="{x:Static res:Strings.Restore_Run}" MinWidth="96"
-              Command="{CompiledBinding RunCommand}"/>
+  <!-- Ripristina: un passo alla volta (guarda che cosa c'è dentro, poi ripristina), poi si chiude Recordum. Il pulsante
+       principale è sempre il passo che viene adesso. IsDefault e IsCancel guardano IsVisible del pulsante, non dei
+       contenitori: per questo la visibilità sta su ogni pulsante. -->
+  <StackPanel Margin="24,20">
+    <TextBlock Classes="dialogtitle" Text="{x:Static res:Strings.Restore_Title}"/>
+
+    <StackPanel x:Name="FormPanel" IsVisible="{CompiledBinding !IsCompleted}">
+      <TextBlock Classes="settingslead" Text="{x:Static res:Strings.Restore_Lead}"/>
+      <StackPanel IsEnabled="{CompiledBinding CanEdit}">
+        <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Restore_File}"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBox x:Name="SourceBox" Text="{CompiledBinding SourcePath, Mode=TwoWay}"
+                   AutomationProperties.Name="{x:Static res:Strings.Restore_File}"/>
+          <Button x:Name="BrowseButton" Grid.Column="1" Content="{x:Static res:Strings.Backup_Settings_Browse}" Command="{CompiledBinding BrowseCommand}"/>
+        </Grid>
+        <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Restore_Passphrase}"/>
+        <sec:SecretTextBox x:Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Passphrase, Mode=TwoWay}"
+                           AutomationProperties.Name="{x:Static res:Strings.Restore_Passphrase}"/>
+      </StackPanel>
+      <b:RestorePreviewView x:Name="PreviewView" Margin="0,14,0,0" IsVisible="{CompiledBinding IsPreviewLoaded}"/>
+      <TextBlock x:Name="ErrorText" Classes="settingserror" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive"
+                 IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 Text="{CompiledBinding ErrorMessage}"/>
     </StackPanel>
+
+    <TextBlock x:Name="DoneText" IsVisible="{CompiledBinding IsCompleted}" Margin="0,4,0,0" TextWrapping="Wrap"
+               AutomationProperties.LiveSetting="Assertive" Text="{x:Static res:Strings.Restore_Done}"/>
+
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,16,0,0">
+      <StackPanel x:Name="RunningPanel" IsVisible="{CompiledBinding IsRunning}" VerticalAlignment="Center" Spacing="6">
+        <TextBlock Classes="settingshint" AutomationProperties.LiveSetting="Polite" Text="{x:Static res:Strings.Restore_Running}"/>
+        <ProgressBar IsIndeterminate="{CompiledBinding IsRunning}" Height="3" MinHeight="3" MinWidth="0"
+                     Foreground="{DynamicResource Brush.Ink}" AutomationProperties.Name="{x:Static res:Strings.Restore_Running}"/>
+      </StackPanel>
+      <Button x:Name="CancelButton" Grid.Column="1" Classes="ghost" IsCancel="True" IsVisible="{CompiledBinding !IsCompleted}"
+              IsEnabled="{CompiledBinding CanEdit}" Content="{x:Static res:Strings.Restore_Cancel}" Click="OnClose"/>
+      <Button x:Name="PreviewButton" Grid.Column="2" Classes="primary" IsDefault="True" IsVisible="{CompiledBinding !IsPreviewLoaded}"
+              Content="{x:Static res:Strings.Restore_Preview}" Command="{CompiledBinding PreviewCommand}"/>
+      <!-- Non è il pulsante predefinito: due Invio di fila non devono sostituire i dati. -->
+      <Button x:Name="RunButton" Grid.Column="2" Classes="primary" IsVisible="{CompiledBinding ShowsRun}"
+              Content="{x:Static res:Strings.Restore_Run}" Command="{CompiledBinding RunCommand}"/>
+      <Button x:Name="DoneButton" Grid.Column="2" Classes="primary" IsDefault="True" IsCancel="True" IsVisible="{CompiledBinding IsCompleted}"
+              Content="{x:Static res:Strings.Restore_Done_Button}" Click="OnClose"/>
+    </Grid>
   </StackPanel>
 </v:RecordumWindow>

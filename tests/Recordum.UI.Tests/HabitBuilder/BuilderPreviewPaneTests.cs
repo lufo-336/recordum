@@ -94,6 +94,24 @@ public class BuilderPreviewPaneTests
         finally { o.Window.Close(); o.Scope.Dispose(); }
     }
 
+    /// <summary>«Sessioni con durata»: sotto «Registrazione» c'era un riquadro vuoto.</summary>
+    [AvaloniaFact]
+    public async Task A_session_habit_previews_its_stopwatch()
+    {
+        var o = await OpenAsync();
+        try
+        {
+            o.Vm.Name = "Studio";
+            Named<Avalonia.Controls.Primitives.ToggleButton>(o.Window, "CountHowSessions").IsChecked = true;
+            PrivateDbHost.Pump();
+            o.Vm.Preview!.Recording.Kind.Should().Be(Recordum.Presentation.ViewModels.HabitBuilder.Preview.RecordingPreviewKind.Session);
+            var words = o.Pane.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+            words.Should().Contain(Recordum.Presentation.Resources.Strings.Head_Session_Start).And.Contain(Recordum.Presentation.Resources.Strings.Head_Session_Manual);
+            ScreenshotProbeTests.Capture(o.Window, "builder-preview-session-light");
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
+
     [AvaloniaFact]
     public async Task The_preview_is_inert_to_the_keyboard()
     {

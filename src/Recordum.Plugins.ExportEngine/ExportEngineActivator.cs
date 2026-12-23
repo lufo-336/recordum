@@ -14,8 +14,6 @@ public sealed class ExportEngineActivator(IPluginManager manager, IExtensionPoin
             if (e.PluginId == ExportEngineManifest.PluginId) return;
         }
 
-        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
-
         var manifest = ExportEngineManifest.Create();
         await manager.EnableAsync(manifest, ct).ConfigureAwait(false);
 

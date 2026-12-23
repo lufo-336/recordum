@@ -14,9 +14,12 @@ public sealed class GlossaryGuardTests
         "resistenza",
         "resistere",
         "journal",
+        "template",
         "pulit",
         "ho ceduto",
-        "gesto primario"
+        "gesto primario",
+        "pianificazione",
+        "completament"
     ];
 
     private static readonly string[] s_englishForbiddenWords =
@@ -26,6 +29,27 @@ public sealed class GlossaryGuardTests
         "gave in",
         "attempt"
     ];
+
+    /// <summary>Parole di chi scrive il programma: per chi lo usa ci sono un gruppo e le sue abitudini, non «parent» e «children».</summary>
+    private static readonly string[] s_programmerWords =
+        ["child", "parent", "node", "session-mode", "resistance", "snapshot", "abort", "globally", "figli", "genitor", "nodo", "pre-ripristino"];
+
+    /// <summary>L'inglese dell'app è quello di «Color», «Favorites» e «Customize»: le grafie dell'altro stonano accanto.</summary>
+    private static readonly string[] s_britishSpellings =
+        ["colour", "favourite", "organis", "customis", "recognis", "litre", "metre", "centre", "labelled", "cancelled", "grey", "licence", "catalogue"];
+
+    [Theory]
+    [InlineData("Strings.resx")]
+    [InlineData("Strings.it.resx")]
+    public void No_text_speaks_like_a_programmer(string file) => Using(file, s_programmerWords).Should().BeEmpty();
+
+    [Fact]
+    public void English_is_spelled_one_way() => Using("Strings.resx", s_britishSpellings).Should().BeEmpty();
+
+    private static List<string> Using(string file, string[] words) =>
+        [.. LoadResx(file).Where(x => words.Any(w => System.Text.RegularExpressions.Regex.IsMatch(x.Value, $@"\b{w}|{w}s?\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)))
+            .Select(x => $"{x.Key}: {x.Value}")];
 
     [Fact]
     public void Italian_values_avoid_forbidden_words()
@@ -77,6 +101,24 @@ public sealed class GlossaryGuardTests
         {
             Assert.Fail(string.Join(Environment.NewLine, violations));
         }
+
+        violations.Should().BeEmpty();
+    }
+
+    /// <summary>TEL5-6: sotto una cifra della testa, "1 di fila" si leggeva "una registrazione". La serie conta
+    /// giorni, e la didascalia lo dice.</summary>
+    [Theory]
+    [InlineData("Strings.resx", "days")]
+    [InlineData("Strings.it.resx", "giorni")]
+    public void Streak_figure_captions_name_their_unit(string file, string unit)
+    {
+        var values = LoadResx(file);
+        string[] keys = ["Figures.CurrentStreak", "Figures.BestStreak", "Figures.GoalStreak", "Figures.Streak"];
+
+        var violations = keys
+            .Where(k => !values[k].Contains(unit, StringComparison.OrdinalIgnoreCase))
+            .Select(k => $"{k}: {values[k]}")
+            .ToList();
 
         violations.Should().BeEmpty();
     }

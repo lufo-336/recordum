@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Avalonia.Automation;
 using Avalonia;
 using Avalonia.Controls;
@@ -87,18 +87,22 @@ public class MetricCellTests
 
     // ---- 5.1 ----------------------------------------------------------------------------------------------
 
-    /// <summary>Misura (decisione 8): senza convertitore il binding compilato rifiuta il separatore dell'altra
-    /// lingua e il raggruppamento; con il valore gia' presente (7) il rifiuto lascia il ViewModel invariato.</summary>
+    /// <summary>Punto e virgola valgono entrambi come decimale, senza separatore delle migliaia, come nella casella del
+    /// foglio del telefono (decisione dell'autore del 2026-12-09; prima, misurato, l'altro separatore era rifiutato):
+    /// mai un valore moltiplicato in silenzio. Un testo che non è un numero è rifiutato e svuota la cella (R10).</summary>
     [AvaloniaTheory]
     [InlineData("it-IT", "2,5", 2.5, false)]
-    [InlineData("it-IT", "2.5", null, true)]
-    [InlineData("it-IT", "1.500", null, true)]
+    [InlineData("it-IT", "2.5", 2.5, false)]
+    [InlineData("it-IT", "35.5", 35.5, false)]
+    [InlineData("it-IT", "1.500", 1.5, false)]
     [InlineData("it-IT", "1,500", 1.5, false)]
+    [InlineData("it-IT", "1.234,5", null, true)]
     [InlineData("en-US", "2.5", 2.5, false)]
-    [InlineData("en-US", "2,5", null, true)]
-    [InlineData("en-US", "1,500", null, true)]
+    [InlineData("en-US", "2,5", 2.5, false)]
+    [InlineData("en-US", "1,500", 1.5, false)]
     [InlineData("en-US", "1.500", 1.5, false)]
-    public Task A_number_with_the_other_separator_is_rejected_not_multiplied(string culture, string text, double? expected, bool rejected) =>
+    [InlineData("en-US", "abc", null, true)]
+    public Task A_number_with_either_separator_is_a_decimal_never_multiplied(string culture, string text, double? expected, bool rejected) =>
         WithCulture(culture, () =>
         {
             var vm = new SeriesCellViewModel(Metric(MetricType.Decimal)) { DecimalValue = 7m };
@@ -121,7 +125,7 @@ public class MetricCellTests
                     DataValidationErrors.GetHasErrors(box).Should().BeFalse();
                     vm.DecimalValue.Should().Be((decimal)expected!.Value);
                 }
-                vm.DecimalValue.Should().NotBe(7m).And.NotBe(1500m).And.NotBe(25m).And.NotBe(15m);
+                vm.DecimalValue.Should().NotBe(7m).And.NotBe(1500m).And.NotBe(25m).And.NotBe(15m).And.NotBe(355m);
             }
             finally { w.Close(); }
             return Task.CompletedTask;
@@ -164,10 +168,10 @@ public class MetricCellTests
             var box = Named<TextBox>(o.View, "DecimalBox");
             box.Text = "2";
             Pump();
-            box.Text = "2.5";   // rifiutato in it-IT
+            box.Text = "2,5,1";   // non è un numero (dal 2026-12-09 "2.5" vale 2,5 anche in it-IT)
             Pump();
             DataValidationErrors.GetHasErrors(box).Should().BeTrue();
-            box.Text.Should().Be("2.5");
+            box.Text.Should().Be("2,5,1");
             Click(o.Window, Named<Button>(o.View, "SaveButton"));
             await Task.Delay(100);
             Pump();
@@ -368,6 +372,35 @@ public class MetricCellTests
             await UntilAsync(() => chip.Name == "Evening");
             await UntilAsync(() => o.Scope.ServiceProvider.GetRequiredService<IHabitConfigService>().GetAsync(o.Id).AsTask().GetAwaiter().GetResult()!
                 .SeriesLabelsJson!.Contains("Evening", StringComparison.Ordinal));
+        }
+        finally { o.Window.Close(); }
+    }
+
+    /// <summary>Una quantità al giorno (il modello «Acqua», la prima abitudine di molti) è una casella e «Salva»: la cornice,
+    /// la spunta e la «×» servono a distinguere le serie, e qui di serie non ce ne sono.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_tools_of_the_series_show_only_where_there_are_series(bool repeatable)
+    {
+        var o = repeatable ? await OpenSeriesAsync() : await OpenAsync(HabitType.Counter, async (scope, id) =>
+            await scope.ServiceProvider.GetRequiredService<IMetricDefinitionService>().CreateAsync(new MetricDefinition
+            {
+                HabitNodeId = id, Name = "Quantità", Type = MetricType.Integer,
+            }));
+        try
+        {
+            Named<TextBox>(o.View, "IntegerBox").IsEffectivelyVisible.Should().BeTrue();
+            Named<Button>(o.View, "SaveButton").IsEffectivelyVisible.Should().BeTrue();
+            var row = Quick(o.View).GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SeriesFrame");
+            row.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "RemoveButton" && b.IsEffectivelyVisible).Should().HaveCount(repeatable ? 1 : 0);
+            row.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Where(p => p.Name == "ValidMark" && p.IsEffectivelyVisible).Should().HaveCount(repeatable ? 1 : 0);
+            row.BorderThickness.Should().Be(new Thickness(repeatable ? 1 : 0));
+
+            // Senza la cornice non resta spazio perso: la riga finisce dove comincia «Salva».
+            if (!repeatable)
+                row.TranslatePoint(new Point(row.Bounds.Width - row.Padding.Right, 0), o.View)!.Value.X.Should().BeApproximately(
+                    Named<Button>(o.View, "SaveButton").TranslatePoint(default, o.View)!.Value.X, 1);
         }
         finally { o.Window.Close(); }
     }

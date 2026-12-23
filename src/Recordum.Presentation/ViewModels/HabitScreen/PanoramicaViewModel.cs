@@ -8,6 +8,8 @@ using Recordum.Core.Abstractions.Services.Dtos;
 using Recordum.Core.Models;
 using Recordum.Core.Enums;
 using Recordum.Core.HomeRow;
+using Recordum.Plugins.Contracts.Events;
+using Recordum.Plugins.Contracts.Hosting;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.HabitScreen.Calendar;
 using Recordum.Presentation.ViewModels.HabitScreen.Detail;
@@ -32,6 +34,7 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
     private readonly IResetTimeResolver? _resetTimes;
     private readonly IClock _clock;
     private readonly HomeClockTicker _clockTicker;
+    private readonly List<IDisposable> _subscriptions = [];
     private int _generation;
     private HabitNode? _group;
     private DayBoundary _day = DayBoundary.Utc;
@@ -53,6 +56,7 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TodayLabel))]
     [NotifyPropertyChangedFor(nameof(TodayFraction))]
+    [NotifyPropertyChangedFor(nameof(HasHabits))]
     private int _totalChildren;
 
     [ObservableProperty]
@@ -66,6 +70,12 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
     /// <summary>True when the rollup has any row (habit OR subgroup) — drives the empty-state.</summary>
     public bool HasChildren => Children.Count > 0;
 
+    /// <summary>Almeno un'abitudine, anche dentro un sottogruppo: senza, «0 di 0 fatte oggi» non dice niente.</summary>
+    public bool HasHabits => TotalChildren > 0;
+
+    /// <summary>Un gruppo vuoto invita ad aggiungerne una. Dentro uno archiviato non si vedrebbe.</summary>
+    public bool CanAddHabit => !HasChildren && _group is { IsArchived: false };
+
 #pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
     public string TodayLabel => string.Format(
         System.Globalization.CultureInfo.CurrentCulture,
@@ -74,6 +84,12 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
 
     /// <summary>Click on a child row: the host selects that habit in the Home tree (spec §A.3).</summary>
     public event EventHandler<Guid>? ChildSelected;
+
+    /// <summary>Un'abitudine nuova dentro il gruppo mostrato: chi ospita la schermata apre il creatore.</summary>
+    public event EventHandler<Guid>? NewHabitRequested;
+
+    [RelayCommand]
+    private void NewHabit() => NewHabitRequested?.Invoke(this, _groupId);
 
     public PanoramicaViewModel(
         IHabitTreeQueryService tree,
@@ -106,7 +122,8 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
         IStreakAggregator? streaks = null,
         QuickActionHandlerSelector? quickActions = null,
         IResetTimeResolver? resetTimes = null,
-        ITickSourceFactory? ticks = null)
+        ITickSourceFactory? ticks = null,
+        IEventBus? events = null)
     {
         _tree = tree;
         _clock = clock;
@@ -121,6 +138,19 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
         Goal = new GoalProgressCardViewModel(goals, completions, metrics, refData, clock);
         Together = new TogetherViewModel(history);
         Map = new HistoryMapViewModel(LoadGroupMarkersAsync);
+        if (events is not null)
+        {
+            foreach (var topic in new[]
+            {
+                WellKnownEvents.TimerStarted,
+                WellKnownEvents.TimerPaused,
+                WellKnownEvents.TimerResumed,
+                WellKnownEvents.TimerStopped,
+            })
+            {
+                _subscriptions.Add(events.SubscribeOnUi(topic, e => _ = ReloadAsync()));
+            }
+        }
     }
 
     internal HomeClockTicker ClockTicker => _clockTicker;
@@ -133,6 +163,8 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        foreach (var s in _subscriptions) s.Dispose();
+        _subscriptions.Clear();
         UnhookRows();
         _clockTicker.Dispose();
     }
@@ -161,19 +193,21 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
         if (!e.Recorded) ChildSelected?.Invoke(this, e.HabitNodeId);
     }
 
-    /// <summary>Quante figlie previste sono fatte, per giorno: 0 nessuna, 4 tutte, in mezzo <c>1 + floor(3 * fatte / previste)</c> (al più 3).</summary>
+    /// <summary>Quante figlie previste sono fatte, per giorno: 0 nessuna, 4 tutte, in mezzo <c>1 + floor(3 * fatte / previste)</c>
+    /// (al più 3). Il quadratino lo dice anche a parole («2 di 4»).</summary>
     private async Task<CalendarMarkers> LoadGroupMarkersAsync(DateOnly from, DateOnly to, CancellationToken ct)
     {
         if (_history is null) return new CalendarMarkers([]);
         var children = await _history.GetAsync(_groupId, from, to, ct).ConfigureAwait(true);
+        var howMany = System.Text.CompositeFormat.Parse(Resources.Strings.Home_Group_Progress);
         var days = new List<CalendarDayMarker>();
         for (var d = from; d <= to; d = d.AddDays(1))
         {
             var due = children.Where(c => c.Scheduled.Contains(d)).ToList();
+            if (due.Count == 0) continue;
             var done = due.Count(c => c.Done.Contains(d));
-            if (done == 0) continue;
-            var step = done == due.Count ? 4 : Math.Min(3, 1 + 3 * done / due.Count);
-            days.Add(new CalendarDayMarker(d, step, null, 0));
+            var step = done == 0 ? 0 : done == due.Count ? 4 : Math.Min(3, 1 + 3 * done / due.Count);
+            days.Add(new CalendarDayMarker(d, step, null, 0, Words: string.Format(System.Globalization.CultureInfo.CurrentCulture, howMany, done, due.Count)));
         }
         return new CalendarMarkers(days);
     }
@@ -235,8 +269,9 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
         TotalChildren = habitCount;
         CompletedToday = completedCount;
         OnPropertyChanged(nameof(HasChildren));
+        OnPropertyChanged(nameof(CanAddHabit));
         RebuildRows(byParent, group.Id, prefs);
-        await Goal.LoadAsync(group, day, ct).ConfigureAwait(true);
+        await Goal.LoadAsync(group, day, ct: ct).ConfigureAwait(true);
         if (generation != _generation) return;
         await FillKeyFiguresAsync(generation).ConfigureAwait(true);
     }
@@ -270,7 +305,7 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
             prefs.TryGetValue(row.HabitNodeId, out var p);
             var vm = new HomeRowViewModel(row, level, _nodes, _purge, p, _streaks, _clock) { CurrentTab = HomeTab.Active };
             if (_quickActions is not null) vm.AttachQuickActionSelector(_quickActions);
-            if (vm.IsResistanceClock) _clockTicker.Register(vm.RefreshClock);
+            if (vm.IsResistanceClock || vm.IsSessionClock) _clockTicker.Register(vm.RefreshClock);
             if (vm.TracksDayLag) _clockTicker.Register(vm.RefreshDayLag);
             vm.Changed += OnRowChanged;
             vm.QuickActionExecuted += OnRowQuickActionExecuted;

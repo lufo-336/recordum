@@ -34,7 +34,7 @@ public sealed partial class JournalQuickAddViewModel(ICompletionService completi
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            SetUnexpectedError(ex);
         }
         finally
         {

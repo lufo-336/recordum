@@ -70,6 +70,14 @@
     <value>Recordum failed to start</value>
     <comment>Title of the fatal startup error dialog.</comment>
   </data>
+  <data name="Startup.Waiting.Opening" xml:space="preserve">
+    <value>Opening your data…</value>
+    <comment>Status while the data folder is opened, before unlocking (phone task 3).</comment>
+  </data>
+  <data name="Startup.Waiting.Preparing" xml:space="preserve">
+    <value>Getting your day ready…</value>
+    <comment>Status after unlocking, until Home appears (phone task 3).</comment>
+  </data>
   <data name="Startup.AlreadyRunning" xml:space="preserve">
     <value>Recordum is already open. Switch to the window that is already running.</value>
     <comment>A second copy was started on the same data folder: only one may use it at a time (Passo 0, task 0.4).</comment>
@@ -120,7 +128,7 @@ Details: {0}</value>
     <value>Name</value>
   </data>
   <data name="Home.Filter.Sort.LastCompletion" xml:space="preserve">
-    <value>Last completion</value>
+    <value>Last recorded</value>
   </data>
   <data name="Home.Filter.TypeLabel" xml:space="preserve">
     <value>Type</value>
@@ -129,7 +137,7 @@ Details: {0}</value>
     <value>Tag</value>
   </data>
   <data name="Home.Filter.HideCompleted" xml:space="preserve">
-    <value>Hide completed today</value>
+    <value>Hide habits done today</value>
   </data>
   <data name="Home.Filter.SearchPlaceholder" xml:space="preserve">
     <value>Search…</value>
@@ -156,13 +164,13 @@ Details: {0}</value>
     <value>Pin</value>
   </data>
   <data name="Home.ContextMenu.Pin.None" xml:space="preserve">
-    <value>Don&#x2019;t pin</value>
+    <value>Don't pin</value>
   </data>
   <data name="Home.ContextMenu.Pin.Local" xml:space="preserve">
-    <value>Pin to parent</value>
+    <value>Pin in its group</value>
   </data>
   <data name="Home.ContextMenu.Pin.Global" xml:space="preserve">
-    <value>Pin globally</value>
+    <value>Pin to the top</value>
   </data>
   <data name="Home.ContextMenu.Archive" xml:space="preserve">
     <value>Archive</value>
@@ -183,7 +191,7 @@ Details: {0}</value>
     <value>Delete permanently?</value>
   </data>
   <data name="Home.Confirm.PurgeMessage" xml:space="preserve">
-    <value>&#x201C;{0}&#x201D; and its contents will be removed and cannot be recovered.</value>
+    <value>Deleting “{0}” also deletes all its records, notes and photos. You can't get them back.</value>
   </data>
   <data name="Home.Loading" xml:space="preserve">
     <value>Loading…</value>
@@ -274,10 +282,10 @@ Details: {0}</value>
   </data>
   <!-- F0-6: lingua dell'interfaccia e formato regionale, due manopole distinte. -->
   <data name="Settings.Language" xml:space="preserve">
-    <value>Interface language</value>
+    <value>Language</value>
   </data>
   <data name="Settings.Format" xml:space="preserve">
-    <value>Date and number format</value>
+    <value>Dates and numbers</value>
   </data>
   <data name="Settings.Culture.System" xml:space="preserve">
     <value>Same as the system</value>
@@ -289,13 +297,10 @@ Details: {0}</value>
     <value>Italiano</value>
   </data>
   <data name="Settings.Format.Preview" xml:space="preserve">
-    <value>With this choice a date reads {0} and a decimal number reads {1}.</value>
+    <value>Today reads {0}, two and a half reads {1}.</value>
   </data>
   <data name="Settings.Culture.RestartNotice" xml:space="preserve">
-    <value>Language and format take effect the next time Recordum starts.</value>
-  </data>
-  <data name="Settings.About" xml:space="preserve">
-    <value>About Recordum</value>
+    <value>Close and reopen Recordum to see the new language and format.</value>
   </data>
   <data name="Settings.Quit" xml:space="preserve">
     <value>Quit</value>
@@ -314,7 +319,7 @@ Details: {0}</value>
     <value>Saved</value>
   </data>
   <data name="Editor.Status.Error" xml:space="preserve">
-    <value>Couldn't save</value>
+    <value>Not saved</value>
   </data>
   <data name="Home.NewHabit.Button" xml:space="preserve">
     <value>＋ New ▾</value>
@@ -338,7 +343,7 @@ Details: {0}</value>
     <value>Blank group</value>
   </data>
   <data name="HabitTemplatePicker.BlankGroup.Description" xml:space="preserve">
-    <value>Create an empty group to organise habits.</value>
+    <value>Create an empty group to organize habits.</value>
   </data>
   <data name="HabitTemplatePicker.FromScratch" xml:space="preserve">
     <value>Build from scratch</value>
@@ -356,37 +361,19 @@ Details: {0}</value>
     <value>General</value>
   </data>
   <data name="Settings.Category.Backup" xml:space="preserve">
-    <value>Backup</value>
-  </data>
-  <data name="Settings.Category.Diagnostics" xml:space="preserve">
-    <value>Diagnostics</value>
+    <value>Data and backup</value>
   </data>
   <data name="Settings.Category.Sync" xml:space="preserve">
     <value>Sync</value>
   </data>
-  <data name="Settings.Category.Plugins" xml:space="preserve">
-    <value>Plugins</value>
-  </data>
-  <data name="Settings.Category.Ai" xml:space="preserve">
-    <value>AI</value>
-  </data>
   <data name="Settings.ComingSoon" xml:space="preserve">
     <value>Coming soon</value>
   </data>
-  <data name="Settings.ComingSoon.Sync" xml:space="preserve">
-    <value>Optional cloud sync through third-party providers. Your data never touches a Recordum server.</value>
-  </data>
-  <data name="Settings.ComingSoon.Plugins" xml:space="preserve">
-    <value>Install and manage plugins that extend Recordum with new chart types, export formats and more.</value>
-  </data>
-  <data name="Settings.ComingSoon.Ai" xml:space="preserve">
-    <value>Opt-in AI insights and correlations. Disabled by default: nothing leaves your device without consent.</value>
-  </data>
   <data name="Settings.General.DailyResetTime" xml:space="preserve">
-    <value>Daily reset time</value>
+    <value>Day start</value>
   </data>
   <data name="Settings.General.DailyResetTime.Hint" xml:space="preserve">
-    <value>The time of day when a new habit day starts (HH:mm). Habits and groups can override it.</value>
+    <value>What you record before this time counts for the day before. Changing it re-reads past days too. A habit or a group can have its own.</value>
   </data>
   <data name="HabitTemplatePicker.Rename" xml:space="preserve">
     <value>Rename</value>
@@ -396,6 +383,12 @@ Details: {0}</value>
   </data>
   <data name="HabitBuilder.Title" xml:space="preserve">
     <value>New habit</value>
+  </data>
+  <data name="HabitBuilder.Discard.Title" xml:space="preserve">
+    <value>Discard the new habit?</value>
+  </data>
+  <data name="HabitBuilder.Discard.Message" xml:space="preserve">
+    <value>What you have written so far will be lost.</value>
   </data>
   <data name="HabitBuilder.SaveAsTemplate" xml:space="preserve">
     <value>Save as template</value>
@@ -443,7 +436,7 @@ Details: {0}</value>
     <value>A bare tally: one tap = one occurrence, with no fields. For a counter with reps / time / etc., leave this off and just add fields below.</value>
   </data>
   <data name="HabitBuilder.FieldsHint" xml:space="preserve">
-    <value>Add fields to measure (quantity, time, scale). A habit with fields becomes a counter you can log as one or more series.</value>
+    <value>Add fields to measure (quantity, time, scale). A habit with fields becomes a counter you can log as one or more sets.</value>
   </data>
   <data name="HabitBuilder.TapCounterNote" xml:space="preserve">
     <value>A tap counter has no fields — you record it with a single +1.</value>
@@ -458,7 +451,7 @@ Details: {0}</value>
     <value>+1</value>
   </data>
   <data name="HabitBuilder.Preview.AddSeries" xml:space="preserve">
-    <value>+ Add series</value>
+    <value>+ Add set</value>
   </data>
   <data name="HabitBuilder.Preview" xml:space="preserve">
     <value>Preview</value>
@@ -467,7 +460,7 @@ Details: {0}</value>
     <value>+ free-text box</value>
   </data>
   <data name="HabitBuilder.SeriesRow" xml:space="preserve">
-    <value>Series {0}</value>
+    <value>Set {0}</value>
   </data>
   <data name="HabitBuilder.DefaultField.Quantity" xml:space="preserve">
     <value>Quantity</value>
@@ -503,7 +496,7 @@ Details: {0}</value>
     <value>Every day</value>
   </data>
   <data name="HabitBuilder.Schedule.SpecificDays" xml:space="preserve">
-    <value>Specific days</value>
+    <value>Days of the week</value>
   </data>
   <data name="HabitBuilder.Schedule.WeeklyX" xml:space="preserve">
     <value>Times per week</value>
@@ -515,49 +508,37 @@ Details: {0}</value>
     <value>Streak</value>
   </data>
   <data name="HabitBuilder.Schedule.Recovery" xml:space="preserve">
-    <value>Recovery</value>
+    <value>When you miss</value>
   </data>
   <data name="HabitBuilder.StreakMode.Daily" xml:space="preserve">
-    <value>Daily</value>
+    <value>Scheduled days</value>
   </data>
   <data name="HabitBuilder.StreakMode.Weekly" xml:space="preserve">
-    <value>Weekly</value>
+    <value>Weeks</value>
   </data>
   <data name="HabitBuilder.StreakMode.Occurrences" xml:space="preserve">
-    <value>By occurrences</value>
+    <value>Days done</value>
   </data>
   <data name="HabitBuilder.StreakMode.Both" xml:space="preserve">
-    <value>Both</value>
+    <value>Days and weeks</value>
   </data>
   <data name="HabitBuilder.Recovery.None" xml:space="preserve">
-    <value>None</value>
+    <value>Start over</value>
   </data>
   <data name="HabitBuilder.Recovery.GraceDay" xml:space="preserve">
-    <value>Grace day</value>
+    <value>One grace day</value>
   </data>
   <data name="HabitBuilder.Recovery.Manual" xml:space="preserve">
-    <value>Manual</value>
+    <value>Never start over</value>
   </data>
   <data name="HabitBuilder.Recovery.Retroactive" xml:space="preserve">
-    <value>Retroactive</value>
+    <value>Late records count</value>
   </data>
   <data name="HabitBuilder.Goal.Add" xml:space="preserve">
-    <value>+ Goal</value>
+    <value>Goal</value>
   </data>
   <data name="HabitBuilder.Goal.Target" xml:space="preserve">
     <value>Target</value>
-  </data>
-  <data name="HabitBuilder.Goal.Period.Open" xml:space="preserve">
-    <value>Open</value>
-  </data>
-  <data name="HabitBuilder.Goal.Period.Fixed" xml:space="preserve">
-    <value>Per period</value>
-  </data>
-  <data name="HabitBuilder.Goal.Period.Rolling" xml:space="preserve">
-    <value>Rolling</value>
-  </data>
-  <data name="HabitBuilder.Session.Add" xml:space="preserve">
-    <value>+ Session</value>
   </data>
   <data name="HabitBuilder.Session.IsRest" xml:space="preserve">
     <value>Rest</value>
@@ -614,7 +595,7 @@ Details: {0}</value>
     <value>Untitled habit</value>
   </data>
   <data name="HabitBuilder.Preview.DiaryCard" xml:space="preserve">
-    <value>Markdown diary entry</value>
+    <value>Diary entry</value>
   </data>
   <data name="HabitBuilder.Preview.QuickNoteCard" xml:space="preserve">
     <value>Quick note, with photos</value>
@@ -659,28 +640,25 @@ Details: {0}</value>
     <value>Color must match #RRGGBB</value>
   </data>
   <data name="Editor.Error.WeeklyTargetPositive" xml:space="preserve">
-    <value>Weekly target must be greater than 0</value>
+    <value>Write how many times a week: at least 1.</value>
   </data>
   <data name="Editor.Error.EveryXDaysPositive" xml:space="preserve">
-    <value>Every X days must be greater than 0</value>
+    <value>Write how many days apart: at least 1.</value>
   </data>
   <data name="Editor.Error.ToleranceRange" xml:space="preserve">
     <value>Tolerance must be between 1 and 1440 minutes</value>
   </data>
   <data name="Editor.Error.SessionRequiresSegment" xml:space="preserve">
-    <value>Session mode requires at least one segment</value>
+    <value>Intervals need at least one segment: add one.</value>
   </data>
   <data name="Editor.Error.TargetNonNegative" xml:space="preserve">
-    <value>Target must be greater than or equal to 0</value>
+    <value>The target must be above zero.</value>
   </data>
   <data name="Editor.Error.RollingDaysPositive" xml:space="preserve">
-    <value>Rolling window must be greater than 0 days</value>
+    <value>Write how many days: at least 1.</value>
   </data>
   <data name="Editor.Error.NotificationDuplicate" xml:space="preserve">
     <value>A notification with this kind and time already exists</value>
-  </data>
-  <data name="Editor.Error.ResetTimeFormat" xml:space="preserve">
-    <value>Reset time must be HH:mm (24-hour)</value>
   </data>
   <data name="Editor.Default.NewHabit" xml:space="preserve">
     <value>New habit</value>
@@ -692,16 +670,16 @@ Details: {0}</value>
     <value>New segment</value>
   </data>
   <data name="Editor.Default.NewMetric" xml:space="preserve">
-    <value>New metric</value>
+    <value>New field</value>
   </data>
   <data name="HabitScreen.Configure" xml:space="preserve">
     <value>Configure</value>
   </data>
   <data name="HabitScreen.Focus" xml:space="preserve">
-    <value>Focus (expand to fill the tab)</value>
+    <value>Full window</value>
   </data>
   <data name="HabitScreen.ExitFocus" xml:space="preserve">
-    <value>Exit focus (Esc)</value>
+    <value>Back to the columns (Esc)</value>
   </data>
   <data name="HabitScreen.Close" xml:space="preserve">
     <value>Close</value>
@@ -722,7 +700,7 @@ Details: {0}</value>
     <value>What happened?</value>
   </data>
   <data name="HabitScreen.QuickAdd.AddSeries" xml:space="preserve">
-    <value>Add series</value>
+    <value>Add set</value>
   </data>
   <data name="HabitScreen.QuickAdd.RemoveSeries" xml:space="preserve">
     <value>Remove</value>
@@ -743,7 +721,7 @@ Details: {0}</value>
     <value>Undo last</value>
   </data>
   <data name="HabitScreen.QuickAdd.SaveSeries" xml:space="preserve">
-    <value>Record {0} series</value>
+    <value>Record {0} sets</value>
   </data>
   <data name="HabitScreen.QuickAdd.ChronoStart" xml:space="preserve">
     <value>Start stopwatch</value>
@@ -752,10 +730,10 @@ Details: {0}</value>
     <value>Stop and fill in the time</value>
   </data>
   <data name="HabitScreen.QuickAdd.SeriesFallback" xml:space="preserve">
-    <value>Series {0}</value>
+    <value>Set {0}</value>
   </data>
   <data name="HabitScreen.QuickAdd.RenameSeries" xml:space="preserve">
-    <value>Rename series</value>
+    <value>Rename set</value>
   </data>
   <data name="Home.QuickAction" xml:space="preserve">
     <value>Quick log</value>
@@ -891,7 +869,7 @@ Details: {0}</value>
     <value>No notes yet.</value>
   </data>
   <data name="Notes.EmptyHint" xml:space="preserve">
-    <value>Click + to write one.</value>
+    <value>Write one with +.</value>
   </data>
   <data name="Notes.Untitled" xml:space="preserve">
     <value>(untitled)</value>
@@ -957,16 +935,7 @@ Details: {0}</value>
     <value>Detail</value>
   </data>
   <data name="Detail.GoalCard.NoGoal.Title" xml:space="preserve">
-    <value>No active goal</value>
-  </data>
-  <data name="Detail.GoalCard.NoGoal.Hint" xml:space="preserve">
-    <value>Set one in Configure → Goal</value>
-  </data>
-  <data name="Detail.GoalCard.Period.ThisWeek" xml:space="preserve">
-    <value>This week</value>
-  </data>
-  <data name="Detail.GoalCard.Period.Last30Days" xml:space="preserve">
-    <value>Last 30 days</value>
+    <value>No goal.</value>
   </data>
   <data name="Detail.GoalCard.Period.LastNDays" xml:space="preserve">
     <value>Last {0} days</value>
@@ -975,22 +944,16 @@ Details: {0}</value>
     <value>All-time</value>
   </data>
   <data name="Detail.GoalCard.DaysLeft" xml:space="preserve">
-    <value>{0}d left</value>
+    <value>{0} days left</value>
   </data>
   <data name="Detail.GoalCard.Done" xml:space="preserve">
-    <value>Done</value>
+    <value>Reached</value>
   </data>
   <data name="Detail.Streak.Current" xml:space="preserve">
     <value>Current streak</value>
   </data>
   <data name="Detail.Streak.Longest" xml:space="preserve">
     <value>Longest streak</value>
-  </data>
-  <data name="Detail.Streak.Runs90" xml:space="preserve">
-    <value>Runs (90d)</value>
-  </data>
-  <data name="Detail.Streak.Lapses90" xml:space="preserve">
-    <value>Relapses (90d)</value>
   </data>
   <data name="Abstinence.Start" xml:space="preserve">
     <value>Start</value>
@@ -1056,28 +1019,22 @@ Details: {0}</value>
     <value>sec</value>
   </data>
   <data name="Detail.Streak.Empty" xml:space="preserve">
-    <value>No streaks yet</value>
-  </data>
-  <data name="Detail.Streak.Days" xml:space="preserve">
-    <value>{0} days</value>
+    <value>No days in a row yet.</value>
   </data>
   <data name="Detail.Trend.Range.30d" xml:space="preserve">
-    <value>30d</value>
+    <value>30 days</value>
   </data>
   <data name="Detail.Trend.Range.90d" xml:space="preserve">
-    <value>90d</value>
+    <value>90 days</value>
   </data>
   <data name="Detail.Trend.Range.1y" xml:space="preserve">
-    <value>1y</value>
-  </data>
-  <data name="Detail.Trend.Empty" xml:space="preserve">
-    <value>Not enough data</value>
+    <value>One year</value>
   </data>
   <data name="Detail.Hourly.Title" xml:space="preserve">
-    <value>Hour of day</value>
+    <value>Time of day</value>
   </data>
   <data name="Detail.Hourly.Empty" xml:space="preserve">
-    <value>No live records in this period</value>
+    <value>No time of day in this period: records added later do not have one.</value>
   </data>
   <data name="Workspace.Home" xml:space="preserve">
     <value>Home</value>
@@ -1125,139 +1082,79 @@ Details: {0}</value>
     <value>Delete</value>
   </data>
   <data name="Charts.Empty" xml:space="preserve">
-    <value>No charts yet — create one</value>
+    <value>A chart shows one or more habits over time: how far you run each month, or your mood next to your sleep.</value>
   </data>
   <data name="Charts.Builder.Name" xml:space="preserve">
-    <value>Name</value>
+    <value>Chart name</value>
   </data>
   <data name="Charts.Builder.Type" xml:space="preserve">
-    <value>Type</value>
+    <value>Kind of chart</value>
   </data>
   <data name="Charts.Builder.Range" xml:space="preserve">
     <value>Period</value>
   </data>
   <data name="Charts.Builder.Bucket" xml:space="preserve">
-    <value>Bucket</value>
+    <value>Group by</value>
   </data>
   <data name="Charts.Builder.Series" xml:space="preserve">
-    <value>Series</value>
+    <value>What to show</value>
   </data>
   <data name="Charts.Builder.AddSeries" xml:space="preserve">
-    <value>Add series</value>
+    <value>Add a habit</value>
   </data>
   <data name="Charts.Builder.Habit" xml:space="preserve">
     <value>Habit</value>
   </data>
   <data name="Charts.Builder.Metric" xml:space="preserve">
-    <value>Metric</value>
-  </data>
-  <data name="Charts.Builder.Color" xml:space="preserve">
-    <value>Color</value>
+    <value>What to count</value>
   </data>
   <data name="Charts.Builder.Save" xml:space="preserve">
     <value>Save</value>
   </data>
-  <data name="Charts.Builder.CountMetric" xml:space="preserve">
-    <value>Count</value>
-  </data>
   <data name="Charts.Builder.SaveError" xml:space="preserve">
-    <value>Could not save the chart. Check the series and try again.</value>
+    <value>The chart was not saved. Try again.</value>
   </data>
   <data name="Charts.Builder.HabitsLoadError" xml:space="preserve">
-    <value>Could not load habits. Reopen the builder to try again.</value>
+    <value>Your habits could not be read. Close and try again.</value>
   </data>
   <data name="Charts.Builder.PickHabit" xml:space="preserve">
     <value>Choose a habit…</value>
   </data>
   <data name="Charts.Builder.PreviewEmpty" xml:space="preserve">
-    <value>Pick a habit to preview</value>
-  </data>
-  <data name="Charts.Range.30d" xml:space="preserve">
-    <value>30 days</value>
-  </data>
-  <data name="Charts.Range.90d" xml:space="preserve">
-    <value>90 days</value>
-  </data>
-  <data name="Charts.Range.1y" xml:space="preserve">
-    <value>1 year</value>
+    <value>Choose a habit: the chart appears here.</value>
   </data>
   <data name="Charts.Kind.Line" xml:space="preserve">
     <value>Line</value>
   </data>
   <data name="Charts.Kind.Bar" xml:space="preserve">
-    <value>Bar</value>
+    <value>Bars</value>
   </data>
   <data name="Charts.Kind.Area" xml:space="preserve">
     <value>Area</value>
   </data>
   <data name="Charts.Kind.StackedBar" xml:space="preserve">
-    <value>Stacked bar</value>
+    <value>Stacked bars</value>
   </data>
   <data name="Charts.Kind.Scatter" xml:space="preserve">
-    <value>Scatter</value>
+    <value>Points</value>
   </data>
   <data name="Charts.Kind.Pie" xml:space="preserve">
     <value>Pie</value>
   </data>
-  <data name="Export.Title" xml:space="preserve">
-    <value>Export</value>
-  </data>
-  <data name="Export.Button" xml:space="preserve">
-    <value>Export</value>
-  </data>
-  <data name="Export.Library" xml:space="preserve">
-    <value>Export library</value>
-  </data>
   <data name="Export.Format" xml:space="preserve">
     <value>Format</value>
   </data>
-  <data name="Export.Template" xml:space="preserve">
-    <value>Template</value>
-  </data>
-  <data name="Export.Sections" xml:space="preserve">
-    <value>Sections</value>
-  </data>
-  <data name="Export.Section.Summary" xml:space="preserve">
-    <value>Summary</value>
-  </data>
-  <data name="Export.Section.Heatmap" xml:space="preserve">
-    <value>Heatmap</value>
-  </data>
-  <data name="Export.Section.Completions" xml:space="preserve">
-    <value>Completions</value>
-  </data>
-  <data name="Export.Section.Notes" xml:space="preserve">
-    <value>Notes</value>
-  </data>
   <data name="Export.Run" xml:space="preserve">
-    <value>Export</value>
-  </data>
-  <data name="Export.Cancel" xml:space="preserve">
-    <value>Cancel</value>
+    <value>Export…</value>
   </data>
   <data name="Workspace.Backup" xml:space="preserve">
     <value>Backup</value>
   </data>
-  <data name="Backup.Workspace" xml:space="preserve">
-    <value>Backup</value>
-  </data>
-  <data name="Backup.Menu.Create" xml:space="preserve">
-    <value>Create backup…</value>
-  </data>
-  <data name="Backup.Menu.Restore" xml:space="preserve">
-    <value>Restore backup…</value>
-  </data>
-  <data name="Backup.Menu.History" xml:space="preserve">
-    <value>Backup history</value>
-  </data>
-  <data name="Backup.Menu.Settings" xml:space="preserve">
-    <value>Auto-backup settings…</value>
-  </data>
   <data name="Backup.Create.Title" xml:space="preserve">
-    <value>Create backup</value>
+    <value>Make a backup</value>
   </data>
   <data name="Backup.Create.Path" xml:space="preserve">
-    <value>Destination</value>
+    <value>Where to save it</value>
   </data>
   <data name="Backup.Create.Passphrase" xml:space="preserve">
     <value>Passphrase</value>
@@ -1266,40 +1163,25 @@ Details: {0}</value>
     <value>Confirm passphrase</value>
   </data>
   <data name="Backup.Create.Run" xml:space="preserve">
-    <value>Create</value>
+    <value>Create backup</value>
   </data>
   <data name="Backup.Create.Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
   <data name="Backup.Create.Success" xml:space="preserve">
-    <value>Backup saved to {0}</value>
-  </data>
-  <data name="Backup.Strength.Weak" xml:space="preserve">
-    <value>Weak</value>
-  </data>
-  <data name="Backup.Strength.Ok" xml:space="preserve">
-    <value>Ok</value>
-  </data>
-  <data name="Backup.Strength.Strong" xml:space="preserve">
-    <value>Strong</value>
+    <value>Backup saved: {0}</value>
   </data>
   <data name="Backup.Errors.DestinationNotWritable" xml:space="preserve">
-    <value>The selected destination is not writable.</value>
+    <value>Recordum can't write there. Check that the folder exists and that the disk isn't full, or choose another place.</value>
   </data>
   <data name="Backup.Errors.DbBusy" xml:space="preserve">
     <value>Database is busy — try again in a moment.</value>
   </data>
-  <data name="Backup.Errors.PassphraseMismatch" xml:space="preserve">
-    <value>Passphrases do not match.</value>
-  </data>
   <data name="Restore.Title" xml:space="preserve">
-    <value>Restore backup</value>
+    <value>Restore a backup</value>
   </data>
   <data name="Restore.Preview" xml:space="preserve">
     <value>Preview</value>
-  </data>
-  <data name="Restore.Warning" xml:space="preserve">
-    <value>This will replace all your current data. A safety snapshot will be created at {0}.</value>
   </data>
   <data name="Restore.Run" xml:space="preserve">
     <value>Restore</value>
@@ -1317,13 +1199,13 @@ Details: {0}</value>
     <value>This backup was created by a newer Recordum. Update the app to restore it.</value>
   </data>
   <data name="Restore.Errors.SafetySnapshotFailed" xml:space="preserve">
-    <value>Could not create the pre-restore safety snapshot — restore aborted.</value>
+    <value>The safety copy of your current data couldn't be made, so nothing was restored.</value>
   </data>
   <data name="Restore.Errors.Busy" xml:space="preserve">
     <value>The database is busy and couldn't be replaced. Your data is unchanged — try again in a moment.</value>
   </data>
   <data name="Restore.Errors.SwapFailed" xml:space="preserve">
-    <value>The restored files couldn't be put in place. Your data is unchanged; the pre-restore snapshot is in the backup folder.</value>
+    <value>The restored files couldn't be put in place. Your data is unchanged; the safety copy made first is in the backup folder.</value>
   </data>
   <data name="Restore.PluginInactive" xml:space="preserve">
     <value>The backup uses the plugin “{0}”, which isn't active here.</value>
@@ -1352,83 +1234,32 @@ Details: {0}</value>
   <data name="Backup.History.Empty" xml:space="preserve">
     <value>No backups yet.</value>
   </data>
-  <data name="Backup.History.Restore" xml:space="preserve">
-    <value>Restore</value>
-  </data>
-  <data name="Backup.History.Column.Date" xml:space="preserve">
-    <value>Date</value>
-  </data>
-  <data name="Backup.History.Column.Kind" xml:space="preserve">
-    <value>Kind</value>
-  </data>
-  <data name="Backup.History.Column.Path" xml:space="preserve">
-    <value>Path</value>
-  </data>
-  <data name="Backup.History.Column.Size" xml:space="preserve">
-    <value>Size</value>
-  </data>
-  <data name="Backup.History.Column.Schema" xml:space="preserve">
-    <value>Schema</value>
-  </data>
   <data name="Backup.History.Delete" xml:space="preserve">
     <value>Delete</value>
   </data>
   <data name="Backup.History.OpenFolder" xml:space="preserve">
     <value>Open folder</value>
   </data>
-  <data name="Backup.Settings.Title" xml:space="preserve">
-    <value>Auto-backup settings</value>
-  </data>
   <data name="Backup.Settings.Enabled" xml:space="preserve">
-    <value>Auto-backup enabled</value>
+    <value>Automatic backup</value>
   </data>
   <data name="Backup.Settings.Frequency" xml:space="preserve">
-    <value>Frequency (days)</value>
+    <value>How often, in days</value>
   </data>
   <data name="Backup.Settings.Retention" xml:space="preserve">
-    <value>Keep last N backups</value>
+    <value>Backups to keep</value>
   </data>
   <data name="Backup.Settings.Folder" xml:space="preserve">
-    <value>Backup folder</value>
-  </data>
-  <data name="Backup.Settings.Test" xml:space="preserve">
-    <value>Test auto-backup now</value>
-  </data>
-  <data name="Backup.Settings.Save" xml:space="preserve">
-    <value>Save</value>
-  </data>
-  <data name="Backup.Settings.PassphraseRequired" xml:space="preserve">
-    <value>A passphrase is required to enable auto-backup.</value>
+    <value>Where to save them</value>
   </data>
   <data name="Backup.Settings.InertWarning" xml:space="preserve">
-    <value>Auto-backup is enabled but no passphrase is set — it will not run until you provide one.</value>
+    <value>Automatic backup is on but won't start until you set a passphrase.</value>
   </data>
   <data name="Workspace.Help" xml:space="preserve">
     <value>Help</value>
   </data>
-  <data name="Diagnostic.Menu.Open" xml:space="preserve">
-    <value>Diagnostic info…</value>
-  </data>
-  <data name="Diagnostic.Title" xml:space="preserve">
-    <value>Diagnostic info</value>
-  </data>
-  <data name="Diagnostic.Copy" xml:space="preserve">
-    <value>Copy to clipboard</value>
-  </data>
-  <data name="Diagnostic.Copied" xml:space="preserve">
-    <value>Copied!</value>
-  </data>
-  <data name="Diagnostic.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
-  <data name="Diagnostic.NoBackups" xml:space="preserve">
-    <value>(no backups yet)</value>
-  </data>
   <data name="Diagnostic.NotAvailable" xml:space="preserve">
     <value>(not available)</value>
-  </data>
-  <data name="Diagnostic.NotGitCheckout" xml:space="preserve">
-    <value>(not a git checkout)</value>
   </data>
   <data name="Editor.Section.Scheduling" xml:space="preserve">
     <value>Scheduling</value>
@@ -1437,7 +1268,7 @@ Details: {0}</value>
     <value>Streak</value>
   </data>
   <data name="Editor.Section.Metrics" xml:space="preserve">
-    <value>Metrics</value>
+    <value>Fields</value>
   </data>
   <data name="Editor.Section.Scales" xml:space="preserve">
     <value>Scales</value>
@@ -1455,7 +1286,7 @@ Details: {0}</value>
     <value>Notes</value>
   </data>
   <data name="Editor.Config.NoteColor" xml:space="preserve">
-    <value>Note marker color</value>
+    <value>Color of the mark on days with a note</value>
   </data>
   <data name="Editor.Section.Tags" xml:space="preserve">
     <value>Tags</value>
@@ -1464,7 +1295,7 @@ Details: {0}</value>
     <value>AI sharing</value>
   </data>
   <data name="Editor.Section.ResetTime" xml:space="preserve">
-    <value>Reset time</value>
+    <value>Day start</value>
   </data>
   <data name="Editor.NodeType.Group" xml:space="preserve">
     <value>Group</value>
@@ -1532,6 +1363,15 @@ Details: {0}</value>
   <data name="Diario.QuickEntry.AddPhoto" xml:space="preserve">
     <value>Add photo</value>
   </data>
+  <data name="Diario.QuickEntry.TakePhoto" xml:space="preserve">
+    <value>Take photo</value>
+  </data>
+  <data name="Diario.QuickEntry.FromGallery" xml:space="preserve">
+    <value>From gallery</value>
+  </data>
+  <data name="Diario.QuickEntry.Error.CameraFailed" xml:space="preserve">
+    <value>The camera didn't return the photo.</value>
+  </data>
   <data name="Diario.QuickEntry.Save" xml:space="preserve">
     <value>Save</value>
   </data>
@@ -1570,7 +1410,7 @@ Details: {0}</value>
   </data>
   <!-- Editor section field labels (B9) -->
   <data name="Editor.Field.ScheduleType" xml:space="preserve">
-    <value>Schedule type</value>
+    <value>On which days</value>
   </data>
   <data name="Editor.Field.TimesPerWeek" xml:space="preserve">
     <value>Times per week</value>
@@ -1582,7 +1422,7 @@ Details: {0}</value>
     <value>Streak mode</value>
   </data>
   <data name="Editor.Field.Recovery" xml:space="preserve">
-    <value>Recovery</value>
+    <value>When you miss</value>
   </data>
   <data name="Editor.Field.Advanced" xml:space="preserve">
     <value>Advanced</value>
@@ -1591,7 +1431,7 @@ Details: {0}</value>
     <value>Tolerance (minutes)</value>
   </data>
   <data name="Editor.Action.AddMetric" xml:space="preserve">
-    <value>+ Add metric</value>
+    <value>+ Add field</value>
   </data>
   <data name="Editor.Field.Scale" xml:space="preserve">
     <value>Scale</value>
@@ -1624,7 +1464,7 @@ Details: {0}</value>
     <value>Rest timer seconds</value>
   </data>
   <data name="Editor.Field.GoalName" xml:space="preserve">
-    <value>Goal name</value>
+    <value>Name (optional)</value>
   </data>
   <data name="Editor.Field.Target" xml:space="preserve">
     <value>Target</value>
@@ -1632,14 +1472,8 @@ Details: {0}</value>
   <data name="Editor.Field.Period" xml:space="preserve">
     <value>Period</value>
   </data>
-  <data name="Editor.Field.RollingDays" xml:space="preserve">
-    <value>Rolling days</value>
-  </data>
   <data name="Editor.Field.AiDataSharing" xml:space="preserve">
     <value>AI data sharing</value>
-  </data>
-  <data name="Editor.Field.ResetTime" xml:space="preserve">
-    <value>Reset time (HH:mm, empty = inherit)</value>
   </data>
   <data name="Editor.Action.AddNotification" xml:space="preserve">
     <value>+ Add notification</value>
@@ -1756,28 +1590,16 @@ Details: {0}</value>
     <value>Delete this template?</value>
   </data>
   <data name="HabitTemplatePicker.DeleteConfirm.Message" xml:space="preserve">
-    <value>&#x201C;{0}&#x201D; will be removed from your templates. Habits already created from it are not affected.</value>
+    <value>“{0}” will be removed from your templates. Habits already created from it are not affected.</value>
   </data>
   <data name="Editor.ResetTime.Warning" xml:space="preserve">
-    <value>Changing the reset time re-reads your whole history: past days are re-assigned to the new day boundary.</value>
+    <value>What you record before this time counts for the day before. Leave it empty to use the group's or the app's. Changing it re-reads past days too.</value>
   </data>
   <data name="Editor.Schedule.Monthly" xml:space="preserve">
-    <value>Monthly</value>
-  </data>
-  <data name="Editor.Schedule.Custom" xml:space="preserve">
-    <value>Custom</value>
-  </data>
-  <data name="Editor.GoalPeriod.Fixed" xml:space="preserve">
-    <value>Fixed dates</value>
-  </data>
-  <data name="Editor.GoalPeriod.Rolling" xml:space="preserve">
-    <value>Rolling days</value>
-  </data>
-  <data name="Editor.GoalPeriod.Open" xml:space="preserve">
-    <value>Open</value>
+    <value>Days of the month</value>
   </data>
   <data name="Editor.Error.FixedDatesRequired" xml:space="preserve">
-    <value>A fixed-dates goal needs a start and an end date.</value>
+    <value>Pick both the first and the last day.</value>
   </data>
   <data name="Editor.MetricType.Integer" xml:space="preserve">
     <value>Whole number</value>
@@ -1794,14 +1616,8 @@ Details: {0}</value>
   <data name="Editor.TimerMode.Stopwatch" xml:space="preserve">
     <value>Stopwatch</value>
   </data>
-  <data name="Editor.TimerMode.Countdown" xml:space="preserve">
-    <value>Countdown</value>
-  </data>
-  <data name="Editor.TimerMode.Primary" xml:space="preserve">
-    <value>Main timer</value>
-  </data>
   <data name="Editor.TimerMode.Session" xml:space="preserve">
-    <value>Session (segments)</value>
+    <value>Intervals (segments)</value>
   </data>
   <data name="Editor.AiSharing.None" xml:space="preserve">
     <value>Off: nothing is shared</value>
@@ -1815,32 +1631,14 @@ Details: {0}</value>
   <data name="Dialog.NotLocalFile" xml:space="preserve">
     <value>Only files stored on this computer can be used here.</value>
   </data>
-  <data name="Settings.DataAndBackup" xml:space="preserve">
-    <value>Data &amp; backup</value>
-  </data>
-  <data name="Settings.DeviceKey.Remembered" xml:space="preserve">
-    <value>The database key is remembered on this device.</value>
-  </data>
-  <data name="Settings.DeviceKey.NotRemembered" xml:space="preserve">
-    <value>The database key isn't remembered: Recordum asks for the passphrase at every start.</value>
-  </data>
-  <data name="Settings.DeviceKey.Forget" xml:space="preserve">
-    <value>Forget on this device</value>
-  </data>
-  <data name="Settings.DeviceKey.ForgetConfirm" xml:space="preserve">
-    <value>Forget the database key on this device? Recordum will ask for the passphrase at every start.</value>
-  </data>
   <data name="Backup.Settings.SelfDisabledWarning" xml:space="preserve">
-    <value>Auto-backup was switched off because its passphrase couldn't be read. Set it again to turn auto-backup back on.</value>
+    <value>Automatic backup isn't running: it needs its passphrase. Set it and backups start on their own.</value>
   </data>
   <data name="Backup.Settings.TestDisabled" xml:space="preserve">
     <value>Auto-backup is off, so nothing was created.</value>
   </data>
-  <data name="Backup.Settings.TestNotDue" xml:space="preserve">
-    <value>No backup is due yet: the next one runs on schedule.</value>
-  </data>
   <data name="Backup.Settings.TestCreated" xml:space="preserve">
-    <value>Auto-backup created.</value>
+    <value>Done. It's in the history below.</value>
   </data>
   <data name="Backup.Settings.KeyringUnavailable" xml:space="preserve">
     <value>The system keyring couldn't be reached. Try again, or check that it is unlocked.</value>
@@ -1986,20 +1784,14 @@ Details: {0}</value>
   <data name="Home.NewMenu.Label" xml:space="preserve">
     <value>New</value>
   </data>
-  <data name="Rail.Diary.ComingSoon" xml:space="preserve">
-    <value>Diary — coming soon</value>
-  </data>
-  <data name="Rail.Stats.ComingSoon" xml:space="preserve">
-    <value>Statistics — coming soon</value>
-  </data>
   <data name="Unlock.LostPassphrase" xml:space="preserve">
     <value>If you forget the passphrase, your data cannot be recovered: that is the price of encryption.</value>
   </data>
   <data name="Figures.CurrentStreak" xml:space="preserve">
-    <value>current streak</value>
+    <value>days in a row</value>
   </data>
   <data name="Figures.BestStreak" xml:space="preserve">
-    <value>best streak</value>
+    <value>best, days</value>
   </data>
   <data name="Figures.Pct30" xml:space="preserve">
     <value>last 30 days</value>
@@ -2014,7 +1806,7 @@ Details: {0}</value>
     <value>30-day average</value>
   </data>
   <data name="Figures.GoalStreak" xml:space="preserve">
-    <value>goal streak</value>
+    <value>days on goal</value>
   </data>
   <data name="Figures.Trend" xml:space="preserve">
     <value>trend</value>
@@ -2026,7 +1818,7 @@ Details: {0}</value>
     <value>entries this week</value>
   </data>
   <data name="Figures.Streak" xml:space="preserve">
-    <value>streak</value>
+    <value>days in a row</value>
   </data>
   <data name="Figures.Entries" xml:space="preserve">
     <value>entries</value>
@@ -2104,7 +1896,7 @@ Details: {0}</value>
     <value>Every {0} days</value>
   </data>
   <data name="Schedule.Monthly" xml:space="preserve">
-    <value>Monthly</value>
+    <value>Every month, days {0}</value>
   </data>
   <data name="Head.UsualHour" xml:space="preserve">
     <value>usually around {0}</value>
@@ -2196,9 +1988,6 @@ Details: {0}</value>
   <data name="Group.Figures.CompleteRun" xml:space="preserve">
     <value>complete days in a row</value>
   </data>
-  <data name="Group.Figures.Goal" xml:space="preserve">
-    <value>group goal</value>
-  </data>
   <data name="Group.Figures.MostSkipped" xml:space="preserve">
     <value>most skipped</value>
   </data>
@@ -2221,10 +2010,7 @@ Details: {0}</value>
     <value>Show weeks</value>
   </data>
   <data name="Group.Map.Legend" xml:space="preserve">
-    <value>intensity = how many children that day; full = all</value>
-  </data>
-  <data name="Editor.Summary.Custom" xml:space="preserve">
-    <value>Custom</value>
+    <value>The fuller the color, the more of the group's habits you did that day. Full means all the planned ones.</value>
   </data>
   <data name="Editor.Summary.NoGoal" xml:space="preserve">
     <value>No goal</value>
@@ -2244,9 +2030,6 @@ Details: {0}</value>
   <data name="Editor.Summary.NoTags" xml:space="preserve">
     <value>No tags</value>
   </data>
-  <data name="Editor.Summary.ComingSoon" xml:space="preserve">
-    <value>Coming soon</value>
-  </data>
   <data name="Editor.Summary.MultiplePerDay" xml:space="preserve">
     <value>Several times a day</value>
   </data>
@@ -2254,7 +2037,7 @@ Details: {0}</value>
     <value>Once a day</value>
   </data>
   <data name="Editor.Block.Identity" xml:space="preserve">
-    <value>Who it is</value>
+    <value>What it is</value>
   </data>
   <data name="Editor.Block.Record" xml:space="preserve">
     <value>What you record</value>
@@ -2278,7 +2061,7 @@ Details: {0}</value>
     <value>Reorder and move habits from Home.</value>
   </data>
   <data name="Editor.Help.Registration.Repeatable" xml:space="preserve">
-    <value>A day can hold several separate entries (a night and a nap, two runs), each in its own series.</value>
+    <value>A day can hold several separate records (a night and a nap, two runs), each with its own values.</value>
   </data>
   <data name="Editor.Help.Timer.Integrated" xml:space="preserve">
     <value>Shows a timer on the habit's screen, to start and stop while you do it.</value>
@@ -2286,50 +2069,47 @@ Details: {0}</value>
   <data name="Editor.Help.Timer.Rest" xml:space="preserve">
     <value>A rest segment is the pause between the work segments.</value>
   </data>
-  <data name="Editor.Help.Timer.AutoPrompt" xml:space="preserve">
-    <value>Coming soon: it has no effect yet.</value>
-  </data>
   <data name="Template.Official.01.Name" xml:space="preserve">
     <value>Morning routine</value>
   </data>
   <data name="Template.Official.01.Description" xml:space="preserve">
-    <value>A daily action habit to anchor your morning routine.</value>
+    <value>A daily habit that gives your morning some structure.</value>
   </data>
   <data name="Template.Official.02.Name" xml:space="preserve">
     <value>Workout log</value>
   </data>
   <data name="Template.Official.02.Description" xml:space="preserve">
-    <value>Session-mode habit for logging gym workouts with Work/Rest segments.</value>
+    <value>Time your gym workouts, split into work and rest, with reps and weight.</value>
   </data>
   <data name="Template.Official.03.Name" xml:space="preserve">
     <value>Daily journal</value>
   </data>
   <data name="Template.Official.03.Description" xml:space="preserve">
-    <value>A free-form Markdown journal entry, one per day.</value>
+    <value>A blank page for every day: write whatever you like.</value>
   </data>
   <data name="Template.Official.04.Name" xml:space="preserve">
     <value>Water intake</value>
   </data>
   <data name="Template.Official.04.Description" xml:space="preserve">
-    <value>Track daily water consumption in litres with a 2L goal.</value>
+    <value>Record the water you drink each day, in liters, with a goal of 2 l.</value>
   </data>
   <data name="Template.Official.05.Name" xml:space="preserve">
     <value>Sleep tracker</value>
   </data>
   <data name="Template.Official.05.Description" xml:space="preserve">
-    <value>Log hours slept and subjective sleep quality each morning.</value>
+    <value>Each morning, record how many hours you slept and how well.</value>
   </data>
   <data name="Template.Official.06.Name" xml:space="preserve">
     <value>Stop smoking</value>
   </data>
   <data name="Template.Official.06.Description" xml:space="preserve">
-    <value>Resistance habit that tracks abstinence time since last cigarette.</value>
+    <value>Counts the time since your last cigarette.</value>
   </data>
   <data name="Template.Official.07.Name" xml:space="preserve">
     <value>Mood tracker</value>
   </data>
   <data name="Template.Official.07.Description" xml:space="preserve">
-    <value>Daily mood state on a 1–5 labelled scale.</value>
+    <value>Your mood each day, on a scale from 1 to 5.</value>
   </data>
   <data name="Template.Official.08.Name" xml:space="preserve">
     <value>Food diary</value>
@@ -2443,10 +2223,10 @@ Details: {0}</value>
     <value>{0}, between {1} and {2}</value>
   </data>
   <data name="Unit.km.Name" xml:space="preserve">
-    <value>Kilometre</value>
+    <value>Kilometer</value>
   </data>
   <data name="Unit.m.Name" xml:space="preserve">
-    <value>Metre</value>
+    <value>Meter</value>
   </data>
   <data name="Unit.kg.Name" xml:space="preserve">
     <value>Kilogram</value>
@@ -2455,10 +2235,10 @@ Details: {0}</value>
     <value>Gram</value>
   </data>
   <data name="Unit.ml.Name" xml:space="preserve">
-    <value>Millilitre</value>
+    <value>Milliliter</value>
   </data>
   <data name="Unit.l.Name" xml:space="preserve">
-    <value>Litre</value>
+    <value>Liter</value>
   </data>
   <data name="Unit.kcal.Name" xml:space="preserve">
     <value>Kilocalorie</value>
@@ -2503,13 +2283,13 @@ Details: {0}</value>
     <value>Behaves like: **{0}** · changes by itself with what you record</value>
   </data>
   <data name="HabitBuilder.Tile.Quantity.Hint" xml:space="preserve">
-    <value>A number with a unit: litres, kilometres, pages</value>
+    <value>A number with a unit: liters, kilometers, pages</value>
   </data>
   <data name="HabitBuilder.Tile.Time.Hint" xml:space="preserve">
     <value>A duration: how long it took</value>
   </data>
   <data name="HabitBuilder.Tile.Scale.Hint" xml:space="preserve">
-    <value>A value on a labelled scale: mood, pain</value>
+    <value>A value on a scale with names: mood, pain</value>
   </data>
   <data name="HabitBuilder.Tile.Text.Hint" xml:space="preserve">
     <value>Free text: a note, a journal entry</value>
@@ -2524,16 +2304,13 @@ Details: {0}</value>
     <value>Not with an abstinence: it records the relapses</value>
   </data>
   <data name="HabitBuilder.Tile.Disabled.TextWithMeasures" xml:space="preserve">
-    <value>Text goes with a duration only: remove quantities and scales first</value>
+    <value>Text stands alone: remove the other fields first</value>
   </data>
   <data name="HabitBuilder.Tile.Disabled.Journal" xml:space="preserve">
-    <value>Not in a journal: next to the text, only a duration</value>
-  </data>
-  <data name="HabitBuilder.Tile.Disabled.JournalTime" xml:space="preserve">
-    <value>A journal holds a single duration</value>
+    <value>Not in a journal: to measure something, add another habit</value>
   </data>
   <data name="HabitBuilder.AddSession" xml:space="preserve">
-    <value>+ Timed session</value>
+    <value>Intervals</value>
   </data>
   <data name="HabitBuilder.CounterBlock.Help" xml:space="preserve">
     <value>No fields to fill in: one tap adds one.</value>
@@ -2560,19 +2337,13 @@ Details: {0}</value>
     <value>{0}: give a number above zero.</value>
   </data>
   <data name="HabitBuilder.Blocked.Tolerance" xml:space="preserve">
-    <value>The streak tolerance goes from 1 to 1440 minutes (in Advanced).</value>
+    <value>The streak tolerance goes from 1 to 1440 minutes.</value>
   </data>
   <data name="HabitBuilder.Blocked.Rest" xml:space="preserve">
-    <value>The rest must be longer than zero seconds (in Advanced).</value>
+    <value>The rest must be longer than zero seconds.</value>
   </data>
   <data name="HabitBuilder.Blocked.Schedule" xml:space="preserve">
     <value>Complete the schedule: the days, or how many times.</value>
-  </data>
-  <data name="HabitBuilder.Goal.RollingRow" xml:space="preserve">
-    <value>Count over the last {0} days</value>
-  </data>
-  <data name="HabitBuilder.Goal.RollingRow.Help" xml:space="preserve">
-    <value>Empty: everything since the start counts. With a number, only those last days count, and the window moves on each day.</value>
   </data>
   <data name="HabitBuilder.Blocked.NotANumber" xml:space="preserve">
     <value>{0}: that is not a whole number.</value>
@@ -2702,5 +2473,2057 @@ Details: {0}</value>
   </data>
   <data name="Scale.Error.Precision" xml:space="preserve">
     <value>Values with decimals are already recorded</value>
+  </data>
+  <data name="Sync.AutoMerge.Label" xml:space="preserve">
+    <value>Sync automatically</value>
+  </data>
+  <data name="Sync.AutoMerge.Hint" xml:space="preserve">
+    <value>When the app opens, when you come back to it and every 5 minutes. Off: only with “Sync now”.</value>
+  </data>
+  <data name="Sync.MergeNow.Label" xml:space="preserve">
+    <value>Sync now</value>
+  </data>
+  <data name="Sync.MergeNow.Hint" xml:space="preserve">
+    <value>Reads the other devices' files right away and updates yours.</value>
+  </data>
+  <data name="Sync.IncludePhotos.Label" xml:space="preserve">
+    <value>Sync photos too</value>
+  </data>
+  <data name="Sync.IncludePhotos.Hint" xml:space="preserve">
+    <value>Off: only thumbnails travel, and photos taken here stay only here.</value>
+  </data>
+  <data name="Sync.Folder.Label" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="Sync.Folder.Hint" xml:space="preserve">
+    <value>The folder your cloud service keeps in step. Each device writes its own file there.</value>
+  </data>
+  <data name="Sync.Folder.Choose" xml:space="preserve">
+    <value>Choose…</value>
+  </data>
+  <data name="Sync.Folder.None" xml:space="preserve">
+    <value>No folder chosen</value>
+  </data>
+  <data name="Sync.Passphrase.Label" xml:space="preserve">
+    <value>Sync passphrase</value>
+  </data>
+  <data name="Sync.Passphrase.Hint" xml:space="preserve">
+    <value>The same on every device. It stays on this device and never travels.</value>
+  </data>
+  <data name="Sync.Passphrase.Set" xml:space="preserve">
+    <value>Set…</value>
+  </data>
+  <data name="Sync.Plain.Label" xml:space="preserve">
+    <value>Open in plain / Re-encrypt</value>
+  </data>
+  <data name="Sync.Plain.Hint" xml:space="preserve">
+    <value>To read or edit the file with other programs. The plain ZIP goes only where you choose.</value>
+  </data>
+  <data name="Sync.Plain.Export" xml:space="preserve">
+    <value>Open in plain…</value>
+  </data>
+  <data name="Sync.Plain.Reencrypt" xml:space="preserve">
+    <value>Re-encrypt…</value>
+  </data>
+  <data name="Sync.Disconnect.Label" xml:space="preserve">
+    <value>Disconnect this device</value>
+  </data>
+  <data name="Sync.Disconnect.Hint" xml:space="preserve">
+    <value>Stops syncing. The data stays here; its last file stays in the folder.</value>
+  </data>
+  <data name="Sync.Join.Label" xml:space="preserve">
+    <value>Connect this device</value>
+  </data>
+  <data name="Sync.Join.Hint" xml:space="preserve">
+    <value>This device already has data of its own. In both cases a backup is made first, protected by the sync passphrase.</value>
+  </data>
+  <data name="Sync.Join.StartFromOthers" xml:space="preserve">
+    <value>Start from the other devices' data</value>
+  </data>
+  <data name="Sync.Join.StartFromOthers.Hint" xml:space="preserve">
+    <value>Recommended: this device's data goes into a backup and is not merged.</value>
+  </data>
+  <data name="Sync.Join.KeepBoth" xml:space="preserve">
+    <value>Keep this device's data too</value>
+  </data>
+  <data name="Sync.Join.KeepBoth.Hint" xml:space="preserve">
+    <value>Everything is merged; any duplicates are yours to tidy up.</value>
+  </data>
+  <data name="Sync.Join.Confirm.Title" xml:space="preserve">
+    <value>Start from the other devices' data?</value>
+  </data>
+  <data name="Sync.Join.Confirm.Message" xml:space="preserve">
+    <value>This device's data goes into a backup, protected by the sync passphrase, and is replaced by the other devices' data.</value>
+  </data>
+  <data name="Sync.Status.Label" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Sync.Status.Hint" xml:space="preserve">
+    <value>When the last sync ran and when each device last wrote its file.</value>
+  </data>
+  <data name="Sync.Status.LastRun" xml:space="preserve">
+    <value>Last sync: {0}</value>
+  </data>
+  <data name="Sync.Status.Never" xml:space="preserve">
+    <value>Not synced yet</value>
+  </data>
+  <data name="Sync.Status.Peer" xml:space="preserve">
+    <value>{0} — file from {1}</value>
+  </data>
+  <data name="Sync.Status.Problem.CannotOpen" xml:space="preserve">
+    <value>{0}'s file won't open: the passphrase changed or the file hasn't fully arrived yet.</value>
+  </data>
+  <data name="Sync.Status.Problem.NewerFormat" xml:space="preserve">
+    <value>Update Recordum on {0}.</value>
+  </data>
+  <data name="Sync.Status.Problem.BrokenFile" xml:space="preserve">
+    <value>{0}'s file is damaged: was it edited by hand?</value>
+  </data>
+  <data name="Sync.Status.Problem.SameIdentity" xml:space="preserve">
+    <value>Two devices have the same identity: restore a backup on one of them or disconnect it.</value>
+  </data>
+  <data name="Sync.Status.Conflicts" xml:space="preserve">
+    <value>Entries to tidy up: {0}</value>
+  </data>
+  <data name="Sync.Status.FileSize" xml:space="preserve">
+    <value>Your file: {0}</value>
+  </data>
+  <data name="Restore.SyncActiveNote" xml:space="preserve">
+    <value>The other devices don't go back: this one rejoins the sync as a new device.</value>
+  </data>
+  <data name="Sync.Join.NoPeerFile" xml:space="preserve">
+    <value>No other device's file opens in the folder: check the passphrase, or wait until the files have fully arrived.</value>
+  </data>
+  <data name="Sync.Join.MissingConfiguration" xml:space="preserve">
+    <value>Choose the folder and set the sync passphrase first.</value>
+  </data>
+  <data name="Notes.Photo.OriginalOn" xml:space="preserve">
+    <value>Original on {0}</value>
+  </data>
+  <data name="Notes.Photo.OriginalElsewhere" xml:space="preserve">
+    <value>Original on another device</value>
+  </data>
+  <data name="Sync.Items.One" xml:space="preserve">
+    <value>1 item to fix</value>
+  </data>
+  <data name="Sync.Items.Many" xml:space="preserve">
+    <value>{0} items to fix</value>
+  </data>
+  <data name="Sync.Items.Hint" xml:space="preserve">
+    <value>Tap an item to open it. A marked block stays until you remove it from the text.</value>
+  </data>
+  <data name="Sync.Items.Kind.Note" xml:space="preserve">
+    <value>Note with two versions</value>
+  </data>
+  <data name="Sync.Items.Kind.DiaryEntry" xml:space="preserve">
+    <value>Diary entry with two versions</value>
+  </data>
+  <data name="Sync.Items.Kind.RecordNote" xml:space="preserve">
+    <value>Record note with two versions</value>
+  </data>
+  <data name="Sync.Items.Kind.RepairedPeriod" xml:space="preserve">
+    <value>Duplicate period, closed by the merge</value>
+  </data>
+  <data name="Sync.Items.RepairedPeriod.Detail" xml:space="preserve">
+    <value>It was open on another device too; it stays with its notes.</value>
+  </data>
+  <data name="Sync.Items.Accept" xml:space="preserve">
+    <value>That's fine</value>
+  </data>
+  <data name="Startup.CopyDetails" xml:space="preserve">
+    <value>Copy details</value>
+  </data>
+  <data name="Phone.Tab.Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Phone.Tab.Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="Phone.Tab.Statistics" xml:space="preserve">
+    <value>Statistics</value>
+  </data>
+  <data name="Phone.Tab.Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Phone.ComingSoon" xml:space="preserve">
+    <value>Coming soon</value>
+  </data>
+  <data name="Phone.Search.ComingSoon" xml:space="preserve">
+    <value>Search across everything is on its way. For now, use the lens on Today.</value>
+  </data>
+  <data name="Phone.Statistics.ComingSoon" xml:space="preserve">
+    <value>Charts are built on the computer. You'll be able to view them here.</value>
+  </data>
+  <data name="Dialog.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Confirm.Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Confirm.Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="Confirm.Uncheck" xml:space="preserve">
+    <value>Remove check</value>
+  </data>
+  <data name="Confirm.Disconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="Confirm.UseTheirData" xml:space="preserve">
+    <value>Use their data</value>
+  </data>
+  <data name="Phone.Habit.Record" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="Phone.Settings.LastBackup" xml:space="preserve">
+    <value>Last backup {0}</value>
+  </data>
+  <data name="Phone.Settings.NoBackup" xml:space="preserve">
+    <value>No backup yet</value>
+  </data>
+  <data name="Settings.Category.Security" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="Biometric.Title" xml:space="preserve">
+    <value>Unlock Recordum</value>
+  </data>
+  <data name="Biometric.Subtitle" xml:space="preserve">
+    <value>Use your fingerprint to open your data</value>
+  </data>
+  <data name="Biometric.UsePassphrase" xml:space="preserve">
+    <value>Use the passphrase</value>
+  </data>
+  <data name="Biometric.Subtitle.ScreenLock" xml:space="preserve">
+    <value>Use your phone's fingerprint or PIN</value>
+  </data>
+  <data name="Unlock.Declined.Cancelled" xml:space="preserve">
+    <value>Unlock canceled: type the passphrase, or try again.</value>
+  </data>
+  <data name="Unlock.Declined.KeyInvalidated" xml:space="preserve">
+    <value>A new fingerprint was added to the phone, so the saved key no longer opens Recordum. Type the passphrase once to turn the fingerprint back on.</value>
+  </data>
+  <data name="Unlock.Declined.KeyInvalidated.ScreenLock" xml:space="preserve">
+    <value>The phone's screen lock changed, so the saved key no longer opens Recordum. Type the passphrase once to turn it back on.</value>
+  </data>
+  <data name="Unlock.Declined.TooManyAttempts" xml:space="preserve">
+    <value>Too many attempts: the phone has paused the fingerprint for a while. Type the passphrase.</value>
+  </data>
+  <data name="Unlock.Declined.Unavailable" xml:space="preserve">
+    <value>The phone's keystore is not available right now. Type the passphrase.</value>
+  </data>
+  <data name="Unlock.Biometric.Enable" xml:space="preserve">
+    <value>Open with my fingerprint</value>
+  </data>
+  <data name="Unlock.ScreenLock.Enable" xml:space="preserve">
+    <value>Open with the phone's screen lock (fingerprint or PIN)</value>
+  </data>
+  <data name="Unlock.Biometric.ReEnable" xml:space="preserve">
+    <value>Turn the fingerprint back on</value>
+  </data>
+  <data name="Unlock.Biometric.Fallback" xml:space="preserve">
+    <value>The passphrase always works, if the phone can't unlock.</value>
+  </data>
+  <data name="Unlock.RetryBiometric" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Phone.Backup.ChooseDestination" xml:space="preserve">
+    <value>Choose where to save…</value>
+  </data>
+  <data name="Phone.Backup.NoDestination" xml:space="preserve">
+    <value>No place chosen yet</value>
+  </data>
+  <data name="Phone.Restore.ChooseFile" xml:space="preserve">
+    <value>Choose the backup file…</value>
+  </data>
+  <data name="Phone.Restore.NoFile" xml:space="preserve">
+    <value>No file chosen yet</value>
+  </data>
+  <data name="Phone.Diary.Placeholder" xml:space="preserve">
+    <value>Write…</value>
+  </data>
+  <data name="Phone.Note.Placeholder" xml:space="preserve">
+    <value>Write your note…</value>
+  </data>
+  <data name="Phone.Note.Back" xml:space="preserve">
+    <value>Back to notes</value>
+  </data>
+  <data name="Phone.Diary.DraftSaved" xml:space="preserve">
+    <value>{0} · draft saved</value>
+  </data>
+  <data name="Phone.Diary.DraftSaving" xml:space="preserve">
+    <value>{0} · saving…</value>
+  </data>
+  <data name="Phone.Diary.Toolbar.Heading" xml:space="preserve">
+    <value>Heading</value>
+  </data>
+  <data name="Phone.Diary.Toolbar.Bold" xml:space="preserve">
+    <value>Bold</value>
+  </data>
+  <data name="Phone.Diary.Toolbar.Italic" xml:space="preserve">
+    <value>Italic</value>
+  </data>
+  <data name="Phone.Diary.Toolbar.BulletList" xml:space="preserve">
+    <value>Bullet list</value>
+  </data>
+  <data name="Phone.Diary.Toolbar.Tag" xml:space="preserve">
+    <value>Insert tag</value>
+  </data>
+  <data name="Security.Group.Opening" xml:space="preserve">
+    <value>Opening</value>
+  </data>
+  <data name="Security.Mode.Biometric" xml:space="preserve">
+    <value>With fingerprint</value>
+  </data>
+  <data name="Security.Mode.Biometric.Hint" xml:space="preserve">
+    <value>Only the fingerprint, not the PIN. Your passphrase stays as the fallback.</value>
+  </data>
+  <data name="Security.Mode.ScreenLock" xml:space="preserve">
+    <value>With screen lock</value>
+  </data>
+  <data name="Security.Mode.ScreenLock.Hint" xml:space="preserve">
+    <value>Fingerprint or the phone's PIN, as when you unlock it. Your passphrase stays as the fallback.</value>
+  </data>
+  <data name="Security.Mode.Remembered" xml:space="preserve">
+    <value>Without asking</value>
+  </data>
+  <data name="Security.Mode.Remembered.Hint" xml:space="preserve">
+    <value>The phone's screen lock is enough. Your data stays encrypted on disk.</value>
+  </data>
+  <data name="Security.Mode.Passphrase" xml:space="preserve">
+    <value>Passphrase every time</value>
+  </data>
+  <data name="Security.Mode.Passphrase.Hint" xml:space="preserve">
+    <value>The most locked down. About a second longer to open.</value>
+  </data>
+  <data name="Security.ModeChangeFailed" xml:space="preserve">
+    <value>Couldn't change how Recordum opens. Nothing was changed; try again.</value>
+  </data>
+  <data name="Security.Group.WhileUsing" xml:space="preserve">
+    <value>While you use it</value>
+  </data>
+  <data name="Security.Relock" xml:space="preserve">
+    <value>Lock again</value>
+  </data>
+  <data name="Security.Relock.Hint" xml:space="preserve">
+    <value>When you come back after leaving, it asks again.</value>
+  </data>
+  <data name="Security.Relock.Immediately" xml:space="preserve">
+    <value>Immediately</value>
+  </data>
+  <data name="Security.Relock.OneMinute" xml:space="preserve">
+    <value>After 1 minute</value>
+  </data>
+  <data name="Security.Relock.Minutes" xml:space="preserve">
+    <value>After {0} minutes</value>
+  </data>
+  <data name="Security.Relock.OnClose" xml:space="preserve">
+    <value>Only when the app closes</value>
+  </data>
+  <data name="Security.Relock.OnClose.Hint" xml:space="preserve">
+    <value>While Android keeps it open, it stays unlocked.</value>
+  </data>
+  <data name="Security.HideInRecents" xml:space="preserve">
+    <value>Hide in recent apps</value>
+  </data>
+  <data name="Security.HideInRecents.Hint" xml:space="preserve">
+    <value>The preview stays covered</value>
+  </data>
+  <data name="Security.Reminder" xml:space="preserve">
+    <value>Practice your passphrase</value>
+  </data>
+  <data name="Security.Reminder.Never" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="Security.Reminder.Weekly" xml:space="preserve">
+    <value>Every week</value>
+  </data>
+  <data name="Security.Reminder.TwoWeeks" xml:space="preserve">
+    <value>Every 2 weeks</value>
+  </data>
+  <data name="Security.Reminder.Monthly" xml:space="preserve">
+    <value>Every month</value>
+  </data>
+  <data name="Security.ChangePassphrase" xml:space="preserve">
+    <value>Change passphrase</value>
+  </data>
+  <data name="Reminder.Title" xml:space="preserve">
+    <value>Do you remember your passphrase?</value>
+  </data>
+  <data name="Reminder.Body" xml:space="preserve">
+    <value>With your fingerprint you never type it, and it's easy to forget. If one day the fingerprint isn't enough, without the passphrase your data is lost.</value>
+  </data>
+  <data name="Reminder.Check" xml:space="preserve">
+    <value>Check</value>
+  </data>
+  <data name="Reminder.NotNow" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="Reminder.Right" xml:space="preserve">
+    <value>That's the one.</value>
+  </data>
+  <data name="Reminder.Wrong" xml:space="preserve">
+    <value>That's not it. Try again.</value>
+  </data>
+  <data name="Lock.Title" xml:space="preserve">
+    <value>Recordum is locked</value>
+  </data>
+  <data name="Lock.Unlock" xml:space="preserve">
+    <value>Unlock</value>
+  </data>
+  <data name="Lock.TooManyAttempts" xml:space="preserve">
+    <value>Too many wrong attempts. Try again in {0} s.</value>
+  </data>
+  <data name="Security.Confirm.Title" xml:space="preserve">
+    <value>Confirm it's you</value>
+  </data>
+  <data name="Security.Confirm.Message" xml:space="preserve">
+    <value>You're lowering the protection. Enter your passphrase to continue.</value>
+  </data>
+  <data name="Security.Confirm.Submit" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="Undo.Action" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Undo.Checked" xml:space="preserve">
+    <value>{0} · done</value>
+  </data>
+  <data name="Undo.Counter" xml:space="preserve">
+    <value>{0} · {1} today</value>
+  </data>
+  <data name="Undo.CounterOnDay" xml:space="preserve">
+    <value>{0} · {1} on {2}</value>
+  </data>
+  <data name="Undo.Session" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Undo.AbstinenceStarted" xml:space="preserve">
+    <value>{0} · started</value>
+  </data>
+  <data name="Sheet.Today" xml:space="preserve">
+    <value>today</value>
+  </data>
+  <data name="Sheet.NotePlaceholder" xml:space="preserve">
+    <value>A note for this day…</value>
+  </data>
+  <data name="Sheet.RecordHabit" xml:space="preserve">
+    <value>Record {0}</value>
+  </data>
+  <data name="Abstinence.Error.Future" xml:space="preserve">
+    <value>You can't log a relapse in the future.</value>
+  </data>
+  <data name="Abstinence.Error.BeforeStartTime" xml:space="preserve">
+    <value>The relapse time must be after the start of the period.</value>
+  </data>
+  <data name="Sheet.Series.Next" xml:space="preserve">
+    <value>Set {0}</value>
+  </data>
+  <data name="Sheet.Series.Logged" xml:space="preserve">
+    <value>set {0}</value>
+  </data>
+  <data name="Sheet.Series.Add" xml:space="preserve">
+    <value>Add set {0}</value>
+  </data>
+  <data name="Sheet.Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Sheet.Relapse.FreeFor" xml:space="preserve">
+    <value>free for {0}</value>
+  </data>
+  <data name="Sheet.Relapse.When" xml:space="preserve">
+    <value>When</value>
+  </data>
+  <data name="Sheet.Relapse.Now" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="Sheet.Relapse.NowAt" xml:space="preserve">
+    <value>today at {0}</value>
+  </data>
+  <data name="Sheet.Relapse.Earlier" xml:space="preserve">
+    <value>Earlier…</value>
+  </data>
+  <data name="Sheet.Relapse.EarlierHint" xml:space="preserve">
+    <value>pick day and time</value>
+  </data>
+  <data name="Sheet.Relapse.NotePlaceholder" xml:space="preserve">
+    <value>A note, if you want…</value>
+  </data>
+  <data name="Sheet.Relapse.Record" xml:space="preserve">
+    <value>Log the relapse</value>
+  </data>
+  <data name="Sheet.Relapse.PickDayTime" xml:space="preserve">
+    <value>Pick a day and a time.</value>
+  </data>
+  <data name="Schedule.Free" xml:space="preserve">
+    <value>Free (history only)</value>
+  </data>
+  <data name="Schedule.Free.Help" xml:space="preserve">
+    <value>No days in a row, never due.</value>
+  </data>
+  <data name="Schedule.Free.Short" xml:space="preserve">
+    <value>Free</value>
+  </data>
+  <data name="Home.KeyFigure.LastSeen.Today" xml:space="preserve">
+    <value>today</value>
+  </data>
+  <data name="Home.KeyFigure.LastSeen.Yesterday" xml:space="preserve">
+    <value>yesterday</value>
+  </data>
+  <data name="Home.KeyFigure.LastSeen.DaysAgo" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="Home.KeyFigure.LastSeen.Never" xml:space="preserve">
+    <value>never</value>
+  </data>
+  <data name="Figures.LastSeen" xml:space="preserve">
+    <value>Last time</value>
+  </data>
+  <data name="Figures.ThisWeek" xml:space="preserve">
+    <value>This week</value>
+  </data>
+  <data name="Sessions.Count.One" xml:space="preserve">
+    <value>1 session</value>
+  </data>
+  <data name="Sessions.Count.Many" xml:space="preserve">
+    <value>{0} sessions</value>
+  </data>
+  <data name="Sessions.Count.None" xml:space="preserve">
+    <value>no sessions</value>
+  </data>
+  <data name="Sessions.AddDuration" xml:space="preserve">
+    <value>add duration</value>
+  </data>
+  <data name="Sessions.Edit.Title" xml:space="preserve">
+    <value>Edit session {0}</value>
+  </data>
+  <data name="Sessions.Edit.Duration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="Sessions.Edit.DurationHint" xml:space="preserve">
+    <value>minutes, or 1.30</value>
+  </data>
+  <data name="Sessions.Edit.TimeHint" xml:space="preserve">
+    <value>start, e.g. 9:30</value>
+  </data>
+  <data name="Sessions.Edit.Time" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="Sessions.Edit.Delete" xml:space="preserve">
+    <value>Delete session</value>
+  </data>
+  <data name="Sessions.Add" xml:space="preserve">
+    <value>Add session</value>
+  </data>
+  <data name="Sessions.Toggle.Start" xml:space="preserve">
+    <value>Start session</value>
+  </data>
+  <data name="Sessions.Toggle.Stop" xml:space="preserve">
+    <value>Stop session</value>
+  </data>
+  <data name="Sessions.Delete.Confirm" xml:space="preserve">
+    <value>Delete this session?</value>
+  </data>
+  <data name="HabitBuilder.CountHow" xml:space="preserve">
+    <value>How do you count?</value>
+  </data>
+  <data name="HabitBuilder.CountHow.Times" xml:space="preserve">
+    <value>Times</value>
+  </data>
+  <data name="HabitBuilder.CountHow.Sessions" xml:space="preserve">
+    <value>Sessions with duration</value>
+  </data>
+  <data name="HabitBuilder.CountHow.Values" xml:space="preserve">
+    <value>Values</value>
+  </data>
+  <data name="HabitBuilder.Field.TimeInSessions.Hint" xml:space="preserve">
+    <value>Sessions already record their duration.</value>
+  </data>
+  <data name="Editor.HomeRow.KF.LastSeen" xml:space="preserve">
+    <value>Last time</value>
+  </data>
+  <data name="Editor.HomeRow.KF.SessionsToday" xml:space="preserve">
+    <value>Sessions today</value>
+  </data>
+  <data name="Sessions.LastWeeks" xml:space="preserve">
+    <value>Last weeks</value>
+  </data>
+  <data name="Sessions.QuickDuration.Min15" xml:space="preserve">
+    <value>+15 min</value>
+  </data>
+  <data name="Sessions.QuickDuration.Min30" xml:space="preserve">
+    <value>+30 min</value>
+  </data>
+  <data name="Sessions.QuickDuration.Hour1" xml:space="preserve">
+    <value>+1 h</value>
+  </data>
+  <data name="HabitBuilder.CountHow.Help" xml:space="preserve">
+    <value>Start and stop it from its row, or tap today's number to add one. Each session keeps its duration. You can add more fields (e.g. chapter).</value>
+  </data>
+  <data name="Sessions.Edit.OutOfDay" xml:space="preserve">
+    <value>This change would move the session to another day.</value>
+  </data>
+  <data name="Figures.Value.Seconds" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="HabitBuilder.CountHow.Values.Hint" xml:space="preserve">
+    <value>Add a Quantity or Time field under &quot;What you record&quot;.</value>
+  </data>
+  <data name="Home.TodayIncrement.Tip" xml:space="preserve">
+    <value>Add one (+1)</value>
+  </data>
+  <data name="Settings.Category.Diary" xml:space="preserve">
+    <value>Diary and photos</value>
+  </data>
+  <data name="Settings.Category.About" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="Settings.Loading" xml:space="preserve">
+    <value>One moment…</value>
+  </data>
+  <data name="Settings.LoadFailed" xml:space="preserve">
+    <value>These settings couldn't be read. Open another page, then come back here to try again.</value>
+  </data>
+  <data name="Settings.Language.Hint" xml:space="preserve">
+    <value>The words of the app. What you write stays as you wrote it.</value>
+  </data>
+  <data name="Settings.General.DailyResetTime.Error" xml:space="preserve">
+    <value>Write a time, for example {0}.</value>
+  </data>
+  <data name="Security.Opening.WindowsAccount" xml:space="preserve">
+    <value>Your data is encrypted and opens with your Windows account: Recordum doesn't ask for a passphrase. To move it to another computer, use a backup.</value>
+  </data>
+  <data name="Security.Opening.NoKeyring" xml:space="preserve">
+    <value>This computer has no keyring to keep the key in, so Recordum asks for the passphrase every time it opens.</value>
+  </data>
+  <data name="Security.Mode.Remembered.Computer.Hint" xml:space="preserve">
+    <value>Your computer account is enough. Your data stays encrypted on disk.</value>
+  </data>
+  <data name="About.Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="About.Version.Commit" xml:space="preserve">
+    <value>Version {0} · build {1}</value>
+  </data>
+  <data name="About.License" xml:space="preserve">
+    <value>Open source, MIT license. No account and no server: what you record stays with you.</value>
+  </data>
+  <data name="About.DataFolder" xml:space="preserve">
+    <value>Data folder</value>
+  </data>
+  <data name="About.Shortcuts" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="About.Details" xml:space="preserve">
+    <value>Technical details</value>
+  </data>
+  <data name="About.Details.Hint" xml:space="preserve">
+    <value>For reporting a problem. They hold none of your habits and nothing you wrote.</value>
+  </data>
+  <data name="About.Details.Copy" xml:space="preserve">
+    <value>Copy the details</value>
+  </data>
+  <data name="About.Details.Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Shortcut.Key.Space" xml:space="preserve">
+    <value>Space</value>
+  </data>
+  <data name="Shortcut.Key.Enter" xml:space="preserve">
+    <value>Enter</value>
+  </data>
+  <data name="Shortcut.Key.Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Shortcut.Key.CtrlClick" xml:space="preserve">
+    <value>Ctrl+click</value>
+  </data>
+  <data name="Shortcut.MoveRows" xml:space="preserve">
+    <value>Move between habits</value>
+  </data>
+  <data name="Shortcut.ChangeDay" xml:space="preserve">
+    <value>Go to the day before or after</value>
+  </data>
+  <data name="Shortcut.Record" xml:space="preserve">
+    <value>Record the selected habit</value>
+  </data>
+  <data name="Shortcut.Open" xml:space="preserve">
+    <value>Open the selected habit</value>
+  </data>
+  <data name="Shortcut.New" xml:space="preserve">
+    <value>New habit or group</value>
+  </data>
+  <data name="Shortcut.Search" xml:space="preserve">
+    <value>Search among your habits</value>
+  </data>
+  <data name="Shortcut.Select" xml:space="preserve">
+    <value>Select several habits</value>
+  </data>
+  <data name="Shortcut.Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="Shortcut.Archive" xml:space="preserve">
+    <value>Archive, or bring back from the archive</value>
+  </data>
+  <data name="Shortcut.Trash" xml:space="preserve">
+    <value>Move to the trash; in the trash, delete forever</value>
+  </data>
+  <data name="Shortcut.Restore" xml:space="preserve">
+    <value>Restore from the trash</value>
+  </data>
+  <data name="Shortcut.Views" xml:space="preserve">
+    <value>Active, archive, trash</value>
+  </data>
+  <data name="Shortcut.CloseTab" xml:space="preserve">
+    <value>Close the open tab</value>
+  </data>
+  <data name="Shortcut.Settings" xml:space="preserve">
+    <value>Open the settings</value>
+  </data>
+  <data name="Shortcut.Back" xml:space="preserve">
+    <value>One step back: close the last column or leave full view</value>
+  </data>
+  <data name="Shortcut.BoldItalic" xml:space="preserve">
+    <value>Bold, italic (while writing)</value>
+  </data>
+  <data name="Settings.Photos.Hint" xml:space="preserve">
+    <value>How the photos you add to a diary entry are kept.</value>
+  </data>
+  <data name="Backup.Lead" xml:space="preserve">
+    <value>Your data stays on this device, encrypted. Backups are .recbak files protected by a passphrase of yours.</value>
+  </data>
+  <data name="Backup.Settings.Enabled.Hint" xml:space="preserve">
+    <value>An encrypted backup at regular intervals, without having to think about it.</value>
+  </data>
+  <data name="Backup.Settings.Retention.Hint" xml:space="preserve">
+    <value>The oldest ones are deleted on their own.</value>
+  </data>
+  <data name="Backup.Settings.Folder.Hint" xml:space="preserve">
+    <value>They are safer on another disk, or in a folder that gets copied elsewhere.</value>
+  </data>
+  <data name="Backup.Settings.Folder.Error" xml:space="preserve">
+    <value>Write the whole path, or choose the folder with Browse.</value>
+  </data>
+  <data name="Backup.Settings.Passphrase" xml:space="preserve">
+    <value>Backup passphrase</value>
+  </data>
+  <data name="Backup.Settings.Passphrase.Hint" xml:space="preserve">
+    <value>You need it to restore on another computer. If you lose it, the backups can't be opened.</value>
+  </data>
+  <data name="Backup.Settings.Passphrase.Set" xml:space="preserve">
+    <value>Set…</value>
+  </data>
+  <data name="Backup.Settings.Passphrase.Change" xml:space="preserve">
+    <value>Change…</value>
+  </data>
+  <data name="Backup.Settings.LastFailed.Folder" xml:space="preserve">
+    <value>The last automatic backup didn't work: Recordum can't write to that folder. Check that it's still there and that the disk isn't full, or choose another one.</value>
+  </data>
+  <data name="Backup.Settings.LastFailed.Other" xml:space="preserve">
+    <value>The last automatic backup didn't work. Recordum will try again at the next check.</value>
+  </data>
+  <data name="Backup.Settings.Try" xml:space="preserve">
+    <value>Try it</value>
+  </data>
+  <data name="Backup.Settings.Try.Hint" xml:space="preserve">
+    <value>Makes an automatic backup right away, to see that it works.</value>
+  </data>
+  <data name="Backup.Settings.Try.Button" xml:space="preserve">
+    <value>Try now</value>
+  </data>
+  <data name="Backup.Now" xml:space="preserve">
+    <value>Make a backup</value>
+  </data>
+  <data name="Backup.Now.Hint" xml:space="preserve">
+    <value>Saves an encrypted copy right away, wherever you like.</value>
+  </data>
+  <data name="Backup.Now.Button" xml:space="preserve">
+    <value>Back up now…</value>
+  </data>
+  <data name="Backup.Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Backup.Restore.Hint" xml:space="preserve">
+    <value>Replaces the data you have now with a backup's. It makes a safety copy first.</value>
+  </data>
+  <data name="Backup.Restore.Button" xml:space="preserve">
+    <value>Restore…</value>
+  </data>
+  <data name="Backup.Create.Lead" xml:space="preserve">
+    <value>An encrypted copy of all your data, to keep wherever you like.</value>
+  </data>
+  <data name="Backup.Create.Running" xml:space="preserve">
+    <value>Making the backup…</value>
+  </data>
+  <data name="Backup.Create.Exists" xml:space="preserve">
+    <value>There's already a file with this name. Choose another one.</value>
+  </data>
+  <data name="Backup.Create.Path.Error" xml:space="preserve">
+    <value>Write the whole path, or choose where with Browse.</value>
+  </data>
+  <data name="Backup.Passphrase.Lead" xml:space="preserve">
+    <value>It protects the automatic backups. Write it down somewhere safe: Recordum can't recover it.</value>
+  </data>
+  <data name="Backup.Passphrase.ChangeNote" xml:space="preserve">
+    <value>The backups already made still open with the previous one.</value>
+  </data>
+  <data name="Backup.Passphrase.Save" xml:space="preserve">
+    <value>Set passphrase</value>
+  </data>
+  <data name="Passphrase.TooShort" xml:space="preserve">
+    <value>At least 12 characters ({0} of 12).</value>
+  </data>
+  <data name="Passphrase.Mismatch" xml:space="preserve">
+    <value>The two passphrases don't match yet.</value>
+  </data>
+  <data name="Passphrase.Ok" xml:space="preserve">
+    <value>Long enough. The longer it is, the more it protects.</value>
+  </data>
+  <data name="Passphrase.Strong" xml:space="preserve">
+    <value>A good length.</value>
+  </data>
+  <data name="Restore.Lead" xml:space="preserve">
+    <value>Look at what's inside first. The data you have now goes into a safety copy.</value>
+  </data>
+  <data name="Restore.File" xml:space="preserve">
+    <value>Backup file</value>
+  </data>
+  <data name="Restore.Passphrase" xml:space="preserve">
+    <value>The passphrase of this backup</value>
+  </data>
+  <data name="Restore.Preview.Made" xml:space="preserve">
+    <value>Backup made on {0}</value>
+  </data>
+  <data name="Restore.Preview.Habits" xml:space="preserve">
+    <value>Habits</value>
+  </data>
+  <data name="Restore.Preview.Records" xml:space="preserve">
+    <value>Records</value>
+  </data>
+  <data name="Restore.Preview.Notes" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="Restore.Preview.Photos" xml:space="preserve">
+    <value>Photos</value>
+  </data>
+  <data name="Restore.Preview.Size" xml:space="preserve">
+    <value>File size</value>
+  </data>
+  <data name="Restore.Running" xml:space="preserve">
+    <value>Restoring the backup…</value>
+  </data>
+  <data name="Restore.Done" xml:space="preserve">
+    <value>Done. Recordum closes now: open it again to find the restored data.</value>
+  </data>
+  <data name="Restore.Done.Button" xml:space="preserve">
+    <value>Close Recordum</value>
+  </data>
+  <data name="Settings.SaveFailed" xml:space="preserve">
+    <value>This choice couldn't be saved. Try again.</value>
+  </data>
+  <data name="Backup.History.Delete.Title" xml:space="preserve">
+    <value>Delete this backup?</value>
+  </data>
+  <data name="Backup.History.Delete.Message" xml:space="preserve">
+    <value>{0} is deleted from the disk and can't be recovered.</value>
+  </data>
+  <data name="Backup.History.Delete.RowOnly" xml:space="preserve">
+    <value>It leaves this list; the file stays where you saved it.</value>
+  </data>
+  <data name="Backup.History.Delete.Failed" xml:space="preserve">
+    <value>Recordum couldn't delete the file, so it's still in the list.</value>
+  </data>
+  <data name="Backup.History.Delete.Missing" xml:space="preserve">
+    <value>The file isn't there any more, so only this line goes away.</value>
+  </data>
+  <data name="Restore.Errors.Unreadable" xml:space="preserve">
+    <value>Recordum can't read this file. Check that it's still there and that you're allowed to open it.</value>
+  </data>
+  <data name="Backup.History.FolderGone" xml:space="preserve">
+    <value>That folder isn't there any more, or its disk isn't connected.</value>
+  </data>
+  <data name="Duration.DayLetter" xml:space="preserve">
+    <value>d</value>
+  </data>
+  <data name="Duration.YearLetter" xml:space="preserve">
+    <value>y</value>
+  </data>
+  <data name="Duration.JustNow" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="Count.Days.One" xml:space="preserve">
+    <value>1 day</value>
+  </data>
+  <data name="Count.Days.Many" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="Count.Weeks.One" xml:space="preserve">
+    <value>1 week</value>
+  </data>
+  <data name="Count.Weeks.Many" xml:space="preserve">
+    <value>{0} weeks</value>
+  </data>
+  <data name="ExportDoc.AllHabits" xml:space="preserve">
+    <value>All habits</value>
+  </data>
+  <data name="ExportDoc.Generated" xml:space="preserve">
+    <value>Exported with Recordum · {0}</value>
+  </data>
+  <data name="ExportDoc.Archived" xml:space="preserve">
+    <value>archived</value>
+  </data>
+  <data name="ExportDoc.Empty" xml:space="preserve">
+    <value>No records in this period.</value>
+  </data>
+  <data name="ExportDoc.Page" xml:space="preserve">
+    <value>Page {0} of {1}</value>
+  </data>
+  <data name="ExportDoc.MissingPhoto" xml:space="preserve">
+    <value>[photo not available: {0}]</value>
+  </data>
+  <data name="ExportDoc.Fact.DaysDone" xml:space="preserve">
+    <value>Days done</value>
+  </data>
+  <data name="ExportDoc.Fact.DaysMarked" xml:space="preserve">
+    <value>Days marked</value>
+  </data>
+  <data name="ExportDoc.Fact.DaysOf" xml:space="preserve">
+    <value>{0} of {1} ({2}%)</value>
+  </data>
+  <data name="ExportDoc.Fact.Records" xml:space="preserve">
+    <value>Records</value>
+  </data>
+  <data name="ExportDoc.Fact.Entries" xml:space="preserve">
+    <value>Entries</value>
+  </data>
+  <data name="ExportDoc.Fact.Total" xml:space="preserve">
+    <value>In total</value>
+  </data>
+  <data name="ExportDoc.Fact.PerDay" xml:space="preserve">
+    <value>Average per day</value>
+  </data>
+  <data name="ExportDoc.Fact.Average" xml:space="preserve">
+    <value>Average</value>
+  </data>
+  <data name="ExportDoc.Fact.Range" xml:space="preserve">
+    <value>Lowest and highest</value>
+  </data>
+  <data name="ExportDoc.Fact.RangeValue" xml:space="preserve">
+    <value>{0} to {1}</value>
+  </data>
+  <data name="ExportDoc.Fact.Several" xml:space="preserve">
+    <value>average {0}, {1}</value>
+  </data>
+  <data name="ExportDoc.Fact.Scale" xml:space="preserve">
+    <value>Scale</value>
+  </data>
+  <data name="ExportDoc.Fact.Sessions" xml:space="preserve">
+    <value>Sessions</value>
+  </data>
+  <data name="ExportDoc.Fact.FreeDays" xml:space="preserve">
+    <value>Free days</value>
+  </data>
+  <data name="ExportDoc.Fact.Relapses" xml:space="preserve">
+    <value>Relapses</value>
+  </data>
+  <data name="ExportDoc.Fact.LongestPeriod" xml:space="preserve">
+    <value>Longest period</value>
+  </data>
+  <data name="ExportDoc.Fact.Goal" xml:space="preserve">
+    <value>Goal</value>
+  </data>
+  <data name="ExportDoc.Table.Day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="ExportDoc.Table.Time" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="ExportDoc.Table.Set" xml:space="preserve">
+    <value>Set</value>
+  </data>
+  <data name="ExportDoc.Table.Duration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="ExportDoc.Table.Note" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="ExportDoc.Table.Times" xml:space="preserve">
+    <value>Times</value>
+  </data>
+  <data name="ExportDoc.Table.At" xml:space="preserve">
+    <value>At</value>
+  </data>
+  <data name="ExportDoc.Table.From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="ExportDoc.Section.Records" xml:space="preserve">
+    <value>Records</value>
+  </data>
+  <data name="ExportDoc.Section.Periods" xml:space="preserve">
+    <value>Periods</value>
+  </data>
+  <data name="ExportDoc.Section.Entries" xml:space="preserve">
+    <value>Entries</value>
+  </data>
+  <data name="ExportDoc.Section.Notes" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="ExportDoc.QuickNote" xml:space="preserve">
+    <value>{0} · note</value>
+  </data>
+  <data name="ExportDoc.Map" xml:space="preserve">
+    <value>Day map</value>
+  </data>
+  <data name="ExportDoc.Map.Less" xml:space="preserve">
+    <value>less</value>
+  </data>
+  <data name="ExportDoc.Map.More" xml:space="preserve">
+    <value>more</value>
+  </data>
+  <data name="ExportSheet.Habit" xml:space="preserve">
+    <value>Habit</value>
+  </data>
+  <data name="ExportSheet.Group" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="ExportSheet.Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="ExportSheet.Day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="ExportSheet.Time" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="ExportSheet.Field" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="ExportSheet.Value" xml:space="preserve">
+    <value>Value</value>
+  </data>
+  <data name="ExportSheet.Unit" xml:space="preserve">
+    <value>Unit</value>
+  </data>
+  <data name="ExportSheet.Mark" xml:space="preserve">
+    <value>Mark</value>
+  </data>
+  <data name="ExportSheet.Set" xml:space="preserve">
+    <value>Set</value>
+  </data>
+  <data name="ExportSheet.Text" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="ExportSheet.Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="ExportSheet.AddedLater" xml:space="preserve">
+    <value>Added later</value>
+  </data>
+  <data name="ExportSheet.Yes" xml:space="preserve">
+    <value>yes</value>
+  </data>
+  <data name="ExportSheet.FreeTime" xml:space="preserve">
+    <value>Free time</value>
+  </data>
+  <data name="ExportSheet.Days" xml:space="preserve">
+    <value>days</value>
+  </data>
+  <data name="ExportSheet.InProgress" xml:space="preserve">
+    <value>in progress</value>
+  </data>
+  <data name="ExportSheet.Minutes" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="ExportDoc.Fact.SeveralTotal" xml:space="preserve">
+    <value>{0} in total, average {1}</value>
+  </data>
+  <data name="ExportDoc.Fact.AverageOnly" xml:space="preserve">
+    <value>average {0}</value>
+  </data>
+  <data name="ExportDoc.Fact.GoalOf" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="ExportDoc.Fact.DaysOfMore" xml:space="preserve">
+    <value>{0} of {1} ({2}%), {3} extra</value>
+  </data>
+  <data name="ExportDoc.Contents" xml:space="preserve">
+    <value>Habits</value>
+  </data>
+  <data name="Export.Title.One" xml:space="preserve">
+    <value>Export “{0}”</value>
+  </data>
+  <data name="Export.Title.All" xml:space="preserve">
+    <value>Export everything</value>
+  </data>
+  <data name="Export.Lead" xml:space="preserve">
+    <value>A copy to read or to take elsewhere. Your data stays where it is.</value>
+  </data>
+  <data name="Export.Format.Pdf" xml:space="preserve">
+    <value>PDF</value>
+  </data>
+  <data name="Export.Format.Pdf.Hint" xml:space="preserve">
+    <value>To read, print or show to a doctor.</value>
+  </data>
+  <data name="Export.Format.Html" xml:space="preserve">
+    <value>Web page (HTML)</value>
+  </data>
+  <data name="Export.Format.Html.Hint" xml:space="preserve">
+    <value>One file that opens in any browser, on a phone too.</value>
+  </data>
+  <data name="Export.Format.Markdown" xml:space="preserve">
+    <value>Text (Markdown)</value>
+  </data>
+  <data name="Export.Format.Markdown.Hint" xml:space="preserve">
+    <value>For Obsidian and other note programs. With photos it becomes a folder.</value>
+  </data>
+  <data name="Export.Format.Csv" xml:space="preserve">
+    <value>Spreadsheet (CSV)</value>
+  </data>
+  <data name="Export.Format.Csv.Hint" xml:space="preserve">
+    <value>One row per value, for Excel or LibreOffice.</value>
+  </data>
+  <data name="Export.Format.Json" xml:space="preserve">
+    <value>Data (JSON)</value>
+  </data>
+  <data name="Export.Format.Json.Hint" xml:space="preserve">
+    <value>For other programs: values as they are, nothing rounded.</value>
+  </data>
+  <data name="Export.Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="Export.Period.All" xml:space="preserve">
+    <value>Everything</value>
+  </data>
+  <data name="Export.Period.Year" xml:space="preserve">
+    <value>One year</value>
+  </data>
+  <data name="Export.Period.Days90" xml:space="preserve">
+    <value>90 days</value>
+  </data>
+  <data name="Export.Period.Days30" xml:space="preserve">
+    <value>30 days</value>
+  </data>
+  <data name="Export.Include" xml:space="preserve">
+    <value>What goes in it</value>
+  </data>
+  <data name="Export.Include.Figures" xml:space="preserve">
+    <value>Figures</value>
+  </data>
+  <data name="Export.Include.Map" xml:space="preserve">
+    <value>Day map</value>
+  </data>
+  <data name="Export.Include.Records" xml:space="preserve">
+    <value>Records</value>
+  </data>
+  <data name="Export.Include.Notes" xml:space="preserve">
+    <value>Notes and diary</value>
+  </data>
+  <data name="Export.Include.Photos" xml:space="preserve">
+    <value>Photos</value>
+  </data>
+  <data name="Export.NotEncrypted" xml:space="preserve">
+    <value>The file is not encrypted: whoever opens it can read it.</value>
+  </data>
+  <data name="Export.Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Export.Running" xml:space="preserve">
+    <value>Writing the file…</value>
+  </data>
+  <data name="Export.Saved" xml:space="preserve">
+    <value>Saved in {0} ({1})</value>
+  </data>
+  <data name="Export.Error.Engine" xml:space="preserve">
+    <value>Recordum could not start the export. Close it, open it again and retry.</value>
+  </data>
+  <data name="Export.Error.Folder" xml:space="preserve">
+    <value>Recordum cannot write in that folder. Choose another one.</value>
+  </data>
+  <data name="Export.Error.Taken" xml:space="preserve">
+    <value>That file could not be replaced: it may be open in another program. Close it, or choose another name.</value>
+  </data>
+  <data name="Export.Error.Space" xml:space="preserve">
+    <value>There is not enough space on that disk. Nothing was written.</value>
+  </data>
+  <data name="Export.Error.Failed" xml:space="preserve">
+    <value>The export did not work: {0}</value>
+  </data>
+  <data name="Export.Everything.Hint" xml:space="preserve">
+    <value>A copy to read or to open with other programs. It does not replace a backup: Recordum cannot start again from it.</value>
+  </data>
+  <data name="Head.More" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="Chart.Measure.Days" xml:space="preserve">
+    <value>Days</value>
+  </data>
+  <data name="Chart.Measure.FreeDays" xml:space="preserve">
+    <value>Free days</value>
+  </data>
+  <data name="Chart.Measure.Times" xml:space="preserve">
+    <value>Times</value>
+  </data>
+  <data name="Chart.Measure.Time" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="Chart.Measure.Sessions" xml:space="preserve">
+    <value>Sessions</value>
+  </data>
+  <data name="Chart.Measure.Sets" xml:space="preserve">
+    <value>Sets</value>
+  </data>
+  <data name="Chart.Measure.Highest" xml:space="preserve">
+    <value>{0}, highest</value>
+  </data>
+  <data name="Chart.Per.Day" xml:space="preserve">
+    <value>{0} a day</value>
+  </data>
+  <data name="Chart.Per.Week" xml:space="preserve">
+    <value>{0} a week</value>
+  </data>
+  <data name="Chart.Per.Month" xml:space="preserve">
+    <value>{0} a month</value>
+  </data>
+  <data name="Chart.SoFar" xml:space="preserve">
+    <value>{0} (so far)</value>
+  </data>
+  <data name="Chart.Average" xml:space="preserve">
+    <value>On average {0}.</value>
+  </data>
+  <data name="Chart.Before.30" xml:space="preserve">
+    <value>In the 30 days before: {0}.</value>
+  </data>
+  <data name="Chart.Before.90" xml:space="preserve">
+    <value>In the 90 days before: {0}.</value>
+  </data>
+  <data name="Chart.Before.Year" xml:space="preserve">
+    <value>The year before: {0}.</value>
+  </data>
+  <data name="Count.Times.One" xml:space="preserve">
+    <value>once</value>
+  </data>
+  <data name="Count.Times.Many" xml:space="preserve">
+    <value>{0} times</value>
+  </data>
+  <data name="Count.Sets.One" xml:space="preserve">
+    <value>1 set</value>
+  </data>
+  <data name="Count.Sets.Many" xml:space="preserve">
+    <value>{0} sets</value>
+  </data>
+  <data name="Count.FreeDays.One" xml:space="preserve">
+    <value>1 free day</value>
+  </data>
+  <data name="Chart.Measure.Average" xml:space="preserve">
+    <value>{0}, average</value>
+  </data>
+  <data name="Chart.Goal" xml:space="preserve">
+    <value>Goal: {0}</value>
+  </data>
+  <data name="Detail.Trend.Title" xml:space="preserve">
+    <value>Trend</value>
+  </data>
+  <data name="Detail.Trend.Measure" xml:space="preserve">
+    <value>What to show</value>
+  </data>
+  <data name="Schedule.WeeklyX.One" xml:space="preserve">
+    <value>Once a week</value>
+  </data>
+  <data name="Detail.Runs.Title" xml:space="preserve">
+    <value>Longest streaks</value>
+  </data>
+  <data name="Detail.Periods.Title" xml:space="preserve">
+    <value>Periods</value>
+  </data>
+  <data name="Detail.Periods.TitleLast" xml:space="preserve">
+    <value>Periods, the last {0} of {1}</value>
+  </data>
+  <data name="Detail.Periods.Caption" xml:space="preserve">
+    <value>On average {0}. The longest: {1}.</value>
+  </data>
+  <data name="Detail.Run.Since" xml:space="preserve">
+    <value>since {0}, in progress</value>
+  </data>
+  <data name="Detail.Hourly.Usual" xml:space="preserve">
+    <value>Usually around {0}.</value>
+  </data>
+  <data name="Detail.GoalCard.NoGoal.Set" xml:space="preserve">
+    <value>Set a goal…</value>
+  </data>
+  <data name="Detail.GoalCard.DaysLeft.One" xml:space="preserve">
+    <value>1 day left</value>
+  </data>
+  <data name="Detail.GoalCard.LastDay" xml:space="preserve">
+    <value>Last day</value>
+  </data>
+  <data name="Detail.GoalCard.Over" xml:space="preserve">
+    <value>Over</value>
+  </data>
+  <data name="Chart.OneDay.Done" xml:space="preserve">
+    <value>done</value>
+  </data>
+  <data name="Chart.OneDay.Free" xml:space="preserve">
+    <value>free</value>
+  </data>
+  <data name="Chart.Line.Average" xml:space="preserve">
+    <value>on average {0}</value>
+  </data>
+  <data name="Chart.Line.Total" xml:space="preserve">
+    <value>{0} in all</value>
+  </data>
+  <data name="Chart.Line.Between" xml:space="preserve">
+    <value>from {0} to {1}</value>
+  </data>
+  <data name="Chart.Line.Nothing" xml:space="preserve">
+    <value>nothing in this period</value>
+  </data>
+  <data name="Chart.Line.Gone" xml:space="preserve">
+    <value>its habit is in the trash</value>
+  </data>
+  <data name="Chart.Line.NoSum" xml:space="preserve">
+    <value>it does not add up: it is not in this kind of chart</value>
+  </data>
+  <data name="Charts.ReadError" xml:space="preserve">
+    <value>This chart could not be read. Try again in a moment.</value>
+  </data>
+  <data name="Charts.Delete.Title" xml:space="preserve">
+    <value>Delete this chart?</value>
+  </data>
+  <data name="Charts.Delete.Message" xml:space="preserve">
+    <value>“{0}” goes away for good. The habits and their records stay.</value>
+  </data>
+  <data name="Chart.NoRenderer" xml:space="preserve">
+    <value>Charts did not start. Close Recordum and open it again.</value>
+  </data>
+  <data name="Figures.CurrentStreakWeeks" xml:space="preserve">
+    <value>weeks in a row</value>
+  </data>
+  <data name="Figures.BestStreakWeeks" xml:space="preserve">
+    <value>best, weeks</value>
+  </data>
+  <data name="Figures.TimesToday" xml:space="preserve">
+    <value>times today</value>
+  </data>
+  <data name="Figures.TimesTotal" xml:space="preserve">
+    <value>times in total</value>
+  </data>
+  <data name="Detail.Streak.EmptyWeeks" xml:space="preserve">
+    <value>No weeks in a row yet.</value>
+  </data>
+  <data name="Rail.Stats" xml:space="preserve">
+    <value>Statistics</value>
+  </data>
+  <data name="Charts.Empty.Create" xml:space="preserve">
+    <value>Create a chart</value>
+  </data>
+  <data name="Charts.Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Charts.NothingLeft" xml:space="preserve">
+    <value>The habits of this chart are no longer here. Choose others with “Edit”, or delete the chart.</value>
+  </data>
+  <data name="Charts.List" xml:space="preserve">
+    <value>Your charts</value>
+  </data>
+  <data name="Charts.ListError" xml:space="preserve">
+    <value>Your charts could not be read. Try again in a moment.</value>
+  </data>
+  <data name="Charts.Builder.EditTitle" xml:space="preserve">
+    <value>Edit chart</value>
+  </data>
+  <data name="Charts.Builder.RemoveSeries" xml:space="preserve">
+    <value>Remove from the chart</value>
+  </data>
+  <data name="Charts.Builder.Label" xml:space="preserve">
+    <value>Name in the chart</value>
+  </data>
+  <data name="Charts.Builder.NoHabits" xml:space="preserve">
+    <value>There are no habits to show yet.</value>
+  </data>
+  <data name="Charts.Builder.Gone" xml:space="preserve">
+    <value>This habit is in the trash. Choose another one, or remove the line.</value>
+  </data>
+  <data name="Charts.Span.Day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="Charts.Span.Week" xml:space="preserve">
+    <value>Week</value>
+  </data>
+  <data name="Charts.Span.Month" xml:space="preserve">
+    <value>Month</value>
+  </data>
+  <data name="Chart.Caption.Day" xml:space="preserve">
+    <value>{0}, day by day</value>
+  </data>
+  <data name="Chart.Caption.Week" xml:space="preserve">
+    <value>{0}, week by week</value>
+  </data>
+  <data name="Chart.Caption.Month" xml:space="preserve">
+    <value>{0}, month by month</value>
+  </data>
+  <data name="Charts.NoSum" xml:space="preserve">
+    <value>What you chose does not add up: try lines, bars, an area or points.</value>
+  </data>
+  <data name="Diary.Words.One" xml:space="preserve">
+    <value>1 word</value>
+  </data>
+  <data name="Diary.Words.Many" xml:space="preserve">
+    <value>{0} words</value>
+  </data>
+  <data name="Diary.DraftSaved" xml:space="preserve">
+    <value>draft saved</value>
+  </data>
+  <data name="Diary.Hint.Window" xml:space="preserve">
+    <value>Esc to go back to the column</value>
+  </data>
+  <data name="Diary.Hint.FullScreen" xml:space="preserve">
+    <value>Esc to leave full screen · the toolbar comes back with Ctrl+Shift+B or with the mouse at the top</value>
+  </data>
+  <data name="Diary.Bar" xml:space="preserve">
+    <value>Editor toolbar (Ctrl+Shift+B)</value>
+  </data>
+  <data name="Diary.FullScreen" xml:space="preserve">
+    <value>Full screen (F11)</value>
+  </data>
+  <data name="Diary.FullScreen.Leave" xml:space="preserve">
+    <value>Leave full screen (F11)</value>
+  </data>
+  <data name="Diary.ToColumn" xml:space="preserve">
+    <value>Back to the column (Esc)</value>
+  </data>
+  <data name="Diary.Toolbar.SmallHeading" xml:space="preserve">
+    <value>Small heading</value>
+  </data>
+  <data name="Diary.Toolbar.Bold" xml:space="preserve">
+    <value>Bold (Ctrl+B)</value>
+  </data>
+  <data name="Diary.Toolbar.Italic" xml:space="preserve">
+    <value>Italic (Ctrl+I)</value>
+  </data>
+  <data name="Diary.Toolbar.NumberedList" xml:space="preserve">
+    <value>Numbered list</value>
+  </data>
+  <data name="Diary.Toolbar.Quote" xml:space="preserve">
+    <value>Quote</value>
+  </data>
+  <data name="Rail.Diary.None" xml:space="preserve">
+    <value>You don't have a diary yet</value>
+  </data>
+  <data name="Rail.Diary.Create" xml:space="preserve">
+    <value>Create a diary…</value>
+  </data>
+  <data name="Shortcut.Key.CtrlEnter" xml:space="preserve">
+    <value>Ctrl+Enter</value>
+  </data>
+  <data name="Shortcut.Key.CtrlShiftB" xml:space="preserve">
+    <value>Ctrl+Shift+B</value>
+  </data>
+  <data name="Shortcut.SaveEntry" xml:space="preserve">
+    <value>Save the diary entry</value>
+  </data>
+  <data name="Shortcut.FullScreen" xml:space="preserve">
+    <value>Diary in full screen</value>
+  </data>
+  <data name="Shortcut.DiaryBar" xml:space="preserve">
+    <value>Show or hide the editor toolbar</value>
+  </data>
+  <data name="HabitScreen.QuickAdd.SaveSeries.One" xml:space="preserve">
+    <value>Record 1 set</value>
+  </data>
+  <data name="Editor.Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="Editor.Field.MetricType" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Home.Group.Toggle" xml:space="preserve">
+    <value>Habits in {0}</value>
+  </data>
+  <data name="Workspace.Tabs" xml:space="preserve">
+    <value>Open tabs</value>
+  </data>
+  <data name="Workspace.SidebarWidth" xml:space="preserve">
+    <value>Width of the list</value>
+  </data>
+  <data name="Text.Cut" xml:space="preserve">
+    <value>Cut</value>
+  </data>
+  <data name="Text.Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Text.Paste" xml:space="preserve">
+    <value>Paste</value>
+  </data>
+  <data name="Scroll.Here" xml:space="preserve">
+    <value>Scroll here</value>
+  </data>
+  <data name="Scroll.Top" xml:space="preserve">
+    <value>Top</value>
+  </data>
+  <data name="Scroll.Bottom" xml:space="preserve">
+    <value>Bottom</value>
+  </data>
+  <data name="Scroll.PageUp" xml:space="preserve">
+    <value>Page up</value>
+  </data>
+  <data name="Scroll.PageDown" xml:space="preserve">
+    <value>Page down</value>
+  </data>
+  <data name="Scroll.Up" xml:space="preserve">
+    <value>Scroll up</value>
+  </data>
+  <data name="Scroll.Down" xml:space="preserve">
+    <value>Scroll down</value>
+  </data>
+  <data name="Scroll.LeftEdge" xml:space="preserve">
+    <value>Left edge</value>
+  </data>
+  <data name="Scroll.RightEdge" xml:space="preserve">
+    <value>Right edge</value>
+  </data>
+  <data name="Scroll.PageLeft" xml:space="preserve">
+    <value>Page left</value>
+  </data>
+  <data name="Scroll.PageRight" xml:space="preserve">
+    <value>Page right</value>
+  </data>
+  <data name="Scroll.Left" xml:space="preserve">
+    <value>Scroll left</value>
+  </data>
+  <data name="Scroll.Right" xml:space="preserve">
+    <value>Scroll right</value>
+  </data>
+  <data name="DatePart.Day" xml:space="preserve">
+    <value>day</value>
+  </data>
+  <data name="DatePart.Month" xml:space="preserve">
+    <value>month</value>
+  </data>
+  <data name="DatePart.Year" xml:space="preserve">
+    <value>year</value>
+  </data>
+  <data name="TimePart.Hour" xml:space="preserve">
+    <value>hour</value>
+  </data>
+  <data name="TimePart.Minute" xml:space="preserve">
+    <value>minute</value>
+  </data>
+  <data name="TimePart.Second" xml:space="preserve">
+    <value>second</value>
+  </data>
+  <data name="FileChooser.FileName" xml:space="preserve">
+    <value>File name</value>
+  </data>
+  <data name="FileChooser.ShowHidden" xml:space="preserve">
+    <value>Show hidden files</value>
+  </data>
+  <data name="FileChooser.Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="FileChooser.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="FileChooser.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="FileChooser.Modified" xml:space="preserve">
+    <value>Date modified</value>
+  </data>
+  <data name="FileChooser.Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="FileChooser.Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="FileChooser.Exists" xml:space="preserve">
+    <value>{0} already exists. Do you want to replace it?</value>
+  </data>
+  <data name="FileChooser.Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="FileChooser.No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="Phone.Tab.Position" xml:space="preserve">
+    <value>Tab {0} of {1}: {2}</value>
+  </data>
+  <data name="Dialog.NotLocalFile.Title" xml:space="preserve">
+    <value>This file is not on this computer</value>
+  </data>
+  <data name="HabitTemplatePicker.GroupType" xml:space="preserve">
+    <value>group · {0} habits</value>
+  </data>
+  <data name="HabitTemplatePicker.GroupType.One" xml:space="preserve">
+    <value>group · 1 habit</value>
+  </data>
+  <data name="Editor.Group.SaveTemplate.Help" xml:space="preserve">
+    <value>The group and its habits as they are now, without what you have recorded. You will find it among your templates when you create something new.</value>
+  </data>
+  <data name="Editor.DescriptionPlaceholder.Group" xml:space="preserve">
+    <value>Describe this group (optional)</value>
+  </data>
+  <data name="Editor.Goal.Time.One" xml:space="preserve">
+    <value>time</value>
+  </data>
+  <data name="Editor.Goal.Time.Many" xml:space="preserve">
+    <value>times</value>
+  </data>
+  <data name="Editor.Goal.PerDay" xml:space="preserve">
+    <value>{0} a day</value>
+  </data>
+  <data name="Editor.Goal.Measure" xml:space="preserve">
+    <value>What counts</value>
+  </data>
+  <data name="Editor.Goal.HowManyDays" xml:space="preserve">
+    <value>How many days</value>
+  </data>
+  <data name="Editor.Goal.Remove" xml:space="preserve">
+    <value>Remove the goal</value>
+  </data>
+  <data name="Editor.GoalPeriod.EachDay" xml:space="preserve">
+    <value>Every day</value>
+  </data>
+  <data name="Editor.GoalPeriod.LastDays" xml:space="preserve">
+    <value>Over the last days</value>
+  </data>
+  <data name="Editor.GoalPeriod.Dates" xml:space="preserve">
+    <value>Between two dates</value>
+  </data>
+  <data name="Editor.Error.FixedDatesOrder" xml:space="preserve">
+    <value>The last day comes before the first.</value>
+  </data>
+  <data name="Editor.Goal.Measure.CompleteDays" xml:space="preserve">
+    <value>Complete days</value>
+  </data>
+  <data name="Editor.Goal.CompleteDay.One" xml:space="preserve">
+    <value>complete day</value>
+  </data>
+  <data name="Editor.Goal.CompleteDay.Many" xml:space="preserve">
+    <value>complete days</value>
+  </data>
+  <data name="Editor.Metrics.Delete.Title" xml:space="preserve">
+    <value>Delete “{0}”?</value>
+  </data>
+  <data name="Editor.Metrics.Delete.Values.One" xml:space="preserve">
+    <value>The value recorded in it goes away for good. The record stays.</value>
+  </data>
+  <data name="Editor.Metrics.Delete.Values.Many" xml:space="preserve">
+    <value>The {0} values recorded in it go away for good. The records stay.</value>
+  </data>
+  <data name="Editor.Metrics.Delete.Goal" xml:space="preserve">
+    <value>The goal that counts it goes away too.</value>
+  </data>
+  <data name="Editor.Metrics.Delete.Charts" xml:space="preserve">
+    <value>Your charts lose it too.</value>
+  </data>
+  <data name="Editor.Error.TagName" xml:space="preserve">
+    <value>A tag is one word: letters, numbers, “-” and “_”.</value>
+  </data>
+  <data name="DatePicker.Open" xml:space="preserve">
+    <value>Open the calendar</value>
+  </data>
+  <data name="StreakHelp.Daily" xml:space="preserve">
+    <value>Counts the scheduled days you do, one after the other.</value>
+  </data>
+  <data name="StreakHelp.Weekly" xml:space="preserve">
+    <value>Counts the weeks: doing it once is enough, or as many times as the schedule asks for.</value>
+  </data>
+  <data name="StreakHelp.Occurrences" xml:space="preserve">
+    <value>Counts every day you do it: an empty day neither adds nor takes away.</value>
+  </data>
+  <data name="StreakHelp.Both" xml:space="preserve">
+    <value>Counts the scheduled days, and also starts over after a week with fewer times than the schedule asks for.</value>
+  </data>
+  <data name="StreakHelp.None" xml:space="preserve">
+    <value>One miss brings the count back to zero, even if you record it later.</value>
+  </data>
+  <data name="StreakHelp.GraceDay" xml:space="preserve">
+    <value>Missing once every seven days doesn't bring the count back to zero. A day recorded later still counts as missed.</value>
+  </data>
+  <data name="StreakHelp.Manual" xml:space="preserve">
+    <value>Missing never brings the count back to zero. A day recorded later isn't added.</value>
+  </data>
+  <data name="StreakHelp.Retroactive" xml:space="preserve">
+    <value>A miss brings the count back to zero, unless you record it later.</value>
+  </data>
+  <data name="DatePicker.Placeholder" xml:space="preserve">
+    <value>Pick a day</value>
+  </data>
+  <data name="HabitBuilder.Session.Help" xml:space="preserve">
+    <value>A timer in segments, for example work and rest: you move on to the next one when you like.</value>
+  </data>
+  <data name="Unit.None" xml:space="preserve">
+    <value>No unit</value>
+  </data>
+  <data name="HabitScreen.QuickAdd.SaveSeries.None" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="HabitBuilder.Goal.Help" xml:space="preserve">
+    <value>A target to reach, for example 2 liters a day.</value>
+  </data>
+  <data name="Editor.Goal.Group.Toggle" xml:space="preserve">
+    <value>Give this group a goal</value>
+  </data>
+  <data name="Editor.Goal.Group.Help" xml:space="preserve">
+    <value>A day counts when you have done the habits you pick here.</value>
+  </data>
+  <data name="Editor.Goal.Habits" xml:space="preserve">
+    <value>Which habits count</value>
+  </data>
+  <data name="Editor.Goal.Habits.NewIn" xml:space="preserve">
+    <value>The habits you add later will count too.</value>
+  </data>
+  <data name="Editor.Goal.Habits.NewOut" xml:space="preserve">
+    <value>The ones you add later stay out until you tick them.</value>
+  </data>
+  <data name="Editor.Goal.Habits.Empty" xml:space="preserve">
+    <value>The group has no habits yet: the ones you add will count.</value>
+  </data>
+  <data name="Editor.Goal.HowMany" xml:space="preserve">
+    <value>How many you have to do</value>
+  </data>
+  <data name="Editor.Goal.HowMany.All" xml:space="preserve">
+    <value>All of them</value>
+  </data>
+  <data name="Editor.Goal.HowMany.AtLeast" xml:space="preserve">
+    <value>At least {0}</value>
+  </data>
+  <data name="Editor.Goal.HowMany.Help" xml:space="preserve">
+    <value>On days when fewer are planned, those are enough.</value>
+  </data>
+  <data name="Editor.Goal.Day.One" xml:space="preserve">
+    <value>day</value>
+  </data>
+  <data name="Editor.Goal.Day.Many" xml:space="preserve">
+    <value>days</value>
+  </data>
+  <data name="Editor.Goal.Rule.All" xml:space="preserve">
+    <value>all its habits</value>
+  </data>
+  <data name="Editor.Goal.Rule.AtLeast" xml:space="preserve">
+    <value>at least {0} of {1}</value>
+  </data>
+  <data name="Editor.Goal.Rule.AtLeastChosen" xml:space="preserve">
+    <value>at least {0} of the {1} chosen</value>
+  </data>
+  <data name="Editor.Goal.Rule.Chosen" xml:space="preserve">
+    <value>{0} chosen habits</value>
+  </data>
+  <data name="Editor.Goal.Rule.None" xml:space="preserve">
+    <value>no habits chosen</value>
+  </data>
+  <data name="Editor.Error.GoalHabits" xml:space="preserve">
+    <value>Tick at least one habit.</value>
+  </data>
+  <data name="Group.Figures.GoalToday" xml:space="preserve">
+    <value>today's goal</value>
+  </data>
+  <data name="Group.Figures.NothingToday" xml:space="preserve">
+    <value>planned today</value>
+  </data>
+  <data name="Group.Figures.GoalNoHabits" xml:space="preserve">
+    <value>goal with no habits</value>
+  </data>
+  <data name="Group.Figures.DaysWithOne" xml:space="preserve">
+    <value>days with at least one done</value>
+  </data>
+  <data name="Group.Figures.DaysWithSome" xml:space="preserve">
+    <value>days with at least {0} done</value>
+  </data>
+  <data name="Group.Figures.DaysWithChosen" xml:space="preserve">
+    <value>days with the {0} chosen done</value>
+  </data>
+  <data name="Group.Figures.DaysWith" xml:space="preserve">
+    <value>days with {0}</value>
+  </data>
+  <data name="CompletionRow.AddedLater" xml:space="preserve">
+    <value>added later</value>
+  </data>
+  <data name="CompletionRow.AddedLaterHelp" xml:space="preserve">
+    <value>You added it on another day: for your streak that day counts as missed. To make it count, choose “{0}” under “{1}” in Configure.</value>
+  </data>
+  <data name="Figures.CurrentStreak.One" xml:space="preserve">
+    <value>day in a row</value>
+  </data>
+  <data name="Figures.CurrentStreakWeeks.One" xml:space="preserve">
+    <value>week in a row</value>
+  </data>
+  <data name="Figures.GoalStreak.One" xml:space="preserve">
+    <value>day on goal</value>
+  </data>
+  <data name="Group.Figures.CompleteRun.One" xml:space="preserve">
+    <value>complete day in a row</value>
+  </data>
+  <data name="Group.Head.Subtitle.One" xml:space="preserve">
+    <value>{0} habit · the day starts at {1}</value>
+  </data>
+  <data name="Schedule.Monthly.One" xml:space="preserve">
+    <value>Every month, day {0}</value>
+  </data>
+  <data name="Schedule.NoDays" xml:space="preserve">
+    <value>No days chosen</value>
+  </data>
+  <data name="Editor.Error.ScheduleDays" xml:space="preserve">
+    <value>Pick at least one day.</value>
+  </data>
+  <data name="Editor.Schedule.MonthDays.Help" xml:space="preserve">
+    <value>In shorter months, the days that don't exist are skipped.</value>
+  </data>
+  <data name="HabitBuilder.BroughtByTemplate" xml:space="preserve">
+    <value>The template also brings: {0}. You change these in Configure.</value>
+  </data>
+  <data name="HabitScreen.Panoramica.Add" xml:space="preserve">
+    <value>Add a habit</value>
+  </data>
+  <data name="HabitBuilder.Tile.Disabled.TextInSessions" xml:space="preserve">
+    <value>Not with sessions: text stands alone</value>
+  </data>
+  <data name="History.Day.Recorded" xml:space="preserve">
+    <value>recorded</value>
+  </data>
+  <data name="History.Day.Relapse" xml:space="preserve">
+    <value>relapse</value>
+  </data>
+  <data name="History.Day.Free" xml:space="preserve">
+    <value>free</value>
+  </data>
+  <data name="History.Day.WithNote" xml:space="preserve">
+    <value>with a note</value>
+  </data>
+  <data name="Unit.Edit" xml:space="preserve">
+    <value>Edit “{0}”…</value>
+  </data>
+  <data name="Unit.EditTitle" xml:space="preserve">
+    <value>Edit unit</value>
+  </data>
+  <data name="Unit.Error.Taken" xml:space="preserve">
+    <value>“{0}” is already in the list.</value>
+  </data>
+  <data name="Unit.Example" xml:space="preserve">
+    <value>It will read “{0}”.</value>
+  </data>
+  <data name="IconWords.Dumbbell" xml:space="preserve">
+    <value>Dumbbell, gym, weights, strength, workout</value>
+  </data>
+  <data name="IconWords.Bike" xml:space="preserve">
+    <value>Bicycle, bike, cycling, ride</value>
+  </data>
+  <data name="IconWords.Footprints" xml:space="preserve">
+    <value>Footprints, walk, run, steps</value>
+  </data>
+  <data name="IconWords.Trophy" xml:space="preserve">
+    <value>Trophy, win, race, competition</value>
+  </data>
+  <data name="IconWords.Mountain" xml:space="preserve">
+    <value>Mountain, hike, climb, nature</value>
+  </data>
+  <data name="IconWords.Heart" xml:space="preserve">
+    <value>Heart, love, family</value>
+  </data>
+  <data name="IconWords.HeartPulse" xml:space="preserve">
+    <value>Heartbeat, cardio, blood pressure, health</value>
+  </data>
+  <data name="IconWords.Pill" xml:space="preserve">
+    <value>Pill, medicine, vitamins, supplements</value>
+  </data>
+  <data name="IconWords.Stethoscope" xml:space="preserve">
+    <value>Stethoscope, doctor, check-up, health</value>
+  </data>
+  <data name="IconWords.Activity" xml:space="preserve">
+    <value>Pulse line, activity, energy</value>
+  </data>
+  <data name="IconWords.Brain" xml:space="preserve">
+    <value>Brain, mind, focus, memory</value>
+  </data>
+  <data name="IconWords.Moon" xml:space="preserve">
+    <value>Moon, night, sleep</value>
+  </data>
+  <data name="IconWords.Sun" xml:space="preserve">
+    <value>Sun, morning, light, day</value>
+  </data>
+  <data name="IconWords.Smile" xml:space="preserve">
+    <value>Smile, mood, happy, face</value>
+  </data>
+  <data name="IconWords.Leaf" xml:space="preserve">
+    <value>Leaf, meditation, calm, nature</value>
+  </data>
+  <data name="IconWords.BookOpen" xml:space="preserve">
+    <value>Open book, reading, study</value>
+  </data>
+  <data name="IconWords.GraduationCap" xml:space="preserve">
+    <value>Graduation cap, study, school, university, exam</value>
+  </data>
+  <data name="IconWords.PenLine" xml:space="preserve">
+    <value>Pen, writing, diary, notes</value>
+  </data>
+  <data name="IconWords.Laptop" xml:space="preserve">
+    <value>Laptop, computer, work, code</value>
+  </data>
+  <data name="IconWords.Target" xml:space="preserve">
+    <value>Target, goal, aim</value>
+  </data>
+  <data name="IconWords.Utensils" xml:space="preserve">
+    <value>Fork and knife, food, meal, eat, cooking</value>
+  </data>
+  <data name="IconWords.Apple" xml:space="preserve">
+    <value>Apple, fruit, food, diet</value>
+  </data>
+  <data name="IconWords.Coffee" xml:space="preserve">
+    <value>Coffee cup, tea, breakfast</value>
+  </data>
+  <data name="IconWords.Droplet" xml:space="preserve">
+    <value>Drop, water, hydration</value>
+  </data>
+  <data name="IconWords.GlassWater" xml:space="preserve">
+    <value>Glass of water, drink, hydration</value>
+  </data>
+  <data name="IconWords.House" xml:space="preserve">
+    <value>House, home, chores, family</value>
+  </data>
+  <data name="IconWords.Bath" xml:space="preserve">
+    <value>Bath, shower, wash, hygiene</value>
+  </data>
+  <data name="IconWords.Brush" xml:space="preserve">
+    <value>Paintbrush, painting, drawing, art</value>
+  </data>
+  <data name="IconWords.Shirt" xml:space="preserve">
+    <value>T-shirt, clothes, laundry</value>
+  </data>
+  <data name="IconWords.Sprout" xml:space="preserve">
+    <value>Sprout, plants, garden, growth</value>
+  </data>
+  <data name="IconWords.Cigarette" xml:space="preserve">
+    <value>Cigarette, smoking, smoke</value>
+  </data>
+  <data name="IconWords.Wine" xml:space="preserve">
+    <value>Glass of wine, alcohol, drinking</value>
+  </data>
+  <data name="IconWords.Ban" xml:space="preserve">
+    <value>No sign, stop, quit, avoid</value>
+  </data>
+  <data name="IconWords.ShieldCheck" xml:space="preserve">
+    <value>Shield, protection, safety</value>
+  </data>
+  <data name="IconWords.Flame" xml:space="preserve">
+    <value>Flame, fire, energy, calories</value>
+  </data>
+  <data name="IconWords.Star" xml:space="preserve">
+    <value>Star, favorite, special</value>
+  </data>
+  <data name="IconWords.CheckCircle" xml:space="preserve">
+    <value>Check mark, done, complete</value>
+  </data>
+  <data name="IconWords.Calendar" xml:space="preserve">
+    <value>Calendar, date, appointment</value>
+  </data>
+  <data name="IconWords.Clock" xml:space="preserve">
+    <value>Clock, time, hour</value>
+  </data>
+  <data name="IconWords.Music" xml:space="preserve">
+    <value>Music, note, song, instrument</value>
+  </data>
+  <data name="Editor.Summary.NoteColor" xml:space="preserve">
+    <value>Mark color</value>
+  </data>
+  <data name="Input.NumbersOnly" xml:space="preserve">
+    <value>Numbers only</value>
+  </data>
+  <data name="Input.WholeNumbersOnly" xml:space="preserve">
+    <value>Whole numbers only</value>
+  </data>
+  <data name="Abstinence.Error.BeforeLastEnd" xml:space="preserve">
+    <value>On that day the previous period had not ended yet.</value>
+  </data>
+  <data name="Head.Abstinence.FromOtherDay" xml:space="preserve">
+    <value>from another day</value>
+  </data>
+  <data name="Head.Abstinence.From" xml:space="preserve">
+    <value>from {0}</value>
+  </data>
+  <data name="Home.ContextMenu.RestoreGroup" xml:space="preserve">
+    <value>Restore the group “{0}”</value>
+  </data>
+  <data name="Home.Confirm.PurgeGroupMessage" xml:space="preserve">
+    <value>Deleting “{0}” also deletes every habit inside it, with their records, notes and photos. You can't get them back.</value>
+  </data>
+  <data name="Home.Confirm.PurgeManyMessage" xml:space="preserve">
+    <value>This deletes {0} items with everything in them: records, notes and photos. You can't get them back.</value>
+  </data>
+  <data name="Editor.Habit.SaveTemplate.Help" xml:space="preserve">
+    <value>The habit as it is now, without what you have recorded. You will find it among your templates when you create something new.</value>
+  </data>
+  <data name="Sync.MergeNow.ConnectFirst" xml:space="preserve">
+    <value>Connect this device first, further down.</value>
+  </data>
+  <data name="Sync.Working" xml:space="preserve">
+    <value>Syncing…</value>
+  </data>
+  <data name="Sync.Join.First.Hint" xml:space="preserve">
+    <value>There are no other devices' files in the folder yet: this is the first. A backup is made first, protected by the sync passphrase.</value>
+  </data>
+  <data name="Sync.Join.First" xml:space="preserve">
+    <value>Start from this device</value>
+  </data>
+  <data name="Sync.Join.First.Next" xml:space="preserve">
+    <value>It writes its file in the folder. Then, on the others, choose the same folder and the same passphrase. If you have already connected one, wait until its file has arrived.</value>
+  </data>
+  <data name="Sync.Status.Peer.OtherDay" xml:space="preserve">
+    <value>{0} — file from {1}</value>
+  </data>
+  <data name="Sync.Errors.Folder" xml:space="preserve">
+    <value>Recordum can't read or write in that folder. Check that it's there, that your cloud service is running and that the disk isn't full.</value>
+  </data>
+  <data name="Sync.Errors.Failed" xml:space="preserve">
+    <value>The sync didn't complete. Details: {0}</value>
+  </data>
+  <data name="Sync.Plain.Saved" xml:space="preserve">
+    <value>Saved in {0}</value>
+  </data>
+  <data name="Sync.Plain.CannotOpen" xml:space="preserve">
+    <value>The file won't open: the passphrase is wrong, or the file hasn't fully arrived yet.</value>
+  </data>
+  <data name="Sync.Plain.NotOurs" xml:space="preserve">
+    <value>This isn't a sync file made by Recordum.</value>
+  </data>
+  <data name="Sync.Plain.Newer" xml:space="preserve">
+    <value>This file comes from a newer Recordum. Update the app to open it.</value>
+  </data>
+  <data name="Sync.Plain.Files" xml:space="preserve">
+    <value>Recordum can't read or write one of the two files. Check that they're there and that the disk isn't full.</value>
+  </data>
+  <data name="Sync.Plain.Failed" xml:space="preserve">
+    <value>It didn't work. Details: {0}</value>
+  </data>
+  <data name="Save.Error.DiskFull" xml:space="preserve">
+    <value>The disk is full. Free some space and try again.</value>
+  </data>
+  <data name="Save.Error.Unexpected" xml:space="preserve">
+    <value>Something went wrong. Try again.</value>
+  </data>
+  <data name="Figures.EntriesWeek.One" xml:space="preserve">
+    <value>entry this week</value>
+  </data>
+  <data name="Figures.Entries.One" xml:space="preserve">
+    <value>entry</value>
+  </data>
+  <data name="Figures.SetsToday.One" xml:space="preserve">
+    <value>set today</value>
+  </data>
+  <data name="Figures.SetsTotal.One" xml:space="preserve">
+    <value>set in total</value>
+  </data>
+  <data name="Figures.Sessions.One" xml:space="preserve">
+    <value>session</value>
+  </data>
+  <data name="Figures.TimesToday.One" xml:space="preserve">
+    <value>time today</value>
+  </data>
+  <data name="Figures.TimesTotal.One" xml:space="preserve">
+    <value>time in total</value>
+  </data>
+  <data name="Figures.DaysPerWeek.One" xml:space="preserve">
+    <value>day a week</value>
+  </data>
+  <data name="Figures.Lapses90.One" xml:space="preserve">
+    <value>relapse in 90 days</value>
   </data>
 </root>

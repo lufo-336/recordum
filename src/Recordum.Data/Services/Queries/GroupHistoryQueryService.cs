@@ -4,6 +4,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Time;
 
 namespace Recordum.Data.Services.Queries;
@@ -19,7 +20,11 @@ public sealed class GroupHistoryQueryService(
     private sealed record NodeRow(
         Guid Id, Guid? ParentId, NodeType NodeType, HabitType? HabitType, string Name, string Color,
         bool IsArchived, DateTime CreatedAt, ScheduleType? ScheduleType, string? DaysJson,
-        int? WeeklyTarget, int? EveryXDays, string? MonthlyDaysJson);
+        int? WeeklyTarget, int? EveryXDays, string? MonthlyDaysJson, int SortOrder, PinScope PinScope)
+    {
+        /// <summary>Senza programma («Libera»): non è mai prevista.</summary>
+        public bool IsFree => ScheduleType == Core.Enums.ScheduleType.Free;
+    }
 
     public async ValueTask<DateOnly> GetStartDayAsync(Guid habitNodeId, CancellationToken ct = default)
     {
@@ -39,31 +44,7 @@ public sealed class GroupHistoryQueryService(
         Guid groupId, DateOnly from, DateOnly to, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-
-        // Il filtro globale lascia fuori i cancellati; i figli di un cancellato non si raggiungono.
-        var nodes = await db.HabitNodes.AsNoTracking()
-            .Select(n => new NodeRow(n.Id, n.ParentId, n.NodeType, n.HabitType, n.Name, n.Color, n.IsArchived,
-                n.CreatedAt,
-                n.Config == null ? null : n.Config.ScheduleType, n.Config == null ? null : n.Config.ScheduleDaysJson,
-                n.Config == null ? null : n.Config.ScheduleWeeklyTarget,
-                n.Config == null ? null : n.Config.ScheduleEveryXDays,
-                n.Config == null ? null : n.Config.ScheduleMonthlyDaysJson))
-            .ToListAsync(ct).ConfigureAwait(false);
-        var sortOrder = await db.HabitNodes.AsNoTracking().ToDictionaryAsync(n => n.Id, n => n.SortOrder, ct)
-            .ConfigureAwait(false);
-        var byParent = nodes.Where(n => n.ParentId is not null).ToLookup(n => n.ParentId!.Value);
-
-        var children = new List<(NodeRow Node, int Depth)>();
-        // Profondità: 0 = figlia diretta del gruppo, +1 per ogni sottogruppo attraversato.
-        void WalkDepth(Guid parent, int depth)
-        {
-            foreach (var n in byParent[parent].Where(n => !n.IsArchived).OrderBy(n => sortOrder[n.Id]))
-            {
-                if (n.NodeType == NodeType.Group) WalkDepth(n.Id, depth + 1);
-                else children.Add((n, depth));
-            }
-        }
-        WalkDepth(groupId, 0);
+        var children = await HabitsOfAsync(db, groupId, ct).ConfigureAwait(false);
         if (children.Count == 0) return [];
 
         var ids = children.Select(c => c.Node.Id).ToList();
@@ -71,8 +52,10 @@ public sealed class GroupHistoryQueryService(
         var boundaries = await resetTimes.GetDayBoundariesAsync(ids, ct).ConfigureAwait(false);
         var starts = await StartsAsync(db, ids, resistanceIds, boundaries, ct).ConfigureAwait(false);
 
-        // Una query per le registrazioni di tutte le figlie nella finestra (unione delle finestre).
-        var ranges = boundaries.Values.Select(b => b.RangeOf(from, to)).ToList();
+        // Una query per le registrazioni di tutte le figlie nella finestra (unione delle finestre). Chi va a settimane ha bisogno
+        // anche dei giorni prima, dal lunedì: è da lì che si sa quante volte mancano.
+        var weekly = children.Any(c => TimesAWeek(c.Node) is not null);
+        var ranges = boundaries.Values.Select(b => b.RangeOf(weekly ? ScheduleAdherence.MondayOf(from) : from, to)).ToList();
         var fromMs = ranges.Min(r => r.From).ToUnixTimeMilliseconds();
         var toMs = ranges.Max(r => r.ToExclusive).ToUnixTimeMilliseconds();
         var plainIds = ids.Except(resistanceIds).ToList();
@@ -85,7 +68,7 @@ public sealed class GroupHistoryQueryService(
         var periodsBy = periods.ToLookup(p => p.HabitNodeId);
 
         var result = new List<GroupChildHistory>(children.Count);
-        foreach (var (n, depth) in children)
+        foreach (var (n, depth, _) in children)
         {
             var boundary = boundaries[n.Id];
             var today = boundary.Today(clock);
@@ -102,10 +85,13 @@ public sealed class GroupHistoryQueryService(
             {
                 if (started)
                 {
-                    for (var d = first; d <= last; d = d.AddDays(1)) scheduled.Add(d);
+                    if (!n.IsFree)
+                        for (var d = first; d <= last; d = d.AddDays(1)) scheduled.Add(d);
                     var lapses = new HashSet<DateOnly>();
                     foreach (var p in periodsBy[n.Id])
                     {
+                        // Periodo a durata zero (riparazione dell'unione): non è una ricaduta e non apre buchi.
+                        if (p.EndedAtMs == p.StartedAtMs) continue;
                         var pFrom = boundary.DayOf(p.StartedAtMs);
                         var pTo = today;
                         if (p.EndedAtMs is { } end)
@@ -121,23 +107,62 @@ public sealed class GroupHistoryQueryService(
             }
             else
             {
-                var rules = (DateOnly day) => new ScheduledRules(
-                    n.ScheduleType ?? ScheduleType.Daily, n.DaysJson, n.WeeklyTarget, n.EveryXDays,
-                    n.MonthlyDaysJson, startsOn);
-                for (var d = first; d <= last; d = d.AddDays(1))
-                    if (scheduler.IsScheduled(d, rules(d))) scheduled.Add(d);
-                foreach (var r in recordsBy[n.Id])
+                var recorded = recordsBy[n.Id].Select(r => boundary.DayOf(r.CompletedAtMs)).ToHashSet();
+                done.UnionWith(recorded.Where(d => d >= from && d <= last));
+                if (TimesAWeek(n) is { } times) scheduled.UnionWith(ScheduleAdherence.WeeklyDays(times, startsOn, from, last, recorded));
+                else
                 {
-                    var d = boundary.DayOf(r.CompletedAtMs);
-                    if (d >= from && d <= last) done.Add(d);
+                    var rules = new ScheduledRules(
+                        n.ScheduleType ?? ScheduleType.Daily, n.DaysJson, n.WeeklyTarget, n.EveryXDays, n.MonthlyDaysJson, startsOn);
+                    for (var d = first; d <= last; d = d.AddDays(1))
+                        if (scheduler.IsScheduled(d, rules)) scheduled.Add(d);
                 }
             }
 
             result.Add(new GroupChildHistory(n.Id, n.Name, n.Color, n.HabitType ?? HabitType.Action, depth, startsOn,
-                scheduled.ToImmutable(), done.ToImmutable()));
+                scheduled.ToImmutable(), done.ToImmutable(), n.IsFree));
         }
         return result;
     }
+
+    public async ValueTask<IReadOnlyList<GroupHabit>> ListHabitsAsync(Guid groupId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        return [.. (await HabitsOfAsync(db, groupId, ct).ConfigureAwait(false))
+            .Select(c => new GroupHabit(c.Node.Id, c.Node.Name, c.Node.Color, c.Subgroup, c.Node.IsFree))];
+    }
+
+    /// <summary>Le abitudini di un gruppo a ogni profondità (0 = figlia diretta, +1 per ogni sottogruppo attraversato), in ordine
+    /// d'albero, quello a mano della Home, e senza le archiviate. Il filtro globale lascia fuori i cancellati; i figli di un cancellato non si raggiungono.</summary>
+    private static async Task<List<(NodeRow Node, int Depth, string? Subgroup)>> HabitsOfAsync(RecordumDbContext db, Guid groupId, CancellationToken ct)
+    {
+        var nodes = await db.HabitNodes.AsNoTracking()
+            .Select(n => new NodeRow(n.Id, n.ParentId, n.NodeType, n.HabitType, n.Name, n.Color, n.IsArchived,
+                n.CreatedAt,
+                n.Config == null ? null : n.Config.ScheduleType, n.Config == null ? null : n.Config.ScheduleDaysJson,
+                n.Config == null ? null : n.Config.ScheduleWeeklyTarget,
+                n.Config == null ? null : n.Config.ScheduleEveryXDays,
+                n.Config == null ? null : n.Config.ScheduleMonthlyDaysJson, n.SortOrder, n.PinScope))
+            .ToListAsync(ct).ConfigureAwait(false);
+        var byParent = nodes.Where(n => n.ParentId is not null).ToLookup(n => n.ParentId!.Value);
+
+        var found = new List<(NodeRow, int, string?)>();
+        void Walk(Guid parent, int depth, string? subgroup)
+        {
+            foreach (var n in byParent[parent].Where(n => !n.IsArchived).OrderByDescending(n => n.PinScope == PinScope.Local)
+                         .ThenBy(n => n.SortOrder).ThenBy(n => n.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                if (n.NodeType == NodeType.Group) Walk(n.Id, depth + 1, n.Name);
+                else found.Add((n, depth, subgroup));
+            }
+        }
+        Walk(groupId, 0, null);
+        return found;
+    }
+
+    /// <summary>«N volte a settimana»: non è prevista tutti i giorni, lo è nei giorni che dice <see cref="ScheduleAdherence.WeeklyDays"/>.</summary>
+    private static int? TimesAWeek(NodeRow n)
+        => n is { ScheduleType: ScheduleType.WeeklyX, WeeklyTarget: > 0 and var times } && n.HabitType != HabitType.Resistance ? times : null;
 
     /// <summary>Il giorno d'inizio per le abitudini che ne hanno uno: il più vecchio fra creazione e prima
     /// registrazione; per un'astinenza il primo periodo (mai iniziata = assente dal risultato).</summary>
@@ -160,7 +185,8 @@ public sealed class GroupHistoryQueryService(
             if (firstRecords.TryGetValue(c.Id, out var ms) && b.DayOf(ms) is var rec && rec < day) day = rec;
             result[c.Id] = day;
         }
-        var firstPeriods = await db.AbstinencePeriods.AsNoTracking().Where(p => resistanceIds.Contains(p.HabitNodeId))
+        var firstPeriods = await db.AbstinencePeriods.AsNoTracking()
+            .Where(p => resistanceIds.Contains(p.HabitNodeId) && (p.EndedAtMs == null || p.EndedAtMs != p.StartedAtMs))
             .GroupBy(p => p.HabitNodeId).Select(g => new { Id = g.Key, Ms = g.Min(p => p.StartedAtMs) })
             .ToListAsync(ct).ConfigureAwait(false);
         foreach (var p in firstPeriods) result[p.Id] = boundaries[p.Id].DayOf(p.Ms);

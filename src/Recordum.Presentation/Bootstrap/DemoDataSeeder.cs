@@ -97,6 +97,8 @@ public sealed class DemoDataSeeder(
         var meditazione = await HabitAsync("Meditazione", HabitType.Action, "#4dbd91", "Icon.Leaf", mente, ct).ConfigureAwait(false);
         var camminata = await HabitAsync("Camminata", HabitType.Action, "#58b05c", "Icon.Footprints", null, ct).ConfigureAwait(false);
         var nienteFumo = await HabitAsync("Niente fumo", HabitType.Resistance, "#b05858", "Icon.Cigarette", null, ct).ConfigureAwait(false);
+        await BornAsync(_day.RangeOf(start).From,
+            [salute, mente, sonno, allenamento, acqua, mood, aLetto, lettura, diario, meditazione, camminata, nienteFumo], ct).ConfigureAwait(false);
 
         await tags.SetTagsAsync(camminata, [tagMattina, tagBenessere], ct).ConfigureAwait(false);
         await tags.SetTagsAsync(meditazione, [tagMattina], ct).ConfigureAwait(false);
@@ -131,7 +133,7 @@ public sealed class DemoDataSeeder(
             ScaleTemplateId = umoreScale,
         }, ct).ConfigureAwait(false);
 
-        // ---- goal ----
+        // ---- goals ----
         await goals.CreateAsync(new Goal
         {
             HabitNodeId = allenamento,
@@ -140,6 +142,16 @@ public sealed class DemoDataSeeder(
             TargetValue = 150,
             PeriodType = GoalPeriodType.Rolling,
             RollingDays = 7,
+        }, ct).ConfigureAwait(false);
+        // Un gruppo: ogni giorno almeno due fra lettura, diario e meditazione.
+        await goals.CreateAsync(new Goal
+        {
+            HabitNodeId = mente,
+            Name = "Mente",
+            TargetValue = 1,
+            PeriodType = GoalPeriodType.Rolling,
+            RollingDays = 1,
+            RequiredCount = 2,
         }, ct).ConfigureAwait(false);
 
         // ---- completions over the window ----
@@ -219,6 +231,7 @@ public sealed class DemoDataSeeder(
         _day = await resetTimes.GetAppDayBoundaryAsync(ct).ConfigureAwait(false);
         var today = _day.Today(clock);
         var start = today.AddDays(-90);
+        await BornAsync(_day.RangeOf(start).From, [row.HabitNodeId], ct).ConfigureAwait(false);
 
         for (var day = start; day <= today; day = day.AddDays(1))
         {
@@ -234,7 +247,7 @@ public sealed class DemoDataSeeder(
                     break;
                 case HabitType.Counter when defs.Count == 0 && Chance(0.85):
                     for (int i = _rng.Next(1, 6); i > 0; i--)
-                        await completions.RecordAsync(Draft(row.HabitNodeId, day, 7, 21), ct: ct).ConfigureAwait(false);
+                        await RecordAsync(Draft(row.HabitNodeId, day, 7, 21), null, ct).ConfigureAwait(false);
                     break;
                 case HabitType.Counter when defs.Count > 0 && Chance(0.72):
                     await SeriesDayAsync(row.HabitNodeId, defs, _rng.Next(1, 5), progress, day, ct).ConfigureAwait(false);
@@ -256,7 +269,7 @@ public sealed class DemoDataSeeder(
     {
         if (defs.Count == 0)
         {
-            await completions.RecordAsync(Draft(habitId, day, 17, 21), ct: ct).ConfigureAwait(false);
+            await RecordAsync(Draft(habitId, day, 17, 21), null, ct).ConfigureAwait(false);
             return;
         }
         var values = new List<CompletionValue>();
@@ -272,7 +285,7 @@ public sealed class DemoDataSeeder(
             if (written.Count == 0) written.Add(MakeValue(defs[0], s, progress)); // row never fully empty
             values.AddRange(written);
         }
-        await completions.RecordAsync(Draft(habitId, day, 17, 21), values, ct: ct).ConfigureAwait(false);
+        await RecordAsync(Draft(habitId, day, 17, 21), values, ct).ConfigureAwait(false);
     }
 
     private CompletionValue MakeValue(MetricDefinition def, int seriesIndex, double progress)
@@ -339,30 +352,48 @@ public sealed class DemoDataSeeder(
         // cambia e' che l'orario di parete si converte una volta sola, col fuso del confine, e le due
         // colonne raccontano lo stesso istante — prima CompletedAt teneva l'ora locale e _ms l'UTC.
         var wall = day.ToDateTime(new TimeOnly(_rng.Next(fromHour, toHour + 1), _rng.Next(60)));
-        var at = new DateTimeOffset(wall, _day.TimeZone.GetUtcOffset(wall));
+        // Una su dieci è aggiunta un altro giorno (quella di oggi si segna oggi): non ha un'ora, e l'app la mette a mezzogiorno.
+        var writtenLater = _rng.NextDouble() < 0.10 && day < _day.Today(clock);
+        var at = writtenLater ? _day.NoonOf(day) : new DateTimeOffset(wall, _day.TimeZone.GetUtcOffset(wall));
         return new Completion
         {
             HabitNodeId = habitId,
             CompletedAt = at.UtcDateTime,
             CompletedAtMs = at.ToUnixTimeMilliseconds(),
             Notes = notesBody,
-            IsRetroactive = _rng.NextDouble() < 0.10,
+            IsRetroactive = writtenLater,
         };
     }
 
+    // La giornata di oggi arriva fino a adesso: alle dieci di mattina non si è ancora andati a letto entro mezzanotte.
+    private async Task RecordAsync(Completion draft, IReadOnlyList<CompletionValue>? values, CancellationToken ct)
+    {
+        if (draft.CompletedAtMs <= clock.UtcNowMs) await completions.RecordAsync(draft, values, ct: ct).ConfigureAwait(false);
+    }
+
+    /// <summary>La data di nascita la scrive l'archivio, ed è adesso: spostata al primo giorno della storia, i giorni di fila e le
+    /// percentuali contano i giorni che la mappa colora.</summary>
+    private async Task BornAsync(DateTimeOffset at, Guid[] ids, CancellationToken ct)
+    {
+        var utc = at.UtcDateTime;
+        await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        await db.HabitNodes.Where(n => ids.Contains(n.Id) && n.CreatedAt > utc)
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.CreatedAt, utc), ct).ConfigureAwait(false);
+    }
+
     private async Task ActionAsync(Guid habitId, DateOnly day, int fromHour, int toHour, CancellationToken ct) =>
-        await completions.RecordAsync(Draft(habitId, day, fromHour, toHour), ct: ct).ConfigureAwait(false);
+        await RecordAsync(Draft(habitId, day, fromHour, toHour), null, ct).ConfigureAwait(false);
 
     /// <summary>Un valore vero su una scala: in <c>ValueDecimal</c>, mai una posizione (GIO-23).</summary>
     private async Task ScaleValueAsync(Guid habitId, Guid metricId, int value, DateOnly day, int fromHour, int toHour, CancellationToken ct) =>
-        await completions.RecordAsync(
+        await RecordAsync(
             Draft(habitId, day, fromHour, toHour),
-            values: [new CompletionValue { MetricDefinitionId = metricId, SeriesIndex = 0, ValueDecimal = value }],
-            ct: ct).ConfigureAwait(false);
+            [new CompletionValue { MetricDefinitionId = metricId, SeriesIndex = 0, ValueDecimal = value }],
+            ct).ConfigureAwait(false);
 
     private async Task ValueAsync(Guid habitId, Guid metricId, int value, DateOnly day, int fromHour, int toHour, CancellationToken ct) =>
-        await completions.RecordAsync(
+        await RecordAsync(
             Draft(habitId, day, fromHour, toHour),
-            values: [new CompletionValue { MetricDefinitionId = metricId, SeriesIndex = 0, ValueInteger = value }],
-            ct: ct).ConfigureAwait(false);
+            [new CompletionValue { MetricDefinitionId = metricId, SeriesIndex = 0, ValueInteger = value }],
+            ct).ConfigureAwait(false);
 }

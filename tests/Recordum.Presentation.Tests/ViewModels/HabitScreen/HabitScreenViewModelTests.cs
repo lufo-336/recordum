@@ -1,12 +1,14 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Services.Dtos;
 using Recordum.Core.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Presentation.Bootstrap;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen;
+using Recordum.Presentation.ViewModels.HabitScreen.History;
 using Recordum.Presentation.ViewModels.HabitScreen.Journal;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
 using Recordum.Presentation.ViewModels.HabitScreen.Today;
@@ -59,7 +61,8 @@ public class HabitScreenViewModelTests
         out FakeAbstinenceService abstinence,
         out FakeHabitUiPrefsService uiPrefs,
         bool editorAvailable = true,
-        FakeReferenceData? refData = null)
+        FakeReferenceData? refData = null,
+        Recordum.Presentation.Services.ICameraCapture? camera = null)
     {
         refData ??= new FakeReferenceData();
         nodes = new FakeHabitNodeService();
@@ -83,11 +86,11 @@ public class HabitScreenViewModelTests
             new FakeScaleTemplateService());
         return new HabitScreenViewModel(
             nodes, completions, timers, metrics, refData, configs,
-            noteSvc, goals, new IntensityRampResolver(),
-            new FakeStreakAggregator(), new FakeTrendQueryService(), new FakeHourlyDistributionQueryService(),
+            noteSvc, goals, new FakeStreakAggregator(), new FakeHabitSeriesQueryService(), new FakeHourlyDistributionQueryService(),
             abstinence, clock, bus, new FakeEditorAvailability(editorAvailable), settings, editor,
             new FakeHabitTreeQueryService(), new FakeDiaryService(), new FakeConfirmationDialog(),
-            new FakeAttachmentService(), new FakePhotoImporter(), new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver());
+            new FakeAttachmentService(), new FakePhotoImporter(), new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver(),
+            camera: camera);
     }
 
     public static HabitScreenViewModel CreateSut(
@@ -310,6 +313,12 @@ public class HabitScreenViewModelTests
         var lapseDay = sut.Calendar.Cells.Single(c => c.Date == new DateOnly(2026, 5, 12));
         lapseDay.Number.Should().BeNull();
         lapseDay.TintStep.Should().Be(4); // danger, full intensity
+
+        // Nella mappa della Cronologia un giorno senza ricadute non è «registrato»: è libero.
+        HistoryDayCell OnMap(int day) => sut.Map.Cells.Single(c => c.Date == new DateOnly(2026, 5, day));
+        OnMap(10).Tip.Should().EndWith(" · " + Strings.History_Day_Free);
+        OnMap(12).Tip.Should().EndWith(" · " + Strings.History_Day_Relapse);
+        OnMap(14).Tip.Should().BeNull();
     }
 
     [Fact]
@@ -642,5 +651,178 @@ public class HabitScreenViewModelTests
 
         sut.IsDiarioOpen.Should().BeTrue("il composer vive in Diario, non in Note");
         sut.IsNoteOpen.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Markers_resistance_ignores_zero_duration_period()
+    {
+        var sut = CreateSut(out var nodes, out _, out _, out _, out _, out _, out _, out var abstinence);
+        var id = Guid.NewGuid();
+        nodes.Store[id] = new HabitNode { Id = id, NodeType = NodeType.Habit, HabitType = HabitType.Resistance, Name = "NoSmoke", Color = "#3366cc" };
+
+        static long Ms(int d) => new DateTimeOffset(new DateTime(2026, 5, d, 12, 0, 0, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+        var day3Ms = Ms(3);
+        // Il periodo a durata zero del giorno 3 precede quello aperto del giorno 1: senza il filtro il giorno 3 diventerebbe ricaduta rossa.
+        abstinence.Periods[id] =
+        [
+            new() { Id = Guid.NewGuid(), HabitNodeId = id, StartedAtMs = day3Ms, EndedAtMs = day3Ms },
+            new() { Id = Guid.NewGuid(), HabitNodeId = id, StartedAtMs = Ms(1), EndedAtMs = null },
+        ];
+
+        await sut.LoadAsync(id);
+
+        var day3 = sut.Calendar.Cells.Single(c => c.Date == new DateOnly(2026, 5, 3));
+        day3.TintStep.Should().Be(3, "il giorno 3 resta pulito");
+        day3.Tint.Should().Be(Recordum.Core.Abstractions.MarkerTint.Default);
+
+        var day4 = sut.Calendar.Cells.Single(c => c.Date == new DateOnly(2026, 5, 4));
+        day4.TintStep.Should().Be(3, "nessun buco dopo il giorno 3");
+        day4.Tint.Should().Be(Recordum.Core.Abstractions.MarkerTint.Default);
+    }
+
+    [Fact]
+    public async Task HabitUpdated_reloads_Detail_when_schedule_switches_to_free()
+    {
+        var nodes = new FakeHabitNodeService();
+        var configs = new FakeHabitConfigService();
+        var goals = new FakeGoalService();
+        var metrics = new FakeMetricDefinitionService();
+        var settings = new FakeAppSettingService();
+        var refData = new FakeReferenceData();
+        var uiPrefs = new FakeHabitUiPrefsService();
+        var bus = new FakeEventBus();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 12, 0, 0, TimeSpan.Zero));
+        var editor = new Recordum.Presentation.ViewModels.HabitEditor.HabitEditorViewModel(
+            nodes, configs, goals, metrics, new FakeNotificationService(), new FakeTagService(),
+            settings, refData, new Recordum.Presentation.Services.RecentColorStore(settings),
+            new Recordum.Presentation.Services.FavoriteColorStore(settings),
+            new FakeScreenColorPicker(), uiPrefs, new FakeScaleTemplateService());
+        using var sut = new HabitScreenViewModel(
+            nodes, new FakeCompletionService(), new FakeActiveTimerService(), metrics, refData, configs,
+            new FakeNoteService(), goals, new FakeStreakAggregator(),
+            new FakeHabitSeriesQueryService(), new FakeHourlyDistributionQueryService(), new FakeAbstinenceService(),
+            clock, bus, new FakeEditorAvailability(true), settings, editor, new FakeHabitTreeQueryService(),
+            new FakeDiaryService(), new FakeConfirmationDialog(), new FakeAttachmentService(), new FakePhotoImporter(),
+            new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver());
+
+        var id = Guid.NewGuid();
+        nodes.Store[id] = new HabitNode { Id = id, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "Gioco", Color = "#112233" };
+        configs.Store[id] = new HabitConfig { HabitNodeId = id, ScheduleType = ScheduleType.Daily };
+        sut.IsDettaglioOpen = true;
+        await sut.LoadAsync(id);
+        sut.Detail.ShowRuns.Should().BeTrue();
+
+        configs.Store[id].ScheduleType = ScheduleType.Free;
+        bus.Publish(new Recordum.Plugins.Contracts.Events.HabitUpdatedPayload(id));
+        await Task.Delay(30);
+
+        sut.Detail.ShowRuns.Should().BeFalse();
+        sut.Detail.ShowGoal.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Session_tint_follows_seconds_and_circle_shows_count()
+    {
+        var nodes = new FakeHabitNodeService();
+        var completions = new FakeCompletionService();
+        var configs = new FakeHabitConfigService();
+        var metrics = new FakeMetricDefinitionService();
+        var goals = new FakeGoalService();
+        var settings = new FakeAppSettingService();
+        var refData = new FakeReferenceData();
+        var uiPrefs = new FakeHabitUiPrefsService();
+        var bus = new FakeEventBus();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 12, 0, 0, TimeSpan.Zero));
+        var editor = new Recordum.Presentation.ViewModels.HabitEditor.HabitEditorViewModel(
+            nodes, configs, goals, metrics, new FakeNotificationService(), new FakeTagService(),
+            settings, refData, new Recordum.Presentation.Services.RecentColorStore(settings),
+            new Recordum.Presentation.Services.FavoriteColorStore(settings),
+            new FakeScreenColorPicker(), uiPrefs, new FakeScaleTemplateService());
+        using var sut = new HabitScreenViewModel(
+            nodes, completions, new FakeActiveTimerService(), metrics, refData, configs,
+            new FakeNoteService(), goals, new FakeStreakAggregator(),
+            new FakeHabitSeriesQueryService(), new FakeHourlyDistributionQueryService(), new FakeAbstinenceService(),
+            clock, bus, new FakeEditorAvailability(true), settings, editor, new FakeHabitTreeQueryService(),
+            new FakeDiaryService(), new FakeConfirmationDialog(), new FakeAttachmentService(), new FakePhotoImporter(),
+            new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver());
+
+        var id = Guid.NewGuid();
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        var noDurDay = today.AddDays(-1);
+        var heavyDay = today.AddDays(-2);
+        nodes.Store[id] = new HabitNode { Id = id, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Lettura", Color = "#112233" };
+        configs.Store[id] = new HabitConfig { HabitNodeId = id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch };
+        completions.MagnitudeByHabit[id] =
+        [
+            new(today, 4m, Seconds: 600),
+            new(noDurDay, 5m, Seconds: 0),
+            new(heavyDay, 1m, Seconds: 3600),
+        ];
+
+        await sut.LoadAsync(id);
+
+        // Today ha 4 sessioni ma solo 10 min su 60 min max: cerchietto "4", tinta 1/4 = 1.
+        // HeavyDay ha 1 sessione ma 60 min (max): cerchietto "1", tinta 4.
+        // NoDurDay ha 5 sessioni (+1 senza durata) con 0 secondi: cerchietto "5", tinta minima 1.
+        var todayCell = sut.Calendar.Cells.Single(c => c.Date == today);
+        var noDurCell = sut.Calendar.Cells.Single(c => c.Date == noDurDay);
+        var heavyCell = sut.Calendar.Cells.Single(c => c.Date == heavyDay);
+        todayCell.Number.Should().Be("4");
+        todayCell.TintStep.Should().Be(1);
+        noDurCell.Number.Should().Be("5");
+        noDurCell.TintStep.Should().Be(1);
+        heavyCell.Number.Should().Be("1");
+        heavyCell.TintStep.Should().Be(4);
+    }
+
+    [Fact]
+    public async Task Sessions_list_loads_only_for_session_counter_and_follows_selected_day()
+    {
+        var nodes = new FakeHabitNodeService();
+        var completions = new FakeCompletionService();
+        var configs = new FakeHabitConfigService();
+        var metrics = new FakeMetricDefinitionService();
+        var goals = new FakeGoalService();
+        var settings = new FakeAppSettingService();
+        var refData = new FakeReferenceData();
+        var uiPrefs = new FakeHabitUiPrefsService();
+        var bus = new FakeEventBus();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 12, 0, 0, TimeSpan.Zero));
+        var editor = new Recordum.Presentation.ViewModels.HabitEditor.HabitEditorViewModel(
+            nodes, configs, goals, metrics, new FakeNotificationService(), new FakeTagService(),
+            settings, refData, new Recordum.Presentation.Services.RecentColorStore(settings),
+            new Recordum.Presentation.Services.FavoriteColorStore(settings),
+            new FakeScreenColorPicker(), uiPrefs, new FakeScaleTemplateService());
+        using var sut = new HabitScreenViewModel(
+            nodes, completions, new FakeActiveTimerService(), metrics, refData, configs,
+            new FakeNoteService(), goals, new FakeStreakAggregator(),
+            new FakeHabitSeriesQueryService(), new FakeHourlyDistributionQueryService(), new FakeAbstinenceService(),
+            clock, bus, new FakeEditorAvailability(true), settings, editor, new FakeHabitTreeQueryService(),
+            new FakeDiaryService(), new FakeConfirmationDialog(), new FakeAttachmentService(), new FakePhotoImporter(),
+            new FakeTagService(), new FakeOpenFileDialog(), uiPrefs, new FakeResetTimeResolver());
+
+        var sessionId = Guid.NewGuid();
+        var actionId = Guid.NewGuid();
+        var yesterday = clock.UtcNow.AddDays(-1);
+        nodes.Store[sessionId] = new HabitNode { Id = sessionId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Focus", Color = "#112233" };
+        configs.Store[sessionId] = new HabitConfig { HabitNodeId = sessionId, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch };
+        nodes.Store[actionId] = new HabitNode { Id = actionId, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "Altro", Color = "#112233" };
+        completions.Store[Guid.NewGuid()] = new Completion
+        {
+            Id = Guid.NewGuid(), HabitNodeId = sessionId,
+            CompletedAt = yesterday.UtcDateTime, CompletedAtMs = yesterday.ToUnixTimeMilliseconds(),
+            DurationSeconds = 900,
+        };
+
+        await sut.LoadAsync(sessionId);
+        sut.HasSessions.Should().BeTrue();
+        sut.Sessions!.Rows.Should().BeEmpty();
+
+        await sut.SelectDayAsync(DateOnly.FromDateTime(yesterday.UtcDateTime));
+        sut.Sessions.Rows.Should().ContainSingle().Which.DurationSeconds.Should().Be(900);
+
+        await sut.LoadAsync(actionId);
+        sut.HasSessions.Should().BeFalse();
+        sut.Sessions.Should().BeNull();
     }
 }

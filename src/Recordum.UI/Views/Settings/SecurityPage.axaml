@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Recordum.Presentation.ViewModels.Settings"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:local="using:Recordum.UI.Views.Settings"
+             x:Class="Recordum.UI.Views.Settings.SecurityPage"
+             x:DataType="settings:SecuritySettingsViewModel"
+             FontFamily="{DynamicResource Font.Default}">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.group">
+      <Setter Property="FontSize" Value="{StaticResource FontSize.Small}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="{StaticResource FontSize.Small}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="Button.settingsrow">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="MinHeight" Value="56"/>
+      <Setter Property="Padding" Value="16,10"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.settingsrow:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.settingsrow:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Selection}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.settingsrow:disabled">
+      <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+    <Style Selector="Button.settingsrow:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="0" Margin="0,16,0,24">
+    <local:SecurityOpeningView Margin="16,0,16,16"/>
+
+    <Border Height="1" Background="{DynamicResource Brush.Border}" Margin="0,0,0,16"/>
+
+    <TextBlock Classes="group"
+               Margin="16,0,16,4"
+               Text="{x:Static res:Strings.Security_Group_WhileUsing}"/>
+
+    <Button Name="RelockRow"
+            Classes="settingsrow"
+            AutomationProperties.Name="{x:Static res:Strings.Security_Relock}"
+            AutomationProperties.HelpText="{CompiledBinding RelockSummary}"
+            IsVisible="{CompiledBinding ShowsRelock}"
+            Click="OnRelockClick">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+          <TextBlock FontWeight="SemiBold"
+                     FontSize="{StaticResource FontSize.Body}"
+                     Foreground="{DynamicResource Brush.Text}"
+                     TextWrapping="Wrap"
+                     Text="{x:Static res:Strings.Security_Relock}"/>
+          <TextBlock Classes="hint" Text="{CompiledBinding RelockSummary}"/>
+        </StackPanel>
+        <Path Grid.Column="1" MaxWidth="14" MaxHeight="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
+              StrokeLineCap="Round" StrokeJoin="Round"
+              Data="{StaticResource Icon.ChevronRight}"/>
+      </Grid>
+    </Button>
+    <Border Height="1" Background="{DynamicResource Brush.Border}" IsVisible="{CompiledBinding ShowsRelock}"/>
+
+    <Border Name="HideInRecentsRow"
+            Padding="16,10"
+            MinHeight="56"
+            IsVisible="{CompiledBinding ShowsHideInRecents}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+          <TextBlock FontWeight="SemiBold"
+                     FontSize="{StaticResource FontSize.Body}"
+                     Foreground="{DynamicResource Brush.Text}"
+                     TextWrapping="Wrap"
+                     Text="{x:Static res:Strings.Security_HideInRecents}"/>
+          <TextBlock Classes="hint" Text="{x:Static res:Strings.Security_HideInRecents_Hint}"/>
+        </StackPanel>
+        <ToggleSwitch Name="HideInRecentsToggle"
+                      Grid.Column="1"
+                      Classes="settingsswitch"
+                      VerticalAlignment="Center"
+                      AutomationProperties.Name="{x:Static res:Strings.Security_HideInRecents}"
+                      IsChecked="{CompiledBinding HideInRecents, Mode=TwoWay}"/>
+      </Grid>
+    </Border>
+    <Border Height="1" Background="{DynamicResource Brush.Border}" IsVisible="{CompiledBinding ShowsHideInRecents}"/>
+
+    <Button Name="ReminderRow"
+            Classes="settingsrow"
+            AutomationProperties.Name="{x:Static res:Strings.Security_Reminder}"
+            AutomationProperties.HelpText="{CompiledBinding ReminderSummary}"
+            Click="OnReminderClick">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+          <TextBlock FontWeight="SemiBold"
+                     FontSize="{StaticResource FontSize.Body}"
+                     Foreground="{DynamicResource Brush.Text}"
+                     TextWrapping="Wrap"
+                     Text="{x:Static res:Strings.Security_Reminder}"/>
+          <TextBlock Classes="hint" Text="{CompiledBinding ReminderSummary}"/>
+        </StackPanel>
+        <Path Grid.Column="1" MaxWidth="14" MaxHeight="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Stroke="{DynamicResource Brush.TextMuted}" StrokeThickness="1.8"
+              StrokeLineCap="Round" StrokeJoin="Round"
+              Data="{StaticResource Icon.ChevronRight}"/>
+      </Grid>
+    </Button>
+    <Border Height="1" Background="{DynamicResource Brush.Border}" IsVisible="{CompiledBinding CanChangePassphrase}"/>
+
+    <!-- F2c-9: la riga compare quando la passphrase si potrà cambiare davvero. -->
+    <Button Name="ChangePassphraseRow"
+            Classes="settingsrow"
+            AutomationProperties.Name="{x:Static res:Strings.Security_ChangePassphrase}"
+            IsVisible="{CompiledBinding CanChangePassphrase}">
+      <TextBlock FontWeight="SemiBold"
+                 FontSize="{StaticResource FontSize.Body}"
+                 Foreground="{DynamicResource Brush.Text}"
+                 TextWrapping="Wrap"
+                 Text="{x:Static res:Strings.Security_ChangePassphrase}"/>
+    </Button>
+  </StackPanel>
+</UserControl>

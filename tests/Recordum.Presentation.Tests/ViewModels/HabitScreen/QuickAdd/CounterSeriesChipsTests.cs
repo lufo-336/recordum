@@ -9,6 +9,7 @@ using Xunit;
 
 namespace Recordum.Presentation.Tests.ViewModels.HabitScreen.QuickAdd;
 
+[Collection(ProcessGlobalCultureCollection.Name)]
 public class CounterSeriesChipsTests
 {
     private static async Task<(CounterSeriesQuickAddViewModel vm, HabitNode node, FakeHabitConfigService configs)>
@@ -49,6 +50,28 @@ public class CounterSeriesChipsTests
         vm.AddSeriesCommand.Execute(null);
         vm.Chips[2].Name.Should().Be(string.Format(CultureInfo.CurrentCulture, Strings.HabitScreen_QuickAdd_SeriesFallback, 3));
         _ = node;
+    }
+
+    /// <summary>Il pulsante dice quante serie si registrano; in inglese la palestra dice «set», e una sola è una.</summary>
+    [Theory]
+    [InlineData("it-IT", "Registra", "Registra 1 serie", "Registra 2 serie", "Salva")]
+    [InlineData("en-US", "Record", "Record 1 set", "Record 2 sets", "Save")]
+    public async Task The_save_button_counts_the_sets(string culture, string none, string one, string two, string single)
+    {
+        using var _ = new CultureScope(culture);
+        var (vm, _, _) = await LoadRepeatableAsync();
+        var told = new List<string?>();
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.SaveLabel)) told.Add(vm.SaveLabel); };
+
+        vm.SaveLabel.Should().Be(none, "di zero serie non c'è niente da contare");
+        vm.Series[0].Cells[0].IntegerValue = 8;
+        vm.SaveLabel.Should().Be(one);
+        vm.AddSeriesCommand.Execute(null);
+        vm.Series[1].Cells[0].IntegerValue = 10;
+        vm.SaveLabel.Should().Be(two);
+        told.Should().Contain([one, two], "il pulsante si aggiorna mentre si scrive");
+
+        (await LoadRepeatableAsync(repeatable: false)).vm.SaveLabel.Should().Be(single);
     }
 
     [Fact]

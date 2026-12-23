@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pch="using:Recordum.Presentation.Charts"
+             xmlns:conv="using:Recordum.UI.Converters"
+             x:Class="Recordum.UI.Views.Charts.ChartPictureView">
+  <!-- Un grafico dell'utente: un riquadro per metro, uno sotto l'altro coi giorni allineati; sotto, di chi è ogni colore e i
+       suoi numeri. Lo stesso nella pagina e nell'anteprima del modulo. I riquadri li tiene il code-behind: rifarli a ogni
+       modifica farebbe lampeggiare l'anteprima. -->
+  <StackPanel x:Name="Root" Spacing="16" x:DataType="pch:ChartPicture">
+    <TextBlock x:Name="ProblemText" Classes="settingslead" MaxWidth="560" HorizontalAlignment="Left" Text="{CompiledBinding Problem}"
+               IsVisible="{CompiledBinding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    <StackPanel x:Name="PanelsHost" Spacing="18"/>
+    <ItemsControl x:Name="LinesList" ItemsSource="{CompiledBinding Lines}" Grid.IsSharedSizeScope="True">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="pch:ChartLine">
+          <Grid Margin="0,3">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="20"/>
+              <ColumnDefinition Width="Auto" MaxWidth="260" SharedSizeGroup="ChartLineName"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Ellipse Width="10" Height="10" Margin="0,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                     Fill="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}" IsVisible="{CompiledBinding IsDrawn}"/>
+            <TextBlock Grid.Column="1" Text="{CompiledBinding Name}" FontSize="{StaticResource FontSize.Label}" FontWeight="Medium" Margin="0,0,14,0"
+                       Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{CompiledBinding Name}"/>
+            <TextBlock Grid.Column="2" Text="{CompiledBinding Text}" FontSize="{StaticResource FontSize.Label}" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Brush.TextMuted}"/>
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

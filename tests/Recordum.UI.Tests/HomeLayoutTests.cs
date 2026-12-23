@@ -73,6 +73,10 @@ public class HomeLayoutTests
     private static List<Button> HeaderDays(HomeView view) =>
         view.FindControl<DayHeaderView>("DayHeader")!.GetVisualDescendants().OfType<Button>().ToList();
 
+    /// <summary>Il riquadro che un giorno occupa nella riga: largo quanto la colonna anche quando il pulsante di oggi ne esce a destra
+    /// («today» in inglese).</summary>
+    private static Rect ColumnOf(Button day, HomeView view) => BoundsIn((Visual)day.Parent!, view);
+
     private static List<TextBlock> StripCells(HabitRow row) =>
         row.GetVisualDescendants().OfType<HeatmapStrip>().Single().GetVisualDescendants().OfType<TextBlock>().ToList();
 
@@ -87,6 +91,81 @@ public class HomeLayoutTests
         var (w, view, _) = Show(900, Row("Acqua"));
         view.FindControl<TextBlock>("TodayTitle")!.Text.Should().Be("Oggi");
         view.FindControl<TextBlock>("TodayDate")!.Text.Should().Be("mercoledì 28 ottobre");
+        w.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(900)]
+    [InlineData(500)]
+    [InlineData(360)]
+    public void The_count_of_the_day_reads_on_after_the_date(double width)
+    {
+        // «· 1 di 2» comincia col punto che lo separa dalla data: in fondo alla riga, accanto alle frecce, era un pezzo staccato.
+        using var culture = TestCulture.Pin();
+        var (w, view, _) = Show(width, Row("Acqua"), Row("Corsa", done: true));
+
+        var date = view.FindControl<TextBlock>("TodayDate")!;
+        var written = BoundsIn(date, view).Left + date.TextLayout.WidthIncludingTrailingWhitespace;
+        var count = BoundsIn(view.FindControl<TextBlock>("DayCount")!, view);
+
+        count.Width.Should().BeGreaterThan(20);
+        (count.Left - written).Should().BeInRange(0, 10, "il conto segue la data");
+        count.Right.Should().BeLessThan(BoundsIn(view.FindControl<Button>("PrevDayButton")!, view).Left);
+        w.Close();
+    }
+
+    /// <summary>Con una scheda aperta la Home è larga sui 340 px: in inglese si leggeva «Wednesday, Octo…», e in un giorno passato il
+    /// conto finiva sotto le frecce. Il giorno che non ci sta intero si dice in breve.</summary>
+    [AvaloniaTheory]
+    [InlineData("it-IT", "mercoledì 28 ottobre", "Mer 21 ott")]
+    [InlineData("en-US", "Wed, Oct 28", "Wed, Oct 21")]
+    public void The_day_in_the_head_is_never_cut(string culture, string today, string lastWeek)
+    {
+        using var pinned = TestCulture.Pin(culture);
+        foreach (var width in new double[] { 340, 360, 380, 420, 480, 700, 900 })
+            foreach (var back in new[] { 0, 1, 7 })
+            {
+                var (w, view, vm) = Show(width, [.. Enumerable.Range(0, 12).Select(i => Row($"R{i}", days: 14, done: i > 1))]);
+                vm.DaysBack = back;
+                Pump();
+
+                var end = 0d;
+                foreach (var name in new[] { "TodayTitle", "TodayDate", "DayCount" })
+                {
+                    var text = view.FindControl<TextBlock>(name)!;
+                    var at = BoundsIn(text, view);
+                    var why = $"{name} a {width} px, {back} giorni fa";
+                    text.TextLayout.TextLines.Should().OnlyContain(l => !l.HasCollapsed, why);
+                    text.TextLayout.WidthIncludingTrailingWhitespace.Should().BeInRange(1, at.Width + 0.6, why);
+                    at.Left.Should().BeGreaterThan(end, why);
+                    end = at.Right;
+                }
+                end.Should().BeLessThan(BoundsIn(view.FindControl<Button>("PrevDayButton")!, view).Left, "le frecce vengono dopo");
+                if (width == 340 && back != 1) view.FindControl<TextBlock>(back == 0 ? "TodayDate" : "TodayTitle")!.Text.Should().Be(back == 0 ? today : lastWeek);
+                if (width == 900) (view.FindControl<TextBlock>("TodayTitle")!.Text, view.FindControl<TextBlock>("TodayDate")!.Text).Should().Be((vm.Title, vm.DateLabel));
+                w.Close();
+            }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("it-IT")]
+    [InlineData("en-US")]
+    public void Every_day_name_can_be_read_whole(string culture)
+    {
+        // Misurato: «today» è largo 27 px e la colonna ne ha 26, quindi in inglese il giorno di oggi si leggeva «toda».
+        using var pinned = TestCulture.Pin(culture);
+        var (w, view, _) = Show(900, Row("Acqua", days: 14));
+
+        var days = HeaderDays(view);
+        days.Should().HaveCount(14);
+        foreach (var day in days)
+        {
+            var name = day.GetVisualDescendants().OfType<TextBlock>().Single();
+            name.Bounds.Width.Should().BeGreaterThanOrEqualTo(name.TextLayout.Width, $"«{day.Content}» si legge intero");
+        }
+        var (before, today) = (BoundsIn(days[^2], view), BoundsIn(days[^1], view));
+        today.Left.Should().BeApproximately(before.Right, 0.6, "la colonna di oggi comincia dove finisce quella prima");
+        (today.Center.X - ColumnOf(days[^1], view).Center.X).Should().BeLessThan(4, "e il nome resta sopra la sua colonna");
         w.Close();
     }
 
@@ -170,7 +249,7 @@ public class HomeLayoutTests
             foreach (var b in parts.Where(p => p.Name != a.Name))
                 a.Rect.Intersects(b.Rect).Should().BeFalse($"{a.Name} e {b.Name} si sovrappongono");
         parts.Should().OnlyContain(p => p.Rect.Right <= 280 + 0.5, "niente esce dalla colonna");
-        view.FindControl<TextBlock>("TodayDate")!.IsVisible.Should().BeFalse("sotto 320 px la data si nasconde");
+        view.FindControl<TextBlock>("TodayDate")!.Text.Should().Be("mer 28 ott", "quella intera non ci sta");
 
         var name = view.GetVisualDescendants().OfType<HabitRow>().Single()
             .GetVisualDescendants().OfType<TextBlock>().First(t => t.Text?.StartsWith("Un nome", StringComparison.Ordinal) == true);
@@ -202,7 +281,7 @@ public class HomeLayoutTests
     {
         var (w, view, _) = Show(900, Row("Corsa"), Row("Acqua", HabitType.Counter), Row("Senza fumo", HabitType.Resistance, days: 14));
         var buttons = view.GetVisualDescendants().OfType<HabitRow>()
-            .Select(r => r.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("quicklog"))).ToList();
+            .Select(r => r.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "QuickLog")).ToList();
         buttons.Should().HaveCount(3).And.OnlyContain(b => b.IsVisible);
         var icons = buttons.Select(b => b.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data).ToList();
         icons.Should().OnlyHaveUniqueItems("azione, contatore e astinenza hanno icone diverse");
@@ -218,6 +297,21 @@ public class HomeLayoutTests
             Row("Acqua", parent: GroupId, done: true), Row("Corsa", parent: GroupId));
         view.GetVisualDescendants().OfType<GroupRow>().Single()
             .GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == "1 di 2");
+        w.Close();
+    }
+
+    /// <summary>«Allenamento della mattina0 di 4»: un nome lungo quanto la riga toccava il conto.</summary>
+    [AvaloniaTheory]
+    [InlineData(280)]
+    [InlineData(340)]
+    public void A_long_group_name_stays_off_the_count(double width)
+    {
+        using var culture = TestCulture.Pin();
+        var (w, view, _) = Show(width, Row("Allenamento della mattina e della sera", type: null) with { HabitNodeId = GroupId }, Row("Corsa", parent: GroupId));
+        var texts = view.GetVisualDescendants().OfType<GroupRow>().Single().GetVisualDescendants().OfType<TextBlock>().ToList();
+        var name = BoundsIn(texts.Single(t => t.Text!.StartsWith("Allenamento", StringComparison.Ordinal)), view);
+        var count = BoundsIn(texts.Single(t => t.Text == "0 di 1"), view);
+        (count.Left - name.Right).Should().BeGreaterThanOrEqualTo(8);
         w.Close();
     }
 
@@ -308,7 +402,7 @@ public class HomeLayoutTests
         days.Should().HaveCount(columns);
         cells.Should().HaveCount(columns);
         for (var i = 0; i < columns; i++)
-            BoundsIn(days[i], view).Center.X.Should().BeApproximately(BoundsIn(cells[i], view).Center.X, 1.0, $"colonna {i}");
+            ColumnOf(days[i], view).Center.X.Should().BeApproximately(BoundsIn(cells[i], view).Center.X, 1.0, $"colonna {i}");
         w.Close();
     }
 
@@ -320,7 +414,7 @@ public class HomeLayoutTests
         {
             vm.SelectDayCommand.Execute(back);
             Pump();
-            var column = BoundsIn(HeaderDays(view).Single(b => b.Classes.Contains("selected")), view);
+            var column = ColumnOf(HeaderDays(view).Single(b => b.Classes.Contains("selected")), view);
             var rows = view.GetVisualDescendants().OfType<HabitRow>().ToList();
             rows.Should().HaveCount(3);
             foreach (var row in rows)
@@ -484,6 +578,7 @@ public class HomeLayoutTests
         box.IsFocused.Should().BeTrue();
         date.IsVisible.Should().BeFalse("la casella prende il posto di data e conto");
         count.IsVisible.Should().BeFalse();
+        IconProbe.OnTheEdge(w).Should().BeEmpty("la lente sta dentro la casella, non sul suo bordo");
 
         box.Text = "acq";
         Pump();

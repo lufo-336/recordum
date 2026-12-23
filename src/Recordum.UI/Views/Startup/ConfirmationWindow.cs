@@ -15,8 +15,9 @@ public sealed class ConfirmationWindow : RecordumWindow
     public Button YesButton { get; }
     public Button NoButton { get; }
 
-    /// <param name="okOnly">Un avviso, non una domanda: un solo pulsante "OK" e niente "No".</param>
-    public ConfirmationWindow(string title, string message, bool okOnly = false)
+    /// <param name="confirmLabel">Il verbo dell'azione sul pulsante di conferma.</param>
+    /// <param name="okOnly">Un avviso, non una domanda: un solo pulsante "OK" e niente "Annulla".</param>
+    public ConfirmationWindow(string title, string message, string? confirmLabel = null, bool okOnly = false)
     {
         Title = title;
         Width = 380;
@@ -24,8 +25,18 @@ public sealed class ConfirmationWindow : RecordumWindow
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        YesButton = new Button { Content = okOnly ? Strings.Dialog_Ok : Strings.Dialog_Yes, Classes = { "primary" }, MinWidth = 72 };
-        NoButton = new Button { Content = Strings.Dialog_No, MinWidth = 72, IsVisible = !okOnly };
+        // Esc risponde di no; a un avviso, Esc e Invio lo tolgono di mezzo.
+        YesButton = new Button
+        {
+            Content = okOnly ? Strings.Dialog_Ok : (confirmLabel ?? Strings.Dialog_Ok), Classes = { "primary" }, MinWidth = 72,
+            IsCancel = okOnly, IsDefault = okOnly,
+        };
+        NoButton = new Button { Content = Strings.Dialog_Cancel, Classes = { "ghost" }, MinWidth = 72, IsVisible = !okOnly, IsCancel = !okOnly };
+        // Quasi tutte le domande tolgono qualcosa: il fuoco parte da «Annulla», e un Invio di troppo non fa danni.
+        Opened += (_, _) => (okOnly ? YesButton : NoButton).Focus();
+
+        var heading = new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        heading[!TextBlock.FontSizeProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("FontSize.Heading");
 
         Content = new StackPanel
         {
@@ -33,6 +44,7 @@ public sealed class ConfirmationWindow : RecordumWindow
             Spacing = 16,
             Children =
             {
+                heading,
                 new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
                 new StackPanel
                 {

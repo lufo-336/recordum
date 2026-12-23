@@ -5,6 +5,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Text;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.ViewModels.HabitScreen.Notes;
 
 namespace Recordum.Presentation.ViewModels.HabitScreen.Journal;
@@ -28,9 +29,9 @@ public sealed partial class JournalEntryRowViewModel : ObservableObject
         // Un nome presente nei due modi si mostra come tag della riga Tag (quello scelto a parte).
         TagChips = TagChip.From(tags);
         PropertyTagNames = tags.Where(t => t.Source == NoteTagSource.Property).Select(t => t.Name).ToList();
-        // CreatedAt è UTC; la riga mostra l'ora che l'utente ha vissuto (decisione 8). Invariant: i due punti restano due punti.
+        // CreatedAt è UTC; la riga mostra l'ora che l'utente ha vissuto (decisione 8), scritta come nel suo paese.
         var utc = DateTime.SpecifyKind(note.CreatedAt, DateTimeKind.Utc);
-        TimeDisplay = TimeZoneInfo.ConvertTimeFromUtc(utc, clock.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture);
+        TimeDisplay = DayText.Time(TimeZoneInfo.ConvertTimeFromUtc(utc, clock.LocalTimeZone));
         Photos.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(UnreferencedPhotos));
@@ -103,7 +104,7 @@ public sealed partial class JournalEntryRowViewModel : ObservableObject
     }
 
     /// <summary>Qualcosa e' cambiato rispetto a quando e' iniziata la modifica (serve a chiedere conferma prima di scartarla).</summary>
-    internal bool HasChanges =>
+    public bool HasChanges =>
         IsEditing
         && (EditDraft != Text
             || AddedPhotos.Count > 0

@@ -5,6 +5,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.HomeRow;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Templates;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.Today;
@@ -22,7 +23,7 @@ public sealed class SamplePreviewFactory(IClock clock)
     /// that invents different numbers on every keystroke reads as a bug, not as a sample.</summary>
     private const int SampleStreak = 5;
     private const decimal SampleValue = 2m;
-    private const string SampleCleanStreak = "20g 4:12";
+    private static string SampleCleanStreak => $"{DurationFormat.FormatDays(20)} 4:12";
     private static readonly int[] DayPattern = [1, 0, 1, 1, 0, 1, 1];
 
     private readonly IClock _clock = clock;
@@ -34,8 +35,8 @@ public sealed class SamplePreviewFactory(IClock clock)
     }
 
     private static HomeRowPreviewModel BuildHomeRow(BuilderPreviewInput input) =>
-        HomeRowFor(input.Type, HomeRowPresentation.ResolveKeyFigure(input.Type, null),
-            HomeRowPresentation.ResolveStrip(null), input.Name, input.Color, input.Icon, input.Fields);
+        HomeRowFor(input.Type, HomeRowPresentation.ResolveKeyFigure(input.Type, input.RowPrefs, input.IsFreeSchedule, input.IsSessionCounter),
+            HomeRowPresentation.ResolveStrip(input.RowPrefs), input.Name, input.Color, input.Icon, input.Fields);
 
     /// <summary>La riga Home con valore e striscia <b>scelti</b> (Configura: anteprima viva). Stessa logica del builder,
     /// che passa i suoi default; senza campi il valore del contatore e' senza unita'. Con <paramref name="sample"/> falso
@@ -81,8 +82,12 @@ public sealed class SamplePreviewFactory(IClock clock)
             KeyFigureKind.StateValue => SampleStep(FirstMeasured(fields)),
             KeyFigureKind.JournalToday => "1",
             KeyFigureKind.JournalEntriesWeek => "3",
+            KeyFigureKind.LastSeen => Resources.Strings.Home_KeyFigure_LastSeen_Today,
+            KeyFigureKind.SessionsToday => SampleSessionsToday(),
             _ => null,
         };
+
+    private static string SampleSessionsToday() => HomeRowViewModel.FormatSessionsCompact(2, 4500);
 
     private static PreviewField? FirstMeasured(IReadOnlyList<PreviewField> fields) =>
         fields.FirstOrDefault(f => f.Nature != FieldNature.Text);
@@ -110,10 +115,13 @@ public sealed class SamplePreviewFactory(IClock clock)
                     new SampleServices.NoHourly(), _clock)
                 {
                     IsDoneToday = true,
-                    CurrentStreak = SampleStreak,
-                    Pct30 = 80,
-                    UsualHour = "08:00",
+                    IsFreeSchedule = input.IsFreeSchedule,
+                    CurrentStreak = input.IsFreeSchedule ? 0 : SampleStreak,
+                    Pct30 = input.IsFreeSchedule ? 0 : 80,
+                    UsualHour = new TimeOnly(8, 0).ToString("t", CultureInfo.CurrentCulture),
                 };
+            case HabitType.Counter when input.IsSessionCounter:
+                return null;   // il comando di una sessione è il cronometro: sta sotto «Registrazione»
             case HabitType.Counter:
                 var measured = FirstMeasured(input.Fields);
                 var counter = new CounterTodayContent(new SampleServices.NoCompletions(), new SampleServices.NoMetrics(),
@@ -141,7 +149,7 @@ public sealed class SamplePreviewFactory(IClock clock)
                 var resistance = new ResistanceTodayContent(new SampleServices.NoAbstinence(), _clock, NullTickSourceFactory.Instance)
                 {
                     Status = AbstinenceStatus.Abstaining,
-                    AttemptsLast90Days = 1,
+                    AttemptsLast90Days = 2,
                 };
                 // Set, never Start(): a ticking source in a preview would both leak and
                 // contradict the determinism the sample data is built on (spec §3, constraint 3).
@@ -170,6 +178,7 @@ public sealed class SamplePreviewFactory(IClock clock)
             HabitType.Journal => input.JournalGesture == JournalPrimaryGesture.QuickNote
                 ? RecordingPreviewKind.QuickNote
                 : RecordingPreviewKind.Diary,
+            HabitType.Counter when input.IsSessionCounter => RecordingPreviewKind.Session,
             HabitType.Counter when input.CountsOccurrences => RecordingPreviewKind.Tap,
             HabitType.Counter or HabitType.State => RecordingPreviewKind.Fields,
             _ => RecordingPreviewKind.Done,

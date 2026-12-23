@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Time;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.ViewModels.HabitScreen.History;
@@ -45,6 +46,18 @@ public sealed partial class HistoryPeriodViewModel : ObservableObject
         Recompute();
     }
 
+    /// <summary>È cominciato un giorno nuovo: chi guardava il periodo di oggi continua a guardare quello, chi era andato
+    /// indietro resta dov'è. Come <see cref="SetContext"/>, non alza <see cref="Changed"/>.</summary>
+    public void FollowToday(DateOnly before)
+    {
+        if (Period != HistoryPeriod.Custom && before >= From && before <= To)
+        {
+            _anchor = CurrentDay;
+            Recompute();
+        }
+        else NotifyCommands();
+    }
+
     private bool _silent;
 
     private void SetPeriodSilently(HistoryPeriod value)
@@ -60,7 +73,7 @@ public sealed partial class HistoryPeriodViewModel : ObservableObject
         SetPeriodSilently(HistoryPeriod.Custom);
         From = from;
         To = to;
-        Label = RangeLabel(from, to);
+        Label = DayText.Range(from, to);
         NotifyCommands();
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -119,14 +132,14 @@ public sealed partial class HistoryPeriodViewModel : ObservableObject
         };
         Label = Period switch
         {
-            HistoryPeriod.Week => RangeLabel(From, To),
-            HistoryPeriod.Month => To.ToString("MMMM yyyy", CultureInfo.CurrentCulture),
+            HistoryPeriod.Week => DayText.Range(From, To),
+            HistoryPeriod.Month => DayText.Month(To),
             HistoryPeriod.ThreeMonths => From.Year == To.Year
                 ? $"{From.ToString("MMM", CultureInfo.CurrentCulture)} – {To.ToString("MMM yyyy", CultureInfo.CurrentCulture)}"
                 : $"{From.ToString("MMM yyyy", CultureInfo.CurrentCulture)} – {To.ToString("MMM yyyy", CultureInfo.CurrentCulture)}",
             HistoryPeriod.Year => From.Year.ToString(CultureInfo.CurrentCulture),
             HistoryPeriod.All => Strings.History_Period_All,
-            _ => RangeLabel(From, To),
+            _ => DayText.Range(From, To),
         };
         NotifyCommands();
     }
@@ -138,15 +151,4 @@ public sealed partial class HistoryPeriodViewModel : ObservableObject
     }
 
     private static DateOnly Monday(DateOnly d) => d.AddDays(-(((int)d.DayOfWeek + 6) % 7));
-
-    /// <summary>"19–25 ott 2026", "26 ott – 1 nov 2026", "28 dic 2025 – 3 gen 2026".</summary>
-    private static string RangeLabel(DateOnly from, DateOnly to)
-    {
-        var c = CultureInfo.CurrentCulture;
-        if (from.Year == to.Year && from.Month == to.Month)
-            return $"{from.Day.ToString(c)}–{to.ToString("d MMM yyyy", c)}";
-        if (from.Year == to.Year)
-            return $"{from.ToString("d MMM", c)} – {to.ToString("d MMM yyyy", c)}";
-        return $"{from.ToString("d MMM yyyy", c)} – {to.ToString("d MMM yyyy", c)}";
-    }
 }

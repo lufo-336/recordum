@@ -12,12 +12,14 @@ using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Services;
+using Recordum.UI.Services.Null;
 using Recordum.UI.Tests.Services;
 using Xunit;
 
 namespace Recordum.UI.Tests.Bootstrap;
 
-/// <summary>Ogni interfaccia registrata come Null da <see cref="AvaloniaShellServices.AddRecordumAvaloniaShell"/>
+/// <summary>Ogni interfaccia registrata come Null da <see cref="AvaloniaShellServices.AddRecordumAvaloniaCommon"/> e
+/// <see cref="AvaloniaShellServices.AddRecordumDesktopShell"/> (la testa del computer)
 /// risolve dal container e si comporta come "annullato"/"non disponibile" — mai come una conferma
 /// silenziosa. I quattro servizi reali (<c>ITickSourceFactory</c>, <c>IApplicationLifetime</c>,
 /// <c>IThemeService</c>, <c>IConfirmationDialog</c>) si testano insieme in
@@ -32,7 +34,7 @@ public class AvaloniaShellServicesTests
     {
         var services = new ServiceCollection();
         services.AddSingleton<IAppSettingService, FakeAppSettingService>();
-        services.AddRecordumAvaloniaShell();
+        services.AddRecordumAvaloniaCommon().AddRecordumDesktopShell();
         return services.BuildServiceProvider();
     }
 
@@ -70,15 +72,17 @@ public class AvaloniaShellServicesTests
     {
         var sp = BuildProvider();
         sp.GetRequiredService<ISettingsWindowLauncher>().Should().BeOfType<AvaloniaSettingsWindowLauncher>();
+        sp.GetRequiredService<IHabitNavigator>().Should().BeOfType<AvaloniaHabitNavigator>();
     }
 
-    [Fact]
-    public async Task Export_dialog_launcher_resolves_and_completes_both_members()
+    [AvaloniaFact]
+    public async Task Export_window_and_its_file_picker_resolve_to_the_real_ones_not_the_null()
     {
         var sp = BuildProvider();
-        var launcher = sp.GetRequiredService<IExportDialogLauncher>();
-        await launcher.ShowForHabitAsync(Guid.NewGuid(), "Reading");
-        await launcher.ShowForLibraryAsync();
+        sp.GetRequiredService<IExportDialogLauncher>().Should().BeOfType<AvaloniaExportDialogLauncher>().Which.IsAvailable.Should().BeTrue();
+        var picker = sp.GetRequiredService<ISaveFileDialog>();
+        picker.Should().BeOfType<AvaloniaSaveFileDialog>();
+        (await picker.PromptAsync("export.pdf", Recordum.Core.Enums.ExportFormat.Pdf)).Should().BeNull("senza una finestra sotto è come annullato");
     }
 
     [AvaloniaFact]
@@ -90,14 +94,6 @@ public class AvaloniaShellServicesTests
         sp.GetRequiredService<IOpenFileDialog>().Should().BeOfType<AvaloniaOpenFileDialog>();
         sp.GetRequiredService<IFolderPicker>().Should().BeOfType<AvaloniaFolderPicker>();
         sp.GetRequiredService<IFolderOpener>().Should().BeOfType<AvaloniaFolderOpener>();
-    }
-
-    [Fact]
-    public void Save_file_dialog_resolves_and_returns_no_path()
-    {
-        var sp = BuildProvider();
-        var dialog = sp.GetRequiredService<ISaveFileDialog>();
-        dialog.Prompt("export.pdf", Recordum.Core.Enums.ExportFormat.Pdf).Should().BeNull();
     }
 
     [AvaloniaFact]
@@ -134,5 +130,16 @@ public class AvaloniaShellServicesTests
         var sp = BuildProvider();
         var availability = sp.GetRequiredService<IEditorAvailability>();
         availability.IsAvailable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Camera_capture_resolves_to_null_and_reports_unavailable()
+    {
+        var sp = BuildProvider();
+        var camera = sp.GetRequiredService<ICameraCapture>();
+        camera.Should().BeOfType<NullCameraCapture>();
+        camera.IsAvailable.Should().BeFalse();
+        (await camera.CaptureAsync(TestContext.Current.CancellationToken))
+            .Should().Be(new CameraCaptureResult(CameraCaptureStatus.Unavailable));
     }
 }

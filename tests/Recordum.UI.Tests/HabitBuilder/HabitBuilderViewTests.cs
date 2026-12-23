@@ -15,6 +15,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Microsoft.EntityFrameworkCore;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.UI.Controls;
 using Recordum.UI.Services;
@@ -69,7 +70,7 @@ public class HabitBuilderViewTests
 
     /// <summary>Il testo che la casella chiusa mostra davvero (il TextBlock della selezione), non l'oggetto scelto.</summary>
     private static string? Shown(ComboBox box) =>
-        box.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).FirstOrDefault(t => !string.IsNullOrEmpty(t));
+        box.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).FirstOrDefault(t => !string.IsNullOrEmpty(t));
 
     private static string Unique(string stem) => $"{stem}-{Guid.NewGuid():N}";
 
@@ -78,6 +79,72 @@ public class HabitBuilderViewTests
         var node = await sp.GetRequiredService<IHabitNodeService>().GetAsync(id);
         var metrics = await sp.GetRequiredService<IMetricDefinitionService>().ListByHabitAsync(id);
         return (node, metrics);
+    }
+
+    /// <summary>Un'abitudine regolata in Configura, salvata come modello, personalizzata e creata: nel database arriva tutto, e il
+    /// creatore dice quello che non mostra.</summary>
+    [AvaloniaFact]
+    public async Task A_saved_habit_customized_reaches_the_database_with_all_its_settings()
+    {
+        using var _ = TestCulture.Pin();
+        Guid source, template;
+        using (var scope = Host.Provider.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            source = await sp.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+            {
+                Name = Unique("Craving"), NodeType = NodeType.Habit, HabitType = HabitType.Resistance, Color = "#27ae60", ResetTime = new TimeOnly(4, 30),
+            });
+            var configs = sp.GetRequiredService<IHabitConfigService>();
+            await configs.AddSegmentAsync(source, new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = source, Name = "Respira" });
+            await configs.UpsertAsync(source, c =>
+            {
+                (c.HasIntegratedTimer, c.TimerMode, c.SessionBaseTimer, c.NoteMarkerColor) = (true, TimerMode.Session, true, "#00aa55");
+            });
+            await sp.GetRequiredService<IHabitUiPrefsService>().UpdateAsync(source, p => p with { Strip = HomeStrip.None });
+            template = await sp.GetRequiredService<IHabitTemplateService>().CreateFromNodeAsync(source);
+        }
+        var o = await OpenAsync();
+        try
+        {
+            await o.Vm.LoadTemplateAsync(template);
+            Pump();
+            var line = Named<TextBlock>(o.View, "BroughtByTemplate");
+            line.IsEffectivelyVisible.Should().BeTrue();
+            line.Text.Should().Be("Dal modello arrivano anche: Inizio della giornata, Timer, Riga Home, Note. Si cambiano in Configura.");
+            var when = Named<StackPanel>(o.View, "WhenBlock");
+            when.IsEffectivelyVisible.Should().BeFalse("un'astinenza conta il tempo da sola: programma e giorni di fila non la riguardano");
+            Recordum.UI.Tests.ScreenshotProbeTests.Capture(o.Window, "builder-brought-by-template");
+
+            var name = Unique("Copia");
+            Named<TextBox>(o.View, "NameBox").Text = name;
+            Pump();
+            Click(o.Window, Named<Button>(o.View, "LaunchButton"));
+            await UntilAsync(() => o.Vm.CreatedHabitNodeId is not null);
+
+            using var scope = Host.Provider.CreateScope();
+            var sp = scope.ServiceProvider;
+            var id = o.Vm.CreatedHabitNodeId!.Value;
+            var node = await sp.GetRequiredService<IHabitNodeService>().GetAsync(id);
+            (node!.Name, node.HabitType, node.ResetTime).Should().Be((name, HabitType.Resistance, new TimeOnly(4, 30)));
+            var config = await sp.GetRequiredService<IHabitConfigService>().GetAsync(id);
+            (config!.HasIntegratedTimer, config.TimerMode, config.NoteMarkerColor).Should().Be((true, TimerMode.Session, "#00aa55"));
+            (await sp.GetRequiredService<IHabitConfigService>().ListSegmentsAsync(id)).Select(s => s.Name).Should().Equal("Respira");
+            (await sp.GetRequiredService<IHabitUiPrefsService>().GetAsync(id)).Strip.Should().Be(HomeStrip.None);
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task A_new_creator_has_nothing_hidden_to_declare()
+    {
+        var o = await OpenAsync();
+        try
+        {
+            Named<TextBlock>(o.View, "BroughtByTemplate").IsEffectivelyVisible.Should().BeFalse();
+            Named<StackPanel>(o.View, "WhenBlock").IsEffectivelyVisible.Should().BeTrue();
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
     }
 
     // ---- 2.1 ----------------------------------------------------------------------------------------------
@@ -118,7 +185,7 @@ public class HabitBuilderViewTests
             Named<TextBox>(o.View, "NameBox").Text = name;
             Click(o.Window, Named<Button>(o.View, "AddQuantityButton"));
             var picker = VisibleNamed<ComboBox>(o.View, "UnitPicker");
-            picker.SelectedIndex = 0;
+            picker.SelectedIndex = 1;
             Pump();
             o.Vm.DerivedType.Should().Be(HabitType.Counter);
             Click(o.Window, Named<Button>(o.View, "LaunchButton"));
@@ -236,6 +303,7 @@ public class HabitBuilderViewTests
     [AvaloniaFact]
     public async Task Customize_then_cancel_creates_nothing()
     {
+        using var english = TestCulture.Pin("en-US");
         // "Personalizza…": il creatore si apre gia' riempito dal modello; Annulla non lascia ne' abitudine ne' modello.
         var sleep = Guid.Parse("00000003-0000-0000-0000-000000000005");   // Sleep tracker, ufficiale
         var launcher = new AvaloniaHabitBuilderLauncher(Host.Provider, () => null);
@@ -380,17 +448,12 @@ public class HabitBuilderViewTests
 
             o.Window.TryFindResource("Brush.Accent", o.Window.ActualThemeVariant, out var res).Should().BeTrue();
             var accent = ((ISolidColorBrush)res!).Color;
-            var goal = Named<ToggleButton>(o.View, "GoalToggle");
-            goal.IsChecked = true;
             var day = o.View.GetVisualDescendants().OfType<ToggleButton>().First(t => t.Name == "DayToggle");
             Pump();
             var frame = o.Window.CaptureRenderedFrame()!;
-            foreach (var t in new[] { goal, day })
-            {
-                t.IsChecked.Should().BeTrue();
-                var at = t.TranslatePoint(new Point(3, t.Bounds.Height / 2), o.Window)!.Value;
-                Pixel(frame, at).Should().Match<Color>(c => Near(c, accent), $"{t.Name} acceso nel colore d'accento, non nel blu di sistema");
-            }
+            day.IsChecked.Should().BeTrue();
+            var at = day.TranslatePoint(new Point(3, day.Bounds.Height / 2), o.Window)!.Value;
+            Pixel(frame, at).Should().Match<Color>(c => Near(c, accent), "un giorno scelto è nel colore d'accento, non nel blu di sistema");
         }
         finally { o.Window.Close(); o.Scope.Dispose(); }
     }
@@ -414,6 +477,7 @@ public class HabitBuilderViewTests
     [AvaloniaFact]
     public async Task Pickers_show_the_item_name_and_write_the_selected_id_to_the_field()
     {
+        using var english = TestCulture.Pin("en-US");
         var o = await OpenAsync();
         try
         {
@@ -423,9 +487,15 @@ public class HabitBuilderViewTests
             Pump();
             Shown(unit).Should().Be(o.Vm.AvailableUnits[1].Name);
             o.Vm.Fields[0].UnitOfMeasureId.Should().Be(o.Vm.AvailableUnits[1].Id);
+            // «Nessuna unità» in cima toglie la scelta, e la casella lo dice.
+            unit.SelectedIndex = 0;
+            Pump();
+            o.Vm.Fields[0].UnitOfMeasureId.Should().BeNull();
+            Shown(unit).Should().Be(Strings.Unit_None);
+            unit.PlaceholderText.Should().Be(Strings.HabitBuilder_Field_Unit, "finché non si sceglie, dice che cosa vi si sceglie");
 
             Click(o.Window, Named<Button>(o.View, "AddTimeButton"));
-            var time = VisibleNamed<ComboBox>(o.View, "TimeUnitPicker");
+            var time = o.View.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "UnitPicker" && c.DataContext == o.Vm.Fields[1]);
             time.SelectedIndex = 1;
             Pump();
             Shown(time).Should().Be(o.Vm.AvailableTimeUnits[1].Name);
@@ -484,14 +554,17 @@ public class HabitBuilderViewTests
 
     // ---- numeric inputs: what is saved is what is shown --------------------------------------------------
 
+    /// <summary>La regola delle caselle con cui si registra (decisione dell'autore del 2026-12-09) vale anche qui: il tasto decimale del
+    /// tastierino scrive il punto anche su una tastiera italiana, e il creatore rispondeva con la casella rossa.</summary>
     [AvaloniaTheory]
     [InlineData("it-IT", "2,5", 2.5, false)]
-    [InlineData("it-IT", "2.5", null, true)]
-    [InlineData("it-IT", "1.500", null, true)]
+    [InlineData("it-IT", "2.5", 2.5, false)]
+    [InlineData("it-IT", "1.500", 1.5, false)]
+    [InlineData("it-IT", "1.234.567", null, true)]
     [InlineData("en-US", "2.5", 2.5, false)]
-    [InlineData("en-US", "2,5", null, true)]
-    [InlineData("en-US", "1,500", null, true)]
-    public async Task The_goal_target_rejects_the_other_separator_instead_of_multiplying(string culture, string text, double? expected, bool rejected)
+    [InlineData("en-US", "2,5", 2.5, false)]
+    [InlineData("en-US", "1,234.5", null, true)]
+    public async Task The_goal_target_reads_both_separators_and_never_multiplies(string culture, string text, double? expected, bool rejected)
     {
         var old = (System.Globalization.CultureInfo.CurrentCulture, System.Globalization.CultureInfo.CurrentUICulture);
         System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo(culture);
@@ -571,6 +644,176 @@ public class HabitBuilderViewTests
             Avalonia.Automation.AutomationProperties.GetName(every).Should().Be(Recordum.Presentation.Resources.Strings.Editor_Field_EveryXDays);
             ((Avalonia.Controls.Panel)every.Parent!).Children.OfType<TextBlock>().Should()
                 .Contain(t => t.Text == Recordum.Presentation.Resources.Strings.Editor_Field_EveryXDays && t.IsEffectivelyVisible);
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Free_schedule_hides_goal_and_streak_and_shows_free_help()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync();
+        try
+        {
+            Click(o.Window, Named<Button>(o.View, "AddQuantityButton"));
+            var scheduleBox = Named<ComboBox>(o.View, "ScheduleTypeBox");
+            var streakPanel = Named<WrapPanel>(o.View, "StreakControlsPanel");
+            var goalPanel = Named<StackPanel>(o.View, "GoalSectionPanel");
+            var freeHelp = Named<TextBlock>(o.View, "ScheduleFreeHelp");
+
+            streakPanel.IsEffectivelyVisible.Should().BeTrue();
+            goalPanel.IsEffectivelyVisible.Should().BeTrue();
+            freeHelp.IsEffectivelyVisible.Should().BeFalse();
+
+            scheduleBox.SelectedItem = ScheduleType.Free;
+            Pump();
+
+            o.Vm.Schedule.IsFree.Should().BeTrue();
+            Shown(scheduleBox).Should().Be(Recordum.Presentation.Resources.Strings.Schedule_Free);
+            freeHelp.IsEffectivelyVisible.Should().BeTrue();
+            freeHelp.Text.Should().Be(Recordum.Presentation.Resources.Strings.Schedule_Free_Help);
+            streakPanel.IsEffectivelyVisible.Should().BeFalse();
+            goalPanel.IsEffectivelyVisible.Should().BeFalse();
+
+            scheduleBox.SelectedItem = ScheduleType.Daily;
+            Pump();
+
+            streakPanel.IsEffectivelyVisible.Should().BeTrue();
+            goalPanel.IsEffectivelyVisible.Should().BeTrue();
+            freeHelp.IsEffectivelyVisible.Should().BeFalse();
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Count_how_appears_only_for_counter_and_sessions_disables_time_field()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync();
+        try
+        {
+            var countHow = Named<StackPanel>(o.View, "CountHowPanel");
+            countHow.IsEffectivelyVisible.Should().BeTrue("Action può diventare un contatore");
+            Named<RadioButton>(o.View, "CountHowTimes").IsChecked.Should().NotBeTrue();
+            Named<RadioButton>(o.View, "CountHowSessions").IsChecked.Should().NotBeTrue();
+            Named<RadioButton>(o.View, "CountHowValues").IsChecked.Should().NotBeTrue();
+
+            // State (solo Scala) → nascosto
+            Click(o.Window, Named<Button>(o.View, "AddScaleButton"));
+            o.Vm.DerivedType.Should().Be(HabitType.State);
+            countHow.IsEffectivelyVisible.Should().BeFalse();
+            Click(o.Window, VisibleNamed<Button>(o.View, "RemoveFieldButton"));
+
+            // Resistance → nascosto
+            Named<CheckBox>(o.View, "AbstinenceCheck").IsChecked = true;
+            Pump();
+            o.Vm.DerivedType.Should().Be(HabitType.Resistance);
+            countHow.IsEffectivelyVisible.Should().BeFalse();
+            Named<CheckBox>(o.View, "AbstinenceCheck").IsChecked = false;
+            Pump();
+
+            // Journal (solo Testo) → nascosto
+            Click(o.Window, Named<Button>(o.View, "AddTextButton"));
+            o.Vm.DerivedType.Should().Be(HabitType.Journal);
+            countHow.IsEffectivelyVisible.Should().BeFalse();
+            Click(o.Window, VisibleNamed<Button>(o.View, "RemoveFieldButton"));
+
+            // Volte → Counter (+1), aiuto di Volte visibile
+            Named<RadioButton>(o.View, "CountHowTimes").IsChecked = true;
+            Pump();
+            o.Vm.DerivedType.Should().Be(HabitType.Counter);
+            countHow.IsEffectivelyVisible.Should().BeTrue();
+            Named<RadioButton>(o.View, "CountHowTimes").IsChecked.Should().BeTrue();
+            Named<TextBlock>(o.View, "CountHowTimesHelp").IsEffectivelyVisible.Should().BeTrue();
+
+            // Passa a Sessioni con durata: tessera Tempo spenta con il suo suggerimento, A intervalli nascosto
+            Named<RadioButton>(o.View, "CountHowSessions").IsChecked = true;
+            Pump();
+            o.Vm.CounterMode.Should().Be(CounterCountingMode.Sessions);
+            o.Vm.Sessions.Should().BeTrue();
+            Named<Button>(o.View, "AddTimeButton").IsEnabled.Should().BeFalse();
+            Named<TextBlock>(o.View, "TimeHint").Text.Should().Be(Recordum.Presentation.Resources.Strings.HabitBuilder_Field_TimeInSessions_Hint);
+            Named<ToggleButton>(o.View, "SessionToggle").IsEffectivelyVisible.Should().BeFalse();
+
+            // Aggiungere un campo Tempo in Valori e poi tornare a Sessioni con durata rimuove il campo Tempo
+            Named<RadioButton>(o.View, "CountHowValues").IsChecked = true;
+            Pump();
+            Click(o.Window, Named<Button>(o.View, "AddTimeButton"));
+            o.Vm.DerivedType.Should().Be(HabitType.Counter);
+            o.Vm.Fields.Should().ContainSingle(f => f.Nature == FieldNature.Time);
+            countHow.IsEffectivelyVisible.Should().BeTrue();
+
+            Named<RadioButton>(o.View, "CountHowSessions").IsChecked = true;
+            Pump();
+            o.Vm.Fields.Should().NotContain(f => f.Nature == FieldNature.Time);
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
+
+    // Copre punto 10 della review: CountHowTimes.IsEnabled segue CanEnableCounter quando ci sono campi.
+    [AvaloniaFact]
+    public async Task Count_how_times_is_disabled_when_counter_has_fields()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync();
+        try
+        {
+            Click(o.Window, Named<Button>(o.View, "AddQuantityButton"));
+            var times = Named<RadioButton>(o.View, "CountHowTimes");
+            var sessions = Named<RadioButton>(o.View, "CountHowSessions");
+            var values = Named<RadioButton>(o.View, "CountHowValues");
+
+            o.Vm.DerivedType.Should().Be(HabitType.Counter);
+            values.IsChecked.Should().BeTrue();
+            times.IsEnabled.Should().BeFalse();
+
+            sessions.IsChecked = true;
+            Pump();
+            times.IsEnabled.Should().BeFalse();
+
+            Click(o.Window, VisibleNamed<Button>(o.View, "RemoveFieldButton"));
+            times.IsEnabled.Should().BeTrue();
+            times.IsChecked = true;
+            Pump();
+            o.Vm.CountsOccurrences.Should().BeTrue();
+            times.IsChecked.Should().BeTrue();
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Counter_checkbox_is_gone_and_count_how_is_visible_on_open()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync();
+        try
+        {
+            o.View.GetVisualDescendants().OfType<Control>().Should().NotContain(c => c.Name == "CounterCheck");
+            Named<StackPanel>(o.View, "CountHowPanel").IsEffectivelyVisible.Should().BeTrue();
+            var times = Named<RadioButton>(o.View, "CountHowTimes");
+            var sessions = Named<RadioButton>(o.View, "CountHowSessions");
+            var values = Named<RadioButton>(o.View, "CountHowValues");
+            times.IsChecked.Should().NotBeTrue();
+            sessions.IsChecked.Should().NotBeTrue();
+            values.IsChecked.Should().NotBeTrue();
+
+            var valuesHint = Named<TextBlock>(o.View, "CountHowValuesHint");
+            valuesHint.IsEffectivelyVisible.Should().BeFalse();
+            Named<TextBlock>(o.View, "CountHowTimesHelp").IsEffectivelyVisible.Should().BeFalse();
+            Named<TextBlock>(o.View, "CountHowHelp").IsEffectivelyVisible.Should().BeFalse();
+
+            // Scegliere Valori senza campi mostra il suggerimento senza accendere il segmento.
+            Click(o.Window, values);
+            o.Vm.DerivedType.Should().Be(HabitType.Action);
+            values.IsChecked.Should().NotBeTrue();
+            valuesHint.IsEffectivelyVisible.Should().BeTrue();
+            valuesHint.Text.Should().Be(Recordum.Presentation.Resources.Strings.HabitBuilder_CountHow_Values_Hint);
+
+            // Aggiungere Quantità accende Valori e nasconde il suggerimento.
+            Click(o.Window, Named<Button>(o.View, "AddQuantityButton"));
+            o.Vm.DerivedType.Should().Be(HabitType.Counter);
+            values.IsChecked.Should().BeTrue();
+            valuesHint.IsEffectivelyVisible.Should().BeFalse();
         }
         finally { o.Window.Close(); o.Scope.Dispose(); }
     }

@@ -9,6 +9,7 @@ using Recordum.Data.SeedData;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.Tests.Fixtures;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Xunit;
 
@@ -34,6 +35,9 @@ public class BuilderTemplateParityTests : IDisposable
 {
     private readonly CultureInfo? _previousCulture = Strings.Culture;
 
+    // I segmenti di partenza nascono nella lingua dell'app ("Work"/"Lavoro"): senza fissarla queste prove passavano solo in inglese.
+    public BuilderTemplateParityTests() => Strings.Culture = CultureInfo.GetCultureInfo("en-US");
+
     public void Dispose() => Strings.Culture = _previousCulture;
 
     /// <summary>Every key the payload contract (T8) defines, plus the ones a seed may carry. A key
@@ -43,19 +47,19 @@ public class BuilderTemplateParityTests : IDisposable
     {
         "node", "config", "ui_prefs", "metrics", "segments", "goal", "units", "scales", "description",
         // node
-        "name", "node_type", "habit_type", "color", "icon",
+        "name", "node_type", "habit_type", "color", "icon", "reset_time",
         // config
-        "schedule_type", "schedule_days_json", "schedule_weekly_target", "schedule_every_x_days",
+        "schedule_type", "schedule_days_json", "schedule_weekly_target", "schedule_every_x_days", "schedule_monthly_days_json",
         "streak_mode", "streak_recovery", "has_integrated_timer", "timer_mode", "timer_target_seconds",
-        "repeatable", "series_labels", "streak_tolerance_minutes", "rest_timer_seconds", "timer_auto_prompt",
+        "repeatable", "series_labels", "streak_tolerance_minutes", "rest_timer_seconds", "timer_auto_prompt", "note_marker_color",
         // ui_prefs
-        "journal_gesture",
+        "journal_gesture", "key_figure", "strip",
         // metrics
         "type", "unit", "scale_code",
         // segments
         "is_rest", "sort_order",
         // goal
-        "target", "period_type", "rolling_days",
+        "target", "period_type", "rolling_days", "metric",
         // unit / scale definitions
         "code", "min_value", "max_value", "labels", "symbol", "precision", "anchors", "value", "label",
     };
@@ -99,7 +103,7 @@ public class BuilderTemplateParityTests : IDisposable
             vm.Name = "Water intake";
             vm.Color = "#5bc8f5";
             AddField(vm, FieldNature.Quantity, "Amount", unit: "l");
-            vm.GoalBrick.HasGoal = true;
+            vm.GoalBrick.HasGoal = true;   // ogni giorno: il periodo di partenza
             vm.GoalBrick.Target = 2m;
         },
         ["Sleep tracker"] = vm =>
@@ -198,8 +202,7 @@ public class BuilderTemplateParityTests : IDisposable
         vm.GoalBrick.Target = 5m;
         // Ogni valore diverso dal default (il "parametro muto", CLAUDE.md §7).
         vm.GoalBrick.Name = "Tazze della settimana";
-        vm.GoalBrick.PeriodType = GoalPeriodType.Rolling;
-        vm.GoalBrick.RollingDays = 7;
+        (vm.GoalBrick.Period, vm.GoalBrick.Days) = (GoalPeriodChoice.LastDays, 14);
         vm.Schedule.StreakToleranceMinutes = 90;
         vm.SessionBrick.RestTimerSeconds = 45;
         vm.SessionBrick.TimerAutoPrompt = true;
@@ -222,7 +225,7 @@ public class BuilderTemplateParityTests : IDisposable
         payload.GetProperty("goal").GetProperty("target").GetDecimal().Should().Be(5m);
         // Rolling porta i suoi giorni (ck_goal_period_consistency); Fixed non si offre nel creatore.
         payload.GetProperty("goal").GetProperty("period_type").GetString().Should().Be("Rolling");
-        payload.GetProperty("goal").GetProperty("rolling_days").GetInt32().Should().Be(7);
+        payload.GetProperty("goal").GetProperty("rolling_days").GetInt32().Should().Be(14);
         payload.GetProperty("goal").GetProperty("name").GetString().Should().Be("Tazze della settimana");
         config.GetProperty("streak_tolerance_minutes").GetInt32().Should().Be(90);
         config.GetProperty("rest_timer_seconds").GetInt32().Should().Be(45);
@@ -246,7 +249,7 @@ public class BuilderTemplateParityTests : IDisposable
         request.Goal!.TargetValue.Should().Be(5m);
         request.Goal.Name.Should().Be("Tazze della settimana");
         request.Goal.PeriodType.Should().Be(GoalPeriodType.Rolling);
-        request.Goal.RollingDays.Should().Be(7);
+        request.Goal.RollingDays.Should().Be(14);
         request.Config.StreakToleranceMinutes.Should().Be(90);
         request.Config.RestTimerSeconds.Should().Be(45);
         request.Config.TimerAutoPrompt.Should().BeTrue();
@@ -281,12 +284,30 @@ public class BuilderTemplateParityTests : IDisposable
         AddField(vm, FieldNature.Quantity, "Amount");
         vm.GoalBrick.HasGoal = true;
         vm.GoalBrick.Target = 3m;
+        vm.GoalBrick.Period = GoalPeriodChoice.AllTime;
         var json = vm.BuildTemplatePayloadJsonForTest();
         json.Should().NotContain("rolling_days").And.NotContain("streak_tolerance_minutes")
             .And.NotContain("rest_timer_seconds").And.NotContain("timer_auto_prompt");
         var goal = JsonDocument.Parse(json).RootElement.GetProperty("goal");
         goal.TryGetProperty("name", out _).Should().BeFalse("a goal without its own name takes the habit's");
+        goal.TryGetProperty("metric", out _).Should().BeFalse("conta il primo campo, come nei modelli di prima");
         goal.GetProperty("period_type").GetString().Should().Be("Open");
+    }
+
+    /// <summary>Un obiettivo che non conta il primo campo lo dice, altrimenti il modello ne creerebbe un altro.</summary>
+    [Fact]
+    public void A_goal_on_another_field_names_it_in_the_payload()
+    {
+        var vm = NewVm();
+        vm.Name = "Panca";
+        AddField(vm, FieldNature.Quantity, "Peso", unit: "kg");
+        AddField(vm, FieldNature.Quantity, "Ripetizioni");
+        vm.GoalBrick.HasGoal = true;
+        vm.GoalBrick.Target = 30m;
+        int? Metric() => JsonDocument.Parse(vm.BuildTemplatePayloadJsonForTest()).RootElement.GetProperty("goal").TryGetProperty("metric", out var m) ? m.GetInt32() : null;
+        Metric().Should().Be(1);
+        vm.RemoveFieldCommand.Execute(vm.Fields[1]);
+        Metric().Should().Be(-1, "resta solo un peso, che non si somma: conta le volte");
     }
 
     [Fact]
@@ -299,11 +320,11 @@ public class BuilderTemplateParityTests : IDisposable
         vm.GoalBrick.Target = 2m;
         vm.CanLaunch.Should().BeTrue();
 
-        vm.GoalBrick.PeriodType = GoalPeriodType.Rolling;
+        (vm.GoalBrick.Period, vm.GoalBrick.Days) = (GoalPeriodChoice.LastDays, null);
         vm.CanLaunch.Should().BeFalse("Rolling with no days violates ck_goal_period_consistency");
-        vm.GoalBrick.RollingDays = 0;
+        vm.GoalBrick.Days = 0;
         vm.CanLaunch.Should().BeFalse();
-        vm.GoalBrick.RollingDays = 7;
+        vm.GoalBrick.Days = 7;
         vm.CanLaunch.Should().BeTrue();
         vm.SaveAsTemplateCommand.CanExecute(null).Should().BeTrue();
     }
@@ -339,7 +360,7 @@ public class BuilderTemplateParityTests : IDisposable
         // Gli Id sono nuovi a ogni richiesta; unita' e scale hanno gli Id del catalogo, uguali, e si confrontano.
         actual.Should().BeEquivalentTo(expected, o => o.Excluding(m => m.Name == "Id" || m.Name == "HabitNodeId"
             || m.Name == "MetricDefinitionId" || m.Name == "Description"));
-        actual.Node.Description.Should().Be(seed.Description);
+        actual.Node.Description.Should().Be(Recordum.Presentation.Templates.OfficialTexts.TemplateDescription(seed));
     }
 
     [Fact]
@@ -362,7 +383,7 @@ public class BuilderTemplateParityTests : IDisposable
         await w.LoadTemplateAsync(workout.Id);
         var wr = w.BuildRequestForTest();
         wr.Node.Name.Should().Be("Registro allenamento");
-        wr.Node.Description.Should().Be("Abitudine a sessioni per registrare gli allenamenti in palestra, con segmenti di lavoro e riposo.");
+        wr.Node.Description.Should().Be("Cronometra gli allenamenti in palestra, divisi in lavoro e riposo, con ripetizioni e peso.");
         wr.Metrics.Select(m => m.Name).Should().Equal("Durata", "Ripetizioni", "Peso");
         wr.Segments!.Select(x => x.Name).Should().Equal("Lavoro", "Riposo");
     }
@@ -430,8 +451,7 @@ public class BuilderTemplateParityTests : IDisposable
         first.GoalBrick.HasGoal = true;
         first.GoalBrick.Target = 5m;
         first.GoalBrick.Name = "Tazze della settimana";
-        first.GoalBrick.PeriodType = GoalPeriodType.Rolling;
-        first.GoalBrick.RollingDays = 7;
+        (first.GoalBrick.Period, first.GoalBrick.Days) = (GoalPeriodChoice.LastDays, 14);
         await first.SaveAsTemplateCommand.ExecuteAsync(null);
         var saved = templates.Created.Single();
 
@@ -449,7 +469,7 @@ public class BuilderTemplateParityTests : IDisposable
     }
 
     [Fact]
-    public async Task A_fixed_goal_loads_as_open_keeping_target_and_name()
+    public async Task A_fixed_goal_loads_as_all_time_keeping_target_and_name()
     {
         var t = UserTemplate("""
             {"node":{"name":"Acqua","habit_type":"Counter"},"metrics":[{"name":"Amount","type":"Decimal","unit":"l"}],
@@ -459,7 +479,7 @@ public class BuilderTemplateParityTests : IDisposable
         await vm.LoadTemplateAsync(t.Id);
 
         vm.GoalBrick.HasGoal.Should().BeTrue();
-        vm.GoalBrick.PeriodType.Should().Be(GoalPeriodType.Open);
+        vm.GoalBrick.Period.Should().Be(GoalPeriodChoice.AllTime);
         vm.GoalBrick.Target.Should().Be(3m);
         vm.GoalBrick.Name.Should().Be("Estate");
         vm.CanLaunch.Should().BeTrue();
@@ -475,18 +495,14 @@ public class BuilderTemplateParityTests : IDisposable
         var vm = NewVm(StoreWith(t));
         await vm.LoadTemplateAsync(t.Id);
 
-        vm.GoalBrick.PeriodType.Should().Be(GoalPeriodType.Rolling);
-        vm.GoalBrick.RollingDays.Should().BeNull();
+        (vm.GoalBrick.Period, vm.GoalBrick.Days).Should().Be((GoalPeriodChoice.LastDays, null));
         vm.CanLaunch.Should().BeFalse();
-        // La riga che manca e' in Avanzate: il creatore lo apre e la riga del perche' la nomina.
-        vm.AdvancedOpen.Should().BeTrue();
         vm.LaunchBlockedReason.Should().Be(string.Format(System.Globalization.CultureInfo.CurrentCulture,
-            Recordum.Presentation.Resources.Strings.HabitBuilder_Blocked_RollingDays,
-            string.Format(System.Globalization.CultureInfo.CurrentCulture, Recordum.Presentation.Resources.Strings.HabitBuilder_Goal_RollingRow, "…")));
+            Recordum.Presentation.Resources.Strings.HabitBuilder_Blocked_RollingDays, Recordum.Presentation.Resources.Strings.Editor_Goal_HowManyDays));
     }
 
     [Fact]
-    public async Task A_rolling_goal_loads_its_days_into_the_window_row()
+    public async Task A_rolling_goal_loads_its_days()
     {
         var t = UserTemplate("""
             {"node":{"name":"Acqua","habit_type":"Counter"},"metrics":[{"name":"Amount","type":"Decimal","unit":"l"}],
@@ -495,9 +511,8 @@ public class BuilderTemplateParityTests : IDisposable
         var vm = NewVm(StoreWith(t));
         await vm.LoadTemplateAsync(t.Id);
 
-        vm.GoalBrick.RollingWindowDays.Should().Be(7);
+        (vm.GoalBrick.Period, vm.GoalBrick.Days).Should().Be((GoalPeriodChoice.LastDays, 7));
         vm.CanLaunch.Should().BeTrue();
-        vm.AdvancedOpen.Should().BeFalse("nulla manca: Avanzate resta chiuso");
     }
 
     [Fact]
@@ -536,6 +551,211 @@ public class BuilderTemplateParityTests : IDisposable
         var vm = NewVm();
         var act = () => vm.LoadTemplateAsync(Guid.NewGuid());
         await act.Should().ThrowAsync<HabitTemplateNotFoundException>();
+    }
+
+    [Fact]
+    public async Task Sessions_counter_template_with_free_schedule_survives_round_trip()
+    {
+        var source = NewVm();
+        source.Name = "Studio profondo";
+        source.CounterMode = CounterCountingMode.Sessions;
+        source.Schedule.ScheduleType = ScheduleType.Free;
+        AddField(source, FieldNature.Quantity, "Pagine");
+        var savedJson = source.BuildTemplatePayloadJsonForTest();
+
+        var template = UserTemplate(savedJson);
+        template.Name = source.Name;   // come lo salva il creatore
+        var reloaded = NewVm(StoreWith(template));
+        await reloaded.LoadTemplateAsync(template.Id);
+
+        reloaded.CounterMode.Should().Be(CounterCountingMode.Sessions);
+        reloaded.Sessions.Should().BeTrue();
+        reloaded.CountsOccurrences.Should().BeFalse();
+        reloaded.DerivedType.Should().Be(HabitType.Counter);
+        reloaded.Schedule.ScheduleType.Should().Be(ScheduleType.Free);
+        reloaded.SessionBrick.IsAvailable.Should().BeFalse();
+        reloaded.TimeTile.IsEnabled.Should().BeFalse();
+        reloaded.Fields.Select(f => f.Nature).Should().Equal(FieldNature.Quantity);
+
+        var roundTripped = reloaded.BuildTemplatePayloadJsonForTest();
+        AssertSameMeaning(
+            JsonDocument.Parse(savedJson).RootElement,
+            JsonDocument.Parse(roundTripped).RootElement,
+            "$", "Studio profondo");
+    }
+
+    [Fact]
+    public async Task Days_of_the_month_survive_the_round_trip()
+    {
+        var source = NewVm();
+        source.Name = "Affitto";
+        source.Schedule.ScheduleType = ScheduleType.Monthly;
+        source.Schedule.MonthDays[0].IsSelected = true;
+        source.Schedule.MonthDays[14].IsSelected = true;
+        var template = UserTemplate(source.BuildTemplatePayloadJsonForTest());
+        template.Name = source.Name;
+
+        var reloaded = NewVm(StoreWith(template));
+        await reloaded.LoadTemplateAsync(template.Id);
+
+        reloaded.CanLaunch.Should().BeTrue();
+        var config = reloaded.BuildRequestForTest().Config!;
+        (config.ScheduleType, config.ScheduleMonthlyDaysJson).Should().Be((ScheduleType.Monthly, "[1,15]"));
+        reloaded.BuildTemplatePayloadJsonForTest().Should().Be(template.PayloadJson);
+    }
+
+    /// <summary>Configura non dà a un'astinenza né un programma né giorni di fila: nemmeno il creatore, e non si blocca su ciò che
+    /// non si vede.</summary>
+    [Fact]
+    public void An_abstinence_has_no_schedule_to_choose()
+    {
+        var vm = NewVm();
+        vm.Name = "Fumo";
+        vm.Schedule.ScheduleType = ScheduleType.Monthly;   // senza un giorno: da solo ferma la creazione
+        vm.CanLaunch.Should().BeFalse();
+
+        vm.Abstinence = true;
+
+        vm.ShowsSchedule.Should().BeFalse();
+        vm.CanLaunch.Should().BeTrue();
+        vm.BuildRequestForTest().Config!.ScheduleType.Should().Be(ScheduleType.Daily);
+
+        vm.Abstinence = false;
+        vm.ShowsSchedule.Should().BeTrue();
+        vm.CanLaunch.Should().BeFalse("la scelta di prima è rimasta, coi giorni ancora da dire");
+    }
+
+    // ===== «Personalizza…» su un modello salvato da un'abitudine =====
+
+    private const string SavedRun = """
+        {"node":{"name":"Mio","node_type":"Habit","habit_type":"Counter","color":"#112233","reset_time":"04:30"},
+         "config":{"schedule_type":"Daily","streak_mode":"Daily","streak_recovery":"None","has_integrated_timer":true,"timer_mode":"Stopwatch","note_marker_color":"#00aa55"},
+         "ui_prefs":{"key_figure":"counterTotal","strip":"None"},
+         "metrics":[{"name":"Durata","type":"Seconds","unit":"minutes"},{"name":"Distanza","type":"Decimal","unit":"km"}],
+         "goal":{"target":20,"unit":"km","period_type":"Rolling","rolling_days":7,"metric":1}}
+        """;
+
+    private static async Task<HabitBuilderViewModel> CustomizeAsync(string payload)
+    {
+        var t = UserTemplate(payload);
+        var vm = NewVm(StoreWith(t));
+        await vm.LoadTemplateAsync(t.Id);
+        vm.CanLaunch.Should().BeTrue();
+        return vm;
+    }
+
+    /// <summary>Il creatore non mostra tutto ciò che Configura sa cambiare: quello che il modello porta passa intatto, e lo dice.</summary>
+    [Fact]
+    public async Task Customizing_keeps_what_the_creator_does_not_show_and_says_so()
+    {
+        Strings.Culture = CultureInfo.GetCultureInfo("it-IT");
+        var vm = await CustomizeAsync(SavedRun);
+
+        var r = vm.BuildRequestForTest();
+        r.Node.ResetTime.Should().Be(new TimeOnly(4, 30));
+        (r.Config!.HasIntegratedTimer, r.Config.TimerMode, r.Config.NoteMarkerColor).Should().Be((true, TimerMode.Stopwatch, "#00aa55"));
+        (r.UiPrefs!.KeyFigure, r.UiPrefs.Strip, r.UiPrefs.JournalGesture).Should().Be(("counterTotal", HomeStrip.None, null));
+        r.Goal!.MetricDefinitionId.Should().Be(r.Metrics[1].Id, "l'obiettivo era sui chilometri");
+        vm.GoalBrick.TargetUnit.Should().Be("km");
+        vm.Preview!.HomeRow.Counts.Should().BeEmpty("la riga di quel modello non ha la striscia: l'anteprima dice ciò che si crea");
+        vm.BroughtByTemplate.Should().Be("Dal modello arrivano anche: Inizio della giornata, Timer, Riga Home, Note. Si cambiano in Configura.");
+
+        var again = JsonDocument.Parse(vm.BuildTemplatePayloadJsonForTest()).RootElement;
+        AssertKnownKeys(again, "Corsa");
+        AssertSameMeaning(JsonDocument.Parse(SavedRun).RootElement, again, "$", "Corsa");
+
+        NewVm().BroughtByTemplate.Should().BeNull("un creatore vuoto non porta niente di nascosto");
+    }
+
+    /// <summary>Un cronometro accanto al campo Tempo, senza quel campo, diventerebbe «conta le sessioni»: nessuno l'ha chiesto.</summary>
+    [Fact]
+    public async Task The_timer_of_a_template_goes_with_the_fields_that_held_it()
+    {
+        Strings.Culture = CultureInfo.GetCultureInfo("it-IT");
+        var vm = await CustomizeAsync(SavedRun);
+
+        vm.RemoveFieldCommand.Execute(vm.Fields[0]);
+
+        vm.DerivedType.Should().Be(HabitType.Counter);
+        vm.BuildRequestForTest().Config!.HasIntegratedTimer.Should().BeFalse();
+        vm.BroughtByTemplate.Should().Be("Dal modello arrivano anche: Inizio della giornata, Riga Home, Note. Si cambiano in Configura.");
+        vm.BuildTemplatePayloadJsonForTest().Should().NotContain("timer");
+    }
+
+    /// <summary>A intervalli ma senza campi (o di un'astinenza): il creatore non lo compone, e il modello lo ripete coi suoi segmenti.</summary>
+    [Theory]
+    [InlineData("Counter")]
+    [InlineData("Resistance")]
+    public async Task Intervals_the_creator_cannot_compose_come_with_their_segments(string type)
+    {
+        var vm = await CustomizeAsync($$$"""
+            {"node":{"name":"Mio","node_type":"Habit","habit_type":"{{{type}}}"},
+             "config":{"schedule_type":"Daily","streak_recovery":"None","has_integrated_timer":true,"timer_mode":"Session"},
+             "segments":[{"name":"Lavoro","is_rest":false,"sort_order":0},{"name":"Riposo","is_rest":true,"sort_order":1}]}
+            """);
+
+        var r = vm.BuildRequestForTest();
+        (r.Node.HabitType.ToString(), r.Config!.HasIntegratedTimer, r.Config.TimerMode, r.Config.SessionBaseTimer).Should().Be((type, true, TimerMode.Session, true));
+        r.Segments!.Select(s => (s.Name, s.IsRest)).Should().Equal(("Lavoro", false), ("Riposo", true));
+        r.Segments!.Should().OnlyContain(s => s.HabitNodeId == r.Node.Id);
+        JsonDocument.Parse(vm.BuildTemplatePayloadJsonForTest()).RootElement.GetProperty("segments").GetArrayLength().Should().Be(2);
+    }
+
+    /// <summary>Spenta nel creatore, una sessione del modello non torna di nascosto.</summary>
+    [Fact]
+    public async Task A_session_switched_off_in_the_creator_stays_off()
+    {
+        var vm = await CustomizeAsync("""
+            {"node":{"name":"Mio","node_type":"Habit","habit_type":"Counter"},
+             "config":{"schedule_type":"Daily","has_integrated_timer":true,"timer_mode":"Session"},
+             "metrics":[{"name":"Ripetizioni","type":"Integer"}],"segments":[{"name":"Lavoro","is_rest":false,"sort_order":0}]}
+            """);
+        vm.SessionBrick.HasSession.Should().BeTrue();
+
+        vm.SessionBrick.HasSession = false;
+
+        var r = vm.BuildRequestForTest();
+        (r.Config!.HasIntegratedTimer, r.Segments).Should().Be((false, null));
+        vm.BroughtByTemplate.Should().BeNull();
+    }
+
+    /// <summary>In Configura anche un'azione, uno stato e un diario hanno un obiettivo; da zero il creatore non lo offre, ma quello di
+    /// un modello si vede.</summary>
+    [Theory]
+    [InlineData("Action", "")]
+    [InlineData("State", ""","metrics":[{"name":"Umore","type":"Integer","scale_code":"mood-5"}]""")]
+    [InlineData("Journal", "")]
+    public async Task The_goal_of_a_template_shows_whatever_the_type(string type, string metrics)
+    {
+        var vm = await CustomizeAsync($$$"""
+            {"node":{"name":"Mio","node_type":"Habit","habit_type":"{{{type}}}"},"config":{"schedule_type":"Daily"}{{{metrics}}},
+             "goal":{"target":3,"period_type":"Rolling","rolling_days":7,"metric":-1}}
+            """);
+
+        (vm.GoalBrick.IsAvailable, vm.GoalBrick.HasGoal, vm.GoalBrick.Target).Should().Be((true, true, 3m));
+        var goal = vm.BuildRequestForTest().Goal!;
+        (goal.TargetValue, goal.RollingDays, goal.MetricDefinitionId).Should().Be((3m, 7, null));
+
+        vm.GoalBrick.HasGoal = false;
+        vm.GoalBrick.IsAvailable.Should().BeTrue("un ripensamento si può disfare");
+        vm.BuildRequestForTest().Goal.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_goal_that_counts_the_times_keeps_counting_them()
+    {
+        var vm = await CustomizeAsync("""
+            {"node":{"name":"Mio","node_type":"Habit","habit_type":"Counter"},"config":{"schedule_type":"Daily"},
+             "metrics":[{"name":"Tazze","type":"Integer"}],"goal":{"target":8,"period_type":"Rolling","rolling_days":1,"metric":-1}}
+            """);
+
+        vm.BuildRequestForTest().Goal!.MetricDefinitionId.Should().BeNull();
+
+        // Tolto e rimesso è un obiettivo nuovo: parte da ciò che l'abitudine misura, come sempre.
+        vm.GoalBrick.HasGoal = false;
+        vm.GoalBrick.HasGoal = true;
+        vm.GoalBrick.Target = 8m;
+        vm.BuildRequestForTest().Goal!.MetricDefinitionId.Should().Be(vm.Fields[0].Id);
     }
 
     private static HabitTemplate UserTemplate(string payload) =>

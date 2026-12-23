@@ -1,9 +1,13 @@
+using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Theming;
+using Recordum.Data.Sync;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.Tests.Fixtures;
@@ -44,6 +48,21 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public void Counter_quick_action_resolves_from_core_with_the_session_switch_off()
+    {
+        // Il computer: senza una testa che lo accenda, il tocco su una sessione conta uno come prima (onda 5, Task 1).
+        var services = new ServiceCollection();
+        services.AddRecordumCore(Options());
+        services.AddShellDoubles();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<Recordum.Presentation.ViewModels.Quick.QuickActionOptions>()
+            .SessionTimerFromHome.Should().BeFalse();
+        scope.ServiceProvider.GetServices<Recordum.Presentation.ViewModels.Quick.IQuickActionHandler>()
+            .Should().Contain(h => h is Recordum.Presentation.ViewModels.Quick.CounterQuickActionHandler);
+    }
+
+    [Fact]
     public void Scale_template_service_resolves_from_core()
     {
         var services = new ServiceCollection();
@@ -52,6 +71,61 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
         Assert.IsType<Data.Services.ScaleTemplateService>(scope.ServiceProvider.GetRequiredService<Recordum.Core.Abstractions.Services.IScaleTemplateService>());
+    }
+
+    /// <summary>In Configura il servizio delle unità è un parametro facoltativo: se non è registrato, «Nuova unità…» sparisce e basta.</summary>
+    [Fact]
+    public void Unit_service_reaches_the_editor()
+    {
+        var services = new ServiceCollection();
+        services.AddRecordumCore(Options());
+        services.AddShellDoubles();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        Assert.IsType<Data.Services.UnitOfMeasureService>(scope.ServiceProvider.GetRequiredService<Recordum.Core.Abstractions.Services.IUnitOfMeasureService>());
+    }
+
+    [Fact]
+    public void SyncServicesResolve()
+    {
+        var services = new ServiceCollection();
+        services.AddRecordumCore(Options());
+        services.AddShellDoubles();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.IsType<Data.Sync.SyncService>(scope.ServiceProvider.GetRequiredService<ISyncService>());
+        Assert.Same(
+            provider.GetRequiredService<Data.Sync.SyncRunState>(),
+            scope.ServiceProvider.GetRequiredService<Data.Sync.SyncRunState>());
+        Assert.Same(
+            provider.GetRequiredService<Data.Sync.SyncFileCipher>(),
+            scope.ServiceProvider.GetRequiredService<Data.Sync.SyncFileCipher>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Recordum.Presentation.ViewModels.Settings.SyncSettingsViewModel>());
+    }
+
+    [Fact]
+    public async Task SyncSchedulerHost_receives_the_database_gate_singleton()
+    {
+        var spySync = new CountingSyncService();
+        var services = new ServiceCollection();
+        services.AddRecordumCore(Options());
+        services.AddShellDoubles();
+        services.AddScoped<ISyncService>(_ => spySync);
+        services.AddScoped<IAppSettingService>(_ => new FakeAppSettingService());
+        await using var provider = services.BuildServiceProvider();
+
+        var host = provider.GetRequiredService<SyncSchedulerHost>();
+        var gate = provider.GetRequiredService<Recordum.Data.Interceptors.DatabaseGate>();
+
+        await host.StartAsync(CancellationToken.None);
+        Assert.Equal(1, spySync.RunCalls);
+
+        using (var quiet = await gate.QuiesceAsync(TimeSpan.FromSeconds(1))) quiet.KeepClosed();
+        await host.FlushAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(1, spySync.RunCalls);
+        gate.Reopen();
     }
 
     [Fact]
@@ -97,6 +171,7 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
         // La Panoramica piena (righe segnabili, "Insieme", mappa) vuole IPurgeService e IGroupHistoryQueryService insieme:
         // senza uno dei due si costruisce quella spoglia e la colonna del gruppo resta vuota, in silenzio.
         Assert.True(screen.Panoramica.HasHomeServices, "senza IPurgeService o IGroupHistoryQueryService la colonna del gruppo è vuota");
+        Assert.True(scope.ServiceProvider.GetRequiredService<HomeViewModel>().CanAsk, "senza conferma «Elimina definitivamente» non fa niente");
         // Senza il creatore "Usa questo modello" ripiega su InstantiateAsync e il dettaglio della scheda resta vuoto (3a, task 6).
         Assert.True(scope.ServiceProvider.GetRequiredService<HabitTemplatePickerViewModel>().HasBuilderFactory,
             "il selettore dei modelli vuole Func<HabitBuilderViewModel> dalla DI");
@@ -120,6 +195,7 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
             typeof(IBackupDialogLauncher), typeof(ISaveFileDialog), typeof(IBackupSaveFileDialog),
             typeof(IOpenFileDialog), typeof(IClipboard), typeof(IScreenColorPicker),
             typeof(IAutoBackupKeyStore), typeof(IEditorAvailability), typeof(IFolderPicker), typeof(IFolderOpener),
+            typeof(IHabitNavigator), typeof(ICameraCapture),
         ];
         Assert.All(platform, t => Assert.DoesNotContain(t, registered));
     }
@@ -134,6 +210,33 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
         using var provider = services.BuildServiceProvider();
 
         Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<MainWindowViewModel>());
+    }
+
+    [Fact]
+    public async Task Saving_a_text_change_resolves_the_device_identity_without_a_DI_cycle()
+    {
+        // DeviceIdentity chiede la factory del contesto, le cui opzioni contengono TimestampInterceptor, che chiede
+        // IDeviceIdentity: il ciclo si rompe leggendo la factory in modo pigro, alla prima nota con testo.
+        var options = Options();
+        var key = new byte[KeyMaterial.LengthBytes];
+        for (var i = 0; i < key.Length; i++) key[i] = (byte)(i + 1);
+        var services = new ServiceCollection();
+        services.AddRecordumCore(options);
+        services.AddShellDoubles(new FixedKeyProvider(key));
+        await using var provider = services.BuildServiceProvider();
+        await provider.GetRequiredService<CoreInitializer>().InitializeAsync();
+
+        var habitId = Guid.NewGuid();
+        var completionId = Guid.NewGuid();
+        await using var db = await provider.GetRequiredService<IDbContextFactory<Recordum.Data.RecordumDbContext>>().CreateDbContextAsync();
+        db.HabitNodes.Add(new Recordum.Core.Models.HabitNode { Id = habitId, NodeType = Recordum.Core.Enums.NodeType.Habit, HabitType = Recordum.Core.Enums.HabitType.Journal, Name = "j" });
+        db.Completions.Add(new Recordum.Core.Models.Completion { Id = completionId, HabitNodeId = habitId, CompletedAt = DateTime.UnixEpoch, CompletedAtMs = 0, Notes = "testo" });
+        await db.SaveChangesAsync();
+
+        var saved = await db.Completions.AsNoTracking().SingleAsync(c => c.Id == completionId);
+        Assert.True(saved.UpdatedAtMs > 0);
+        Assert.Null(saved.LastEditedDeviceName); // nessuna identità creata: sync_meta è vuota
+        Assert.Same(provider.GetRequiredService<IDeviceIdentity>(), provider.GetRequiredService<Recordum.Data.Sync.DeviceIdentity>());
     }
 
     [Fact]
@@ -187,9 +290,47 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
 
         await using var scope = provider.CreateAsyncScope();
         var settings = scope.ServiceProvider.GetRequiredService<IAppSettingService>();
-        Assert.Equal("2.20", await settings.GetAsync("schema_version"));       // MigrateAsync ha girato
+        Assert.Equal("2.23", await settings.GetAsync("schema_version"));       // MigrateAsync ha girato
         Assert.Equal("true", await settings.GetAsync("maintenance.retro_noon_backfill_done")); // il backfill R9 ha girato
         Assert.Equal(1, steps.Calls);                                          // gli step opzionali, una volta
+
+        // I trigger della sync ci sono (EnsureAsync dopo le migrazioni) e la factory della DI registra le loro
+        // funzioni: senza SyncConnectionInterceptor questo DELETE morirebbe con "no such function".
+        var factory = provider.GetRequiredService<IDbContextFactory<Recordum.Data.RecordumDbContext>>();
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            await db.AppSettings.Where(s => s.Key == "daily_reset_time").ExecuteDeleteAsync();
+            Assert.Equal(1, await db.SyncTombstones.CountAsync(t => t.Entity == "app_setting" && t.EntityId == "daily_reset_time"));
+        }
+    }
+
+    /// <summary>Un database usato con la versione prima ha già i trigger di «Unisci», e la 2.22 è la prima migrazione che
+    /// riscrive una riga che viaggia: l'aggiornamento deve partire lo stesso.</summary>
+    [Fact]
+    public async Task CoreInitializer_updates_a_database_of_the_previous_version_that_already_has_the_sync_triggers()
+    {
+        var options = Options();
+        var key = new byte[KeyMaterial.LengthBytes];
+        for (var i = 0; i < key.Length; i++) key[i] = (byte)(i + 1);
+        var services = new ServiceCollection();
+        services.AddRecordumCore(options);
+        services.AddShellDoubles(new FixedKeyProvider(key));
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IDbContextFactory<Recordum.Data.RecordumDbContext>>();
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            await db.GetService<IMigrator>().MigrateAsync("AttachmentOriginV221");
+            await SyncTriggerInstaller.EnsureAsync(db, default);
+            Assert.Equal("2.21", await db.AppSettings.Where(s => s.Key == "schema_version").Select(s => s.Value).SingleAsync());
+        }
+
+        await provider.GetRequiredService<CoreInitializer>().InitializeAsync();
+
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            Assert.Equal("2.23", await db.AppSettings.Where(s => s.Key == "schema_version").Select(s => s.Value).SingleAsync());
+            Assert.Contains("\"rolling_days\":1", (await db.HabitTemplates.SingleAsync(t => t.Name == "Water intake")).PayloadJson, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -240,6 +381,39 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(RecordumOptions.DataDirectoryArgument, habit.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>I dati finti raccontano una storia possibile: un'abitudine nasce prima delle sue registrazioni (sennò «record, 1
+    /// giorno» sta accanto a una settimana piena), niente nel futuro, e quello di oggi è stato segnato oggi.</summary>
+    [Fact]
+    public async Task The_demo_data_tell_a_possible_story()
+    {
+        var now = new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero);
+        var services = new ServiceCollection();
+        services.AddRecordumCore(Options());
+        services.AddShellDoubles(new FixedKeyProvider(new byte[KeyMaterial.LengthBytes]));
+        services.AddSingleton<IClock>(new FakeClock(now));
+        await using var provider = services.BuildServiceProvider();
+        await provider.GetRequiredService<CoreInitializer>().InitializeAsync();
+        await using var scope = provider.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+
+        await using var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<Data.RecordumDbContext>>().CreateDbContextAsync();
+        var records = await db.Completions.AsNoTracking().ToListAsync();
+        records.Should().HaveCountGreaterThan(300).And.OnlyContain(c => c.CompletedAtMs <= now.ToUnixTimeMilliseconds(), "niente è già successo domani");
+        var midnight = new DateTimeOffset(2026, 3, 15, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        records.Where(c => c.CompletedAtMs >= midnight).Should().NotBeEmpty().And.OnlyContain(c => !c.IsRetroactive);
+        records.Where(c => c.IsRetroactive).Should().NotBeEmpty().And.OnlyContain(c => DateTimeOffset.FromUnixTimeMilliseconds(c.CompletedAtMs).Hour == 12, "aggiunta un altro giorno non ha un'ora: l'app la mette a mezzogiorno");
+        foreach (var node in await db.HabitNodes.AsNoTracking().ToListAsync())
+        {
+            var born = new DateTimeOffset(DateTime.SpecifyKind(node.CreatedAt, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+            records.Where(c => c.HabitNodeId == node.Id && c.CompletedAtMs < born).Should().BeEmpty(node.Name);
+        }
+
+        var walk = await db.HabitNodes.AsNoTracking().SingleAsync(n => n.Name == "Camminata");
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var runs = await scope.ServiceProvider.GetRequiredService<IStreakAggregator>().GetHistoryAsync(walk.Id, DateOnly.FromDateTime(walk.CreatedAt), today);
+        runs.Max(r => r.Length).Should().BeGreaterThan(3, "quattro giorni su cinque per cento giorni");
+    }
+
     private sealed class SpyStartupStep : IStartupStep
     {
         public int Calls { get; private set; }
@@ -249,5 +423,27 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
             Calls++;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class CountingSyncService : ISyncService
+    {
+        private int _runCalls;
+        public int RunCalls => Volatile.Read(ref _runCalls);
+
+        public Task<SyncRunResult> RunAsync(CancellationToken ct)
+        {
+            Interlocked.Increment(ref _runCalls);
+            return Task.FromResult(new SyncRunResult(true, true, []));
+        }
+
+        public Task<SyncStatus> GetStatusAsync(CancellationToken ct) => Task.FromResult(new SyncStatus(null, [], 0, 0));
+        public Task<IReadOnlyList<SyncItemToFix>> ListItemsToFixAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<SyncItemToFix>>([]);
+        public Task AcceptRepairAsync(Guid periodId, CancellationToken ct) => Task.CompletedTask;
+        public Task SetPassphraseAsync(string passphrase, CancellationToken ct) => Task.CompletedTask;
+        public Task<SyncJoinState> GetJoinStateAsync(CancellationToken ct) => Task.FromResult(SyncJoinState.Joined);
+        public Task JoinAsync(SyncJoinChoice choice, CancellationToken ct) => Task.CompletedTask;
+        public Task DisconnectAsync(CancellationToken ct) => Task.CompletedTask;
+        public Task ExportPlainAsync(Stream rcsync, Stream zipOut, string passphrase, CancellationToken ct) => Task.CompletedTask;
+        public Task ReencryptAsync(Stream zipIn, Stream rcsyncOut, string passphrase, CancellationToken ct) => Task.CompletedTask;
     }
 }

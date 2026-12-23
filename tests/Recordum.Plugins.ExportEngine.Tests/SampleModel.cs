@@ -1,80 +1,77 @@
 using Recordum.Core.Enums;
+using Recordum.Core.Text;
 using Recordum.Plugins.Contracts.Export;
 
 namespace Recordum.Plugins.ExportEngine.Tests;
 
 internal static class SampleModel
 {
-    public static ExportModel One() => new(
-        ExportSubject.SingleHabit, "Run",
-        new DateOnly(2026, 1, 1), new DateOnly(2026, 5, 25),
-        new DateTimeOffset(2026, 5, 25, 12, 0, 0, TimeSpan.Zero),
-        [
-            new ExportHabitModel(
-                Guid.Parse("11111111-1111-1111-1111-111111111111"), "Run", "Action", "#112233",
-                new ExportSummary(3, 7, 12, 12m, 20m),
-                [new ExportCompletionRow(new DateTimeOffset(2026, 5, 20, 9, 0, 0, TimeSpan.Zero), 5m, "Distance", false) { Unit = "km" }],
-                [new ExportNoteRow(new DateTimeOffset(2026, 5, 20, 9, 0, 0, TimeSpan.Zero), "felt good")],
-                [new ExportHeatmapCell(10, 2, 4), new ExportHeatmapCell(11, 0, 2)]),
-        ]);
+    public static readonly Guid PhotoId = Guid.Parse("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 
-    /// <summary>A Resistance (abstinence) habit: one closed period + one still-open period, no completions.</summary>
-    public static ExportModel WithAbstinencePeriods() => new(
-        ExportSubject.SingleHabit, "Quit smoking",
-        new DateOnly(2026, 1, 1), new DateOnly(2026, 7, 3),
-        new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero),
+    /// <summary>Un PNG vero di un pixel: un'immagine si decodifica, byte qualsiasi no.</summary>
+    public static readonly byte[] Pixel = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+
+    private static readonly DateTimeOffset At = new(2026, 12, 20, 18, 0, 0, TimeSpan.FromHours(1));
+
+    public static ExportAttachmentRef Photo(byte[]? content, string name = "lago.jpg", Guid? id = null)
+        => new(id ?? PhotoId, name, "image/jpeg", $"images/{id ?? PhotoId:N}.jpg") { Content = content };
+
+    // ---- i dati, per il JSON ----
+
+    public static ExportModel Data() => new(ExportSubject.Library, "Recordum", new DateOnly(2026, 11, 23), new DateOnly(2026, 12, 22),
+        new DateTimeOffset(2026, 12, 22, 18, 30, 0, TimeSpan.FromHours(1)),
         [
-            new ExportHabitModel(
-                Guid.Parse("22222222-2222-2222-2222-222222222222"), "Quit smoking", "Resistance", "#aa3344",
-                new ExportSummary(1, 18, 0, null, null),
-                [],
-                [],
-                [])
-            {
-                Periods =
+            new ExportHabitModel(Guid.Parse("11111111-1111-1111-1111-111111111111"), "Panca è", HabitType.Counter, "#3B82F6",
+                new ExportSummary(3, 7, 1, 12.5m, 20m) { GoalUnit = "kg", GoalName = "Massimale" },
                 [
-                    new ExportPeriodRow(
-                        new DateTimeOffset(2026, 6, 13, 9, 0, 0, TimeSpan.Zero),
-                        new DateTimeOffset(2026, 7, 1, 19, 0, 0, TimeSpan.Zero),
-                        new TimeSpan(18, 10, 0, 0),
-                        false),
-                    new ExportPeriodRow(
-                        new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero),
-                        null,
-                        new TimeSpan(0, 4, 30, 0),
-                        true),
+                    new ExportCompletionRow(new DateOnly(2026, 12, 20), At, false)
+                    {
+                        Note = "spalla ok",
+                        Values = [new(Guid.Parse("22222222-2222-2222-2222-222222222222"), "Carico", 0, 62.5m, "kg") { SeriesName = "Riscaldamento" }],
+                    },
                 ],
+                [new ExportNoteRow(new DateOnly(2026, 12, 20), At, false, "nota") { Tags = ["mare"], Attachments = [Photo(Pixel)] }],
+                new ExportHeatmap(new DateOnly(2026, 11, 23), 5, [new ExportHeatmapCell(3, 6, 4)])),
+            new ExportHabitModel(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Niente fumo", HabitType.Resistance, null,
+                new ExportSummary(20, 29, 2, null, null), [], [], null)
+            {
+                Periods = [new(At.AddDays(-20), At.AddDays(-2), new TimeSpan(18, 0, 0, 0), false), new(At.AddDays(-1), null, new TimeSpan(4, 30, 0), true)],
             },
         ]);
 
-    /// <summary>A note with two attachments: one carrying content
-    /// (photo, caller-supplied so it can assert on the embedded bytes) and one with no content
-    /// (legacy / missing file) — formatters must render the first and silently skip the second.</summary>
-    public static ExportModel WithNoteAttachments(byte[]? photo) => new(
-        ExportSubject.SingleHabit, "Diary",
-        new DateOnly(2026, 1, 1), new DateOnly(2026, 5, 25),
-        new DateTimeOffset(2026, 5, 25, 12, 0, 0, TimeSpan.Zero),
-        [
-            new ExportHabitModel(
-                Guid.Parse("33333333-3333-3333-3333-333333333333"), "Diary", "Journal", "#445566",
-                new ExportSummary(0, 0, 0, null, null),
-                [],
-                [
-                    new ExportNoteRow(new DateTimeOffset(2026, 5, 20, 9, 0, 0, TimeSpan.Zero), "walked by the lake")
-                    {
-                        Attachments =
-                        [
-                            new ExportAttachmentRef(Guid.Parse("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), "lake.jpg", "image/jpeg", "images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg")
-                            {
-                                Content = photo,
-                            },
-                            new ExportAttachmentRef(Guid.Parse("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"), "missing.png", "image/png", "images/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png")
-                            {
-                                Content = null,
-                            },
-                        ],
-                    },
-                ],
-                []),
-        ]);
+    // ---- le parole, per gli altri ----
+
+    public static ExportReadingHabit Bench { get; } = new("Panca", "Contatore · Palestra", "#3B82F6")
+    {
+        Description = "Tre volte a settimana",
+        Facts = [new("In tutto", "20 ripetizioni"), new("Media", "10")],
+        Map = new ExportMap("Mappa dei giorni", 5, [new(3, 6, 4), new(4, 0, 1)], [new(0, "nov"), new(2, "dic")], "meno", "più") { FirstDay = 2, LastDay = 29 },
+        Records = new ExportTable("Registrazioni", ["Giorno", "Serie", "Carico", "Nota"],
+            [["dom 20 dic 2026", "Riscaldamento", "40 kg", "spalla | ok\nbene"], ["", "Serie 2", "62,5 kg", ""]]),
+    };
+
+    public static ExportReadingHabit Diary(string body, params ExportAttachmentRef[] photos) => new("Diario", "Diario", "#D97706")
+    {
+        EntriesTitle = "Voci",
+        Entries = [new ExportEntry("domenica 20 dicembre 2026, 22:15", body) { Attachments = photos, Tags = ["amici", "casa"] }],
+    };
+
+    public static ExportModel Read(params ExportReadingHabit[] habits) => Read(ExportSubject.Library, habits);
+
+    public static ExportModel Read(ExportSubject subject, params ExportReadingHabit[] habits) => Data() with
+    {
+        Subject = subject,
+        Reading = new ExportReading("it", subject == ExportSubject.SingleHabit ? habits[0].Name : "Tutte le abitudini",
+            "23 novembre 2026 – 22 dicembre 2026", "Esportato con Recordum · 22 dicembre 2026, 18:30", habits)
+        {
+            Contents = "Abitudini",
+            MissingPhoto = "[foto non disponibile: {0}]",
+            Page = "Pagina {0} di {1}",
+        },
+    };
+
+    public static ExportModel ReadBody(string body, params ExportAttachmentRef[] photos) => Read(ExportSubject.SingleHabit, Diary(body, photos));
+
+    public static string PhotoRef(string name = "lago.jpg", Guid? id = null) => PhotoRefs.Format(id ?? PhotoId, name);
 }

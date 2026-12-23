@@ -209,6 +209,8 @@ public class QuickAddViewTests
                 return await i.RecordAsync(draft, values, segments, ct);
             }
             public ValueTask UpdateAsync(Guid id, Action<Completion> mutate, CancellationToken ct = default) => i.UpdateAsync(id, mutate, ct);
+            public ValueTask CorrectSessionAsync(Guid completionId, int? durationSeconds, TimeOnly? newTime, CancellationToken ct = default) =>
+                i.CorrectSessionAsync(completionId, durationSeconds, newTime, ct);
             public ValueTask DeleteAsync(Guid id, CancellationToken ct = default) => i.DeleteAsync(id, ct);
             public ValueTask<Completion?> GetAsync(Guid id, CancellationToken ct = default) => i.GetAsync(id, ct);
             public ValueTask<IReadOnlyList<Completion>> ListByHabitAsync(Guid habitNodeId, DateTimeOffset? fromUtc = null,

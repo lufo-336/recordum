@@ -35,22 +35,37 @@ public sealed partial class ScheduleBrickViewModel : ObservableObject
 
     public const int MaxToleranceMinutes = 1440;
 
+    public IReadOnlyList<ScheduleType> AvailableScheduleTypes { get; } = ScheduleChoices.All;
+
+    public bool IsFree => ScheduleType == ScheduleType.Free;
+    public bool ShowStreakControls => !IsFree;
+    public string? HelpText => IsFree ? Strings.Schedule_Free_Help : null;
+
     public ObservableCollection<ScheduleDayToggle> Days { get; }
+
+    /// <summary>I giorni del mese, da spuntare con «Giorni del mese».</summary>
+    public IReadOnlyList<ScheduleDayToggle> MonthDays { get; }
+    public string? MonthDaysHelp => ScheduleChoices.MonthDaysHelp(ChosenMonthDays);
+
     public event EventHandler? Changed;
     public string Summary => BuildSummary();
 
     public ScheduleBrickViewModel()
     {
-        Days = new(new[]
-            {
-                ("Mon", Strings.Day_Mon), ("Tue", Strings.Day_Tue), ("Wed", Strings.Day_Wed),
-                ("Thu", Strings.Day_Thu), ("Fri", Strings.Day_Fri), ("Sat", Strings.Day_Sat), ("Sun", Strings.Day_Sun),
-            }
-            .Select(d => new ScheduleDayToggle { DayKey = d.Item1, Label = d.Item2 }));
-        foreach (var d in Days) d.PropertyChanged += (_, _) => Raise();
+        Days = new(ScheduleChoices.WeekDays.Select(d => new ScheduleDayToggle { DayKey = d.Key, Label = d.Label }));
+        MonthDays = [.. ScheduleChoices.MonthDays.Select(d => new ScheduleDayToggle { DayKey = d, Label = d })];
+        foreach (var d in Days.Concat(MonthDays)) d.PropertyChanged += (_, _) => Raise();
     }
 
-    partial void OnScheduleTypeChanged(ScheduleType value) => Raise();
+    private IEnumerable<int> ChosenMonthDays => MonthDays.Where(d => d.IsSelected).Select(d => int.Parse(d.DayKey, CultureInfo.InvariantCulture));
+
+    partial void OnScheduleTypeChanged(ScheduleType value)
+    {
+        OnPropertyChanged(nameof(IsFree));
+        OnPropertyChanged(nameof(ShowStreakControls));
+        OnPropertyChanged(nameof(HelpText));
+        Raise();
+    }
     partial void OnWeeklyTargetChanged(int? value) => Raise();
     partial void OnEveryXDaysChanged(int? value) => Raise();
     partial void OnStreakModeChanged(StreakMode value) => Raise();
@@ -60,6 +75,7 @@ public sealed partial class ScheduleBrickViewModel : ObservableObject
     private void Raise()
     {
         OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(MonthDaysHelp));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -72,11 +88,12 @@ public sealed partial class ScheduleBrickViewModel : ObservableObject
     /// SpecificDays with no day ticked fails more quietly still, since
     /// <c>ScheduleEvaluator.MatchesDayMask</c> returns false for every date and the habit simply never
     /// comes due. The builder is the only writer that had no guard.</summary>
-    public bool IsComplete => (StreakToleranceMinutes is null or > 0 and <= MaxToleranceMinutes) && ScheduleType switch
+    public bool IsComplete => (IsFree || StreakToleranceMinutes is null or > 0 and <= MaxToleranceMinutes) && ScheduleType switch
     {
         ScheduleType.WeeklyX => WeeklyTarget is > 0,
         ScheduleType.EveryXDays => EveryXDays is > 0,
         ScheduleType.SpecificDays => Days.Any(d => d.IsSelected),
+        ScheduleType.Monthly => MonthDays.Any(d => d.IsSelected),
         _ => true,
     };
 
@@ -90,13 +107,24 @@ public sealed partial class ScheduleBrickViewModel : ObservableObject
             : null;
         config.ScheduleWeeklyTarget = ScheduleType == ScheduleType.WeeklyX ? WeeklyTarget : null;
         config.ScheduleEveryXDays = ScheduleType == ScheduleType.EveryXDays ? EveryXDays : null;
-        config.StreakMode = StreakMode;
-        config.StreakRecovery = StreakRecovery;
-        config.StreakToleranceMinutes = StreakToleranceMinutes;
+        config.ScheduleMonthlyDaysJson = ScheduleType == ScheduleType.Monthly ? ScheduleChoices.WriteMonthDays(ChosenMonthDays) : null;
+        if (IsFree)
+        {
+            config.StreakMode = StreakMode.Daily;
+            config.StreakRecovery = StreakRecovery.None;
+            config.StreakToleranceMinutes = null;
+        }
+        else
+        {
+            config.StreakMode = StreakMode;
+            config.StreakRecovery = StreakRecovery;
+            config.StreakToleranceMinutes = StreakToleranceMinutes;
+        }
     }
 
     private string BuildSummary()
     {
+        if (IsFree) return Strings.Schedule_Free_Short;
         var sb = new StringBuilder();
         sb.Append(ScheduleType switch
         {
@@ -106,6 +134,8 @@ public sealed partial class ScheduleBrickViewModel : ObservableObject
                 $"{Strings.HabitBuilder_Schedule_WeeklyX} ({WeeklyTarget?.ToString(CultureInfo.InvariantCulture) ?? "-"})",
             ScheduleType.EveryXDays =>
                 $"{Strings.HabitBuilder_Schedule_EveryXDays} ({EveryXDays?.ToString(CultureInfo.InvariantCulture) ?? "-"})",
+            ScheduleType.Monthly =>
+                $"{Strings.Editor_Schedule_Monthly} ({ChosenMonthDays.Count()})",
             _ => Strings.HabitBuilder_Schedule_Daily,
         });
 

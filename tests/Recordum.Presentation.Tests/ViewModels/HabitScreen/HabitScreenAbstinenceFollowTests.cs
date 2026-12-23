@@ -1,7 +1,10 @@
+using System.Globalization;
 using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
 using Xunit;
@@ -33,6 +36,49 @@ public sealed class HabitScreenAbstinenceFollowTests
             ? new AbstinenceState(AbstinenceStatus.Abstaining, StartMs, null)
             : new AbstinenceState(AbstinenceStatus.NotStarted, null, null);
         return (sut, abstinence, id);
+    }
+
+    private static string Since(DateOnly day) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.Abstinence_Since, DayText.ShortYear(day));
+
+    // Visto nell'app: sotto «Niente fumo» c'era scritto «Ogni giorno», ma un'astinenza non ha un programma.
+    [Fact]
+    public async Task Under_the_name_it_says_since_when_instead_of_a_schedule()
+    {
+        var (sut, _, id) = Rig(abstaining: true);
+
+        await sut.LoadAsync(id);
+
+        sut.ScheduleLabel.Should().Be(Since(new DateOnly(2026, 5, 20)));
+    }
+
+    [Fact]
+    public async Task Without_an_open_period_nothing_is_said_under_the_name()
+    {
+        var (sut, abstinence, id) = Rig(abstaining: true);
+        await sut.LoadAsync(id);
+
+        await abstinence.LapseAsync(id);
+        await Eventually(() => sut.ScheduleLabel.Length == 0);
+        sut.ScheduleLabel.Should().BeEmpty("dopo la ricaduta non c'è un periodo in corso: lo dice già il comando");
+
+        await abstinence.StartAsync(id);
+        await Eventually(() => sut.ScheduleLabel.Length > 0);
+        sut.ScheduleLabel.Should().NotBeEmpty("ripartita, dice da quando");
+    }
+
+    // Il telefono apre la prima scheda quando arriva questa riga: il segnale serve anche quando la riga è vuota.
+    [Fact]
+    public async Task An_abstinence_never_started_still_announces_the_line()
+    {
+        var (sut, _, id) = Rig(abstaining: false);
+        var raised = 0;
+        sut.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(HabitScreenViewModel.ScheduleLabel)) raised++; };
+
+        await sut.LoadAsync(id);
+
+        sut.ScheduleLabel.Should().BeEmpty();
+        raised.Should().BePositive();
     }
 
     [Fact]

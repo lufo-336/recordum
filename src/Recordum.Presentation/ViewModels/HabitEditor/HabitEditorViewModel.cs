@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Composition;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Plugins.Contracts.Events;
@@ -97,7 +98,11 @@ public sealed partial class HabitEditorViewModel : ObservableObject
         IHabitUiPrefsService uiPrefs,
         IScaleTemplateService scaleTemplates,
         IEventBus? events = null,
-        IResetTimeResolver? resetTimes = null)
+        IResetTimeResolver? resetTimes = null,
+        IHabitTemplateService? templates = null,
+        IConfirmationDialog? confirm = null,
+        IGroupHistoryQueryService? groups = null,
+        IUnitOfMeasureService? units = null)
     {
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(configs);
@@ -110,14 +115,15 @@ public sealed partial class HabitEditorViewModel : ObservableObject
         _recordColor = new DebouncedColorRecorder(recentColors);
         _favoriteColors = favoriteColors;
         _screenPicker = screenPicker;
+        _templates = templates;
 
         Scheduling = new SchedulingSectionViewModel(configs);
         Streak = new StreakSectionViewModel(configs);
         Timer = new TimerSectionViewModel(configs);
-        Metrics = new MetricsSectionViewModel(metrics, refData);
+        Metrics = new MetricsSectionViewModel(metrics, refData, confirm, units);
         Scales = new ScalesSectionViewModel(metrics, refData, scaleTemplates);
         Registration = new RegistrationSectionViewModel(configs, uiPrefs);
-        Goal = new GoalSectionViewModel(goals, metrics, refData);
+        Goal = new GoalSectionViewModel(goals, metrics, refData, groups);
         Notifications = new NotificationsSectionViewModel(notifications);
         Notes = new NotesSectionViewModel(configs, recentColors, favoriteColors, _screenPicker);
         Tags = new TagsSectionViewModel(tags);
@@ -133,6 +139,15 @@ public sealed partial class HabitEditorViewModel : ObservableObject
 
         foreach (var section in EnumerateSections())
             section.PropertyChanged += OnSectionPropertyChanged;
+        Scheduling.PropertyChanged += OnSchedulingPropertyChanged;
+        Metrics.FieldsChanged += (_, _) => _ = Goal.RefreshMeasuresAsync();
+    }
+
+    private void OnSchedulingPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_loading || e.PropertyName != nameof(SchedulingSectionViewModel.ScheduleType)) return;
+        RefreshSectionVisibility();
+        HomeRow.SetFreeSchedule(Scheduling.ScheduleType == ScheduleType.Free);
     }
 
     private IEnumerable<SectionViewModelBase> EnumerateSections()
@@ -157,6 +172,8 @@ public sealed partial class HabitEditorViewModel : ObservableObject
     {
         if (e.PropertyName is nameof(SectionViewModelBase.Status) or nameof(SectionViewModelBase.ErrorMessage))
             OnPropertyChanged(nameof(StatusText));
+        if (e.PropertyName == nameof(SectionViewModelBase.Status) && sender is SectionViewModelBase { Status: EditorStatus.Saving })
+            TemplateSaved = false;
     }
 
     /// <summary>
@@ -204,6 +221,7 @@ public sealed partial class HabitEditorViewModel : ObservableObject
     {
         var generation = ++_loadGeneration;
         _loading = true;
+        TemplateSaved = false;
         try
         {
             if (habitNodeId is null)
@@ -215,6 +233,7 @@ public sealed partial class HabitEditorViewModel : ObservableObject
 
             var node = await _nodes.GetAsync(habitNodeId.Value, ct);
             if (generation != _loadGeneration) return; // superseded by a newer load/deselect
+            var another = Node?.Id != node?.Id;
             Node = node;
             if (node is null)
             {
@@ -241,7 +260,11 @@ public sealed partial class HabitEditorViewModel : ObservableObject
             await Notifications.LoadAsync(node);
             await Notes.LoadAsync(node, cfg);
             await Tags.LoadAsync(node);
-            await HomeRow.LoadAsync(node);
+            // La sezione Scale vale solo per lo Stato: per un contatore i campi sono tutti in Metrics.
+            var metricTypes = Metrics.Metrics.Select(m => m.Type);
+            var isSessionCounter = SessionCounterRules.IsSessionCounter(
+                node.HabitType, cfg?.HasIntegratedTimer ?? false, cfg?.TimerMode, metricTypes);
+            await HomeRow.LoadAsync(node, Scheduling.ScheduleType == ScheduleType.Free, isSessionCounter);
             HomeRow.SetIdentity(Name, Color, Icon);
             await AiSharing.LoadAsync(node);
             await DataSource.LoadAsync(node, cfg);
@@ -256,6 +279,9 @@ public sealed partial class HabitEditorViewModel : ObservableObject
 
             HeaderStatus = EditorStatus.Idle;
             HeaderError = null;
+            // Riletta dal database: un errore parlava di quello che non è stato salvato, un «Salvato» dell'abitudine di prima.
+            foreach (var s in EnumerateSections())
+                if (another || s.Status == EditorStatus.Error) s.ClearStatus();
             OnPropertyChanged(nameof(HasNode));
         }
         finally
@@ -265,7 +291,32 @@ public sealed partial class HabitEditorViewModel : ObservableObject
         }
     }
 
-    partial void OnNodeChanged(HabitNode? value) => OnPropertyChanged(nameof(HasNode));
+    partial void OnNodeChanged(HabitNode? value)
+    {
+        OnPropertyChanged(nameof(HasNode));
+        SaveAsTemplateCommand.NotifyCanExecuteChanged();
+    }
+
+    // ===== Salva come modello =====
+
+    private readonly IHabitTemplateService? _templates;
+
+    /// <summary>L'abitudine o il gruppo com'è adesso sta fra i modelli: la riga lo dice, e il comando non ne fa un secondo uguale.
+    /// Torna falso a ogni modifica, sua o delle figlie (<c>HabitScreenViewModel</c>).</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveAsTemplateCommand))]
+    private bool _templateSaved;
+
+    private bool CanSaveAsTemplate() => _templates is not null && Node is not null && !TemplateSaved;
+
+    [RelayCommand(CanExecute = nameof(CanSaveAsTemplate))]
+    private async Task SaveAsTemplateAsync()
+    {
+        if (!CanSaveAsTemplate() || Node is not { } node || _templates is not { } templates) return;   // ExecuteAsync non consulta CanExecute
+        var generation = _loadGeneration;
+        await ApplyHeaderAsync(() => templates.CreateFromNodeAsync(node.Id).AsTask());
+        if (generation == _loadGeneration) TemplateSaved = HeaderStatus == EditorStatus.Saved;
+    }
 
     partial void OnNameChanged(string value)
     {
@@ -284,6 +335,7 @@ public sealed partial class HabitEditorViewModel : ObservableObject
             HeaderStatus = EditorStatus.Error;
             return;
         }
+        Goal.NamePlaceholder = trimmed;
         _ = ApplyHeaderAsync(() => _nodes.UpdateAsync(Node.Id, n => n.Name = trimmed).AsTask());
     }
 
@@ -341,8 +393,12 @@ public sealed partial class HabitEditorViewModel : ObservableObject
     /// </summary>
     private void RefreshSectionVisibility()
     {
+        var isFree = SelectedNodeType == NodeType.Habit && Scheduling.ScheduleType == ScheduleType.Free;
         foreach (var s in Sections)
-            s.IsVisible = s.IsApplicable(SelectedNodeType, SelectedHabitType);
+        {
+            s.IsVisible = s.IsApplicable(SelectedNodeType, SelectedHabitType)
+                && !(isFree && (ReferenceEquals(s, Streak) || ReferenceEquals(s, Goal)));
+        }
     }
 
     [RelayCommand]
@@ -378,6 +434,7 @@ public sealed partial class HabitEditorViewModel : ObservableObject
     {
         HeaderStatus = EditorStatus.Saving;
         HeaderError = null;
+        TemplateSaved = false;
         try
         {
             await persist();
@@ -386,7 +443,7 @@ public sealed partial class HabitEditorViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            HeaderError = ex.Message;
+            HeaderError = SaveFailure.Cause(ex) ?? Strings.Save_Error_Unexpected;
             HeaderStatus = EditorStatus.Error;
         }
     }

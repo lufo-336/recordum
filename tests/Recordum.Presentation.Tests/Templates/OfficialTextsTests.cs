@@ -10,8 +10,9 @@ using Xunit;
 namespace Recordum.Presentation.Tests.Templates;
 
 /// <summary>UX-11: i testi dei modelli, delle scale e delle unità ufficiali vengono dai <c>.resx</c>, per Id o codice
-/// stabili. In <c>it-IT</c> ogni testo deve differire dal seminato (l'inglese coincide per costruzione), e un testo
-/// seminato di domani senza chiave fa fallire l'elenco qui sotto.</summary>
+/// stabili. In <c>it-IT</c> ogni testo deve differire dal seminato, e un testo seminato di domani senza chiave fa fallire
+/// l'elenco qui sotto. In inglese i nomi restano quelli seminati; descrizioni e unità si dicono con le parole dell'app
+/// («Counts the time since your last cigarette», «Liter»), perché i semi non si toccano.</summary>
 [Collection(ProcessGlobalCultureCollection.Name)]
 public sealed class OfficialTextsTests : IDisposable
 {
@@ -42,12 +43,13 @@ public sealed class OfficialTextsTests : IDisposable
         {
             Pin("en-US");
             OfficialTexts.TemplateName(t).Should().Be(t.Name);
-            OfficialTexts.TemplateDescription(t).Should().Be(t.Description);
+            var description = OfficialTexts.TemplateDescription(t);
+            description.Should().NotBeNullOrWhiteSpace(t.Name).And.EndWith(".");
             foreach (var text in PayloadTexts(t)) OfficialTexts.TemplateText(t.Id, text).Should().Be(text, $"{t.Name}: «{text}» in English is the seeded text");
 
             Pin("it-IT");
             OfficialTexts.TemplateName(t).Should().NotBe(t.Name, t.Name);
-            OfficialTexts.TemplateDescription(t).Should().NotBe(t.Description, t.Name);
+            OfficialTexts.TemplateDescription(t).Should().NotBe(description, t.Name).And.EndWith(".");
             foreach (var text in PayloadTexts(t)) OfficialTexts.TemplateText(t.Id, text).Should().NotBe(text, $"{t.Name}: «{text}» has no Italian text");
         }
     }
@@ -88,9 +90,10 @@ public sealed class OfficialTextsTests : IDisposable
         foreach (var u in UnitOfMeasureSeed.All)
         {
             Pin("en-US");
-            OfficialTexts.UnitName(u).Should().Be(u.Name);
+            var english = OfficialTexts.UnitName(u);
+            english.Should().Be(u.Name.Replace("tre", "ter", StringComparison.Ordinal), "«Litre» è seminato, «Liter» si legge");
             Pin("it-IT");
-            OfficialTexts.UnitName(u).Should().NotBe(u.Name, u.Code);
+            OfficialTexts.UnitName(u).Should().NotBe(english, u.Code);
         }
     }
 

@@ -25,7 +25,8 @@ public sealed class ExportEngineE2ETests
             .OfType<IExportFormatter>()
             .Single(f => f.CanFormat(format));
 
-        var bytes = formatter.Write(SampleModel.One()).Document;
+        var model = SampleModel.Read(SampleModel.Bench);
+        var bytes = formatter.Write(model with { Reading = model.Reading! with { Sheet = new Recordum.Plugins.Contracts.Export.ExportSheet(';', ["a"], []) } }).Document;
         Assert.NotEmpty(bytes);
     }
 }

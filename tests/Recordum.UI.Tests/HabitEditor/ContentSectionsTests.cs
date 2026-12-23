@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
@@ -11,6 +12,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitEditor;
 using Recordum.Presentation.ViewModels.HabitEditor.Sections;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
@@ -55,7 +57,6 @@ public class ContentSectionsTests
         var pane = await OpenConfiguraAsync(o);
         var section = pick(o.Vm.Workspace.ActiveSubjectTab!.Screen.Editor);
         section.IsVisible.Should().BeTrue("la sezione si applica a questo tipo");
-        Named<ToggleButton>(pane, "AdvancedToggle").IsChecked = true;   // la condivisione AI sta nel blocco Avanzate, chiuso
         section.IsExpanded = true;
         PrivateDbHost.Pump();
         return (o, pane, section, pane.GetVisualDescendants().OfType<TView>().Single());
@@ -71,8 +72,111 @@ public class ContentSectionsTests
             await UntilAsync(() => s.Metrics.Count == 1);
             PrivateDbHost.Pump();
             var unit = s.AvailableUnits.First(u => u.Id != s.Metrics[0].UnitOfMeasureId);
-            Named<ComboBox>(v, "MetricUnitBox").SelectedItem = unit;
+            var box = Named<ComboBox>(v, "MetricUnitBox");
+            box.PlaceholderText.Should().Be(Strings.HabitBuilder_Field_Unit, "senza unità la casella dice che cosa vi si sceglie");
+            box.SelectedItem = unit;
             await UntilAsync(() => MetricsAsync(o.Id).GetAwaiter().GetResult() is [{ } m] && m.UnitOfMeasureId == unit.Id);
+            box.SelectedIndex = 0;   // «Nessuna unità»
+            await UntilAsync(() => MetricsAsync(o.Id).GetAwaiter().GetResult() is [{ UnitOfMeasureId: null }]);
+        }
+        finally { o.Window.Close(); }
+    }
+
+    /// <summary>W2V-11: un'unità propria nasceva solo nel creatore, e un errore di battitura restava per sempre.</summary>
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task A_unit_of_ones_own_is_added_and_corrected_in_the_fields(string variant)
+    {
+        var (wrong, right) = ($"vashe {variant}", $"vasche {variant}");
+        var (o, _, s, v) = await OpenSectionAsync<MetricsSectionViewModel, MetricsSectionView>(e => e.Metrics, "Nuoto", HabitType.Counter,
+            async id => await AddMetricAsync(id));
+        o.Window.RequestedThemeVariant = variant == "dark" ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+        try
+        {
+            var box = Named<ChoiceBox>(v, "MetricUnitBox");
+            var form = Named<UnitForm>(v, "UnitForm");
+            form.IsEffectivelyVisible.Should().BeFalse();
+            Named<Button>(v, "EditUnitButton").IsEffectivelyVisible.Should().BeFalse("il campo non ha unità");
+
+            // L'ultima voce dell'elenco apre la scheda, e si scrive subito.
+            box.Focus();
+            box.IsDropDownOpen = true;
+            PrivateDbHost.Pump();
+            box.SelectedIndex = box.ItemCount - 1;
+            box.IsDropDownOpen = false;
+            PrivateDbHost.Pump();
+            form.IsEffectivelyVisible.Should().BeTrue();
+            box.SelectedItem.Should().BeNull("il campo è ancora senza unità");
+            Named<TextBox>(form, "UnitFormName").IsFocused.Should().BeTrue();
+            o.Window.KeyTextInput(wrong);
+            PrivateDbHost.Pump();
+            Named<TextBlock>(form, "UnitFormExample").Text.Should().Contain($"12 {wrong}");
+            o.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
+            await UntilAsync(() => MetricsAsync(o.Id).GetAwaiter().GetResult() is [{ UnitOfMeasureId: { } id }] && id == s.Metrics[0].UnitOfMeasureId);
+            PrivateDbHost.Pump();
+            form.IsEffectivelyVisible.Should().BeFalse();
+            (box.IsFocused, Shown(box)).Should().Be((true, wrong), "il fuoco torna alla casella dell'unità");
+
+            // Esc chiude la scheda e basta.
+            var edit = Named<Button>(v, "EditUnitButton");
+            edit.IsEffectivelyVisible.Should().BeTrue();
+            edit.Command!.Execute(null);
+            PrivateDbHost.Pump();
+            var name = Named<TextBox>(form, "UnitFormName");
+            (name.IsFocused, name.Text).Should().Be((true, wrong));
+            o.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, Avalonia.Input.RawInputModifiers.None);
+            PrivateDbHost.Pump();
+            form.IsEffectivelyVisible.Should().BeFalse();
+            o.Vm.Workspace.ActiveSubjectTab!.Screen.IsConfiguraOpen.Should().BeTrue();
+
+            edit.Command.Execute(null);
+            PrivateDbHost.Pump();
+            name.Text = right;
+            Named<TextBox>(form, "UnitFormSymbol").Text = "vs";
+            PrivateDbHost.Pump();
+            form.BringIntoView();
+            PrivateDbHost.Pump();
+            ScreenshotProbeTests.Capture(o.Window, $"configura-unit-form-{variant}");
+            Named<Button>(form, "UnitFormConfirm").Command!.Execute(null);
+            await UntilAsync(() => !form.IsEffectivelyVisible && Shown(box) == right);
+            var unit = (await InScope(sp => sp.GetRequiredService<IReferenceDataQueryService>().ListUnitsAsync().AsTask())).Single(u => u.Name == right);
+            (unit.Id, unit.Symbol).Should().Be((s.Metrics[0].UnitOfMeasureId!.Value, "vs"));
+
+            // La registrazione aperta accanto la chiama col nome nuovo.
+            await UntilAsync(() => o.Vm.Workspace.ActiveSubjectTab!.Screen.QuickAdd is CounterSeriesQuickAddViewModel q && q.Series[0].Cells[0].UnitLabel == "vs");
+        }
+        finally { o.Window.Close(); }
+
+        static string Shown(ChoiceBox box) => string.Join(' ', box.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+    }
+
+    [AvaloniaFact]
+    public async Task A_field_shows_only_the_boxes_that_mean_something()
+    {
+        var (o, _, s, v) = await OpenSectionAsync<MetricsSectionViewModel, MetricsSectionView>(e => e.Metrics, "Campi", HabitType.Counter, async id =>
+        {
+            await AddMetricAsync(id);
+            await AddMetricAsync(id, MetricType.Text);
+            await InScope(async sp =>
+            {
+                var mood = (await sp.GetRequiredService<IReferenceDataQueryService>().ListScalesAsync()).First(t => t.Code == "mood-5");
+                return await sp.GetRequiredService<IMetricDefinitionService>().CreateAsync(new MetricDefinition
+                {
+                    Id = Guid.NewGuid(), HabitNodeId = id, Name = "Fatica", Type = MetricType.Decimal, SortOrder = 2, ScaleTemplateId = mood.Id,
+                });
+            });
+        });
+        try
+        {
+            List<bool> Seen(string name) => [.. v.GetVisualDescendants().OfType<Control>().Where(c => c.Name == name).Select(c => c.IsEffectivelyVisible)];
+            Seen("MetricTypeBox").Should().Equal(true, true, false);
+            Seen("MetricUnitBox").Should().Equal(true, false, false);
+            Seen("ScaleLabel").Should().Equal(false, false, true);
+            s.Metrics[2].ScaleLabel.Should().StartWith(Strings.Editor_Field_Scale);
+            v.GetVisualDescendants().OfType<TextBlock>().Last(t => t.Name == "ScaleLabel").BringIntoView();
+            PrivateDbHost.Pump();
+            ScreenshotProbeTests.Capture(o.Window, "configura-fields-kinds");
         }
         finally { o.Window.Close(); }
     }
@@ -153,12 +257,20 @@ public class ContentSectionsTests
     [AvaloniaFact]
     public async Task Timer_mode_reaches_the_db()
     {
-        var (o, _, _, v) = await OpenSectionAsync<TimerSectionViewModel, TimerSectionView>(e => e.Timer, "Tmr", HabitType.Counter);
+        var (o, _, s, v) = await OpenSectionAsync<TimerSectionViewModel, TimerSectionView>(e => e.Timer, "Tmr", HabitType.Counter);
         try
         {
+            var mode = Named<ComboBox>(v, "ModeBox");
+            mode.Items.Should().Equal([TimerMode.Stopwatch, TimerMode.Session], "si sceglie solo ciò che il cronometro sa fare");
+            v.GetVisualDescendants().OfType<TextBox>().Should().NotContain(t => t.Name == "TargetBox", "l'obiettivo in secondi non lo legge nessuno");
+
             Named<CheckBox>(v, "IntegratedBox").IsChecked = true;
-            Named<ComboBox>(v, "ModeBox").SelectedItem = TimerMode.Countdown;
-            await UntilAsync(() => ConfigAsync(o.Id).GetAwaiter().GetResult() is { HasIntegratedTimer: true, TimerMode: TimerMode.Countdown });
+            await UntilAsync(() => ConfigAsync(o.Id).GetAwaiter().GetResult() is { HasIntegratedTimer: true, TimerMode: TimerMode.Stopwatch });
+            mode.SelectedItem.Should().Be(TimerMode.Stopwatch, "la casella dice la modalità appena accesa");
+
+            await s.AddSegmentCommand.ExecuteAsync(null);
+            mode.SelectedItem = TimerMode.Session;
+            await UntilAsync(() => ConfigAsync(o.Id).GetAwaiter().GetResult() is { HasIntegratedTimer: true, TimerMode: TimerMode.Session });
         }
         finally { o.Window.Close(); }
     }
@@ -166,16 +278,16 @@ public class ContentSectionsTests
     [AvaloniaFact]
     public async Task Changing_the_timer_mode_updates_the_Cronologia_stopwatch_on_the_same_screen()
     {
-        var (o, _, _, v) = await OpenSectionAsync<TimerSectionViewModel, TimerSectionView>(e => e.Timer, "TmrLive", HabitType.Counter);
+        var (o, _, s, v) = await OpenSectionAsync<TimerSectionViewModel, TimerSectionView>(e => e.Timer, "TmrLive", HabitType.Counter);
         try
         {
             var timer = o.Vm.Workspace.ActiveSubjectTab!.Screen.TimerControl;
             timer.IsApplicable.Should().BeFalse("nessun cronometro integrato all'inizio");
             Named<CheckBox>(v, "IntegratedBox").IsChecked = true;
-            Named<ComboBox>(v, "ModeBox").SelectedItem = TimerMode.Stopwatch;
             await UntilAsync(() => timer.IsApplicable && timer.Mode == TimerMode.Stopwatch);
-            Named<ComboBox>(v, "ModeBox").SelectedItem = TimerMode.Countdown;
-            await UntilAsync(() => timer.Mode == TimerMode.Countdown);
+            await s.AddSegmentCommand.ExecuteAsync(null);
+            Named<ComboBox>(v, "ModeBox").SelectedItem = TimerMode.Session;
+            await UntilAsync(() => timer.Mode == TimerMode.Session);
         }
         finally { o.Window.Close(); }
     }
@@ -229,38 +341,39 @@ public class ContentSectionsTests
         finally { o.Window.Close(); }
     }
 
+    /// <summary>L'AI non c'è ancora: Configura non la offre, e un'abitudine nasce e resta senza condividere niente (CLAUDE.md 2.3).</summary>
     [AvaloniaFact]
-    public async Task Ai_sharing_stays_off_until_turned_on()
+    public async Task Ai_sharing_is_not_offered_and_stays_off()
     {
-        var (o, _, _, v) = await OpenSectionAsync<AiSharingSectionViewModel, AiSharingSectionView>(e => e.AiSharing, "Ai", HabitType.Action);
+        var (o, pane, _, _) = await OpenSectionAsync<NotesSectionViewModel, NotesSectionView>(e => e.Notes, "Ai", HabitType.Action);
         try
         {
-            var box = Named<ComboBox>(v, "AiBox");
-            box.SelectedItem.Should().Be(AiDataSharing.None);
-            await Task.Delay(100);
-            PrivateDbHost.Pump();
-            (await ReadAsync(o.Id)).AiDataSharing.Should().Be(AiDataSharing.None, "aprire la sezione non accende niente (CLAUDE.md 2.3)");
-
-            box.SelectedItem = AiDataSharing.LocalOnly;
-            await UntilAsync(() => ReadAsync(o.Id).GetAwaiter().GetResult().AiDataSharing == AiDataSharing.LocalOnly);
+            pane.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text)
+                .Should().NotContain(t => t != null && t.Contains("AI", StringComparison.Ordinal));
+            (await ReadAsync(o.Id)).AiDataSharing.Should().Be(AiDataSharing.None);
         }
         finally { o.Window.Close(); }
     }
 
+    /// <summary>La vista pronta per quando ci sarà: ogni scelta dice che cosa succede ai dati.</summary>
     [AvaloniaFact]
-    public async Task Enum_pickers_show_localized_labels_and_the_AI_options_say_what_happens_to_the_data()
+    public void The_AI_options_say_what_happens_to_the_data()
     {
         using var _ = TestCulture.Pin();
-        var (o, _, _, v) = await OpenSectionAsync<AiSharingSectionViewModel, AiSharingSectionView>(e => e.AiSharing, "AiLbl", HabitType.Action);
+        var section = new AiSharingSectionViewModel(Host.Provider.GetRequiredService<IHabitNodeService>());
+        var window = new Window { Width = 400, Height = 300, Content = new AiSharingSectionView { DataContext = section } };
+        window.Show();
+        PrivateDbHost.Pump();
         try
         {
-            var box = Named<ComboBox>(v, "AiBox");
+            var box = Named<ComboBox>(window, "AiBox");
+            box.SelectedItem.Should().Be(AiDataSharing.None);
             box.SelectedItem = AiDataSharing.ApiAllowed;
             PrivateDbHost.Pump();
-            var shown = box.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
-            shown.Should().Contain("Può essere inviato al servizio AI").And.NotContain("ApiAllowed");
+            box.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text)
+                .Should().Contain("Può essere inviato al servizio AI").And.NotContain("ApiAllowed");
         }
-        finally { o.Window.Close(); }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -311,6 +424,21 @@ public class ContentSectionsTests
         finally { o.Window.Close(); }
     }
 
+    /// <summary>DSK-117: il tag appena messo non compariva nel menu «Tag» della Home finché non si riapriva l'app.</summary>
+    [AvaloniaFact]
+    public async Task A_new_tag_is_at_once_among_the_filters_of_the_home()
+    {
+        var name = $"casa{Guid.NewGuid():N}"[..12];
+        var (o, _, s, _) = await OpenSectionAsync<TagsSectionViewModel, TagsSectionView>(e => e.Tags, "TagHome", HabitType.Action);
+        try
+        {
+            s.NewTag = name;
+            await s.AddTagCommand.ExecuteAsync(null);
+            await UntilAsync(() => o.Vm.Home.TagOptions.Any(t => t.Name == name));
+        }
+        finally { o.Window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task With_every_section_open_at_320_px_nothing_extends_past_the_column_and_the_status_stays_visible()
     {
@@ -329,9 +457,13 @@ public class ContentSectionsTests
                 var sections = editor.Sections.Where(sec => sec.IsVisible).ToList();
                 sections.Should().HaveCountGreaterThan(8);
                 foreach (var sec in sections) sec.IsExpanded = true;
-                Named<ToggleButton>(pane, "AdvancedToggle").IsChecked = true;   // e le parti avanzate (onda 2b)
-                foreach (var row in pane.GetLogicalDescendants().OfType<ConfigRow>().Where(r => r.Part == SectionPart.Advanced)) row.IsOpen = true;
-                if (type == HabitType.Counter) await editor.Timer.AddSegmentCommand.ExecuteAsync(null);
+                if (type == HabitType.Counter)   // tutto ciò che una scelta fa comparire
+                {
+                    await editor.Timer.AddSegmentCommand.ExecuteAsync(null);
+                    editor.Timer.HasIntegratedTimer = true;
+                    editor.Timer.TimerMode = TimerMode.Session;
+                    editor.Goal.Period = GoalPeriodChoice.Dates;
+                }
                 PrivateDbHost.Pump();
                 o.Window.UpdateLayout();
                 PrivateDbHost.Pump();

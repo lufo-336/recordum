@@ -6,7 +6,8 @@
              x:Class="Recordum.UI.Views.HabitScreen.QuickAdd.MeasuredQuickAddView"
              x:DataType="qa:MeasuredQuickAddViewModel">
   <StackPanel>
-    <ItemsControl x:Name="Cells" ItemsSource="{CompiledBinding Row.Cells}" Margin="0,0,0,8">
+    <v:FieldsAndSavePanel>
+    <ItemsControl x:Name="Cells" ItemsSource="{CompiledBinding Row.Cells}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="qa:SeriesCellViewModel">
           <v:MetricCellView Host="{CompiledBinding #Root.((qa:MeasuredQuickAddViewModel)DataContext)}"/>
@@ -14,7 +15,8 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
     <Button x:Name="SaveButton" Classes="record" Content="{x:Static res:Strings.HabitScreen_QuickAdd_Save}"
-            Command="{CompiledBinding SaveCommand}" HorizontalAlignment="Right"/>
+            Command="{CompiledBinding SaveCommand}"/>
+    </v:FieldsAndSavePanel>
     <TextBlock x:Name="Error" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
                Text="{CompiledBinding ErrorMessage}"
                IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>

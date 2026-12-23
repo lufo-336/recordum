@@ -20,8 +20,75 @@ public class HabitEditorViewModelTests
     private readonly FakeAppSettingService _appSettings = new();
     private readonly FakeReferenceData _refData = new();
     private readonly FakeEventBus _events = new();
+    private readonly FakeHabitTemplateService _templates = new();
 
-    private HabitEditorViewModel CreateSut() => new(_nodes, _configs, _goals, _metrics, _notifications, _tags, _appSettings, _refData, new RecentColorStore(_appSettings), new FavoriteColorStore(_appSettings), new FakeScreenColorPicker(), new FakeHabitUiPrefsService(), new FakeScaleTemplateService(), _events);
+    private HabitEditorViewModel CreateSut() => new(_nodes, _configs, _goals, _metrics, _notifications, _tags, _appSettings, _refData, new RecentColorStore(_appSettings), new FavoriteColorStore(_appSettings), new FakeScreenColorPicker(), new FakeHabitUiPrefsService(), new FakeScaleTemplateService(), _events, templates: _templates);
+
+    private async Task<(HabitEditorViewModel Sut, Guid Id)> LoadedAsync(NodeType type)
+    {
+        var id = Guid.NewGuid();
+        _nodes.Store[id] = new HabitNode { Id = id, NodeType = type, HabitType = type == NodeType.Habit ? HabitType.Action : null, Name = "Palestra", Color = "#16A34A" };
+        var sut = CreateSut();
+        await sut.LoadAsync(id);
+        return (sut, id);
+    }
+
+    [Fact]
+    public async Task A_group_is_saved_as_a_template_and_again_only_after_a_change()
+    {
+        var (sut, id) = await LoadedAsync(NodeType.Group);
+        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeTrue();
+
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);   // un doppio clic
+
+        _templates.SavedNodes.Should().Equal(id);
+        sut.TemplateSaved.Should().BeTrue();
+        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeFalse();
+
+        sut.Name = "Palestra, settimana B";
+        sut.TemplateSaved.Should().BeFalse("il modello salvato non è più questo");
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);
+        _templates.SavedNodes.Should().Equal(id, id);
+
+        sut.Goal.IsOn = true;
+        sut.TemplateSaved.Should().BeFalse("anche l'obiettivo del gruppo fa parte del modello");
+
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);
+        await sut.LoadAsync(id);
+        sut.TemplateSaved.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_template_that_does_not_save_says_so()
+    {
+        var (sut, _) = await LoadedAsync(NodeType.Group);
+        _templates.NextException = new IOException("No space left on device", 28);
+
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);
+
+        sut.TemplateSaved.Should().BeFalse();
+        sut.StatusText.Should().Be($"{Strings.Editor_Status_Error}: {Strings.Save_Error_DiskFull}");
+        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    /// <summary>Principio 8: ogni composizione si salva. Un'abitudine regolata qui si poteva salvare solo dal creatore, cioè prima di averla.</summary>
+    [Fact]
+    public async Task A_single_habit_is_saved_as_a_template_too()
+    {
+        var (sut, id) = await LoadedAsync(NodeType.Habit);
+        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeTrue();
+
+        await sut.SaveAsTemplateCommand.ExecuteAsync(null);
+
+        _templates.SavedNodes.Should().Equal(id);
+        sut.TemplateSaved.Should().BeTrue();
+        sut.Scheduling.ScheduleType = ScheduleType.Free;
+        sut.TemplateSaved.Should().BeFalse("il modello salvato non ha questo programma");
+
+        await sut.LoadAsync(null);
+        sut.SaveAsTemplateCommand.CanExecute(null).Should().BeFalse("non c'è niente da salvare");
+    }
 
     [Fact]
     public async Task LoadAsync_with_null_clears_node()
@@ -150,6 +217,30 @@ public class HabitEditorViewModelTests
         sut.StatusText.Should().Be($"{Strings.Editor_Status_Error}: boom");
     }
 
+    /// <summary>Un programma lasciato a metà non è stato salvato: riaperto Configura si rivede quello di prima, e l'errore non c'entra
+    /// più. Lo stesso passando a un'altra abitudine, che non ha ancora salvato niente.</summary>
+    [Fact]
+    public async Task What_the_footer_said_does_not_outlive_what_it_was_about()
+    {
+        var (sut, id) = await LoadedAsync(NodeType.Habit);
+        sut.Scheduling.ScheduleType = ScheduleType.WeeklyX;
+        sut.StatusText.Should().Contain(Strings.Editor_Error_WeeklyTargetPositive);
+
+        await sut.LoadAsync(id);
+        sut.Scheduling.ScheduleType.Should().Be(ScheduleType.Daily);
+        sut.StatusText.Should().BeEmpty();
+
+        sut.Scheduling.ScheduleType = ScheduleType.Free;
+        sut.StatusText.Should().Be(Strings.Editor_Status_Saved);
+        await sut.LoadAsync(id);
+        sut.StatusText.Should().Be(Strings.Editor_Status_Saved, "la stessa abitudine, riletta dopo un salvataggio");
+
+        var other = Guid.NewGuid();
+        _nodes.Store[other] = new HabitNode { Id = other, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "Corsa", Color = "#16A34A" };
+        await sut.LoadAsync(other);
+        sut.StatusText.Should().BeEmpty();
+    }
+
     [Fact]
     public void Error_wins_over_Saving_in_aggregate()
     {
@@ -180,6 +271,18 @@ public class HabitEditorViewModelTests
         sut.Tags.Status = EditorStatus.Saving;
 
         raised.Should().Contain(nameof(HabitEditorViewModel.StatusText));
+    }
+
+    [Fact]
+    public async Task A_name_that_cannot_be_saved_says_so_in_words()
+    {
+        var (sut, _) = await LoadedAsync(NodeType.Habit);
+        _nodes.NextException = new InvalidOperationException("raw internal text");
+
+        sut.Name = "Corsa lunga";
+        await Task.Delay(20);
+
+        sut.StatusText.Should().Be($"{Strings.Editor_Status_Error}: {Strings.Save_Error_Unexpected}");
     }
 
     [Fact]
@@ -234,5 +337,45 @@ public class HabitEditorViewModelTests
         sut.Metrics.IsVisible.Should().BeFalse();      // Counter/Resistance only
         sut.Scales.IsVisible.Should().BeFalse();       // State only
         sut.Sections.Should().NotContain(s => ReferenceEquals(s, sut.DataSource));
+    }
+
+    [Fact]
+    public async Task Switching_to_free_hides_goal_section_and_keeps_existing_goal()
+    {
+        var id = Guid.NewGuid();
+        var goalId = Guid.NewGuid();
+        _nodes.Store[id] = new HabitNode
+        {
+            Id = id, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Gioco", Color = "#112233",
+        };
+        _configs.Store[id] = new HabitConfig
+        {
+            Id = Guid.NewGuid(), HabitNodeId = id, ScheduleType = ScheduleType.Daily,
+        };
+        _goals.Store[goalId] = new Goal
+        {
+            Id = goalId, HabitNodeId = id, Name = "Ore", TargetValue = 10m, PeriodType = GoalPeriodType.Open,
+        };
+
+        var sut = CreateSut();
+        await sut.LoadAsync(id);
+        sut.Streak.IsVisible.Should().BeTrue();
+        sut.Goal.IsVisible.Should().BeTrue();
+
+        sut.Scheduling.ScheduleType = ScheduleType.Free;
+        await Task.Delay(20);
+
+        sut.Streak.IsVisible.Should().BeFalse();
+        sut.Goal.IsVisible.Should().BeFalse();
+        _configs.Store[id].ScheduleType.Should().Be(ScheduleType.Free);
+        var keptGoal = await _goals.GetActiveAsync(id);
+        keptGoal.Should().NotBeNull();
+        keptGoal!.IsClosed.Should().BeFalse();
+        keptGoal.TargetValue.Should().Be(10m);
+
+        sut.Scheduling.ScheduleType = ScheduleType.Daily;
+        await Task.Delay(20);
+        sut.Streak.IsVisible.Should().BeTrue();
+        sut.Goal.IsVisible.Should().BeTrue();
     }
 }

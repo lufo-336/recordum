@@ -1,0 +1,115 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:beh="using:Recordum.UI.Behaviors"
+        xmlns:ctl="using:Recordum.UI.Controls">
+
+  <!-- Le Impostazioni (spec UX 7.3, mockup impostazioni.html): una voce per riga, il titolo col testo che la spiega e il
+       comando a destra, un filo sotto. Le stesse pagine valgono sul computer e sul telefono. -->
+  <Style Selector="ctl|SettingRow">
+    <Setter Property="Focusable" Value="False"/>
+    <Setter Property="IsTabStop" Value="False"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,12">
+          <ctl:SettingRowPanel>
+            <StackPanel Spacing="3">
+              <TextBlock Text="{TemplateBinding Title}" FontSize="{StaticResource FontSize.Body}" FontWeight="Medium"
+                         Foreground="{DynamicResource Brush.Text}" TextWrapping="Wrap"/>
+              <TextBlock Text="{TemplateBinding Hint}" FontSize="{StaticResource FontSize.Small}"
+                         Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap"
+                         AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <TextBlock Text="{TemplateBinding Error}" FontSize="{StaticResource FontSize.Small}"
+                         Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
+                         AutomationProperties.LiveSetting="Assertive"
+                         IsVisible="{TemplateBinding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
+          </ctl:SettingRowPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Il titolo di un gruppo di voci, la frase che apre una pagina, la spiegazione sotto un comando. -->
+  <Style Selector="TextBlock.settingssection">
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Label}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="Margin" Value="0,22,0,4"/>
+  </Style>
+  <Style Selector="TextBlock.settingslead">
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Label}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style Selector="TextBlock.settingshint">
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Small}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style Selector="TextBlock.settingserror">
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Small}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="beh:InSight.WhenShown" Value="True"/>
+  </Style>
+
+  <!-- Una nota nella pagina: qualcosa da sapere (note) o da sistemare (note warning). -->
+  <Style Selector="Border.settingsnote">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Padding" Value="12,10"/>
+    <Setter Property="Margin" Value="0,12,0,0"/>
+  </Style>
+  <Style Selector="Border.settingsnote TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Label}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+  </Style>
+  <Style Selector="Border.settingsnote.warning">
+    <Setter Property="Background" Value="{DynamicResource Brush.WarningSurface}"/>
+  </Style>
+  <Style Selector="Border.settingsnote.warning TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}"/>
+  </Style>
+  <Style Selector="Border.settingsnote.warning Path.menuicon">
+    <Setter Property="Stroke" Value="{DynamicResource Brush.Warning}"/>
+  </Style>
+
+  <!-- Le finestrelle (fai un backup, ripristina, passphrase): titolo, frase, campi con la loro etichetta sopra. -->
+  <Style Selector="TextBlock.dialogtitle">
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Title}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="Margin" Value="0,0,0,4"/>
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1"/>
+  </Style>
+  <Style Selector="TextBlock.fieldlabel">
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Label}"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="Margin" Value="0,14,0,4"/>
+  </Style>
+
+  <!-- Una scelta fra poche, ognuna con la sua spiegazione. -->
+  <Style Selector="RadioButton.settingschoice">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Margin" Value="0,0,0,8"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+
+  <!-- L'interruttore di una riga: niente «On/Off» accanto (lo dice la riga), e finisce dove finiscono gli altri comandi:
+       il posto di quella scritta, vuoto, sono 12 px a destra. -->
+  <Style Selector="ToggleSwitch.settingsswitch">
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Margin" Value="0,0,-12,0"/>
+    <Setter Property="OnContent" Value=""/>
+    <Setter Property="OffContent" Value=""/>
+  </Style>
+</Styles>

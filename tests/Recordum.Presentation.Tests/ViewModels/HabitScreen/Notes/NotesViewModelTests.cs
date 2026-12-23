@@ -10,6 +10,8 @@ using Recordum.Core.Time;
 
 namespace Recordum.Presentation.Tests.ViewModels.HabitScreen.Notes;
 
+// Alcuni test cambiano Strings.Culture (statica): girano da soli, come gli altri che lo fanno.
+[Collection(ProcessGlobalCultureCollection.Name)]
 public class NotesViewModelTests
 {
     private static NotesViewModel CreateSut(out FakeNoteService notes, out FakeEventBus bus, out FakeClock clock)
@@ -41,21 +43,30 @@ public class NotesViewModelTests
         return new NotesViewModel(notes, bus, clock, new FakeEditorAvailability(available: true), attachments, importer ?? new FakePhotoImporter(), dialog, confirm);
     }
 
+    // Visto nell'app: la riga dice il giorno della nota, l'elenco andava per ultima modifica («2 nov, 2 dic, 3 nov, 9 nov»).
     [Fact]
-    public async Task LoadAsync_populates_Notes_ordered_by_updated_desc()
+    public async Task The_list_goes_by_the_day_each_note_shows_and_an_edit_does_not_move_it()
     {
         var sut = CreateSut(out var svc, out _, out _);
         var habitId = Guid.NewGuid();
-        var a = new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "a", UpdatedAtMs = 1 };
-        var b = new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "b", UpdatedAtMs = 3 };
-        var c = new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "c", UpdatedAtMs = 2 };
-        svc.Store[a.Id] = a;
-        svc.Store[b.Id] = b;
-        svc.Store[c.Id] = c;
+        void Add(string body, DateOnly day, int createdHour, long updatedAtMs)
+        {
+            var id = Guid.NewGuid();
+            svc.Store[id] = new Note
+            {
+                Id = id, HabitNodeId = habitId, BodyMd = body, TargetDate = day, UpdatedAtMs = updatedAtMs,
+                CreatedAt = new DateTime(2026, 12, 20, createdHour, 0, 0, DateTimeKind.Utc),
+            };
+        }
+        Add("2 nov", new DateOnly(2026, 11, 2), 9, updatedAtMs: 50);
+        Add("2 dic", new DateOnly(2026, 12, 2), 9, updatedAtMs: 40);
+        Add("3 nov", new DateOnly(2026, 11, 3), 9, updatedAtMs: 30);
+        Add("9 nov, la prima", new DateOnly(2026, 11, 9), 8, updatedAtMs: 20);
+        Add("9 nov, la seconda", new DateOnly(2026, 11, 9), 20, updatedAtMs: 10);
 
         await sut.LoadAsync(habitId, DayBoundary.Utc);
 
-        sut.Notes.Select(r => r.Note.BodyMd).Should().Equal("b", "c", "a");
+        sut.Notes.Select(r => r.Note.BodyMd).Should().Equal("2 dic", "9 nov, la seconda", "9 nov, la prima", "3 nov", "2 nov");
     }
 
     [Fact]
@@ -81,6 +92,170 @@ public class NotesViewModelTests
         sut.Notes.Should().ContainSingle();
         sut.SelectedNote.Should().NotBeNull();
         sut.EditorMarkdown.Should().Be(string.Empty);
+    }
+
+    // TEL5-16: «+» crea subito la nota; lasciarla vuota non deve lasciare una nota «Senza titolo» che resta per sempre.
+    private static async Task SettleAsync()
+    {
+        for (var i = 0; i < 5; i++) await Task.Yield();
+        await Task.Delay(20);
+    }
+
+    [Fact]
+    public async Task A_new_note_left_empty_is_discarded_when_another_note_is_selected()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        var habitId = Guid.NewGuid();
+        var other = new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "altra", UpdatedAtMs = 1 };
+        svc.Store[other.Id] = other;
+        await sut.LoadAsync(habitId, DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var emptyId = sut.SelectedNote!.Id;
+
+        sut.SelectedNote = sut.Notes.Single(r => r.Id == other.Id);
+        await SettleAsync();
+
+        svc.Store.Should().NotContainKey(emptyId);
+        sut.Notes.Select(r => r.Id).Should().Equal(other.Id);
+    }
+
+    [Fact]
+    public async Task A_new_note_left_empty_is_discarded_by_SavePending()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        sut.EditorMarkdown = "   \n";
+
+        sut.SavePending();
+        await SettleAsync();
+
+        svc.Store.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task An_empty_note_with_a_photo_is_kept_when_left()
+    {
+        var sut = CreateSut(out var svc, out _, out _, out var attachments, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var id = sut.SelectedNote!.Id;
+        attachments.Store[Guid.NewGuid()] = new Attachment { Id = Guid.NewGuid(), NoteId = id, Filename = "a.jpg" };
+
+        sut.SavePending();
+        await SettleAsync();
+
+        svc.Store.Should().ContainKey(id);
+    }
+
+    [Fact]
+    public async Task A_note_with_text_is_saved_not_discarded_when_left()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var id = sut.SelectedNote!.Id;
+        sut.EditorMarkdown = "testo";
+
+        sut.SavePending();
+        await SettleAsync();
+
+        svc.Store[id].BodyMd.Should().Be("testo");
+    }
+
+    // TEL5-16 (review): la pagina del telefono attende il salvataggio prima di chiudersi, e all'app in pausa salva senza
+    // scartare la bozza vuota che è ancora aperta.
+    [Fact]
+    public async Task SavePendingAsync_has_saved_when_it_returns()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var id = sut.SelectedNote!.Id;
+        sut.EditorMarkdown = "testo";
+
+        await sut.SavePendingAsync();
+
+        svc.Store[id].BodyMd.Should().Be("testo");
+    }
+
+    [Fact]
+    public async Task SavePendingAsync_has_discarded_a_blank_draft_when_it_returns()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+
+        await sut.SavePendingAsync();
+
+        svc.Store.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task FlushAsync_saves_the_text_but_never_discards_the_open_blank_draft()
+    {
+        var sut = CreateSut(out var svc, out _, out _);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var id = sut.SelectedNote!.Id;
+
+        await sut.FlushAsync();
+        svc.Store.Should().ContainKey(id);
+        sut.SelectedNote!.Id.Should().Be(id);
+
+        sut.EditorMarkdown = "a metà";
+        await sut.FlushAsync();
+        svc.Store[id].BodyMd.Should().Be("a metà");
+        sut.SelectedNote!.Id.Should().Be(id);
+    }
+
+    // TEL5-16: sul telefono la nota scatta con la fotocamera come il diario, oltre a scegliere dalla galleria.
+    private static NotesViewModel CreateWithCamera(FakeCameraCapture? camera, out FakeNoteService notes, out FakeAttachmentService attachments)
+    {
+        notes = new FakeNoteService();
+        attachments = new FakeAttachmentService();
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 22, 10, 0, 0, TimeSpan.Zero));
+        return new NotesViewModel(notes, new FakeEventBus(), clock, new FakeEditorAvailability(available: true), attachments,
+            new FakePhotoImporter(), new FakeOpenFileDialog(), new FakeConfirmationDialog(), camera);
+    }
+
+    [Fact]
+    public async Task TakePhoto_adds_the_shot_to_the_note_and_wipes_the_temporary_file()
+    {
+        var camera = new FakeCameraCapture();
+        var sut = CreateWithCamera(camera, out _, out var attachments);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+        var noteId = sut.SelectedNote!.Id;
+        var temp = camera.CaptureToNewTempFile();
+
+        sut.CanCapturePhoto.Should().BeTrue();
+        await sut.TakePhotoCommand.ExecuteAsync(null);
+
+        attachments.AddCalls.Should().ContainSingle().Which.NoteId.Should().Be(noteId);
+        sut.Attachments.Should().ContainSingle();
+        File.Exists(temp).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TakePhoto_cancelled_adds_nothing()
+    {
+        var camera = new FakeCameraCapture();
+        var sut = CreateWithCamera(camera, out _, out var attachments);
+        await sut.LoadAsync(Guid.NewGuid(), DayBoundary.Utc);
+        await sut.NewCommand.ExecuteAsync(null);
+
+        await sut.TakePhotoCommand.ExecuteAsync(null);
+
+        camera.Calls.Should().Be(1);
+        attachments.AddCalls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Without_a_camera_the_note_cannot_take_photos()
+    {
+        CreateWithCamera(null, out _, out _).CanCapturePhoto.Should().BeFalse();
+        CreateWithCamera(new FakeCameraCapture(isAvailable: false), out _, out _).CanCapturePhoto.Should().BeFalse();
     }
 
     [Fact]
@@ -285,11 +460,15 @@ public class NotesViewModelTests
         var habitId = Guid.NewGuid();
         var note = new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "v2", UpdatedAtMs = 5 };
         svc.Store[note.Id] = note;
-        svc.Versions[note.Id] = [ new Recordum.Core.Abstractions.Services.Dtos.NoteVersion(Guid.NewGuid(), "v1", new DateTime(2026, 6, 1, 9, 0, 0, DateTimeKind.Utc)) ];
+        svc.Versions[note.Id] =
+        [
+            new Recordum.Core.Abstractions.Services.Dtos.NoteVersion(Guid.NewGuid(), "v1", new DateTime(2026, 6, 1, 9, 0, 0, DateTimeKind.Utc)),
+            new Recordum.Core.Abstractions.Services.Dtos.NoteVersion(Guid.NewGuid(), "v2", new DateTime(2026, 6, 2, 9, 0, 0, DateTimeKind.Utc)),
+        ];
         await sut.LoadAsync(habitId, DayBoundary.Utc);
         await sut.ShowHistoryCommand.ExecuteAsync(sut.Notes.Single());
 
-        sut.History.SelectedVersion = sut.History.Versions[0];
+        sut.History.SelectedVersion = sut.History.Versions[1];
         await sut.History.RestoreCommand.ExecuteAsync(null);
 
         sut.IsShowingHistory.Should().BeFalse();
@@ -658,5 +837,157 @@ public class NotesViewModelTests
         sut.SelectedNote = sut.Notes[1];
 
         sut.IsLightboxOpen.Should().BeFalse();
+    }
+
+    private sealed class ThumbnailOnlyAttachmentService(byte[]? content, byte[]? thumbnail) : Recordum.Core.IAttachmentService
+    {
+        public Dictionary<Guid, Attachment> Store { get; } = [];
+
+        public Task<Attachment> AddAsync(Guid noteId, ImportedPhoto photo, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<byte[]?> ReadContentAsync(Guid attachmentId, CancellationToken ct) =>
+            Task.FromResult(content);
+
+        public Task<byte[]?> ReadThumbnailAsync(Guid attachmentId, CancellationToken ct) =>
+            Task.FromResult(thumbnail);
+
+        public Task DeleteAsync(Guid attachmentId, CancellationToken ct) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<Attachment>> ListByNoteAsync(Guid noteId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<Attachment>>(Store.Values.Where(a => a.NoteId == noteId).ToList());
+
+        public Task<IReadOnlyList<Attachment>> ListAllAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<Attachment>>(Store.Values.ToList());
+
+        public string ResolveRelativePath(Attachment attachment) => $"attachments/{attachment.Id:N}.bin";
+    }
+
+    [Fact]
+    public async Task OpenLightbox_falls_back_to_thumbnail_when_original_content_is_null()
+    {
+        var thumbBytes = new byte[] { 0xFF, 0xD8, 0x01, 0x02 };
+        var attachments = new ThumbnailOnlyAttachmentService(content: null, thumbnail: thumbBytes);
+        var notes = new FakeNoteService();
+        var sut = new NotesViewModel(
+            notes,
+            new FakeEventBus(),
+            new FakeClock(new DateTimeOffset(2026, 5, 22, 10, 0, 0, TimeSpan.Zero)),
+            new FakeEditorAvailability(available: true),
+            attachments,
+            new FakePhotoImporter(),
+            new FakeOpenFileDialog(),
+            new FakeConfirmationDialog());
+
+        var note = new Note { Id = Guid.NewGuid(), HabitNodeId = Guid.NewGuid(), BodyMd = "x" };
+        notes.Store[note.Id] = note;
+        var attId = Guid.NewGuid();
+        attachments.Store[attId] = new Attachment
+        {
+            Id = attId, NoteId = note.Id, Filename = "photo.jpg", MimeType = "image/jpeg", FileSizeBytes = 0,
+        };
+        sut.Notes.Add(new NoteRowViewModel(note, DayBoundary.Utc));
+        sut.SelectedNote = sut.Notes[0];
+        await Task.Delay(20);
+
+        sut.OpenLightboxCommand.Execute(sut.Attachments.Single());
+        await Task.Delay(20);
+
+        sut.IsLightboxOpen.Should().BeTrue();
+        sut.LightboxContent.Should().Equal(thumbBytes);
+    }
+
+    [Fact]
+    public async Task OpenLightbox_prefers_original_content_when_present()
+    {
+        var fullBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0A };
+        var thumbBytes = new byte[] { 0xFF, 0xD8, 0x01, 0x02 };
+        var attachments = new ThumbnailOnlyAttachmentService(content: fullBytes, thumbnail: thumbBytes);
+        var notes = new FakeNoteService();
+        var sut = new NotesViewModel(
+            notes,
+            new FakeEventBus(),
+            new FakeClock(new DateTimeOffset(2026, 5, 22, 10, 0, 0, TimeSpan.Zero)),
+            new FakeEditorAvailability(available: true),
+            attachments,
+            new FakePhotoImporter(),
+            new FakeOpenFileDialog(),
+            new FakeConfirmationDialog());
+
+        var note = new Note { Id = Guid.NewGuid(), HabitNodeId = Guid.NewGuid(), BodyMd = "x" };
+        notes.Store[note.Id] = note;
+        var attId = Guid.NewGuid();
+        attachments.Store[attId] = new Attachment
+        {
+            Id = attId, NoteId = note.Id, Filename = "photo.png", MimeType = "image/png", FileSizeBytes = fullBytes.Length,
+            HasContent = true,
+        };
+        sut.Notes.Add(new NoteRowViewModel(note, DayBoundary.Utc));
+        sut.SelectedNote = sut.Notes[0];
+        await Task.Delay(20);
+
+        sut.OpenLightboxCommand.Execute(sut.Attachments.Single());
+        await Task.Delay(20);
+
+        sut.LightboxContent.Should().Equal(fullBytes);
+        sut.LightboxOriginalElsewhereText.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task OpenLightbox_exposes_OriginalElsewhereText_when_original_is_absent()
+    {
+        var prevStrings = Recordum.Presentation.Resources.Strings.Culture;
+        var prevCurrent = System.Globalization.CultureInfo.CurrentCulture;
+        var prevUi = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+            Recordum.Presentation.Resources.Strings.Culture = it;
+            System.Globalization.CultureInfo.CurrentCulture = it;
+            System.Globalization.CultureInfo.CurrentUICulture = it;
+
+            var thumbBytes = new byte[] { 0xFF, 0xD8, 0x01, 0x02 };
+            var attachments = new ThumbnailOnlyAttachmentService(content: null, thumbnail: thumbBytes);
+            var notes = new FakeNoteService();
+            var sut = new NotesViewModel(
+                notes,
+                new FakeEventBus(),
+                new FakeClock(new DateTimeOffset(2026, 5, 22, 10, 0, 0, TimeSpan.Zero)),
+                new FakeEditorAvailability(available: true),
+                attachments,
+                new FakePhotoImporter(),
+                new FakeOpenFileDialog(),
+                new FakeConfirmationDialog());
+
+            var note = new Note { Id = Guid.NewGuid(), HabitNodeId = Guid.NewGuid(), BodyMd = "x" };
+            notes.Store[note.Id] = note;
+            var attId = Guid.NewGuid();
+            attachments.Store[attId] = new Attachment
+            {
+                Id = attId,
+                NoteId = note.Id,
+                Filename = "photo.jpg",
+                MimeType = "image/jpeg",
+                FileSizeBytes = 0,
+                HasContent = false,
+                OriginDeviceName = "Telefono",
+            };
+            sut.Notes.Add(new NoteRowViewModel(note, DayBoundary.Utc));
+            sut.SelectedNote = sut.Notes[0];
+            await Task.Delay(20);
+
+            sut.OpenLightboxCommand.Execute(sut.Attachments.Single());
+
+            sut.LightboxOriginalElsewhereText.Should().Be("Originale su Telefono");
+
+            sut.CloseLightboxCommand.Execute(null);
+            sut.LightboxOriginalElsewhereText.Should().BeNull();
+        }
+        finally
+        {
+            Recordum.Presentation.Resources.Strings.Culture = prevStrings;
+            System.Globalization.CultureInfo.CurrentCulture = prevCurrent;
+            System.Globalization.CultureInfo.CurrentUICulture = prevUi;
+        }
     }
 }

@@ -1,0 +1,157 @@
+<style>
+  body{background:#1f1f1f}
+  .wrap{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+  .col{display:flex;flex-direction:column;gap:8px}
+  .tag{color:#ddd;font:600 13px system-ui;margin-left:4px}
+  .ph{width:360px;height:780px;border-radius:18px;background:#fbfaf8;color:#22201d;overflow:hidden;font:14px/1.3 Inter,system-ui,sans-serif;position:relative;box-shadow:0 2px 10px #0006}
+  .ph.short{height:auto;padding-bottom:6px}
+  .top{display:flex;align-items:center;gap:10px;padding:10px 14px 4px}
+  .back{width:36px;height:36px;border-radius:8px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:18px}
+  h1{font-size:20px;margin:0;color:#c2185b}
+  .sub{font-size:12px;color:#7b746b;padding:0 14px}
+  .row{display:flex;align-items:center;height:44px;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 9%,white);margin:0 0 2px}
+  .row .n{flex:1;padding-left:8px}
+  .row .k{font-size:12px;color:#8a8278;margin-right:8px;font-variant-numeric:tabular-nums}
+  .row .k.live{color:#c2410c;font-weight:600}
+  .strip{display:flex;gap:6px;margin-right:8px;font-size:12px;color:var(--c)}
+  .strip i{font-style:normal;width:12px;text-align:center}
+  .b{width:40px;height:40px;border-radius:9px;border:1.5px solid var(--c);display:flex;align-items:center;justify-content:center;color:var(--c);font-weight:700;margin-right:4px;background:#fff;font-size:15px}
+  .b.f{background:var(--c);color:#fff}
+  .hdr{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#8a8278;padding:10px 14px 4px}
+  .tabs{display:flex;position:absolute;bottom:0;left:0;right:0;height:48px;border-top:1px solid #e6e1d9;background:#f6f4f0;font-size:12px;color:#8a8278}
+  .tabs.slim{height:40px}
+  .tabs span{flex:1;display:flex;align-items:center;justify-content:center}
+  .tabs span.on{color:#22201d;font-weight:600;border-top:2px solid #22201d}
+  .figs{display:flex;gap:18px;padding:6px 14px}
+  .figs b{display:block;font-size:20px;color:#c2185b}.figs small{color:#7b746b;font-size:12px}
+  .seg{display:flex;margin:8px 14px;background:#efece6;border-radius:10px;padding:3px}
+  .seg span{flex:1;text-align:center;padding:6px;border-radius:8px;font-size:13px;color:#6b645b}
+  .seg span.on{background:#fff;color:#22201d;font-weight:600;box-shadow:0 1px 2px #0002}
+  .ses{display:flex;align-items:center;gap:10px;padding:0 14px;height:48px;border-bottom:1px solid #eee8de}
+  .ses .i{color:#a39b90;width:16px}.ses .t{flex:1}.ses .d{font-weight:600;font-variant-numeric:tabular-nums}
+  .chip{font-size:12px;border:1px dashed #b9ae9c;border-radius:12px;padding:3px 9px;color:#7a7166}
+  .cmd{position:absolute;left:0;right:0;bottom:48px;padding:8px 12px;background:#fbfaf8;border-top:1px solid #e6e1d9;display:flex;gap:8px}
+  .cmd.slim{bottom:40px}
+  .cb{flex:1;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:600;border:1.5px solid #c2185b;color:#c2185b;background:#fff}
+  .cb.p{background:#c2185b;color:#fff}
+  .cb.s{flex:0 0 44px}
+  .mini{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:4px 14px}
+  .mini i{height:14px;border-radius:3px;background:#eee8de}
+  .mini i.a{background:#c2185b}.mini i.b{background:#e88bb0}.mini i.c{background:#f3c4d6}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 16px #0003;padding:8px 16px 16px}
+  .grab{width:40px;height:4px;border-radius:2px;background:#d6d0c4;margin:0 auto 10px}
+  .sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .sh b{font-size:16px}
+  .txt{color:#c2185b;font-weight:600;padding:10px 4px}
+  .fl{display:flex;align-items:center;justify-content:space-between;height:52px;border-bottom:1px solid #f0ebe2}
+  .in{border:1.5px solid #cfc7b8;border-radius:10px;height:42px;min-width:110px;display:flex;align-items:center;justify-content:center;font-size:18px;font-variant-numeric:tabular-nums}
+  .qs{display:flex;gap:8px;margin:10px 0}
+  .qs span{flex:1;height:40px;border-radius:10px;background:#f4f0e8;display:flex;align-items:center;justify-content:center;font-weight:600}
+  .dim{position:absolute;inset:0;background:#0005}
+  .note{color:#ccc;font:12px/1.4 system-ui;max-width:360px;margin:2px 4px 0}
+  .opt{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #eee8de}
+  .opt .r{width:18px;height:18px;border-radius:50%;border:2px solid #b9ae9c}
+  .opt.on .r{border:6px solid #22201d}
+  .opt small{display:block;color:#8a8278;font-size:12px}
+</style>
+
+<h2 style="color:#eee">Task 5 — telefono a 360 × 780: sessioni, «Libera», barra in basso, pagina meno carica</h2>
+<p class="subtitle">Quattro schermate. Dove c'è una scelta ci sono due varianti (R1/R2, P1/P2).</p>
+
+<div class="wrap">
+
+<!-- ===== 1. Home: righe ===== -->
+<div class="col">
+<div class="tag">1 · Home — righe a sessioni e «Libera»</div>
+<div class="ph short">
+  <div class="hdr">R1 · striscia di 5 giorni + due pulsanti</div>
+  <div class="row" style="--c:#c2185b"><span class="n">Alan Wake 2</span><span class="k">3 · 4h10</span><span class="strip"><i>·</i><i>2</i><i>·</i><i>1</i><i>3</i></span><span class="b">+1</span><span class="b f">▶</span></div>
+  <div class="row" style="--c:#c2185b"><span class="n">Alan Wake 2</span><span class="k live">● 0:42:17</span><span class="strip"><i>·</i><i>2</i><i>·</i><i>1</i><i>3</i></span><span class="b">+1</span><span class="b f">■</span></div>
+  <div class="row" style="--c:#2e7d6b"><span class="n">Hades II</span><span class="k">ieri</span><span class="strip"><i>1</i><i>·</i><i>·</i><i>2</i><i>·</i></span><span class="b">+1</span><span class="b f">▶</span></div>
+  <div class="hdr">R2 · niente striscia per le sessioni: riassunto più largo</div>
+  <div class="row" style="--c:#c2185b"><span class="n">Alan Wake 2</span><span class="k">3 sessioni · 4 h 10</span><span class="b">+1</span><span class="b f">▶</span></div>
+  <div class="row" style="--c:#c2185b"><span class="n">Alan Wake 2</span><span class="k live">● 0:42:17 in corso</span><span class="b">+1</span><span class="b f">■</span></div>
+  <div class="row" style="--c:#2e7d6b"><span class="n">Hades II</span><span class="k">ultima volta ieri</span><span class="b">+1</span><span class="b f">▶</span></div>
+  <div class="hdr">Una «Libera» in un gruppo non entra nel «x di y»</div>
+  <div class="row" style="--c:#6a5acd"><span class="n" style="font-weight:600">Giochi</span><span class="k">—</span></div>
+</div>
+<p class="note">Le Libere (Hades II) mostrano «ieri» / «3 giorni fa» al posto della serie e non scoloriscono mai. Pulsanti 40 px (44 col margine).</p>
+</div>
+
+<!-- ===== 2. Pagina della sessione ===== -->
+<div class="col">
+<div class="tag">2 · Pagina abitudine (TEL5-2, TEL5-3) — P1</div>
+<div class="ph">
+  <div class="top"><span class="back">←</span><h1>Alan Wake 2</h1></div>
+  <div class="sub">Libera · solo storico</div>
+  <div class="figs"><div><b>3</b><small>sessioni oggi</small></div><div><b>4 h 10</b><small>oggi</small></div><div><b>ieri</b><small>prima di oggi</small></div></div>
+  <div class="seg"><span class="on">Oggi</span><span>Cronologia</span><span>Configura</span></div>
+  <div class="ses"><span class="i">1</span><span class="t">14:05–16:20</span><span class="d">2:15</span><span class="i">›</span></div>
+  <div class="ses"><span class="i">2</span><span class="t">18:30–20:25</span><span class="d">1:55</span><span class="i">›</span></div>
+  <div class="ses"><span class="i">3</span><span class="t">22:10</span><span class="chip">aggiungi durata</span><span class="i">›</span></div>
+  <div class="ses" style="color:#c2185b;font-weight:600;border:0"><span class="i" style="color:#c2185b">+</span><span class="t">Aggiungi sessione</span></div>
+  <div class="hdr">Ultime settimane</div>
+  <div class="mini"><i></i><i class="c"></i><i></i><i class="b"></i><i class="a"></i><i></i><i class="c"></i><i class="b"></i><i></i><i></i><i class="a"></i><i class="b"></i><i></i><i class="a"></i></div>
+  <div class="cmd slim"><span class="cb s">+1</span><span class="cb p">▶ Inizia</span></div>
+  <div class="tabs slim"><span class="on">Oggi</span><span>Cerca</span><span>Statistiche</span><span>Impostazioni</span></div>
+</div>
+<p class="note"><b>P1</b>: testa con 3 cifre su una riga; scheda nuova «Oggi» con l'elenco delle sessioni (prima della Cronologia); il calendario grande resta in Cronologia, qui solo due settimane a quadratini. In basso <b>una sola riga</b> (+1 e ▶) e barra delle schede da 40 px: «a mano» diventa «Aggiungi sessione» nell'elenco, «per un altro giorno» passa dal giorno scelto in Cronologia.</p>
+</div>
+
+<div class="col">
+<div class="tag">2 · Pagina abitudine — P2</div>
+<div class="ph">
+  <div class="top"><span class="back">←</span><h1>Alan Wake 2</h1></div>
+  <div class="sub">3 sessioni · 4 h 10 oggi · ultima volta ieri</div>
+  <div class="seg"><span>Cronologia</span><span class="on">Sessioni</span><span>Configura</span></div>
+  <div class="ses"><span class="i">1</span><span class="t">14:05–16:20</span><span class="d">2:15</span><span class="i">›</span></div>
+  <div class="ses"><span class="i">2</span><span class="t">18:30–20:25</span><span class="d">1:55</span><span class="i">›</span></div>
+  <div class="ses"><span class="i">3</span><span class="t">22:10</span><span class="chip">aggiungi durata</span><span class="i">›</span></div>
+  <div class="ses" style="color:#c2185b;font-weight:600;border:0"><span class="i" style="color:#c2185b">+</span><span class="t">Aggiungi sessione</span></div>
+  <div style="position:absolute;right:16px;bottom:62px;display:flex;flex-direction:column;gap:10px;align-items:flex-end">
+    <span style="height:44px;padding:0 16px;border-radius:22px;background:#fff;border:1.5px solid #c2185b;color:#c2185b;display:flex;align-items:center;font-weight:700">+1</span>
+    <span style="height:52px;padding:0 20px;border-radius:26px;background:#c2185b;color:#fff;display:flex;align-items:center;font-weight:700;box-shadow:0 2px 8px #0004">▶ Inizia</span>
+  </div>
+  <div class="tabs slim"><span class="on">Oggi</span><span>Cerca</span><span>Statistiche</span><span>Impostazioni</span></div>
+</div>
+<p class="note"><b>P2</b>: testa ridotta a una riga di testo (niente cifre grandi), scheda «Sessioni» al centro, comandi come pulsanti fluttuanti a destra: lo spazio sotto è tutto per l'elenco. Più pulita, ma i numeri grandi spariscono.</p>
+</div>
+
+<!-- ===== 3. Foglio di correzione ===== -->
+<div class="col">
+<div class="tag">3 · Correggi / aggiungi sessione (TEL5-5)</div>
+<div class="ph">
+  <div class="top"><span class="back">←</span><h1>Alan Wake 2</h1></div>
+  <div class="ses"><span class="i">3</span><span class="t">22:10</span><span class="chip">aggiungi durata</span></div>
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sh"><span class="txt" style="color:#7b746b">Annulla</span><b>Sessione 3</b><span class="txt">Salva</span></div>
+    <div class="fl"><span>Durata</span><span class="in">0:40</span></div>
+    <div class="qs"><span>+15 min</span><span>+30 min</span><span>+1 h</span></div>
+    <div class="fl"><span>Ora</span><span class="in">22:10</span></div>
+    <div class="fl" style="border:0;color:#b42318;font-weight:600"><span>Elimina sessione</span></div>
+  </div>
+</div>
+<p class="note">Niente ✕ piccola (TEL5-5): «Annulla» e «Salva» testuali, larghi, ai due lati del titolo. Durata con scorciatoie da dito. «Aggiungi sessione» apre lo stesso foglio vuoto (titolo «Nuova sessione», senza Elimina).</p>
+</div>
+
+<!-- ===== 4. Creatore ===== -->
+<div class="col">
+<div class="tag">4 · Creatore — «Come conti?» e frequenza</div>
+<div class="ph short">
+  <div class="top"><span class="back">←</span><h1 style="color:#22201d">Nuova abitudine</h1></div>
+  <div class="hdr">Come conti?</div>
+  <div class="seg" style="margin-top:0"><span>Volte</span><span class="on">Sessioni con durata</span><span>Valori</span></div>
+  <div class="sub" style="padding-bottom:6px">+1 e ▶/■ sulla riga; ogni sessione tiene la sua durata. Puoi aggiungere altri campi (es. capitolo).</div>
+  <div class="hdr">Ogni quanto</div>
+  <div class="opt"><span class="r"></span><span>Ogni giorno</span></div>
+  <div class="opt"><span class="r"></span><span>Giorni precisi</span></div>
+  <div class="opt"><span class="r"></span><span>X volte a settimana</span></div>
+  <div class="opt"><span class="r"></span><span>Ogni X giorni</span></div>
+  <div class="opt on"><span class="r"></span><span>Libera (solo storico)<small>Niente serie, mai da fare.</small></span></div>
+  <div class="sub" style="padding:10px 14px;color:#a39b90">Obiettivo e Serie nascosti con «Libera».</div>
+</div>
+</div>
+
+</div>

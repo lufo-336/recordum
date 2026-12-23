@@ -5,6 +5,7 @@ public static class WellKnownEvents
     public static readonly EventName HabitCreated = new("habit.created");
     public static readonly EventName HabitUpdated = new("habit.updated");
     public static readonly EventName HabitDeleted = new("habit.deleted");
+    public static readonly EventName HabitMoved = new("habit.moved");
 
     public static readonly EventName CompletionRecorded = new("completion.recorded");
     public static readonly EventName CompletionUpdated = new("completion.updated");
@@ -28,4 +29,6 @@ public static class WellKnownEvents
 
     public static readonly EventName AppThemeChanged = new("app.theme.changed");
     public static readonly EventName AppLocaleChanged = new("app.locale.changed");
+    public static readonly EventName AppDayStartChanged = new("app.day_start.changed");
+    public static readonly EventName AppDataMerged = new("app.data.merged");
 }

@@ -104,6 +104,28 @@ public class TokenContrastTests
 
     [AvaloniaTheory]
     [MemberData(nameof(Themes))]
+    public void A_switch_shows_its_knob_on_and_off(string theme)
+    {
+        // In scuro il pomello bianco stava sull'inchiostro chiaro: acceso e spento si distinguevano appena.
+        ResAtLeast(3, "ToggleSwitchKnobFillOn", "ToggleSwitchFillOn", theme);
+        ResAtLeast(3, "ToggleSwitchKnobFillOnPointerOver", "ToggleSwitchFillOnPointerOver", theme);
+        ResAtLeast(3, "ToggleSwitchKnobFillOnPressed", "ToggleSwitchFillOnPressed", theme);
+        ResAtLeast(3, "ToggleSwitchKnobFillOff", "Brush.Pane", theme);
+        ResAtLeast(3, "ToggleSwitchStrokeOff", "Brush.Pane", theme);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Themes))]
+    public void A_disabled_field_is_quieter_than_a_live_one_but_still_reads(string theme)
+    {
+        // Fluent lo riempiva di un grigio pieno: durante un ripristino i due campi erano la cosa più scura della finestra.
+        Assert.Equal(Res("Brush.Surface", theme), Res("TextControlBackgroundDisabled", theme));
+        Assert.Equal(Res("Brush.Border", theme), Res("TextControlBorderBrushDisabled", theme));
+        ResAtLeast(4.5, "TextControlForegroundDisabled", "TextControlBackgroundDisabled", theme);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Themes))]
     public void Selected_list_items_read(string theme)
     {
         // Review I-3: in scuro ListBox e ComboBox selezionati stavano a 2,81:1.

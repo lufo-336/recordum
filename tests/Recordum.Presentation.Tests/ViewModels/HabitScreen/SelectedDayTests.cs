@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Tests.Abstractions;
 using Recordum.Core.Time;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen;
@@ -160,5 +161,153 @@ public class SelectedDayTests
 
         await rig.Vm.SelectDayAsync(Today);
         action.IsDone.Should().BeFalse();
+    }
+
+    // ---- Il computer resta acceso la notte: la schermata aperta passa al giorno nuovo da sola. ----
+
+    private static readonly DateOnly Tomorrow = new(2026, 10, 29);
+
+    private static async Task<(HabitScreenRig Rig, FakeTickSourceFactory Ticks)> OpenInTheEveningAsync(HabitType? type, DateTimeOffset? evening = null)
+    {
+        var ticks = new FakeTickSourceFactory();
+        var rig = HabitScreenViewModelFactory.CreateRig(evening ?? new DateTimeOffset(2026, 10, 28, 23, 0, 0, TimeSpan.Zero), Boundary, ticks: ticks, webEditor: false);
+        var id = Guid.NewGuid();
+        rig.Nodes.Store[id] = new HabitNode
+        {
+            Id = id, NodeType = type is null ? NodeType.Group : NodeType.Habit, HabitType = type, Name = "h",
+            CreatedAt = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc),
+        };
+        await rig.Vm.LoadAsync(id);
+        return (rig, ticks);
+    }
+
+    private static async Task TickAtAsync(HabitScreenRig rig, FakeTickSourceFactory ticks, DateTimeOffset now)
+    {
+        rig.Clock.Set(now);
+        ticks.TickAll();
+        await Task.Delay(30);
+    }
+
+    [Fact]
+    public async Task The_morning_after_the_button_records_for_the_new_day()
+    {
+        var (rig, ticks) = await OpenInTheEveningAsync(HabitType.Action);
+
+        await TickAtAsync(rig, ticks, new DateTimeOffset(2026, 10, 29, 8, 0, 0, TimeSpan.Zero));
+
+        rig.Vm.SelectedDay.Should().Be(Tomorrow);
+        rig.Vm.IsSelectedDayToday.Should().BeTrue();
+        await rig.Vm.QuickAdd!.SaveAsync();
+        rig.Completions.LastRecord!.IsRetroactive.Should().BeFalse("ieri non se lo aspetta nessuno: la schermata diceva «oggi»");
+        rig.Completions.LastRecord.CompletedAtMs.Should().Be(rig.Clock.UtcNowMs);
+    }
+
+    [Fact]
+    public async Task Midnight_is_not_a_new_day_for_a_habit_that_starts_at_five()
+    {
+        var (rig, ticks) = await OpenInTheEveningAsync(HabitType.Action);
+
+        await TickAtAsync(rig, ticks, new DateTimeOffset(2026, 10, 29, 4, 59, 0, TimeSpan.Zero));
+
+        rig.Vm.SelectedDay.Should().Be(Today);
+        rig.Vm.IsSelectedDayToday.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_day_chosen_by_hand_does_not_move()
+    {
+        var (rig, ticks) = await OpenInTheEveningAsync(HabitType.Action);
+        await rig.Vm.SelectDayAsync(Yesterday);
+
+        await TickAtAsync(rig, ticks, new DateTimeOffset(2026, 10, 29, 8, 0, 0, TimeSpan.Zero));
+
+        rig.Vm.SelectedDay.Should().Be(Yesterday);
+    }
+
+    [Fact]
+    public async Task A_note_half_written_stays_on_its_day_and_the_screen_says_which()
+    {
+        var (rig, ticks) = await OpenInTheEveningAsync(HabitType.Action);
+        rig.Vm.DayNote.Text = "a metà";
+        var said = new List<string?>();
+        rig.Vm.PropertyChanged += (_, e) => said.Add(e.PropertyName);
+
+        await TickAtAsync(rig, ticks, new DateTimeOffset(2026, 10, 29, 8, 0, 0, TimeSpan.Zero));
+
+        rig.Vm.SelectedDay.Should().Be(Today);
+        rig.Vm.DayNote.Text.Should().Be("a metà");
+        rig.Vm.IsSelectedDayToday.Should().BeFalse();
+        said.Should().Contain(nameof(HabitScreenViewModel.IsSelectedDayToday), "la riga «per mercoledì 28 ottobre» deve comparire");
+    }
+
+    [Fact]
+    public async Task A_diary_half_written_stays_on_its_day_and_an_empty_one_moves()
+    {
+        var morning = new DateTimeOffset(2026, 10, 29, 8, 0, 0, TimeSpan.Zero);
+        var (writing, ticks) = await OpenInTheEveningAsync(HabitType.Journal);
+        writing.Vm.JournalQuickEntry!.Draft = "Ieri sera";
+        await TickAtAsync(writing, ticks, morning);
+        writing.Vm.JournalQuickEntry.Day.Should().Be(Today);
+        writing.Vm.SelectedDay.Should().Be(Today);
+
+        var (empty, emptyTicks) = await OpenInTheEveningAsync(HabitType.Journal);
+        await TickAtAsync(empty, emptyTicks, morning);
+        empty.Vm.JournalQuickEntry!.Day.Should().Be(Tomorrow);
+    }
+
+    [Fact]
+    public async Task Values_typed_in_the_evening_stay_on_that_day_until_they_are_recorded()
+    {
+        var ticks = new FakeTickSourceFactory();
+        var rig = HabitScreenViewModelFactory.CreateRig(new DateTimeOffset(2026, 10, 28, 23, 0, 0, TimeSpan.Zero), Boundary, ticks: ticks, webEditor: false);
+        var bench = new HabitNode { Id = Guid.NewGuid(), NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Panca", CreatedAt = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc) };
+        rig.Nodes.Store[bench.Id] = bench;
+        var reps = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Name = "Ripetizioni", Type = MetricType.Integer };
+        rig.Metrics.Store[reps.Id] = reps;
+        await rig.Vm.LoadAsync(bench.Id);
+        var sets = (Recordum.Presentation.ViewModels.HabitScreen.QuickAdd.CounterSeriesQuickAddViewModel)rig.Vm.QuickAdd!;
+        sets.Series[0].Cells[0].IntegerValue = 8;
+
+        await TickAtAsync(rig, ticks, new DateTimeOffset(2026, 10, 29, 8, 0, 0, TimeSpan.Zero));
+
+        rig.Vm.SelectedDay.Should().Be(Today);
+        rig.Vm.IsSelectedDayToday.Should().BeFalse("la riga «per mercoledì 28 ottobre» lo dice");
+        ((Recordum.Presentation.ViewModels.HabitScreen.QuickAdd.CounterSeriesQuickAddViewModel)rig.Vm.QuickAdd!).Series[0].Cells[0].IntegerValue.Should().Be(8);
+    }
+
+    [Theory]
+    [InlineData(0, 11)]   // guardava il mese di oggi: ora è novembre
+    [InlineData(1, 9)]    // era andato a settembre: ci resta
+    public async Task The_map_follows_only_if_it_showed_today(int stepsBack, int month)
+    {
+        var (rig, ticks) = await OpenInTheEveningAsync(HabitType.Action, new DateTimeOffset(2026, 10, 31, 23, 0, 0, TimeSpan.Zero));
+        for (var i = 0; i < stepsBack; i++) rig.Vm.Period.PreviousCommand.Execute(null);
+
+        await TickAtAsync(rig, ticks, new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero));
+
+        rig.Vm.Period.To.Month.Should().Be(month);
+    }
+
+    [Fact]
+    public async Task An_open_group_counts_the_new_day()
+    {
+        var (rig, ticks) = await OpenInTheEveningAsync(null);
+        var before = rig.Tree.HomeCallCount;
+
+        await TickAtAsync(rig, ticks, new DateTimeOffset(2026, 10, 29, 8, 0, 0, TimeSpan.Zero));
+        rig.Tree.HomeCallCount.Should().BeGreaterThan(before, "«fatte oggi» è un altro oggi");
+
+        var after = rig.Tree.HomeCallCount;
+        await TickAtAsync(rig, ticks, new DateTimeOffset(2026, 10, 29, 8, 0, 1, TimeSpan.Zero));
+        rig.Tree.HomeCallCount.Should().Be(after, "una volta sola, non a ogni battito");
+    }
+
+    [Fact]
+    public async Task A_closed_screen_stops_counting_the_time()
+    {
+        var (rig, ticks) = await OpenInTheEveningAsync(HabitType.Action);
+        ticks.RunningCount.Should().BeGreaterThan(0);
+        rig.Vm.Dispose();
+        ticks.RunningCount.Should().Be(0);
     }
 }

@@ -9,6 +9,7 @@ using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Home;
 using Recordum.UI.Behaviors;
 using Recordum.UI.Controls;
+using Recordum.UI.Views.Rows;
 
 namespace Recordum.UI.Views;
 
@@ -31,17 +32,19 @@ public partial class HomeView : UserControl
         InitializeComponent();
         AddHandler(PointerPressedEvent, OnPointerPressedTunnel, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnPointerReleasedTunnel, RoutingStrategies.Tunnel);
-        PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplyWidthRules(); };
+        PropertyChanged += (_, e) =>
+        {
+            // Touch (telefono) cambia la larghezza del comando, quindi il margine dell'intestazione.
+            if (e.Property == BoundsProperty || e.Property == HomeRowsMetrics.TouchProperty) ApplyWidthRules();
+        };
         DataContextChanged += (_, _) => WatchStripLength();
         SearchBox.LostFocus += (_, _) => { if (string.IsNullOrEmpty(SearchBox.Text)) CloseSearch(); };
     }
 
-    // I giorni visibili li dice HomeRowsMetrics.VisibleDays; sotto i 320 px la data accanto a "Oggi" si nasconde,
-    // sotto i 400 si stringe la ricerca e sparisce il testo di "Fatte". L'intestazione dei giorni non è più lunga della
-    // striscia più lunga fra le righe.
+    // I giorni visibili li dice HomeRowsMetrics.VisibleDays; sotto i 400 px si stringe la ricerca e sparisce il testo di
+    // "Fatte". L'intestazione dei giorni non è più lunga della striscia più lunga fra le righe.
     internal const double FourteenDaysFrom = 640;
     internal const double SevenDaysFrom = 400;
-    internal const double DateFrom = 320;
 
     private HomeViewModel? _watched;
 
@@ -70,6 +73,8 @@ public partial class HomeView : UserControl
             case nameof(HomeViewModel.ActiveTab):
             case nameof(HomeViewModel.DateLabel):
             case nameof(HomeViewModel.DayCountText):
+            case nameof(HomeViewModel.SelectedDay):
+            case nameof(HomeViewModel.State):
                 ApplyWidthRules();
                 break;
             case nameof(HomeViewModel.SearchText):
@@ -82,21 +87,23 @@ public partial class HomeView : UserControl
 
     private void ApplyWidthRules()
     {
+        var vm = DataContext as HomeViewModel;
+
         var width = Bounds.Width;
         if (width <= 0) return;
-        var vm = DataContext as HomeViewModel;
         var style = HomeRowsMetrics.GetRows(this);
         var days = HomeRowsMetrics.VisibleDays(style, width);
         HeatmapStrip.SetVisibleDays(this, days);
         var longest = vm?.MaxVisibleStripLength ?? 0;
         var headerDays = Math.Max(1, Math.Min(days, longest > 0 ? longest : days));
         HeatmapStrip.SetVisibleDays(DayHeader, headerDays);
-        DayHeader.Margin = new Thickness(0, 0, HomeRowsMetrics.For(style).Command + 15 + Controls.GroupFrames.RightInset, 2);
+        var metrics = HomeRowsMetrics.For(style, HomeRowsMetrics.GetTouch(this));
+        DayHeader.Margin = new Thickness(0, 0, HomeRowsMetrics.CommandsWidth(metrics) + 8 + Controls.GroupFrames.RightInset, 2);
         // Con zero righe non si tocca: una ricerca senza risultati non deve riportare a oggi.
         if (vm is not null && longest > 0) vm.MaxDaysBack = headerDays - 1;
 
         var active = vm is null || vm.ActiveTab == HomeTab.Active;
-        TodayDate.IsVisible = !_searchOpen && width >= DateFrom && !string.IsNullOrEmpty(vm?.DateLabel);
+        TodayDate.IsVisible = !_searchOpen && !string.IsNullOrEmpty(vm?.DateLabel);
         DayCount.IsVisible = !_searchOpen && !string.IsNullOrEmpty(vm?.DayCountText);
         SearchBox.IsVisible = _searchOpen;
         SearchBox.Width = width >= SevenDaysFrom ? 200 : 120;
@@ -104,7 +111,8 @@ public partial class HomeView : UserControl
         DoneLabel.IsVisible = width >= SevenDaysFrom;
     }
 
-    private void OpenSearch()
+    /// <summary>Apre la ricerca e ci mette il cursore.</summary>
+    internal void OpenSearch()
     {
         _searchOpen = true;
         ApplyWidthRules();
@@ -134,33 +142,22 @@ public partial class HomeView : UserControl
         base.OnAttachedToVisualTree(e);
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(KeyDownEvent, OnKeyDownTunnel, RoutingStrategies.Tunnel);
+        _top?.AddHandler(KeyUpEvent, OnKeyUpTunnel, RoutingStrategies.Tunnel);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _top?.RemoveHandler(KeyDownEvent, OnKeyDownTunnel);
+        _top?.RemoveHandler(KeyUpEvent, OnKeyUpTunnel);
         _top = null;
         base.OnDetachedFromVisualTree(e);
     }
 
     private void OnPointerPressedTunnel(object? sender, PointerPressedEventArgs e)
     {
-        if (DataContext is not HomeViewModel home) return;
-        var props = e.GetCurrentPoint(this).Properties;
-
-        if (props.IsLeftButtonPressed)
-        {
-            _pressPoint = e.GetPosition(this);
-            return;
-        }
-
-        // Tasto destro su una riga FUORI dalla selezione: la selezione collassa su quella riga,
-        // come nei gestori di file, così il menu agisce su ciò che l'utente vede evidenziato.
-        // In Avalonia il menu contestuale si apre al RILASCIO, quindi qui si è ancora in tempo.
-        if (props.IsRightButtonPressed && FindRow(e.Source) is { IsSelected: false } row)
-        {
-            home.SelectRowCommand.Execute(row);
-        }
+        // Il tasto destro non sceglie la riga: sceglierla la apre, e l'elenco si stringe sotto il puntatore prima del menu, che
+        // Avalonia mostra al rilascio.
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) _pressPoint = e.GetPosition(this);
     }
 
     private void OnPointerReleasedTunnel(object? sender, PointerReleasedEventArgs e)
@@ -223,14 +220,28 @@ public partial class HomeView : UserControl
         return (found, interactive);
     }
 
-    private static HomeRowViewModel? FindRow(object? source) => Probe(source).Row;
+    /// <summary>Se i tasti sono per l'elenco: coi grafici davanti (o un'altra pagina del telefono) la riga scelta non si vede, e Canc non la
+    /// butta, Spazio non la registra.</summary>
+    private bool HasKeys(out IInputElement? focused)
+    {
+        focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        return IsEffectivelyVisible && (focused is not Visual fv || this.IsVisualAncestorOf(fv));
+    }
+
+    // Il tasto Menu e Maiusc+F10: Avalonia chiede il menu all'elemento a fuoco, e le righe non ne prendono.
+    private void OnKeyUpTunnel(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not HomeViewModel { SelectedRow: { } row } home || !HasKeys(out var focused) || focused is TextBox or MenuItem) return;
+        if (e is not ({ Key: Key.Apps } or { Key: Key.F10, KeyModifiers: KeyModifiers.Shift })) return;
+        BringIntoView(home);
+        if (this.GetVisualDescendants().OfType<UserControl>().FirstOrDefault(c => c is HabitRow or GroupRow && c.DataContext == row) is not { } shown) return;
+        RowMenu.Request(shown);
+        e.Handled = true;
+    }
 
     private void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
-        if (DataContext is not HomeViewModel home) return;
-
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-        if (focused is Visual fv && !this.IsVisualAncestorOf(fv)) return;
+        if (DataContext is not HomeViewModel home || !HasKeys(out var focused)) return;
 
         if (e.Key == Key.Escape && _searchOpen && SearchBox.IsKeyboardFocusWithin)
         {
@@ -243,6 +254,18 @@ public partial class HomeView : UserControl
         {
             OpenSearch();
             e.Handled = true;
+            return;
+        }
+
+        // Cercare e aprire senza mouse: ↓ passa all'elenco, Invio apre ciò che si è trovato.
+        if (SearchBox.IsKeyboardFocusWithin && e.KeyModifiers == KeyModifiers.None && e.Key is Key.Down or Key.Enter)
+        {
+            e.Handled = true;
+            if (home.Rows.Count == 0) return;
+            home.SelectFirstFound();
+            BringIntoView(home);
+            if (e.Key == Key.Enter) home.ActivateSelected();
+            else FocusList();
             return;
         }
 
@@ -288,6 +311,19 @@ public partial class HomeView : UserControl
         return true;
     }
 
+    // Avalonia 12 non ha ClearFocus: il fuoco lo prende l'elenco, focusabile solo finché lo tiene. Sempre focusabile, un clic su una riga
+    // lo toglierebbe a chi sta scrivendo.
+    private void FocusList()
+    {
+        TreeRegion.Focusable = true;
+        TreeRegion.Focus();
+    }
+
+    private void OnListLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, TreeRegion)) TreeRegion.Focusable = false;
+    }
+
     private void BringIntoView(HomeViewModel home)
     {
         var index = home.SelectedRow is { } row ? home.Rows.IndexOf(row) : -1;
@@ -304,12 +340,13 @@ public partial class HomeView : UserControl
                 e.Handled = true;
                 break;
             case Key.Delete:
-                if (row.SoftDeleteCommand.CanExecute(null)) row.SoftDeleteCommand.Execute(null);
+                var delete = row.ShowPurge ? row.PurgeCommand : row.SoftDeleteCommand;
+                if (delete.CanExecute(null)) delete.Execute(null);
                 e.Handled = true;
                 break;
             case Key.E when e.KeyModifiers == KeyModifiers.Control:
-                var toggle = row.IsArchived ? row.UnarchiveCommand : row.ArchiveCommand;
-                if (toggle.CanExecute(null)) toggle.Execute(null);
+                var toggle = row.ShowUnarchive ? row.UnarchiveCommand : row.ShowArchive ? row.ArchiveCommand : null;
+                if (toggle?.CanExecute(null) == true) toggle.Execute(null);
                 e.Handled = true;
                 break;
             case Key.R when e.KeyModifiers == KeyModifiers.Control:
@@ -366,7 +403,9 @@ public sealed class HomeHeadPanel : Panel
         }
         else
         {
-            lead.Arrange(new Rect(0, 0, Math.Min(lead.DesiredSize.Width, finalSize.Width), lead.DesiredSize.Height));
+            // A tutta larghezza: le frecce del giorno, ancorate a destra nel blocco, non si spostano quando l'etichetta
+            // della data si allunga («… · ieri»), sennò il secondo tocco va a vuoto (TEL5-25 a).
+            lead.Arrange(new Rect(0, 0, finalSize.Width, lead.DesiredSize.Height));
             var toolsX = Math.Max(0, finalSize.Width - tools.DesiredSize.Width);
             tools.Arrange(new Rect(toolsX, lead.DesiredSize.Height + RowGap, tools.DesiredSize.Width, tools.DesiredSize.Height));
         }

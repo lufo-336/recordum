@@ -12,6 +12,7 @@ using Recordum.Core.Models;
 using Recordum.Core.Time;
 using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
 using Recordum.Presentation.Templates;
 using Recordum.Presentation.ViewModels.Quick;
 
@@ -21,6 +22,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
 {
     private readonly IHabitNodeService _nodes;
     private readonly IPurgeService _purge;
+    private readonly IConfirmationDialog? _confirm;
     private readonly IStreakAggregator? _streaks;
     private readonly IClock? _clock;
     private QuickActionHandlerSelector? _quickActionSelector;
@@ -38,7 +40,32 @@ public sealed partial class HomeRowViewModel : ObservableObject
 
     partial void OnIsExpandedChanged(bool value) => ExpandToggled?.Invoke(this, EventArgs.Empty);
 
-    public bool CanQuickAction => !IsGroup && HabitType is not null && _quickActionSelector is not null;
+    public bool CanQuickAction => CurrentTab == HomeTab.Active && !IsGroup && HabitType is not null && _quickActionSelector is not null;
+
+    /// <summary>Vero quando il contatore a sessioni espone il gesto separato ▶/■ sulla riga (solo su oggi).</summary>
+    public bool ShowSessionToggle => CurrentTab == HomeTab.Active && !IsGroup
+        && HabitType == Core.Enums.HabitType.Counter && HasSessionTimer && RecordDay is null;
+
+    /// <summary>Vero quando il pulsante singolo a destra fa il log rapido (tutto tranne le righe a sessioni su oggi,
+    /// dove quel posto lo prende ▶/■ e il +1 sta sulla cella di oggi).</summary>
+    public bool ShowQuickLogButton => CanQuickAction && !ShowSessionToggle;
+
+    /// <summary>Vero quando il +1 si tocca sulla cella di oggi della striscia (riga a sessioni, giorno di oggi).</summary>
+    public bool ShowTodayIncrement => ShowSessionToggle && CanQuickAction;
+
+    /// <summary>Vero quando oggi ha zero sessioni registrate, o la striscia è nascosta da Configura: il +1 mostra il «+»
+    /// centrato su un fondo pieno invece del «+» piccolo sopra una cella che non c'è.</summary>
+    public bool TodayIncrementIsEmpty => _todaySessionCount == 0 || StripLength == HomeStrip.None;
+
+    public bool CanSessionToggle => ShowSessionToggle && _quickActionSelector is not null;
+
+    public QuickLogGlyph SessionToggleGlyph => IsSessionTimerRunning ? QuickLogGlyph.Stop : QuickLogGlyph.Play;
+
+    /// <summary>Il nome del log rapido della riga per l'accessibilità (TEL5-22): senza, TalkBack leggeva il tipo dell'icona.</summary>
+    public static string QuickLogName => Strings.Home_QuickAction;
+
+    /// <summary>Il nome che legge l'accessibilità per ▶/■ (TEL5-22: senza, TalkBack leggeva il tipo dell'icona).</summary>
+    public string SessionToggleName => IsSessionTimerRunning ? Strings.Sessions_Toggle_Stop : Strings.Sessions_Toggle_Start;
 
     private IRowSelectionHost? _selectionHost;
     public void AttachSelectionHost(IRowSelectionHost host) => _selectionHost = host;
@@ -52,7 +79,11 @@ public sealed partial class HomeRowViewModel : ObservableObject
     {
         _quickActionSelector = selector;
         OnPropertyChanged(nameof(CanQuickAction));
+        OnPropertyChanged(nameof(ShowQuickLogButton));
+        OnPropertyChanged(nameof(ShowTodayIncrement));
         QuickActionCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanSessionToggle));
+        SessionToggleCommand.NotifyCanExecuteChanged();
     }
 
     public Guid HabitNodeId { get; }
@@ -62,6 +93,30 @@ public sealed partial class HomeRowViewModel : ObservableObject
     public string? Icon { get; }
     public HabitType? HabitType { get; }
     public bool IsGroup => HabitType is null;
+
+    /// <summary>Contatore senza campi con un timer integrato (onda 5).</summary>
+    public bool HasSessionTimer { get; }
+
+    /// <summary>Il timer della sessione corre adesso.</summary>
+    public bool IsSessionTimerRunning { get; }
+
+    /// <summary>Frequenza «Libera» (solo storico): mai da fare, fuori dal progresso, niente serie.</summary>
+    public bool IsFreeSchedule { get; }
+
+    /// <summary>La testa accende ▶/■ sulla riga (<c>QuickActionOptions.SessionTimerFromHome</c>: mantenuto per compatibilità UI;
+    /// dal Task 4 TEL5-1 sia +1 che ▶/■ vivono insieme su entrambe le teste).</summary>
+    public bool SessionToggleFromHome { get; init; }
+
+    /// <summary>L'icona del log rapido (+1 per tutti i contatori, compresi quelli a sessioni che hanno ▶/■ separato).</summary>
+    public QuickLogGlyph QuickLogGlyph => HabitType switch
+    {
+        Core.Enums.HabitType.Action => QuickLogGlyph.Check,
+        Core.Enums.HabitType.Counter => QuickLogGlyph.Plus,
+        Core.Enums.HabitType.State => QuickLogGlyph.Sliders,
+        Core.Enums.HabitType.Journal => QuickLogGlyph.Pen,
+        Core.Enums.HabitType.Resistance => QuickLogGlyph.RotateCcw,
+        _ => QuickLogGlyph.None,
+    };
     public int ChildCount { get; }
     public ImmutableArray<int> CompletionsLast7Days { get; }
 
@@ -92,8 +147,21 @@ public sealed partial class HomeRowViewModel : ObservableObject
     /// <summary>True when this row's key figure is the live abstinence clock (drives the shared ticker in Task 4).</summary>
     public bool IsResistanceClock => KeyFigureKind == KeyFigureKind.LiveClock;
 
+    /// <summary>Vero quando la riga mostra il cronometro della sessione che corre adesso (non in pausa).</summary>
+    public bool IsSessionClock =>
+        KeyFigureKind == KeyFigureKind.SessionsToday
+        && _cellBack == 0
+        && _sessionTimerStartedAtMs is not null
+        && _sessionTimerPausedAtMs is null;
+
     /// <summary>Unix-ms the open abstinence period started, when abstaining; else null. Feeds the live clock.</summary>
     public long? AbstinenceOpenSinceMs { get; }
+
+    private readonly int _todaySessionCount;
+    private readonly long _todaySessionSeconds;
+    private readonly long? _sessionTimerStartedAtMs;
+    private readonly long _sessionTimerAccumulatedPausedMs;
+    private readonly long? _sessionTimerPausedAtMs;
 
     /// <summary>The displayed key figure text. Empty when there is nothing to show (hides the chip).</summary>
     [ObservableProperty]
@@ -189,6 +257,16 @@ public sealed partial class HomeRowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowSoftDelete))]
     [NotifyPropertyChangedFor(nameof(ShowRestore))]
     [NotifyPropertyChangedFor(nameof(ShowPurge))]
+    [NotifyPropertyChangedFor(nameof(CanOpen))]
+    [NotifyPropertyChangedFor(nameof(ShowBringBack))]
+    [NotifyPropertyChangedFor(nameof(BringBackLabel))]
+    [NotifyPropertyChangedFor(nameof(CanQuickAction))]
+    [NotifyPropertyChangedFor(nameof(ShowQuickLogButton))]
+    [NotifyPropertyChangedFor(nameof(ShowSessionToggle))]
+    [NotifyPropertyChangedFor(nameof(ShowTodayIncrement))]
+    [NotifyPropertyChangedFor(nameof(CanSessionToggle))]
+    [NotifyCanExecuteChangedFor(nameof(QuickActionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SessionToggleCommand))]
     private HomeTab _currentTab = HomeTab.Active;
 
     public bool ShowRenameMenu => CurrentTab != HomeTab.Trash;
@@ -199,10 +277,34 @@ public sealed partial class HomeRowViewModel : ObservableObject
     public bool ShowRestore    => CurrentTab == HomeTab.Trash;
     public bool ShowPurge      => CurrentTab == HomeTab.Trash;
 
+    /// <summary>Di ciò che è nel cestino non c'è una schermata: prima si ripristina.</summary>
+    public bool CanOpen => CurrentTab != HomeTab.Trash;
+
+    /// <summary>Archivio e Cestino: al posto dei comandi per registrare la riga ha quello che la riporta in Home.</summary>
+    public bool ShowBringBack => CurrentTab != HomeTab.Active;
+
+    /// <summary>Archivio e Cestino: il più esterno dei suoi gruppi che sta nello stesso elenco. È lì per lui, e da sola non può tornare.</summary>
+    public HomeTreeRow? BroughtBackWith { get; init; }
+
+    /// <summary>Che cosa torna in Home da questa riga: lei, o il gruppo in cui è finita nell'elenco.</summary>
+    public Guid BringBackTarget => BroughtBackWith?.HabitNodeId ?? HabitNodeId;
+
+    public string RestoreLabel => LabelFor(Strings.Home_ContextMenu_Restore);
+    public string UnarchiveLabel => LabelFor(Strings.Home_ContextMenu_Unarchive);
+    public string BringBackLabel => ShowUnarchive ? UnarchiveLabel : RestoreLabel;
+
+#pragma warning disable CA1863 // stringa localizzata, una volta per riga
+    private string LabelFor(string alone) => BroughtBackWith is { } group
+        ? string.Format(CultureInfo.CurrentCulture, Strings.Home_ContextMenu_RestoreGroup, group.Name)
+        : alone;
+#pragma warning restore CA1863
+
     public HomeRowViewModel(
         HomeTreeRow row, int indentLevel, IHabitNodeService nodes, IPurgeService purge,
-        HabitUiPrefs? uiPrefs = null, IStreakAggregator? streaks = null, IClock? clock = null, int daysBack = 0)
+        HabitUiPrefs? uiPrefs = null, IStreakAggregator? streaks = null, IClock? clock = null, int daysBack = 0,
+        IConfirmationDialog? confirm = null)
     {
+        _confirm = confirm;
         _nodes = nodes;
         _purge = purge;
         _streaks = streaks;
@@ -212,6 +314,9 @@ public sealed partial class HomeRowViewModel : ObservableObject
         ColorHex = row.ColorHex;
         Icon = row.Icon;
         HabitType = row.HabitType;
+        HasSessionTimer = row.HasSessionTimer;
+        IsSessionTimerRunning = row.IsSessionTimerRunning;
+        IsFreeSchedule = row.IsFreeSchedule;
         ChildCount = row.ChildCount;
         CompletionsLast7Days = row.CompletionsLast7Days;
         LastCompletionAt = row.LastCompletionAt;
@@ -222,6 +327,11 @@ public sealed partial class HomeRowViewModel : ObservableObject
         _appDay = row.AppDay;
         RefreshDayLag();
         AbstinenceOpenSinceMs = row.AbstinenceOpenSinceMs;
+        _todaySessionCount = row.TodaySessionCount;
+        _todaySessionSeconds = row.TodaySessionSeconds;
+        _sessionTimerStartedAtMs = row.SessionTimerStartedAtMs;
+        _sessionTimerAccumulatedPausedMs = row.SessionTimerAccumulatedPausedMs;
+        _sessionTimerPausedAtMs = row.SessionTimerPausedAtMs;
         IndentLevel = indentLevel;
         _name = row.Name;
         _originalName = row.Name;
@@ -231,7 +341,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
         // Resolve the per-type presentation (groups get None/None).
         if (HabitType is { } type)
         {
-            KeyFigureKind = HomeRowPresentation.ResolveKeyFigure(type, uiPrefs);
+            KeyFigureKind = HomeRowPresentation.ResolveKeyFigure(type, uiPrefs, row.IsFreeSchedule, row.HasSessionTimer);
             StripLength = HomeRowPresentation.ResolveStrip(uiPrefs);
             StripVisual = HomeRowPresentation.ResolveStripStyle(type);
         }
@@ -239,7 +349,9 @@ public sealed partial class HomeRowViewModel : ObservableObject
         StripFractions = ComputeStripFractions(row);
         StripCells = ComputeStripCells(row);
         _keyFigureText = ComputeSynchronousKeyFigure(row);
-        _isKeyFigureZero = KeyFigureKind == KeyFigureKind.CounterTotal && DayCounterTotal(row) == 0m;
+        _isKeyFigureZero = !row.IsFreeSchedule && (
+            (KeyFigureKind == KeyFigureKind.CounterTotal && DayCounterTotal(row) == 0m)
+            || (KeyFigureKind == KeyFigureKind.SessionsToday && _cellBack == 0 && _todaySessionCount == 0 && _sessionTimerStartedAtMs is null));
 
         // Children are filled by Rebuild right after construction; keep the frame chrome in sync.
         Children.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasVisibleChildren));
@@ -328,8 +440,63 @@ public sealed partial class HomeRowViewModel : ObservableObject
 #pragma warning restore CA1863
             : string.Empty,
         KeyFigureKind.LiveClock => FormatClock(),
+        KeyFigureKind.LastSeen => FormatLastSeen(row),
+        KeyFigureKind.SessionsToday => _cellBack == 0
+            ? (_sessionTimerStartedAtMs is not null ? FormatSessionClock() : FormatSessionsCompact(_todaySessionCount, _todaySessionSeconds))
+            : FormatSessionsCompact(GroupProgress.CountOn(row, _cellBack), 0),
         _ => string.Empty, // Streak / None: async or nothing
     };
+
+    private string FormatSessionClock()
+    {
+        if (_sessionTimerStartedAtMs is not { } startedAtMs) return string.Empty;
+        var referenceMs = _sessionTimerPausedAtMs ?? _clock?.UtcNowMs ?? startedAtMs;
+        var totalSeconds = Math.Max(0, referenceMs - startedAtMs - _sessionTimerAccumulatedPausedMs) / 1000;
+        long h = totalSeconds / 3600, m = totalSeconds % 3600 / 60, s = totalSeconds % 60;
+        var inv = CultureInfo.InvariantCulture;
+        return h > 0
+            ? string.Create(inv, $"● {h}h{m:00}")
+            : string.Create(inv, $"● {m}:{s:00}");
+    }
+
+    /// <summary>Il riassunto corto della riga Home (mockup R1, Task 5): «3 · 4h10», «2 · 40m», «1», «0». A 360 px la forma
+    /// lunga di <see cref="FormatSessionsSummary"/> schiacciava il nome e spingeva ▶/■ fuori dallo schermo.</summary>
+    internal static string FormatSessionsCompact(int count, long totalSeconds)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        if (count <= 0) return "0";
+        if (totalSeconds <= 0) return count.ToString(inv);
+        long h = totalSeconds / 3600, m = totalSeconds % 3600 / 60;
+        var duration = h > 0
+            ? string.Create(inv, $"{h}h{m:00}")
+            : m > 0 ? string.Create(inv, $"{m}m") : string.Create(inv, $"{totalSeconds}s");
+        return string.Create(inv, $"{count} · {duration}");
+    }
+
+    internal static string FormatSessionsSummary(int count, long totalSeconds)
+    {
+        if (count <= 0) return Strings.Sessions_Count_None;
+#pragma warning disable CA1863
+        var countText = count == 1
+            ? Strings.Sessions_Count_One
+            : string.Format(CultureInfo.CurrentCulture, Strings.Sessions_Count_Many, count);
+#pragma warning restore CA1863
+        if (totalSeconds <= 0) return countText;
+        var clamped = (int)Math.Min(int.MaxValue, totalSeconds);
+        return $"{countText} · {DurationFormat.FormatWords(clamped)}";
+    }
+
+    private string FormatLastSeen(HomeTreeRow row)
+    {
+        if (row.LastCompletionAt is not { } at) return Strings.Home_KeyFigure_LastSeen_Never;
+        if (_clock is null) return string.Empty;
+        var boundary = row.HabitDay ?? row.AppDay ?? DayBoundary.Utc;
+        var today = boundary.Today(_clock);
+        var lastDay = at.Kind == DateTimeKind.Local
+            ? boundary.DayOf(new DateTimeOffset(at))
+            : boundary.DayOf(at);
+        return LastSeenFormat.Format(today, lastDay);
+    }
 
     /// <summary>The reading of a State value: the scale's name (or "name · number"), else the bare number.</summary>
     private static string StateText(HomeTreeRow row, decimal? v) =>
@@ -400,11 +567,13 @@ public sealed partial class HomeRowViewModel : ObservableObject
         OnPropertyChanged(nameof(ResetPendingTip));
     }
 
-    /// <summary>Recomputes the live abstinence clock text. Called by the shared Home ticker each second.</summary>
+    /// <summary>Recomputes the live abstinence or running session clock text. Called by the shared Home ticker each second.</summary>
     public void RefreshClock()
     {
         if (KeyFigureKind == KeyFigureKind.LiveClock)
             KeyFigureText = FormatClock();
+        else if (IsSessionClock)
+            KeyFigureText = FormatSessionClock();
     }
 
     /// <summary>Computes the off-critical-path key figures (currently: Streak) after the row is rendered.
@@ -427,6 +596,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
     [RelayCommand]
     private void BeginRename()
     {
+        if (!ShowRenameMenu) return;
         PendingName = Name;
         IsRenaming = true;
     }
@@ -436,11 +606,10 @@ public sealed partial class HomeRowViewModel : ObservableObject
     {
         if (!IsRenaming) return;
         var newName = PendingName?.Trim();
-        if (string.IsNullOrEmpty(newName) || newName == _originalName)
-        {
-            IsRenaming = false;
-            return;
-        }
+        // La casella si chiude prima di scrivere: salvare ricarica l'elenco, la casella che sparisce perde il fuoco e confermerebbe
+        // una seconda volta a metà del ricaricamento, lasciando la Home vuota.
+        IsRenaming = false;
+        if (string.IsNullOrEmpty(newName) || newName == _originalName) return;
         try
         {
             await _nodes.UpdateAsync(HabitNodeId, n => n.Name = newName);
@@ -450,10 +619,6 @@ public sealed partial class HomeRowViewModel : ObservableObject
         catch
         {
             Name = _originalName;
-        }
-        finally
-        {
-            IsRenaming = false;
         }
     }
 
@@ -486,7 +651,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
     private async Task UnarchiveAsync()
     {
         if (await HandledAsBulkAsync(RowBulkAction.Unarchive)) return;
-        await _nodes.SetArchivedAsync(HabitNodeId, false);
+        await _nodes.SetArchivedAsync(BringBackTarget, false);
         IsArchived = false;
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -503,17 +668,25 @@ public sealed partial class HomeRowViewModel : ObservableObject
     private async Task RestoreAsync()
     {
         if (await HandledAsBulkAsync(RowBulkAction.Restore)) return;
-        await _nodes.RestoreAsync(HabitNodeId);
+        await _nodes.RestoreAsync(BringBackTarget);
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    [RelayCommand]
+    private Task BringBackAsync() => ShowUnarchive ? UnarchiveAsync() : RestoreAsync();
 
     [RelayCommand]
     private async Task PurgeAsync()
     {
         if (await HandledAsBulkAsync(RowBulkAction.Purge)) return;
+        if (!await ConfirmPurgeAsync(_confirm, IsGroup ? Strings.Home_Confirm_PurgeGroupMessage : Strings.Home_Confirm_PurgeMessage, Name)) return;
         await _purge.PurgeSubtreeAsync(HabitNodeId);
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Cancellare per sempre si chiede sempre: senza un modo di chiedere, la risposta è no.</summary>
+    internal static async Task<bool> ConfirmPurgeAsync(IConfirmationDialog? confirm, string message, object what) => confirm is not null
+        && await confirm.ConfirmAsync(Strings.Home_Confirm_PurgeTitle, string.Format(CultureInfo.CurrentCulture, message, what), Strings.Confirm_Delete);
 
     public event EventHandler<QuickActionExecutedEventArgs>? QuickActionExecuted;
 
@@ -523,8 +696,17 @@ public sealed partial class HomeRowViewModel : ObservableObject
         if (_quickActionSelector is null || HabitType is null) return;
         var handler = _quickActionSelector.For(HabitType.Value);
         if (handler is null) return;
-        var recorded = await handler.ExecuteAsync(HabitNodeId, RecordDay, ct).ConfigureAwait(true);
-        QuickActionExecuted?.Invoke(this, new QuickActionExecutedEventArgs(HabitNodeId, recorded));
+        var result = await handler.ExecuteAsync(HabitNodeId, RecordDay, ct).ConfigureAwait(true);
+        QuickActionExecuted?.Invoke(this, new QuickActionExecutedEventArgs(HabitNodeId, result));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSessionToggle))]
+    private async Task SessionToggleAsync(CancellationToken ct)
+    {
+        if (!CanSessionToggle) return;
+        if (_quickActionSelector!.For(Core.Enums.HabitType.Counter) is not CounterQuickActionHandler handler) return;
+        var result = await handler.ToggleSessionTimerAsync(HabitNodeId, RecordDay, ct).ConfigureAwait(true);
+        QuickActionExecuted?.Invoke(this, new QuickActionExecutedEventArgs(HabitNodeId, result));
     }
 
     public async Task MoveToAsync(Guid? newParent)
@@ -534,8 +716,13 @@ public sealed partial class HomeRowViewModel : ObservableObject
     }
 }
 
-public sealed class QuickActionExecutedEventArgs(Guid habitNodeId, bool recorded) : EventArgs
+public sealed class QuickActionExecutedEventArgs(Guid habitNodeId, QuickActionResult result) : EventArgs
 {
     public Guid HabitNodeId { get; } = habitNodeId;
-    public bool Recorded { get; } = recorded;
+
+    /// <summary>Che cosa ha fatto il tocco, con ciò che "Annulla" deve togliere (onda 5).</summary>
+    public QuickActionResult Result { get; } = result ?? throw new ArgumentNullException(nameof(result));
+
+    /// <summary>Vero se il tocco è bastato; falso se serve il foglio o la schermata.</summary>
+    public bool Recorded => Result.Handled;
 }

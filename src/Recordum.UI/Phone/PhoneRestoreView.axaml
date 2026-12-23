@@ -1,0 +1,56 @@
+<UserControl xmlns:sec="using:Recordum.UI.Controls"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:b="using:Recordum.UI.Views.Backup"
+             x:Class="Recordum.UI.Phone.PhoneRestoreView"
+             x:DataType="vm:RestoreDialogViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="16" Spacing="8">
+      <TextBlock Classes="settingslead" Text="{x:Static res:Strings.Restore_Lead}"/>
+      <TextBlock Classes="fieldlabel" Margin="0,8,0,0" Text="{x:Static res:Strings.Restore_File}"/>
+      <TextBlock Name="SourceText" TextWrapping="Wrap"
+                 Text="{CompiledBinding SourceFileName}"
+                 IsVisible="{CompiledBinding SourceFileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      <TextBlock Name="NoSourceText" TextWrapping="Wrap"
+                 Foreground="{DynamicResource Brush.TextMuted}"
+                 Text="{x:Static res:Strings.Phone_Restore_NoFile}"
+                 IsVisible="{CompiledBinding SourceFileName, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+      <Button Name="ChooseFileButton"
+              Content="{x:Static res:Strings.Phone_Restore_ChooseFile}"
+              Command="{CompiledBinding BrowseCommand}"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              VerticalContentAlignment="Center"
+              MinHeight="44"/>
+
+      <TextBlock Classes="fieldlabel" Margin="0,8,0,0" Text="{x:Static res:Strings.Restore_Passphrase}"/>
+      <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●" IsEnabled="{CompiledBinding CanEdit}"
+               Text="{CompiledBinding Passphrase, Mode=TwoWay}"
+               AutomationProperties.Name="{x:Static res:Strings.Restore_Passphrase}"/>
+      <Button Name="PreviewButton" Classes="primary" Margin="0,8,0,0" IsVisible="{CompiledBinding !IsPreviewLoaded}"
+              Content="{x:Static res:Strings.Restore_Preview}"
+              Command="{CompiledBinding PreviewCommand}"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              VerticalContentAlignment="Center"
+              MinHeight="44"/>
+
+      <b:RestorePreviewView Name="PreviewView" Margin="0,8,0,0" IsVisible="{CompiledBinding IsPreviewLoaded}"/>
+      <TextBlock Name="ErrorText" TextWrapping="Wrap"
+                 Foreground="{DynamicResource Brush.Danger}"
+                 Text="{CompiledBinding ErrorMessage}"
+                 IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      <Button Name="RunButton" Classes="primary" Margin="0,8,0,0" IsVisible="{CompiledBinding ShowsRun}"
+              Content="{x:Static res:Strings.Restore_Run}"
+              Command="{CompiledBinding RunCommand}"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              VerticalContentAlignment="Center"
+              MinHeight="44"/>
+      <TextBlock Name="RunningText" Classes="settingshint" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{CompiledBinding IsRunning}" Text="{x:Static res:Strings.Restore_Running}"/>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

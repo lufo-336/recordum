@@ -33,6 +33,31 @@ public class ScheduleBrickViewModelTests
     }
 
     [Fact]
+    public void Days_of_the_month_need_one_and_reach_the_config()
+    {
+        var vm = new ScheduleBrickViewModel { ScheduleType = ScheduleType.Monthly };
+        vm.AvailableScheduleTypes.Should().Contain(ScheduleType.Monthly).And.NotContain(ScheduleType.Custom);
+        vm.IsComplete.Should().BeFalse("senza giorni non sarebbe mai prevista");
+        vm.MonthDays.Should().HaveCount(31);
+
+        var raised = 0;
+        vm.Changed += (_, _) => raised++;
+        vm.MonthDays[30].IsSelected = true;
+        vm.MonthDays[0].IsSelected = true;
+        raised.Should().BeGreaterThan(0, "l'anteprima e il pulsante Crea seguono la scelta");
+        vm.IsComplete.Should().BeTrue();
+        vm.MonthDaysHelp.Should().Be(Strings.Editor_Schedule_MonthDays_Help);
+
+        var cfg = new HabitConfig { ScheduleDaysJson = "[\"Mon\"]" };
+        vm.ApplyTo(cfg);
+        (cfg.ScheduleType, cfg.ScheduleMonthlyDaysJson, cfg.ScheduleDaysJson).Should().Be((ScheduleType.Monthly, "[1,31]", null));
+
+        vm.ScheduleType = ScheduleType.Daily;
+        vm.ApplyTo(cfg);
+        cfg.ScheduleMonthlyDaysJson.Should().BeNull("un altro programma non si porta dietro i giorni del mese");
+    }
+
+    [Fact]
     public void ApplyTo_clears_fields_of_other_schedule_types()
     {
         var vm = new ScheduleBrickViewModel { ScheduleType = ScheduleType.WeeklyX, WeeklyTarget = 3 };
@@ -83,5 +108,23 @@ public class ScheduleBrickViewModelTests
         vm.IsComplete.Should().BeFalse();
         vm.StreakToleranceMinutes = 1441;
         vm.IsComplete.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Free_summary_is_not_daily()
+    {
+        var vm = new ScheduleBrickViewModel
+        {
+            StreakToleranceMinutes = 0, // nascosta con Free: non deve bloccare
+            ScheduleType = ScheduleType.Free,
+        };
+
+        vm.AvailableScheduleTypes.Should().Contain(ScheduleType.Free);
+        vm.IsFree.Should().BeTrue();
+        vm.ShowStreakControls.Should().BeFalse();
+        vm.HelpText.Should().Be(Strings.Schedule_Free_Help);
+        vm.Summary.Should().NotBe(Strings.HabitBuilder_Schedule_Daily);
+        vm.Summary.Should().Be(Strings.Schedule_Free_Short);
+        vm.IsComplete.Should().BeTrue();
     }
 }

@@ -7,6 +7,7 @@ using Recordum.Core.HomeRow;
 using Recordum.Core.Models;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels;
+using Recordum.Presentation.ViewModels.Quick;
 using Xunit;
 using Recordum.Core.Time;
 
@@ -16,6 +17,52 @@ public class HomeRowViewModelTests
 {
     private static HomeTreeRow Sample(Guid id, string name = "x", PinScope scope = PinScope.None, bool archived = false, HabitType? type = HabitType.Action) =>
         new(id, null, name, "#000000", type, null, 0, false, scope, 0, archived, ImmutableArray.Create(0, 0, 0, 0, 0, 0, 0), ImmutableArray<Guid>.Empty);
+
+    // TEL5-1 Task 4: +1 e ▶/■ sono gesti separati su entrambe le teste. QuickLogGlyph resta Plus (il +1),
+    // mentre ShowSessionToggle/SessionToggleGlyph espongono Play o Stop su oggi.
+    [Theory]
+    [InlineData(false, false, QuickLogGlyph.Play)]
+    [InlineData(false, true, QuickLogGlyph.Stop)]
+    [InlineData(true, false, QuickLogGlyph.Play)]
+    [InlineData(true, true, QuickLogGlyph.Stop)]
+    public void A_session_row_shows_play_or_stop_only_where_the_head_asks(bool fromHome, bool running, QuickLogGlyph expected)
+    {
+        var row = Sample(Guid.NewGuid(), type: HabitType.Counter) with { HasSessionTimer = true, IsSessionTimerRunning = running };
+
+        var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService()) { SessionToggleFromHome = fromHome };
+
+        sut.QuickLogGlyph.Should().Be(QuickLogGlyph.Plus);
+        sut.ShowSessionToggle.Should().BeTrue();
+        sut.SessionToggleGlyph.Should().Be(expected);
+    }
+
+    // Review del Task 2 (BASSA): su un giorno passato non si tocca il timer di oggi: ▶/■ resta spento e resta il +.
+    [Fact]
+    public void On_a_past_day_a_session_row_shows_the_plus()
+    {
+        var row = Sample(Guid.NewGuid(), type: HabitType.Counter) with { HasSessionTimer = true, IsSessionTimerRunning = true };
+
+        var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService())
+            { SessionToggleFromHome = true, RecordDay = new DateOnly(2026, 5, 20) };
+
+        sut.QuickLogGlyph.Should().Be(QuickLogGlyph.Plus);
+        sut.ShowSessionToggle.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(HabitType.Action, QuickLogGlyph.Check)]
+    [InlineData(HabitType.Counter, QuickLogGlyph.Plus)]
+    [InlineData(HabitType.State, QuickLogGlyph.Sliders)]
+    [InlineData(HabitType.Journal, QuickLogGlyph.Pen)]
+    [InlineData(HabitType.Resistance, QuickLogGlyph.RotateCcw)]
+    [InlineData(null, QuickLogGlyph.None)]
+    public void The_glyph_follows_the_type_when_there_is_no_session(HabitType? type, QuickLogGlyph expected)
+    {
+        var sut = new HomeRowViewModel(Sample(Guid.NewGuid(), type: type), 0, new FakeHabitNodeService(), new FakePurgeService())
+            { SessionToggleFromHome = true };
+
+        sut.QuickLogGlyph.Should().Be(expected);
+    }
 
     [Fact]
     public void IsGroup_true_when_HabitType_is_null()
@@ -393,5 +440,209 @@ public class HomeRowViewModelTests
         var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService());
 
         sut.KeyFigureText.Should().Be("2 h");
+    }
+
+    [Fact]
+    public void Free_row_uses_last_seen_key_figure_and_formats_relative_days_and_date()
+    {
+        var prevCulture = System.Globalization.CultureInfo.CurrentCulture;
+        var prevUi = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture =
+            System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+        try
+        {
+            var clock = new FakeClock(new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero));
+            var boundary = new DayBoundary(TimeZoneInfo.Utc, new TimeOnly(5, 0));
+
+            HomeRowViewModel Make(DateTime? lastAt, HabitType type = HabitType.Action)
+            {
+                var row = Sample(Guid.NewGuid(), type: type) with
+                {
+                    IsFreeSchedule = true,
+                    LastCompletionAt = lastAt,
+                    HabitDay = boundary,
+                };
+                return new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService(), clock: clock);
+            }
+
+            var never = Make(null);
+            never.KeyFigureKind.Should().Be(KeyFigureKind.LastSeen);
+            never.KeyFigureText.Should().Be("mai");
+            never.IsKeyFigureZero.Should().BeFalse();
+
+            // 20/11 alle 02:00 UTC con reset alle 05:00 appartiene al 19/11 ("ieri"), non a oggi.
+            Make(new DateTime(2026, 11, 20, 2, 0, 0, DateTimeKind.Utc)).KeyFigureText.Should().Be("ieri");
+            Make(new DateTime(2026, 11, 20, 6, 0, 0, DateTimeKind.Utc)).KeyFigureText.Should().Be("oggi");
+            Make(new DateTime(2026, 11, 17, 12, 0, 0, DateTimeKind.Utc)).KeyFigureText.Should().Be("3 giorni fa");
+            Make(new DateTime(2026, 11, 12, 12, 0, 0, DateTimeKind.Utc)).KeyFigureText.Should().Be("12 nov");
+
+            // Un contatore Libero a zero non scolorisce.
+            var freeCounter = Make(null, HabitType.Counter);
+            freeCounter.KeyFigureKind.Should().Be(KeyFigureKind.CounterTotal);
+            freeCounter.IsKeyFigureZero.Should().BeFalse();
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = prevCulture;
+            System.Globalization.CultureInfo.CurrentUICulture = prevUi;
+        }
+    }
+
+    [Fact]
+    public void Session_row_summary_and_live_clock()
+    {
+        var prevCulture = System.Globalization.CultureInfo.CurrentCulture;
+        var prevUi = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture =
+            System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+        try
+        {
+            var baseRow = Sample(Guid.NewGuid(), type: HabitType.Counter) with { HasSessionTimer = true };
+
+            var zero = new HomeRowViewModel(baseRow with { TodaySessionCount = 0, TodaySessionSeconds = 0 }, 0,
+                new FakeHabitNodeService(), new FakePurgeService());
+            zero.KeyFigureKind.Should().Be(KeyFigureKind.SessionsToday);
+            zero.KeyFigureText.Should().Be("0");
+            zero.IsKeyFigureZero.Should().BeTrue();
+            zero.IsSessionClock.Should().BeFalse();
+
+            var oneNoDur = new HomeRowViewModel(baseRow with { TodaySessionCount = 1, TodaySessionSeconds = 0 }, 0,
+                new FakeHabitNodeService(), new FakePurgeService());
+            oneNoDur.KeyFigureText.Should().Be("1");
+            oneNoDur.IsKeyFigureZero.Should().BeFalse();
+
+            var three = new HomeRowViewModel(baseRow with { TodaySessionCount = 3, TodaySessionSeconds = 4 * 3600 + 10 * 60 }, 0,
+                new FakeHabitNodeService(), new FakePurgeService());
+            three.KeyFigureText.Should().Be("3 · 4h10");
+
+            var short40 = new HomeRowViewModel(baseRow with { TodaySessionCount = 2, TodaySessionSeconds = 40 * 60 }, 0,
+                new FakeHabitNodeService(), new FakePurgeService());
+            short40.KeyFigureText.Should().Be("2 · 40m");
+
+            var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
+            var startMs = clock.UtcNowMs;
+            // Avanza di 42m 17s netti (con 10s di pausa accumulata → 42m 27s reali).
+            clock.Advance(TimeSpan.FromSeconds(42 * 60 + 17 + 10));
+            var running = new HomeRowViewModel(
+                baseRow with
+                {
+                    IsSessionTimerRunning = true,
+                    SessionTimerStartedAtMs = startMs,
+                    SessionTimerAccumulatedPausedMs = 10_000,
+                    SessionTimerPausedAtMs = null,
+                },
+                0, new FakeHabitNodeService(), new FakePurgeService(), clock: clock);
+            running.KeyFigureText.Should().Be("● 42:17");
+            running.IsSessionClock.Should().BeTrue();
+
+            clock.Advance(TimeSpan.FromSeconds(3));
+            running.RefreshClock();
+            running.KeyFigureText.Should().Be("● 42:20");
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = prevCulture;
+            System.Globalization.CultureInfo.CurrentUICulture = prevUi;
+        }
+    }
+
+    [Fact]
+    public void Paused_session_timer_does_not_tick()
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
+        var startMs = clock.UtcNowMs;
+        var pausedAtMs = startMs + 90_000;
+        clock.Advance(TimeSpan.FromMinutes(10));
+        var row = Sample(Guid.NewGuid(), type: HabitType.Counter) with
+        {
+            HasSessionTimer = true,
+            IsSessionTimerRunning = false,
+            SessionTimerStartedAtMs = startMs,
+            SessionTimerAccumulatedPausedMs = 15_000,
+            SessionTimerPausedAtMs = pausedAtMs,
+        };
+
+        var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService(), clock: clock);
+
+        sut.KeyFigureText.Should().Be("● 1:15");
+        sut.IsSessionClock.Should().BeFalse();
+
+        clock.Advance(TimeSpan.FromMinutes(5));
+        sut.RefreshClock();
+        sut.KeyFigureText.Should().Be("● 1:15");
+    }
+
+    // TEL5-13: la riga a sessioni sposta il +1 sulla cella di oggi e lascia il solo ▶/■ nella colonna a destra.
+    [Fact]
+    public void Quick_action_and_today_increment_visibility_follow_row_kind_and_day()
+    {
+        var selector = new QuickActionHandlerSelector([]);
+
+        var noSelector = new HomeRowViewModel(Sample(Guid.NewGuid(), type: HabitType.Action), 0,
+            new FakeHabitNodeService(), new FakePurgeService());
+        noSelector.ShowQuickLogButton.Should().BeFalse();
+        noSelector.ShowTodayIncrement.Should().BeFalse();
+
+        var normal = new HomeRowViewModel(Sample(Guid.NewGuid(), type: HabitType.Action), 0,
+            new FakeHabitNodeService(), new FakePurgeService());
+        normal.AttachQuickActionSelector(selector);
+        normal.ShowQuickLogButton.Should().BeTrue();
+        normal.ShowTodayIncrement.Should().BeFalse();
+        normal.ShowSessionToggle.Should().BeFalse();
+
+        var sessionRow = Sample(Guid.NewGuid(), type: HabitType.Counter) with { HasSessionTimer = true };
+        var sessionToday = new HomeRowViewModel(sessionRow, 0, new FakeHabitNodeService(), new FakePurgeService());
+        sessionToday.AttachQuickActionSelector(selector);
+        sessionToday.ShowQuickLogButton.Should().BeFalse();
+        sessionToday.ShowTodayIncrement.Should().BeTrue();
+        sessionToday.ShowSessionToggle.Should().BeTrue();
+
+        var sessionPast = new HomeRowViewModel(sessionRow, 0, new FakeHabitNodeService(), new FakePurgeService())
+            { RecordDay = new DateOnly(2026, 5, 20) };
+        sessionPast.AttachQuickActionSelector(selector);
+        sessionPast.ShowQuickLogButton.Should().BeTrue();
+        sessionPast.ShowTodayIncrement.Should().BeFalse();
+        sessionPast.ShowSessionToggle.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TodayIncrementIsEmpty_reflects_today_session_count()
+    {
+        var baseRow = Sample(Guid.NewGuid(), type: HabitType.Counter) with { HasSessionTimer = true };
+
+        var empty = new HomeRowViewModel(baseRow with { TodaySessionCount = 0 }, 0,
+            new FakeHabitNodeService(), new FakePurgeService());
+        empty.TodayIncrementIsEmpty.Should().BeTrue();
+
+        var withSessions = new HomeRowViewModel(baseRow with { TodaySessionCount = 2 }, 0,
+            new FakeHabitNodeService(), new FakePurgeService());
+        withSessions.TodayIncrementIsEmpty.Should().BeFalse();
+
+        // Striscia nascosta da Configura: niente cella sotto, quindi «+» centrato anche con sessioni (review 2026-12-14).
+        var noStrip = new HomeRowViewModel(baseRow with { TodaySessionCount = 2 }, 0,
+            new FakeHabitNodeService(), new FakePurgeService(), uiPrefs: new HabitUiPrefs { Strip = HomeStrip.None });
+        noStrip.TodayIncrementIsEmpty.Should().BeTrue();
+    }
+
+    // TEL5-11: sotto l'ora m:ss, da un'ora in su XhMM.
+    [Theory]
+    [InlineData(42, "● 0:42")]
+    [InlineData(42 * 60 + 17, "● 42:17")]
+    [InlineData(3600 + 5 * 60, "● 1h05")]
+    public void Session_clock_uses_short_format_under_and_over_one_hour(int elapsedSeconds, string expected)
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
+        var startMs = clock.UtcNowMs;
+        clock.Advance(TimeSpan.FromSeconds(elapsedSeconds));
+        var row = Sample(Guid.NewGuid(), type: HabitType.Counter) with
+        {
+            HasSessionTimer = true,
+            IsSessionTimerRunning = true,
+            SessionTimerStartedAtMs = startMs,
+        };
+
+        var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService(), clock: clock);
+
+        sut.KeyFigureText.Should().Be(expected);
     }
 }

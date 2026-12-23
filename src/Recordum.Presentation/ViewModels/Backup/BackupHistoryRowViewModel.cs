@@ -4,7 +4,7 @@ using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.ViewModels.Backup;
 
-public sealed class BackupHistoryRowViewModel(BackupLog row)
+public sealed class BackupHistoryRowViewModel(BackupLog row, TimeZoneInfo zone)
 {
     public Guid Id => row.Id;
     public DateTime CreatedAt => row.CreatedAt;
@@ -20,8 +20,8 @@ public sealed class BackupHistoryRowViewModel(BackupLog row)
     public string Path => row.Path;
     public long SizeBytes => row.SizeBytes;
     public string SchemaVersion => row.SchemaVersion;
-    public string CreatedAtDisplay => row.CreatedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-    public string SizeDisplay => row.SizeBytes < 1024 ? $"{row.SizeBytes} B"
-        : row.SizeBytes < 1024 * 1024 ? $"{row.SizeBytes / 1024.0:F1} KB"
-        : $"{row.SizeBytes / 1048576.0:F1} MB";
+    /// <summary>Ora locale del dispositivo (TEL5-27): <c>CreatedAt</c> e' UTC.</summary>
+    public string CreatedAtDisplay => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc), zone)
+        .ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+    public string SizeDisplay => FileSize.Display(row.SizeBytes);
 }

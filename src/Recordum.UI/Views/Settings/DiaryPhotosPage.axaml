@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
+             xmlns:enums="using:Recordum.Core.Enums"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:conv="using:Recordum.UI.Converters"
+             x:Class="Recordum.UI.Views.Settings.DiaryPhotosPage"
+             x:DataType="vm:PhotoImportSettingsViewModel">
+  <!-- Impostazioni › Diario e foto: come si conservano le foto scelte per le voci del diario (D10). -->
+  <StackPanel>
+    <TextBlock Classes="settingssection" Margin="0,8,0,2" Text="{x:Static res:Strings.Settings_Photos_Title}"/>
+    <TextBlock Classes="settingshint" Margin="0,0,0,10" Text="{x:Static res:Strings.Settings_Photos_Hint}"/>
+    <RadioButton x:Name="PhotoModeResizeAndClean" Classes="settingschoice" GroupName="PhotoMode"
+                 IsChecked="{CompiledBinding Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.ResizeAndClean}}">
+      <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_Photos_Mode_ResizeAndClean}"/>
+    </RadioButton>
+    <RadioButton x:Name="PhotoModeCleanOnly" Classes="settingschoice" GroupName="PhotoMode"
+                 IsChecked="{CompiledBinding Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.CleanOnly}}">
+      <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_Photos_Mode_CleanOnly}"/>
+    </RadioButton>
+    <RadioButton x:Name="PhotoModeKeepOriginal" Classes="settingschoice" GroupName="PhotoMode"
+                 IsChecked="{CompiledBinding Mode, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static enums:PhotoImportMode.KeepOriginal}}">
+      <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.Settings_Photos_Mode_KeepOriginal}"/>
+    </RadioButton>
+    <Border x:Name="PhotoGpsWarning" Classes="settingsnote warning" IsVisible="{CompiledBinding ShowsGpsWarning}">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <Path Classes="menuicon" VerticalAlignment="Top" Margin="0,1,0,0" Data="{StaticResource Icon.AlertTriangle}"/>
+        <TextBlock Grid.Column="1" Text="{x:Static res:Strings.Settings_Photos_GpsWarning}"/>
+      </Grid>
+    </Border>
+    <TextBlock x:Name="PhotoError" Classes="settingserror" Margin="0,8,0,0"
+               IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+               Text="{CompiledBinding ErrorMessage}"/>
+  </StackPanel>
+</UserControl>

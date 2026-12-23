@@ -32,6 +32,12 @@ public sealed class FakeMetricDefinitionService : IMetricDefinitionService
         return ValueTask.CompletedTask;
     }
 
+    /// <summary>Quanto è usato un campo; assente = mai usato.</summary>
+    public Dictionary<Guid, MetricUsage> Usage { get; } = new();
+
+    public ValueTask<MetricUsage> GetUsageAsync(Guid id, CancellationToken ct = default) =>
+        new(Usage.GetValueOrDefault(id) ?? new MetricUsage(0, false, 0));
+
     public ValueTask<IReadOnlyList<MetricDefinition>> ListByHabitAsync(Guid habitNodeId, CancellationToken ct = default)
     {
         Throw();

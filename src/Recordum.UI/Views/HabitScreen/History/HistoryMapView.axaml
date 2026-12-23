@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:hvm="using:Recordum.Presentation.ViewModels.HabitScreen.History"
+             xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:conv="using:Recordum.UI.Converters"
              xmlns:hv="using:Recordum.UI.Views.HabitScreen.History"
              x:Name="Root"
@@ -36,9 +37,24 @@
       <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector="ItemsControl.week Button.day"><Setter Property="Height" Value="44"/></Style>
-    <Style Selector="Button.day.today">
+    <!-- La cornice della cella è del giorno scelto; oggi ha l'anello attorno al numero: due cornici uguali non si distinguevano. -->
+    <Style Selector="Border.today-ring">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Text}"/>
-      <Setter Property="BorderThickness" Value="1.5"/>
+      <Setter Property="BorderThickness" Value="1.25"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Height" Value="20"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.today-ring.lapse">
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6.5"/>
+      <Setter Property="Width" Value="17"/>
+      <Setter Property="Height" Value="13"/>
+      <Setter Property="Margin" Value="3,3,0,0"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
     </Style>
     <Style Selector="Button.day.selected">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
@@ -60,7 +76,7 @@
       <Setter Property="FontSize" Value="9"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
       <Setter Property="VerticalAlignment" Value="Top"/>
-      <Setter Property="Margin" Value="5,3,0,0"/>
+      <Setter Property="Margin" Value="6,4,0,0"/>
       <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
     </Style>
   </UserControl.Styles>
@@ -69,7 +85,7 @@
     <!-- Settimana e mese: una griglia di 7 colonne, il giorno breve sopra. -->
     <StackPanel x:Name="DaysBlock" IsVisible="{CompiledBinding Shape, Converter={x:Static hv:HistoryMapView.IsDaysShape}}">
       <ItemsControl x:Name="WeekdayHeaders" ItemsSource="{x:Static hv:HistoryMapView.WeekdayNames}">
-        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><hv:WeekPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="x:String">
             <TextBlock Text="{CompiledBinding}" TextAlignment="Center" FontSize="{DynamicResource FontSize.Small}"
@@ -79,13 +95,14 @@
       </ItemsControl>
       <ItemsControl x:Name="Days" ItemsSource="{CompiledBinding Cells}" Margin="0,4,0,0"
                     Classes.week="{CompiledBinding Shape, Converter={x:Static hv:HistoryMapView.IsWeekShape}}">
-        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><hv:WeekPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="hvm:HistoryDayCell">
-            <Button Classes="day" Classes.fixed="{Binding !#Root.Selectable}" Classes.today="{CompiledBinding IsToday}" Classes.selected="{CompiledBinding IsSelected}"
+            <Button Classes="day" Classes.fixed="{Binding !#Root.Selectable}" Classes.selected="{CompiledBinding IsSelected}"
                     IsEnabled="{CompiledBinding !IsFuture}" HorizontalAlignment="Stretch"
                     Command="{CompiledBinding #Root.((hvm:HistoryMapViewModel)DataContext).SelectCommand}" CommandParameter="{CompiledBinding}"
-                    ToolTip.Tip="{CompiledBinding Value}">
+                    ToolTip.Tip="{CompiledBinding Tip}"
+                    AutomationProperties.Name="{CompiledBinding AccessibleName}">
               <Panel>
                 <!-- Fuori dal mese: solo il numero attenuato, nessuna cella. -->
                 <Border x:Name="CellBackground" CornerRadius="5" IsVisible="{CompiledBinding InRange}">
@@ -114,6 +131,15 @@
                     </Path.Stroke>
                   </Path>
                 </Border>
+                <Border x:Name="TodayRing" Classes="today-ring" Classes.lapse="{CompiledBinding IsLapse}" IsVisible="{CompiledBinding IsToday}">
+                  <Border.BorderBrush>
+                    <MultiBinding Converter="{StaticResource HeatText}">
+                      <Binding Path="Step"/>
+                      <Binding Path="HabitColor" ElementName="Root"/>
+                      <Binding Path="ActualThemeVariant" RelativeSource="{RelativeSource Self}"/>
+                    </MultiBinding>
+                  </Border.BorderBrush>
+                </Border>
                 <!-- Sulla cella piena il numero prende il colore che ci si legge (GIO-24); su quella vuota resta dello stile. -->
                 <TextBlock x:Name="DayNumber" Classes="day-number" Classes.outside="{CompiledBinding !InRange}"
                            Classes.lapse="{CompiledBinding IsLapse}" Text="{CompiledBinding DayNumber}">
@@ -138,7 +164,7 @@
     <!-- Tre mesi, anno, intervallo: una heatmap a colonne di settimana. -->
     <ScrollViewer x:Name="HeatmapBlock" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                   IsVisible="{CompiledBinding Shape, Converter={x:Static hv:HistoryMapView.IsHeatmapShape}}">
-      <hv:HeatGrid x:Name="Weeks" Selectable="{Binding #Root.Selectable}" Weeks="{CompiledBinding Weeks}" HabitColor="{Binding #Root.HabitColor}"
+      <hv:HeatGrid x:Name="Weeks" AutomationProperties.Name="{x:Static res:Strings.ExportDoc_Map}" Selectable="{Binding #Root.Selectable}" Weeks="{CompiledBinding Weeks}" HabitColor="{Binding #Root.HabitColor}"
                    SelectCommand="{CompiledBinding SelectCommand}"/>
     </ScrollViewer>
 
@@ -151,7 +177,7 @@
             <TextBlock Text="{CompiledBinding Year}" FontSize="{DynamicResource FontSize.Small}" FontWeight="SemiBold"
                        Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,0,4"/>
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <hv:HeatGrid Classes="year" Selectable="{Binding #Root.Selectable}" Weeks="{CompiledBinding Weeks}" HabitColor="{Binding #Root.HabitColor}"
+              <hv:HeatGrid Classes="year" AutomationProperties.Name="{CompiledBinding Year}" Selectable="{Binding #Root.Selectable}" Weeks="{CompiledBinding Weeks}" HabitColor="{Binding #Root.HabitColor}"
                            SelectCommand="{CompiledBinding #Root.((hvm:HistoryMapViewModel)DataContext).SelectCommand}"/>
             </ScrollViewer>
           </StackPanel>

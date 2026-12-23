@@ -31,7 +31,7 @@ public class RetroactivePathIntegrationTests
 
     private sealed class Yes : IConfirmationDialog
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) => Task.FromResult(true);
     }
 
     // Lunedi' 16 marzo 2026 02:30 locale (il fuso del clock finto e' UTC), reset 04:00: per il confine "oggi" e'

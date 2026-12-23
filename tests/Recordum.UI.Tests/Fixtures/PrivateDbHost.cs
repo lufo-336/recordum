@@ -11,23 +11,25 @@ using Recordum.UI.Bootstrap;
 namespace Recordum.UI.Tests.Fixtures;
 
 /// <summary>Un host con DB SQLCipher temporaneo PRIVATO e orologio finto (Ruling R8/R3): per i test che scrivono
-/// dati o dipendono dal giorno. <c>configure</c> gira dopo AddRecordumCore, quindi puo' sostituire servizi.</summary>
+/// dati o dipendono dal giorno. <c>configure</c> gira dopo AddRecordumCore, quindi puo' sostituire servizi;
+/// <c>head</c> cambia le scelte di testa (densita' della Home, categorie delle Impostazioni che si aprono).</summary>
 public sealed class PrivateDbHost
 {
     public FakeClock Clock { get; } = new();
     private readonly Lazy<ServiceProvider> _provider;
     public ServiceProvider Provider => _provider.Value;
 
-    public PrivateDbHost(string prefix, Action<IServiceCollection>? configure = null) =>
-        _provider = new(() => Build(prefix, configure).GetAwaiter().GetResult());
+    public PrivateDbHost(string prefix, Action<IServiceCollection>? configure = null, IAppHead? head = null) =>
+        _provider = new(() => Build(prefix, configure, head ?? new FakeAppHead()).GetAwaiter().GetResult());
 
-    private async Task<ServiceProvider> Build(string prefix, Action<IServiceCollection>? configure)
+    private async Task<ServiceProvider> Build(string prefix, Action<IServiceCollection>? configure, IAppHead head)
     {
         var dir = Path.Combine(Path.GetTempPath(), $"{prefix}-{Guid.NewGuid():N}");
         var options = RecordumOptions.Resolve([RecordumOptions.DataDirectoryArgument, dir], _ => null);
         var services = new ServiceCollection();
         services.AddRecordumCore(options);
-        services.AddRecordumAvaloniaShell();
+        services.AddRecordumAvaloniaCommon().AddRecordumDesktopShell();
+        AppComposition.AddHeadDependentServices(services, head);
         services.AddSingleton<IDbKeyProvider>(new FixedKey());
         AppComposition.AddBackupKeyStores(services, options, new NullSecretStore(), windows: false);
         services.AddSingleton<IClock>(Clock);   // dopo AddRecordumCore: vince l'ultima registrazione

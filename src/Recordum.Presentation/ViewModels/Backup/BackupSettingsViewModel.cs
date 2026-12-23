@@ -1,8 +1,10 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Backup;
+using Recordum.Data.Backup;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 
@@ -10,117 +12,250 @@ namespace Recordum.Presentation.ViewModels.Backup;
 
 public interface IBackupSchedulerRunner
 {
+    /// <summary>Un backup automatico adesso, anche se non è ancora il momento.</summary>
     Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default);
 }
 
-public sealed partial class BackupSettingsViewModel(
-    IAppSettingService settings,
-    IAutoBackupKeyStore keyStore,
-    IBackupSchedulerRunner runner,
-    IFolderPicker folderPicker,
-    IBackupStoragePaths paths) : ObservableObject
+/// <summary>Il backup automatico nelle Impostazioni. Niente «Salva»: ogni scelta si scrive quando si fa. La passphrase si
+/// imposta nella sua finestrella (<see cref="IBackupDialogLauncher.ShowAutoBackupPassphraseAsync"/>).</summary>
+public sealed partial class BackupSettingsViewModel : ObservableObject
 {
+    private const string EnabledKey = "backup.auto.enabled";
+    private const string FrequencyKey = "backup.auto.frequency_days";
+    private const string RetentionKey = "backup.auto.retention_count";
+    private const string FolderKey = "backup.auto.path";
+    private const string DisabledReasonKey = BackupScheduler.DisabledReasonKey;
+    private const string LastErrorKey = BackupScheduler.LastErrorKey;
+
+    private readonly IAppSettingService _settings;
+    private readonly IAutoBackupKeyStore _keyStore;
+    private readonly IBackupSchedulerRunner _runner;
+    private readonly IFolderPicker _folderPicker;
+    private readonly IBackupStoragePaths _paths;
+    private readonly IBackupDialogLauncher _dialogs;
+    private readonly SequentialWrites _writes;
+    private bool _loading;
+    private string _savedFrequency = "7";
+    private string _savedRetention = "8";
+    private string _savedFolder = string.Empty;
+
+    public BackupSettingsViewModel(
+        IAppSettingService settings, IAutoBackupKeyStore keyStore, IBackupSchedulerRunner runner,
+        IFolderPicker folderPicker, IBackupStoragePaths paths, IBackupDialogLauncher dialogs)
+    {
+        _settings = settings;
+        _keyStore = keyStore;
+        _runner = runner;
+        _folderPicker = folderPicker;
+        _paths = paths;
+        _dialogs = dialogs;
+        _writes = new SequentialWrites(failed => SaveFailed = failed);
+    }
+
     /// <summary>La cartella che lo scheduler usa quando quella dell'utente e' vuota: la pagina la mostra come suggerimento.</summary>
-    public string DefaultFolder => paths.BackupsDirectory;
+    public string DefaultFolder => _paths.BackupsDirectory;
 
-    [ObservableProperty] private bool _isEnabled;
-    [ObservableProperty] private int _frequencyDays = 7;
-    [ObservableProperty] private int _retentionCount = 8;
+    public bool CanPickFolder => _folderPicker.IsAvailable;
+
+    /// <summary>L'ultima scrittura partita da una scelta: le proprietà non si possono attendere.</summary>
+    public Task PendingWrite => _writes.Pending;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Warning), nameof(ShowsDetails), nameof(CanTry))]
+    private bool _isEnabled;
+
+    // Testo, non numeri: un campo svuotato o scritto male torna al valore di prima, senza un errore di conversione in inglese.
+    [ObservableProperty] private string _frequencyDays = "7";
+    [ObservableProperty] private string _retentionCount = "8";
+
     [ObservableProperty] private string _folder = string.Empty;
-    [ObservableProperty] private string _newPassphrase = string.Empty;
-    [ObservableProperty] private string _confirmPassphrase = string.Empty;
-    [ObservableProperty] private bool _hasPassphrase;
-    [ObservableProperty] private string? _testResultMessage;
-    /// <summary>Lo scheduler ha spento il backup automatico da solo (passphrase illeggibile): vale finche' l'utente non
-    /// lo riaccende con una passphrase salvata. Vuoto = nessun segnale.</summary>
-    [ObservableProperty] private bool _selfDisabled;
+    [ObservableProperty] private string? _folderError;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Warning), nameof(CanTry), nameof(PassphraseButton))]
+    private bool _hasPassphrase;
+
+    /// <summary>Lo scheduler ha spento il backup automatico da solo (passphrase mancante): vale finché l'utente non decide.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Warning), nameof(ShowsDetails))]
+    private bool _selfDisabled;
+
     /// <summary>Il portachiavi non ha risposto: della passphrase non si sa niente, quindi niente avviso "manca" (F2c-8).</summary>
-    [ObservableProperty] private bool _keyringUnavailable;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Warning))]
+    private bool _keyringUnavailable;
 
-    private const string DisabledReasonKey = Recordum.Data.Backup.BackupScheduler.DisabledReasonKey;
+    /// <summary>Perché l'ultimo backup automatico non è riuscito (<see cref="BackupScheduler.LastErrorKey"/>); vuoto se è riuscito.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Warning))]
+    private string? _lastError;
 
-    public bool InertWarning => IsEnabled && !HasPassphrase && !KeyringUnavailable && string.IsNullOrEmpty(NewPassphrase);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TryHint))]
+    private string? _tryResult;
+
+    /// <summary>L'ultima scelta non è stata salvata.</summary>
+    [ObservableProperty] private bool _saveFailed;
+
+    /// <summary>Che cosa impedisce ai backup automatici di partire o di riuscire; null se non c'è niente da sistemare.</summary>
+    public string? Warning
+    {
+        get
+        {
+            if (SelfDisabled) return Strings.Backup_Settings_SelfDisabledWarning;
+            if (!IsEnabled) return null;
+            if (KeyringUnavailable) return Strings.Backup_Settings_KeyringUnavailable;
+            if (!HasPassphrase) return Strings.Backup_Settings_InertWarning;
+            return LastError switch
+            {
+                null or "" => null,
+                BackupScheduler.FolderError => Strings.Backup_Settings_LastFailed_Folder,
+                _ => Strings.Backup_Settings_LastFailed_Other,
+            };
+        }
+    }
+
+    /// <summary>Spento per scelta, il resto non serve; spento da solo, la passphrase che lo riaccende sta lì.</summary>
+    public bool ShowsDetails => IsEnabled || SelfDisabled;
+
+    public bool CanTry => IsEnabled && HasPassphrase;
+
+    /// <summary>Che cosa fa la prova; dopo averla fatta, com'è andata.</summary>
+    public string TryHint => TryResult ?? Strings.Backup_Settings_Try_Hint;
+
+    public string PassphraseButton => HasPassphrase ? Strings.Backup_Settings_Passphrase_Change : Strings.Backup_Settings_Passphrase_Set;
 
     public async Task LoadAsync(CancellationToken ct = default)
     {
-        IsEnabled = (await settings.GetAsync("backup.auto.enabled", ct).ConfigureAwait(true)) == "true";
-        if (int.TryParse(await settings.GetAsync("backup.auto.frequency_days", ct).ConfigureAwait(true), out var f)) FrequencyDays = f;
-        if (int.TryParse(await settings.GetAsync("backup.auto.retention_count", ct).ConfigureAwait(true), out var r)) RetentionCount = r;
-        Folder = await settings.GetAsync("backup.auto.path", ct).ConfigureAwait(true) ?? string.Empty;
+        var enabled = await _settings.GetAsync(EnabledKey, ct).ConfigureAwait(true) == "true";
+        var frequency = await _settings.GetAsync(FrequencyKey, ct).ConfigureAwait(true);
+        var retention = await _settings.GetAsync(RetentionKey, ct).ConfigureAwait(true);
+        var folder = await _settings.GetAsync(FolderKey, ct).ConfigureAwait(true) ?? string.Empty;
+        var reason = await _settings.GetAsync(DisabledReasonKey, ct).ConfigureAwait(true);
+        var lastError = await _settings.GetAsync(LastErrorKey, ct).ConfigureAwait(true);
+
         // Il portachiavi di Linux e' una chiamata sincrona che puo' attendere un prompt di sblocco: mai sul thread dell'interfaccia (R6).
         // Portachiavi irraggiungibile: la pagina si apre lo stesso e lo dice; non afferma che la passphrase manca (F2c-8).
-        try { HasPassphrase = await Task.Run(keyStore.HasKey, ct).ConfigureAwait(true); KeyringUnavailable = false; }
-        catch (SecretStoreUnavailableException)
+        bool hasPassphrase, unreachable;
+        try { (hasPassphrase, unreachable) = (await Task.Run(_keyStore.HasKey, ct).ConfigureAwait(true), false); }
+        catch (SecretStoreUnavailableException) { (hasPassphrase, unreachable) = (false, true); }
+
+        Quietly(() =>
         {
-            HasPassphrase = false;
-            KeyringUnavailable = true;
-            TestResultMessage = Strings.Backup_Settings_KeyringUnavailable;
-        }
-        SelfDisabled = !string.IsNullOrEmpty(await settings.GetAsync(DisabledReasonKey, ct).ConfigureAwait(true));
-        OnPropertyChanged(nameof(InertWarning));
+            if (int.TryParse(frequency, NumberStyles.None, CultureInfo.InvariantCulture, out _)) _savedFrequency = frequency!;
+            if (int.TryParse(retention, NumberStyles.None, CultureInfo.InvariantCulture, out _)) _savedRetention = retention!;
+            _savedFolder = folder;
+            (IsEnabled, FrequencyDays, RetentionCount, Folder) = (enabled, _savedFrequency, _savedRetention, folder);
+        });
+        FolderError = null;
+        (HasPassphrase, KeyringUnavailable) = (hasPassphrase, unreachable);
+        SelfDisabled = !enabled && !string.IsNullOrEmpty(reason);
+        LastError = lastError;
     }
 
-    partial void OnIsEnabledChanged(bool value) => OnPropertyChanged(nameof(InertWarning));
-    partial void OnKeyringUnavailableChanged(bool value) => OnPropertyChanged(nameof(InertWarning));
-    partial void OnNewPassphraseChanged(string value) => OnPropertyChanged(nameof(InertWarning));
+    partial void OnIsEnabledChanged(bool value)
+    {
+        if (_loading) return;
+        Write(EnabledKey, value ? "true" : "false");
+        if (!SelfDisabled) return;
+        // Da adesso è una scelta dell'utente: il motivo per cui si era spento da solo non c'entra più.
+        SelfDisabled = false;
+        Write(DisabledReasonKey, string.Empty);
+    }
+
+    partial void OnFrequencyDaysChanged(string value) =>
+        AcceptNumber(FrequencyKey, value, _savedFrequency, 1, 365, number => FrequencyDays = _savedFrequency = number);
+
+    // Almeno uno: con zero la pulizia dei vecchi non parte e la cartella cresce per sempre.
+    partial void OnRetentionCountChanged(string value) =>
+        AcceptNumber(RetentionKey, value, _savedRetention, 1, 99, number => RetentionCount = _savedRetention = number);
+
+    private void AcceptNumber(string key, string written, string saved, int min, int max, Action<string> show)
+    {
+        if (_loading) return;
+        var number = int.TryParse(written.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n)
+            ? Math.Clamp(n, min, max).ToString(CultureInfo.InvariantCulture)
+            : saved;
+        Quietly(() => show(number));
+        if (number != saved) Write(key, number);
+    }
+
+    partial void OnFolderChanged(string value)
+    {
+        if (_loading) return;
+        var folder = value.Trim();
+        if (folder.Length > 0 && !Path.IsPathFullyQualified(folder))
+        {
+            FolderError = Strings.Backup_Settings_Folder_Error;
+            return;
+        }
+
+        FolderError = null;
+        Quietly(() => Folder = folder);
+        if (folder == _savedFolder) return;
+        _savedFolder = folder;
+        Write(FolderKey, folder);
+        if (LastError != BackupScheduler.FolderError) return;
+        // L'errore era della cartella di prima; se anche questa non va, il prossimo giro lo riscrive.
+        LastError = null;
+        Write(LastErrorKey, string.Empty);
+    }
 
     [RelayCommand]
     private async Task BrowseFolderAsync()
     {
-        if (await folderPicker.PickFolderAsync(string.IsNullOrWhiteSpace(Folder) ? DefaultFolder : Folder).ConfigureAwait(true) is { } picked)
+        if (await _folderPicker.PickFolderAsync(string.IsNullOrWhiteSpace(Folder) ? DefaultFolder : Folder).ConfigureAwait(true) is { } picked)
             Folder = picked;
     }
 
     [RelayCommand]
-    private async Task SaveAsync()
+    private async Task SetPassphraseAsync()
     {
-        if (!string.IsNullOrEmpty(NewPassphrase))
-        {
-            if (NewPassphrase != ConfirmPassphrase) { TestResultMessage = Strings.Backup_Settings_PassphraseMismatch; return; }
-            if (NewPassphrase.Length < 12) { TestResultMessage = Strings.Backup_Settings_PassphraseTooShort; return; }
-            var passphrase = NewPassphrase;
-            try { await Task.Run(() => keyStore.WriteKey(passphrase)).ConfigureAwait(true); }
-            catch (SecretStoreUnavailableException)
-            {
-                // Senza passphrase salvata non si accende nulla: l'utente deve vedere che non e' andata (la causa resta fuori dall'interfaccia).
-                TestResultMessage = Strings.Backup_Settings_KeyringUnavailable;
-                return;
-            }
-            HasPassphrase = true;
-        }
-        await settings.SetAsync("backup.auto.enabled", IsEnabled ? "true" : "false");
-        await settings.SetAsync("backup.auto.frequency_days", FrequencyDays.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        await settings.SetAsync("backup.auto.retention_count", RetentionCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        await settings.SetAsync("backup.auto.path", Folder);
-        if (IsEnabled && HasPassphrase)
-        {
-            await settings.SetAsync(DisabledReasonKey, string.Empty);
-            SelfDisabled = false;
-        }
-        NewPassphrase = string.Empty;
-        ConfirmPassphrase = string.Empty;
-        TestResultMessage = Strings.Backup_Settings_Saved;
+        if (!await _dialogs.ShowAutoBackupPassphraseAsync(HasPassphrase).ConfigureAwait(true)) return;
+        HasPassphrase = true;
+        KeyringUnavailable = false;
+        if (SelfDisabled) IsEnabled = true;   // si era spento da solo: l'utente lo voleva acceso
     }
 
-    [RelayCommand]
-    private async Task TestAsync()
+    public async Task TryNowAsync()
     {
-        TestResultMessage = null;
+        TryResult = Strings.Backup_Create_Running;
+        await PendingWrite.ConfigureAwait(true);   // la cartella appena scelta vale anche per la prova
         // Lo scheduler legge la passphrase dal portachiavi, una chiamata sincrona: fuori dal thread dell'interfaccia.
         try
         {
-            var outcome = await Task.Run(() => runner.RunNowAsync()).ConfigureAwait(true);
-            TestResultMessage = outcome switch
+            var outcome = await Task.Run(() => _runner.RunNowAsync()).ConfigureAwait(true);
+            TryResult = outcome switch
             {
-                BackupRunOutcome.Disabled => Strings.Backup_Settings_TestDisabled,
-                BackupRunOutcome.NotDue => Strings.Backup_Settings_TestNotDue,
                 BackupRunOutcome.Created => Strings.Backup_Settings_TestCreated,
+                BackupRunOutcome.Disabled => Strings.Backup_Settings_TestDisabled,
                 BackupRunOutcome.KeyringUnavailable => Strings.Backup_Settings_KeyringUnavailable,
-                _ => Strings.Backup_Settings_SelfDisabledWarning,
+                _ => null,   // si è spento da solo: lo dice l'avviso
             };
-            if (outcome == BackupRunOutcome.SwitchedOff) { IsEnabled = false; SelfDisabled = true; }
+            if (outcome == BackupRunOutcome.Created) LastError = null;
+            if (outcome != BackupRunOutcome.SwitchedOff) return;
+            Quietly(() => IsEnabled = false);   // l'ha già scritto lo scheduler
+            HasPassphrase = false;
+            SelfDisabled = true;
         }
-        catch (SecretStoreUnavailableException) { TestResultMessage = Strings.Backup_Settings_KeyringUnavailable; }
-        catch (Exception ex) { TestResultMessage = ex.Message; }
+        catch (SecretStoreUnavailableException) { TryResult = Strings.Backup_Settings_KeyringUnavailable; }
+#pragma warning disable CA1031 // qualunque guasto si dice nella pagina, con parole leggibili; il dettaglio è nel log dello scheduler
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            TryResult = null;
+            LastError = ex is IOException or UnauthorizedAccessException ? BackupScheduler.FolderError : BackupScheduler.OtherError;
+        }
+    }
+
+    private void Write(string key, string value) => _writes.Enqueue(() => _settings.SetAsync(key, value).AsTask());
+
+    /// <summary>Cambia una proprietà senza che valga come una scelta dell'utente.</summary>
+    private void Quietly(Action change)
+    {
+        var before = _loading;
+        _loading = true;
+        try { change(); }
+        finally { _loading = before; }
     }
 }

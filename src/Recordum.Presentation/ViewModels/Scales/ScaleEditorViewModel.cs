@@ -216,7 +216,7 @@ public sealed partial class ScaleEditorViewModel : ObservableObject
         "narrow-min" => string.Format(CultureInfo.CurrentCulture, Strings.Scale_Error_NarrowMin, (recorded ?? 0).ToString("0.##", CultureInfo.CurrentCulture)),
         "narrow-max" => string.Format(CultureInfo.CurrentCulture, Strings.Scale_Error_NarrowMax, (recorded ?? 0).ToString("0.##", CultureInfo.CurrentCulture)),
         "precision" => Strings.Scale_Error_Precision,
-        _ => code,
+        _ => Strings.Save_Error_Unexpected,   // non è uno dei nostri: il suo testo è in inglese
     };
 
     /// <summary>Gli scaglioni in ordine di valore; una riga senza nome resta, senza etichetta: è una tacca.</summary>

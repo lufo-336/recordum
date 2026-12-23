@@ -27,11 +27,12 @@
     <KeyBinding Gesture="Ctrl+D1" Command="{Binding Home.SwitchTabCommand}" CommandParameter="{x:Static vm:HomeTab.Active}"/>
     <KeyBinding Gesture="Ctrl+D2" Command="{Binding Home.SwitchTabCommand}" CommandParameter="{x:Static vm:HomeTab.Archived}"/>
     <KeyBinding Gesture="Ctrl+D3" Command="{Binding Home.SwitchTabCommand}" CommandParameter="{x:Static vm:HomeTab.Trash}"/>
-    <!-- Ctrl+4 (Grafici, F7) e Ctrl+5 (Cronologia backup, F6) arrivano con i loro workspace: una
-         scorciatoia verso un workspace senza vista sarebbe UI finta, come i pulsanti del rail. -->
-    <KeyBinding Gesture="Ctrl+W" Command="{Binding Workspace.CloseActiveTabCommand}"/>
+    <KeyBinding Gesture="Ctrl+D4" Command="{Binding ShowChartsCommand}"/>
+    <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseTabCommand}"/>
     <KeyBinding Gesture="Ctrl+N" Command="{Binding Home.OpenNewHabitCommand}"/>
     <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding ShowSettingsCommand}"/>
+    <KeyBinding Gesture="F11" Command="{Binding ToggleFullScreenCommand}"/>
+    <KeyBinding Gesture="Ctrl+Shift+B" Command="{Binding ToggleDiaryBarCommand}"/>
   </Window.KeyBindings>
 
   <Window.Styles>
@@ -94,7 +95,10 @@
 
     <!-- Contenuto: rail delle icone | workspace -->
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
-      <v:WorkspaceRibbon Name="Ribbon" Grid.Column="0" IsVisible="{Binding !RibbonCollapsed}"/>
+      <!-- A schermo intero resta solo il foglio: via anche la barra del titolo (ApplyChrome) e quella dei timer. -->
+      <Panel Grid.Column="0" IsVisible="{Binding !IsFullScreen}">
+        <v:WorkspaceRibbon Name="Ribbon" IsVisible="{Binding !RibbonCollapsed}"/>
+      </Panel>
 
       <Grid Grid.Column="1">
         <Grid Name="HomeWorkspace" IsVisible="{Binding IsHomeWorkspace}">
@@ -107,7 +111,7 @@
             <ColumnDefinition Width="0"/>     <!-- [2] WorkspaceColumn -->
           </Grid.ColumnDefinitions>
           <v:HomeView Name="Home" Grid.Column="0" DataContext="{Binding Home}" ClipToBounds="True"/>
-          <GridSplitter Name="SidebarSplitter" Grid.Column="1"
+          <GridSplitter Name="SidebarSplitter" Grid.Column="1" AutomationProperties.Name="{x:Static res:Strings.Workspace_SidebarWidth}"
                         Width="4"
                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                         ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
@@ -115,10 +119,15 @@
                         IsVisible="False"/>
           <vw:WorkspaceView Name="Workspace" Grid.Column="2" DataContext="{Binding Workspace}"/>
         </Grid>
+        <!-- Le Statistiche: la vista la mette il code-behind la prima volta che si aprono, poi si nasconde e basta. -->
+        <ContentControl Name="ChartsHost" IsVisible="{Binding IsChartsWorkspace}" Focusable="False"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
       </Grid>
     </Grid>
 
     <!-- Riga 2: la barra dei timer; nascosta (altezza 0) finche' non c'e' un timer attivo. -->
-    <tmr:TimerStatusBarView Name="TimerBar" Grid.Row="2" DataContext="{Binding TimerStatusBar}"/>
+    <Panel Grid.Row="2" IsVisible="{Binding !IsFullScreen}">
+      <tmr:TimerStatusBarView Name="TimerBar" DataContext="{Binding TimerStatusBar}"/>
+    </Panel>
   </Grid>
 </Window>

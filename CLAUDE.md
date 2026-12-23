@@ -27,9 +27,9 @@ esplicito > implicito (soprattutto cascade e mapping EF).
 
 ## 3. Dove siamo
 
-v1.0 in arrivo **su Avalonia** (Windows + Linux + un APK Android, deciso il 2026-11-10); WPF è congelata e si spegne
-all'onda F8. Checklist a schermo dell'autore: `docs/CHECKLIST.md`. Stato e prossimo passo:
-`docs/ROADMAP.md` — **a fine sessione si aggiorna quella pagina**, non si aggiunge cronaca qui. Findings: tracker
+v1.0 in arrivo **su Avalonia** (`Recordum.Desktop` per Windows/Linux e `Recordum.Android` per l'APK Android); la WPF è
+spenta (2026-11-24, rimossa dal repo). Checklist a schermo dell'autore: `docs/CHECKLIST.md`. Stato e prossimo
+passo: `docs/ROADMAP.md` — **a fine sessione si aggiorna quella pagina**, non si aggiunge cronaca qui. Findings: tracker
 `docs/phase-4-issues.md` (stati `reported / verified / triaged / in-progress / fixed / verified-fixed`).
 
 ## 4. Architettura
@@ -40,20 +40,26 @@ all'onda F8. Checklist a schermo dell'autore: `docs/CHECKLIST.md`. Stato e pross
 | `Recordum.Data` | EF Core + SQLite3MC (formato SQLCipher 4), servizi, query, migrazioni, backup/restore. |
 | `Recordum.Plugins.Contracts` / `.Plugins` | contratti e host in-process dei plugin first-party. |
 | `Recordum.Presentation` | `net10.0`, **zero UI**: ViewModel (CommunityToolkit.Mvvm), `Strings`, servizi portabili, bootstrap (`AddRecordumCore`, `CoreInitializer`, `RecordumOptions`). Referenzia Data: i ViewModel usano i servizi di query direttamente. |
-| `Recordum.UI` | shell **Avalonia 12** — la v1.0. |
-| `Recordum.WPF` | shell vecchia, congelata: si tocca solo per difetti di dati o sicurezza. |
-| `Plugins.ChartEngine` / `.ExportEngine` | grafici (renderer WPF, da spezzare a F7) ed export (PDF, HTML, MD, JSON, CSV). |
+| `Recordum.UI` | libreria **Avalonia 12** (`net10.0`): viste, `Phone/` (cornice telefono), `AppStartup` condiviso, `IAppHead`. |
+| `Recordum.Desktop` | testa del computer (Windows, Linux): `Program`, `DesktopHead` (DPAPI/`libsecret`, finestre, sync). |
+| `Recordum.Android` | testa del telefono (`net10.0-android`, `minSdk` 30, APK): `RecordumAndroidApplication`, `MainActivity`, `AndroidHead` (`AndroidKeystoreSecretStore`/`BiometricGate`, SAF). |
+| `Plugins.ChartEngine` / `.ExportEngine` | grafici (geometria pura in `Layout`, disegnata da `Recordum.UI/Charts` e trovata con `ChartHost.Registry`) ed export (PDF, HTML, MD, JSON, CSV); li referenzia solo `Recordum.Desktop`. |
 
 Dettagli: `docs/ARCHITECTURE.md`. Autorità tecnica: il codice, le migrazioni e `ARCHITECTURE.md`; per il sistema plugin,
 provenance e cifratura la spec `docs/superpowers/specs/2026-05-13-plugin-system-design.md` (§2.4, §11). I `.docx` di un
 tempo non fanno più testo.
 
-**Il confine di Presentation lo impone il compilatore**: TFM `net10.0`, mai `-windows` (quell'errore è il confine che
-lavora); `NoWpfReferenceTests` asserisce `TargetPlatformAttribute` null. Un ViewModel che ha bisogno dell'host lo chiede
-tramite un'astrazione (`ITickSource`, `IApplicationLifetime`, `IClipboard`, `IEditorAvailability`, `IConfirmationDialog`,
-dialog e launcher) e non legge mai un pennello da un dizionario di risorse (dichiara un'intenzione, es. `MarkerTint`). Ogni
-astrazione nuova: due implementazioni (WPF, UI) e un test della registrazione DI — un servizio mancante compila e muore
-all'avvio.
+**Il confine di Presentation lo impone il compilatore**: TFM `net10.0`, mai `-windows` né `-android` (quell'errore è il
+confine che lavora); `NoWpfReferenceTests` e `PlatformNeutralityTests` asseriscono `TargetPlatformAttribute` null sulle
+librerie condivise. Un ViewModel che ha bisogno dell'host lo chiede tramite un'astrazione (`ITickSource`,
+`IApplicationLifetime`, `IClipboard`, `IEditorAvailability`, `IConfirmationDialog`, `IDeviceKeyAccess`, dialog e launcher)
+e non legge mai un pennello da un dizionario di risorse (dichiara un'intenzione, es. `MarkerTint`). Le differenze fra
+teste passano da `IAppHead` (opzioni, `ISecretStore`, `StoredKeyCap`, `DefaultHomeRows`, `AddShellServices`, `RunsSync`,
+`ProposedUnlockMode`, misure/log): `DesktopHead` usa `RecordumOptions.Resolve`, `HomeRows.Comfortable` e avvia la sync;
+`AndroidHead` usa `RecordumOptions.Default()` (`FilesDir`), `HomeRows.Compact`, `StoredKeyCap` infinito e `RunsSync`
+falso. Ogni astrazione nuova: una per testa (Desktop, Android) e un test della registrazione DI
+(`AvaloniaShellServicesTests`, `PhoneShellServicesTests`, `DeviceKeyAccessRegistrationTests`) — un servizio mancante
+compila e muore all'avvio.
 
 **Plugin**: un servizio che crea entità per conto di un plugin lo fa dentro uno scope con `IPluginContext.PluginId`
 valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoint`, senza scorciatoie.
@@ -77,17 +83,23 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   enum TEXT + CHECK; JSON in TEXT. `Note` ha solo `updated_at_ms`.
 - `created_by_plugin_id` solo sulle entità top-level (`habit_node`, `habit_template`, `export_template`, `chart`), mai
   sugli eventi figli. Soft delete solo su `HabitNode` (filtro globale; `IgnoreQueryFilters()` per cestino e diagnostica).
-- snake_case; cascade e indici sempre espliciti in Fluent API. Schema **2.20**. Chi scrive `HabitConfig`/`Goal` fuori dai
+- snake_case; cascade e indici sempre espliciti in Fluent API. Schema **2.23**. Chi scrive `HabitConfig`/`Goal` fuori dai
   servizi si porta il proprio gate (`ValidateCrossFields`, `ck_goal_period_consistency`).
+- **Unisci (`SyncCatalog`)**: ogni tabella nuova (e colonna, chiave di `app_settings` o indice unico) va classificata in
+  `SyncCatalog` (la guardia lo impone); le scritture su tabelle che viaggiano passano dai trigger (un build senza
+  `SyncConnectionInterceptor` non può scrivere: "no such function"); una migrazione che ricostruisce `sync_tombstone`
+  toglie prima i `trg_sync_*`; durante l'unione `SyncConnectionState.Applying` va acceso solo sulla connessione aperta da EF.
+  L'unione non passa dai servizi e non pubblica `habit.*` né `completion.*`: chi tiene dati a schermo ascolta anche `app.data.merged`.
 - **Migrazioni**: `dotnet ef migrations add <Nome> --project src/Recordum.Data --startup-project src/Recordum.Data`
-  (startup = Data, non WPF). Nel file generato aggiungere `#pragma warning disable CA1861` dopo `#nullable disable`. Un
+  (startup = Data). Nel file generato aggiungere `#pragma warning disable CA1861` dopo `#nullable disable`. Un
   bump di `schema_version` tocca 8 riferimenti nei test, nomi dei metodi compresi. Mai editare a mano `*.Designer.cs` e
   `*ModelSnapshot.cs` di EF.
 
 ## 6. Sicurezza e dati dell'utente
 
 - Chiave del DB sempre da `IDbKeyProvider`: DPAPI su Windows; altrove passphrase Argon2id dietro `CachingKeyProvider`
-  (l'interceptor chiede la chiave a ogni connessione). Passphrase persa = dati persi.
+  (l'interceptor chiede la chiave a ogni connessione). Passphrase persa = dati persi. La frase dell'unione sta in
+  `sync.passphrase`, mai fuori dal DB.
 - All'avvio, in quest'ordine: `RecordumOptions.Resolve(args, env)` (`--data-dir` / `RECORDUM_DATA_DIR`),
   `DataDirectoryLock.TryAcquire`, `ReconcileOrphans()`, `DetectState()`. Un salt esistente non si tronca mai.
 - Passphrase sbagliata si riconosce con una **lettura** (`SqliteException` 26), non con l'apertura; `ClearAllPools()` fra
@@ -106,7 +118,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 - **Un test di regressione si prova contro il codice rotto**: si rompe, si vede il rosso, si ripristina.
 - Un parametro di stato nuovo va provato con un caso in cui il **default** risponde diverso (il "parametro muto").
 - Un difetto di conversione o formattazione **si misura**, non si deduce.
-- Test che confrontano etichette localizzate: fissare la cultura (in inglese alcune etichette coincidono con l'enum).
+- Test che confrontano etichette localizzate: fissare la cultura (in inglese alcune etichette coincidono con l'enum). La CI gira
+  in inglese americano, il PC Windows in italiano: Presentation deve passare in tutte e due (`tools/suite.py veloci` lo fa).
 - Su Windows, per leggere un file che SQLite tiene aperto: `FileShare.ReadWrite`.
 - Test che dipendono da DPAPI: `[Trait("Category", "WindowsOnly")]`; su Linux `--filter "Category!=WindowsOnly"`.
 - Filtri `dotnet test` per **nome di classe**, e controllare il totale eseguito: un filtro vuoto sembra verde.
@@ -117,6 +130,16 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   `ForceRenderTimerTick()`, e un PNG non prova niente senza un'asserzione strutturale; un `[Fact]` che
   tocca tipi Avalonia va reso `[AvaloniaFact]`; l'assembly UI gira senza parallelismo. `Recordum.UI.Tests` è xunit v3
   (serve `using Xunit;`, mai referenziare `Presentation.Tests`).
+- **Telefono (360 × 780)**: viste e cornice mobile si provano in `tests/Recordum.UI.Tests/Phone/` con
+  `new Window { Width = 360, Height = 780, Content = ... }`, costruendo `PhoneShell(home, timer, factory[, scopes])` su
+  `new PrivateDbHost(..., s => s.AddRecordumPhoneShell())` + `home.LoadCommand.ExecuteAsync(null)` + `PrivateDbHost.Pump()`
+  (oppure `PhoneStartupHost` + `ShowMain` per blocco/ripasso, `HomeRowsMetrics.SetTouch(..., true)` per i bersagli tattili,
+  `TestCulture.Pin()` per etichette `it-IT`).
+- **Finestre su un database di classe**: `MainWindow` si apre con `ShellFixture.OpenMainWindowAsync`, che alla chiusura libera Home e
+  schede. Un ViewModel rimasto in ascolto si rilegge a ogni evento delle prove dopo, e la suite rallenta sempre di più (da 1 a 5 s a prova).
+- **Test UI mirati**: eseguire il binario (`tests/Recordum.UI.Tests/bin/Debug/net10.0/<rid>/Recordum.UI.Tests[.exe] -class <Namespace.Classe>`):
+  `dotnet test … -- --filter-class` passa da vstest, ignora il filtro e lancia l'intera suite (~30 min). `--blame-hang` non
+  vede xunit v3: usare `-longRunning N`.
 
 ## 8. Trappole di interfaccia già pagate
 
@@ -125,22 +148,30 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 - Mai svuotare una collezione che è `ItemsSource` bindata two-way senza sospendere la persistenza e riaffermare il valore
   dopo (`4d01f9c`: dati azzerati).
 - `AsyncRelayCommand.ExecuteAsync` non consulta `CanExecute`: la guardia va anche dentro il metodo.
-- WPF formatta e interpreta con `FrameworkElement.Language` (en-US di default): `CultureBootstrap` all'avvio,
-  `NumericInputRule` sui campi numerici; la cultura si fissa una volta per processo, quindi cambiarla richiede il riavvio.
-  Avalonia con binding compilati usa la cultura del thread.
+- La cultura si fissa una volta per processo, quindi cambiarla richiede il riavvio. Avalonia con binding compilati usa la
+  cultura del thread.
+- Le tendine sono `ctl:ChoiceBox` legata con `Value`, mai `<ComboBox`: quella di serie, senza il suo valore nell'elenco, lo cancella
+  dai dati appena si apre la schermata.
+- Una colonna `Auto` e uno `StackPanel` orizzontale misurano i figli senza limite: niente va a capo né si accorcia, e l'ultimo
+  pulsante esce dalla finestra. `IsVisible` legato a un percorso che può essere null vuole `FallbackValue=False`.
+- Una pagina è più alta della finestra: la scritta che risponde a un gesto prende `beh:InSight.WhenShown="True"` (le `settingserror`
+  ce l'hanno dallo stile), o chi ha premuto in fondo non vede che qualcosa non è riuscito.
+- Un controllo che disegna testo da sé prende il carattere da `TextElement.GetFontFamily(this)`, mai `FontFamily.Default`.
 
 ## 9. Come si lavora
 
 - **Branch**: si lavora su un branch; il merge in `main` lo esegue l'autore (da una sessione Claude l'aggiornamento di
   `main` è bloccato). L'hook `guard-main.js` legge il branch *prima* del comando: cambiare branch in una chiamata separata.
 - Aggiornato un `.md` → commit e push subito sul branch di lavoro.
+- **Attrezzi** (`tools/`, Python senza dipendenze): `suite.py` compila e lancia le prove come la CI, Presentation anche in `en_US`
+  (`veloci`, `data`, `ui`, o `ui <Classe>…`), e dice solo i rossi; `strings.py <file.tsv>` scrive una stringa nei due `.resx` e nell'accessor.
 - **Hook del progetto** (`.claude/hooks/`): niente commit o push su `main`; niente modifiche a mano ai file generati da
   EF; cancellare i dati dell'utente (cartella dati, `.recbak`) chiede conferma.
 - **Stringhe**: `Strings.resx` + `Strings.it.resx` + accessor in `src/Recordum.Presentation/Resources/Strings.Designer.cs`,
   che è mantenuto a mano e si edita **solo via shell** (l'hook `guard-generated.js` blocca Edit/Write sui `*.Designer.cs`).
 - **Piani**: decisioni, interfacce, obblighi di test e trappole — non codice da ricopiare. Ogni onda si chiude con una
   review dell'intero branch (trova ciò che le review per task non vedono) e con la CI verde.
-- **Macchine**: Fedora (sviluppo quotidiano), VM Windows (WPF e controlli a schermo), Mac secondario. Cosa viaggia e cosa
+- **Macchine**: Fedora (sviluppo quotidiano), VM Windows (controlli a schermo), Mac secondario. Cosa viaggia e cosa
   no: `docs/dev-environment-sync.md`. Il plugin `superpowers` va installato su ogni macchina.
 
 ## 10. Build, test, CI
@@ -149,17 +180,35 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 export DOTNET_ROOT="$HOME/.dotnet" PATH="$HOME/.dotnet:$HOME/.dotnet/tools:$PATH"   # Linux, SDK utente
 dotnet build Recordum.slnx -p:EnableWindowsTargeting=true
 dotnet test tests/Recordum.Data.Tests --filter "Category!=WindowsOnly"                # Linux
-dotnet test tests/Recordum.WPF.Tests -- xUnit.ParallelizeTestCollections=false         # solo Windows, serializzata
 ```
 
 - **Mai `-p:UseAppHost=false` da riga di comando**: è già il default in `Directory.Build.props`, e da riga di comando
   rompe `Recordum.UI.Tests` (xunit v3 vuole l'apphost). RID per host (win-x64 / linux-x64), `SelfContained=false`.
 - Versioni dei pacchetti **esatte** in `Directory.Packages.props` (niente wildcard: SEC-1 è nato da uno). EF Core 10.
 - `TreatWarningsAsErrors` è globale: un warning nuovo rompe la build.
-- **CI** (`.github/workflows/ci.yml`): job Linux (suite portabili) e Windows (tutte, WPF serializzata); i PNG headless negli
-  artefatti; i push di sola documentazione non la fanno partire. I test di prestazioni (`Category=Performance`) non girano
-  in CI: su un runner condiviso i tempi oscillano; si eseguono in locale. Un push che tocca `.github/workflows/` vuole lo scope
-  `workflow` nel token di `gh`.
+- **Android (fuori da `Recordum.slnx`)**: `dotnet build src/Recordum.Android/Recordum.Android.csproj -c Release` (default
+  `RecordumRid=android-arm64`, `-p:RecordumRid=android-x64` per emulatore; mai `-r` sulla soluzione).
+  - **Installazione**: `scripts/android/install-phone.sh` (Windows: `install-phone.ps1`) chiede conferma di «Backup ora»,
+    esige un solo device `adb`, lancia `dotnet clean -c Release` prima di `dotnet publish -c Release` (`publish` rifiuta
+    `--no-incremental`, e l'incrementale dopo modifiche al solo manifest ha dato `UnsatisfiedLinkError` su `n_onCreate`),
+    verifica il manifest con `check-manifest.sh` e aggiorna con `adb install -r` (**mai `adb uninstall`**: cancella i dati).
+  - **Firma**: la chiave del dogfooding sta **fuori dal repo** (`~/.local/share/recordum-signing/recordum-dogfood.jks`,
+    alias `recordum`, creata con `create-signing-key.sh`); `install-phone.sh` legge la password con `secret-tool lookup
+    service recordum-signing` (Windows: `%LOCALAPPDATA%\Recordum\signing\recordum-dogfood.jks` + `.pass.dpapi`). Chiave
+    diversa → `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+  - **Trappole `.csproj`/APK**: `<Using Remove="Android.App;Android.Widget;Android.OS;Android.Runtime;Android.Content;Android.Views" />`
+    contro collisioni con Avalonia; `GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"` su **tutti** i
+    `ProjectReference` (anche i transitivi, sennò `NETSDK1047`) più `NoWarn` `CS8012`; Debug APK pesa il doppio (~44 vs
+    ~20,8 MiB: sul telefono solo Release firmata `*-Signed.apk` da `publish/`); `check-manifest.sh` controlla il manifest
+    **unito** (`*/android/manifest/AndroidManifest.xml` in `obj/Release`, vietati `INTERNET` e `CAMERA`, obbligatorio
+    `android:allowBackup="false"`); con poca RAM su `illink` fare `dotnet build-server shutdown` e compilare da sola con
+    `UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0`.
+- **CI** (`.github/workflows/ci.yml`): job `linux` (suite portabili), `windows` (le stesse più `WindowsOnly`; in tutti e due la suite UI
+  gira in quattro processi insieme, `telefono`, `abitudine`, `configura` e `resto`: una classe in una cartella nuova finisce in `resto` da sé) e `android`
+  (`ubuntu-latest`, `dotnet workload install android`, JDK 21 `temurin`, `dotnet build src/Recordum.Android/Recordum.Android.csproj -c Release`,
+  `check-manifest.sh`); PNG headless negli artefatti; i push di sola documentazione non la fanno partire. I test di
+  prestazioni (`Category=Performance`) non girano in CI: su un runner condiviso i tempi oscillano; si eseguono in locale.
+  Un push che tocca `.github/workflows/` vuole lo scope `workflow` nel token di `gh`.
 - La regola `Backup*/` del `.gitignore` di Visual Studio esclude qualunque cartella `Backups/`.
 - VM Windows su Google Drive: `git status` può mostrare file modificati che non lo sono; si sblocca con
   `git checkout -- <file>`.

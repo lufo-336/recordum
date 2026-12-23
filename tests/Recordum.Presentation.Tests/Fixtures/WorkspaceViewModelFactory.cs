@@ -8,10 +8,14 @@ public sealed class FakeSubjectScreenFactory : ISubjectScreenFactory
     public int CreatedCount { get; private set; }
     public List<TrackingDisposable> Scopes { get; } = [];
 
+    /// <summary>I nodi che ogni schermata creata qui trova quando si carica.</summary>
+    public List<Core.Models.HabitNode> Known { get; } = [];
+
     public SubjectScreen Create()
     {
         CreatedCount++;
-        var screen = HabitScreenViewModelFactory.Create().Vm;
+        var (screen, nodes) = HabitScreenViewModelFactory.Create();
+        foreach (var node in Known) nodes.Store[node.Id] = node;
         var scope = new TrackingDisposable();
         Scopes.Add(scope);
         return new SubjectScreen(screen, scope);

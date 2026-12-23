@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
+             x:Class="Recordum.UI.Views.Backup.RestorePreviewView"
+             x:DataType="vm:RestoreDialogViewModel">
+  <!-- Che cosa c'è nel backup, prima di ripristinarlo: la stessa sul computer e sul telefono. -->
+  <Border Classes="settingsnote" Margin="0">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="PreviewTitleText" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"
+                 Text="{CompiledBinding PreviewTitle}"/>
+      <ItemsControl x:Name="PreviewRowsList" ItemsSource="{CompiledBinding PreviewRows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:RestorePreviewRow">
+            <Grid ColumnDefinitions="150,*" Margin="0,1">
+              <TextBlock Text="{CompiledBinding Label}" Opacity="0.75"/>
+              <TextBlock Grid.Column="1" Text="{CompiledBinding Value}"/>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ItemsControl x:Name="WarningsList" ItemsSource="{CompiledBinding Warnings}" IsVisible="{CompiledBinding Warnings.Count}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Margin="0,2" Text="{CompiledBinding}"/>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -3,6 +3,7 @@ using FluentAssertions;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Time;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.Quick;
 using Xunit;
@@ -23,7 +24,7 @@ public class ActionQuickActionHandlerTests
 
         var recorded = await sut.ExecuteAsync(habitId, null);
 
-        recorded.Should().BeTrue();
+        recorded.Handled.Should().BeTrue();
         cs.LastRecord!.HabitNodeId.Should().Be(habitId);
         cs.LastRecord.CompletedAt.Should().Be(clock.UtcNow.UtcDateTime);
         cs.LastRecord.IsRetroactive.Should().BeFalse();
@@ -44,7 +45,7 @@ public class ActionQuickActionHandlerTests
         // "ieri" per l'abitudine = 2026-05-19 (il suo oggi è il 20).
         var recorded = await sut.ExecuteAsync(habitId, new DateOnly(2026, 5, 19));
 
-        recorded.Should().BeTrue();
+        recorded.Handled.Should().BeTrue();
         var noon = new DateTimeOffset(2026, 5, 19, 12, 0, 0, TimeSpan.FromHours(2));
         cs.LastRecord!.CompletedAt.Should().Be(noon.UtcDateTime);
         cs.LastRecord.CompletedAtMs.Should().Be(noon.ToUnixTimeMilliseconds());
@@ -104,7 +105,7 @@ public class ActionQuickActionHandlerTests
 
         var handled = await sut.ExecuteAsync(habitId, null);
 
-        handled.Should().BeTrue();
+        handled.Handled.Should().BeTrue();
         confirm.Calls.Should().Be(0);
         cs.RecordCalls.Should().Be(1);
         cs.DeleteCalls.Should().BeEmpty();
@@ -125,10 +126,11 @@ public class ActionQuickActionHandlerTests
 
         var handled = await InCulture("it-IT", () => sut.ExecuteAsync(habitId, null).AsTask());
 
-        handled.Should().BeTrue("la schermata non si apre");
+        handled.Handled.Should().BeTrue("la schermata non si apre");
         confirm.Calls.Should().Be(1);
         confirm.LastTitle.Should().Be("Togliere la spunta?");
         confirm.LastMessage.Should().Be("La registrazione di oggi viene cancellata.");
+        confirm.LastConfirmLabel.Should().Be(InCulture("it-IT", () => Strings.Confirm_Uncheck));
         cs.DeleteCalls.Should().Equal(latest.Id);
         cs.Store.Keys.Should().BeEquivalentTo([older.Id, other.Id]);
         cs.RecordCalls.Should().Be(0);
@@ -146,7 +148,7 @@ public class ActionQuickActionHandlerTests
 
         var handled = await sut.ExecuteAsync(habitId, null);
 
-        handled.Should().BeTrue("anche il no resta nella Home: la schermata non si apre");
+        handled.Handled.Should().BeTrue("anche il no resta nella Home: la schermata non si apre");
         confirm.Calls.Should().Be(1);
         cs.DeleteCalls.Should().BeEmpty();
         cs.RecordCalls.Should().Be(0);
@@ -155,7 +157,7 @@ public class ActionQuickActionHandlerTests
 
     [Theory]
     [InlineData("it-IT", "La registrazione di mercoledì 20 maggio viene cancellata.")]
-    [InlineData("en-US", "The record of Wednesday May 20 is deleted.")]
+    [InlineData("en-US", "The record of Wednesday, May 20 is deleted.")]
     public async Task Removal_on_a_past_day_leaves_today_alone(string culture, string message)
     {
         var habitId = Guid.NewGuid();
@@ -168,7 +170,7 @@ public class ActionQuickActionHandlerTests
 
         var handled = await InCulture(culture, () => sut.ExecuteAsync(habitId, new DateOnly(2026, 5, 20)).AsTask());
 
-        handled.Should().BeTrue();
+        handled.Handled.Should().BeTrue();
         confirm.LastMessage.Should().Be(message);
         cs.DeleteCalls.Should().Equal(yesterday.Id);
         cs.Store.Should().ContainKey(today.Id);
@@ -211,12 +213,12 @@ public class CounterQuickActionHandlerTests
         var cs = new FakeCompletionService();
         var metrics = new FakeMetricDefinitionService(); // no metrics → bare tap counter
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
-        var sut = new CounterQuickActionHandler(cs, metrics, clock, new FakeResetTimeResolver());
+        var sut = new CounterQuickActionHandler(cs, metrics, clock, new FakeResetTimeResolver(), new FakeHabitConfigService(), new FakeActiveTimerService());
         var habitId = Guid.NewGuid();
 
         var recorded = await sut.ExecuteAsync(habitId, null);
 
-        recorded.Should().BeTrue();
+        recorded.Handled.Should().BeTrue();
         cs.LastRecord!.HabitNodeId.Should().Be(habitId);
         cs.LastRecord.CompletedAt.Should().Be(clock.UtcNow.UtcDateTime);
         cs.LastValues.Should().BeNull(); // occorrenza nuda: nessun CompletionValue
@@ -228,17 +230,19 @@ public class CounterQuickActionHandlerTests
         var cs = new FakeCompletionService();
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero), Rome);
         var resolver = new FakeResetTimeResolver(new DayBoundary(Rome, new TimeOnly(5, 0)));
-        var sut = new CounterQuickActionHandler(cs, new FakeMetricDefinitionService(), clock, resolver);
+        var sut = new CounterQuickActionHandler(cs, new FakeMetricDefinitionService(), clock, resolver, new FakeHabitConfigService(), new FakeActiveTimerService());
         var habitId = Guid.NewGuid();
 
         var recorded = await sut.ExecuteAsync(habitId, new DateOnly(2026, 5, 20));
 
-        recorded.Should().BeTrue();
+        recorded.Handled.Should().BeTrue();
         var noon = new DateTimeOffset(2026, 5, 20, 12, 0, 0, TimeSpan.FromHours(2));
         cs.LastRecord!.HabitNodeId.Should().Be(habitId);
         cs.LastRecord.CompletedAt.Should().Be(noon.UtcDateTime);
         cs.LastRecord.IsRetroactive.Should().BeTrue();
         cs.LastValues.Should().BeNull();
+        recorded.IsRetroactive.Should().BeTrue();
+        recorded.Day.Should().Be(new DateOnly(2026, 5, 20));   // TEL5-25 (b): il foglietto dice il conteggio di quel giorno
     }
 
     [Fact]
@@ -249,11 +253,11 @@ public class CounterQuickActionHandlerTests
         var habitId = Guid.NewGuid();
         var m = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "count", Type = MetricType.Integer, SortOrder = 0 };
         metrics.Store[m.Id] = m;
-        var sut = new CounterQuickActionHandler(cs, metrics, new FakeClock(), new FakeResetTimeResolver());
+        var sut = new CounterQuickActionHandler(cs, metrics, new FakeClock(), new FakeResetTimeResolver(), new FakeHabitConfigService(), new FakeActiveTimerService());
 
         var recorded = await sut.ExecuteAsync(habitId, null);
 
-        recorded.Should().BeFalse(); // con campi il +1 cieco non ha senso: apri la schermata
+        recorded.Handled.Should().BeFalse(); // con campi il +1 cieco non ha senso: apri la schermata
         cs.LastRecord.Should().BeNull();
     }
 
@@ -265,11 +269,11 @@ public class CounterQuickActionHandlerTests
         var habitId = Guid.NewGuid();
         var m = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "count", Type = MetricType.Integer, SortOrder = 0 };
         metrics.Store[m.Id] = m;
-        var sut = new CounterQuickActionHandler(cs, metrics, new FakeClock(), new FakeResetTimeResolver());
+        var sut = new CounterQuickActionHandler(cs, metrics, new FakeClock(), new FakeResetTimeResolver(), new FakeHabitConfigService(), new FakeActiveTimerService());
 
         var recorded = await sut.ExecuteAsync(habitId, new DateOnly(2025, 12, 31));
 
-        recorded.Should().BeFalse();
+        recorded.Handled.Should().BeFalse();
         cs.LastRecord.Should().BeNull();
     }
 }
@@ -286,7 +290,7 @@ public class OpenScreenQuickActionHandlerTests
 
         var recorded = await sut.ExecuteAsync(Guid.NewGuid(), null);
 
-        recorded.Should().BeFalse();
+        recorded.Handled.Should().BeFalse();
         sut.HabitType.Should().Be(type);
     }
 }

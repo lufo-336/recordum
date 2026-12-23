@@ -1,0 +1,53 @@
+<UserControl xmlns:sec="using:Recordum.UI.Controls"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.Backup"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             x:Class="Recordum.UI.Phone.PhoneBackupView"
+             x:DataType="vm:BackupDialogViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="16" Spacing="8">
+      <TextBlock Classes="settingslead" Text="{x:Static res:Strings.Backup_Create_Lead}"/>
+      <TextBlock Classes="fieldlabel" Margin="0,8,0,0" Text="{x:Static res:Strings.Backup_Create_Path}"/>
+      <TextBlock Name="DestinationText" TextWrapping="Wrap"
+                 Text="{CompiledBinding Destination}"
+                 IsVisible="{CompiledBinding Destination, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      <TextBlock Name="NoDestinationText" TextWrapping="Wrap"
+                 Foreground="{DynamicResource Brush.TextMuted}"
+                 Text="{x:Static res:Strings.Phone_Backup_NoDestination}"
+                 IsVisible="{CompiledBinding Destination, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+      <Button Name="ChooseDestinationButton"
+              Content="{x:Static res:Strings.Phone_Backup_ChooseDestination}"
+              Command="{CompiledBinding BrowseCommand}"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              VerticalContentAlignment="Center"
+              MinHeight="44"/>
+
+      <TextBlock Classes="fieldlabel" Margin="0,8,0,0" Text="{x:Static res:Strings.Backup_Create_Passphrase}"/>
+      <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●"
+               Text="{CompiledBinding Passphrase, Mode=TwoWay}"
+               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Passphrase}"/>
+      <TextBlock Classes="fieldlabel" Margin="0,4,0,0" Text="{x:Static res:Strings.Backup_Create_Confirm}"/>
+      <sec:SecretTextBox Name="ConfirmBox" PasswordChar="●"
+               Text="{CompiledBinding ConfirmPassphrase, Mode=TwoWay}"
+               AutomationProperties.Name="{x:Static res:Strings.Backup_Create_Confirm}"/>
+      <TextBlock Name="HintText" Classes="settingshint" AutomationProperties.LiveSetting="Polite"
+                 Text="{CompiledBinding PassphraseHint}"
+                 IsVisible="{CompiledBinding PassphraseHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      <TextBlock Name="ErrorText" TextWrapping="Wrap"
+                 Foreground="{DynamicResource Brush.Danger}"
+                 Text="{CompiledBinding ErrorMessage}"
+                 IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      <Button Name="RunButton" Classes="primary" Margin="0,8,0,0"
+              Content="{x:Static res:Strings.Backup_Create_Run}"
+              Command="{CompiledBinding RunCommand}"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              VerticalContentAlignment="Center"
+              MinHeight="44"/>
+      <TextBlock Name="RunningText" Classes="settingshint" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{CompiledBinding IsRunning}" Text="{x:Static res:Strings.Backup_Create_Running}"/>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

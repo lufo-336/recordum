@@ -55,7 +55,7 @@ public sealed partial class AbstinencePeriodRowViewModel : ObservableObject, IDi
             Clock.Start(period.StartedAtMs);
             DurationDisplay = string.Empty; // shown live via Clock.Display
 #pragma warning disable CA1863 // Ctor not called repeatedly
-            SinceDisplay = string.Format(CultureInfo.CurrentCulture, Strings.Abstinence_Since, start.ToString("d", CultureInfo.CurrentCulture));
+            SinceDisplay = string.Format(CultureInfo.CurrentCulture, Strings.Abstinence_Since, DayText.ShortYear(start));
 #pragma warning restore CA1863
             RelapsedOnDisplay = string.Empty;
         }
@@ -68,9 +68,9 @@ public sealed partial class AbstinencePeriodRowViewModel : ObservableObject, IDi
             // a same-day attempt reads "3:20:00", a multi-day one "2g 6:14:09" (not a calendar-day count).
             DurationDisplay = DurationFormat.FormatStopwatch(endInstant - startInstant);
 #pragma warning disable CA1863 // Ctor not called repeatedly
-            RelapsedOnDisplay = string.Format(CultureInfo.CurrentCulture, Strings.Abstinence_RelapsedOn, end.ToString("d MMM", CultureInfo.CurrentCulture));
+            RelapsedOnDisplay = string.Format(CultureInfo.CurrentCulture, Strings.Abstinence_RelapsedOn, DayText.Short(end));
 #pragma warning restore CA1863
-            SinceDisplay = $"{start.ToString("d", CultureInfo.CurrentCulture)} → {end.ToString("d", CultureInfo.CurrentCulture)}";
+            SinceDisplay = DayText.Range(start, end);
         }
     }
 
@@ -78,7 +78,7 @@ public sealed partial class AbstinencePeriodRowViewModel : ObservableObject, IDi
     private async Task DeleteAsync()
     {
         var ok = await _confirm.ConfirmAsync(
-            Strings.Abstinence_DeleteConfirm_Title, Strings.Abstinence_DeleteConfirm_Message).ConfigureAwait(true);
+            Strings.Abstinence_DeleteConfirm_Title, Strings.Abstinence_DeleteConfirm_Message, Strings.Confirm_Delete).ConfigureAwait(true);
         if (!ok) return;
         Clock.Stop();
         await _abstinence.DeletePeriodAsync(_period.Id).ConfigureAwait(true);

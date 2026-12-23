@@ -34,13 +34,13 @@
       <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Archive}"
                 Command="{CompiledBinding ArchiveCommand}"
                 IsVisible="{CompiledBinding ShowArchive}"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.Archive}"/></MenuItem.Icon></MenuItem>
-      <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Unarchive}"
+      <MenuItem Header="{CompiledBinding UnarchiveLabel}"
                 Command="{CompiledBinding UnarchiveCommand}"
                 IsVisible="{CompiledBinding ShowUnarchive}"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.Archive}"/></MenuItem.Icon></MenuItem>
       <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_SoftDelete}"
                 Command="{CompiledBinding SoftDeleteCommand}"
                 IsVisible="{CompiledBinding ShowSoftDelete}" Classes="danger"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.Trash2}"/></MenuItem.Icon></MenuItem>
-      <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Restore}"
+      <MenuItem Header="{CompiledBinding RestoreLabel}"
                 Command="{CompiledBinding RestoreCommand}"
                 IsVisible="{CompiledBinding ShowRestore}"><MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource Icon.RotateCcw}"/></MenuItem.Icon></MenuItem>
       <MenuItem Header="{x:Static res:Strings.Home_ContextMenu_Purge}"
@@ -51,7 +51,7 @@
 
   <Panel>
     <ctl:GroupFrames Slices="{CompiledBinding FrameSlices}"/>
-    <Border Classes="habitblock"
+    <Border x:Name="Block" Classes="habitblock"
             Margin="{CompiledBinding Converter={x:Static conv:RowCardMarginConverter.Instance}}"
             Classes.selected="{CompiledBinding IsSelected}"
             Classes.droptarget="{CompiledBinding IsDropTarget}"
@@ -61,7 +61,8 @@
       <Panel>
       <!-- La tinta: il colore pieno all'opacità del tema, sopra il pannello (stile in RowCardStyles.axaml). -->
       <Border Classes="tint"/>
-      <Grid x:Name="MenuHost"
+      <!-- Il fondo trasparente si lascia cliccare: senza, il tasto destro trovava il menu solo sopra una scritta. -->
+      <Grid x:Name="MenuHost" Background="Transparent"
             ColumnDefinitions="Auto,*,Auto,Auto,Auto">
         <Rectangle Grid.Column="0"
                    Width="{StaticResource Layout.AccentBarWidth}"
@@ -87,7 +88,7 @@
           <Panel Grid.Column="2" VerticalAlignment="Center">
             <TextBlock Text="{CompiledBinding Name}"
                        FontSize="{StaticResource FontSize.Body}" FontWeight="Medium"
-                       TextTrimming="CharacterEllipsis"
+                       TextTrimming="CharacterEllipsis" beh:TrimmedText.ShowsTip="True"
                        Foreground="{DynamicResource Brush.Text}"
                        IsVisible="{CompiledBinding !IsRenaming}"/>
             <TextBox Text="{CompiledBinding PendingName, Mode=TwoWay}"
@@ -99,36 +100,95 @@
 
         <TextBlock Grid.Column="2" Classes="keyfigure"
                    Classes.zero="{CompiledBinding IsKeyFigureZero}"
+                   Classes.live="{CompiledBinding IsSessionClock}"
                    Margin="8,0,8,0" VerticalAlignment="Center"
-                   FontSize="{StaticResource FontSize.Small}" FontWeight="Medium"
-                   Foreground="{DynamicResource Brush.TextMuted}"
+                   FontSize="{StaticResource FontSize.Small}" FontFeatures="+tnum"
                    Text="{CompiledBinding KeyFigureText}"
                    ToolTip.Tip="{CompiledBinding HabitType, Converter={x:Static conv:HabitTypeLabelConverter.Instance}}"
                    IsVisible="{CompiledBinding ShowKeyFigure}"/>
 
         <!-- "reset 5:00": il giorno di questa abitudine finisce piu' tardi di quello dell'app, l'ultima casella e' ancora ieri. -->
-        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Stretch">
           <TextBlock x:Name="ResetPending" Margin="0,0,8,0" VerticalAlignment="Center"
                      FontSize="{StaticResource FontSize.Small}"
                      Foreground="{DynamicResource Brush.TextFaint}"
                      Text="{CompiledBinding ResetPendingText}"
                      ToolTip.Tip="{CompiledBinding ResetPendingTip}"
                      IsVisible="{CompiledBinding IsDayBehindApp}"/>
-          <ctl:HeatmapStrip Margin="0,0,8,0" VerticalAlignment="Center"
-                            Kind="{CompiledBinding StripVisual}"
-                            Fractions="{CompiledBinding StripFractions}"
-                            Values="{CompiledBinding StripCells}"
-                            AccentColor="{CompiledBinding ColorHex}"
-                            ToolTip.Tip="{CompiledBinding HabitType, Converter={x:Static conv:HabitTypeLabelConverter.Instance}}"/>
+          <Panel Margin="0,0,8,0" VerticalAlignment="Stretch">
+            <ctl:HeatmapStrip VerticalAlignment="Center"
+                              Kind="{CompiledBinding StripVisual}"
+                              Fractions="{CompiledBinding StripFractions}"
+                              Values="{CompiledBinding StripCells}"
+                              AccentColor="{CompiledBinding ColorHex}"
+                              ToolTip.Tip="{CompiledBinding HabitType, Converter={x:Static conv:HabitTypeLabelConverter.Instance}}"/>
+            <Button x:Name="TodayIncrement" Classes="todayincrement"
+                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Command="{CompiledBinding QuickActionCommand}"
+                    IsVisible="{CompiledBinding ShowTodayIncrement}"
+                    ToolTip.Tip="{x:Static res:Strings.Home_TodayIncrement_Tip}"
+                    AutomationProperties.Name="{x:Static res:Strings.Home_TodayIncrement_Tip}">
+              <Border x:Name="TodayIncrementBox"
+                      BorderThickness="1.5"
+                      BorderBrush="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"
+                      Background="Transparent">
+                <Panel>
+                  <Border x:Name="TodayIncrementCoverPane"
+                          IsVisible="{CompiledBinding TodayIncrementIsEmpty}"
+                          Background="{DynamicResource Brush.Pane}"/>
+                  <Border x:Name="TodayIncrementCoverTint"
+                          Classes="todaytint"
+                          IsVisible="{CompiledBinding TodayIncrementIsEmpty}"
+                          Background="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+                  <!-- Il «+» è l'icona Lucide (come gli altri comandi). Quello piccolo sta su un dischetto del colore del
+                       fondo: sulla cella piena dei «Segni» il colore dell'abitudine lo cancellava (review del 2026-12-14). -->
+                  <Border x:Name="TodayIncrementMarkDisc" Background="{DynamicResource Brush.Pane}" CornerRadius="5" Padding="1.5"
+                          HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-4,0"
+                          IsVisible="{CompiledBinding !TodayIncrementIsEmpty}">
+                    <Path x:Name="TodayIncrementMark" Data="{StaticResource Icon.Plus}" Width="7" Height="7" Stretch="Uniform"
+                          StrokeThickness="2.2" StrokeLineCap="Round"
+                          Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+                  </Border>
+                  <Path x:Name="TodayIncrementEmptyMark" Data="{StaticResource Icon.Plus}" Width="9" Height="9" Stretch="Uniform"
+                        StrokeThickness="2" StrokeLineCap="Round"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"
+                        IsVisible="{CompiledBinding TodayIncrementIsEmpty}"/>
+                </Panel>
+              </Border>
+            </Button>
+          </Panel>
         </StackPanel>
 
-        <Button x:Name="QuickLog" Grid.Column="4" Classes="quicklog" Classes.done="{CompiledBinding IsQuickLogDone}" Margin="0,0,7,0" VerticalAlignment="Center"
-                ToolTip.Tip="{x:Static res:Strings.Home_QuickAction_Tip}"
-                Command="{CompiledBinding QuickActionCommand}"
-                IsVisible="{CompiledBinding CanQuickAction}">
-          <Path Data="{CompiledBinding HabitType, Converter={x:Static conv:QuickLogIconConverter.Instance}}"
-                Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
-        </Button>
+        <Grid x:Name="CommandsHost" Grid.Column="4" VerticalAlignment="Center">
+          <Button x:Name="QuickLog" Classes="quicklog" Classes.done="{CompiledBinding IsQuickLogDone}"
+                  AutomationProperties.Name="{x:Static vm:HomeRowViewModel.QuickLogName}"
+                  VerticalAlignment="Center" HorizontalAlignment="Left"
+                  ctl:KeyTip.Tip="{x:Static res:Strings.Home_QuickAction_Tip}"
+                  Command="{CompiledBinding QuickActionCommand}"
+                  IsVisible="{CompiledBinding ShowQuickLogButton}">
+            <Path Data="{CompiledBinding QuickLogGlyph, Converter={x:Static conv:QuickLogIconConverter.Instance}}"
+                  Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+          </Button>
+          <Button x:Name="SessionToggle" Classes="quicklog sessiontoggle"
+                  VerticalAlignment="Center" HorizontalAlignment="Left"
+                  AutomationProperties.Name="{CompiledBinding SessionToggleName}"
+                  Command="{CompiledBinding SessionToggleCommand}"
+                  IsVisible="{CompiledBinding ShowSessionToggle}">
+            <Path Data="{CompiledBinding SessionToggleGlyph, Converter={x:Static conv:QuickLogIconConverter.Instance}}"
+                  Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:OnHabitBrushConverter.Instance}}"/>
+          </Button>
+          <!-- Archivio e Cestino: al posto dei comandi per registrare, quello che la riporta in Home. -->
+          <Button x:Name="BringBack" Classes="quicklog"
+                  VerticalAlignment="Center" HorizontalAlignment="Left"
+                  ToolTip.Tip="{CompiledBinding BringBackLabel}"
+                  AutomationProperties.Name="{CompiledBinding BringBackLabel}"
+                  Command="{CompiledBinding BringBackCommand}"
+                  IsVisible="{CompiledBinding ShowBringBack}">
+            <Path Data="{StaticResource Icon.RotateCcw}"
+                  Stroke="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+          </Button>
+        </Grid>
       </Grid>
       </Panel>
     </Border>

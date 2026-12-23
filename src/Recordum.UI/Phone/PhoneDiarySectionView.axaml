@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Recordum.Presentation.Resources"
+             xmlns:conv="using:Recordum.UI.Converters"
+             xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen.Journal"
+             xmlns:notes="using:Recordum.Presentation.ViewModels.HabitScreen.Notes"
+             x:Class="Recordum.UI.Phone.PhoneDiarySectionView"
+             x:DataType="vm:JournalQuickEntryViewModel">
+  <!-- Sezione Diario in PhoneHabitView quando il gesto è Diario: elenco voci del giorno in sola lettura con tag e
+       miniature (nessun DiaryEditor / AvaloniaEdit sul telefono); "Modifica" apre PhoneDiaryPage. -->
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="16,6,16,12" Spacing="10">
+      <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}"
+                 Text="{x:Static res:Strings.Diario_QuickEntry_Today}"/>
+      <TextBlock x:Name="EmptyText" Foreground="{DynamicResource Brush.TextMuted}"
+                 Text="{x:Static res:Strings.Diario_QuickEntry_Empty}"
+                 IsVisible="{CompiledBinding !Entries.Count}"/>
+      <ItemsControl x:Name="EntriesList" ItemsSource="{CompiledBinding Entries}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:JournalEntryRowViewModel">
+            <Border Padding="0,10" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border}">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{CompiledBinding TimeDisplay}" FontSize="{DynamicResource FontSize.Small}"
+                           Foreground="{DynamicResource Brush.TextMuted}"/>
+
+                <TextBlock Text="{CompiledBinding Text}" TextWrapping="Wrap"
+                           FontFamily="{DynamicResource Font.Serif}"
+                           FontSize="{DynamicResource FontSize.Body}"
+                           Foreground="{DynamicResource Brush.Text}"
+                           Tapped="OnEntryBodyTapped"/>
+
+                <ItemsControl ItemsSource="{CompiledBinding TagChips}" IsVisible="{CompiledBinding TagChips.Count}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TagChip">
+                      <Border Classes="tag-chip" Classes.property="{CompiledBinding IsProperty}" Classes.inline="{CompiledBinding !IsProperty}">
+                        <TextBlock Text="{CompiledBinding Name}" FontSize="{DynamicResource FontSize.Small}"/>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ItemsControl ItemsSource="{CompiledBinding Photos}" IsVisible="{CompiledBinding Photos.Count}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="notes:AttachmentViewModel">
+                      <Panel Width="64" Height="64" Margin="0,0,6,6">
+                        <Border CornerRadius="6" ClipToBounds="True" IsVisible="{CompiledBinding !ShowsPlaceholder}">
+                          <Image Stretch="UniformToFill" Source="{CompiledBinding Thumbnail, Converter={x:Static conv:BytesToBitmapConverter.Instance}}"/>
+                        </Border>
+                        <Border CornerRadius="6" Background="{DynamicResource Brush.Surface}" IsVisible="{CompiledBinding ShowsPlaceholder}"
+                                ToolTip.Tip="{x:Static res:Strings.Diario_Photo_Missing}"
+                                AutomationProperties.Name="{x:Static res:Strings.Diario_Photo_Missing}">
+                          <Path Data="{StaticResource Icon.ImageOff}" Width="24" Height="24" Stretch="Uniform"
+                                StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
+                                Stroke="{DynamicResource Brush.TextMuted}"/>
+                        </Border>
+                      </Panel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button x:Name="EditButton" Classes="ghost" MinHeight="44" Padding="10,6"
+                          Content="{x:Static res:Strings.Diario_QuickEntry_Edit}"
+                          IsEnabled="{CompiledBinding !$parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).IsInserting}"
+                          Click="OnEditClick"/>
+                  <Button x:Name="DeleteButton" Classes="ghost" MinHeight="44" Padding="10,6"
+                          Content="{x:Static res:Strings.Diario_QuickEntry_Delete}"
+                          Command="{CompiledBinding $parent[ItemsControl].((vm:JournalQuickEntryViewModel)DataContext).DeleteCommand}"
+                          CommandParameter="{CompiledBinding}"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

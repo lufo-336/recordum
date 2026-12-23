@@ -2,24 +2,100 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:vm="using:Recordum.Presentation.ViewModels.HabitEditor.Sections"
-             xmlns:core="using:Recordum.Core.Enums"
+             xmlns:g="using:Recordum.Presentation.ViewModels.Goals"
+             xmlns:conv="using:Recordum.UI.Converters"
              xmlns:s="using:Recordum.UI.Views.HabitEditor.Sections"
+             xmlns:c="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.HabitEditor.Sections.GoalSectionView"
              x:DataType="vm:GoalSectionViewModel">
+  <UserControl.Styles>
+    <!-- Caselle una sotto l'altra: sul telefono ognuna ha l'altezza di un dito (HomeRowsMetrics.TouchTarget). -->
+    <Style Selector="CheckBox[(c|HomeRowsMetrics.Touch)=True]">
+      <Setter Property="MinHeight" Value="{x:Static c:HomeRowsMetrics.TouchTarget}"/>
+    </Style>
+    <!-- Il tema tiene il quadratino in cima: in una riga più alta finirebbe sopra il suo testo. -->
+    <Style Selector="CheckBox[(c|HomeRowsMetrics.Touch)=True] /template/ Grid#RootGrid > Grid">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+  </UserControl.Styles>
+  <!-- Di un'abitudine il traguardo basta: il resto ha già una risposta. Di un gruppo basta la casella: si parte da «tutte, ogni
+       giorno» e si cambia ciò che serve. Quello che una scelta chiede compare sotto di lei. -->
   <StackPanel Spacing="4">
-    <TextBlock Text="{x:Static res:Strings.Editor_Field_GoalName}" Foreground="{DynamicResource Brush.TextMuted}"/>
-    <TextBox x:Name="GoalNameBox" Text="{CompiledBinding GoalName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-    <TextBlock Text="{x:Static res:Strings.Editor_Field_Target}" Foreground="{DynamicResource Brush.TextMuted}"/>
-    <TextBox x:Name="TargetBox" HorizontalAlignment="Left" MinWidth="120"
-             Text="{CompiledBinding TargetValue, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
-    <TextBlock Text="{x:Static res:Strings.Editor_Field_Period}" Foreground="{DynamicResource Brush.TextMuted}"/>
-    <ComboBox x:Name="PeriodBox" ItemsSource="{x:Static s:GoalSectionView.PeriodTypes}"
-              SelectedItem="{CompiledBinding PeriodType, Mode=TwoWay}" HorizontalAlignment="Stretch">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="core:GoalPeriodType">
-          <TextBlock Text="{CompiledBinding, Converter={x:Static s:GoalSectionView.PeriodLabel}}"/>
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
+    <StackPanel x:Name="GroupGoalPanel" Spacing="4" IsVisible="{CompiledBinding IsGroup}">
+      <CheckBox x:Name="GroupGoalToggle" Content="{x:Static res:Strings.Editor_Goal_Group_Toggle}" IsChecked="{CompiledBinding IsOn, Mode=TwoWay}"/>
+      <TextBlock Classes="help" Margin="28,0,0,4" Text="{x:Static res:Strings.Editor_Goal_Group_Help}"/>
+    </StackPanel>
+    <StackPanel x:Name="GoalFields" Spacing="4" IsVisible="{CompiledBinding ShowsFields}">
+      <StackPanel x:Name="TargetPanel" Spacing="4" IsVisible="{CompiledBinding !IsGroup}">
+        <TextBlock Text="{x:Static res:Strings.Editor_Field_Target}" Foreground="{DynamicResource Brush.TextMuted}"/>
+        <DockPanel>
+          <TextBox x:Name="TargetBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_Target}" Width="120"
+                   Text="{CompiledBinding TargetValue, Mode=TwoWay, UpdateSourceTrigger=LostFocus, Converter={x:Static conv:SheetNumberConverter.Fractional}}"/>
+          <TextBlock x:Name="TargetUnit" Text="{CompiledBinding TargetUnit}" Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+      </StackPanel>
+      <StackPanel x:Name="GroupRulePanel" Spacing="4" IsVisible="{CompiledBinding IsGroup}">
+        <TextBlock Text="{x:Static res:Strings.Editor_Goal_Habits}" Foreground="{DynamicResource Brush.TextMuted}"/>
+        <ItemsControl x:Name="GoalHabitsList" ItemsSource="{CompiledBinding Habits.Items}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="g:GoalHabitViewModel">
+              <CheckBox IsChecked="{CompiledBinding Counts, Mode=TwoWay}" AutomationProperties.Name="{CompiledBinding AccessibleName}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+                  <TextBlock Grid.Column="1" Text="{CompiledBinding Name}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  <TextBlock Grid.Column="2" Text="{CompiledBinding Subgroup}" MaxWidth="140" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                             FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"/>
+                </Grid>
+              </CheckBox>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="NewHabitsHelp" Classes="help" Text="{CompiledBinding Habits.NewOnesHelp}"/>
+        <StackPanel x:Name="HowManyPanel" Spacing="4" IsVisible="{CompiledBinding Habits.ShowsHowMany}">
+          <TextBlock Text="{x:Static res:Strings.Editor_Goal_HowMany}" Foreground="{DynamicResource Brush.TextMuted}"/>
+          <c:ChoiceBox x:Name="HowManyBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Goal_HowMany}" HorizontalAlignment="Stretch"
+                       ItemsSource="{CompiledBinding Habits.HowManyOptions}" SelectedItem="{CompiledBinding Habits.HowMany, Mode=TwoWay}"
+                       DisplayMemberBinding="{CompiledBinding Label}"/>
+          <TextBlock Classes="help" Text="{x:Static res:Strings.Editor_Goal_HowMany_Help}"/>
+        </StackPanel>
+      </StackPanel>
+      <StackPanel x:Name="MeasurePanel" Spacing="4" IsVisible="{CompiledBinding ShowsMeasures}">
+        <TextBlock Text="{x:Static res:Strings.Editor_Goal_Measure}" Foreground="{DynamicResource Brush.TextMuted}"/>
+        <c:ChoiceBox x:Name="MeasureBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Goal_Measure}" HorizontalAlignment="Stretch"
+                     ItemsSource="{CompiledBinding Measures}" SelectedItem="{CompiledBinding Measure, Mode=TwoWay}"
+                     DisplayMemberBinding="{CompiledBinding Name}"/>
+      </StackPanel>
+      <TextBlock Text="{x:Static res:Strings.Editor_Field_Period}" Foreground="{DynamicResource Brush.TextMuted}"/>
+      <c:ChoiceBox x:Name="PeriodBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_Period}" HorizontalAlignment="Stretch"
+                   ItemsSource="{x:Static vm:GoalSectionViewModel.Periods}" SelectedItem="{CompiledBinding Period, Mode=TwoWay}"
+                   DisplayMemberBinding="{CompiledBinding Converter={x:Static s:GoalSectionView.PeriodLabel}}"/>
+      <StackPanel x:Name="DaysPanel" Spacing="4" IsVisible="{CompiledBinding AsksDays}">
+        <TextBlock Text="{x:Static res:Strings.Editor_Goal_HowManyDays}" Foreground="{DynamicResource Brush.TextMuted}"/>
+        <TextBox x:Name="RollingDaysBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Goal_HowManyDays}" HorizontalAlignment="Left" Width="120"
+                 Text="{CompiledBinding RollingDays, Mode=TwoWay, UpdateSourceTrigger=LostFocus, Converter={x:Static conv:OptionalIntConverter.Instance}}"/>
+      </StackPanel>
+      <Grid x:Name="DatesPanel" ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4" IsVisible="{CompiledBinding AsksDates}">
+        <TextBlock Text="{x:Static res:Strings.Period_From}" Foreground="{DynamicResource Brush.TextMuted}"/>
+        <CalendarDatePicker x:Name="StartPicker" Grid.Row="1" MinWidth="0" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static res:Strings.Period_From}"
+                            SelectedDate="{CompiledBinding PeriodStart, Mode=TwoWay, Converter={x:Static conv:DayToDateConverter.Instance}}"/>
+        <TextBlock Grid.Column="1" Text="{x:Static res:Strings.Period_To}" Foreground="{DynamicResource Brush.TextMuted}"/>
+        <CalendarDatePicker x:Name="EndPicker" Grid.Row="1" Grid.Column="1" MinWidth="0" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static res:Strings.Period_To}"
+                            SelectedDate="{CompiledBinding PeriodEnd, Mode=TwoWay, Converter={x:Static conv:DayToDateConverter.Instance}}"/>
+      </Grid>
+      <StackPanel x:Name="TargetDaysPanel" Spacing="4" IsVisible="{CompiledBinding AsksTargetDays}">
+        <TextBlock Text="{x:Static res:Strings.Editor_Field_Target}" Foreground="{DynamicResource Brush.TextMuted}"/>
+        <DockPanel>
+          <TextBox x:Name="TargetDaysBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_Target}" Width="120"
+                   Text="{CompiledBinding TargetValue, Mode=TwoWay, UpdateSourceTrigger=LostFocus, Converter={x:Static conv:SheetNumberConverter.Whole}}"/>
+          <TextBlock x:Name="TargetDaysUnit" Text="{CompiledBinding TargetUnit}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+        </DockPanel>
+      </StackPanel>
+      <TextBlock Text="{x:Static res:Strings.Editor_Field_GoalName}" Foreground="{DynamicResource Brush.TextMuted}"/>
+      <TextBox x:Name="GoalNameBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_GoalName}" PlaceholderText="{CompiledBinding NamePlaceholder}"
+               Text="{CompiledBinding GoalName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+      <Button x:Name="RemoveGoalButton" Classes="ghost" Content="{x:Static res:Strings.Editor_Goal_Remove}" HorizontalAlignment="Left" Padding="8,4" Margin="-8,4,0,0"
+              Command="{CompiledBinding RemoveGoalCommand}" IsVisible="{CompiledBinding CanRemoveHere}"/>
+    </StackPanel>
   </StackPanel>
 </UserControl>

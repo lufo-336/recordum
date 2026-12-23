@@ -33,18 +33,29 @@ public class DataAndBackupPageTests
 
     private sealed class YesDialog(bool answer) : IConfirmationDialog
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(answer);
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) => Task.FromResult(answer);
     }
 
     private sealed class FixedFolder(string? path) : IFolderPicker
     {
+        public bool IsAvailable => true;
         public Task<string?> PickFolderAsync(string? initialFolder) => Task.FromResult(path);
     }
 
     private sealed class RecordingOpener : IFolderOpener
     {
+        public bool IsAvailable => true;
         public readonly List<string> Opened = [];
         public Task OpenAsync(string folder) { Opened.Add(folder); return Task.CompletedTask; }
+    }
+
+    private sealed class MemoryKeys(string? key = null) : IAutoBackupKeyStore
+    {
+        public string? Key { get; private set; } = key;
+        public bool HasKey() => Key is not null;
+        public void WriteKey(string passphrase) => Key = passphrase;
+        public void DeleteKey() => Key = null;
+        public string? ReadKey() => Key;
     }
 
     private sealed class RecordingLauncher : ISettingsWindowLauncher
@@ -62,92 +73,140 @@ public class DataAndBackupPageTests
         });
 
     private static async Task<(SettingsWindow Window, DataAndBackupPageViewModel Vm)> OpenAsync(
-        IServiceProvider scopeProvider, bool? showDeviceKey = null, ThemeVariant? variant = null, double width = 640)
+        IServiceProvider services, ThemeVariant? variant = null, double width = 640)
     {
-        var real = scopeProvider.GetRequiredService<DataAndBackupPageViewModel>();
-        var vm = showDeviceKey is null || showDeviceKey == real.ShowDeviceKey ? real
-            : new DataAndBackupPageViewModel(real.Settings, real.History, scopeProvider.GetRequiredService<IBackupDialogLauncher>(),
-                scopeProvider.GetRequiredService<ISecretStore>(), scopeProvider.GetRequiredService<IConfirmationDialog>(), real.Photos, showDeviceKey.Value);
-        await vm.LoadAsync();
-        var window = new SettingsWindow { DataContext = vm, Width = width };
-        if (variant is not null) window.RequestedThemeVariant = variant;
-        window.Show();
-        PrivateDbHost.Pump();
-        return (window, vm);
+        var (window, _) = await SettingsHarness.OpenAsync(services, SettingsCategoryId.Backup, variant, width);
+        return (window, (DataAndBackupPageViewModel)SettingsHarness.ViewModel(window).Page!);
     }
 
     private static T Find<T>(Window w, string name) where T : Control =>
         w.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
     [AvaloniaFact]
-    public async Task Page_shows_the_four_parts_and_the_device_key_row_follows_the_composition()
+    public async Task Page_shows_the_automatic_backup_the_three_commands_and_the_history()
     {
         var host = NewHost("set-parts", new FakeSecrets(true));
         await using var scope = host.Provider.CreateAsyncScope();
-        var (window, _) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
+        var (window, _) = await OpenAsync(scope.ServiceProvider);
         try
         {
-            Find<CheckBox>(window, "EnabledBox").IsVisible.Should().BeTrue();
+            Find<ToggleSwitch>(window, "EnabledBox").IsVisible.Should().BeTrue();
             Find<Button>(window, "BackupNowButton").IsVisible.Should().BeTrue();
             Find<Button>(window, "RestoreButton").IsVisible.Should().BeTrue();
+            Find<Button>(window, "ExportAllButton").IsEffectivelyVisible.Should().BeTrue();
             Find<ItemsControl>(window, "HistoryList").IsVisible.Should().BeTrue();
-            Find<StackPanel>(window, "DeviceKeyPanel").IsEffectivelyVisible.Should().BeTrue();
-        }
-        finally { window.Close(); }
-
-        var (windows, _) = await OpenAsync(scope.ServiceProvider, showDeviceKey: false);
-        try { Find<StackPanel>(windows, "DeviceKeyPanel").IsEffectivelyVisible.Should().BeFalse(); }
-        finally { windows.Close(); }
-    }
-
-    [AvaloniaFact]
-    public async Task Forget_turns_the_remembered_line_into_not_remembered_and_deletes_the_key()
-    {
-        var secrets = new FakeSecrets(true);
-        var host = NewHost("set-forget", secrets);
-        await using var scope = host.Provider.CreateAsyncScope();
-        var (window, vm) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
-        try
-        {
-            Find<Button>(window, "ForgetButton").IsEnabled.Should().BeTrue();
-            await vm.ForgetDeviceKeyCommand.ExecuteAsync(null);
-            PrivateDbHost.Pump();
-            secrets.DbKeyPresent.Should().BeFalse();
-            Find<TextBlock>(window, "DeviceKeyText").Text.Should().Be(Recordum.Presentation.Resources.Strings.Settings_DeviceKey_NotRemembered);
-            Find<Button>(window, "ForgetButton").IsEnabled.Should().BeFalse();
         }
         finally { window.Close(); }
     }
 
     [AvaloniaFact]
-    public async Task Off_warning_is_visible_when_enabled_without_a_readable_passphrase()
+    public async Task Switched_off_it_hides_its_choices_and_on_without_a_passphrase_it_warns()
     {
-        var host = NewHost("set-warn", new FakeSecrets(false));
+        var host = NewHost("set-warn", more: s => s.AddSingleton<IAutoBackupKeyStore>(new MemoryKeys()));
         await using var scope = host.Provider.CreateAsyncScope();
-        var (window, vm) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
+        var (window, vm) = await OpenAsync(scope.ServiceProvider);
         try
         {
-            vm.Settings.IsEnabled = false;
+            var toggle = Find<ToggleSwitch>(window, "EnabledBox");
+            toggle.IsChecked = false;
             PrivateDbHost.Pump();
-            Find<TextBlock>(window, "OffWarning").IsVisible.Should().BeFalse();
-            vm.Settings.IsEnabled = true;   // nessuna passphrase nel deposito di prova
+            Find<Border>(window, "OffWarning").IsEffectivelyVisible.Should().BeFalse();
+            Find<TextBox>(window, "FrequencyBox").IsEffectivelyVisible.Should().BeFalse();
+
+            toggle.IsChecked = true;
             PrivateDbHost.Pump();
-            Find<TextBlock>(window, "OffWarning").IsVisible.Should().BeTrue();
+            Find<Border>(window, "OffWarning").IsEffectivelyVisible.Should().BeTrue();
+            Find<TextBlock>(window, "OffWarningText").Text.Should().Be(Recordum.Presentation.Resources.Strings.Backup_Settings_InertWarning);
+            Find<TextBox>(window, "FrequencyBox").IsEffectivelyVisible.Should().BeTrue();
+            Find<Recordum.UI.Controls.SettingRow>(window, "TryRow").IsEffectivelyVisible.Should().BeFalse("senza passphrase non può riuscire");
+
+            await vm.Settings.PendingWrite;
+            (await scope.ServiceProvider.GetRequiredService<IAppSettingService>().GetAsync("backup.auto.enabled")).Should().Be("true");
         }
         finally { window.Close(); }
     }
 
     [AvaloniaFact]
-    public async Task Passphrase_fields_have_accessible_names()
+    public async Task A_number_is_saved_when_leaving_its_field_and_an_empty_one_goes_back()
     {
-        var host = NewHost("set-a11y", new FakeSecrets(false));
+        var host = NewHost("set-numbers");
         await using var scope = host.Provider.CreateAsyncScope();
-        var (window, _) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
+        var (window, vm) = await OpenAsync(scope.ServiceProvider);
         try
         {
-            AutomationProperties.GetName(Find<TextBox>(window, "PassphraseBox")).Should().Be(Recordum.Presentation.Resources.Strings.Backup_Create_Passphrase);
-            AutomationProperties.GetName(Find<TextBox>(window, "ConfirmBox")).Should().Be(Recordum.Presentation.Resources.Strings.Backup_Create_Confirm);
-            Find<TextBox>(window, "PassphraseBox").PasswordChar.Should().Be('●');
+            var settings = scope.ServiceProvider.GetRequiredService<IAppSettingService>();
+            var days = Find<TextBox>(window, "FrequencyBox");
+            var keep = Find<TextBox>(window, "RetentionBox");
+            days.Focus();
+            days.Text = "14";
+            (await settings.GetAsync("backup.auto.frequency_days")).Should().Be("7", "sta ancora scrivendo");
+            keep.Focus();
+            PrivateDbHost.Pump();
+            await vm.Settings.PendingWrite;
+            (await settings.GetAsync("backup.auto.frequency_days")).Should().Be("14");
+
+            keep.Text = string.Empty;
+            days.Focus();
+            PrivateDbHost.Pump();
+            keep.Text.Should().Be("8", "vuoto non è una scelta");
+            days.Text = "9999";
+            keep.Focus();
+            PrivateDbHost.Pump();
+            days.Text.Should().Be("365");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Setting_the_passphrase_happens_in_its_own_window_and_the_page_follows()
+    {
+        var keys = new MemoryKeys();
+        var host = NewHost("set-pass", more: s => s.AddSingleton<IAutoBackupKeyStore>(keys));
+        await using var scope = host.Provider.CreateAsyncScope();
+        var (window, vm) = await OpenAsync(scope.ServiceProvider);
+        Window? dialog = null;
+        ((AvaloniaBackupDialogLauncher)scope.ServiceProvider.GetRequiredService<IBackupDialogLauncher>()).WindowCreatedForTests += w => dialog = w;
+        try
+        {
+            var button = Find<Button>(window, "PassphraseButton");
+            button.Content.Should().Be(Recordum.Presentation.Resources.Strings.Backup_Settings_Passphrase_Set);
+            var setting = vm.Settings.SetPassphraseCommand.ExecuteAsync(null);
+            await SettingsHarness.WaitAsync(() => dialog is { IsVisible: true });
+
+            Find<TextBox>(dialog!, "PassphraseBox").Text = "correct horse battery";
+            Find<TextBox>(dialog!, "ConfirmBox").Text = "correct horse battery";
+            PrivateDbHost.Pump();
+            var save = Find<Button>(dialog!, "SaveButton");
+            save.IsEffectivelyEnabled.Should().BeTrue();
+            save.Command!.Execute(null);
+            await SettingsHarness.WaitAsync(() => setting.IsCompleted);
+
+            dialog!.IsVisible.Should().BeFalse("salvata: la finestrella si chiude da sola");
+            keys.Key.Should().Be("correct horse battery");
+            button.Content.Should().Be(Recordum.Presentation.Resources.Strings.Backup_Settings_Passphrase_Change);
+            Find<Border>(window, "OffWarning").IsEffectivelyVisible.Should().BeFalse();
+            Find<Button>(window, "TryButton").IsEffectivelyVisible.Should().BeTrue();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Trying_makes_a_real_backup_that_shows_up_in_the_history()
+    {
+        var host = NewHost("set-try", more: s => s.AddSingleton<IAutoBackupKeyStore>(new MemoryKeys("correct horse battery")));
+        await using var scope = host.Provider.CreateAsyncScope();
+        var (window, vm) = await OpenAsync(scope.ServiceProvider);
+        try
+        {
+            Find<TextBlock>(window, "HistoryEmpty").IsEffectivelyVisible.Should().BeTrue();
+            Find<Button>(window, "TryButton").Command!.Execute(null);
+            await SettingsHarness.WaitAsync(() => vm.History.Rows.Count == 1);
+
+            var row = vm.History.Rows[0];
+            File.Exists(row.Path).Should().BeTrue();
+            row.Kind.Should().Be("Auto");
+            Find<TextBlock>(window, "HistoryEmpty").IsEffectivelyVisible.Should().BeFalse();
+            Find<Recordum.UI.Controls.SettingRow>(window, "TryRow").Hint.Should().Be(Recordum.Presentation.Resources.Strings.Backup_Settings_TestCreated);
         }
         finally { window.Close(); }
     }
@@ -157,7 +216,7 @@ public class DataAndBackupPageTests
     {
         var host = NewHost("set-browse", new FakeSecrets(false), s => s.AddSingleton<IFolderPicker>(new FixedFolder("/data/mine")));
         await using var scope = host.Provider.CreateAsyncScope();
-        var (window, vm) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
+        var (window, vm) = await OpenAsync(scope.ServiceProvider);
         try
         {
             var button = Find<Button>(window, "BrowseFolderButton");
@@ -188,7 +247,7 @@ public class DataAndBackupPageTests
             Id = Guid.NewGuid(), CreatedAt = new DateTime(2026, 10, 19, 12, 0, 0, DateTimeKind.Utc), Kind = "Manual",
             Path = Path.Combine(dir, "a.recbak"), SizeBytes = 1, SchemaVersion = "2.19", AppVersion = "1.0.0",
         });
-        var (window, vm) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true);
+        var (window, vm) = await OpenAsync(scope.ServiceProvider);
         try
         {
             var button = Find<Button>(window, "OpenFolderButton");
@@ -209,14 +268,68 @@ public class DataAndBackupPageTests
         finally { window.Close(); }
     }
 
-    [AvaloniaTheory]
-    [InlineData("Light")]
-    [InlineData("Dark")]
-    public async Task At_640_px_no_visible_control_leaves_the_window(string variant)
+    /// <summary>Con un backup al giorno l'elenco è lungo: chi preme in fondo non vedeva la risposta, che sta in cima all'elenco.</summary>
+    [AvaloniaFact]
+    public async Task What_did_not_work_at_the_end_of_a_long_history_is_brought_into_sight()
     {
-        var host = NewHost("set-fit-" + variant, new FakeSecrets(true));
+        using var _ = TestCulture.Pin();
+        var host = NewHost("set-long", more: s => s.AddSingleton<IFolderOpener>(new RecordingOpener()));
         await using var scope = host.Provider.CreateAsyncScope();
-        var (window, _) = await OpenAsync(scope.ServiceProvider, showDeviceKey: true,
+        var gone = Path.Combine(scope.ServiceProvider.GetRequiredService<IBackupStoragePaths>().BackupsDirectory, "tolta");
+        for (var i = 0; i < 25; i++)
+            await scope.ServiceProvider.GetRequiredService<IBackupLogService>().RecordAsync(new BackupLog
+            {
+                Id = Guid.NewGuid(), Kind = "Auto", Path = Path.Combine(gone, $"auto-{i}.recbak"), SizeBytes = 1, SchemaVersion = "2.23", AppVersion = "1.0.0",
+            });
+        var (window, vm) = await OpenAsync(scope.ServiceProvider);
+        try
+        {
+            await SettingsHarness.WaitAsync(() => vm.History.Rows.Count == 25);
+            window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "PageScroll").ScrollToEnd();
+            PrivateDbHost.Pump();
+            var message = Find<TextBlock>(window, "HistoryMessage");
+
+            for (var again = 0; again < 2; again++)
+            {
+                await vm.History.OpenFolderCommand.ExecuteAsync(vm.History.Rows[^1]);
+                for (var i = 0; i < 3; i++) PrivateDbHost.Pump();
+                message.IsEffectivelyVisible.Should().BeTrue();
+                message.TranslatePoint(default, window)!.Value.Y.Should().BeInRange(1, window.ClientSize.Height - message.Bounds.Height, "volta {0}", again + 1);
+                window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "PageScroll").ScrollToEnd();
+                PrivateDbHost.Pump();
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    private static async Task SeedHistoryAsync(IServiceProvider services, PrivateDbHost host)
+    {
+        // TimestampInterceptor stampiglia CreatedAt con l'orologio: la data si dà spostandolo.
+        var folder = services.GetRequiredService<IBackupStoragePaths>().BackupsDirectory;
+        Directory.CreateDirectory(folder);
+        foreach (var (day, kind, bytes) in new[] { (1, "Auto", 2_310_144L), (8, "Auto", 2_416_640L), (11, "Manual", 2_466_000L) })
+        {
+            host.Clock.Now = new DateTimeOffset(2026, 3, day, 20, 15, 0, TimeSpan.Zero);
+            await services.GetRequiredService<IBackupLogService>().RecordAsync(new BackupLog
+            {
+                Id = Guid.NewGuid(), Kind = kind, Path = Path.Combine(folder, $"{kind.ToLowerInvariant()}-202603{day:00}-201500.recbak"),
+                SizeBytes = bytes, SchemaVersion = "2.21", AppVersion = "1.0.0",
+            });
+        }
+        host.Clock.Now = new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Light", false)]
+    [InlineData("Dark", false)]
+    [InlineData("Light", true)]
+    public async Task At_the_smallest_size_no_visible_control_leaves_the_window(string variant, bool full)
+    {
+        using var _ = TestCulture.Pin();
+        var host = NewHost("set-fit-" + variant, more: s => s.AddSingleton<IAutoBackupKeyStore>(new MemoryKeys(full ? "x" : null)));
+        await using var scope = host.Provider.CreateAsyncScope();
+        if (full) await SeedHistoryAsync(scope.ServiceProvider, host);
+        var (window, _) = await OpenAsync(scope.ServiceProvider,
             variant: variant == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
         try
         {
@@ -225,15 +338,36 @@ public class DataAndBackupPageTests
             // 39260061925), su Linux il percorso del test è corto. Lo si fissa lungo per provarlo ovunque.
             Find<TextBox>(window, "FolderBox").PlaceholderText = @"C:\Users\runneradmin\AppData\Local\Temp\recordum-ui-set-fit-3f2a9c1e7b4d4e0f9a8b6c5d4e3f2a1b\Backups";
             PrivateDbHost.Pump();
-            var controls = window.GetVisualDescendants().Where(c => c is TextBlock or Button or TextBox or CheckBox or ItemsControl)
-                .Cast<Control>().Where(c => c.IsEffectivelyVisible && c.Bounds.Width > 0).ToList();
-            controls.Should().NotBeEmpty();
-            foreach (var c in controls)
-            {
-                var origin = c.TranslatePoint(default, window)!.Value;
-                origin.X.Should().BeGreaterThanOrEqualTo(-0.5, $"{c.GetType().Name} {c.Name}");
-                (origin.X + c.Bounds.Width).Should().BeLessThanOrEqualTo(640.5, $"{c.GetType().Name} {c.Name}");
-            }
+            SettingsHarness.NothingSticksOut(window);
+            ScreenshotProbeTests.Capture(window, $"settings-data-backup-small-{(full ? "full-" : "")}{variant.ToLowerInvariant()}");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public async Task Data_and_backup_png(string variant)
+    {
+        using var _ = TestCulture.Pin();
+        var host = NewHost("set-bk-png-" + variant, more: s => s.AddSingleton<IAutoBackupKeyStore>(new MemoryKeys("x")));
+        await using var scope = host.Provider.CreateAsyncScope();
+        await SeedHistoryAsync(scope.ServiceProvider, host);
+        var (window, _) = await SettingsHarness.OpenAsync(scope.ServiceProvider, SettingsCategoryId.Backup,
+            variant == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light, height: 980);
+        try
+        {
+            SettingsHarness.NothingSticksOut(window);
+            // Un campo e un pulsante stanno accanto al loro titolo, non sotto, quando lo spazio c'è.
+            var box = Find<TextBox>(window, "FrequencyBox");
+            var title = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == Recordum.Presentation.Resources.Strings.Backup_Settings_Frequency);
+            box.TranslatePoint(default, window)!.Value.X.Should().BeGreaterThan(title.TranslatePoint(default, window)!.Value.X + title.Bounds.Width);
+            // L'interruttore finisce dove finiscono gli altri comandi: Fluent gli lasciava accanto il posto della scritta.
+            var track = Find<ToggleSwitch>(window, "EnabledBox").GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SwitchKnobBounds");
+            (track.TranslatePoint(default, window)!.Value.X + track.Bounds.Width).Should().BeApproximately(
+                box.TranslatePoint(default, window)!.Value.X + box.Bounds.Width, 1);
+            window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Name == "PathText").Should().HaveCount(3)
+                .And.OnlyContain(t => t.Bounds.Height < 24, "il percorso sta su una riga sola");
             ScreenshotProbeTests.Capture(window, "settings-data-backup-" + variant.ToLowerInvariant());
         }
         finally { window.Close(); }

@@ -69,6 +69,8 @@ public partial class ColorSwatchPicker : UserControl
     private readonly TextBlock _recentLabel = Label(Strings.ColorPicker_Recent, new Thickness(0, 14, 0, 6));
     private readonly WrapPanel _recent = new() { Name = "RecentGrid", ItemSpacing = Gap, LineSpacing = Gap };
     private readonly WrapPanel _favorites = new();
+    // Chi non li tiene (la linea di un grafico) non li offre: il pulsante non farebbe niente.
+    private readonly DockPanel _favoritesHeader = new() { Name = "FavoritesHeader", Margin = new Thickness(0, 10, 0, 2), IsVisible = false };
     private readonly TextBox _hex = new() { Name = "HexBox", Width = 84, MaxLength = 7, FontFamily = new FontFamily("Consolas, DejaVu Sans Mono, monospace") };
     private readonly Border _preview = new() { Width = 24, Height = 24, Margin = new Thickness(8, 0, 0, 0), CornerRadius = new CornerRadius(5) };
     private readonly StackPanel _previewSection = new() { Name = "PreviewSection", Margin = new Thickness(0, 14, 0, 0), Spacing = 6, IsVisible = false };
@@ -76,7 +78,7 @@ public partial class ColorSwatchPicker : UserControl
     private readonly RowPreview _previewDark = new() { Variant = ThemeVariant.Dark };
     private readonly StackPanel _advanced = new() { Name = "AdvancedPanel", IsVisible = false };
     private readonly Button _advancedToggle = new() { Name = "AdvancedToggle" };
-    private readonly Avalonia.Controls.Shapes.Path _chevron = new() { Width = 12, Height = 12, Stretch = Stretch.Uniform, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round };
+    private readonly Avalonia.Controls.Shapes.Path _chevron = new() { MaxWidth = 12, MaxHeight = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Stretch = Stretch.Uniform, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round };
 
     public ColorSwatchPicker()
     {
@@ -125,12 +127,11 @@ public partial class ColorSwatchPicker : UserControl
         AutomationProperties.SetName(add, Strings.ColorPicker_AddFavorite);
         add.Click += (_, _) => { if (AddFavoriteCommand is { } cmd && cmd.CanExecute(Color)) cmd.Execute(Color); };
 
-        var favHeader = new DockPanel { Margin = new Thickness(0, 10, 0, 2) };
         var favLabel = Label(Strings.ColorPicker_Favorites);
         DockPanel.SetDock(favLabel, Dock.Left);
         DockPanel.SetDock(add, Dock.Right);
-        favHeader.Children.Add(favLabel);
-        favHeader.Children.Add(add);
+        _favoritesHeader.Children.Add(favLabel);
+        _favoritesHeader.Children.Add(add);
 
         AutomationProperties.SetName(_hex, Strings.ColorPicker_Hex);
         _hex.LostFocus += (_, _) => CommitHex();
@@ -145,7 +146,7 @@ public partial class ColorSwatchPicker : UserControl
         _advanced.Children.Add(new Border { Margin = new Thickness(0, 6, 0, 0), Child = _hsv });
         _advanced.Children.Add(Label(Strings.ColorPicker_Shades, new Thickness(0, 12, 0, 4)));
         _advanced.Children.Add(_shades);
-        _advanced.Children.Add(favHeader);
+        _advanced.Children.Add(_favoritesHeader);
         _advanced.Children.Add(_favorites);
         _advanced.Children.Add(new StackPanel
         {
@@ -204,6 +205,7 @@ public partial class ColorSwatchPicker : UserControl
         base.OnPropertyChanged(change);
         if (change.Property == ColorProperty) Refresh();
         else if (change.Property == PreviewNameProperty) UpdatePreview();
+        else if (change.Property == AddFavoriteCommandProperty) _favoritesHeader.IsVisible = change.NewValue is not null;
         else if (change.Property == RecentColorsProperty)
         {
             Watch(change.OldValue as INotifyCollectionChanged, change.NewValue as INotifyCollectionChanged, OnRecentChanged);

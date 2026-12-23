@@ -5,6 +5,13 @@
              x:Class="Recordum.UI.Views.HabitScreen.History.PeriodBarView"
              x:DataType="hvm:HistoryPeriodViewModel">
   <!-- Il periodo che comanda mappa ed elenco (direzione visiva §6.1): cinque periodi, ‹ etichetta ›, "Dal… al…", "Oggi". -->
+  <UserControl.Styles>
+    <!-- TEL5-20: col margine interno comune (11 px) a 360 px «Tutto» andava a capo; con 7 i cinque periodi stanno su una
+         riga e nessuna etichetta si taglia (misurato in PhoneHabitPageTests). Su schermi ancora più stretti va a capo. -->
+    <Style Selector="WrapPanel#Periods > RadioButton.segment">
+      <Setter Property="Padding" Value="7,4"/>
+    </Style>
+  </UserControl.Styles>
   <StackPanel Spacing="6">
     <WrapPanel x:Name="Periods" Orientation="Horizontal">
       <RadioButton Classes="segment" GroupName="period" x:Name="WeekPeriod" Content="{x:Static res:Strings.History_Period_Week}"
@@ -21,14 +28,14 @@
     <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
       <Button x:Name="PreviousButton" Width="28" Height="28" Padding="0" Command="{CompiledBinding PreviousCommand}"
               AutomationProperties.Name="{x:Static res:Strings.Calendar_Previous}" ToolTip.Tip="{x:Static res:Strings.Calendar_Previous}">
-        <Path Data="{StaticResource Icon.ChevronRight}" Width="12" Height="12" Stretch="Uniform" Stroke="{DynamicResource Brush.Text}"
+        <Path Data="{StaticResource Icon.ChevronRight}" MaxWidth="12" MaxHeight="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource Brush.Text}"
               StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" RenderTransform="scaleX(-1)" RenderTransformOrigin="50%,50%"/>
       </Button>
       <TextBlock Grid.Column="1" x:Name="PeriodLabel" Text="{CompiledBinding Label}" Margin="8,0" VerticalAlignment="Center"
                  FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis"/>
       <Button Grid.Column="2" x:Name="NextButton" Width="28" Height="28" Padding="0" Command="{CompiledBinding NextCommand}"
               AutomationProperties.Name="{x:Static res:Strings.Calendar_Next}" ToolTip.Tip="{x:Static res:Strings.Calendar_Next}">
-        <Path Data="{StaticResource Icon.ChevronRight}" Width="12" Height="12" Stretch="Uniform" Stroke="{DynamicResource Brush.Text}"
+        <Path Data="{StaticResource Icon.ChevronRight}" MaxWidth="12" MaxHeight="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource Brush.Text}"
               StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"/>
       </Button>
       <Button Grid.Column="3" x:Name="CustomButton" Classes="ghost" Margin="6,0,0,0" Padding="6,2"
@@ -38,9 +45,9 @@
             <StackPanel Spacing="8">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <TextBlock Text="{x:Static res:Strings.History_Custom_From}" VerticalAlignment="Center"/>
-                <CalendarDatePicker x:Name="CustomFrom"/>
+                <CalendarDatePicker x:Name="CustomFrom" AutomationProperties.Name="{x:Static res:Strings.History_Custom_From}"/>
                 <TextBlock Text="{x:Static res:Strings.History_Custom_To}" VerticalAlignment="Center"/>
-                <CalendarDatePicker x:Name="CustomTo"/>
+                <CalendarDatePicker x:Name="CustomTo" AutomationProperties.Name="{x:Static res:Strings.History_Custom_To}"/>
               </StackPanel>
               <Button x:Name="ApplyCustomButton" Classes="primary" HorizontalAlignment="Right"
                       Content="{x:Static res:Strings.Head_Confirm}" Click="OnApplyCustom"/>

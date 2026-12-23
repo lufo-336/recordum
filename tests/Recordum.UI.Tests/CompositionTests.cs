@@ -12,7 +12,6 @@ using Recordum.Core.Enums;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Charts;
-using Recordum.Presentation.ViewModels.DiagnosticInfo;
 using Recordum.Presentation.ViewModels.Export;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
@@ -55,7 +54,8 @@ public class CompositionTests
         scope.ServiceProvider.GetRequiredService<SettingsWindowViewModel>().Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<HabitBuilderViewModel>().Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<ExportDialogViewModel>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<DiagnosticInfoViewModel>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<AboutViewModel>().HasShortcuts.Should().BeTrue("il computer registra le sue scorciatoie");
+        scope.ServiceProvider.GetRequiredService<SecuritySettingsViewModel>().ConfirmsOnPage.Should().BeTrue("è la variante del computer");
         scope.ServiceProvider.GetRequiredService<TimerRecoveryService>().Should().NotBeNull();
     }
 
@@ -103,7 +103,7 @@ public class CompositionTests
         services.GetRequiredService<ISettingsWindowLauncher>().Should().NotBeNull();
         services.GetRequiredService<IExportDialogLauncher>().Should().NotBeNull();
         services.GetRequiredService<IOpenFileDialog>().Should().NotBeNull();
-        services.GetRequiredService<IClipboard>().Should().NotBeNull();
+        services.GetRequiredService<IClipboard>().Should().BeOfType<Recordum.UI.Services.AvaloniaClipboard>("«Copia i dettagli» deve copiare davvero");
         services.GetRequiredService<IEditorAvailability>().Should().NotBeNull();
     }
 

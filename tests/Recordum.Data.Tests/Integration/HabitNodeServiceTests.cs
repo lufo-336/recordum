@@ -37,6 +37,27 @@ public class HabitNodeServiceTests
         Assert.Equal("com.example.foo", saved.CreatedByPluginId);
     }
 
+    /// <summary>Un obiettivo senza nome proprio porta quello dell'abitudine (CR9): rinominata lei, il Dettaglio e gli export
+    /// mostravano il nome vecchio.</summary>
+    [Fact]
+    public async Task Renaming_a_habit_renames_the_goal_that_carries_its_name_and_no_other()
+    {
+        await using var fx = new DbFixture();
+        var svc = Svc(fx);
+        var id = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Acqua" });
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            db.Goals.Add(new Goal { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Acqua", TargetValue = 8, PeriodType = GoalPeriodType.Open });
+            db.Goals.Add(new Goal { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Estate", TargetValue = 9, PeriodType = GoalPeriodType.Open });
+            await db.SaveChangesAsync();
+        }
+
+        await svc.UpdateAsync(id, n => n.Name = "Bere");
+
+        await using var after = await fx.Factory.CreateDbContextAsync();
+        Assert.Equal(["Bere", "Estate"], (await after.Goals.OrderBy(g => g.TargetValue).ToListAsync()).Select(g => g.Name));
+    }
+
     [Fact]
     public async Task Update_throws_when_node_missing()
     {

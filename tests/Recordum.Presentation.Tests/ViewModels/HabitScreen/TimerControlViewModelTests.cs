@@ -69,6 +69,27 @@ public class TimerControlViewModelTests
         sut.ElapsedSeconds.Should().Be(0);
     }
 
+    // Onda 5, Task 4: ■ nel foglio "A serie" dà "Annulla" come ■ dalla riga e dalla striscia: il controllo dice chi si è
+    // fermato, con la sessione registrata e il timer di prima.
+    [Fact]
+    public async Task Stopping_announces_the_session_and_the_timer_to_undo()
+    {
+        var sut = CreateSut(out var ats, out _, out var clock);
+        var node = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Counter, Name = "Panca" };
+        await sut.SetContextAsync(node, new HabitConfig { HabitNodeId = node.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch });
+        await sut.StartCommand.ExecuteAsync(null);
+        Recordum.Presentation.ViewModels.Timer.SessionStoppedEventArgs? seen = null;
+        sut.SessionStopped += (_, e) => seen = e;
+
+        await sut.StopCommand.ExecuteAsync(null);
+
+        seen.Should().NotBeNull();
+        seen!.HabitNodeId.Should().Be(node.Id);
+        seen.HabitName.Should().Be("Panca");
+        seen.Stop.PreviousTimer.HabitNodeId.Should().Be(node.Id);
+        ats.Active.Should().BeEmpty();
+    }
+
     // F2a-11: il timer sparito senza evento (cancellato con l'abitudine) non deve lasciare il controllo
     // "in corso" né far uscire ActiveTimerNotFoundException dal comando.
     [Fact]
@@ -250,6 +271,8 @@ public class TimerControlViewModelTests
         public ValueTask PauseAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask ResumeAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<Completion> StopAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<Recordum.Core.Abstractions.Services.TimerStopResult> StopWithSnapshotAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<ActiveTimer> RestoreAsync(Recordum.Core.Abstractions.Services.ActiveTimerSnapshot s, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<int> StopWithoutRecordingAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask NextSegmentAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();
@@ -270,8 +293,80 @@ public class TimerControlViewModelTests
         public ValueTask PauseAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask ResumeAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<Completion> StopAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<Recordum.Core.Abstractions.Services.TimerStopResult> StopWithSnapshotAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<ActiveTimer> RestoreAsync(Recordum.Core.Abstractions.Services.ActiveTimerSnapshot s, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<int> StopWithoutRecordingAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask NextSegmentAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task ToggleCommand_starts_when_idle_and_stops_when_active()
+    {
+        var sut = CreateSut(out var ats, out _, out _);
+        var node = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Counter, Name = "Lettura" };
+        await sut.SetContextAsync(node, new HabitConfig { HabitNodeId = node.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch });
+
+        sut.ToggleCommand.CanExecute(null).Should().BeTrue();
+        await sut.ToggleCommand.ExecuteAsync(null);
+        sut.IsActive.Should().BeTrue();
+        ats.StartCalls.Should().ContainSingle();
+
+        sut.ToggleCommand.CanExecute(null).Should().BeTrue();
+        await sut.ToggleCommand.ExecuteAsync(null);
+        sut.IsActive.Should().BeFalse();
+        ats.StopCalls.Should().ContainSingle();
+    }
+
+    // Copre punto 9 della review: StartAsync ha guardia su IsActive anche invocato oltre CanExecute.
+    [Fact]
+    public async Task StartAsync_when_already_active_does_not_call_service()
+    {
+        var sut = CreateSut(out var ats, out _, out _);
+        var node = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Counter };
+        await sut.SetContextAsync(node, new HabitConfig { HabitNodeId = node.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch });
+        await sut.StartCommand.ExecuteAsync(null);
+
+        var act = async () => await sut.StartCommand.ExecuteAsync(null);
+
+        await act.Should().NotThrowAsync();
+        ats.StartCalls.Should().ContainSingle();
+    }
+
+    // Copre punto 9 della review: StopAsync ha guardia su !IsActive anche invocato oltre CanExecute.
+    [Fact]
+    public async Task StopAsync_when_not_active_does_not_call_service()
+    {
+        var sut = CreateSut(out var ats, out _, out _);
+        var node = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Counter };
+        await sut.SetContextAsync(node, new HabitConfig { HabitNodeId = node.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch });
+
+        await sut.StopCommand.ExecuteAsync(null);
+
+        ats.StopCalls.Should().BeEmpty();
+        sut.IsActive.Should().BeFalse();
+    }
+
+    // Copre punto 9 della review: TimerAlreadyActiveException in StartAsync viene catturata e risincronizza il timer attivo.
+    [Fact]
+    public async Task StartAsync_catches_TimerAlreadyActiveException_and_resyncs_active_timer()
+    {
+        var sut = CreateSut(out var ats, out _, out var clock);
+        var node = new HabitNode { Id = Guid.NewGuid(), HabitType = HabitType.Counter };
+        await sut.SetContextAsync(node, new HabitConfig { HabitNodeId = node.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch });
+        // Timer avviato altrove (es. riga Home) prima che il bus notifichi la pagina.
+        ats.Active.Add(new ActiveTimer
+        {
+            Id = Guid.NewGuid(),
+            HabitNodeId = node.Id,
+            TimerMode = TimerMode.Stopwatch,
+            StartedAtMs = clock.UtcNowMs - 5_000,
+        });
+
+        var act = async () => await sut.StartCommand.ExecuteAsync(null);
+
+        await act.Should().NotThrowAsync();
+        sut.IsActive.Should().BeTrue();
+        sut.ElapsedSeconds.Should().Be(5);
     }
 }

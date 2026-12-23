@@ -13,6 +13,15 @@
     <ProjectReference Include="..\Recordum.Plugins.Contracts\Recordum.Plugins.Contracts.csproj" />
   </ItemGroup>
 
+  <!-- Il carattere del diario viaggia dentro il motore: nel PDF le voci si leggono come nell'app, su qualunque macchina. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\Recordum.UI\Fonts\SourceSerif4-*.ttf" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Recordum.Plugins.ExportEngine.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="QuestPDF" />
     <PackageReference Include="SkiaSharp" />

@@ -38,7 +38,12 @@ public sealed class FakeCompletionService : ICompletionService
         LastRecord = draft;
         LastValues = values;
         LastSegments = segments;
-        if (values is not null) ValuesByCompletion[draft.Id] = values.ToList();
+        if (values is not null)
+        {
+            ValuesByCompletion[draft.Id] = values.ToList();
+            // Come il servizio vero: ListByHabitAsync restituisce le registrazioni coi loro valori.
+            draft.Values = values.ToList();
+        }
         return draft.Id;
     }
 
@@ -50,13 +55,27 @@ public sealed class FakeCompletionService : ICompletionService
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask DeleteAsync(Guid id, CancellationToken ct = default)
+    public List<(Guid Id, int? DurationSeconds, TimeOnly? NewTime)> CorrectSessionCalls { get; } = [];
+
+    /// <summary>Registra la chiamata e aggiorna solo la durata nello Store (l'ora la prova il servizio vero, in Data).</summary>
+    public ValueTask CorrectSessionAsync(Guid completionId, int? durationSeconds, TimeOnly? newTime, CancellationToken ct = default)
     {
+        Throw();
+        CorrectSessionCalls.Add((completionId, durationSeconds, newTime));
+        if (durationSeconds is { } d && Store.TryGetValue(completionId, out var c)) c.DurationSeconds = d;
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>Se valorizzato, <see cref="DeleteAsync"/> lo aspetta prima di cancellare (prove di rientro).</summary>
+    public Task? DeleteGate { get; set; }
+
+    public async ValueTask DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        if (DeleteGate is { } gate) await gate.ConfigureAwait(false);
         Throw();
         DeleteCalls.Add(id);
         Store.Remove(id);
         ValuesByCompletion.Remove(id);
-        return ValueTask.CompletedTask;
     }
 
     public ValueTask<Completion?> GetAsync(Guid id, CancellationToken ct = default)

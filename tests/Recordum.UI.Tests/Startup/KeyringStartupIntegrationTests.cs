@@ -8,6 +8,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Backup;
+using Recordum.Presentation.ViewModels.Settings;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Services;
 using Recordum.UI.Tests.Fixtures;
@@ -33,8 +34,12 @@ public class KeyringStartupIntegrationTests
 
     private sealed class YesDialog : IConfirmationDialog
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) => Task.FromResult(true);
     }
+
+    // Il ripristino porta solo le impostazioni che viaggiano (spec telefono §8.4): una chiave locale resterebbe quella di
+    // prima del ripristino e il segnaposto non direbbe niente.
+    private const string TravellingMarker = "monthly_summary_day";
 
     private static RecordumOptions Options(string dir) => RecordumOptions.Resolve([RecordumOptions.DataDirectoryArgument, dir], _ => null);
 
@@ -50,7 +55,7 @@ public class KeyringStartupIntegrationTests
         IDbKeyProvider? key = null;
         var window = false;
         if (state == DbUnlockState.NeedsPassphrase)
-            key = (await StoredKeyUnlock.RunAsync(unlock, state, StoredKeyUnlock.DefaultCap)).Provider;
+            key = (await StoredKeyUnlock.RunAsync(unlock, state, StoredKeyUnlock.DefaultCap, new FakeAppHead().MissingKeyringReason)).Provider;
         if (key is null)
         {
             window = true;
@@ -59,7 +64,7 @@ public class KeyringStartupIntegrationTests
             key = result.Provider!;
         }
 
-        var sp = AppComposition.BuildServices(options, key, secrets, configure);
+        var sp = AppComposition.BuildServices(options, key, secrets, new FakeAppHead(), configure);
         await AppComposition.InitializeAsync(sp);
         return new Start(sp, window);
     }
@@ -104,11 +109,12 @@ public class KeyringStartupIntegrationTests
 
             var second = await StartAsync(dir, RememberChoice.LeaveAsIs, s => s.AddSingleton<IConfirmationDialog>(new YesDialog()));
             second.UnlockWindowShown.Should().BeFalse("la chiave ricordata apre il database");
-            var page = ActivatorUtilities.CreateInstance<DataAndBackupPageViewModel>(second.Services, true);
-            await page.LoadAsync();
-            page.IsDeviceKeyRemembered.Should().BeTrue();
-            await page.ForgetDeviceKeyCommand.ExecuteAsync(null);
-            page.IsDeviceKeyRemembered.Should().BeFalse();
+            var security = second.Services.GetRequiredService<SecuritySettingsViewModel>();
+            await security.InitializeAsync();
+            security.CurrentMode.Should().Be(DeviceUnlockMode.Remembered);
+            await security.Opening.SelectCommand.ExecuteAsync(
+                security.Opening.Choices.Single(c => c.Value == (int)DeviceUnlockMode.PassphraseEachTime));
+            security.CurrentMode.Should().Be(DeviceUnlockMode.PassphraseEachTime);
             await StopAsync(second);
 
             var third = await StartAsync(dir, RememberChoice.LeaveAsIs);
@@ -143,12 +149,12 @@ public class KeyringStartupIntegrationTests
             second.UnlockWindowShown.Should().BeFalse();
             var sp = second.Services;
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            await sp.GetRequiredService<IAppSettingService>().SetAsync("test.marker", "before-backup");
+            await sp.GetRequiredService<IAppSettingService>().SetAsync(TravellingMarker, "3");
 
             var launcher = (AvaloniaBackupDialogLauncher)sp.GetRequiredService<IBackupDialogLauncher>();
             Avalonia.Controls.Window? shown = null;
             launcher.WindowCreatedForTests += w => shown = w;
-            var page = ActivatorUtilities.CreateInstance<DataAndBackupPageViewModel>(sp, true);
+            var page = sp.GetRequiredService<DataAndBackupPageViewModel>();
             await page.LoadAsync();
 
             // Impostazioni -> "Backup ora"
@@ -163,7 +169,7 @@ public class KeyringStartupIntegrationTests
             page.History.Rows.Should().ContainSingle();
 
             // dato cambiato dopo il backup: il restore deve riportare quello salvato
-            await sp.GetRequiredService<IAppSettingService>().SetAsync("test.marker", "after-backup");
+            await sp.GetRequiredService<IAppSettingService>().SetAsync(TravellingMarker, "5");
 
             // Impostazioni -> "Ripristina..."
             var restore = page.RestoreCommand.ExecuteAsync(null);
@@ -181,7 +187,7 @@ public class KeyringStartupIntegrationTests
             try
             {
                 fourth.UnlockWindowShown.Should().BeFalse("la chiave ricordata apre ancora il database ripristinato");
-                (await fourth.Services.GetRequiredService<IAppSettingService>().GetAsync("test.marker")).Should().Be("before-backup");
+                (await fourth.Services.GetRequiredService<IAppSettingService>().GetAsync(TravellingMarker)).Should().Be("3");
             }
             finally { await StopAsync(fourth); }
         }
@@ -190,7 +196,8 @@ public class KeyringStartupIntegrationTests
 
     private sealed class FixedSave(string path) : IBackupSaveFileDialog
     {
-        public Task<string?> PromptAsync(string defaultFileName, string filter) => Task.FromResult<string?>(path);
+        public Task<BackupSaveTarget?> PromptAsync(string defaultFileName, string filter) =>
+            Task.FromResult<BackupSaveTarget?>(BackupSaveTarget.Local(path));
     }
 
     private sealed class FixedOpen(string path) : IOpenFileDialog
