@@ -106,8 +106,8 @@ Review di agy sull'intero branch, giudicata da Claude riga per riga; `py -3 tool
 
 ## Task 7: sul Galaxy, con l'autore
 
-Prima: «Backup ora» sul telefono, e una copia della chiave di firma (`.jks` e la sua password) fuori dal PC. Poi, col suo sì,
-l'aggiornamento con `install-phone.ps1`.
+Prima: «Backup ora» sul telefono, e una copia della chiave di firma fuori dal PC: il file `.jks` e la sua password, che si rilegge come
+spiega la testa di `scripts/android/create-signing-key.ps1`. Poi, col suo sì, l'aggiornamento con `install-phone.ps1`.
 
 1. Scegliere i due file su Drive; riavviare il telefono; «Provalo» riesce ancora.
 2. «Provalo» due volte: su Drive due file con ore diverse. Si misurano durata e memoria.
