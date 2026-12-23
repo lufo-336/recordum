@@ -917,6 +917,9 @@ public sealed class NotificationNavigationRouter // nuovo: Review Focus 3
 
 ### Task 9: Cartella del selettore (`IExternalFolderStore` / SAF) e backup automatico dal telefono (§10.5 e §10.6)
 
+> **Superato il 2026-12-23** da `2026-12-23-backup-automatico-telefono.md`: non eseguirlo. Conta su una cartella di Drive scelta dal
+> telefono, che la spec di «Unisci» (§3) dà per non disponibile, e il codice del backup nel frattempo è cambiato.
+
 **Livello:** Opus o Sonnet (Claude — SAF `DocumentsContract` senza AndroidX, `BackupScheduler`/`BackupService`, pulizia
 `SecureWipe`, ritenzione e guardia `SyncCatalog`; **agy** per adattamento XAML/label in `DataAndBackupPage` e sottotitolo in
 `PhoneSettingsPage`).

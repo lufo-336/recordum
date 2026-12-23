@@ -2958,7 +2958,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   la riga mostra lo stesso «● 9:10» rosso di quando corre; (f) conferma «Elimina registrazione»: «Elimina» è il pulsante
   chiaro principale (non distruttivo) e dice «registrazione» dove la pagina dice «sessione»; (g) Configura › Orario di
   reset: etichetta «(HH:mm, vuoto = ereditato)» e un'icona d'avviso gialla senza spiegazione finché non si apre.
-- **TEL5-26 — i dati del telefono non hanno backup** · `reported` · Impostazioni › Backup sul Galaxy: «Nessun backup
+- **TEL5-26 — i dati del telefono non hanno backup** · `triaged` (2026-12-23, piano `2026-12-23-backup-automatico-telefono.md`) · Impostazioni › Backup sul Galaxy: «Nessun backup
   ancora», e sul telefono non c'è backup automatico. Rischio concreto per il dogfooding (da fare subito a mano; il
   backup automatico è da decidere).
 - **TEL5-27 — orari in UTC sul telefono** · `fixed` (2026-12-15: nome proposto del backup e cronologia in ora locale da `IClock.LocalTimeZone`, test rossi provati con fuso UTC+1; la nota era già a posto con TEL5-16; l'estensione doppia era già corretta in `PhoneBackupSaveFileDialog`, il file del 30-11 è precedente; restano in UTC, voluto, i nomi interni `auto-`/`pre-restore-`/`pre-sync-join-` e la Diagnostica che dice «UTC»; da provare sul Galaxy) · alle 14:00 locali (UTC+1) il backup creato dal telefono si chiama

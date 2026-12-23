@@ -36,8 +36,13 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      schema 2.23: **va fatto prima di ripristinare sul telefono un backup del computer**;
    - prova sul Galaxy: Alan Wake II ricreato con "Sessioni con durata" (TEL5-1), poi TEL5-2, 3, 5, 6, 17, 18, 20, 21, 22, 25 (a, b,
      d, e, g), 27 e 29; PNG del manifesto (`phone-manifesto-*`) con l'autore;
-   - a codice: **Task 9** (cartella del selettore e backup automatico: oggi sul telefono si fa solo a mano, TEL5-26), **Task 8**
-     (notifica del timer), TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il
+   - a codice, per primo: **backup automatico** (oggi sul telefono si fa solo a mano, TEL5-26). Piano nuovo, da approvare:
+     `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`, due file su Drive che si alternano, senza DriveSync. Il Task 9 del 4
+     dicembre è superato;
+   - subito dopo, **backup a blocchi** (`.recbak` v2, deciso il 2026-10-21 "prima della v1.0" in
+     `docs/superpowers/specs/2026-10-21-wave-f2d-diary-design.md` §7 e mai fatto): oggi la cifratura tiene tutto in memoria, con un
+     tetto di 2 GiB. «Unisci» cifra già a blocchi (`ChunkedAesGcmEnvelope`);
+   - poi: **Task 8** (notifica del timer), TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il
      **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
      (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
 3. **Telefono, quel che una 1.0 deve avere** (discusso il 2026-11-10, ribadito dall'autore il 2026-12-23): "Cerca" fra nomi, voci e note;

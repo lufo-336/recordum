@@ -364,6 +364,9 @@ due.
 
 ### 10.5 Backup automatico dal telefono
 
+> 2026-12-23: al posto della cartella, due file scelti una volta sola che si alternano
+> (`docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`).
+
 Il backup automatico scrive in una cartella scelta col selettore di sistema (Drive, per l'autore), come nello schermo 3d.
 Lo stesso accesso a una cartella del selettore serve all'`ISyncFileStore` del passo 6: si scrive una volta, nella testa
 Android, pensato per tutti e due (la sonda di Drive: scritture locali veloci, caricamento non garantito senza rete, letture

@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Backup automatico del telefono: la pagina «Dati e backup»</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:22px 26px;background:#e9e7e2;font-family:Inter,"Segoe UI",system-ui,sans-serif;color:#1f1f1d;width:872px}
+  .wrap{display:flex;gap:36px;align-items:flex-start}
+  .cap{font-size:14px;font-weight:600;margin:0 0 10px}
+  .cap small{display:block;font-weight:400;color:#6b6a65;font-size:12.5px;margin-top:2px}
+  .ph{width:392px;height:900px;background:#fbfbfa;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 2px 14px #0002}
+  .top{height:50px;display:flex;align-items:center;gap:12px;padding:0 16px;font-size:20px;color:#3b3b38;border-bottom:1px solid #ecebe8}
+  .body{flex:1;padding:12px 16px 0;overflow:hidden}
+  .lead{font-size:13px;line-height:1.3;color:#6b6a65;margin:0}
+  .r{display:flex;align-items:center;gap:20px;padding:12px 0;border-bottom:1px solid #ecebe8}
+  .t{flex:1;min-width:0}
+  .t b{display:block;font-size:14px;font-weight:500}
+  .t small{display:block;font-size:12px;line-height:1.28;color:#6b6a65;margin-top:3px}
+  .b{border:1px solid #d9d7d2;border-radius:6px;background:#fff;font-size:14px;height:42px;display:flex;align-items:center;padding:0 12px;white-space:nowrap}
+  .b.k{background:#1f1f1d;border-color:#1f1f1d;color:#fff}
+  .n{width:60px;justify-content:flex-end}
+  .sw{width:44px;height:24px;border-radius:12px;background:#1f1f1d;position:relative;flex:none}
+  .sw::after{content:"";position:absolute;right:4px;top:4px;width:16px;height:16px;border-radius:50%;background:#fff}
+  .w{display:flex;gap:8px;background:#fdf6ec;color:#b45309;border-radius:6px;padding:10px 12px;margin-top:12px;font-size:13px;line-height:1.32}
+  .w svg{flex:none;margin-top:1px}
+  .sec{font-size:13px;font-weight:600;margin:20px 0 2px}
+  .h{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #ecebe8;font-size:13px}
+  .h small{display:block;color:#6b6a65;font-size:12px;margin-top:2px}
+  .h .t{line-height:1.25}
+  .h i{font-style:normal;color:#3b3b38}
+  .tab{height:42px;display:flex;border-top:1px solid #ecebe8;font-size:12px;color:#8d8c86}
+  .tab span{flex:1;display:flex;align-items:center;justify-content:center;border-top:2px solid transparent;margin-top:-1px}
+  .tab .on{color:#1f1f1d;border-color:#1f1f1d}
+</style>
+<div class="wrap">
+ <div>
+  <p class="cap">Da impostare<small>Due scelte, una volta sola: dove, e la passphrase.</small></p>
+  <div class="ph"><div class="top">←<span>Dati e backup</span></div><div class="body">
+   <p class="lead">I tuoi dati restano su questo dispositivo, cifrati. I backup sono file .recbak protetti da una passphrase tua.</p>
+   <div class="r"><div class="t"><b>Backup automatico</b><small>Un backup cifrato a intervalli regolari, senza che tu debba pensarci.</small></div><div class="sw"></div></div>
+   <div class="r"><div class="t"><b>Ogni quanti giorni</b></div><div class="b n">1</div></div>
+   <div class="r"><div class="t"><b>Dove salvarli</b><small>Due file che si alternano: se uno si rovina, l'altro è buono. Su Drive, o su un altro cloud, restano anche se perdi il telefono.</small></div><div class="b">Scegli…</div></div>
+   <div class="r"><div class="t"><b>Passphrase dei backup</b><small>Serve per ripristinare su un altro dispositivo. Se la perdi, i backup non si aprono.</small></div><div class="b">Imposta…</div></div>
+   <div class="w"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg><span>Il backup automatico è acceso, ma non parte finché non scegli dove salvarli e non imposti una passphrase.</span></div>
+   <div class="r"><div class="t"><b>Fai un backup</b><small>Salva subito una copia cifrata dove scegli tu.</small></div><div class="b k">Backup ora…</div></div>
+   <div class="r"><div class="t"><b>Ripristina</b><small>Sostituisce i dati di adesso con quelli di un backup. Prima ne fa una copia di sicurezza.</small></div><div class="b">Ripristina…</div></div>
+   <div class="sec">Cronologia backup</div><p class="lead" style="margin-top:4px">Nessun backup ancora.</p>
+  </div><div class="tab"><span>Oggi</span><span>Cerca</span><span>Statistiche</span><span class="on">Impostazioni</span></div></div>
+ </div>
+ <div>
+  <p class="cap">Quando va da solo<small>Un backup al giorno, sul meno recente dei due file.</small></p>
+  <div class="ph"><div class="top">←<span>Dati e backup</span></div><div class="body">
+   <p class="lead">I tuoi dati restano su questo dispositivo, cifrati. I backup sono file .recbak protetti da una passphrase tua.</p>
+   <div class="r"><div class="t"><b>Backup automatico</b><small>Un backup cifrato a intervalli regolari, senza che tu debba pensarci.</small></div><div class="sw"></div></div>
+   <div class="r"><div class="t"><b>Ogni quanti giorni</b></div><div class="b n">1</div></div>
+   <div class="r"><div class="t"><b>Dove salvarli</b><small>Google Drive: Recordum telefono 1 e Recordum telefono 2. Li carica l'app Drive: se eri senza rete, aprila una volta.</small></div><div class="b">Cambia…</div></div>
+   <div class="r"><div class="t"><b>Passphrase dei backup</b><small>Serve per ripristinare su un altro dispositivo. Se la perdi, i backup non si aprono.</small></div><div class="b">Cambia…</div></div>
+   <div class="r"><div class="t"><b>Provalo</b><small>Fa subito un backup automatico, per vedere che funzioni.</small></div><div class="b">Prova adesso</div></div>
+   <div class="r"><div class="t"><b>Fai un backup</b><small>Salva subito una copia cifrata dove scegli tu.</small></div><div class="b k">Backup ora…</div></div>
+   <div class="r"><div class="t"><b>Ripristina</b><small>Sostituisce i dati di adesso con quelli di un backup. Prima ne fa una copia di sicurezza.</small></div><div class="b">Ripristina…</div></div>
+   <div class="sec">Cronologia backup</div>
+   <div class="h"><div class="t">24/12/2026 08:12 · Automatico · 2,4 MB<small>Recordum telefono 2.recbak</small></div><i>Elimina</i></div>
+   <div class="h"><div class="t">23/12/2026 08:05 · Automatico · 2,4 MB<small>Recordum telefono 1.recbak</small></div><i>Elimina</i></div>
+  </div><div class="tab"><span>Oggi</span><span>Cerca</span><span>Statistiche</span><span class="on">Impostazioni</span></div></div>
+ </div>
+</div>
