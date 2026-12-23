@@ -12,7 +12,7 @@
 > della sua onda. I problemi trovati dalla revisione del 2026-09-25 (`RV-*`) sono nel piano del Passo 0, non qui; i
 > finding di F1 (`F1-*`) sono nella sezione "Onda F1". **Quando una voce cambia stato, si aggiorna anche questo indice.**
 
-**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centotto difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
+**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centosedici difetti trovati e corretti (e cinque aperti, DSK-117…121) dal 2026-12-22, da rivedere a schermo
 su Windows e Linux con la sezione 6 della checklist. Le cose minori rimandate (M1…M40) sono in fondo a
 `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
@@ -3139,3 +3139,22 @@ scelte (S1…S185) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decis
   alla Panoramica di un gruppo. (`e6e908be`)
 - **DSK-107** · Dove la mappa dell'anno si scorre, la barra passava sopra l'ultima riga di giorni. (`e6e908be`)
 - **DSK-108** · In Configura la voce "Note" era l'unica che da chiusa non diceva niente; dentro, "Colore marcatore note". (`e6e908be`)
+- **DSK-109** · Le note andavano per ultima modifica mentre la riga mostra il giorno: le date sembravano a caso. (`0a4abcc1`)
+- **DSK-110** · "Scrivine una con +." restava scritto sotto un elenco di note pieno. (`0a4abcc1`)
+- **DSK-111** · "+ Nuova nota" faceva comparire due righe per una nota sola. (`0a4abcc1`)
+- **DSK-112** · Nella vista "Giorno", o con un periodo che non arriva a oggi, la nota nuova nasceva di oggi e spariva dall'elenco al primo
+  salvataggio. (`0a4abcc1`)
+- **DSK-113** · Sotto il nome di un'astinenza c'era "Ogni giorno"; ora "dal 3 dic 2026". (`0a4abcc1`)
+- **DSK-114** · Nel calendario del mese la domenica era tagliata a destra, fino a 3 px secondo la larghezza. (`0a4abcc1`)
+- **DSK-115** · **Grave.** Rinominando dalla Home con Invio l'elenco restava vuoto finché non si faceva altro (i dati c'erano). (`5d5edd6b`)
+- **DSK-116** · **Grave.** Un testo non numerico in una casella numerica mostrava l'eccezione ("System.InvalidCastException: Could not
+  convert…"), in tutta l'app; ora "Solo numeri" / "Solo numeri interi". (`5d5edd6b`)
+
+Aperti, visti nell'app vera il 2026-12-23 (stato `reported`):
+
+- **DSK-117** · Un tag appena creato in Configura non compare nel filtro "Tag" del menu "…" della Home. Causa non cercata.
+- **DSK-118** · Dopo "+ Nuova nota" non si capisce dove scrivere: nessun invito e nessun cursore visibile. Da verificare se il fuoco va
+  all'editor.
+- **DSK-119** · Ogni nota dice "Modificata il…" già dopo il primo salvataggio, con la stessa ora (nasce vuota al "+").
+- **DSK-120** · Nelle versioni di una nota "Ripristina" è acceso anche sulla versione corrente.
+- **DSK-121** · Accanto a "Inizio" di un'astinenza c'è "per un altro giorno", ma l'inizio è sempre adesso (`StartAsync` non riceve il giorno).

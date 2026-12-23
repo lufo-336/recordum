@@ -926,7 +926,7 @@ colonna Dettaglio e motore dei grafici disegnato con le primitive di Avalonia, s
 grafici propri (Ctrl+4); diario a tutta finestra e a schermo intero, con "Diario" nella barra; l'obiettivo di un gruppo si
 compone (quali abitudini contano, quante ne servono; schema 2.23); un gruppo si salva come modello; "Giorni del mese";
 unità proprie corrette da Configura; mappa dell'anno e grafici che si leggono da tastiera e col lettore di schermo.
-Centotto difetti corretti strada facendo, elencati nel tracker (`DSK-*`).
+Centosedici difetti corretti strada facendo, elencati nel tracker (`DSK-*`).
 
 *Cosa ha insegnato*: i difetti peggiori non li trovava nessuna suite — li ha trovati l'app vera, aperta su una cartella vuota e
 usata da principiante. Il motore dei giorni di fila contava oggi come già perso (0 ogni mattina, da sempre); aprire
