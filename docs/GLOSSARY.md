@@ -3,7 +3,7 @@
 Le parole dell'interfaccia, in inglese e in italiano. La guardia è `GlossaryGuardTests`: una parola vietata nuova si
 aggiunge lì. Sono tutte decisioni dell'autore: quelle della spec
 `2026-11-10-v1-ux-review-and-path-design.md` §6.4 e, dal 2026-11-12, le parole che le `.resx` usavano già (erano marcate
-come proposte).
+come proposte). Le righe segnate con ◦ le ha scelte Claude il 2026-12-22/23 costruendo il desktop: l'autore può cambiarle.
 
 | inglese | italiano | cosa vuol dire | non si scrive |
 |---|---|---|---|
@@ -37,11 +37,20 @@ come proposte).
 | goal of a group | obiettivo di un gruppo | quali abitudini del gruppo contano e quante ne servono in un giorno: "almeno 2 di 3" | |
 | complete day | giorno completo | un giorno in cui è fatto tutto quello che il gruppo aveva in programma | |
 | schedule | programma | i giorni in cui l'abitudine è prevista | Tipo di pianificazione |
+| on which days ◦ | in quali giorni | la domanda sopra la scelta del programma, in Configura e nel creatore | Tipo di pianificazione |
+| days of the week, days of the month ◦ | giorni della settimana, giorni del mese | i due programmi a giorni scelti | giorni specifici, mensile |
+| field ◦ | campo | una cosa che si misura a ogni registrazione: una quantità, un tempo, una scala, un testo | metrica |
+| quick log ◦ | registrazione veloce | registrare dalla riga della Home, senza aprire l'abitudine | log rapido |
+| added later ◦ | aggiunta dopo | una registrazione scritta un altro giorno: non ha un'ora vera | 12:00 |
+| usually around … ◦ | di solito verso le … | l'ora abituale, da cinque registrazioni in su | |
 | template | modello | una composizione salvata da cui creare un'abitudine | |
 | column | colonna | un riquadro della schermata dell'abitudine | |
+| tab ◦ | scheda | un'abitudine aperta accanto all'elenco | tab (in italiano) |
+| full window, full screen ◦ | a tutta finestra, a schermo intero | la colonna al posto delle altre; il diario al posto di tutto | focus |
+| Together ◦ | Insieme | la griglia di un gruppo, una riga per abitudine | |
 | Log | Cronologia | la colonna con l'elenco delle registrazioni | |
-| Detail | Dettaglio | la scheda con cifre e grafici dell'abitudine | |
-| Configure | Configura | la scheda dove si cambia l'abitudine | |
+| Detail | Dettaglio | la colonna con cifre e grafici dell'abitudine | |
+| Configure | Configura | la colonna dove si cambia l'abitudine | |
 | archive | archivio | abitudini messe da parte, con il loro storico | |
 | trash | cestino | abitudini eliminate, ancora recuperabili | |
 | backup | backup | il file cifrato `.recbak` | |

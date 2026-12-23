@@ -75,3 +75,63 @@
   - [x] il database cifrato si apre sul Galaxy S21; la Home si disegna;
   - [x] l'editor del diario con la correzione automatica: **non regge** (il diario del telefono usa un campo di testo);
   - [ ] da rifare a ogni onda del telefono: tempo dall'icona alla Home, tastiera, fotocamera, impronta.
+
+## 6. Desktop verso la v1.0 — su Windows **e** su Linux (branch `desktop-v1`)
+
+Tutto ciò che segue è provato nei test e nell'app sul Mac, mai a schermo sui due sistemi veri. Si fa in una cartella di prova
+(`--data-dir <cartella>`, con `--seed-demo` per i dati finti), **mai sui dati veri**. Le schermate di confronto sono i PNG
+headless negli artefatti della CI. Prima di ripristinare sul telefono un backup fatto da questa versione, aggiornare l'app del
+telefono: lo schema dati è 2.23.
+
+**Prima volta, da principiante** (cartella vuota)
+
+  - [ ] dalla finestra vuota alla prima registrazione senza leggere istruzioni: dove ci si ferma, è un difetto;
+  - [ ] creare da "Acqua" (litri al giorno), un allenamento a serie, un contatore "Sessioni con durata", un diario, un'astinenza;
+  - [ ] un gruppo nuovo e vuoto offre "Aggiungi un'abitudine"; crearne una da lì;
+  - [ ] "Giorni del mese": non si salva finché non se ne spunta almeno uno, e lo dice;
+  - [ ] Esc ed "Annulla" nel creatore a metà: Esc chiede, "Annulla" no.
+
+**Schermata dell'abitudine**
+
+  - [ ] finestra stretta (circa 700 px) con tre campi e un nome lungo: niente esce, "Salva" si vede sempre;
+  - [ ] registrare per un altro giorno: la riga dice "aggiunta dopo" e passandoci sopra spiega perché i giorni di fila non cambiano;
+  - [ ] scrivere valori senza registrarli, cambiare giorno e tornare: ci sono ancora;
+  - [ ] lasciare l'app aperta a cavallo dell'inizio della giornata: "Oggi" passa da solo al giorno nuovo;
+  - [ ] Cronologia, Anno: frecce da tastiera, il giorno scelto resta in vista; Dettaglio: i grafici si leggono in chiaro e in scuro;
+  - [ ] Statistiche (Ctrl+4): un grafico con due abitudini di unità diversa, poi modificarlo ed eliminarlo.
+
+**Configura**
+
+  - [ ] obiettivo di un'abitudine: metterlo, cambiarlo, toglierlo; obiettivo di un gruppo: scegliere quali e "Almeno 2";
+  - [ ] togliere un campo già usato: la conferma dice che cosa se ne va;
+  - [ ] un'unità propria: crearla, correggerne il nome, provare un nome che c'è già;
+  - [ ] creare un tag; inizio della giornata scritto "5", "5.30", "05:30"; timer a cronometro e a intervalli;
+  - [ ] "Salva come modello" su un gruppo e su un'abitudine propria, poi "Usa" e "Personalizza…".
+
+**Home e schede**
+
+  - [ ] cercare il nome di un'abitudine che sta in un gruppo chiuso; Invio la apre, ↓ passa all'elenco;
+  - [ ] due schede aperte: registrare in una non cambia quella davanti; chiuderla mostra quella accanto;
+  - [ ] archiviare, cestinare e ripristinare l'abitudine che si sta guardando.
+
+**Diario**
+
+  - [ ] colonna → tutta finestra → schermo intero (F11) e ritorno con Esc, a metà frase: il testo resta; su due schermi e con la
+    barra di sistema nascosta;
+  - [ ] a schermo intero il mouse in alto fa comparire testa e barra; Ctrl+Maiusc+B; tasto destro: Taglia, Copia, Incolla;
+  - [ ] chiudere la finestra a metà frase e riaprire; Versioni di una nota con l'ora giusta.
+
+**Impostazioni, backup, export**
+
+  - [ ] ogni categoria; cambiare lingua, formato e inizio della giornata; Sicurezza: ogni modo di aprire l'app (DPAPI su Windows,
+    portachiavi su Linux, anche bloccato);
+  - [ ] backup, "Prova adesso", eliminazione dallo storico; ripristino con una passphrase sbagliata, una corta e quella giusta;
+  - [ ] esportare un'abitudine, un gruppo e tutto: aprire il CSV in Excel e in LibreOffice in italiano, il PDF e la pagina web con
+    le foto.
+
+**Tastiera, lettore di schermo, aspetto**
+
+  - [ ] Narratore (Windows) e Orca (Linux) su Home, schermata dell'abitudine, mappa dell'anno, grafici, creatore: ogni comando ha un
+    nome e i giorni si leggono a parole;
+  - [ ] il tasto decimale del tastierino nelle caselle di registrazione e nell'obiettivo;
+  - [ ] ingrandimento al 125% e al 150%; chiaro e scuro; inglese e italiano.

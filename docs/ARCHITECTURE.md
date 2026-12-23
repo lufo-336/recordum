@@ -44,7 +44,7 @@ with every key in `Security/CipherPragmas`). Highlights:
 
 - **`RecordumDbContext`** with Fluent configurations. All cascade rules and indexes are declared
   **explicitly** — never left to EF defaults.
-- **Migrations** are the source of truth for the schema (currently **v2.12**). Add one with
+- **Migrations** are the source of truth for the schema (currently **v2.23**). Add one with
   `dotnet ef migrations add <Name> --project src/Recordum.Data --startup-project src/Recordum.Data`,
   and verify the generated SQL against the schema docs before applying. The generated
   `*.Designer.cs` / `*ModelSnapshot.cs` files are **never** hand-edited (a repo hook enforces this).
@@ -54,6 +54,13 @@ with every key in `Security/CipherPragmas`). Highlights:
   `IgnoreQueryFilters()` for Trash / diagnostics.
 - The **encryption key** comes from an injected `IDbKeyProvider` (DPAPI by default, opt-in Argon2id
   passphrase). Losing a passphrase means losing the data — there is no server-side recovery.
+- **Units of measure**: `IUnitOfMeasureService` creates and corrects the user's own units (never the official ones, never a
+  name already in the list). It has no delete: the foreign key forbids removing a unit in use, and through "Unisci" a delete
+  would take the field and its values away on the other device.
+- **Templates** (`HabitTemplateService`) store a composition as a JSON payload. A group carries its whole subtree in
+  `children`; a goal keeps `metric` (position of the counted field), `habits` and `required` (a group's goal, by position in
+  tree order); `reset_time`, `key_figure`, `strip`, `note_marker_color` and `schedule_monthly_days_json` travel too. Old
+  payloads read as before: a missing key means the old behaviour.
 
 #### `habit_node.ui_prefs_json` keys (per-node presentation prefs)
 
@@ -72,6 +79,19 @@ First-party features (the chart engine, the export engine) are themselves plugin
 capabilities through extension points, rather than reaching into the core directly. `Contracts`
 is the stable surface plugins compile against; `Recordum.Plugins` is the runtime (in-process host,
 `EventBus`, `ExtensionPointRegistry`, API router). A sandboxed WebView2 host is planned for later.
+
+- **Chart engine**: `Recordum.Plugins.ChartEngine/Layout` is pure geometry (a `ChartRenderModel` in, positions out, no UI
+  types). `AvaloniaChartRenderer` (`Recordum.UI/Charts`) draws it with Avalonia primitives, and views look it up through
+  `ChartHost.Registry`, an inherited property the window hands to its children. No charting package. One service gives the
+  numbers, day by day (`IHabitSeriesQueryService`); `ChartComposer` (Presentation) turns them into what a chart says, so
+  Dettaglio, Statistics and the map of the year tell the same figures in the same words.
+- **Export engine**: formatters (PDF, HTML, Markdown, CSV, JSON) lay out an `ExportModel` whose words were already written in the
+  app's language by `ExportReadingBuilder`; JSON is the raw data. `ExportFileWriter` writes beside the destination and then
+  moves, so a failure half way never spoils the previous file.
+- Both engines are referenced by `Recordum.Desktop` only. `FirstPartyEnginesStep` activates them at startup; one that fails is
+  logged and the app starts without it.
+- **Events**: `habit.created`, `habit.updated`, `habit.moved`, `habit.deleted`, plus completions, timers and
+  `app.day_start.changed`. Open screens follow the habit through them; a move announces only itself.
 
 ### Recordum.UI, Recordum.Desktop, and Recordum.Android — the UI library and heads
 `Recordum.UI` is a `net10.0` Avalonia 12 library holding all shared views, the mobile shell (`Phone/`),
@@ -111,25 +131,44 @@ row, the calendar, and the Cronologia "records" list all read from these periods
 
 Other domain concepts to know: **config versioning** (every `HabitConfig` change snapshots into
 `HabitConfigHistory`), the **`reset_time` cascade** (a habit's streak day-boundary falls back through
-ancestor groups to a global default), and **scales** (a local `MetricDefinition.labels_json` overrides
-a shared `ScaleTemplate` — CSS-style specificity; the stored value is always the integer).
+ancestor groups to a global default), and **scales** (`scale_anchors` is the only source of the names on a
+scale; the stored value is the true one, in `value_decimal`, even between two anchors).
 
 ## The desktop UI shape
 
-`Recordum.UI` is organized around a **workspace shell**: a home tree on the left and a habit screen
-made of toggleable side-by-side **columns** (Panoramica, Diario, Cronologia, Dettaglio, Note,
-Configura). Each column is a focused ViewModel:
+`Recordum.UI` is organized around a **workspace shell**. A narrow bar on the left switches between the home tree, the diary,
+**Statistics** (`ChartsView`, Ctrl+4) and Settings; habits open as tabs beside the tree. The lit row of the tree is always the
+one of the tab in front (`MainWindowViewModel`), so recording in one tab, searching or closing a tab never swaps what is
+being read.
 
-- **Cronologia** — calendar + quick-add + the "records" list. For abstinence habits the records list
-  shows period cards (live clock for the open period, elapsed interval + relapse date for closed
-  ones, delete-with-confirmation).
-- **Dettaglio** — year heatmap, streak summary + timeline, trend chart, hourly distribution, goal
-  progress. Visualizations that don't apply to a given type are hidden (e.g. completion charts for
-  abstinence).
+A habit's screen has a **head** — name, the figures that matter for its type, and the command that records — and side-by-side
+**columns** that can be toggled, each with its own ViewModel:
 
-Cross-cutting UI concerns: theming (light/dark), an `IClock`-driven live-elapsed clock helper reused
-across the quick-add / detail / records views, and an `EventBus` that lets one mutation refresh the
-other columns.
+- **Cronologia** — the map (week, month, three months, year, everything, or two dates; `HistoryMapView` and, for the long
+  periods, the drawn `HeatGrid`), the chosen day with its records, and the list of the period. Every day of the map has a
+  sentence of its own (`HistoryDayCell.AccessibleName`), the same the tooltip shows.
+- **Dettaglio** — how far the goal is, the trend in a measure of choice, the longest runs, the usual hour. It reads its data
+  only once it is open, and leaves out what makes no sense for the type.
+- **Diario** — the same writing surface in three sizes: column, whole window, full screen (F11). Esc steps back one size at a
+  time and the draft moves along. "Diario" in the bar opens today's page.
+- **Note** and **Configura** (five blocks shared with the creator, `HabitBuilderView`). What a choice asks for sits right under
+  that choice; there is no "Advanced" section.
+
+A **group's** screen has the same frame: its days complete, "Insieme" (one row per habit) and its own goal.
+
+**Settings** is a list of categories (`SettingsCategoryId`: General, Appearance, Diary and photos, Data and backup, Security,
+Unisci, About). `SettingsPageFactory` builds the page from its ViewModel, and the phone pushes the same pages.
+
+Rules that keep the screens honest, each with a guard test:
+
+- One drop-down for the whole app, `ChoiceBox`: it binds `Value` and never writes back when the value is not in its list. A plain
+  `ComboBox` there rewrote data just by opening a screen.
+- Dates and hours come from `DayText` and the country's order; text drawn by hand takes the font from its parent.
+- Every PNG of the headless tests also checks that controls have an accessible name and icons are centred.
+- A command that does nothing yet is not shown.
+
+Cross-cutting concerns: theming (light/dark), an `IClock`-driven live clock shared by the figures, the head and the records, and
+the `EventBus` that lets one mutation refresh whatever else is open.
 
 ## The Android head and mobile UI
 
@@ -164,7 +203,7 @@ while adapting navigation, storage pickers, security, and lifecycle to Android.
     - `+` on Today pushes `PhoneTemplatePickerPage` (`HabitTemplatePickerView`) and replaces it with
       `PhoneCreatorPage` (`HabitBuilderView`) for "from scratch" or "customize".
     - `PhoneSettingsPage` renders categories from `SettingsWindowViewModel.Categories`; openable
-      categories (`Appearance`, `Backup`, `Security`) push `PhoneSettingsCategoryPage` (holding a
+      categories (`General`, `Appearance`, `Diary`, `Backup`, `Security`, `About`) push `PhoneSettingsCategoryPage` (holding a
       per-page `IServiceScope`). `PhoneBackupLauncher` pushes `PhoneBackupPage` /
       `PhoneRestorePage`; `PhoneOpenFileDialog` and `PhoneBackupSaveFileDialog` copy SAF
       `content://` documents through `TempDirectory` with `SecureWipe` cleanup (folder pickers/openers

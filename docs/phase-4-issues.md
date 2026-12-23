@@ -6,31 +6,29 @@
 >
 > Quando un issue raggiunge `verified-fixed`, spostalo in fondo nella sezione "Risolti" con il commit SHA del fix.
 
-## Indice — cosa resta aperto e dove si chiude (aggiornato al 2026-11-16)
+## Indice — cosa resta aperto e dove si chiude (aggiornato al 2026-12-23)
 
 > Una pagina per sapere cosa è ancora aperto e **dove si chiude**. Il dettaglio di ogni voce sta più sotto, nella sezione
 > della sua onda. I problemi trovati dalla revisione del 2026-09-25 (`RV-*`) sono nel piano del Passo 0, non qui; i
 > finding di F1 (`F1-*`) sono nella sezione "Onda F1". **Quando una voce cambia stato, si aggiorna anche questo indice.**
 
-**Prima del dogfooding — logica da correggere in `Recordum.Presentation` (lotto P-6 della revisione), con test provati rossi**
-- **F0-Y1 = A5** — la heatmap-anno si riempie per righe (le righe in basso verdi tutto l'anno) · `reported`
-- **W2V-15** — il builder compone un diario con una durata che nessuna superficie sa registrare · `verified`
-- **W2V-5** — il cerchietto del calendario dice tre cose diverse a seconda del tipo · `verified`
-- **W2V-10** — con Lancia disabilitato l'hint elenca tutte le condizioni, non quella che manca · `verified`
-- **W2V-12** — il simbolo di un'unità non compare da nessuna parte · `verified`
-- **W2V-13** — due unità con lo stesso nome nel picker, a schermo lo slug · `verified`
-- **W2V-14** — i mattoni illegali non sono disabilitati: il click è muto · `verified`
-- **W2V-17 (a, b)** — "Decimali" insegna il modello sbagliato; l'input numerico non dice le sue regole · `verified`
-- **W2V-20** — "gesto primario" è gergo di progetto · `fixed` (onda "Giornata", Task 1)
-- **F0-M4, F0-M5, F0-Q1, F0-T3** — residui di F0: guardia di C1 a metà, timer del chart builder non disposto,
-  `QuitCommand` senza consumatori, nessun test che il ticker riparta dopo `Clear()` · `reported`
+**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — ottantasette difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
+su Windows e Linux con la sezione 6 della checklist. Le cose minori rimandate (M1…M36) sono in fondo a
+`docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
+
+**Prima del dogfooding — quel che resta del lotto P-6** (F0-Y1 = A5, W2V-10…15 e F0-M5 sono `fixed`, W2V-20 dall'onda "Giornata")
+- **W2V-5** — il numero non sta più nella cella e il giorno si dice a parole; resta l'intensità di un contatore misurato, uguale
+  per 1 L e per 12 L · decisione dell'autore
+- **W2V-17 (b)** — l'anteprima del creatore usa sempre "2", anche per un campo coi decimali · `verified`
+- **F0-M4, F0-Q1, F0-T3** — residui di F0: guardia di C1 a metà, `QuitCommand` senza consumatori, nessun test che il ticker
+  riparta dopo `Clear()` · `reported`
 - **R9-M1…M8** — i minori della review di R9 · `reported`
 
 **Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-9/14/15/16/28 `verified-fixed` il 2026-12-15 · TEL5-4, TEL5-17…27 e TEL5-29 `reported`
 
 **Trovati in F1 (sezione "Onda F1")**
 - **F1-PERF1** — la Home con 300 righe: era ≈ 3,8 s a caldo contro il budget di 500 ms (E9/E20); ora ≈ 115 ms in
-  headless con la lista piatta virtualizzata (branch `f2-perf1-home`) · `fixed`, manca la verifica a schermo · **F1-SEC1** — `recordum.db`/`-wal`/`-shm` nascevano 0644: `fixed` in F2c (0600, verifica a schermo) · **F1-RAIL1** — rail e Ctrl+4/Ctrl+5 spenti: Impostazioni riacceso in F2c; F6 e F7 riaccendono i propri · **F1-ICON1** — il glifo
+  headless con la lista piatta virtualizzata (branch `f2-perf1-home`) · `fixed`, manca la verifica a schermo · **F1-SEC1** — `recordum.db`/`-wal`/`-shm` nascevano 0644: `fixed` in F2c (0600, verifica a schermo) · **F1-RAIL1** — `fixed` il 2026-12-22 · **F1-ICON1** — il glifo
   "riduci a icona" era vuoto: misurato e `fixed` (verifica a schermo su Windows)
 - Informativi: F1-1, F1-2, F1-3, F1-5, F1-8, F1-9, F1-10, F1-DND1, F1-LOG1 · `reported`
 
@@ -53,17 +51,17 @@ Cronologia (`fixed` in F2d-2) ·
 modifica non sopravviveva alla riapertura (né a un clic sul giorno già scelto) · **F2d2-2** Cronologia ferma dopo la modifica di
 una voce · **F2d2-3** minori M1-M4 · **F2d2-4** editor invisibile senza `Markdown.Avalonia` (tema di AvaloniaEdit mancante).
 `triaged`: **F2d2-5** foto senza riferimento non rimovibili in modalità diario (`fixed`: × in modifica) · **F2d2-6** bozza non legata a
-un giorno (`fixed`: la bozza ricorda il giorno) · **F2d2-7** gesto Nota veloce dopo un crash perde la parte di modifica · **F2d2-8** export non raggiungibile
-su Avalonia fino a F6 · **F2d2-9** un editor completo per voce, senza virtualizzazione · **F2d2-10** "Aggiungi foto" della nota
+un giorno (`fixed`: la bozza ricorda il giorno) · **F2d2-7** gesto Nota veloce dopo un crash perde la parte di modifica · **F2d2-8** export raggiungibile
+(`fixed` il 2026-12-22) · **F2d2-9** un editor completo per voce, senza virtualizzazione · **F2d2-10** "Aggiungi foto" della nota
 veloce durante una modifica · **F2d2-11** minori rimandati.
 
-**Direzione visiva, onde 2a e 2b (sezioni in fondo)** — UX2A-1, 5, 6, 8, 9 `fixed` in 2b; restano UX2A-2, 3, 4, 7. Nuovi di
-2b: **UX2B-1**, **UX2B-5…8** (dalla review dell'intero branch) `fixed`; **UX2B-2…4** e i minori **UX2B-M1…M25** ·
+**Direzione visiva, onde 2a e 2b (sezioni in fondo)** — UX2A-1, 5, 6, 8, 9 `fixed` in 2b, poi UX2A-2, 4, 7; resta UX2A-3. Di
+2b: **UX2B-1…8** `fixed` (2, 3 e 4 a dicembre); i minori **UX2B-M1…M25** ·
 `reported` (salvo M5, M6, M11 per metà, `fixed`).
 
 **Direzione visiva, onda 3a (sezione in fondo)** — **UX-11** e **UX-12** `fixed`; **UX3A-3** `fixed` nel Task 7;
 **UX3A-2** `fixed` nell'ondata finale (con metà di M4 e di M5); **UX3A-1** e **UX3A-Q1…Q4** `fixed` nell'onda "Giornata".
-Aperti: **UX3A-4** (verifica a schermo del ⋮), **UX3A-5** timer della sessione nel creatore e i minori **UX3A-M1…M6** ·
+**UX3A-5** `fixed` il 2026-12-22. Aperti: **UX3A-4** (verifica a schermo del ⋮) e i minori **UX3A-M1…M6** ·
 `reported`; accettati **UX3A-A1…A4** · `triaged`.
 
 **Onda "Giornata" (sezione in fondo)** — **A1–A4** e **B1–B6** `fixed`; **GIO-3**, **GIO-6**, **GIO-7**, **GIO-9** e **GIO-12…15** `fixed`; **GIO-2**, **GIO-4** `fixed` il 2026-11-17. **GIO-11** `fixed` anche nelle sottoscrizioni della Home il 2026-12-01 (`telefono-onda4`, Task 12); **GIO-1**, **GIO-5**, **GIO-8** `fixed` il 2026-11-17 (`agy-minori`), **GIO-10** `fixed` il 2026-11-18 (`gio10-abstinence-screen`); dalla revisione dei PNG con l'autore
@@ -71,19 +69,17 @@ Aperti: **UX3A-4** (verifica a schermo del ⋮), **UX3A-5** timer della sessione
 
 **Trovati in F2a (sezione "Onda F2a")**
 - **F2a-WPF1** — il ✎ delle registrazioni in WPF non fa nulla · `reported`
-- **F2a-1** — un gruppo in F2a ha l'intestazione ma né chip né colonne (la Panoramica è F3) · **F2a-2** — vista Anno e menu di
-  salto mese/anno del calendario rimandati a F3 · **F2a-3** — il cronometro di cella di una serie compare nella barra dei timer
+- **F2a-1**, **F2a-2**, **F2a-8** — superate (colonne del gruppo, periodi della Cronologia, cifre in testa) · **F2a-3** — il cronometro di cella di una serie compare nella barra dei timer
   e il suo Stop registra una durata (CM-4) · **F2a-4** — il purge toglie `active_timer` senza evento: la barra tiene una riga
   morta il cui Stop lancia · **F2a-5** — Presentation traccia con `Debug.WriteLine`: in Release i guasti in background sono
-  invisibili · **F2a-6** — F0-Y2 `fixed` nel calendario Avalonia; W2V-4/U4 **non** risolti (vedi sotto) · **F2a-7** — rinomina dalla Home non arrivava all'intestazione · `fixed` · **F2a-8** — fascia astinenza: "1 tentativi (90g)" su un periodo appena iniziato · `reported` · **F2a-9** — il flip di Ripetibile non pubblica `HabitUpdated` · **F2a-10** — `ActiveTimerService.StopAsync` non atomico · `fixed` · **F2a-11** — eccezioni dei comandi async → `CrashLogger` `Handled=false` · `fixed` · **F2a-12** — `TimerStatusBarViewModel` transient con `IHabitNodeService` scoped (F2a-9 e F2a-12 `reported`) · stati: F2a-1…F2a-5 `reported`, F2a-6 `fixed` solo per F0-Y2 (W2V-4/U4 `reported`)
+  invisibili · **F2a-6** — F0-Y2 `fixed` nel calendario Avalonia; W2V-4/U4 **non** risolti (vedi sotto) · **F2a-7** — rinomina dalla Home non arrivava all'intestazione · `fixed` · **F2a-9** — il flip di Ripetibile non pubblica `HabitUpdated` · **F2a-10** — `ActiveTimerService.StopAsync` non atomico · `fixed` · **F2a-11** — eccezioni dei comandi async → `CrashLogger` `Handled=false` · `fixed` · **F2a-12** — `TimerStatusBarViewModel` transient con `IHabitNodeService` scoped (F2a-9 e F2a-12 `reported`) · stati: F2a-1…F2a-5 `reported`, F2a-6 `fixed` solo per F0-Y2 (W2V-4/U4 `reported`)
 
 **Trovati e chiusi in F2b (sezione "Onda F2b")**
 - **F2b-1** — l'orario di reset cambiato su un gruppo non arriva ai tab aperti dei figli · **F2b-2** — "Date fisse" dell'obiettivo
-  non è salvabile su Avalonia (niente selettori di data) · **F2b-3** — il colore di una nota si scrive e pubblica
+  `fixed` il 2026-12-22 · **F2b-3** — il colore di una nota si scrive e pubblica
   a ogni `PointerMoved` · `reported` · **F2b-4** — le sezioni di Configura non occupavano la colonna · `fixed` ·
   **F2b-5** — l'intestazione della Home stretta sovrappone "Nuova" e "Archiviate" · `fixed` (direzione visiva, onda 1)
-- Esiti dei finding di F5 chiusi su Avalonia: **A8, A12, W2V-9, W2V-19, F1-5** `fixed`; **F1-RAIL1** in parte (Nuovo →
-  Abitudine e stato vuoto riaccesi); **W2V-11** resta aperto; **W2V-16, W2V-18** da ricontrollare a schermo.
+- Esiti dei finding di F5 chiusi su Avalonia: **A8, A12, W2V-9, W2V-19, F1-5** `fixed`; **F1-RAIL1** e **W2V-11** `fixed` a dicembre; **W2V-16, W2V-18** da ricontrollare a schermo.
 
 **Da ricontrollare sulle schermate Avalonia, onda per onda**
 - **F1 Home** — W2V-2 (zero-state muto), W2V-3 (nomi tagliati senza ellissi), A7 (zona destra della riga tagliata
@@ -91,13 +87,11 @@ Aperti: **UX3A-4** (verifica a schermo del ⋮), **UX3A-5** timer della sessione
 - **F2 Registrazione** — la sezione §3 della checklist del pass visivo (tap counter, somma, cronometro, export)
 - **F3 Dettaglio** — W2V-4 (il cerchietto copre il numero del giorno), U4 (numero scentrato nel cerchio della heatmap),
   R8 (la card Goal non porta a Configura)
-- **F4 Diario** — W2V-8 (il composer non dice dove scrivere), B14 (editor di completamento o colonna Note)
-- **F5 Configura e builder** — (anticipati in F2b: A8, A12, W2V-9, W2V-19 `fixed` su Avalonia) W2V-11 (unità e scale non si modificano né si cancellano, aperto), W2V-16 e W2V-18 (da ricontrollare a schermo), W23-VF4 (il cronometro non
+- **F4 Diario** — (W2V-8 `fixed`) B14 (editor di completamento o colonna Note)
+- **F5 Configura e builder** — (anticipati in F2b: A8, A12, W2V-9, W2V-19 `fixed` su Avalonia) W2V-16 e W2V-18 (da ricontrollare a schermo), W23-VF4 (il cronometro non
   si scopre dal builder), W23-VF5 (le abitudini "cronometro" di prima restano escluse)
-- **F6 Impostazioni, backup, export** — F0-8 (il dialog "Crea backup" è opaco), F0-10 (l'errore di restore esce come
-  codice grezzo), F0-T2 (i test di Settings sono ancora in `Recordum.WPF.Tests`)
-- **F7 Grafici** — A4 = W23-VF7 (grafici del Dettaglio vuoti, card bianche in tema scuro), W1a-VF1 (LiveCharts in tema
-  scuro)
+- **F6 Impostazioni, backup, export** e **F7 Grafici** — F0-8, F0-10, A4 = W23-VF7 e W1a-VF1 `fixed` il 2026-12-22, da guardare
+  a schermo (sezione 6 della checklist)
 
 **Le decide il dogfooding — questioni di modello**
 - **CM-1** — "ripetibile" inerte sui tap-counter · **CM-2** — Sonno: totale o sessioni · **CM-3** — durata e unità
@@ -167,14 +161,14 @@ Aperti: **UX3A-4** (verifica a schermo del ⋮), **UX3A-5** timer della sessione
   - **Restano aperti di F0-6**: il **default a inglese** per la v1.0 pubblica e il **seeder demo in italiano**. Il selettore non li decide.
 
 ### 0.3 Backup/restore runtime (CR1–CR4 finora solo test-verified)
-- **F0-8 — Dialog "Crea backup" opaco: l'autore non è riuscito a creare un backup** (`verified` 2026-07-03, screenshot + codice). Il bottone Crea si abilita solo con passphrase ≥12 char uguale nei due campi (`BackupDialogViewModel.CanRun`:54-58), ma il dialog non comunica nulla: (a) il **secondo PasswordBox non ha etichetta** (è la conferma — nel layout pare un campo misterioso); (b) **nessun hint sul requisito** dei 12 caratteri; (c) l'indicatore di forza mostra l'**enum grezzo non localizzato** ("None"/"Weak"/"Ok"/"Strong"); (d) il bottone disabilitato non spiega perché. UX da rifare (Onda 3 o insieme al blocco backup di Onda 1/4).
+- **F0-8 — Dialog "Crea backup" opaco: l'autore non è riuscito a creare un backup** · `fixed` (2026-12-22, `e10290c1`: finestra rifatta, un'azione principale per volta, la riga dice che cosa manca; esito e cartella a schermo) (prima `verified` 2026-07-03, screenshot + codice). Il bottone Crea si abilita solo con passphrase ≥12 char uguale nei due campi (`BackupDialogViewModel.CanRun`:54-58), ma il dialog non comunica nulla: (a) il **secondo PasswordBox non ha etichetta** (è la conferma — nel layout pare un campo misterioso); (b) **nessun hint sul requisito** dei 12 caratteri; (c) l'indicatore di forza mostra l'**enum grezzo non localizzato** ("None"/"Weak"/"Ok"/"Strong"); (d) il bottone disabilitato non spiega perché. UX da rifare (Onda 3 o insieme al blocco backup di Onda 1/4).
 - *Nota autore collegata*: "il backup delle Impostazioni è differente da quello di sinistra" — due superfici backup con modelli diversi (icona ribbon → dialog manuale `.recbak` con passphrase; Impostazioni → auto-backup DPAPI + history). Concetti realmente diversi ma presentazione incoerente: da unificare/spiegare (stessa onda di F0-8).
 - ✓ Backup manuale → restore: backup creato ✓ (con passphrase 12+, dopo F0-8); anteprima OK ("Schema: 2.7" → F0-9); **restore completato con dati identici** (screenshot autore 2026-07-03: heatmap, calendario, registrazioni al loro posto). Round-trip CR1/CR4 verificato a video.
 - ✓ Restore di un `.recbak` **corrotto a metà**: testati sia troncato al 50% sia con 64 byte capovolti nel mezzo (2026-07-03, screenshot) — **entrambi rifiutati** in anteprima, bottone Ripristina disabilitato, dati intatti. Comportamento CR1/CR3 corretto. Ma vedi F0-10 sul messaggio.
 
 **Findings 0.3 (`verified` 2026-07-03, screenshot + codice):**
 - **F0-9 — Il manifest del backup stampa uno schema hardcoded "2.7"** · `BackupService.cs:25` `CurrentSchemaVersion = "2.7"` è una costante mai aggiornata: un backup creato oggi da un DB a schema **2.12** viene etichettato 2.7 (l'anteprima lo mostra). Il guard CR2 lato restore legge la versione corrente dal DB reale, ma il **writer** no → l'etichetta è sempre falsa e il confronto "backup più nuovo dell'app" non potrà mai scattare correttamente. Fix: leggere `schema_version` dall'AppSetting al momento del backup (come fa `RestoreService.GetCurrentSchemaVersionAsync`). Gravità **media-alta** (integrità metadati, futuro-proofing).
-- **F0-10 — Errore restore mostrato come codice grezzo** · il dialog mostra "invalid_passphrase" in grigio semi-illeggibile: è `ErrorMessage = ex.Code` (raw, non localizzato) invece del messaggio; e per un file corrotto è anche fuorviante (AES-GCM non distingue passphrase errata da file danneggiato — il messaggio giusto è "passphrase errata **o file danneggiato**", che infatti esiste già in `AesGcmBackupCipher.cs:119` ma non arriva alla UI). Stessa famiglia UX di F0-8.
+- **F0-10 — Errore restore mostrato come codice grezzo** · `fixed` (2026-12-22, `e10290c1`: ogni errore ha la sua frase, `RestoreDialogViewModel.Readable`; "passphrase sbagliata o file rovinato" quando non si può distinguere) · il dialog mostra "invalid_passphrase" in grigio semi-illeggibile: è `ErrorMessage = ex.Code` (raw, non localizzato) invece del messaggio; e per un file corrotto è anche fuorviante (AES-GCM non distingue passphrase errata da file danneggiato — il messaggio giusto è "passphrase errata **o file danneggiato**", che infatti esiste già in `AesGcmBackupCipher.cs:119` ma non arriva alla UI). Stessa famiglia UX di F0-8.
 - ~ Restore di un backup con `schema_version` più recente (CR2): **non testabile a video finché F0-9** (lo stamp hardcoded 2.7 rende impossibile produrre un backup "più nuovo" reale); il guard resta coperto dagli unit test `SchemaVersionGuardTests`. Ritestare a video dopo il fix F0-9.
 - ☐ Auto-backup scheduler: scatta secondo `backup.auto.*`, riga in backup history.
 - ☐ Passphrase opt-in (Argon2id): transizione DPAPI→passphrase e riavvio.
@@ -1134,7 +1128,7 @@ Esecuzione: Tasks 1-13 completati e reviewed (Approved). Task 14 visual verifica
 
 Emerse durante Task 14 visual verification (app lanciata, schermo utente):
 
-- **W1a-VF1 — LiveCharts2 incoerente su tema scuro** · `reported` (gravità media-alta, UX) · I grafici trend+hourly (Task 7-8, LiveCharts2) rendono con assi/label/gridline in grigio chiaro (`#E0E0E0` / `#C0C0C0`) che risultano invisibili su sfondo scuro tema app. Il componente LiveCharts2 non sta ricevendo il tema dell'app o non ha overrides per dark. **Impatto**: Detail screen illeggibile; nessun crash. **Onda di fix proposta**: Onda 3 (polish coerenza estetica dual-theme). **Workaround**: forzare LiveCharts2 a usare il tema app via probing `IsDarkTheme` del builder (Task 12) e delle viste di dettaglio; o fork i render renderer per dark.
+- **W1a-VF1 — LiveCharts2 incoerente su tema scuro** · `fixed` (2026-12-22, `1fd6f837`: LiveCharts non c'è più, i grafici si disegnano coi colori dell'app) · I grafici trend+hourly (Task 7-8, LiveCharts2) rendono con assi/label/gridline in grigio chiaro (`#E0E0E0` / `#C0C0C0`) che risultano invisibili su sfondo scuro tema app. Il componente LiveCharts2 non sta ricevendo il tema dell'app o non ha overrides per dark. **Impatto**: Detail screen illeggibile; nessun crash. **Onda di fix proposta**: Onda 3 (polish coerenza estetica dual-theme). **Workaround**: forzare LiveCharts2 a usare il tema app via probing `IsDarkTheme` del builder (Task 12) e delle viste di dettaglio; o fork i render renderer per dark.
 
 - **W1a-VF2 — Chart builder: picker abitudine e colonna anteprima non visibili** · `fixed` (2026-07-11, commit `0f4f637`, vedi audit sotto) · Dopo "Nuovo grafico", il form visibilizza Name/Type/Period/AddSeries, ma la riga serie (habit picker ComboBox + metric picker + label + color + remove) non è visibile, né la colonna 2 (anteprima). ~~La layout 2-colonne Grid(*,*) sembra non adattarsi~~ **Root cause vera (audit 2026-07-11)**: il layout è sano e il template riga è completo — `LoadNew()` semplicemente **non creava nessuna riga serie**: il picker non esisteva finché non si cliccava "Aggiungi serie", e la colonna anteprima mostrava solo il testo muto "Scegli un'abitudine per l'anteprima". Fix: `LoadNew()` semina una riga vuota (test `LoadNew_seeds_one_empty_series_row`). Verificato a schermo via UIA che il click su "Aggiungi serie" rende la riga completa. Da ri-verificare dall'autore.
 
@@ -1150,8 +1144,8 @@ Emerse durante Task 14 visual verification (app lanciata, schermo utente):
 - **A3 — Dati azzerati dal wipe pre-fix** · Mood: `ScaleTemplateId` ricollegato a "Mood Scale (1–5)" **in sessione via UIA, verificato**: il quick-add è tornato **slider** con etichette Pessimo…Ottimo (le etichette custom su `labels_json` erano sopravvissute — vivono sulla metrica). **TODO autore**: ri-selezionare l'**unità di misura** nelle Metriche dei counter toccati (Acqua, Allenamento, Lettura, …) — probabile causa del "non riesco a salvare la serie su Allenamento"; se dopo il re-link il salvataggio serie fallisce ancora, aprire finding separato.
 
 **Findings nuovi `reported` (da triare):**
-- **A4 — Trend Mood vuoto + card bianche (estende W1a-VF1)** · Dettaglio di Mood in tema scuro: trend e "Ora del giorno" renderizzano su **card bianche** con assi pallidi (screenshot `15-dettaglio-dark.png` della sessione); inoltre il **trend è vuoto** nonostante ~10 giorni di valori registrati (possibile: la query trend per State non legge i valori o risente della scala scollegata fino a poco prima). Verificare anche hourly senza barre.
-- **A5 — Heatmap Dettaglio implausibile per Mood** · Le due righe inferiori (sab/dom?) verdi su **tutto l'anno** per un'abitudine con 10 giorni di dati; inoltre ramp **verde GitHub** mentre la striscia Home usa il colore dell'abitudine (giallo) — incoerenza colore=identificatore.
+- **A4 — Trend Mood vuoto + card bianche (estende W1a-VF1)** · `fixed` (2026-12-22, `1fd6f837`: colonna Dettaglio rifatta) · Dettaglio di Mood in tema scuro: trend e "Ora del giorno" renderizzano su **card bianche** con assi pallidi (screenshot `15-dettaglio-dark.png` della sessione); inoltre il **trend è vuoto** nonostante ~10 giorni di valori registrati (possibile: la query trend per State non legge i valori o risente della scala scollegata fino a poco prima). Verificare anche hourly senza barre.
+- **A5 — Heatmap Dettaglio implausibile per Mood** · `fixed` (con F0-Y1) · Le due righe inferiori (sab/dom?) verdi su **tutto l'anno** per un'abitudine con 10 giorni di dati; inoltre ramp **verde GitHub** mentre la striscia Home usa il colore dell'abitudine (giallo) — incoerenza colore=identificatore.
 - **A6 — Riga Home: etichetta tipo ridondante e in lingua mista** · Colonna 2 del template riga (`HabitRowTemplate.xaml` ~57) mostra la parola del tipo ("azione"/"contatore"/"journal"/"stato") accanto alla nuova cifra chiave 2.1 — ridondante, e "journal" non è localizzato come gli altri. Candidata a rimozione o spostamento in tooltip.
 - **A7 — Albero ristretto: zona destra righe tagliata in modo incoerente** · Con la sidebar stretta (tab aperta) alcune righe mostrano ancora ☐/+, altre li perdono (dipende dalla larghezza di striscia/cifra). Serve una regola di collasso coerente (es. nascondere prima la striscia, poi la cifra, mai ☐/+).
 - **A8 — Sezioni editor sbordano dalla colonna Configura** · Il contenuto delle sezioni non si adatta alla larghezza colonna: il ComboBox "Scala" è largo 600px e finisce **oltre il bordo destro della finestra** (rect UIA 1405..2005 con finestra che finiva a ~1760). Le sezioni furono disegnate per il pane editor largo; in colonna serve MaxWidth/wrap.
@@ -1190,7 +1184,7 @@ Emerse durante Task 14 visual verification (app lanciata, schermo utente):
 
 **Pre-esistente, non dell'onda:**
 
-- **W23-VF7 — Grafici Dettaglio vuoti** · `triaged` → Onda 3 · **Duplicato di A4** (audit 2026-07-11), che ha l'analisi più completa: il difetto è nel percorso Dettaglio, non in LiveCharts2, e la direzione approvata dall'autore è unificare il Dettaglio sul renderer del ChartEngine. Tracciare A4, non questo.
+- **W23-VF7 — Grafici Dettaglio vuoti** · `fixed` (2026-12-22, `1fd6f837`, con A4) · **Duplicato di A4** (audit 2026-07-11), che ha l'analisi più completa: il difetto è nel percorso Dettaglio, non in LiveCharts2, e la direzione approvata dall'autore è unificare il Dettaglio sul renderer del ChartEngine. Tracciare A4, non questo.
 
 **Chiusi nella stessa finestra ma senza numero VF** (emersi analizzando i VF, non dal pass visivo):
 
@@ -1426,7 +1420,7 @@ non dichiara 14 giorni di astinenza — i giorni scoperti sono la traccia debole
   della cella i due riquadri si intersecano, e il problema peggiora sui giorni a due cifre e sui badge larghi
   (`2×`, `12`). Serve o spostare il badge (in basso a destra) o rimpicciolirlo, non entrambi al centro.
 - **W2V-5 — Lo stesso cerchietto dice tre cose diverse a seconda del tipo, e per un contatore non dice il
-  valore** (`verified`, screenshot + codice). Sintomo: *Mood tracker* mostra `3` (= il **livello** della scala,
+  valore** (`fixed` in parte, 2026-12-23, `1a4e1863`: la cella non porta più numeri e il giorno si dice a parole, "12 L"; **resta da decidere** l'intensità, uguale per 1 L e 12 L). Sintomo: *Mood tracker* mostra `3` (= il **livello** della scala,
   Neutral), *Morning routine* mostra `2×` (= le **volte**), *Water intake* mostra `1` **mentre il totale del
   giorno è 12 litri**. Causa: `HabitScreenViewModel.NumberFor` (:1014-1025) sceglie tre semantiche diverse, e
   per Counter/Resistance la magnitudine arriva da `CompletionService.GetDailyMagnitudeAsync` (:211-212) come
@@ -1465,7 +1459,7 @@ non dichiara 14 giorni di astinenza — i giorni scoperti sono la traccia debole
   L'astrazione `IConfirmationDialog` esiste già (U9.1): serve solo un'implementazione tematizzata, che vale
   per ogni conferma futura. Nota di design brief: "niente controlli desktop reinventati" **non** copre questo —
   qui non si reinventa un controllo, si applica il tema a un dialog dell'app.
-- **W2V-8 — Il composer nota veloce non dice dove scrivere** (`verified`, screenshot + codice). Il campo di
+- **W2V-8 — Il composer nota veloce non dice dove scrivere** · `fixed` (2026-10-21, `7e9e3ba5`, visto il 2026-12-23: il segnaposto si legge, e ha un nome per il lettore di schermo) (prima `verified`, screenshot + codice). Il campo di
   testo è una hairline senza etichetta né placeholder: la voce del giorno si scrive in un punto che non si
   vede. Il placeholder **esiste come stringa ma non viene mai reso**: `JournalQuickEntryView.xaml` lo passa
   come `Strings.Diario_QuickEntry_Placeholder` sul `TextBox.Tag`, ma in `BaseStyles.xaml` non c'è nessun
@@ -1511,8 +1505,8 @@ di sessione, il campo Quantità con l'unità `g` e la card goal — il builder c
   esiste già (`BaseStyles.xaml:785`) ed è **keyed apposta** per non essere implicita — basta applicarla ai tre
   siti. Nota: lo stile implicito che tocca il solo `Foreground` è una **trappola di famiglia** — dà
   l'impressione che il controllo sia tematizzato mentre ne peggiora il contrasto.
-- **W2V-10 — Con Lancia disabilitato, l'hint elenca tutte le condizioni invece di quella che manca**
-  (`verified`, screenshot). Il testo in fondo al dialog recita per intero *"Dai un nome, scegli una scala per
+- **W2V-10 — Con Lancia disabilitato, l'hint elenca tutte le condizioni invece di quella che manca** · `fixed` (2026-11-05, `93a7c79c`, visto il 2026-12-23: `LaunchBlockedReason` dice la sola cosa che manca)
+  (prima `verified`, screenshot). Il testo in fondo al dialog recita per intero *"Dai un nome, scegli una scala per
   ogni campo Scala e un'unità per ogni campo Tempo, completa il programma (i giorni, o quante volte) — e un
   target positivo sull'obiettivo, se attivo — per lanciare"*, anche quando l'unico requisito mancante è il
   target del goal. Il gate è corretto (è il fix F1/F2 della review 2.5): è la **diagnosi** a non essere
@@ -1532,7 +1526,7 @@ builder. È il progetto: il payload la porta come definizione incorporata e la c
 (l'unità appare) e istanziarlo una **seconda** volta (non deve nascere `pagina-2`) — il guard è
 `HabitTemplateService.cs:161`, `unitsByCode.ContainsKey(u.Code) → continue` case-insensitive.
 
-- **W2V-11 — Unità e scale si possono solo aggiungere: nessun editor, nessuna cancellazione** (`verified`,
+- **W2V-11 — Unità e scale si possono solo aggiungere: nessun editor, nessuna cancellazione** · `fixed` (2026-12-23, `1a4e1863`: le unità proprie si creano e si correggono da Configura › Campi, `IUnitOfMeasureService`; le scale già dall'onda GIO-23. **Nessuna cancellazione**, voluto: la chiave esterna vieta di togliere un'unità usata e l'"unisci" porterebbe via campo e valori sull'altro dispositivo) (prima `verified`,
   autore + codice). `IReferenceDataQueryService` espone **solo** `ListUnitsAsync`/`ListScalesAsync` — non
   esiste update né delete in nessun punto dell'app. L'unico creatore è il builder
   (`HabitBuilderViewModel.ConfirmCustomUnit/Scale`, staged) più `HabitTemplateService` all'istanziazione;
@@ -1544,7 +1538,7 @@ builder. È il progetto: il payload la porta come definizione incorporata e la c
   Nota di scope: un editor va progettato con la regola di cosa succede a un'unità **in uso** (bloccare
   l'eliminazione, o staccarla dalle metriche) — non è un CRUD banale. Priorità autore: da concordare nel giro
   fix.
-- **W2V-12 — Il "Simbolo" di un'unità non compare da nessuna parte: campo scritto e mai letto** (`verified`,
+- **W2V-12 — Il "Simbolo" di un'unità non compare da nessuna parte: campo scritto e mai letto** · `fixed` (2026-11-11, `90c76dac`, visto il 2026-12-23: `UnitLabel` mostra il simbolo, o il nome se non c'è; la scheda dell'unità ne dà l'esempio) (prima `verified`,
   autore + codice). Sintomo: il micro-form chiede "Simbolo (opzionale)" e non si capisce dove finisca. Causa
   verificata per esclusione: `UnitOfMeasure.Symbol` è persistito (`UnitOfMeasureConfiguration.cs:15`,
   maxLength 16), scritto dal builder (`HabitBuilderViewModel.cs:155`), incorporato nel payload template
@@ -1560,7 +1554,7 @@ builder. È il progetto: il payload la porta come definizione incorporata e la c
   (`display = Symbol ?? Code`), che è ciò che il campo implicitamente promette — con un'anteprima viva accanto
   al campo ("es. `2 pg`") che risponda da sola alla domanda "dove compare". Il TextBox libero **non** è il
   problema (i simboli reali sono testo: `pg`, `tz`, `kcal`): non serve un picker di glifi.
-- **W2V-13 — Due unità con lo stesso nome nel picker, e a schermo si legge lo slug** (`verified`, screenshot +
+- **W2V-13 — Due unità con lo stesso nome nel picker, e a schermo si legge lo slug** · `fixed` (2026-12-23, `1a4e1863`: un nome già nell'elenco è rifiutato, nel creatore e in Configura; lo slug non si legge più) (prima `verified`, screenshot +
   codice). Osservato: dopo aver creato "Facciate" due volte il picker Quantità elenca **due voci identiche
   "Facciate"** e l'abitudine lanciata mostra `0 facciate-2` nella fascia Oggi e `facciate-2` accanto al campo.
   È W2V-11 + W2V-12 che si materializzano insieme, e mostra l'inversione esatta: il picker usa
@@ -1570,8 +1564,8 @@ builder. È il progetto: il payload la porta come definizione incorporata e la c
   codici già presi), che è corretto come chiave di join dei payload ma non è mai stato pensato per essere
   letto. Chiudere W2V-12 (display = simbolo, o comunque un'etichetta scelta) e W2V-11 (poter rinominare /
   eliminare) chiude anche questo; separatamente, il picker dovrebbe distinguere due voci omonime.
-- **W2V-14 — I mattoni illegali per la composizione corrente non sono disabilitati: il click è un no-op muto**
-  (`verified`, autore + codice + spec). Con un campo **Testo libero** nella composizione, "+ Quantità" e
+- **W2V-14 — I mattoni illegali per la composizione corrente non sono disabilitati: il click è un no-op muto** · `fixed` (2026-11-05, `93a7c79c`, visto il 2026-12-23: tessere spente con la ragione, `FieldTileHint`)
+  (prima `verified`, autore + codice + spec). Con un campo **Testo libero** nella composizione, "+ Quantità" e
   "+ Scala" restano di aspetto normale e cliccabili, ma non fanno **nulla**: `AddField` esce subito
   (`HabitBuilderViewModel.cs:288`, `if (!CanAddField(nature)) return;`) perché
   `HabitCompositionRules.CanAddField` nega Quantity/Scale quando c'è un Text. In XAML la palette ha un solo
@@ -1581,8 +1575,8 @@ builder. È il progetto: il payload la porta come definizione incorporata e la c
   tooltip che spiega"* (`2026-06-02-modular-habit-builder-design.md:69`) — ed è rimasta non implementata. Il
   VM espone già `CanAddField(FieldNature)`: serve la superficie (4 proprietà calcolate, o un converter), non
   la regola.
-- **W2V-15 — Il builder compone un journal con una metrica durata che nessuna superficie sa registrare**
-  (`verified`, codice). La grammatica permette **Testo libero + Tempo** (`CanAddField`: Text ammesso solo se
+- **W2V-15 — Il builder compone un journal con una metrica durata che nessuna superficie sa registrare** · `fixed` (2026-12-23, `1a4e1863`: strada (a), un diario non offre il campo Tempo; i diari che ce l'hanno restano)
+  (prima `verified`, codice). La grammatica permette **Testo libero + Tempo** (`CanAddField`: Text ammesso solo se
   tutti i campi esistenti sono Time; Time ammesso con Text se non ce n'è già uno) — è il **"rilassamento
   journal+tempo"** deciso in brainstorming e documentato in `2026-06-02-modular-habit-builder-design.md:64`
   ("Scrittura cronometrata"). Ma la registrazione di un journal è `JournalQuickAddViewModel`, che salva
@@ -1843,7 +1837,7 @@ Restano questi, ciascuno con la sua ragione.
   a ogni chiamata, quindi nulla fallisce se la finestra torna alla clock. Test a basso costo: completion
   alle 20:00 di D−1 con confine `+02:00 / 04:00`, `RecordAsync` alle 00:30 di D, asserire che la riga D−1
   sopravviva.
-- **F0-M5 — `ChartBuilderViewModel` possiede un `ITickSource` e non è `IDisposable`** (`reported`).
+- **F0-M5 — `ChartBuilderViewModel` possiede un `ITickSource` e non è `IDisposable`** · `fixed` (2026-12-22, `1fd6f837`: `ChartBuilderViewModel : IDisposable`) (prima `reported`).
   Limitato in pratica (debounce a un colpo, ≤300 ms, fermato da `OnPreviewTick`), ma in quella finestra il
   VM è tenuto in vita dal dispatcher e può rendere un'anteprima in un VM scartato.
 - **F0-M6 — nomi di file/tipo poco scopribili** (`reported`, estetica): `MarkerTint` vive in
@@ -1857,7 +1851,7 @@ Restano questi, ciascuno con la sua ragione.
   `GeneralSettingsViewModelTests`, `GeneralSettingsCultureTests`, `SettingsWindowViewModelTests` dipendono da
   `CultureService`/`ThemeService`/`AppFontService`, che vivono in `Recordum.WPF.Theming`. Sono servizi che
   un'onda successiva vorrà portabili.
-- **F0-Y1 — heatmap-anno riempita per righe** (`reported`, **pre-esistente in WPF**, probabile causa di A5).
+- **F0-Y1 — heatmap-anno riempita per righe** · `fixed` (2026-10-29, `7a689c85`, visto il 2026-12-23: la mappa dell'anno è `HeatGrid`, in Cronologia, coi giorni in colonna; quella WPF non c'è più) (prima `reported`, **pre-esistente in WPF**, probabile causa di A5).
   `YearHeatmapViewModel` emette `anchor.AddDays(i)` per i=0..370 consecutivi (anchor = lunedì) e
   `UniformGrid Rows=7 Columns=53` li dispone per **riga**: un anno reale si legge come 7 righe di giorni
   successivi, non come colonne-settimana stile GitHub. Il test `Year_heatmap_grid_is_7_rows_by_53_columns_and_fills_ROW_MAJOR`
@@ -1960,7 +1954,7 @@ Restano questi, ciascuno con la sua ragione.
   Linux, Task 11; il comportamento è precedente). La cartella 0700 li protegge e il contenuto è cifrato, ma i file
   stessi non sono privati al proprietario come lo sono la cartella e il log. **Nella lista del
   `/security-review` prima di rendere pubblico qualcosa.** `reported`.
-- **F1-RAIL1 — Pulsanti del rail e scorciatoie spenti finché non ha senso accenderli.** Sono `IsVisible="False"`
+- **F1-RAIL1 — Pulsanti del rail e scorciatoie spenti finché non ha senso accenderli.** · `fixed` (2026-12-22, `94bef092`, `d2ea1dee`: Statistiche (Ctrl+4) e Diario nella barra; "Esporta" sta nel menu ⋯ e in Dati e backup, la diagnostica in Informazioni. Ctrl+5 non esiste più) Sono `IsVisible="False"`
   (statico, con un commento nel XAML che nomina l'onda) per non mostrare comandi che non fanno niente: **Grafici** (F7;
   con il suo `Border` ospite), il separatore sopra **Backup**, fra i pulsanti dei workspace e le azioni, e **Backup** stesso (F2), **Esporta** (F6), **Diagnostica** e
   **Impostazioni** (F6, tutti e due puntano a `NullSettingsWindowLauncher`). Omesse anche le scorciatoie **Ctrl+4**
@@ -1987,9 +1981,9 @@ Restano questi, ciascuno con la sua ragione.
   WPF è congelata: nessun fix lì. Nota collegata: la cancellazione di una registrazione ora chiede conferma anche in WPF
   (`CompletionListViewModel` riceve `IConfirmationDialog`) e l'ora in elenco è quella di parete dell'abitudine, non UTC.
 
-- **F2a-1 — un gruppo non ha chip né colonne** · `reported` (Ruling R5) · In F2a la schermata di un gruppo mostra solo
+- **F2a-1 — un gruppo non ha chip né colonne** · superata dall'onda 2b (`reported` in F2a, Ruling R5) · In F2a la schermata di un gruppo mostra solo
   l'intestazione; la Panoramica del gruppo (chip, colonne per abitudine) arriva con F3. Non è una regressione.
-- **F2a-2 — calendario: niente vista Anno né salto mese/anno** · `reported` (decisione del controller, ledger F2a, ruling R9: non è la R9 del reset) · Il brief chiede Mese/Settimana e
+- **F2a-2 — calendario: niente vista Anno né salto mese/anno** · superata: Settimana, Mese, 3 mesi, Anno, Tutto e "Dal… al…" (`reported` in F2a, decisione del controller, ledger F2a, ruling R9: non è la R9 del reset) · Il brief chiede Mese/Settimana e
   precedente/successivo: per tornare indietro di molti mesi si clicca più volte. Vista Anno (mesi + heatmap) e menu di salto
   restano a F3.
 - **F2a-3 — il cronometro di cella di una serie finisce nella barra dei timer** · `reported` (Ruling R12) ·
@@ -2014,7 +2008,7 @@ Restano questi, ciascuno con la sua ragione.
   dopo il commit, un solo punto per tutti i chiamanti; l'editor non lo pubblica più. Test:
   `RetroactivePathIntegrationTests.Renaming_from_the_home_updates_the_open_habit_screen_header` e
   `HabitNodeUpdateEventTests`.
-- **F2a-8 — fascia astinenza: "1 tentativi (90g)" su un periodo appena iniziato** · `reported` · Visto in
+- **F2a-8 — fascia astinenza: "1 tentativi (90g)" su un periodo appena iniziato** · superata dalle cifre in testa ("ricadute in 90 g") · Visto in
   `habit-resistance-light.png` (screenshot di F2a, `HabitScreenScreenshotTests`): subito dopo `StartAsync` la fascia "Oggi"
   mostra "0:00:00 · Ricaduta · 1 tentativi (90g)": plurale sbagliato e il "(90g)" non ha senso con un periodo di zero secondi.
   Non corretto in F2a.
@@ -2066,7 +2060,7 @@ Nuovi, rimandati dalle review dell'onda:
   gestore di `HabitUpdated` in `HabitScreenViewModel` filtra sul proprio id: un gruppo che cambia `reset_time` reinterpreta
   lo storico dei figli (CLAUDE.md §5), ma la loro Cronologia e la fascia Oggi, se aperte, restano com'erano fino a un
   ricaricamento.
-- **F2b-2 — l'opzione "Date fisse" dell'obiettivo non può mai essere valida su Avalonia** · `reported` · Mancano i
+- **F2b-2 — l'opzione "Date fisse" dell'obiettivo non può mai essere valida su Avalonia** · `fixed` (2026-12-22, `007b0a32`: due selettori di data in Configura › Obiettivo, nella lingua dell'app) · Mancano i
   selettori di data (il `DatePicker` è WPF): scegliere "Date fisse" lascia le date vuote e non è salvabile; un obiettivo
   Fixed già esistente con le date si carica e si salva normalmente. Serve un selettore di date portabile, oppure togliere
   l'opzione.
@@ -2251,7 +2245,7 @@ Aperti, con le decisioni del controllore:
   ricorda il suo giorno e alla riapertura il diario torna su quel giorno.
 - **F2d2-7 — aprire col gesto Nota veloce dopo un crash perde la parte di modifica della bozza** · `triaged` · Al primo tasto la
   bozza si riscrive senza modifica (la decisione 3 ripristina la modifica solo in modalità diario).
-- **F2d2-8 — l'export non si raggiunge da Avalonia fino a F6** · `triaged` · I dialoghi di export sono ancora `Null` su
+- **F2d2-8 — l'export non si raggiunge da Avalonia fino a F6** · `fixed` (2026-12-22, `7f74e666`: menu ⋯ della testa e Dati e backup) · I dialoghi di export sono ancora `Null` su
   Avalonia; l'export con le immagini si prova da WPF sulla stessa cartella dati, oppure a F6.
 - **F2d2-9 — un editor AvaloniaEdit completo per ogni voce del giorno, senza virtualizzazione** · `triaged` · Va bene nei giorni
   normali; ogni cambio delle miniature ridisegna tutte le voci. Un test di prestazioni prima della v1.0 (20+ voci).
@@ -2364,18 +2358,18 @@ Trovati nell'onda 2a (Task 10, PNG e misure; `reported` salvo dove detto — UX2
   creata il 3 gennaio non compare nella mappa "Tutto" né in "in tutto". Deciso (autore, 2026-10-30): l'inizio è il più
   vecchio fra creazione e prima registrazione (per un'astinenza, l'inizio del primo periodo); per un gruppo, il più vecchio
   fra la sua creazione e l'inizio delle figlie con giorni previsti (UX2B-7).
-- **UX2A-2 — il riepilogo nell'elenco della colonna Note è Markdown grezzo** ("Giornata 0: \*\*lenta\*\*…") · È la prima riga
+- **UX2A-2 — il riepilogo nell'elenco della colonna Note è Markdown grezzo** · `fixed` (2026-11-16, `39073679`, visto il 2026-12-23: `PreviewMarkdown`) ("Giornata 0: \*\*lenta\*\*…") · È la prima riga
   di `NoteRowViewModel.Summary`, come in WPF; manca un helper Markdown → testo.
 - **UX2A-3 — `SerializedSecretStoreTests.A_pending_write_of_one_secret_does_not_hold_the_other` instabile su Windows** ·
   Timeout al primo giro della CI di `8c561beb`, verde al rilancio senza modifiche: dipende dai tempi del runner condiviso.
   Il 2026-11-04 la CI Windows è caduta due volte di seguito su questa classe (`99933042`: `A_forget_waits_for_a_late_remember_and_the_key_ends_up_forgotten`, `WriteEntered.Wait` di 5 s; `35d4a013`: questo test), senza modifiche in `Security`: l'instabilità riguarda l'intera classe, non un solo test.
 - Minori della review dell'intero branch, rimandati (`reported`):
-  - **UX2A-4** — percentuale "30 giorni" per "N volte a settimana": `ScheduleEvaluator` conta ogni giorno come previsto
+  - **UX2A-4** · `fixed` (2026-12-22, `7f74e666`: `ScheduleAdherence`, la stessa cifra in testa, nel gruppo e nei documenti) — percentuale "30 giorni" per "N volte a settimana": `ScheduleEvaluator` conta ogni giorno come previsto
     (chi fa 3 su 3 vede ~43%); servirebbero le settimane riuscite sulle settimane della finestra.
   - **UX2A-5** — `fixed` (onda 2b; `HeadCommandTests.CounterTap_without_a_goal_still_shows_the_count_of_the_chosen_day`) — contatore a tocco senza obiettivo: il conteggio del giorno scelto non compare in testa (prima "oggi: N");
     il "−" è un glifo (manca `Icon.Minus`).
   - **UX2A-6** — `fixed` (onda 2b; `HeadCommandTests.After_a_lapse_start_is_the_record_command`, `Abstinence_command_shows_the_error_message`) — astinenza in testa: non mostra `ErrorMessage` né "ricaduta il …" (`RelapsedOnDisplay`).
-  - **UX2A-7** — `HeatGrid` è un solo controllo: nessun nome di automazione per giorno e nessun indicatore di fuoco da
+  - **UX2A-7** · `fixed` (2026-12-23, `1a4e1863`: ogni giorno si dice a parole, il giorno scelto resta in vista, il fuoco è quello di serie; da provare con Narratore e Orca) — `HeatGrid` è un solo controllo: nessun nome di automazione per giorno e nessun indicatore di fuoco da
     tastiera (le frecce funzionano).
   - **UX2A-8** — `fixed` (onda 2b; `HistoryListTests.A_config_change_reloads_the_period_list_with_the_new_series_labels`) — cambi di comportamento condivisi con WPF fuori dall'elenco del piano: `CounterTapQuickAddViewModel` rilegge
     invece di ±1 con la finestra da `DayBoundary` (correzione); `OnHabitUpdated` non ricarica `PeriodRecords` (dopo un
@@ -2389,13 +2383,13 @@ Trovati nel Task 9 (PNG in chiaro e in scuro, inventario, misure; tutti `reporte
 
 - **UX2B-1 — in "Insieme" Settimana le iniziali dei giorni si accavallavano** ("lunmamergiovensabdom": tre lettere a 10 px
   su una cella di 14) · `fixed` (l'iniziale sola; `GroupScreenTests.Week_header_labels_fit_their_cell`, rosso prima).
-- **UX2B-2 — il gruppo vuoto mostra numeri senza dati** ("0 giorni completi di fila", "0%" su 30 giorni) accanto a "Nessuna
+- **UX2B-2 — il gruppo vuoto mostra numeri senza dati** · `fixed` (2026-12-23, `1a4e1863`: nessuna cifra su un gruppo vuoto, e "Aggiungi un'abitudine") ("0 giorni completi di fila", "0%" su 30 giorni) accanto a "Nessuna
   abitudine in questo gruppo" (`group-brief-empty-*.png`): l'anti-obiettivo della spec dice di non farlo; da decidere se i
   numeri spariscono a gruppo vuoto.
-- **UX2B-3 — a 480 px la mappa dell'anno del gruppo si apre a gennaio**: i giorni con dati (ottobre) sono fuori vista,
+- **UX2B-3 — a 480 px la mappa dell'anno del gruppo si apre a gennaio** · `fixed` (2026-12-23, `1a4e1863`: la mappa si apre su oggi, un anno passato sulla sua fine): i giorni con dati (ottobre) sono fuori vista,
   oltre lo scorrimento (`group-brief-narrow-*.png`); "Insieme" invece si apre su oggi. La mappa è quella di 2a
   (`HistoryMapView`), vale anche per l'abitudine sola.
-- **UX2B-4 — l'obiettivo del gruppo in testa non dice il periodo**: WPF mostrava "Attuale / Obiettivo" col periodo
+- **UX2B-4 — l'obiettivo del gruppo in testa non dice il periodo** · `fixed` (2026-12-22, `ce28b2cf`: la testa dice la regola e il periodo dell'obiettivo): WPF mostrava "Attuale / Obiettivo" col periodo
   (`Goal.PeriodLabel`); il numero della testa porta solo il nome (come dice il piano).
 - Minori delle review per task, rimandati:
   - **UX2B-M1** — regola del giorno pulito duplicata fra `GroupHistoryQueryService` e `AbstinenceService` (manca un test di parità o un helper comune).
@@ -2476,7 +2470,7 @@ dell'Appendice A "Creare") e nelle review per task; tutti `reported` salvo dove 
   mai eseguire "Usa" sulla scheda scelta. In headless i tasti di un `MenuItem` non passano dalla lista: il test copre il
   pulsante ⋮ (`HabitTemplatePickerTests.Keys_on_the_card_menu_stay_with_the_menu`, rosso prima), la metà del `MenuItem` solo a
   schermo.
-- **UX3A-5 — la sessione a tempo del creatore non ha timer integrato, modalità né obiettivo** · `reported` · precedente a
+- **UX3A-5 — la sessione a tempo del creatore non ha timer integrato, modalità né obiettivo** · `fixed` (2026-12-22, `007b0a32`: cronometro, intervalli e obiettivo nel creatore) · precedente a
   3a: la spec §6.4 li vuole nel blocco 2, `SessionBrickViewModel` non li ha (oggi si impostano in Configura). Va nella
   lista dell'onda che porta i mattoni del timer.
 - Minori delle review per task, rimandati (`reported`):
@@ -2944,7 +2938,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   «Dal… al…» è troncato.
 - **TEL5-21 — il creatore si chiude col tasto Indietro senza chiedere** · `fixed` (2026-12-15: `HabitBuilderViewModel.MarkPristine`/`HasUnsavedEdits` — fotografia del payload del modello più la descrizione, presa all'apertura, anche da modello —; l'Indietro di sistema sul creatore chiede «Scartare la nuova abitudine?» solo se è cambiato qualcosa, altrimenti chiude come prima; il pulsante Annulla resta senza conferma; test rosso provato col vecchio `HandleBack`; da provare sul Galaxy) · col nome già scritto, il secondo
   Indietro di sistema (il primo chiude la tastiera) esce e butta via quanto scritto.
-- **TEL5-22 — accessibilità (TalkBack)** · `in-progress` (2026-12-17: **fixed** i nomi di tipo — guardia `AccessibilityProbe` che chiede a ogni peer di automazione il nome che legge TalkBack, su Home, creatore, nota e ogni sezione della pagina per gli otto tipi: ▶/■ «Avvia/Ferma sessione», log rapido, righe delle sessioni e delle note, celle della mappa, «Aggiungi sessione», «Nuova nota», «Registra», «Fatto», pulsante del diario, tessere del creatore; **resta**: le scorciatoie del computer nelle descrizioni, «Tab 1 of 4», «Line up/Page down» delle barre e «Manual» nel menu dell'ordine) · i pulsanti a sola icona espongono come testo
+- **TEL5-22 — accessibilità (TalkBack)** · `fixed` (2026-12-22, `007b0a32`: scorciatoie solo dove c'è una tastiera, "Scheda 1 di 4", barre di scorrimento fuori dall'albero accessibile, "Manuale"; da provare sul Galaxy) · prima (2026-12-17: **fixed** i nomi di tipo — guardia `AccessibilityProbe` che chiede a ogni peer di automazione il nome che legge TalkBack, su Home, creatore, nota e ogni sezione della pagina per gli otto tipi: ▶/■ «Avvia/Ferma sessione», log rapido, righe delle sessioni e delle note, celle della mappa, «Aggiungi sessione», «Nuova nota», «Registra», «Fatto», pulsante del diario, tessere del creatore; **resta**: le scorciatoie del computer nelle descrizioni, «Tab 1 of 4», «Line up/Page down» delle barre e «Manual» nel menu dell'ordine) · i pulsanti a sola icona espongono come testo
   «Avalonia.Controls.Shapes.Path» (▶/■ della riga non ha nome), le schede del creatore «Avalonia.Controls.StackPanel», le
   celle della mappa «Avalonia.Controls.Panel», le righe delle note
   «Recordum.Presentation.ViewModels.HabitScreen.Notes.NoteRowViewModel»; le descrizioni portano le scorciatoie del computer
@@ -2956,7 +2950,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
 - **TEL5-24 — col colore grigio i pulsanti principali sembrano spenti** · `reported` · ProvaSessioni e Diario Prova sono
   grigi: «Inizia» della pagina e «Salva» del foglio del diario hanno lo stesso aspetto vuoti e pronti, e sembrano
   disattivati anche quando funzionano.
-- **TEL5-25 — minori** · `reported` (2026-12-15: **(b) fixed** — il foglietto del +1 retroattivo dice «ProvaSessioni · 2 il 13 dic», `QuickActionResult.Day`; **(e) fixed** — la cifra rossa segue `IsSessionClock`, in pausa non è rossa; **(a) fixed** — a testa «a capo» (telefono, finestre strette) il blocco del titolo prende tutta la larghezza, così le frecce restano ancorate a destra anche quando l'etichetta si allunga; **(d) fixed** — sul telefono (classe `touch` sulla scheda) la selezione non disegna bordo né tinta, resta per `SelectedRowClicked`; (f) da decidere: il «registrazione» viene dalla Cronologia generica di tutti i tipi e il pulsante distruttivo chiede un parametro nuovo in `IConfirmationDialog` più una scelta visiva; da provare sul Galaxy) · (a) Home: dopo «Giorno prima» le frecce si spostano (x 799 → 908) perché
+- **TEL5-25 — minori** · `reported` (2026-12-22, `007b0a32`: **(g) fixed** — "Inizio della giornata" col suo avviso leggibile; restano c e f, da decidere; 2026-12-15: **(b) fixed** — il foglietto del +1 retroattivo dice «ProvaSessioni · 2 il 13 dic», `QuickActionResult.Day`; **(e) fixed** — la cifra rossa segue `IsSessionClock`, in pausa non è rossa; **(a) fixed** — a testa «a capo» (telefono, finestre strette) il blocco del titolo prende tutta la larghezza, così le frecce restano ancorate a destra anche quando l'etichetta si allunga; **(d) fixed** — sul telefono (classe `touch` sulla scheda) la selezione non disegna bordo né tinta, resta per `SelectedRowClicked`; (f) da decidere: il «registrazione» viene dalla Cronologia generica di tutti i tipi e il pulsante distruttivo chiede un parametro nuovo in `IConfirmationDialog` più una scelta visiva; da provare sul Galaxy) · (a) Home: dopo «Giorno prima» le frecce si spostano (x 799 → 908) perché
   l'etichetta della data si allunga («… · ieri»): il secondo tocco va a vuoto; (b) +1 retroattivo su un contatore: il
   foglietto dice «ProvaSessioni · fatto» invece del conteggio («· 2 oggi» come oggi); (c) il menu «…» si chiama
   «Archivio, cestino e tag» ma offre solo Attive / Archiviate / Cestino, e si apre sotto il menu dell'ordine; (d) tornati
@@ -2976,6 +2970,137 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   accessibilità (`uiautomator dump`, quindi qualunque servizio di accessibilità installato) lo legge in chiaro: visto
   il 2026-12-15 sul Galaxy. Un campo con `PasswordChar`/`RevealPassword` falso non deve esporre `Text` all'automazione.
   Anche: l'anteprima del ripristino mostra solo «Schema: 2.21» (niente data, abitudini, dimensione).
-- **TEL5-29 — «Elimina» della cronologia backup: senza conferma, e il file resta** · `reported` · sul Galaxy (2026-12-15)
+- **TEL5-29 — «Elimina» della cronologia backup: senza conferma, e il file resta** · `fixed` (2026-12-22, `e10290c1`: chiede conferma e dice che cosa sparisce — sul computer il file, sul telefono solo la riga —; **da decidere** se sul telefono debba togliere anche il file; da provare sul Galaxy) · sul Galaxy (2026-12-15)
   «Elimina» su una riga della cronologia la toglie subito, senza chiedere; il file `.recbak` su Drive resta (visto nel
   selettore). Da decidere che cosa fa (solo la riga o anche il file) e dirlo nella conferma.
+
+## Desktop verso la v1.0 (`DSK-*`, 2026-12-22/23, branch `desktop-v1`)
+
+Trovati usando l'app da utente nuovo, guardando i PNG e nella review; tutti `fixed`, e tutti **da rivedere a schermo su Windows
+e Linux** (`docs/CHECKLIST.md`, sezione 6). Fra parentesi il commit, dove stanno anche i test. I minori rimandati (M1…M36) e le
+scelte (S1…S185) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
+
+**Backup, ripristino, export e Impostazioni**
+
+- **DSK-1** · Un backup fallito sopra uno buono lo cancellava: ora si scrive accanto e poi si sposta. (`e10290c1`)
+- **DSK-2** · Un backup automatico fallito non lasciava segno da nessuna parte. (`e10290c1`)
+- **DSK-3** · Un numero cancellato in una casella delle Impostazioni lasciava la casella vuota a schermo. (`e10290c1`)
+- **DSK-4** · In scuro il pomello di un interruttore acceso non si vedeva (contrasto 1,26:1). (`e10290c1`)
+- **DSK-5** · Nel ripristino "Anteprima" restava spento con una passphrase corta, senza dire perché. (`70189933`)
+- **DSK-6** · L'export scriveva solo il primo valore di ogni registrazione (i chili di una serie si perdevano), le date in UTC
+  e le parole in inglese fisso. (`7f74e666`)
+- **DSK-7** · Esportare in una cartella che esisteva già la svuotava. (`7f74e666`)
+- **DSK-8** · Nel documento di un gruppo spariva il sottogruppo comune a tutte le abitudini. (`da58340b`)
+- **DSK-9** · Le durate in inglese dicevano "21g". (`7f74e666`)
+- **DSK-10** · Gli avvisi dei servizi non arrivavano al registro dei guasti; poi lo riempivano quelli di Entity Framework.
+  (`7f74e666`, `da58340b`)
+- **DSK-11** · Impostazioni › Generale: dopo una scrittura fallita non salvava più niente, in silenzio. (`da58340b`)
+- **DSK-12** · "In arrivo" in più punti del computer: quello che non c'è non si mostra. (`007b0a32`)
+
+**Giorni di fila, percentuali e obiettivi**
+
+- **DSK-13** · Oggi contava come già perso: i giorni di fila erano 0 ogni mattina, e per chi si allena lunedì, mercoledì e
+  venerdì 0 anche la domenica; a settimane 0 fino al numero raggiunto. (`1fd6f837`)
+- **DSK-14** · Dentro un gruppo "N volte a settimana" era prevista tutti i giorni: i giorni completi di fila non partivano
+  mai. (`94bef092`)
+- **DSK-15** · Una registrazione aggiunta dopo non contava nella sua settimana, anche avendolo scelto. (`007b0a32`)
+- **DSK-16** · "Giorni e settimane" aggiungeva un giorno la domenica. (`007b0a32`)
+- **DSK-17** · La settimana in cui nasce un'abitudine, e quella tagliata dalla finestra dei 30 giorni, chiedevano per intero:
+  creata di sabato leggeva 50 %. (`70189933`)
+- **DSK-18** · "Giorni a obiettivo" contava i giorni con almeno un tocco, non quelli arrivati al traguardo. (`70189933`)
+- **DSK-19** · "0%" il primo giorno, quando niente era ancora previsto. (`1a4e1863`)
+- **DSK-20** · Un obiettivo non si poteva togliere; a zero o senza traguardo restava acceso. (`007b0a32`)
+- **DSK-21** · L'obiettivo di un gruppo segnava sempre 0; ora si compone (quali abitudini, quante). (`007b0a32`, `ce28b2cf`)
+- **DSK-22** · Due modifiche ravvicinate all'obiettivo potevano finire sull'abitudine aperta subito dopo. (`ce28b2cf`)
+- **DSK-23** · L'obiettivo teneva il nome vecchio di un'abitudine rinominata. (`007b0a32`)
+- **DSK-24** · L'obiettivo "Da sempre" non contava le registrazioni con una data precedente alla creazione, mentre "In tutto"
+  sì. (`da58340b`)
+- **DSK-25** · Un tempo con un obiettivo diceva "1,5" senza unità accanto a "90 min". (`da58340b`)
+- **DSK-26** · Il modello "Acqua" contava i litri da sempre e non al giorno (schema 2.22). (`007b0a32`)
+
+**Configura e creatore**
+
+- **DSK-27** · Aprire Configura riscriveva da sola unità e scala, e cambiava il tipo del campo di uno stato: una casella a
+  discesa senza il suo valore nell'elenco lo cancellava. (`007b0a32`)
+- **DSK-28** · Una casella a discesa teneva scritta una scelta che era stata rifiutata. (`1a4e1863`)
+- **DSK-29** · Il creatore perdeva l'unità dei modelli. (`007b0a32`)
+- **DSK-30** · Il creatore si chiudeva buttando il lavoro senza chiedere. (`007b0a32`)
+- **DSK-31** · Un campo già usato non si poteva togliere: errore. (`007b0a32`)
+- **DSK-32** · "Avanzate" era quasi vuoto, in Configura e nel creatore. (`007b0a32`)
+- **DSK-33** · Conto alla rovescia, secondi obiettivo e riposo si sceglievano e non facevano niente. (`007b0a32`)
+- **DSK-34** · Un cronometro a intervalli senza segmenti non faceva niente. (`007b0a32`)
+- **DSK-35** · I tag non si creavano da Configura. (`007b0a32`)
+- **DSK-36** · L'inizio della giornata rifiutava "5:00". (`007b0a32`)
+- **DSK-37** · I selettori di data non avevano nome per il lettore di schermo e mostravano "<dd/MM/yyyy>". (`007b0a32`)
+- **DSK-38** · "Mensile" non chiedeva i giorni: l'abitudine non tornava mai più. (`70189933`)
+- **DSK-39** · Si salvava un programma senza nessun giorno; i giorni della settimana erano in inglese; "Personalizzato" valeva
+  ogni giorno. (`70189933`)
+- **DSK-40** · "Usa" un modello proprio perdeva impostazioni; un modello rinominato faceva nascere l'abitudine col nome di
+  prima; un gruppo non si salvava come modello. (`007b0a32`, `70189933`)
+- **DSK-41** · Un'astinenza chiedeva programma e giorni di fila. (`70189933`)
+- **DSK-42** · L'anteprima delle sessioni era un riquadro vuoto. (`70189933`)
+- **DSK-43** · "2.5" era rifiutato nel creatore e accettato nella registrazione. (`da58340b`)
+- **DSK-44** · Un diario offriva un campo Tempo che nessuna schermata registrava (W2V-15). (`1a4e1863`)
+- **DSK-45** · In un contatore a sessioni la tessera Testo spiegava la cosa sbagliata. (`1a4e1863`)
+- **DSK-46** · Le unità proprie non si creavano né si correggevano da Configura, e se ne potevano fare due con lo stesso nome
+  (W2V-11, W2V-13). (`1a4e1863`)
+- **DSK-47** · In italiano unità e scale stavano nell'ordine alfabetico inglese. (`1a4e1863`)
+- **DSK-48** · Un campo di testo o a scala mostrava caselle di tipo e unità senza senso. (`1a4e1863`)
+
+**Schermata dell'abitudine e del gruppo**
+
+- **DSK-49** · Lasciata aperta a cavallo della mezzanotte restava a ieri. (`007b0a32`)
+- **DSK-50** · Valori scritti e non registrati si perdevano a un cambio di giorno o di gruppo; la nota libera chiudendo la
+  finestra. (`007b0a32`)
+- **DSK-51** · La scheda di un'abitudine cestinata restava aperta; alcune schede erano senza nome; dalla mappa del gruppo
+  un'abitudine non si apriva. (`007b0a32`)
+- **DSK-52** · Nella mappa del mese il numero dei giorni fuori mese poteva essere bianco su bianco. (`007b0a32`)
+- **DSK-53** · "Registra 0 serie"; spunta e "×" anche con una quantità sola. (`007b0a32`, `70189933`)
+- **DSK-54** · Date e ore in un ordine fisso invece che in quello del paese; versioni di una nota con l'ora UTC. (`007b0a32`)
+- **DSK-55** · L'elenco del gruppo e "Insieme" non seguivano l'ordine della Home. (`ce28b2cf`)
+- **DSK-56** · "Di solito verso le 21:00" dopo una sola registrazione delle 21:50. (`70189933`, `da58340b`)
+- **DSK-57** · A 1280 px una colonna aperta restava fuori vista, a destra. (`70189933`)
+- **DSK-58** · Una registrazione per un altro giorno mostrava un'ora inventata (12:00) e non spiegava perché i giorni di fila
+  non cambiavano. (`70189933`)
+- **DSK-59** · Nel blocco del giorno restavano i nomi vecchi delle serie dopo averli cambiati. (`70189933`)
+- **DSK-60** · "0 h in tutto" dopo la prima sessione; "1 giorni di fila"; "Ogni 1 giorni". (`70189933`)
+- **DSK-61** · Un gruppo vuoto mostrava "0 di 0" e "0%", e non offriva di aggiungere un'abitudine (UX2B-2). (`1a4e1863`)
+- **DSK-62** · A finestra stretta la mappa dell'anno si apriva su gennaio (UX2B-3). (`1a4e1863`)
+- **DSK-63** · La mappa dell'anno era muta per il lettore di schermo, il giorno scelto poteva stare fuori vista e il
+  suggerimento non diceva la data (UX2A-7). (`1a4e1863`)
+- **DSK-64** · Per un contatore la mappa diceva "1" (la registrazione) invece di "12 L". (`1a4e1863`)
+- **DSK-65** · Mesi della mappa e nomi di "Insieme" col carattere di sistema. (`1a4e1863`)
+- **DSK-66** · Rinominato un campo o la sua unità, la registrazione aperta diceva il nome di prima. (`1a4e1863`)
+- **DSK-67** · Con tre campi, molte serie o una scala lunga, "Salva" usciva dalla finestra. (`1a4e1863`)
+- **DSK-68** · Un nome lungo passava sopra le caselle da riempire (abitudine, gruppo, telefono). (`1a4e1863`)
+- **DSK-69** · "ultimo:" senza niente dopo, in uno stato mai registrato. (`1a4e1863`)
+- **DSK-70** · Il comando di un'astinenza restava in ascolto dopo ogni cambio di scheda. (`da58340b`)
+
+**Grafici e Statistiche**
+
+- **DSK-71** · Eliminata per sempre un'abitudine di un grafico, le altre prendevano la misura sbagliata. (`94bef092`)
+- **DSK-72** · Coi grafici davanti, Canc metteva nel cestino un'abitudine che non si vedeva. (`94bef092`)
+- **DSK-73** · Il primo gruppo di barre mostrava giorni di prima del periodo, sotto la scritta "niente in questo periodo".
+  (`da58340b`)
+- **DSK-74** · In una finestra larga le date sotto l'asse uscivano fuori ordine, e i nomi dei mesi stavano sul bordo della
+  barra. (`da58340b`)
+
+**Home, tastiera e diario**
+
+- **DSK-75** · Cercare, o scegliere un tag, non trovava le abitudini dentro i gruppi. (`fa9e4da1`)
+- **DSK-76** · Un'abitudine o un gruppo creati dentro un gruppo chiuso, con una ricerca accesa o dall'archivio restavano
+  nascosti. (`fa9e4da1`)
+- **DSK-77** · Con due schede aperte, registrare in una riportava davanti l'altra; chiudere quella davanti tornava all'elenco;
+  cercare chiudeva ciò che si leggeva; la riga accesa poteva essere di un'altra abitudine. (`da58340b`)
+- **DSK-78** · "Oggi" premuto senza schede nascondeva l'elenco alla prima abitudine aperta dopo. (`70189933`)
+- **DSK-79** · Un nome tagliato non si poteva leggere intero; "today" tagliato sopra la striscia. (`007b0a32`, `70189933`)
+- **DSK-80** · Nella casella di ricerca Invio e ↓ non facevano niente, e il lettore di schermo non ne diceva il nome.
+  (`fa9e4da1`)
+- **DSK-81** · Con l'elenco nascosto Canc, Spazio e frecce agivano su una riga che non si vedeva. (`d2ea1dee`)
+- **DSK-82** · Ctrl+1/2/3 nascondevano l'elenco invece di mostrarlo. (`d2ea1dee`)
+- **DSK-83** · Esc con una tendina o un menu aperti chiudeva la colonna sotto. (`d2ea1dee`)
+- **DSK-84** · Nel diario Ctrl+F apriva un pannello in inglese, Ctrl+D cancellava il paragrafo, Ctrl+X senza selezione la
+  riga; mancava il menu del tasto destro. (`d2ea1dee`, `007b0a32`)
+- **DSK-85** · La matita e il "+" della Home aprivano la schermata senza mostrare dove si registra. (`d2ea1dee`)
+- **DSK-86** · Icone fuori centro nei pulsanti. (`007b0a32`)
+- **DSK-87** · I dati demo erano impossibili: registrazioni nel futuro e prima della nascita dell'abitudine. (`70189933`)

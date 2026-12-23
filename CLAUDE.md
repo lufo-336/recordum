@@ -28,7 +28,7 @@ esplicito > implicito (soprattutto cascade e mapping EF).
 ## 3. Dove siamo
 
 v1.0 in arrivo **su Avalonia** (`Recordum.Desktop` per Windows/Linux e `Recordum.Android` per l'APK Android); la WPF è
-spenta (2026-11-24, rimossa dal repo, F8 anticipato). Checklist a schermo dell'autore: `docs/CHECKLIST.md`. Stato e prossimo
+spenta (2026-11-24, rimossa dal repo). Checklist a schermo dell'autore: `docs/CHECKLIST.md`. Stato e prossimo
 passo: `docs/ROADMAP.md` — **a fine sessione si aggiorna quella pagina**, non si aggiunge cronaca qui. Findings: tracker
 `docs/phase-4-issues.md` (stati `reported / verified / triaged / in-progress / fixed / verified-fixed`).
 
@@ -43,7 +43,7 @@ passo: `docs/ROADMAP.md` — **a fine sessione si aggiorna quella pagina**, non 
 | `Recordum.UI` | libreria **Avalonia 12** (`net10.0`): viste, `Phone/` (cornice telefono), `AppStartup` condiviso, `IAppHead`. |
 | `Recordum.Desktop` | testa del computer (Windows, Linux): `Program`, `DesktopHead` (DPAPI/`libsecret`, finestre, sync). |
 | `Recordum.Android` | testa del telefono (`net10.0-android`, `minSdk` 30, APK): `RecordumAndroidApplication`, `MainActivity`, `AndroidHead` (`AndroidKeystoreSecretStore`/`BiometricGate`, SAF). |
-| `Plugins.ChartEngine` / `.ExportEngine` | grafici (oggi senza renderer: quello WPF è sparito, quello Avalonia è F7) ed export (PDF, HTML, MD, JSON, CSV). |
+| `Plugins.ChartEngine` / `.ExportEngine` | grafici (geometria pura in `Layout`, disegnata da `Recordum.UI/Charts` e trovata con `ChartHost.Registry`) ed export (PDF, HTML, MD, JSON, CSV); li referenzia solo `Recordum.Desktop`. |
 
 Dettagli: `docs/ARCHITECTURE.md`. Autorità tecnica: il codice, le migrazioni e `ARCHITECTURE.md`; per il sistema plugin,
 provenance e cifratura la spec `docs/superpowers/specs/2026-05-13-plugin-system-design.md` (§2.4, §11). I `.docx` di un
@@ -117,7 +117,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 - **Un test di regressione si prova contro il codice rotto**: si rompe, si vede il rosso, si ripristina.
 - Un parametro di stato nuovo va provato con un caso in cui il **default** risponde diverso (il "parametro muto").
 - Un difetto di conversione o formattazione **si misura**, non si deduce.
-- Test che confrontano etichette localizzate: fissare la cultura (in inglese alcune etichette coincidono con l'enum).
+- Test che confrontano etichette localizzate: fissare la cultura (in inglese alcune etichette coincidono con l'enum). La CI gira
+  in inglese americano: prima di un push rilanciare Presentation anche con `LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8`.
 - Su Windows, per leggere un file che SQLite tiene aperto: `FileShare.ReadWrite`.
 - Test che dipendono da DPAPI: `[Trait("Category", "WindowsOnly")]`; su Linux `--filter "Category!=WindowsOnly"`.
 - Filtri `dotnet test` per **nome di classe**, e controllare il totale eseguito: un filtro vuoto sembra verde.
@@ -146,6 +147,11 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 - `AsyncRelayCommand.ExecuteAsync` non consulta `CanExecute`: la guardia va anche dentro il metodo.
 - La cultura si fissa una volta per processo, quindi cambiarla richiede il riavvio. Avalonia con binding compilati usa la
   cultura del thread.
+- Le tendine sono `ctl:ChoiceBox` legata con `Value`, mai `<ComboBox`: quella di serie, senza il suo valore nell'elenco, lo cancella
+  dai dati appena si apre la schermata.
+- Una colonna `Auto` e uno `StackPanel` orizzontale misurano i figli senza limite: niente va a capo né si accorcia, e l'ultimo
+  pulsante esce dalla finestra. `IsVisible` legato a un percorso che può essere null vuole `FallbackValue=False`.
+- Un controllo che disegna testo da sé prende il carattere da `TextElement.GetFontFamily(this)`, mai `FontFamily.Default`.
 
 ## 9. Come si lavora
 

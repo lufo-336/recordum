@@ -867,6 +867,37 @@ per migrazione e review finale), review per task che hanno trovato cinque difett
 *Non consegnato*: la heatmap dell'export, i grafici e la mappa annuale di WPF sommano ancora le letture di uno Stato
 (F6/F7); la modifica di una scala ricava di nuovo tutti i tag dal nome (da rivedere con la gestione dei tag).
 
+## "Unisci", parte computer (2026-11-22/24, branch `unisci`)
+
+*Cosa*: due computer che scrivono sulla stessa cartella si scambiano i dati senza un server. Ogni dispositivo scrive il proprio
+file cifrato (formato pubblico `recordum-sync`, `docs/formats/sync-file.md`) e unisce quelli degli altri: un'ora per ogni campo,
+lapidi per le cancellazioni, il testo in conflitto si tiene in coda alla voce invece di perderlo. Impostazioni › Unisci, copia
+prima del collegamento, unione che parte da sola. Le decisioni del 2026-11-24 (Ruling 21–25): busta a blocchi con memoria
+costante, eco una volta sola quando un pari porta dati nuovi, la foto senza originale dice dove sta, "voci da sistemare" con
+l'elenco.
+*Cosa ha insegnato*: decidere per riga perdeva modifiche fatte a campi diversi; un'identità copiata insieme alla cartella dati
+deve riconoscersi, o due dispositivi si credono lo stesso; la convergenza si prova fra permutazioni, non con un esempio.
+*Non consegnato*: la prova a mano con l'autore e la parte telefono.
+
+## Telefono, onde 4 e 5 (2026-11-24/2026-12-15, branch `telefono-onda4` e `telefono-onda5`)
+
+*Cosa, onda 4*: la WPF si spegne (F8 anticipato, decisione dell'autore del 2026-11-24); `Recordum.UI` diventa una libreria con due
+teste (`Recordum.Desktop`, `Recordum.Android`, `IAppHead`), l'avvio esce dal thread dell'interfaccia, il job `android` entra in CI
+con la firma del dogfooding. Sul telefono: cornice con le pagine di Avalonia 12, fogli dal basso e conferma, pagina
+dell'abitudine a sezioni, selettore, creatore e Impostazioni come pagine, portachiavi sul Keystore con impronta e blocco
+schermo, ripristino e backup col selettore di Android, blocco e ripasso della passphrase, misure da dito.
+*Cosa, onda 5 fino al 2026-12-15*: registrare tutto dal telefono — ▶/■ sulla riga con "Annulla", fogli per valore, serie, stato e
+ricaduta, fotocamera senza permesso `CAMERA`, nota veloce con `#tag`, diario a tutto schermo —, il contatore a **sessioni con
+durata** e la frequenza "Libera" (TEL5-1), la nota a tutto schermo (TEL5-16), le passphrase coperte anche per
+l'accessibilità (TEL5-28), il manifesto di `DOGFOODING.md` provato a 360 × 780.
+*Cosa ha insegnato*: le pagine di Avalonia reggono con tre regole — activity nuova → cornice nuova, `MoveTaskToBack` alla
+radice, tastiera gestita con `InputPane` —; il telefono dell'autore ha solo il PIN, quindi l'accesso si sceglie (impronta,
+blocco schermo, senza chiedere, passphrase ogni volta); i margini di sistema applicati due volte erano la causa comune di
+TEL5-9, 14 e 15, e in headless non si vedevano: la prova vera è il telefono in mano; `TextBoxAutomationPeer` espone il testo
+anche di un campo coperto.
+*Non consegnato*: avvio sotto i 3 s e chiusura dell'onda 4, notifica del timer, backup automatico dal telefono e chiusura
+dell'onda 5 (Task 8, 9, 12).
+
 ## Telefono, onda 5 — giro di correzioni dal Galaxy (2026-12-15/17, branch `telefono-onda5`)
 
 Dodici correzioni dai finding TEL5 del giro largo via adb, scritte da Claude (agy non disponibile), una per commit,
@@ -882,3 +913,33 @@ l'ora locale (col default UTC del `FakeClock` il codice sbagliato passava).
 *Non consegnato*: le decisioni rimandate (TEL5-19, testa della pagina in TEL5-20, TEL5-25 c/f/g, TEL5-29) e la prova sul
 Galaxy di tutto il giro.
 
+
+## Desktop verso la v1.0 (2026-12-22/23, branch `desktop-v1`)
+
+Piano `docs/superpowers/plans/2026-12-22-desktop-v1.md`, scritto ed eseguito da Claude dal Mac su richiesta dell'autore ("portare
+il desktop il più avanti possibile, con gli occhi di chi lo userà alla 1.0"). Le scelte fatte senza chiedere sono numerate in
+`2026-12-22-desktop-v1-decisioni.md`.
+
+*Cosa*: Impostazioni a categorie, le stesse pagine su computer e telefono; Dati e backup senza "Salva", con un ripristino che dice
+che cosa fa; "Esporta…" di un'abitudine, di un gruppo o di tutto in PDF, pagina web, Markdown, CSV e JSON, rifatti da capo;
+colonna Dettaglio e motore dei grafici disegnato con le primitive di Avalonia, senza pacchetti nuovi; Statistiche con i
+grafici propri (Ctrl+4); diario a tutta finestra e a schermo intero, con "Diario" nella barra; l'obiettivo di un gruppo si
+compone (quali abitudini contano, quante ne servono; schema 2.23); un gruppo si salva come modello; "Giorni del mese";
+unità proprie corrette da Configura; mappa dell'anno e grafici che si leggono da tastiera e col lettore di schermo.
+Ottantasette difetti corretti strada facendo, elencati nel tracker (`DSK-*`).
+
+*Cosa ha insegnato*: i difetti peggiori non li trovava nessuna suite — li ha trovati l'app vera, aperta su una cartella vuota e
+usata da principiante. Il motore dei giorni di fila contava oggi come già perso (0 ogni mattina, da sempre); aprire
+Configura riscriveva unità e scala, perché una casella a discesa senza il suo valore nell'elenco lo cancellava (ora ce n'è una
+sola, `ChoiceBox`, con una guardia sugli axaml); "Mensile" non chiedeva i giorni e l'abitudine non tornava più. Una colonna
+`Auto` o uno `StackPanel` orizzontale misurano i figli senza limite: niente va a capo, e "Salva" finisce fuori dalla finestra.
+Sul Mac la cultura è inglese neozelandese, in CI americana: le date attese vanno scritte nell'ordine del paese, e Presentation si
+rilancia in `en_US` prima di ogni push. Un'eccezione dentro un salvataggio in coda spegneva la coda in silenzio: chi scrive
+deve dire quando non ci riesce.
+
+*Review*: quattro review indipendenti di Antigravity fino a `ce28b2cf` (dati, export e grafici, ViewModel, viste), ogni rilievo
+ricontrollato nel codice: quelli veri e che pesano corretti con un test prima rosso, tre infondati, i piccoli rimandati.
+
+*Non consegnato*: niente è stato visto a schermo su Windows e su Linux (`docs/CHECKLIST.md`, sezione 6) né sul Galaxy;
+promemoria, tolleranza e timer di riposo, pausa, "Cerca" unico, cambio della passphrase; 36 cose minori rimandate, in fondo al
+documento delle scelte.
