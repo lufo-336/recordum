@@ -303,6 +303,7 @@ public class HabitBuilderViewTests
     [AvaloniaFact]
     public async Task Customize_then_cancel_creates_nothing()
     {
+        using var english = TestCulture.Pin("en-US");
         // "Personalizza…": il creatore si apre gia' riempito dal modello; Annulla non lascia ne' abitudine ne' modello.
         var sleep = Guid.Parse("00000003-0000-0000-0000-000000000005");   // Sleep tracker, ufficiale
         var launcher = new AvaloniaHabitBuilderLauncher(Host.Provider, () => null);
@@ -476,6 +477,7 @@ public class HabitBuilderViewTests
     [AvaloniaFact]
     public async Task Pickers_show_the_item_name_and_write_the_selected_id_to_the_field()
     {
+        using var english = TestCulture.Pin("en-US");
         var o = await OpenAsync();
         try
         {

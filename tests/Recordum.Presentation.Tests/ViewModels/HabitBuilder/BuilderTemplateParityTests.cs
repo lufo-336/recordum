@@ -35,6 +35,9 @@ public class BuilderTemplateParityTests : IDisposable
 {
     private readonly CultureInfo? _previousCulture = Strings.Culture;
 
+    // I segmenti di partenza nascono nella lingua dell'app ("Work"/"Lavoro"): senza fissarla queste prove passavano solo in inglese.
+    public BuilderTemplateParityTests() => Strings.Culture = CultureInfo.GetCultureInfo("en-US");
+
     public void Dispose() => Strings.Culture = _previousCulture;
 
     /// <summary>Every key the payload contract (T8) defines, plus the ones a seed may carry. A key

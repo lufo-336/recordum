@@ -2,7 +2,7 @@
 """Le prove come in CI, in poco tempo: compila, poi lancia insieme quello che non si da' fastidio e dice solo i rossi.
 
     python3 tools/suite.py                 tutto: prima le veloci, poi Data, poi l'interfaccia
-    python3 tools/suite.py veloci          Core, Plugins, export, grafici e Presentation in italiano e in inglese americano (come la CI)
+    python3 tools/suite.py veloci          Core, Plugins, export, grafici e Presentation in italiano e in inglese americano (su Windows, nella lingua del sistema)
     python3 tools/suite.py data | ui       una parte sola; "ui" gira in quattro processi, come in CI
     python3 tools/suite.py ui HomeLayoutTests Settings.SettingsWindowTests     solo queste classi dell'interfaccia
 
@@ -60,7 +60,8 @@ if want[0] not in ('veloci', 'data', 'ui'): sys.exit(__doc__)
 t0 = time.time()
 build('tests/Recordum.UI.Tests' if sys.argv[2:] else 'Recordum.slnx')
 if 'veloci' in want:
-    finish([test('Presentation', 'Presentation (qui)'), test('Presentation', 'Presentation (en-US)', {'LC_ALL': 'en_US.UTF-8', 'LANG': 'en_US.UTF-8'})]
+    languages = [None] if os.name == 'nt' else ['it_IT', 'en_US']      # la CI e' in inglese, il PC Windows in italiano: devono passare tutte e due
+    finish([test('Presentation', f'Presentation {l or ""}'.strip(), {'LC_ALL': l + '.UTF-8', 'LANG': l + '.UTF-8'} if l else None) for l in languages]
            + [test(p) for p in ('Core', 'Plugins', 'Plugins.ExportEngine', 'Plugins.ChartEngine')])
 if 'data' in want: finish([test('Data')])
 if 'ui' in want: finish(ui(sys.argv[2:]))

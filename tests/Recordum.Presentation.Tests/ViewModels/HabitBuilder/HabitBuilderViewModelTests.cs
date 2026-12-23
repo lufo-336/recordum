@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
@@ -13,8 +14,15 @@ using Xunit;
 namespace Recordum.Presentation.Tests.ViewModels.HabitBuilder;
 
 [Collection(ProcessGlobalCultureCollection.Name)]
-public class HabitBuilderViewModelTests
+public class HabitBuilderViewModelTests : IDisposable
 {
+    private readonly CultureInfo? _previousCulture = Strings.Culture;
+
+    // I segmenti di partenza nascono nella lingua dell'app ("Work"/"Lavoro"): senza fissarla queste prove passavano solo in inglese.
+    public HabitBuilderViewModelTests() => Strings.Culture = CultureInfo.GetCultureInfo("en-US");
+
+    public void Dispose() => Strings.Culture = _previousCulture;
+
     private static HabitBuilderViewModel NewSut(
         IComposedHabitService? composed = null,
         IHabitTemplateService? templates = null,

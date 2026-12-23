@@ -119,7 +119,7 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 - Un parametro di stato nuovo va provato con un caso in cui il **default** risponde diverso (il "parametro muto").
 - Un difetto di conversione o formattazione **si misura**, non si deduce.
 - Test che confrontano etichette localizzate: fissare la cultura (in inglese alcune etichette coincidono con l'enum). La CI gira
-  in inglese americano: prima di un push rilanciare Presentation anche con `LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8`.
+  in inglese americano, il PC Windows in italiano: Presentation deve passare in tutte e due (`tools/suite.py veloci` lo fa).
 - Su Windows, per leggere un file che SQLite tiene aperto: `FileShare.ReadWrite`.
 - Test che dipendono da DPAPI: `[Trait("Category", "WindowsOnly")]`; su Linux `--filter "Category!=WindowsOnly"`.
 - Filtri `dotnet test` per **nome di classe**, e controllare il totale eseguito: un filtro vuoto sembra verde.

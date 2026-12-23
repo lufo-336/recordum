@@ -28,6 +28,7 @@ public class IconPickerTests
     [AvaloniaFact]
     public void Picking_an_icon_writes_its_key_and_no_icon_writes_null()
     {
+        using var english = TestCulture.Pin("en-US");
         var picker = new IconPicker { Icon = null };
         var w = new Window { Content = picker };
         w.Show();
@@ -71,6 +72,7 @@ public class IconPickerTests
     [AvaloniaFact]
     public void The_grid_offers_the_habit_icons_only_each_with_a_name_and_search_filters_it()
     {
+        using var english = TestCulture.Pin("en-US");
         var picker = new IconPicker();
         var w = new Window { Content = picker };
         w.Show();
@@ -109,6 +111,7 @@ public class IconPickerTests
     [AvaloniaFact]
     public void The_selected_icon_is_marked()
     {
+        using var english = TestCulture.Pin("en-US");
         var picker = new IconPicker { Icon = "Icon.Moon" };
         var w = new Window { Content = picker };
         w.Show();
