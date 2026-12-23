@@ -340,9 +340,10 @@ public class SecurityPageTests
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Coming_back_checks_the_automatic_backup_as_soon_as_the_app_is_open(bool locks)
+    [InlineData(null)]
+    [InlineData(DeviceUnlockMode.PassphraseEachTime)]
+    [InlineData(DeviceUnlockMode.ScreenLock)]
+    public async Task Coming_back_checks_the_automatic_backup_once_as_soon_as_the_app_is_open(DeviceUnlockMode? locks)
     {
         // In secondo piano Android congela l'app: il controllo ogni mezz'ora non passa, quello al ritorno sì.
         using var _ = TestCulture.Pin();
@@ -350,7 +351,7 @@ public class SecurityPageTests
         var db = new PrivateDbHost("phoneresume", s =>
         {
             s.AddRecordumPhoneShell();
-            s.AddSingleton<IDeviceKeyAccess>(new FakeKeys(AuthorPhone) { Mode = DeviceUnlockMode.PassphraseEachTime });
+            s.AddSingleton<IDeviceKeyAccess>(new FakeKeys(AuthorPhone) { Mode = locks ?? DeviceUnlockMode.PassphraseEachTime, ConfirmAnswer = true });
             s.AddSingleton<IPassphraseCheck, FakeCheck>();
             s.AddSingleton<IBackupScheduler>(scheduler);
         });
@@ -366,9 +367,9 @@ public class SecurityPageTests
             AppComposition.StartBackupScheduler(db.Provider);
 
             host.NotifyPaused();
-            db.Clock.Now = db.Clock.Now.Add(locks ? TimeSpan.FromMinutes(2) : TimeSpan.FromSeconds(10));
+            db.Clock.Now = db.Clock.Now.Add(locks is null ? TimeSpan.FromSeconds(10) : TimeSpan.FromMinutes(2));
             await host.NotifyResumedAsync();
-            if (locks)
+            if (locks == DeviceUnlockMode.PassphraseEachTime)
             {
                 await Task.Delay(200);
                 PrivateDbHost.Pump();
@@ -380,7 +381,7 @@ public class SecurityPageTests
 
             await UntilAsync(() => scheduler.Checks > 0);
             await Task.Delay(100);
-            scheduler.Checks.Should().Be(1);
+            scheduler.Checks.Should().Be(1, "un backup che non riesce non si rifà due volte di fila");
         }
         finally
         {

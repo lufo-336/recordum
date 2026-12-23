@@ -37,6 +37,7 @@ public sealed class PhoneStartupHost : IStartupHost
     private HomeViewModel? _home;
     private TimerStatusBarViewModel? _timer;
     private AppLockViewModel? _lock;
+    private bool _checkedOnUnlock;
     private SecurityPreferences? _prefs;
     private ContentControl? _reminderHost;
     private PassphraseReminderViewModel? _activeReminder;
@@ -83,8 +84,9 @@ public sealed class PhoneStartupHost : IStartupHost
     public async Task NotifyResumedAsync()
     {
         if (_lock is null) return;
+        _checkedOnUnlock = false;
         await _lock.OnResumedAsync().ConfigureAwait(true);
-        if (!_lock.IsLocked) CheckBackup();   // da bloccata lo fa lo sblocco
+        if (!_lock.IsLocked && !_checkedOnUnlock) CheckBackup();   // se si era bloccata, lo fa lo sblocco
     }
 
     private void CheckBackup() => _ = _services?.GetService<BackupSchedulerHost>()?.CheckNowAsync();
@@ -339,6 +341,7 @@ public sealed class PhoneStartupHost : IStartupHost
     {
         try
         {
+            _checkedOnUnlock = true;
             CheckBackup();
             await ShowReminderIfDueAsync().ConfigureAwait(true);
         }
