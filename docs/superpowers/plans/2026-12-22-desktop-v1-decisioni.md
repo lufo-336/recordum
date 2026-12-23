@@ -22,7 +22,7 @@
 - **S189** — «ogni X giorni» si conta dal primo giorno registrato, non da quando si è creata l'abitudine.
 - **S190** — un'astinenza non ha «Campi» né «Timer».
 
-## Tutte, per parte (198)
+## Tutte, per parte (201)
 
 ### Impostazioni a categorie (Task 1)
 
@@ -248,6 +248,9 @@
 - **S196** · Registrando, «Salva» sta sulla riga dei campi finché ci sta, e va sotto con una scala, con più righe o con le serie — è il disegno approvato («Le combinazioni»), e la testa perde una riga a favore della mappa — costo: nullo.
 - **S197** · La mappa dell'anno segue oggi anche quando la colonna si stringe o si allarga, finché non la si scorre da sé — aprendo Configura restava su gennaio, vuota — costo: nullo.
 - **S198** · La voce «Note» di Configura, da chiusa, dice «Colore del segno» — è tutto quello che contiene, ed era l'unica senza riassunto — costo: se un giorno conterrà altro, il riassunto va rifatto.
+- **S199** · «+ Nuova nota» nella vista «Giorno» scrive del giorno scelto sul calendario; nella vista «Periodo» di oggi, e se il periodo si ferma prima di oggi l'elenco torna a «Tutto» — la nota nasceva sempre di oggi e al primo salvataggio spariva da quello che si stava guardando — costo: nullo.
+- **S200** · Le note si elencano per il giorno che mostrano, dal più recente, e nello stesso giorno per quando sono nate — l'elenco andava per ultima modifica, e le date sembravano a caso — costo: per ritrovare l'ultima nota ritoccata bisogna ricordarne il giorno.
+- **S201** · Sotto il nome di un'astinenza c'è «dal 3 dic 2026» invece di «Ogni giorno», e niente quando nessun periodo è in corso — non ha un programma, ed è quello che diceva il disegno approvato — costo: nullo.
 
 ## Rimandate (40)
 

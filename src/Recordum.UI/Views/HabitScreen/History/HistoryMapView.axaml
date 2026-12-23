@@ -70,7 +70,7 @@
     <!-- Settimana e mese: una griglia di 7 colonne, il giorno breve sopra. -->
     <StackPanel x:Name="DaysBlock" IsVisible="{CompiledBinding Shape, Converter={x:Static hv:HistoryMapView.IsDaysShape}}">
       <ItemsControl x:Name="WeekdayHeaders" ItemsSource="{x:Static hv:HistoryMapView.WeekdayNames}">
-        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><hv:WeekPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="x:String">
             <TextBlock Text="{CompiledBinding}" TextAlignment="Center" FontSize="{DynamicResource FontSize.Small}"
@@ -80,7 +80,7 @@
       </ItemsControl>
       <ItemsControl x:Name="Days" ItemsSource="{CompiledBinding Cells}" Margin="0,4,0,0"
                     Classes.week="{CompiledBinding Shape, Converter={x:Static hv:HistoryMapView.IsWeekShape}}">
-        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><hv:WeekPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="hvm:HistoryDayCell">
             <Button Classes="day" Classes.fixed="{Binding !#Root.Selectable}" Classes.today="{CompiledBinding IsToday}" Classes.selected="{CompiledBinding IsSelected}"

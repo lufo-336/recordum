@@ -43,21 +43,30 @@ public class NotesViewModelTests
         return new NotesViewModel(notes, bus, clock, new FakeEditorAvailability(available: true), attachments, importer ?? new FakePhotoImporter(), dialog, confirm);
     }
 
+    // Visto nell'app: la riga dice il giorno della nota, l'elenco andava per ultima modifica («2 nov, 2 dic, 3 nov, 9 nov»).
     [Fact]
-    public async Task LoadAsync_populates_Notes_ordered_by_updated_desc()
+    public async Task The_list_goes_by_the_day_each_note_shows_and_an_edit_does_not_move_it()
     {
         var sut = CreateSut(out var svc, out _, out _);
         var habitId = Guid.NewGuid();
-        var a = new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "a", UpdatedAtMs = 1 };
-        var b = new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "b", UpdatedAtMs = 3 };
-        var c = new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "c", UpdatedAtMs = 2 };
-        svc.Store[a.Id] = a;
-        svc.Store[b.Id] = b;
-        svc.Store[c.Id] = c;
+        void Add(string body, DateOnly day, int createdHour, long updatedAtMs)
+        {
+            var id = Guid.NewGuid();
+            svc.Store[id] = new Note
+            {
+                Id = id, HabitNodeId = habitId, BodyMd = body, TargetDate = day, UpdatedAtMs = updatedAtMs,
+                CreatedAt = new DateTime(2026, 12, 20, createdHour, 0, 0, DateTimeKind.Utc),
+            };
+        }
+        Add("2 nov", new DateOnly(2026, 11, 2), 9, updatedAtMs: 50);
+        Add("2 dic", new DateOnly(2026, 12, 2), 9, updatedAtMs: 40);
+        Add("3 nov", new DateOnly(2026, 11, 3), 9, updatedAtMs: 30);
+        Add("9 nov, la prima", new DateOnly(2026, 11, 9), 8, updatedAtMs: 20);
+        Add("9 nov, la seconda", new DateOnly(2026, 11, 9), 20, updatedAtMs: 10);
 
         await sut.LoadAsync(habitId, DayBoundary.Utc);
 
-        sut.Notes.Select(r => r.Note.BodyMd).Should().Equal("b", "c", "a");
+        sut.Notes.Select(r => r.Note.BodyMd).Should().Equal("2 dic", "9 nov, la seconda", "9 nov, la prima", "3 nov", "2 nov");
     }
 
     [Fact]

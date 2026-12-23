@@ -515,8 +515,26 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     /// <summary>Il giorno scelto per esteso ("lunedì 27 ottobre"), per la riga "per …" sotto il comando.</summary>
     public string SelectedDayLabel => DayText.Long(SelectedDay);
 
-    /// <summary>Il programma in una riga sotto il nome ("Ogni giorno").</summary>
+    /// <summary>La riga sotto il nome: il programma ("Ogni giorno"). Un'astinenza non ne ha uno: dice da quando dura il periodo in
+    /// corso, e niente se non ce n'è uno (lo dice già il comando).</summary>
     [ObservableProperty] private string _scheduleLabel = string.Empty;
+
+    private async Task<string> ScheduleLineAsync(HabitNode node, HabitConfig? config, CancellationToken ct)
+    {
+        if (node.HabitType != HabitType.Resistance) return ScheduleText.Describe(config, System.Globalization.CultureInfo.CurrentUICulture);
+        var state = await _abstinence.GetStateAsync(node.Id, ct).ConfigureAwait(true);
+#pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI string
+        return state.CurrentStartedAtMs is { } startedMs
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Resources.Strings.Abstinence_Since, DayText.ShortYear(_dayBoundary.DayOf(startedMs)))
+            : string.Empty;
+#pragma warning restore CA1863
+    }
+
+    private async Task RefreshScheduleLineAsync(HabitNode node)
+    {
+        var line = await ScheduleLineAsync(node, _config, CancellationToken.None).ConfigureAwait(true);
+        if (Node?.Id == node.Id) ScheduleLabel = line;
+    }
 
     public bool IsSelectedDayToday => SelectedDay == CurrentDay;
 
@@ -1002,7 +1020,10 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         _startDay = node.NodeType == NodeType.Group ? GroupFigures?.StartDay
             : _starts is not null ? await _starts.GetStartDayAsync(node.Id, ct).ConfigureAwait(true) : null;
         if (generation != _loadGeneration) return;
-        ScheduleLabel = ScheduleText.Describe(config, System.Globalization.CultureInfo.CurrentUICulture);
+        var line = await ScheduleLineAsync(node, config, ct).ConfigureAwait(true);
+        if (generation != _loadGeneration) return;
+        // Il telefono apre la prima scheda quando arriva questa riga: si annuncia anche se è la stessa di prima, o vuota.
+        if (line == ScheduleLabel) OnPropertyChanged(nameof(ScheduleLabel)); else ScheduleLabel = line;
         await LoadFiguresAsync(ct).ConfigureAwait(true);
         if (generation != _loadGeneration) return;
 
@@ -1200,6 +1221,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             Records.ReloadAsync(),
             TodayStrip.LoadAsync(node, _dayBoundary),
             LoadFiguresAsync(CancellationToken.None),
+            RefreshScheduleLineAsync(node),
         };
         if (QuickAdd is AbstinenceQuickAddViewModel ab) reloads.Add(ab.LoadAsync(_dayBoundary));
         await Task.WhenAll(reloads).ConfigureAwait(true);
@@ -1342,7 +1364,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             {
                 SwapSessions(null);
             }
-            ScheduleLabel = ScheduleText.Describe(cfg, System.Globalization.CultureInfo.CurrentUICulture);
+            await RefreshScheduleLineAsync(refreshed).ConfigureAwait(true);
             await LoadFiguresAsync(CancellationToken.None).ConfigureAwait(true);
             if (QuickAdd is not null && await QuickAddShapeAsync(cfg, defs, CancellationToken.None).ConfigureAwait(true) != _quickAddShape)
             {

@@ -160,23 +160,23 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
 
     private DateOnly AnchorOf(Note n) => NoteAnchor.For(n, _day);
 
-    private void ApplyFilter()
+    /// <summary>I giorni che l'elenco mostra adesso: quello scelto sul calendario, o gli estremi del periodo.</summary>
+    private Func<DateOnly, bool> ShownDays()
     {
-        IEnumerable<Note> filtered;
         if (Mode == EntriesRecordsMode.Giorno)
         {
-            filtered = _calendarDay is { } d ? _all.Where(n => AnchorOf(n) == d) : [];
+            var chosen = _calendarDay;
+            return d => d == chosen;
         }
-        else
-        {
-            var today = _day.Today(_clock);
-            var (from, to) = EntriesPeriodRange.Resolve(SelectedPeriod, today, CustomFrom, CustomTo);
-            filtered = _all.Where(n =>
-            {
-                var a = AnchorOf(n);
-                return (from is null || a >= from) && (to is null || a <= to);
-            });
-        }
+        var (from, to) = EntriesPeriodRange.Resolve(SelectedPeriod, _day.Today(_clock), CustomFrom, CustomTo);
+        return d => (from is null || d >= from) && (to is null || d <= to);
+    }
+
+    private void ApplyFilter()
+    {
+        var shown = ShownDays();
+        // Per il giorno che la riga mostra, dal più recente; nello stesso giorno per quando è nata: modificarla non la sposta.
+        var rows = _all.Where(n => shown(AnchorOf(n))).OrderByDescending(AnchorOf).ThenByDescending(n => n.CreatedAt).ToList();
 
         // Ricostruire l'elenco non è un cambio di nota: la selezione sopravvive e con lei il testo non salvato; se la nota
         // esce dall'elenco, il testo si salva (mai perso).
@@ -186,7 +186,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
         try
         {
             Notes.Clear();
-            foreach (var n in filtered.OrderByDescending(n => n.UpdatedAtMs)) Notes.Add(new NoteRowViewModel(n, _day));
+            foreach (var n in rows) Notes.Add(new NoteRowViewModel(n, _day));
             SelectedNote = kept is null ? null : Notes.FirstOrDefault(r => r.Id == kept.Id);
         }
         finally { _rebuilding = false; }
@@ -305,12 +305,26 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
     private async Task New(CancellationToken ct)
     {
         if (IsReadOnlyLegacy) return;
-        var draft = new Note { HabitNodeId = _habitNodeId, BodyMd = string.Empty, UpdatedAtMs = _clock.UtcNowMs };
+        var draft = new Note
+        {
+            HabitNodeId = _habitNodeId, BodyMd = string.Empty, UpdatedAtMs = _clock.UtcNowMs,
+            // Nella vista «Giorno» si scrive del giorno che si sta guardando; altrove, di adesso.
+            TargetDate = Mode == EntriesRecordsMode.Giorno ? _calendarDay : null,
+        };
+        // Un elenco che si ferma prima di oggi nasconderebbe la nota appena aperta: torna intero.
+        if (!ShownDays()(draft.TargetDate ?? _day.Today(_clock)))
+        {
+            SelectedPeriod = EntriesPeriod.Tutto;
+            Mode = EntriesRecordsMode.Periodo;
+        }
         await _notes.CreateAsync(draft, ct).ConfigureAwait(true);
-        _all.Insert(0, draft);
-        var row = new NoteRowViewModel(draft, _day);
-        Notes.Insert(0, row);
-        SelectedNote = row;
+        // L'evento della creazione può aver già riletto l'elenco, nota nuova compresa: una riga sola.
+        if (_all.TrueForAll(n => n.Id != draft.Id))
+        {
+            _all.Insert(0, draft);
+            ApplyFilter();
+        }
+        SelectedNote = Notes.FirstOrDefault(r => r.Id == draft.Id);
     }
 
     private bool CanSave() => IsDirty;

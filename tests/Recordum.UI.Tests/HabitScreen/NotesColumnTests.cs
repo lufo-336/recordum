@@ -148,6 +148,71 @@ public class NotesColumnTests
         o.Window.Close();
     }
 
+    // Visto nell'app: «Scrivine una con +.» restava scritto sotto un elenco pieno.
+    [AvaloniaFact]
+    public async Task The_hint_to_write_one_is_only_for_an_empty_list()
+    {
+        var o = await OpenAsync(async (sp, id) => await SeedNote(sp, id, "già scritta"));
+        await RowAsync(o, "già scritta");
+        Named<TextBlock>(o.Column, "NoSelection").IsVisible.Should().BeFalse("la nota c'è, non serve dire come scriverne una");
+        o.Window.Close();
+
+        var empty = await OpenAsync();
+        Named<TextBlock>(empty.Column, "NoSelection").IsVisible.Should().BeTrue();
+        empty.Window.Close();
+    }
+
+    private static async Task NewNoteAsync(Opened o)
+    {
+        Click(o.Window, Named<Button>(o.Column, "NewButton"));
+        for (var i = 0; i < 10; i++) { await Task.Delay(20); Pump(); }   // la rilettura che segue l'evento
+    }
+
+    [AvaloniaFact]
+    public async Task A_new_note_is_one_row()
+    {
+        var o = await OpenAsync();
+        await NewNoteAsync(o);
+        o.Vm.Notes.SelectedNote.Should().NotBeNull();
+        Rows(o).Should().ContainSingle();
+        o.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_new_note_in_the_day_view_belongs_to_the_chosen_day()
+    {
+        var o = await OpenAsync();
+        var day = Today.AddDays(-3);
+        await o.Vm.SelectDayAsync(day);
+        o.Vm.Notes.Mode = EntriesRecordsMode.Giorno;
+        Pump();
+
+        await NewNoteAsync(o);
+
+        o.Vm.Notes.SelectedNote.Should().NotBeNull("la nota appena aperta non sparisce");
+        Rows(o).Should().ContainSingle();
+        (await o.Notes.ListByHabitAsync(o.Id)).Single().TargetDate.Should().Be(day);
+        o.Window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_new_note_outside_the_shown_period_brings_back_the_whole_list()
+    {
+        var o = await OpenAsync(async (sp, id) => await SeedNote(sp, id, "del 2", new DateOnly(2026, 10, 2)));
+        var notes = o.Vm.Notes;
+        notes.SelectedPeriod = EntriesPeriod.Personalizzato;
+        notes.CustomFrom = new DateOnly(2026, 10, 1);
+        notes.CustomTo = new DateOnly(2026, 10, 10);
+        await RowAsync(o, "del 2");
+
+        await NewNoteAsync(o);
+
+        notes.SelectedNote.Should().NotBeNull("la nota di oggi non sparisce perché l'elenco si fermava al 10");
+        notes.SelectedPeriod.Should().Be(EntriesPeriod.Tutto);
+        Rows(o).Should().HaveCount(2);
+        o.Window.Close();
+    }
+
     [AvaloniaFact]
     public async Task Delete_asks_in_place()
     {

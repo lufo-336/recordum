@@ -401,6 +401,33 @@ public class CronologiaColumnTests
         o.Window.Close();
     }
 
+    // Visto nell'app: la griglia arrotonda la larghezza di ogni colonna e sette arrotondamenti insieme uscivano dal
+    // riquadro, che tagliava gli angoli della domenica.
+    [AvaloniaFact]
+    public async Task Seven_days_fit_the_map_at_every_width()
+    {
+        var o = await OpenAsync();
+        for (var width = 1000; width < 1014; width++)
+        {
+            o.Window.Width = width;
+            Pump();
+            var days = Days(o);
+            var map = Named<ItemsControl>(o.Column, "Days");
+            double Left(Control c) => c.TranslatePoint(default, map)!.Value.X;
+            var row = days.Take(7).ToList();
+            var sunday = Left(row[6]) + row[6].Bounds.Width + row[6].Margin.Right;
+            sunday.Should().BeApproximately(map.Bounds.Width, 0.51, $"finestra {width}: la domenica finisce dove finisce la mappa");
+            row.Select(d => d.Bounds.Width).Should().OnlyContain(w => Math.Abs(w - row[0].Bounds.Width) <= 1.01,
+                $"finestra {width}: colonne larghe uguali, al più di un pixel");
+
+            var names = Named<ItemsControl>(o.Column, "WeekdayHeaders").GetVisualDescendants().OfType<TextBlock>().ToList();
+            for (var i = 0; i < 7; i++)
+                (Left(names[i]) + names[i].Bounds.Width / 2).Should()
+                    .BeApproximately(Left(row[i]) + row[i].Bounds.Width / 2, 1.01, $"finestra {width}: il nome sta sopra il suo giorno");
+        }
+        o.Window.Close();
+    }
+
     [AvaloniaFact]
     public async Task Out_of_month_differs_from_empty()
     {

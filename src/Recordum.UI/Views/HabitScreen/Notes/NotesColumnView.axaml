@@ -99,7 +99,7 @@
 
       <TextBlock Grid.Row="3" x:Name="NoSelection" Margin="0,16,0,0" Classes="meta" TextWrapping="Wrap"
                  Text="{x:Static res:Strings.Notes_EmptyHint}"
-                 IsVisible="{CompiledBinding SelectedNote, Converter={x:Static ObjectConverters.IsNull}}"/>
+                 IsVisible="{CompiledBinding !Notes.Count}"/>
 
       <DockPanel Grid.Row="3" x:Name="EditorPane" Margin="0,10,0,0"
                  IsVisible="{CompiledBinding SelectedNote, Converter={x:Static ObjectConverters.IsNotNull}}">
