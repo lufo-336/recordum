@@ -10,7 +10,8 @@ I registri interi restano in TestResults/suite/ (fuori da git)."""
 import collections, glob, json, os, re, subprocess, sys, time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 OUT = os.path.join(ROOT, 'TestResults', 'suite')
-SKIP = 'Category!=Performance' + ('' if os.name == 'nt' else '&Category!=WindowsOnly') + ('&Category!=Keyring' if sys.platform == 'darwin' else '')
+# Le categorie che anche .github/workflows/ci.yml salta su questo sistema; il portachiavi di prova c'e' solo su Linux.
+SKIP = ['Performance', 'FixtureGenerator', 'UnixOnly' if os.name == 'nt' else 'WindowsOnly'] + ([] if sys.platform.startswith('linux') else ['Keyring'])
 os.makedirs(OUT, exist_ok=True)
 red = 0
 
@@ -40,7 +41,7 @@ def build(what):
 
 
 def test(project, name=None, env=None):
-    return start(name or project, ['dotnet', 'test', f'tests/Recordum.{project}.Tests', '--no-build', '-nologo', '--filter', SKIP], env)
+    return start(name or project, ['dotnet', 'test', f'tests/Recordum.{project}.Tests', '--no-build', '-nologo', '--filter', '&'.join('Category!=' + c for c in SKIP)], env)
 
 
 def ui(classes):
@@ -52,7 +53,7 @@ def ui(classes):
     parts = collections.defaultdict(list)
     for c in names:                     # gli stessi quattro pezzi di .github/workflows/ci.yml
         parts['telefono' if '.Phone.' in c else 'abitudine' if '.UI.Tests.HabitScreen.' in c else 'configura' if '.UI.Tests.HabitEditor.' in c else 'resto'].append(c)
-    return [start('ui-' + p, [exe] + [a for c in cs for a in ('-class', c)] + ['-trait-', 'Category=Performance']) for p, cs in parts.items()]
+    return [start('ui-' + p, [exe] + [a for c in cs for a in ('-class', c)] + [a for c in SKIP for a in ('-trait-', 'Category=' + c)]) for p, cs in parts.items()]
 
 
 want = sys.argv[1:2] or ['veloci', 'data', 'ui']
