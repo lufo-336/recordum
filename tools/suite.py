@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Le prove come in CI, in poco tempo: compila, poi lancia insieme quello che non si da' fastidio e dice solo i rossi.
+
+    python3 tools/suite.py                 tutto: prima le veloci, poi Data, poi l'interfaccia
+    python3 tools/suite.py veloci          Core, Plugins, export, grafici e Presentation in italiano e in inglese americano (come la CI)
+    python3 tools/suite.py data | ui       una parte sola; "ui" gira in quattro processi, come in CI
+    python3 tools/suite.py ui HomeLayoutTests Settings.SettingsWindowTests     solo queste classi dell'interfaccia
+
+I registri interi restano in TestResults/suite/ (fuori da git)."""
+import collections, glob, json, os, re, subprocess, sys, time
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+OUT = os.path.join(ROOT, 'TestResults', 'suite')
+SKIP = 'Category!=Performance' + ('' if os.name == 'nt' else '&Category!=WindowsOnly') + ('&Category!=Keyring' if sys.platform == 'darwin' else '')
+os.makedirs(OUT, exist_ok=True)
+red = 0
+
+
+def start(name, args, env=None):
+    log = os.path.join(OUT, name + '.log')
+    return name, log, subprocess.Popen(args, cwd=ROOT, stdout=open(log, 'w', encoding='utf-8'), stderr=subprocess.STDOUT, env={**os.environ, **(env or {})})
+
+
+def finish(runs):
+    global red
+    for name, log, p in runs:
+        code = p.wait()
+        text = re.sub(r'\x1b\[[0-9;]*m', '', open(log, encoding='utf-8', errors='replace').read())
+        total = re.findall(r'Total: \d+, Errors: \d+, Failed: \d+, Skipped: \d+|(?:Passed!|Failed!|Superato!|Non superato!)[^\n]*?Total[^,\n]*|[^\n]*(?:Total tests|Totale)[^\n]*', text)
+        failed = sorted(set(re.findall(r'^\s*(?:\[[^\]]*\]\s*)?(\S[^\n]*?) \[FAIL\]', text, re.M)))
+        red += len(failed) or (1 if code else 0)
+        print(f"{name}: {total[-1].strip() if total else 'NESSUN RIEPILOGO'}" + ('' if code == 0 else f'  (esito {code}, {os.path.relpath(log, ROOT)})'), flush=True)
+        for f in failed: print('   ROSSO', f[:200], flush=True)
+
+
+def build(what):
+    r = subprocess.run(['dotnet', 'build', what, '-v', 'q', '-nologo', '-p:EnableWindowsTargeting=true'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    if r.returncode:                    # mai lanciare le prove dopo una compilazione fallita: girerebbero sui binari di prima
+        print('\n'.join(sorted({l.split(' [')[0] for l in r.stdout.splitlines() if ' error ' in l})[:12]) or r.stdout[-2000:])
+        sys.exit('NON COMPILA')
+
+
+def test(project, name=None, env=None):
+    return start(name or project, ['dotnet', 'test', f'tests/Recordum.{project}.Tests', '--no-build', '-nologo', '--filter', SKIP], env)
+
+
+def ui(classes):
+    exe = next(f for f in glob.glob(os.path.join(ROOT, 'tests/Recordum.UI.Tests/bin/Debug/net10.0/*/Recordum.UI.Tests*')) if f.endswith(('Tests', '.exe')))
+    if classes:
+        return [start('ui', [exe] + [a for c in classes for a in ('-class', 'Recordum.UI.Tests.' + c)])]
+    listed = subprocess.run([exe, '-list', 'full/json'], capture_output=True, text=True, encoding='utf-8').stdout
+    names = sorted({t.get('Class') or t.get('class') or t['TestClass'] for t in json.loads(listed[listed.index('['):listed.rindex(']') + 1])})
+    parts = collections.defaultdict(list)
+    for c in names:                     # gli stessi quattro pezzi di .github/workflows/ci.yml
+        parts['telefono' if '.Phone.' in c else 'abitudine' if '.UI.Tests.HabitScreen.' in c else 'configura' if '.UI.Tests.HabitEditor.' in c else 'resto'].append(c)
+    return [start('ui-' + p, [exe] + [a for c in cs for a in ('-class', c)] + ['-trait-', 'Category=Performance']) for p, cs in parts.items()]
+
+
+want = sys.argv[1:2] or ['veloci', 'data', 'ui']
+if want[0] not in ('veloci', 'data', 'ui'): sys.exit(__doc__)
+t0 = time.time()
+build('tests/Recordum.UI.Tests' if sys.argv[2:] else 'Recordum.slnx')
+if 'veloci' in want:
+    finish([test('Presentation', 'Presentation (qui)'), test('Presentation', 'Presentation (en-US)', {'LC_ALL': 'en_US.UTF-8', 'LANG': 'en_US.UTF-8'})]
+           + [test(p) for p in ('Core', 'Plugins', 'Plugins.ExportEngine', 'Plugins.ChartEngine')])
+if 'data' in want: finish([test('Data')])
+if 'ui' in want: finish(ui(sys.argv[2:]))
+print(f'{red} rossi, {time.time() - t0:.0f} s')
+sys.exit(1 if red else 0)

@@ -163,6 +163,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 - **Branch**: si lavora su un branch; il merge in `main` lo esegue l'autore (da una sessione Claude l'aggiornamento di
   `main` è bloccato). L'hook `guard-main.js` legge il branch *prima* del comando: cambiare branch in una chiamata separata.
 - Aggiornato un `.md` → commit e push subito sul branch di lavoro.
+- **Attrezzi** (`tools/`, Python senza dipendenze): `suite.py` compila e lancia le prove come la CI, Presentation anche in `en_US`
+  (`veloci`, `data`, `ui`, o `ui <Classe>…`), e dice solo i rossi; `strings.py <file.tsv>` scrive una stringa nei due `.resx` e nell'accessor.
 - **Hook del progetto** (`.claude/hooks/`): niente commit o push su `main`; niente modifiche a mano ai file generati da
   EF; cancellare i dati dell'utente (cartella dati, `.recbak`) chiede conferma.
 - **Stringhe**: `Strings.resx` + `Strings.it.resx` + accessor in `src/Recordum.Presentation/Resources/Strings.Designer.cs`,
