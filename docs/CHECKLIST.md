@@ -79,7 +79,9 @@
 
 Tutto ciò che segue è provato nei test e nell'app sul Mac, mai a schermo sui due sistemi veri. Si fa in una cartella di prova
 (`--data-dir <cartella>`, con `--seed-demo` per i dati finti), **mai sui dati veri**. Le schermate di confronto sono i PNG
-headless negli artefatti della CI. Prima di ripristinare sul telefono un backup fatto da questa versione, aggiornare l'app del
+headless negli artefatti della CI. Per aprirla: `git switch desktop-v1`, `git pull`, poi
+`dotnet run --project src/Recordum.Desktop -- --data-dir <cartella> --seed-demo` (senza `--seed-demo` e con una cartella nuova per la
+prima volta da principiante). Prima di ripristinare sul telefono un backup fatto da questa versione, aggiornare l'app del
 telefono: lo schema dati è 2.23.
 
 **Prima volta, da principiante** (cartella vuota)
