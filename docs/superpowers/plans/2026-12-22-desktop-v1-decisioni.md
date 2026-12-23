@@ -22,7 +22,7 @@
 - **S189** — «ogni X giorni» si conta dal primo giorno registrato, non da quando si è creata l'abitudine.
 - **S190** — un'astinenza non ha «Campi» né «Timer».
 
-## Tutte, per parte (195)
+## Tutte, per parte (198)
 
 ### Impostazioni a categorie (Task 1)
 
@@ -245,6 +245,9 @@
 - **S193** · In Configura «In quali giorni» al posto di «Pianificazione», nella Home «Ultima registrazione» e «Nascondi le abitudini fatte oggi» al posto di «completamento» e «completate» — sono le parole del glossario — costo: nullo.
 - **S194** · Nella mappa dell'anno, se il giorno scelto è in un altro anno, la prima freccia entra dall'ultimo giorno passato — partiva dal 31 dicembre che deve ancora venire, e nessuna freccia faceva niente — costo: nullo.
 - **S195** · Sul telefono la testa di un gruppo non ha il menu «…» — la sua unica voce, «Esporta…», lì non fa niente — costo: quando il telefono esporterà, va rimesso.
+- **S196** · Registrando, «Salva» sta sulla riga dei campi finché ci sta, e va sotto con una scala, con più righe o con le serie — è il disegno approvato («Le combinazioni»), e la testa perde una riga a favore della mappa — costo: nullo.
+- **S197** · La mappa dell'anno segue oggi anche quando la colonna si stringe o si allarga, finché non la si scorre da sé — aprendo Configura restava su gennaio, vuota — costo: nullo.
+- **S198** · La voce «Note» di Configura, da chiusa, dice «Colore del segno» — è tutto quello che contiene, ed era l'unica senza riassunto — costo: se un giorno conterrà altro, il riassunto va rifatto.
 
 ## Rimandate (40)
 

@@ -12,7 +12,7 @@
 > della sua onda. I problemi trovati dalla revisione del 2026-09-25 (`RV-*`) sono nel piano del Passo 0, non qui; i
 > finding di F1 (`F1-*`) sono nella sezione "Onda F1". **Quando una voce cambia stato, si aggiorna anche questo indice.**
 
-**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centoquattro difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
+**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centotto difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
 su Windows e Linux con la sezione 6 della checklist. Le cose minori rimandate (M1…M40) sono in fondo a
 `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
@@ -3132,3 +3132,10 @@ scelte (S1…S185) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decis
   simbolico. (commit a parte)
 - **DSK-104** · Il README descriveva ancora l'app WPF e una falla di SQLite chiusa a ottobre; fra gli avvisi di licenza mancavano le
   icone Lucide. (commit a parte)
+- **DSK-105** · Registrando un contatore con due campi, il nome del secondo stava attaccato alla casella del primo ("ripetizioni [ ] kg" si
+  leggeva come se i kg fossero l'unità delle ripetizioni), e "Salva" andava sotto anche con un campo solo, contro il disegno approvato.
+  (`e6e908be`)
+- **DSK-106** · La mappa dell'anno restava ferma su gennaio, vuota, quando la colonna si stringeva: per esempio aprendo Configura accanto
+  alla Panoramica di un gruppo. (`e6e908be`)
+- **DSK-107** · Dove la mappa dell'anno si scorre, la barra passava sopra l'ultima riga di giorni. (`e6e908be`)
+- **DSK-108** · In Configura la voce "Note" era l'unica che da chiusa non diceva niente; dentro, "Colore marcatore note". (`e6e908be`)
