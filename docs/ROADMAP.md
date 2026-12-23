@@ -24,7 +24,8 @@
 
 ### Si riprende da qui: quel che manca alla 1.0
 
-L'autore (2026-12-23) vuole arrivare alla 1.0 sul computer **e** su Android, con attenzione e qualità. In quest'ordine, col 6 che corre accanto agli altri:
+L'autore (2026-12-23) vuole arrivare alla 1.0 sul computer **e** su Android, con attenzione e qualità. In quest'ordine,
+col 7 che corre accanto agli altri:
 
 1. **In `main`**: una PR da `desktop-v1`, che porta anche "Unisci" e il telefono; il merge lo fa l'autore.
 2. **Telefono, chiudere l'onda 5** (piano `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`). Serve una macchina con l'Android
@@ -37,15 +38,27 @@ L'autore (2026-12-23) vuole arrivare alla 1.0 sul computer **e** su Android, con
      (notifica del timer), TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il
      **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
      (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
-3. **Telefono, quel che una 1.0 deve avere**: "Cerca" e "Statistiche", che dicono ancora "In arrivo"; la parte telefono di "Unisci"
-   (piano da scrivere: file scelti dal selettore, non una cartella); i promemoria.
+3. **Telefono, quel che una 1.0 deve avere** (discusso il 2026-11-10, ribadito dall'autore il 2026-12-23): "Cerca" fra nomi, voci e note;
+   "Statistiche" con i grafici da guardare; la parte telefono di "Unisci" (piano da scrivere: file scelti dal selettore, non una
+   cartella; il motore è lo stesso del computer); i promemoria. Oggi le prime tre dicono ancora "In arrivo".
 4. **Computer**: sezione 6 della checklist su Windows e su Linux; "Unisci" su due computer e col cloud vero (sul Mac, fra tre
-   dispositivi finti, funziona dal 2026-12-23). I difetti che ne escono, e le decisioni qui sotto.
-5. **Verso il pubblico**: un numero di versione solo (oggi il computer dice 1.0.0, che è il valore di serie, e il telefono 0.4);
+   dispositivi finti, funziona dal 2026-12-23). I difetti che ne escono, e le decisioni qui sotto. Per la 1.0 restano anche "Cerca"
+   unico, pausa e cambio della passphrase, accettati il 2026-11-10 e da rivedere dopo due settimane d'uso.
+5. **Pulizia di ciò che è pubblico** (chiesta dall'autore il 2026-12-23): dopo il merge in `main` e prima di qualunque pacchetto. Prima
+   un piano e una copia completa del repository; niente si cancella e niente si riscrive senza il suo sì.
+   - *Rami*: `unisci`, `unisci-spec`, `telefono-onda4` e `telefono-onda5` sono già per intero in `desktop-v1`;
+     `telefono-onda5-task7-fix` e `spike/telefono-sonda` hanno commit loro, da guardare; `davide/test` è di un'altra persona.
+   - *Storia*: 1733 commit. Tenerla com'è, o ripartire in pubblico da una storia nuova con quella intera in un archivio privato.
+   - *Documenti*: 239 file, 107 già in `docs/superpowers/archive/`, quasi tutti appunti di lavoro in italiano. Decidere che cosa resta
+     per chi arriva (in inglese, aggiornato) e che cosa va in archivio; togliere ciò che è superato (`docs/decisions/0001` sostiene
+     ancora WPF) e ciò che è personale.
+   - *Pagina*: descrizione e argomenti, README con le immagini, come si contribuisce, come si segnala un problema di sicurezza.
+6. **Verso il pubblico**: un numero di versione solo (oggi il computer dice 1.0.0, che è il valore di serie, e il telefono 0.4);
    pacchetti per Windows e Linux che non chiedano .NET già installato (oggi c'è solo `install-linux.sh`, che lo chiede) e APK firmato
-   con la chiave della pubblicazione; primo avvio per chi non sa niente; revisione di sicurezza; pagina del repository.
-6. **Dati protetti e dogfooding** (autore), in parallelo e il prima possibile, perché le quattro settimane decidono la data: comincia
-   appena il telefono ha il backup automatico (punto 2). Sul computer prima le sezioni 1 e 2 della checklist, poi `install-linux.sh`.
+   con la chiave della pubblicazione; primo avvio per chi non sa niente; revisione di sicurezza.
+7. **Dati protetti e dogfooding** (autore), in parallelo e il prima possibile: le quattro settimane, confermate il 2026-12-23,
+   decidono la data. Comincia appena il telefono ha il backup automatico (punto 2). Sul computer prima le sezioni 1 e 2 della
+   checklist, poi `install-linux.sh`.
 
 ## Il percorso
 
@@ -76,7 +89,7 @@ globale, import CSV, risparmio e "voglia resistita", routine ordinata.
 
 | # | Decisione | Stato |
 |---|---|---|
-| D8 | Repository pubblico o privato | aperta — su GitHub oggi risulta **pubblico** (visto il 2026-12-23): confermarlo o renderlo privato; la revisione di sicurezza è ancora da fare |
+| D8 | Repository pubblico o privato | **pubblico**, e l'autore lo sa (2026-12-23); va ripulito prima dei pacchetti (punto 5), e la revisione di sicurezza è ancora da fare |
 | — | Promemoria nella v1.0 del computer | aperta — dopo due settimane di dogfooding (sul telefono servono) |
 | D6 | Builder dei grafici e Statistiche | **nella v1.0** (2026-11-10); a codice sul computer il 2026-12-22 |
 | D1, D11 | Dove vivono i dati | superate il 2026-11-10: il telefono è la casa dei dati, il computer unisce |
