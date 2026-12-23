@@ -219,8 +219,9 @@ public class SyncPageTests
             feedback.IsVisible.Should().BeFalse();
 
             vm.PlainMessage = "Salvato in /casa/prova.zip";
-            PrivateDbHost.Pump();
+            for (var i = 0; i < 3; i++) PrivateDbHost.Pump();
             feedback.IsEffectivelyVisible.Should().BeTrue();
+            InWindow(feedback, window).Bottom.Should().BeInRange(1, window.ClientSize.Height, "i pulsanti possono stare sul bordo della finestra");
             var (buttons, hint) = (InWindow(Find<Button>(page, "ExportPlainButton"), window), InWindow(Find<TextBlock>(page, "PlainHint"), window));
             InWindow(feedback, window).Top.Should().BeInRange(buttons.Bottom, hint.Top);
             var normal = feedback.Foreground;

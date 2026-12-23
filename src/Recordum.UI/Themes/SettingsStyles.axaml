@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:beh="using:Recordum.UI.Behaviors"
         xmlns:ctl="using:Recordum.UI.Controls">
 
   <!-- Le Impostazioni (spec UX 7.3, mockup impostazioni.html): una voce per riga, il titolo col testo che la spiega e il
@@ -52,6 +53,7 @@
     <Setter Property="FontSize" Value="{StaticResource FontSize.Small}"/>
     <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}"/>
     <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="beh:InSight.WhenShown" Value="True"/>
   </Style>
 
   <!-- Una nota nella pagina: qualcosa da sapere (note) o da sistemare (note warning). -->

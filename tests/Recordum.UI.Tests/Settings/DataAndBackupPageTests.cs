@@ -268,6 +268,40 @@ public class DataAndBackupPageTests
         finally { window.Close(); }
     }
 
+    /// <summary>Con un backup al giorno l'elenco è lungo: chi preme in fondo non vedeva la risposta, che sta in cima all'elenco.</summary>
+    [AvaloniaFact]
+    public async Task What_did_not_work_at_the_end_of_a_long_history_is_brought_into_sight()
+    {
+        using var _ = TestCulture.Pin();
+        var host = NewHost("set-long", more: s => s.AddSingleton<IFolderOpener>(new RecordingOpener()));
+        await using var scope = host.Provider.CreateAsyncScope();
+        var gone = Path.Combine(scope.ServiceProvider.GetRequiredService<IBackupStoragePaths>().BackupsDirectory, "tolta");
+        for (var i = 0; i < 25; i++)
+            await scope.ServiceProvider.GetRequiredService<IBackupLogService>().RecordAsync(new BackupLog
+            {
+                Id = Guid.NewGuid(), Kind = "Auto", Path = Path.Combine(gone, $"auto-{i}.recbak"), SizeBytes = 1, SchemaVersion = "2.23", AppVersion = "1.0.0",
+            });
+        var (window, vm) = await OpenAsync(scope.ServiceProvider);
+        try
+        {
+            await SettingsHarness.WaitAsync(() => vm.History.Rows.Count == 25);
+            window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "PageScroll").ScrollToEnd();
+            PrivateDbHost.Pump();
+            var message = Find<TextBlock>(window, "HistoryMessage");
+
+            for (var again = 0; again < 2; again++)
+            {
+                await vm.History.OpenFolderCommand.ExecuteAsync(vm.History.Rows[^1]);
+                for (var i = 0; i < 3; i++) PrivateDbHost.Pump();
+                message.IsEffectivelyVisible.Should().BeTrue();
+                message.TranslatePoint(default, window)!.Value.Y.Should().BeInRange(1, window.ClientSize.Height - message.Bounds.Height, "volta {0}", again + 1);
+                window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "PageScroll").ScrollToEnd();
+                PrivateDbHost.Pump();
+            }
+        }
+        finally { window.Close(); }
+    }
+
     private static async Task SeedHistoryAsync(IServiceProvider services, PrivateDbHost host)
     {
         // TimestampInterceptor stampiglia CreatedAt con l'orologio: la data si dà spostandolo.

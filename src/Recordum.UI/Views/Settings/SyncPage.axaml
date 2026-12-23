@@ -4,6 +4,7 @@
              xmlns:vm="using:Recordum.Presentation.ViewModels.Settings"
              xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:conv="using:Recordum.UI.Converters"
+             xmlns:beh="using:Recordum.UI.Behaviors"
              x:Class="Recordum.UI.Views.Settings.SyncPage"
              x:DataType="vm:SyncSettingsViewModel">
   <UserControl.Styles>
@@ -148,7 +149,7 @@
       </StackPanel>
 
       <!-- L'errore, accanto allo stato; finché manca il collegamento sta nel suo riquadro. -->
-      <TextBlock x:Name="ErrorText" Classes="failed" AutomationProperties.LiveSetting="Assertive" Text="{CompiledBinding ErrorMessage}">
+      <TextBlock x:Name="ErrorText" Classes="failed" beh:InSight.WhenShown="True" AutomationProperties.LiveSetting="Assertive" Text="{CompiledBinding ErrorMessage}">
         <TextBlock.IsVisible>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ErrorMessage" Converter="{x:Static ObjectConverters.IsNotNull}"/>
@@ -221,7 +222,7 @@
           </StackPanel>
 
           <TextBlock x:Name="JoinWorking" Text="{x:Static res:Strings.Sync_Working}" IsVisible="{CompiledBinding IsWorking}"/>
-          <TextBlock x:Name="JoinErrorText" Classes="failed" AutomationProperties.LiveSetting="Assertive"
+          <TextBlock x:Name="JoinErrorText" Classes="failed" beh:InSight.WhenShown="True" AutomationProperties.LiveSetting="Assertive"
                      IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
                      Text="{CompiledBinding ErrorMessage}"/>
         </StackPanel>
@@ -241,7 +242,8 @@
                 Command="{CompiledBinding ReencryptCommand}"/>
       </WrapPanel>
       <!-- Riuscita o no, e dove: le due finestre dei file si chiudono e qui non cambierebbe niente. -->
-      <TextBlock x:Name="PlainFeedback" TextWrapping="Wrap" Classes.failed="{CompiledBinding PlainFailed}" AutomationProperties.LiveSetting="Polite"
+      <TextBlock x:Name="PlainFeedback" TextWrapping="Wrap" Classes.failed="{CompiledBinding PlainFailed}"
+                 beh:InSight.WhenShown="True" AutomationProperties.LiveSetting="Polite"
                  IsVisible="{CompiledBinding PlainMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
                  Text="{CompiledBinding PlainMessage}"/>
       <TextBlock x:Name="PlainHint" Classes="hint" Text="{x:Static res:Strings.Sync_Plain_Hint}"/>
