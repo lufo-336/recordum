@@ -45,5 +45,5 @@ public sealed class SheetNumberConverter : IValueConverter
     }
 
     private static BindingNotification Rejected(string text) =>
-        new(new FormatException($"'{text}' non è un numero"), BindingErrorType.DataValidationError);
+        new(new FormatException(text), BindingErrorType.DataValidationError);
 }

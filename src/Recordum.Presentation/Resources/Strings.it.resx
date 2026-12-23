@@ -4410,4 +4410,10 @@ Dettagli: {0}</value>
   <data name="Editor.Summary.NoteColor" xml:space="preserve">
     <value>Colore del segno</value>
   </data>
+  <data name="Input.NumbersOnly" xml:space="preserve">
+    <value>Solo numeri</value>
+  </data>
+  <data name="Input.WholeNumbersOnly" xml:space="preserve">
+    <value>Solo numeri interi</value>
+  </data>
 </root>

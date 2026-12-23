@@ -1515,6 +1515,8 @@ public static class Strings
     public static string IconWords_Clock => Get("IconWords.Clock");
     public static string IconWords_Music => Get("IconWords.Music");
     public static string Editor_Summary_NoteColor => Get("Editor.Summary.NoteColor");
+    public static string Input_NumbersOnly => Get("Input.NumbersOnly");
+    public static string Input_WholeNumbersOnly => Get("Input.WholeNumbersOnly");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

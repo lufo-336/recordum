@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:beh="using:Recordum.UI.Behaviors">
 
     <!--
     Sonda (branch avalonia-linux-slice): a differenza di BaseStyles.xaml in WPF (1046 righe, 34
@@ -48,6 +49,7 @@
     <!-- TextBox con la cornice piena (direzione visiva §4.4, UX-15): la sola riga sotto faceva sembrare testo i numeri e
          invisibili i campi vuoti. Il default di Avalonia disegna il bordo da TemplateBinding: bastano i Setter. -->
     <Style Selector="TextBox">
+      <Setter Property="DataValidationErrors.ErrorConverter" Value="{x:Static beh:InputErrors.Describe}"/>
         <Setter Property="Background" Value="{DynamicResource Brush.SurfaceElevated}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.FieldBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>

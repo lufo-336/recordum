@@ -4424,4 +4424,10 @@ Details: {0}</value>
   <data name="Editor.Summary.NoteColor" xml:space="preserve">
     <value>Mark color</value>
   </data>
+  <data name="Input.NumbersOnly" xml:space="preserve">
+    <value>Numbers only</value>
+  </data>
+  <data name="Input.WholeNumbersOnly" xml:space="preserve">
+    <value>Whole numbers only</value>
+  </data>
 </root>

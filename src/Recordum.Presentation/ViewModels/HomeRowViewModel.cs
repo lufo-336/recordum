@@ -568,11 +568,10 @@ public sealed partial class HomeRowViewModel : ObservableObject
     {
         if (!IsRenaming) return;
         var newName = PendingName?.Trim();
-        if (string.IsNullOrEmpty(newName) || newName == _originalName)
-        {
-            IsRenaming = false;
-            return;
-        }
+        // La casella si chiude prima di scrivere: salvare ricarica l'elenco, la casella che sparisce perde il fuoco e confermerebbe
+        // una seconda volta a metà del ricaricamento, lasciando la Home vuota.
+        IsRenaming = false;
+        if (string.IsNullOrEmpty(newName) || newName == _originalName) return;
         try
         {
             await _nodes.UpdateAsync(HabitNodeId, n => n.Name = newName);
@@ -582,10 +581,6 @@ public sealed partial class HomeRowViewModel : ObservableObject
         catch
         {
             Name = _originalName;
-        }
-        finally
-        {
-            IsRenaming = false;
         }
     }
 
