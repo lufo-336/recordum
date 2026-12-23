@@ -54,6 +54,8 @@ fi
 # Sorgente pulito del ref scelto, fuori dalla copia di lavoro.
 rm -rf "$src"
 mkdir -p "$src"
+# Il percorso vero: attraverso un collegamento (una home spostata) MSBuild non ritrova i progetti e si ferma su una fila di CS0012.
+src="$(cd "$src" && pwd -P)"
 git -C "$repo" archive "$commit" | tar -x -C "$src"
 
 rm -rf "$app.new"
