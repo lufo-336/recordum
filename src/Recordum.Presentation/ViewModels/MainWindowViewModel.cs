@@ -100,6 +100,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         // hidden by a filter or a closed group): the SelectedRow setter wouldn't notify, so deactivate here.
         Home.BackgroundClicked += (_, _) => Workspace.ActivatePanoramica();
         Workspace.ExportRequested += OnWorkspaceExportRequested;
+        Workspace.NewHabitRequested += OnWorkspaceNewHabitRequested;
         // Persist the light workspace session whenever tabs/active/sidebar change (SP1: no debounce).
         Workspace.Tabs.CollectionChanged += async (_, _) => await Workspace.SaveStateAsync().ConfigureAwait(true);
         Workspace.PropertyChanged += async (_, e) =>
@@ -326,6 +327,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
             await _exportLauncher.ShowForNodeAsync(tab.SubjectId, tab.Screen.Name, tab.Kind == WorkspaceTabKind.Group).ConfigureAwait(true);
         }
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnWorkspaceExportRequested failed: {ex}"); }
+    }
+
+    private async void OnWorkspaceNewHabitRequested(object? sender, Guid groupId)
+    {
+        try { await Home.OpenNewHabitInAsync(groupId).ConfigureAwait(true); }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnWorkspaceNewHabitRequested failed: {ex}"); }
     }
 
     /// <summary>Apre la scheda dell'abitudine e la porta sul giorno richiesto, salvo scrittura in corso.</summary>

@@ -73,6 +73,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
 
     /// <summary>Raised when a tab asks to export its subject (bubbled from the tab's screen).</summary>
     public event EventHandler<SubjectTabViewModel>? ExportRequested;
+
+    /// <summary>La pagina di un gruppo vuoto chiede un'abitudine dentro di sé.</summary>
+    public event EventHandler<Guid>? NewHabitRequested;
     public WorkspaceViewModel(ISubjectScreenFactory screenFactory, IAppSettingService appSettings)
     {
         ArgumentNullException.ThrowIfNull(screenFactory);
@@ -144,6 +147,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
         tab.AllColumnsClosed += (_, _) => CloseTab(tab);
         tab.ExportRequested += (_, _) => ExportRequested?.Invoke(this, tab);
         tab.ChildSelected += (_, id) => _ = OpenChildAsync(tab, id);
+        tab.NewHabitRequested += (_, groupId) => NewHabitRequested?.Invoke(this, groupId);
         tab.SubjectGone += (_, _) => CloseTab(tab);
 
         // Valori digitati e non ancora registrati (le serie di una sessione): l'anteprima diventa una scheda sua, invece di

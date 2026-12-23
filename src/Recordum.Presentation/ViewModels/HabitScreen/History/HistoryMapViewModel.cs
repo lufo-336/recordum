@@ -96,6 +96,7 @@ public sealed partial class HistoryMapViewModel : ObservableObject
         var lapse = m.Tint == MarkerTint.Danger && m.TintStep == 4;
         var gap = m.Tint == MarkerTint.Danger && m.TintStep == 1;
         c.Value = m.Number;
+        c.Words = m.Words;
         if (!c.InRange) return; // fuori mese resta il solo numero attenuato
         c.IsLapse = lapse;
         c.Step = gap || lapse ? 0 : m.TintStep;

@@ -152,7 +152,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         if (field is null) return;
         ScaleForm = null;
         _formTarget = field;
-        UnitForm = new NewUnitFormViewModel();
+        UnitForm = new NewUnitFormViewModel(AvailableUnits.Where(u => u.Id != Guid.Empty).Select(OfficialTexts.UnitName));
     }
 
     [RelayCommand]
@@ -212,9 +212,9 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     {
         AvailableUnits.Clear();
         AvailableUnits.Add(UnitChoices.None());
-        foreach (var u in await _refData.ListUnitsAsync(ct).ConfigureAwait(true)) AvailableUnits.Add(u);
+        foreach (var u in OfficialTexts.Sorted(await _refData.ListUnitsAsync(ct).ConfigureAwait(true))) AvailableUnits.Add(u);
         AvailableScales.Clear();
-        foreach (var s in await _refData.ListScalesAsync(ct).ConfigureAwait(true)) AvailableScales.Add(s);
+        foreach (var s in OfficialTexts.Sorted(await _refData.ListScalesAsync(ct).ConfigureAwait(true))) AvailableScales.Add(s);
         AvailableTimeUnits.Clear();
         foreach (var u in AvailableUnits.Where(u => Recordum.Core.Formatting.SecondsDisplay.IsTimeUnit(u.Code)))
             AvailableTimeUnits.Add(u);
@@ -589,9 +589,9 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         {
             FieldNature.Text when hasText => Strings.HabitBuilder_Tile_Disabled_TextOnce,
             FieldNature.Text when c.Abstinence => Strings.HabitBuilder_Tile_Disabled_Abstinence,
+            FieldNature.Text when c.Sessions => Strings.HabitBuilder_Tile_Disabled_TextInSessions,
             FieldNature.Text => Strings.HabitBuilder_Tile_Disabled_TextWithMeasures,
-            FieldNature.Time => Strings.HabitBuilder_Tile_Disabled_JournalTime,   // il diario ha gia' la sua durata
-            _ => Strings.HabitBuilder_Tile_Disabled_Journal,                        // quantita' o scala accanto al testo
+            _ => Strings.HabitBuilder_Tile_Disabled_Journal,   // un altro campo accanto al testo
         };
     }
 

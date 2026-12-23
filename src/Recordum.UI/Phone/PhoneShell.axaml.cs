@@ -221,6 +221,17 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     // arriva subito dopo il SelectedRow che ha avviato l'apertura: OnRowOpened lo legge a spinta finita.
     private void OnGroupCreated(object? sender, Guid id) => _configureOnOpen = id;
 
+    private async void OnNewHabitInGroupRequested(object? sender, Guid groupId)
+    {
+        try { await _home.OpenNewHabitInAsync(groupId).ConfigureAwait(true); }
+#pragma warning disable CA1031 // un gestore di evento che lancia chiuderebbe l'app
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneShell.NewHabitInGroup", ex);
+        }
+    }
+
     private Guid? _configureOnOpen;
     private readonly PhoneSheetCoordinator _sheets = new();
 
@@ -286,6 +297,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         var subject = _screens.Create();
         var page = new PhoneHabitPage(subject, title, habitNodeId);
         page.ChildSelected += OnRowOpened;
+        page.NewHabitRequested += OnNewHabitInGroupRequested;
         page.DiaryRequested += OnHabitDiaryRequested;
         page.NoteRequested += OnHabitNoteRequested;
         _pushedPages.Add(page);
@@ -944,6 +956,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         if (page is PhoneHabitPage habit && _pushedPages.Remove(habit))
         {
             habit.ChildSelected -= OnRowOpened;
+            habit.NewHabitRequested -= OnNewHabitInGroupRequested;
             habit.DiaryRequested -= OnHabitDiaryRequested;
             habit.NoteRequested -= OnHabitNoteRequested;
             habit.Dispose();
@@ -1099,6 +1112,7 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         foreach (var page in _pushedPages)
         {
             page.ChildSelected -= OnRowOpened;
+            page.NewHabitRequested -= OnNewHabitInGroupRequested;
             page.DiaryRequested -= OnHabitDiaryRequested;
             page.NoteRequested -= OnHabitNoteRequested;
             page.Dispose();

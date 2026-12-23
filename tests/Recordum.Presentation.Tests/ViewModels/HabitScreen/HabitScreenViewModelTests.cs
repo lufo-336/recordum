@@ -5,8 +5,10 @@ using Recordum.Core.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Presentation.Bootstrap;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen;
+using Recordum.Presentation.ViewModels.HabitScreen.History;
 using Recordum.Presentation.ViewModels.HabitScreen.Journal;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
 using Recordum.Presentation.ViewModels.HabitScreen.Today;
@@ -311,6 +313,12 @@ public class HabitScreenViewModelTests
         var lapseDay = sut.Calendar.Cells.Single(c => c.Date == new DateOnly(2026, 5, 12));
         lapseDay.Number.Should().BeNull();
         lapseDay.TintStep.Should().Be(4); // danger, full intensity
+
+        // Nella mappa della Cronologia un giorno senza ricadute non è «registrato»: è libero.
+        HistoryDayCell OnMap(int day) => sut.Map.Cells.Single(c => c.Date == new DateOnly(2026, 5, day));
+        OnMap(10).Tip.Should().EndWith(" · " + Strings.History_Day_Free);
+        OnMap(12).Tip.Should().EndWith(" · " + Strings.History_Day_Relapse);
+        OnMap(14).Tip.Should().BeNull();
     }
 
     [Fact]

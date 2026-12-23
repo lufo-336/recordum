@@ -1151,13 +1151,32 @@ public class HabitBuilderViewModelTests
         sut.AddFieldCommand.Execute(FieldNature.Quantity);
 
         sut.BeginAddCustomUnit(sut.Fields[0]);
-        sut.UnitForm!.Name = "Litre"; // the seed catalogue already has code "l", but not "litre"
+        sut.UnitForm!.Name = "Cup (big)";
         sut.ConfirmCustomUnitCommand.Execute(null);
         sut.BeginAddCustomUnit(sut.Fields[0]);
-        sut.UnitForm!.Name = "Litre"; // …now it does
+        sut.UnitForm!.Name = "Cup big"; // another name, the same code
         sut.ConfirmCustomUnitCommand.Execute(null);
 
-        sut.StagedUnits.Select(u => u.Code).Should().Equal("litre", "litre-2");
+        sut.StagedUnits.Select(u => u.Code).Should().Equal("cup-big", "cup-big-2");
+    }
+
+    /// <summary>W2V-13: «Facciate» creata due volte dava due voci uguali, e la seconda si leggeva «facciate-2».</summary>
+    [Fact]
+    public async Task A_unit_already_in_the_list_is_not_created_twice()
+    {
+        var sut = await InitializedVmAsync();
+        sut.AddFieldCommand.Execute(FieldNature.Quantity);
+        sut.BeginAddCustomUnit(sut.Fields[0]);
+        sut.UnitForm!.Name = "Cups";
+        sut.ConfirmCustomUnitCommand.Execute(null);
+
+        sut.BeginAddCustomUnit(sut.Fields[0]);
+        sut.UnitForm!.Name = " cups ";
+        sut.UnitForm.Error.Should().NotBeNullOrEmpty();
+        sut.ConfirmCustomUnitCommand.Execute(null);
+
+        sut.StagedUnits.Should().ContainSingle();
+        sut.UnitForm.Should().NotBeNull("resta aperta, col perché");
     }
 
     [Fact]
@@ -1579,6 +1598,8 @@ public class HabitBuilderViewModelTests
         sut.CanAddField(FieldNature.Time).Should().BeFalse();
         sut.TimeTile.IsEnabled.Should().BeFalse();
         sut.TimeTile.Hint.Should().Be(Strings.HabitBuilder_Field_TimeInSessions_Hint);
+        sut.TextTile.IsEnabled.Should().BeFalse();
+        sut.TextTile.Hint.Should().Be(Strings.HabitBuilder_Tile_Disabled_TextInSessions, "non c'è nessun altro campo da togliere");
         sut.SessionBrick.IsAvailable.Should().BeFalse();
         sut.SessionBrick.HasSession.Should().BeFalse();
 

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Recordum.Presentation.Formatting;
+using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.ViewModels.HabitScreen.History;
 
@@ -13,18 +14,34 @@ public sealed partial class HistoryDayCell(DateOnly date, bool inRange, bool isT
     public bool IsToday { get; } = isToday;
     public bool IsFuture { get; } = isFuture;
 
-    [ObservableProperty] private int _step;
-    [ObservableProperty] private bool _isLapse;
-    [ObservableProperty] private int _noteCount;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName), nameof(Tip))]
+    private int _step;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName), nameof(Tip))]
+    private bool _isLapse;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName), nameof(Tip))]
+    private int _noteCount;
     [ObservableProperty] private bool _isSelected;
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AccessibleName))]
+    [NotifyPropertyChangedFor(nameof(AccessibleName), nameof(Tip))]
     private string? _value;
 
-    /// <summary>Quello che legge l'accessibilità per la cella (TEL5-22): la data, e il valore se c'è.</summary>
-    public string AccessibleName => Value is { Length: > 0 } v
-        ? $"{DayText.MonthDay(Date)} · {v}"
-        : DayText.MonthDay(Date);
+    /// <summary>Che cosa dire del giorno quando il valore non basta (<see cref="Calendar.CalendarDayMarker.Words"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName), nameof(Tip))]
+    private string? _words;
+
+    private string? What => IsLapse ? Strings.History_Day_Relapse
+        : Words ?? (Value is { Length: > 0 } v ? v : Step > 0 ? Strings.History_Day_Recorded : null);
+
+    /// <summary>Quello che legge l'accessibilità per la cella (TEL5-22): la data, che cosa c'è stato, se c'è una nota.</summary>
+    public string AccessibleName => string.Join(" · ",
+        new[] { DayText.MonthDay(Date), What, HasNote ? Strings.History_Day_WithNote : null }.Where(t => t is not null));
+
+    /// <summary>Lo stesso, col mouse: un giorno senza niente non ha niente da dire.</summary>
+    public string? Tip => What is null && !HasNote ? null : AccessibleName;
 
     public bool HasNote => NoteCount > 0;
 

@@ -163,6 +163,25 @@ public class HomeFindInGroupsTests
         sut.SelectedRow!.Name.Should().Be("Nuova");
     }
 
+    [Fact]
+    public async Task A_habit_asked_from_a_groups_page_goes_in_that_group_whatever_is_selected()
+    {
+        var (sut, launcher, _) = await CreatingAsync(group: false);
+        var (asking, other) = (Guid.NewGuid(), Guid.NewGuid());
+        Add(asking, null, "Che chiede", null);
+        Add(other, null, "Scelto nell'elenco", null);
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.SelectById(other);
+
+        await sut.OpenNewHabitInAsync(asking);
+        launcher.LastParentId.Should().Be(asking);
+        sut.SelectedRow!.Name.Should().Be("Nuova");
+
+        sut.SelectById(other);
+        await sut.OpenNewHabitCommand.ExecuteAsync(null);
+        launcher.LastParentId.Should().Be(other, "«Nuova» segue di nuovo l'elenco");
+    }
+
     private static Task CreateAsync(HomeViewModel sut, bool group)
         => (group ? sut.CreateGroupCommand : sut.OpenNewHabitCommand).ExecuteAsync(null);
 

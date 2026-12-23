@@ -217,6 +217,86 @@ public class PhoneHabitPageTests
         finally { s.Window.Close(); }
     }
 
+    /// <summary>Un nome lungo va a capo invece di uscire dallo schermo, per un'abitudine e per un gruppo.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_long_name_wraps_on_the_screen(bool isGroup)
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        Guid id;
+        using (var scope = db.Provider.CreateScope())
+            id = await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+            {
+                NodeType = isGroup ? NodeType.Group : NodeType.Habit, HabitType = isGroup ? null : HabitType.Action, Color = "#0EA5E9",
+                Name = "Allenamento della mattina in palestra con Giulia, prima del lavoro e senza musica nelle orecchie",
+            });
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var view = Top(s).Content.Should().BeOfType<PhoneHabitView>().Subject;
+            ScreenshotProbeTests.Capture(s.Window, $"phone-long-name-{(isGroup ? "group" : "habit")}");
+            var name = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "HabitName" && t.IsEffectivelyVisible);
+            name.TranslatePoint(new Point(name.Bounds.Width, 0), s.Window)!.Value.X.Should().BeLessThanOrEqualTo(345);
+            name.TextLayout.TextLines.Should().HaveCount(2);
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task A_unit_of_ones_own_is_corrected_from_the_phone_too()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        Guid id;
+        using (var scope = db.Provider.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            id = await sp.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+            {
+                NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Nuoto", Color = "#0EA5E9",
+            });
+            var unit = await sp.GetRequiredService<IUnitOfMeasureService>().CreateAsync("vashe da cinquanta metri", null);
+            await sp.GetRequiredService<IMetricDefinitionService>().CreateAsync(new MetricDefinition
+            {
+                Id = Guid.NewGuid(), HabitNodeId = id, Name = "Distanza", Type = MetricType.Integer, UnitOfMeasureId = unit.Id,
+            });
+        }
+        var s = await ShowAsync(db);
+        try
+        {
+            await TapAsync(s, id);
+            var view = Top(s).Content.Should().BeOfType<PhoneHabitView>().Subject;
+            Named<RadioButton>(view, "SegmentConfigura").IsChecked = true;
+            await PumpAsync();
+            var fields = Top(s).Subject.Screen.Editor.Metrics;
+            fields.IsExpanded = true;
+            await PumpAsync();
+            var edit = Named<Button>(view, "EditUnitButton");
+            foreach (var target in new Control[] { edit, Named<TextBox>(view, "MetricNameBox"), Named<ComboBox>(view, "MetricTypeBox"), Named<ComboBox>(view, "MetricUnitBox"), Named<Button>(view, "AddMetricButton") })
+                target.Bounds.Height.Should().BeGreaterThanOrEqualTo(40, $"{target.Name}: si tocca col dito");
+            edit.Command!.Execute(null);
+            await PumpAsync();
+            var form = Named<Recordum.UI.Controls.UnitForm>(view, "UnitForm");
+            form.BringIntoView();
+            await PumpAsync();
+            ScreenshotProbeTests.Capture(s.Window, "phone-unit-form");
+
+            foreach (var target in form.GetVisualDescendants().OfType<Control>().Where(c => c.Name is "UnitFormName" or "UnitFormSymbol" or "UnitFormCancel" or "UnitFormConfirm"))
+            {
+                target.Bounds.Height.Should().BeGreaterThanOrEqualTo(40, target.Name);
+                target.TranslatePoint(new Point(target.Bounds.Width, 0), s.Window)!.Value.X.Should().BeLessThanOrEqualTo(360);
+            }
+            Named<TextBox>(form, "UnitFormName").Text = "vasche";
+            Named<Button>(form, "UnitFormConfirm").Command!.Execute(null);
+            await PumpAsync();
+            fields.Metrics[0].EditUnitLabel.Should().Be("Modifica «vasche»…");
+        }
+        finally { s.Window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(HabitCase.Measured)]
     [InlineData(HabitCase.Series)]

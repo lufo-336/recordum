@@ -250,7 +250,7 @@ public class BuilderViewHelpersTests
                     }
                 }
             }
-        reasons.Should().HaveCountGreaterThanOrEqualTo(4, "una riga per regola: testo gia' presente, astinenza, misure accanto al testo, durata doppia nel diario");
+        reasons.Should().HaveCount(4, "una riga per regola: testo gia' presente, astinenza, un altro campo accanto al testo, e viceversa");
     }
 
     private static IEnumerable<FieldNature[]> Compositions()
@@ -277,7 +277,7 @@ public class BuilderViewHelpersTests
         sut.TextTile.IsEnabled.Should().BeFalse();
         sut.TextTile.Hint.Should().Be(sut.FieldTileHint(FieldNature.Text));
         sut.QuantityTile.IsEnabled.Should().BeFalse();
-        sut.TimeTile.IsEnabled.Should().BeTrue();
+        sut.TimeTile.IsEnabled.Should().BeFalse("nessuna schermata del diario registra una durata (W2V-15)");
         sut.ScaleTile.IsEnabled.Should().BeFalse();
     }
 

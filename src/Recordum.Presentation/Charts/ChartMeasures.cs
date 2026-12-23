@@ -89,7 +89,7 @@ public static class ChartMeasures
 
     private static string Span(decimal seconds) => AmountText.Span((long)Math.Round(seconds, MidpointRounding.AwayFromZero));
 
-    private static string Count(decimal n, string one, string many) => n == 1 ? one : Fmt(many, AmountText.Number(n, 1));
+    private static string Count(decimal n, string one, string many) => AmountText.Count(n, one, many);
 
     /// <summary>Un nome da titolo dentro una frase: «Passi» → «passi». Una sigla («PR») resta com'è.</summary>
     private static string Lower(string name)

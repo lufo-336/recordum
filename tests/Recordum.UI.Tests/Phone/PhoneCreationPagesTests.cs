@@ -10,6 +10,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
+using Recordum.Core.Models;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
@@ -195,6 +196,44 @@ public class PhoneCreationPagesTests
             var row = s.Home.Rows.Should().ContainSingle(r => r.Name == option.Name).Subject;
             using var scope = db.Provider.CreateScope();
             (await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().GetAsync(row.HabitNodeId)).Should().NotBeNull();
+        }
+        finally { s.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task The_page_of_an_empty_group_creates_inside_it_and_shows_what_was_created()
+    {
+        using var _ = TestCulture.Pin();
+        var db = NewDb();
+        Guid group;
+        using (var scope = db.Provider.CreateScope())
+            group = await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+            {
+                NodeType = NodeType.Group, Name = "Mattina", Color = "#0EA5E9",
+            });
+        var s = await ShowAsync(db);
+        try
+        {
+            s.Home.SelectRowCommand.Execute(s.Home.Rows.Single(r => r.HabitNodeId == group));
+            await UntilAsync(() => s.Shell.Today.CurrentPage is PhoneHabitPage { Subject.Screen.HasNode: true } && !s.Shell.Today.IsNavigating
+                && s.Shell.Today.CurrentPage.GetVisualDescendants().OfType<Button>().Any(b => b is { Name: "AddHabitButton", IsEffectivelyVisible: true }));
+            var page = (PhoneHabitPage)s.Shell.Today.CurrentPage!;
+            var add = Named<Button>(page, "AddHabitButton");
+            add.Bounds.Height.Should().BeGreaterThanOrEqualTo(40, "si tocca col dito");
+            ScreenshotProbeTests.Capture(s.Window, "phone-group-empty");
+            Tap(s.Window, add);
+
+            var pickerPage = await WaitForPickerPageAsync(s);
+            var view = (HabitTemplatePickerView)pickerPage.Content!;
+            var card = Card(view, SleepId);
+            var name = ((PickerOption)card.DataContext!).Name;
+            Tap(s.Window, card);
+            await UntilAsync(() => ((HabitTemplatePickerViewModel)view.DataContext!).Detail is not null);
+            Tap(s.Window, Named<Button>(view, "UseButton"));
+
+            await UntilAsync(() => ReferenceEquals(s.Shell.Today.CurrentPage, page) && page.Subject.Screen.Panoramica.TotalChildren == 1);
+            page.Subject.Screen.Panoramica.Children.Single().Name.Should().Be(name);
+            Named<Button>(page, "AddHabitButton").IsEffectivelyVisible.Should().BeFalse();
         }
         finally { s.Window.Close(); }
     }

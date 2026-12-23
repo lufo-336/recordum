@@ -643,6 +643,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     // UX2A-1: l'inizio dell'abitudine sola e' il piu' vecchio fra creazione e prima registrazione; per un gruppo, quello di
     // GroupFiguresViewModel. Null = la creazione (host senza i servizi).
     private readonly IHabitStartQueryService? _starts;
+    private readonly IHabitSeriesQueryService _series;
     private DateOnly? _startDay;
     internal bool HasStartQuery => _starts is not null;
 
@@ -749,6 +750,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         ICameraCapture? camera = null)
     {
         _starts = starts;
+        _series = series;
         _camera = camera;
         ArgumentNullException.ThrowIfNull(appSettings);
         ArgumentNullException.ThrowIfNull(uiPrefs);
@@ -1066,22 +1068,27 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     }
 
     // Cio' che il quick-add mostra della config e delle metriche: se cambia, la forma e' vecchia e si ricostruisce;
-    // se non cambia (rinomina, ricolora, scritture non correlate) i valori digitati restano.
+    // se non cambia (l'abitudine rinominata o ricolorata, scritture non correlate) i valori digitati restano.
     private string _quickAddShape = "";
 
-    // GIO-23: la scala fa parte della forma (estremi, precisione, scaglioni): una scala modificata in Configura ricostruisce il quick-add.
-    private static string QuickAddShape(HabitConfig? cfg, IReadOnlyList<MetricDefinition> defs, IReadOnlyList<ScaleTemplate> scales) =>
-        $"{cfg?.Repeatable == true}|" + string.Join(";", defs.OrderBy(m => m.SortOrder).Select(m =>
-            $"{m.Id}/{m.Type}/{m.UnitOfMeasureId}/{m.ScaleTemplateId}"
+    // GIO-23: la scala fa parte della forma (estremi, precisione, scaglioni): una scala modificata in Configura ricostruisce il
+    // quick-add. Anche le parole accanto alle caselle: il nome del campo e quello della sua unita' (W2V-11).
+    private async Task<string> QuickAddShapeAsync(HabitConfig? cfg, IReadOnlyList<MetricDefinition> defs, CancellationToken ct)
+    {
+        var scales = await _refData.ListScalesAsync(ct).ConfigureAwait(true);
+        var units = await _refData.ListUnitsAsync(ct).ConfigureAwait(true);
+        return $"{cfg?.Repeatable == true}|" + string.Join(";", defs.OrderBy(m => m.SortOrder).Select(m =>
+            $"{m.Id}/{m.Name}/{m.Type}/{m.ScaleTemplateId}/{m.UnitOfMeasureId}"
+            + (units.FirstOrDefault(u => u.Id == m.UnitOfMeasureId) is { } unit ? $"={Templates.UnitLabel.For(unit)}" : "")
             + (scales.FirstOrDefault(sc => sc.Id == m.ScaleTemplateId) is { } sc
                 ? $"/{sc.MinValue}:{sc.MaxValue}:{sc.Precision}:" + string.Join(",", sc.Anchors.OrderBy(a => a.Value).Select(a => $"{a.Value}={a.Label}"))
                 : "")));
+    }
 
     private async Task BuildQuickAddAsync(HabitNode node, CancellationToken ct)
     {
-        _quickAddShape = QuickAddShape(await _configs.GetAsync(node.Id, ct).ConfigureAwait(true),
-            await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true),
-            await _refData.ListScalesAsync(ct).ConfigureAwait(true));
+        _quickAddShape = await QuickAddShapeAsync(await _configs.GetAsync(node.Id, ct).ConfigureAwait(true),
+            await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true), ct).ConfigureAwait(true);
         _isQuickNoteJournal = false;
         JournalQuickEntry = null;
         if (node.HabitType == HabitType.Journal)
@@ -1338,7 +1345,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
                 await Calendar.JumpAsync().ConfigureAwait(true);
             ScheduleLabel = ScheduleText.Describe(cfg, System.Globalization.CultureInfo.CurrentUICulture);
             await LoadFiguresAsync(CancellationToken.None).ConfigureAwait(true);
-            if (QuickAdd is not null && QuickAddShape(cfg, defs, await _refData.ListScalesAsync().ConfigureAwait(true)) != _quickAddShape)
+            if (QuickAdd is not null && await QuickAddShapeAsync(cfg, defs, CancellationToken.None).ConfigureAwait(true) != _quickAddShape)
             {
                 await BuildQuickAddAsync(refreshed, CancellationToken.None).ConfigureAwait(true);
                 // Il comando ricostruito nasce su oggi: torna sul giorno scelto, o registrerebbe nel giorno sbagliato.
@@ -1413,6 +1420,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         var type = node.HabitType ?? HabitType.Action;
         // A State's intensity is where the value sits on its scale, not how it compares to the month's best.
         var stateScale = type == HabitType.State ? (await ResolvePrimaryDisplayAsync(node, ct).ConfigureAwait(true)).scale : null;
+        var words = await DayWordsAsync(node, from, to, ct).ConfigureAwait(true);
 
         var days = new List<CalendarDayMarker>();
         foreach (var date in magByDate.Keys.Union(noteByDate.Keys).Distinct())
@@ -1427,9 +1435,30 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             var tint = _isSessionCounter
                 ? TintStepFor(type, secs, rangeMaxSec, hasCompletion)
                 : TintStepFor(type, mag, rangeMax, hasCompletion, stateScale);
-            days.Add(new CalendarDayMarker(date, tint, NumberFor(type, mag, hasCompletion), noteCount));
+            days.Add(new CalendarDayMarker(date, tint, NumberFor(type, mag, hasCompletion), noteCount, Words: hasCompletion ? words(date, mag) : null));
         }
         return new CalendarMarkers(days);
+    }
+
+    /// <summary>Che cosa dire di un giorno registrato: quello che ne direbbe un grafico della stessa abitudine («12 L», «1 h 30 min»,
+    /// «Bene»). Quante registrazioni sono si dice solo quando non c'è altro.</summary>
+    private async Task<Func<DateOnly, decimal, string?>> DayWordsAsync(HabitNode node, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        string Times(decimal n) => _isSessionCounter
+            ? AmountText.Count(n, Resources.Strings.Sessions_Count_One, Resources.Strings.Sessions_Count_Many)
+            : AmountText.Count(n, Resources.Strings.Count_Times_One, Resources.Strings.Count_Times_Many);
+        var type = node.HabitType ?? HabitType.Action;
+        if (type is not (HabitType.Counter or HabitType.State)) return (_, n) => n > 1 ? Times(n) : null;
+
+        var measure = Presentation.Charts.ChartMeasures.Of(type, _config,
+            await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true),
+            await _refData.ListUnitsAsync(ct).ConfigureAwait(true),
+            await _refData.ListScalesAsync(ct).ConfigureAwait(true))[0];
+        if (measure.What == SeriesWhat.Days) return (_, _) => null;
+        if (measure.What == SeriesWhat.Times) return (_, n) => Times(n);
+        var values = (await _series.GetAsync(node.Id, measure.What, measure.FieldId, from, to, ct).ConfigureAwait(true))
+            .ToDictionary(d => d.Day, d => SeriesBuckets.ValueOf(d, measure.Rule));
+        return (day, n) => values.TryGetValue(day, out var value) && (value != 0 || type == HabitType.State) ? measure.Write(value) : Times(n);
     }
 
     /// <summary>Calendar marker builder for <see cref="HabitType.Resistance"/> habits. Derives day colors
@@ -1523,7 +1552,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
                     days.Add(new CalendarDayMarker(day, TintStep: 4, Number: null, NoteCount: noteCount, Tint: MarkerTint.Danger));
                 else
                     // Clean day: inside a period (not the lapse end) → habit color (default tint).
-                    days.Add(new CalendarDayMarker(day, TintStep: 3, Number: null, NoteCount: noteCount));
+                    days.Add(new CalendarDayMarker(day, TintStep: 3, Number: null, NoteCount: noteCount, Words: Resources.Strings.History_Day_Free));
             }
             else if (day > firstStart)
             {

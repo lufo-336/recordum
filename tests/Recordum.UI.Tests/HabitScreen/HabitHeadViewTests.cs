@@ -10,6 +10,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Presentation.ViewModels.HabitScreen;
+using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
 using Recordum.UI.Converters;
 using Recordum.UI.Tests.Fixtures;
 using Recordum.UI.Views.HabitScreen;
@@ -29,7 +30,7 @@ public class HabitHeadViewTests
 
     private sealed record Opened(IServiceScope Scope, HabitScreenViewModel Vm, HabitScreenView View, Window Window, Guid Id);
 
-    private static async Task<Guid> CreateAsync(IServiceScope scope, HabitCase @case)
+    private static async Task<Guid> CreateAsync(IServiceScope scope, HabitCase @case, string? name = null)
     {
         var sp = scope.ServiceProvider;
         var type = @case switch
@@ -42,7 +43,7 @@ public class HabitHeadViewTests
         };
         var id = await sp.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
         {
-            NodeType = NodeType.Habit, HabitType = type, Name = $"Testa {@case}", Color = Color,
+            NodeType = NodeType.Habit, HabitType = type, Name = name ?? $"Testa {@case}", Color = Color,
         });
         var metrics = sp.GetRequiredService<IMetricDefinitionService>();
         async Task Metric(string name, MetricType t, int sort, Guid? scale = null) => await metrics.CreateAsync(new MetricDefinition
@@ -65,12 +66,13 @@ public class HabitHeadViewTests
         return id;
     }
 
-    private static async Task<Opened> OpenAsync(HabitCase @case, double width = 900)
+    private static async Task<Opened> OpenAsync(HabitCase @case, double width = 900, Func<IServiceProvider, Guid, Task>? seed = null, string? name = null)
     {
         Host.Clock.Now = new DateTimeOffset(2026, 10, 28, 10, 0, 0, TimeSpan.Zero);
         var scope = Host.Provider.CreateScope();
         await scope.ServiceProvider.GetRequiredService<IAppSettingService>().SetAsync("daily_reset_time", "00:00");
-        var id = await CreateAsync(scope, @case);
+        var id = await CreateAsync(scope, @case, name);
+        if (seed is not null) await seed(scope.ServiceProvider, id);
         var vm = scope.ServiceProvider.GetRequiredService<HabitScreenViewModel>();
         await vm.LoadAsync(id);
         var view = new HabitScreenView { DataContext = vm };
@@ -203,6 +205,106 @@ public class HabitHeadViewTests
                 R(parts[i]).Intersects(R(parts[j])).Should().BeFalse($"{parts[i].Name} e {parts[j].Name} non si sovrappongono");
         R(Named<Border>(head, "CommandHost")).Right.Should().BeLessThanOrEqualTo(480 + 0.5);
         o.Window.Close();
+    }
+
+    /// <summary>Con tre campi, o con tante serie, la registrazione va a capo: caselle, «Salva» e «per un altro giorno» restano nella
+    /// finestra, e al nome resta il suo posto.</summary>
+    [AvaloniaTheory]
+    [InlineData(1200, 1)]
+    [InlineData(900, 1)]
+    [InlineData(740, 1)]
+    [InlineData(660, 1)]
+    [InlineData(500, 1)]
+    [InlineData(1200, 12)]
+    [InlineData(900, 12)]
+    [InlineData(740, 12)]
+    [InlineData(660, 12)]
+    [InlineData(500, 12)]
+    public async Task A_long_recording_wraps_inside_the_window(double width, int series)
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync(HabitCase.Series, width, async (sp, id) =>
+        {
+            var scale = (await sp.GetRequiredService<IReferenceDataQueryService>().ListScalesAsync()).First();
+            await sp.GetRequiredService<IMetricDefinitionService>().CreateAsync(new MetricDefinition
+            {
+                HabitNodeId = id, Name = "fatica", Type = MetricType.Integer, SortOrder = 2, ScaleTemplateId = scale.Id,
+            });
+            if (series > 1) await sp.GetRequiredService<IHabitConfigService>().UpsertAsync(id, c => c.Repeatable = true);
+        });
+        try
+        {
+            var quickAdd = o.Vm.QuickAdd.Should().BeOfType<CounterSeriesQuickAddViewModel>().Subject;
+            for (var i = 1; i < series; i++) quickAdd.AddSeriesCommand.Execute(null);
+            PrivateDbHost.Pump();
+            ScreenshotProbeTests.Capture(o.Window, $"head-long-recording-{width}-{series}");
+
+            var head = Head(o);
+            Rect R(Visual c) => new(c.TranslatePoint(default, o.Window)!.Value, c.Bounds.Size);
+            var parts = Named<StackPanel>(head, "CommandBlock").GetVisualDescendants().OfType<Control>()
+                .Where(c => c.IsEffectivelyVisible && c is Button or TextBox or Slider or TextBlock).ToList();
+            parts.OfType<MetricCellView>().Should().BeEmpty();
+            parts.OfType<Slider>().Should().ContainSingle("il terzo campo è una scala");
+            foreach (var part in parts)
+                R(part).Right.Should().BeLessThanOrEqualTo(width - 15, $"{part.GetType().Name} {part.Name} resta nella finestra");
+            R(Named<StackPanel>(head, "NameBlock")).Width.Should().BeGreaterThanOrEqualTo(199, "il nome si legge");
+        }
+        finally { o.Window.Close(); }
+    }
+
+    /// <summary>Ogni comando sta nella sua metà della riga o va sotto il nome: mai fuori dalla finestra, alle larghezze di una colonna.</summary>
+    [AvaloniaTheory]
+    [InlineData(HabitCase.Action)]
+    [InlineData(HabitCase.CounterTap)]
+    [InlineData(HabitCase.Measured)]
+    [InlineData(HabitCase.Series)]
+    [InlineData(HabitCase.Session)]
+    [InlineData(HabitCase.State)]
+    [InlineData(HabitCase.Abstinence)]
+    [InlineData(HabitCase.Journal)]
+    public async Task Every_command_stays_in_the_window_at_every_width(HabitCase @case)
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync(@case, 1200);
+        try
+        {
+            var head = Head(o);
+            Rect R(Visual c) => new(c.TranslatePoint(default, o.Window)!.Value, c.Bounds.Size);
+            foreach (var width in new double[] { 1200, 900, 800, 740, 720, 700, 660, 640, 600, 480, 420 })
+            {
+                o.Window.Width = width;
+                PrivateDbHost.Pump();
+                var out_ = Named<StackPanel>(head, "CommandBlock").GetVisualDescendants().OfType<Control>()
+                    .Where(c => c.IsEffectivelyVisible && c is Button or TextBox or Slider or TextBlock && R(c).Right > width - 15)
+                    .Select(c => $"{c.GetType().Name} {c.Name} {R(c).Right}");
+                out_.Should().BeEmpty($"a {width} px tutto sta nella finestra");
+                R(Named<StackPanel>(head, "NameBlock")).Width.Should().BeGreaterThanOrEqualTo(199, $"a {width} px il nome si legge");
+            }
+        }
+        finally { o.Window.Close(); }
+    }
+
+    /// <summary>Un nome lungo va a capo e poi si accorcia: non passa mai sopra il comando che gli sta accanto.</summary>
+    [AvaloniaTheory]
+    [InlineData(HabitCase.State, 760)]
+    [InlineData(HabitCase.Series, 660)]
+    [InlineData(HabitCase.Action, 660)]
+    [InlineData(HabitCase.Action, 420)]
+    public async Task A_long_name_never_covers_the_command(HabitCase @case, double width)
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync(@case, width, name: "Allenamento della mattina in palestra con Giulia, prima del lavoro e senza musica nelle orecchie");
+        try
+        {
+            ScreenshotProbeTests.Capture(o.Window, $"head-long-name-{@case}-{width}");
+            var head = Head(o);
+            Rect R(Visual c) => new(c.TranslatePoint(default, o.Window)!.Value, c.Bounds.Size);
+            var name = Named<TextBlock>(head, "HabitName");
+            R(name).Intersects(R(Named<Border>(head, "CommandHost"))).Should().BeFalse("nome e comando non si coprono");
+            R(name).Right.Should().BeLessThanOrEqualTo(width - 15, "sta nella finestra");
+            name.TextLayout.TextLines.Should().HaveCount(2, "due righe, poi si accorcia");
+        }
+        finally { o.Window.Close(); }
     }
 
     [AvaloniaFact]

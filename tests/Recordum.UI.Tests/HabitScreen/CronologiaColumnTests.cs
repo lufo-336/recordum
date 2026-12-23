@@ -100,6 +100,60 @@ public class CronologiaColumnTests
     private static List<HeatGrid> Heat(Opened o) =>
         [.. o.Column.GetVisualDescendants().OfType<HeatGrid>().Where(g => g.IsEffectivelyVisible)];
 
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task The_year_map_says_the_day_it_is_on_and_shows_the_keyboard(string variant)
+    {
+        using var culture = TestCulture.Pin();
+        var o = await OpenAsync(seed: (sp, id) => Record(sp, id, Now.AddDays(-7)),
+            createdAt: new DateTimeOffset(2026, 1, 5, 12, 0, 0, TimeSpan.Zero));
+        o.Window.RequestedThemeVariant = variant == "dark" ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+        var year = Named<RadioButton>(o.Column, "YearPeriod");
+        year.IsChecked = true;
+        await UntilAsync(() => Heat(o).Any(g => g.Name == "Weeks" && g.Bounds.Width > 0));
+        var grid = Named<HeatGrid>(o.Column, "Weeks");
+
+        // UX2A-7: un controllo solo per 365 giorni, muto per il lettore di schermo.
+        var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(grid);
+        peer.IsControlElement().Should().BeTrue();
+        peer.IsKeyboardFocusable().Should().BeTrue();
+        peer.GetName().Should().Be("Mappa dei giorni");
+        var day = peer.GetProvider<Avalonia.Automation.Provider.IValueProvider>()!;
+        day.Value.Should().Be("28 ottobre");
+        var said = new List<object?>();
+        peer.PropertyChanged += (_, e) => { if (e.Property == Avalonia.Automation.ValuePatternIdentifiers.ValueProperty) said.Add(e.NewValue); };
+
+        grid.Focus(NavigationMethod.Tab);
+        Pump();
+        o.Window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+        await UntilAsync(() => o.Vm.SelectedDay == new DateOnly(2026, 10, 21));
+        day.Value.Should().Be("21 ottobre · registrato");
+        said.Should().Equal("21 ottobre · registrato");
+        ScreenshotProbeTests.Capture(o.Window, $"year-map-keyboard-{variant}");
+        Avalonia.Controls.Primitives.AdornerLayer.GetAdornerLayer(grid)!.Children
+            .Where(a => Avalonia.Controls.Primitives.AdornerLayer.GetAdornedElement(a) == grid).Should().ContainSingle("il fuoco si vede, una volta sola");
+
+        // In una finestra stretta il giorno scelto con le frecce resta in vista.
+        o.Window.Width = 620;
+        Pump();
+        var scroll = Named<ScrollViewer>(o.Column, "HeatmapBlock");
+        scroll.Extent.Width.Should().BeGreaterThan(scroll.Viewport.Width + 60);
+        for (var i = 0; i < 36; i++) { o.Window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None); Pump(); }
+        await UntilAsync(() => o.Vm.SelectedDay == new DateOnly(2026, 10, 21).AddDays(-7 * 36));
+        var column = grid.Weeks!.ToList().FindIndex(w => w.Any(c => c.IsSelected));
+        (column * grid.Pitch).Should().BeInRange(scroll.Offset.X, scroll.Offset.X + scroll.Viewport.Width - grid.Pitch);
+        ScreenshotProbeTests.Capture(o.Window, $"year-map-keyboard-narrow-{variant}");
+
+        // Col mouse: il suggerimento dice di che giorno si tratta, non solo «3».
+        var hover = new DateOnly(2026, 2, 4);
+        var (x, y) = (grid.Weeks!.ToList().FindIndex(w => w.Any(c => c.Date == hover)), 2);
+        o.Window.MouseMove(grid.TranslatePoint(new Point((x + 0.5) * grid.Pitch, grid.Top + (y + 0.5) * grid.Pitch), o.Window)!.Value);
+        Pump();
+        ToolTip.GetTip(grid).Should().Be("4 febbraio");
+        o.Window.Close();
+    }
+
     [AvaloniaFact]
     public async Task Heatmap_click_and_arrows_choose_the_day()
     {

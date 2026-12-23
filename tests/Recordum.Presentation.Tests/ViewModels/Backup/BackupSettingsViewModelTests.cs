@@ -269,8 +269,10 @@ public class BackupSettingsViewModelTests
     private sealed class BlockingKeyStore : IAutoBackupKeyStore
     {
         public readonly ManualResetEventSlim Gate = new(false);
+        /// <summary>Il lavoro è cominciato: finché non lo è, dopo l'<c>await</c> il thread del test torna libero e potrebbe toccare a lui.</summary>
+        public readonly ManualResetEventSlim Started = new(false);
         public int HasKeyThread;
-        public bool HasKey() { HasKeyThread = Environment.CurrentManagedThreadId; Gate.Wait(TimeSpan.FromSeconds(5)); return true; }
+        public bool HasKey() { HasKeyThread = Environment.CurrentManagedThreadId; Started.Set(); Gate.Wait(TimeSpan.FromSeconds(5)); return true; }
         public void WriteKey(string passphrase) { }
         public void DeleteKey() { }
         public string? ReadKey() => null;
@@ -287,6 +289,7 @@ public class BackupSettingsViewModelTests
 
         Environment.CurrentManagedThreadId.Should().Be(me);
         load.IsCompleted.Should().BeFalse();
+        store.Started.Wait(TimeSpan.FromSeconds(30)).Should().BeTrue();
         store.Gate.Set();
         await load;
         store.HasKeyThread.Should().NotBe(me);
@@ -296,11 +299,13 @@ public class BackupSettingsViewModelTests
     private sealed class ScriptedRunner : IBackupSchedulerRunner
     {
         public readonly ManualResetEventSlim Gate = new(false);
+        public readonly ManualResetEventSlim Started = new(false);
         public int Thread;
         public Exception? Throw;
         public Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default)
         {
             Thread = Environment.CurrentManagedThreadId;
+            Started.Set();
             Gate.Wait(TimeSpan.FromSeconds(5));   // come ReadKey() sul portachiavi: sincrono
             if (Throw is not null) throw Throw;
             return Task.FromResult(BackupRunOutcome.Created);
@@ -318,6 +323,7 @@ public class BackupSettingsViewModelTests
 
         trying.IsCompleted.Should().BeFalse();
         s.Vm.TryResult.Should().Be(Strings.Backup_Create_Running, "un backup con molte foto dura: si deve vedere che lavora");
+        runner.Started.Wait(TimeSpan.FromSeconds(30)).Should().BeTrue();
         runner.Gate.Set();
         await trying;
         runner.Thread.Should().NotBe(me);

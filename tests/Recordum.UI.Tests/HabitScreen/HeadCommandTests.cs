@@ -217,11 +217,15 @@ public class HeadCommandTests
         var steps = Named<ItemsControl>(o.Command, "Steps");
         steps.IsVisible.Should().BeTrue();
         Named<MeasuredQuickAddView>(o.Command, "Cells").IsVisible.Should().BeFalse();
+        var last = Named<TextBlock>(o.Command, "LastValue");
+        last.IsVisible.Should().BeFalse("prima della prima registrazione non c'è un ultimo valore da dire");
 
         var third = steps.GetVisualDescendants().OfType<Button>().ElementAt(2);
         Click(o.Window, third);
         await UntilAsync(() => ListAsync(o).Result.Count == 1);
         (await ListAsync(o)).Single().Values.Should().ContainSingle().Which.ValueDecimal.Should().Be(expected);
+        await UntilAsync(() => last.IsVisible);
+        last.Text.Should().NotEndWith(" ").And.NotEndWith(":");
         o.Window.Close();
     }
 

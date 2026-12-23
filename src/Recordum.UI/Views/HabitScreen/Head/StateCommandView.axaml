@@ -28,7 +28,7 @@
   <StackPanel HorizontalAlignment="{CompiledBinding $parent[head:HabitCommandScope].CommandAlignment}">
     <ItemsControl x:Name="Steps" ItemsSource="{CompiledBinding Steps}" IsVisible="{CompiledBinding HasSteps}">
       <ItemsControl.ItemsPanel>
-        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate>
+        <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="6"/></ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="qa:ScalePoint">
@@ -51,7 +51,7 @@
     <TextBlock x:Name="LastValue" HorizontalAlignment="Right" FontSize="{DynamicResource FontSize.Small}" Margin="0,4,0,0"
                Foreground="{DynamicResource Brush.TextMuted}"
                Text="{CompiledBinding $parent[head:HabitCommandScope].((vm:HabitScreenViewModel)DataContext).TodayStrip.((tvm:StateTodayContent)Content).LastValueLabel, StringFormat={x:Static res:Strings.Today_State_LastValue}}"
-               IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+               IsVisible="{CompiledBinding $parent[head:HabitCommandScope].((vm:HabitScreenViewModel)DataContext).TodayStrip.((tvm:StateTodayContent)Content).LastValueLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"/>
     <TextBlock x:Name="Error" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" MaxWidth="280"
                Text="{CompiledBinding ErrorMessage}"
                IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>

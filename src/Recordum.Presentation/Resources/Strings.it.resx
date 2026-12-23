@@ -2290,13 +2290,10 @@ Dettagli: {0}</value>
     <value>Non con l'astinenza: registra le ricadute</value>
   </data>
   <data name="HabitBuilder.Tile.Disabled.TextWithMeasures" xml:space="preserve">
-    <value>Il testo sta solo con una durata: togli prima quantità e scale</value>
+    <value>Il testo sta da solo: togli prima gli altri campi</value>
   </data>
   <data name="HabitBuilder.Tile.Disabled.Journal" xml:space="preserve">
-    <value>Non in un diario: accanto al testo, solo una durata</value>
-  </data>
-  <data name="HabitBuilder.Tile.Disabled.JournalTime" xml:space="preserve">
-    <value>Un diario ha una durata sola</value>
+    <value>Non in un diario: per misurare qualcosa aggiungi un'altra abitudine</value>
   </data>
   <data name="HabitBuilder.AddSession" xml:space="preserve">
     <value>A intervalli</value>
@@ -4259,5 +4256,35 @@ Dettagli: {0}</value>
   </data>
   <data name="HabitBuilder.BroughtByTemplate" xml:space="preserve">
     <value>Dal modello arrivano anche: {0}. Si cambiano in Configura.</value>
+  </data>
+  <data name="HabitScreen.Panoramica.Add" xml:space="preserve">
+    <value>Aggiungi un'abitudine</value>
+  </data>
+  <data name="HabitBuilder.Tile.Disabled.TextInSessions" xml:space="preserve">
+    <value>Non con le sessioni: il testo sta da solo</value>
+  </data>
+  <data name="History.Day.Recorded" xml:space="preserve">
+    <value>registrato</value>
+  </data>
+  <data name="History.Day.Relapse" xml:space="preserve">
+    <value>ricaduta</value>
+  </data>
+  <data name="History.Day.Free" xml:space="preserve">
+    <value>libero</value>
+  </data>
+  <data name="History.Day.WithNote" xml:space="preserve">
+    <value>con una nota</value>
+  </data>
+  <data name="Unit.Edit" xml:space="preserve">
+    <value>Modifica «{0}»…</value>
+  </data>
+  <data name="Unit.EditTitle" xml:space="preserve">
+    <value>Modifica unità</value>
+  </data>
+  <data name="Unit.Error.Taken" xml:space="preserve">
+    <value>«{0}» c'è già nell'elenco.</value>
+  </data>
+  <data name="Unit.Example" xml:space="preserve">
+    <value>Si leggerà «{0}».</value>
   </data>
 </root>

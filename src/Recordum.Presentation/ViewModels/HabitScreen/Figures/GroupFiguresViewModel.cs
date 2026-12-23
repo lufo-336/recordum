@@ -39,6 +39,12 @@ public sealed partial class GroupFiguresViewModel(IGroupHistoryQueryService hist
         if (created > today) created = today;
 
         var children = await history.GetAsync(group.Id, created, today, ct).ConfigureAwait(true);
+        if (children.Count == 0)   // niente da contare: uno «0%» giudicherebbe un gruppo appena nato
+        {
+            if (generation != _generation) return;
+            (StartDay, Items) = (created, []);
+            return;
+        }
         var active = goal.Active;
         var rule = active is null ? null : GroupGoalRule.Of(active, children);
         // Una figlia nata prima del gruppo (spostata dentro): i suoi giorni vecchi non erano nella finestra, si rilegge. Una
@@ -67,13 +73,13 @@ public sealed partial class GroupFiguresViewModel(IGroupHistoryQueryService hist
 
         var start = Max(today.AddDays(-(Window - 1)), created);
         var inWindow = runs.Where(r => r.Day >= start && (r.Complete || r.Day != today)).ToList();   // e nemmeno abbassa la percentuale
-        var pct = inWindow.Count == 0 ? 0
-            : (int)Math.Round(100.0 * inWindow.Count(r => r.Complete) / inWindow.Count, MidpointRounding.AwayFromZero);
+        var pct = inWindow.Count == 0 ? null
+            : (int?)Math.Round(100.0 * inWindow.Count(r => r.Complete) / inWindow.Count, MidpointRounding.AwayFromZero);
 
         var figures = new List<HabitFigure>
         {
             new(Int(run), goodDay == rule ? StreakLabels.OnGoal(run) : run == 1 ? Strings.Group_Figures_CompleteRun_One : Strings.Group_Figures_CompleteRun),
-            new(string.Create(CultureInfo.CurrentCulture, $"{pct}%"), Strings.Figures_Pct30),
+            new(HabitFigure.Percent(pct), Strings.Figures_Pct30),
         };
         if (active is not null && rule is not null) figures.Add(GoalFigure(goal, active, rule, isDaily, created, today));
 

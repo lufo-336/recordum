@@ -30,15 +30,21 @@ public sealed class PhoneHabitPage : ContentPage, IDisposable
         _view.NoteRequested += OnNoteRequested;
         Content = _view;
         subject.Screen.Panoramica.ChildSelected += OnChildSelected;
+        subject.Screen.Panoramica.NewHabitRequested += OnNewHabitRequested;
     }
 
     /// <summary>Un tocco su una figlia nella Panoramica di un gruppo: la cornice apre la figlia.</summary>
     public event EventHandler<Guid>? ChildSelected;
 
+    /// <summary>La pagina di un gruppo vuoto chiede un'abitudine dentro di sé.</summary>
+    public event EventHandler<Guid>? NewHabitRequested;
+
     /// <summary>Richiesta di apertura del diario a tutto schermo (nuova voce se null, modifica se valorizzata).</summary>
     public event EventHandler<JournalEntryRowViewModel?>? DiaryRequested;
 
     private void OnChildSelected(object? sender, Guid id) => ChildSelected?.Invoke(this, id);
+
+    private void OnNewHabitRequested(object? sender, Guid groupId) => NewHabitRequested?.Invoke(this, groupId);
 
     /// <summary>Richiesta di apertura della nota a tutto schermo (sezione Note sul telefono).</summary>
     public event EventHandler? NoteRequested;
@@ -54,6 +60,7 @@ public sealed class PhoneHabitPage : ContentPage, IDisposable
         if (_disposed) return;
         _disposed = true;
         Subject.Screen.Panoramica.ChildSelected -= OnChildSelected;
+        Subject.Screen.Panoramica.NewHabitRequested -= OnNewHabitRequested;
         _view.DiaryRequested -= OnDiaryRequested;
         _view.NoteRequested -= OnNoteRequested;
         _view.Detach();

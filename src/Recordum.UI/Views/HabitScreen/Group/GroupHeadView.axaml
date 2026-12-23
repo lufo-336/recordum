@@ -18,14 +18,14 @@
   <StackPanel Margin="16,12,16,6">
     <Grid x:Name="TopGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
       <StackPanel x:Name="NameBlock" Grid.Column="0" VerticalAlignment="Top" Margin="0,0,16,0">
-        <StackPanel Orientation="Horizontal">
-          <Path x:Name="IconPath" Width="20" Height="20" Margin="0,0,8,0" Stretch="Uniform" VerticalAlignment="Center"
+        <Grid ColumnDefinitions="Auto,*">
+          <Path x:Name="IconPath" Width="20" Height="20" Margin="0,2,8,0" Stretch="Uniform" VerticalAlignment="Top"
                 StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
                 Data="{CompiledBinding Node.Icon, Converter={x:Static conv:IconKeyToGeometryConverter.Instance}}"
                 IsVisible="{Binding #IconPath.Data, Converter={x:Static ObjectConverters.IsNotNull}}"
                 Stroke="{Binding #HabitName.Foreground}"/>
-          <TextBlock x:Name="HabitName" Text="{CompiledBinding Name}" FontSize="{DynamicResource FontSize.Title}"
-                     FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+          <TextBlock x:Name="HabitName" Grid.Column="1" Text="{CompiledBinding Name}" FontSize="{DynamicResource FontSize.Title}"
+                     FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
             <TextBlock.Foreground>
               <MultiBinding Converter="{StaticResource HabitText}">
                 <Binding Path="Node.Color"/>
@@ -33,13 +33,14 @@
               </MultiBinding>
             </TextBlock.Foreground>
           </TextBlock>
-        </StackPanel>
+        </Grid>
         <TextBlock x:Name="Subtitle" Margin="0,2,0,0" Text="{CompiledBinding GroupSubtitle}" TextWrapping="Wrap"
                    FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"/>
       </StackPanel>
 
-      <!-- L'avanzamento di oggi: dove un'abitudine ha il comando che registra, un gruppo ha il suo conto. -->
-      <StackPanel x:Name="Progress" Grid.Column="1" Width="150" HorizontalAlignment="Right" VerticalAlignment="Top">
+      <!-- L'avanzamento di oggi: dove un'abitudine ha il comando che registra, un gruppo ha il suo conto. Vuoto non conta. -->
+      <StackPanel x:Name="Progress" Grid.Column="1" Width="150" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  IsVisible="{CompiledBinding Panoramica.HasHabits}">
         <TextBlock x:Name="ProgressCount" Text="{CompiledBinding GroupProgressCount}" FontSize="{DynamicResource FontSize.Title}"
                    FontWeight="SemiBold" FontFeatures="+tnum" HorizontalAlignment="Right">
           <TextBlock.Foreground>

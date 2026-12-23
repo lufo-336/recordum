@@ -163,13 +163,14 @@ public class HabitScreenViewTests
         w.RequestedThemeVariant = ThemeVariant.Light;
         Pump();
         var header = view.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "HabitName");
-        var lightBg = Pixel(w, header, 340, 0);
+        // A destra del nome, che ora occupa tutta la larghezza che gli resta.
+        var lightBg = Pixel(w, header, 60, 0);
         Near(lightBg, "#F4F3F1").Should().BeTrue("sfondo chiaro (Brush.Surface)");
 
         w.RequestedThemeVariant = ThemeVariant.Dark;
         Pump();
         Near(Pixel(w, probe), "#E6E5E1").Should().BeTrue("Brush.Accent resta l'inchiostro anche in scuro");
-        Near(Pixel(w, header, 340, 0), "#181817").Should().BeTrue("lo sfondo segue il tema (Brush.Surface scuro)");
+        Near(Pixel(w, header, 60, 0), "#181817").Should().BeTrue("lo sfondo segue il tema (Brush.Surface scuro)");
         w.Close();
     }
 

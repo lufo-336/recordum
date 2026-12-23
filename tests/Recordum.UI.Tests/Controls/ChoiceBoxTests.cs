@@ -134,7 +134,13 @@ public sealed class ChoiceBoxTests
         public event PropertyChangedEventHandler? PropertyChanged;
         public List<string?> Writes { get; } = [];
         public IReadOnlyList<Unit> Units { get => _units; set { _units = value; Raise(nameof(Units)); } }
-        public string? Chosen { get => _chosen; set { Writes.Add(value); _chosen = value; Raise(nameof(Chosen)); } }
+        /// <summary>Una voce che non vale: chi la riceve resta com'era («Nuova unità…» apre una scheda).</summary>
+        public string? Refused { get; init; }
+        public string? Chosen
+        {
+            get => _chosen;
+            set { Writes.Add(value); if (value != Refused) _chosen = value; Raise(nameof(Chosen)); }
+        }
         public void Load(string? value) { _chosen = value; Raise(nameof(Chosen)); }
         private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
@@ -214,6 +220,30 @@ public sealed class ChoiceBoxTests
         box.SelectedIndex.Should().Be(0);
 
         row.Writes.Should().BeEmpty();
+        w.Close();
+    }
+
+    /// <summary>La casella mostra ciò che è rimasto scelto, non la voce rifiutata: vale con una scelta di prima e senza.</summary>
+    [AvaloniaTheory]
+    [InlineData("l", "L")]
+    [InlineData(null, "")]
+    public void A_choice_that_is_refused_goes_back(string? before, string shown)
+    {
+        var row = new Row(before, "ml", "l", "new") { Refused = "new" };
+        var (w, box) = OpenRow(row);
+
+        for (var i = 0; i < 2; i++)
+        {
+            box.SelectedIndex = 2;
+            PrivateDbHost.Pump();
+            (Read(box) ?? "").Should().Be(shown);
+        }
+
+        row.Writes.Should().Equal("new", "new");
+        row.Chosen.Should().Be(before);
+        box.SelectedIndex = 0;
+        PrivateDbHost.Pump();
+        row.Chosen.Should().Be("ml");
         w.Close();
     }
 

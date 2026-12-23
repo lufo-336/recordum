@@ -2,9 +2,14 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Recordum.Presentation.ViewModels.HabitScreen.History;
 using Recordum.UI.Converters;
@@ -58,7 +63,7 @@ public sealed class HeatGrid : Control
     static HeatGrid()
     {
         AffectsMeasure<HeatGrid>(WeeksProperty);
-        AffectsRender<HeatGrid>(HabitColorProperty);
+        AffectsRender<HeatGrid>(HabitColorProperty, TextElement.FontFamilyProperty);
         FocusableProperty.OverrideDefaultValue<HeatGrid>(true);
         HorizontalAlignmentProperty.OverrideDefaultValue<HeatGrid>(Avalonia.Layout.HorizontalAlignment.Left);
         CursorProperty.OverrideDefaultValue<HeatGrid>(new Cursor(StandardCursorType.Hand));
@@ -106,7 +111,8 @@ public sealed class HeatGrid : Control
     }
 
     private readonly List<HistoryDayCell> _cells = [];
-    private bool _attached;
+    private bool _attached, _showPending;
+    private (DateOnly From, DateOnly To)? _shown;
 
     // La collezione è la stessa a ogni caricamento (svuotata e riempita): si ascolta anche lei, non solo la proprietà.
     private void Hook(object? weeks, bool on)
@@ -128,9 +134,66 @@ public sealed class HeatGrid : Control
         foreach (var c in _cells) c.PropertyChanged += OnCellChanged;
         InvalidateMeasure();
         InvalidateVisual();
+        if (_cells.Count == 0 || _showPending) return;
+        // Dopo la misura: prima, lo ScrollViewer non sa quanto è larga la mappa.
+        _showPending = true;
+        Dispatcher.UIThread.Post(ShowToday, DispatcherPriority.Loaded);
     }
 
-    private void OnCellChanged(object? sender, PropertyChangedEventArgs e) => InvalidateVisual();
+    // Dove un anno non ci sta si apriva su gennaio, con i giorni fatti fuori vista: oggi va all'estremo destro, come in
+    // «Insieme»; un periodo passato mostra la sua fine. Una volta per periodo: chi sta guardando marzo e registra ci resta.
+    private void ShowToday()
+    {
+        _showPending = false;
+        var days = _cells.Where(c => c.InRange).ToList();
+        if (_host is null || Weeks is not { } weeks || days.Count == 0 || _shown == (days[0].Date, days[^1].Date)) return;
+        _shown = (days[0].Date, days[^1].Date);
+        var room = Math.Max(0, _host.Extent.Width - _host.Viewport.Width);
+        var today = weeks.ToList().FindIndex(w => w.Any(c => c is { InRange: true, IsToday: true }));
+        var x = today < 0 ? room : (today + 1) * Pitch - _host.Viewport.Width;
+        _host.Offset = _host.Offset.WithX(Math.Clamp(x, 0, room));
+    }
+
+    private void OnCellChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        InvalidateVisual();
+        if (e.PropertyName is nameof(HistoryDayCell.IsSelected) or nameof(HistoryDayCell.AccessibleName)) Say();
+    }
+
+    // ---- lettore di schermo: la mappa è un controllo solo, e dice il giorno scelto (UX2A-7) ----
+
+    private string? _spoken;
+    private Peer? _peer;
+
+    private string? Spoken => _cells.FirstOrDefault(c => c is { IsSelected: true, InRange: true })?.AccessibleName;
+
+    // Una scelta passa per due cambi (via la vecchia, dentro la nuova): in mezzo non c'è niente da dire.
+    private void Say()
+    {
+        if (Spoken is not { } now || now == _spoken) return;
+        var before = _spoken;
+        _spoken = now;
+        _peer?.Say(before, now);
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer()
+    {
+        _spoken = Spoken;
+        return _peer = new Peer(this);
+    }
+
+    private sealed class Peer(HeatGrid owner) : ControlAutomationPeer(owner), IValueProvider
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+        protected override bool IsControlElementCore() => true;
+        protected override bool IsContentElementCore() => true;
+
+        public bool IsReadOnly => true;
+        public string? Value => ((HeatGrid)Owner).Spoken;
+        public void SetValue(string? value) => throw new InvalidOperationException("La mappa si legge soltanto.");
+
+        internal void Say(string? before, string now) => RaisePropertyChangedEvent(ValuePatternIdentifiers.ValueProperty, before, now);
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -159,7 +222,7 @@ public sealed class HeatGrid : Control
         var ink = this.TryFindResource("Brush.Ink", theme, out var i) && i is IBrush b ? b : Avalonia.Media.Brushes.Black;
         var selected = new Pen(ink, 2);
         var muted = this.TryFindResource("Brush.TextMuted", theme, out var m) && m is IBrush mb ? mb : Avalonia.Media.Brushes.Gray;
-        var typeface = new Typeface(FontFamily.Default);
+        var typeface = new Typeface(TextElement.GetFontFamily(this));
         var free = double.MinValue; // un nome che toccherebbe il precedente (celle strette) si salta
         foreach (var (column, text) in Months)
         {
@@ -167,7 +230,7 @@ public sealed class HeatGrid : Control
                 typeface, 11, muted);
             var x = column * Pitch + Gap / 2;
             if (x < free) continue;
-            context.DrawText(label, new Point(x, 0));
+            context.DrawText(label, new Point(x, MonthsHeight - 1 - label.Height)); // sotto il contorno del fuoco, che è di 2 px
             free = x + label.Width + 6;
         }
         var fills = Enumerable.Range(0, 5).Select(step => (IBrush?)Brushes.Convert([step, HabitColor, theme], typeof(IBrush), null,
@@ -208,7 +271,8 @@ public sealed class HeatGrid : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        ToolTip.SetTip(this, CellAt(e.GetPosition(this))?.Value);
+        // La data sempre: da un quadratino fra 365 non si capisce che giorno è.
+        ToolTip.SetTip(this, CellAt(e.GetPosition(this))?.AccessibleName);
     }
 
     // Tastiera: ← → una settimana, ↑ ↓ un giorno, dal giorno scelto (o dall'ultimo del blocco).
@@ -220,7 +284,10 @@ public sealed class HeatGrid : Control
         var cells = weeks.SelectMany(w => w).Where(c => c.InRange).ToList();
         if (cells.Count == 0) return;
         var from = cells.FirstOrDefault(c => c.IsSelected)?.Date ?? cells[^1].Date;
-        Choose(cells.FirstOrDefault(c => c.Date == from.AddDays(step)));
+        var next = cells.FirstOrDefault(c => c.Date == from.AddDays(step));
+        Choose(next);
+        if (next is { IsFuture: false })
+            this.BringIntoView(new Rect(weeks.ToList().FindIndex(w => w.Contains(next)) * Pitch, 0, Pitch, Bounds.Height));
         e.Handled = true;
     }
 }

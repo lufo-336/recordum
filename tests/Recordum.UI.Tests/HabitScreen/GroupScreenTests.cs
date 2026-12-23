@@ -44,7 +44,7 @@ public class GroupScreenTests(ITestOutputHelper output)
     /// <remarks>Con <paramref name="brief"/> il gruppo dei PNG del Task 9: A fatta oggi (e nei giorni prima), un sottogruppo con
     /// "Lettura" dentro, un'astinenza in corso da dieci giorni; niente B.</remarks>
     private static async Task<Opened> OpenAsync(bool aDone = true, bool rich = false, bool empty = false, double width = 1000,
-        bool brief = false, ThemeVariant? theme = null)
+        bool brief = false, ThemeVariant? theme = null, string? name = null)
     {
         Host.Clock.Now = Now;
         var scope = Host.Provider.CreateScope();
@@ -56,6 +56,7 @@ public class GroupScreenTests(ITestOutputHelper output)
             NodeType = nt, HabitType = ht, Name = $"{name} {Guid.NewGuid():N}"[..14], Color = Color, ParentId = parent,
         });
         var group = await Make("Gruppo", NodeType.Group, null, null);
+        if (name is not null) await nodes.UpdateAsync(group, n => n.Name = name);
         Guid a = default, b = default; Guid? c = null;
         if (!empty)
         {
@@ -328,15 +329,59 @@ public class GroupScreenTests(ITestOutputHelper output)
     }
 
     [AvaloniaFact]
-    public async Task Empty_group_says_so()
+    public async Task Narrow_group_map_opens_on_today_and_stays_where_the_user_scrolls_it()
+    {
+        // UX2B-3: a 480 px l'anno non ci sta, e la mappa si apriva su gennaio con i giorni fatti fuori vista.
+        using var o = await OpenAsync(width: 480);
+        var map = Named<HistoryMapView>(o.Column, "Map");
+        var scroll = Named<ScrollViewer>(map, "HeatmapBlock");
+        var grid = Named<HeatGrid>(map, "Weeks");
+        await UntilAsync(() => o.Vm.Panoramica.Map.Weeks.Count >= 52 && scroll.Extent.Width > scroll.Viewport.Width + 100);
+        await UntilAsync(() => scroll.Offset.X > 0);
+        var column = o.Vm.Panoramica.Map.Weeks.ToList().FindIndex(w => w.Any(c => c.IsToday));
+        (column * grid.Pitch).Should().BeGreaterThanOrEqualTo(scroll.Offset.X, "oggi sta nella finestra");
+        ((column + 1) * grid.Pitch).Should().BeApproximately(scroll.Offset.X + scroll.Viewport.Width, grid.Pitch + 1, "oggi è all'estremo destro");
+
+        // Chi guarda marzo e registra resta su marzo: la mappa si ricarica, il periodo è lo stesso.
+        scroll.Offset = new Vector(40, 0);
+        Pump();
+        Click(o.Window, QuickLog(o, o.B));
+        await UntilAsync(() => o.Vm.Panoramica.CompletedToday == 2);
+        await UntilAsync(() => o.Vm.Panoramica.Map.Weeks.SelectMany(w => w).Single(c => c.IsToday).Step == 4);
+        Pump();
+        scroll.Offset.X.Should().Be(40);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task Empty_group_has_no_numbers_and_offers_a_habit(string variant)
     {
         using var culture = TestCulture.Pin();
-        using var o = await OpenAsync(empty: true);
+        using var o = await OpenAsync(empty: true, theme: variant == "dark" ? ThemeVariant.Dark : ThemeVariant.Light);
         Named<TextBlock>(o.Column, "EmptyText").IsEffectivelyVisible.Should().BeTrue();
         Named<ItemsControl>(o.Column, "TodayRows").IsVisible.Should().BeFalse();
+        // UX2B-2: «0 di 0», «0 giorni completi di fila» e «0%» sembrano un giudizio, e non c'è niente da giudicare.
+        Named<StackPanel>(o.Head, "Progress").IsVisible.Should().BeFalse();
+        o.Vm.GroupFigures!.Items.Should().BeEmpty();
         o.Column.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.Classes.Contains("primary")).Should().BeEmpty();
-        Named<TextBlock>(o.Head, "ProgressCount").Text.Should().Be("0 di 0");
-        Shoot(o, "group-empty-light");
+
+        var add = Named<Button>(o.Column, "AddHabitButton");
+        add.IsEffectivelyVisible.Should().BeTrue();
+        add.Content.Should().Be("Aggiungi un'abitudine");
+        Guid? asked = null;
+        o.Vm.Panoramica.NewHabitRequested += (_, id) => asked = id;
+        Shoot(o, $"group-empty-{variant}");
+        Click(o.Window, add);
+        asked.Should().Be(o.GroupId);
+    }
+
+    [AvaloniaFact]
+    public async Task A_group_with_habits_shows_its_progress_and_no_invitation()
+    {
+        using var o = await OpenAsync();
+        Named<StackPanel>(o.Head, "Progress").IsVisible.Should().BeTrue();
+        Named<Button>(o.Column, "AddHabitButton").IsEffectivelyVisible.Should().BeFalse();
     }
 
     [AvaloniaFact]
@@ -351,6 +396,20 @@ public class GroupScreenTests(ITestOutputHelper output)
                 R(parts[i]).Intersects(R(parts[j])).Should().BeFalse($"{parts[i].Name} e {parts[j].Name} non si sovrappongono");
         R(parts[2]).Right.Should().BeLessThanOrEqualTo(480 + 0.5);
         Shoot(o, "group-head-narrow-light");
+    }
+
+    /// <summary>Come per un'abitudine: un nome lungo va a capo e poi si accorcia, senza passare sopra il conto di oggi.</summary>
+    [AvaloniaTheory]
+    [InlineData(700)]
+    [InlineData(420)]
+    public async Task A_long_group_name_never_covers_the_count(double width)
+    {
+        using var o = await OpenAsync(width: width, name: "Le cose della mattina che faccio prima di uscire di casa per andare al lavoro in bicicletta");
+        Rect R(Visual c) => new(c.TranslatePoint(default, o.Window)!.Value, c.Bounds.Size);
+        var name = Named<TextBlock>(o.Head, "HabitName");
+        R(name).Intersects(R(Named<StackPanel>(o.Head, "Progress"))).Should().BeFalse("nome e conto non si coprono");
+        R(name).Right.Should().BeLessThanOrEqualTo(width - 15);
+        name.TextLayout.TextLines.Should().HaveCount(2);
     }
 
     /// <summary>Task 9: le schermate del gruppo in chiaro e in scuro, ognuna con la sua asserzione. Il gruppo ha tre figlie: una

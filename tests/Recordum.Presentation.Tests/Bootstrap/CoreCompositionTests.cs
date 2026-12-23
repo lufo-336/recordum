@@ -73,6 +73,18 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
         Assert.IsType<Data.Services.ScaleTemplateService>(scope.ServiceProvider.GetRequiredService<Recordum.Core.Abstractions.Services.IScaleTemplateService>());
     }
 
+    /// <summary>In Configura il servizio delle unità è un parametro facoltativo: se non è registrato, «Nuova unità…» sparisce e basta.</summary>
+    [Fact]
+    public void Unit_service_reaches_the_editor()
+    {
+        var services = new ServiceCollection();
+        services.AddRecordumCore(Options());
+        services.AddShellDoubles();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        Assert.IsType<Data.Services.UnitOfMeasureService>(scope.ServiceProvider.GetRequiredService<Recordum.Core.Abstractions.Services.IUnitOfMeasureService>());
+    }
+
     [Fact]
     public void SyncServicesResolve()
     {

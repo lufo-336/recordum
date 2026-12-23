@@ -5,10 +5,16 @@
              xmlns:rows="using:Recordum.UI.Views.Rows"
              xmlns:hist="using:Recordum.UI.Views.HabitScreen.History"
              xmlns:grp="using:Recordum.UI.Views.HabitScreen.Group"
+             xmlns:c="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.HabitScreen.Group.PanoramicaColumnView"
              x:DataType="vm:HabitScreenViewModel">
   <!-- Il corpo della colonna Panoramica di un gruppo: Oggi (le righe sono quelle della Home, si registra da qui),
        Insieme (una riga per figlia sul periodo) e la mappa del gruppo. Lo costruisce HabitScreenView solo a colonna aperta. -->
+  <UserControl.Styles>
+    <Style Selector="Button#AddHabitButton[(c|HomeRowsMetrics.Touch)=True]">
+      <Setter Property="MinHeight" Value="{x:Static c:HomeRowsMetrics.TouchTarget}"/>
+    </Style>
+  </UserControl.Styles>
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="12,8,12,16" Spacing="16">
       <StackPanel Spacing="6">
@@ -20,6 +26,9 @@
         <TextBlock x:Name="EmptyText" Text="{x:Static res:Strings.HabitScreen_Panoramica_Empty}" TextWrapping="Wrap"
                    FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"
                    IsVisible="{CompiledBinding !Panoramica.HasChildren}"/>
+        <!-- Contorno, non inchiostro: l'azione principale della finestra è «Nuova» nell'elenco. -->
+        <Button x:Name="AddHabitButton" Content="{x:Static res:Strings.HabitScreen_Panoramica_Add}" HorizontalAlignment="Left"
+                VerticalContentAlignment="Center" Margin="0,4,0,0" Command="{CompiledBinding Panoramica.NewHabitCommand}" IsVisible="{CompiledBinding Panoramica.CanAddHabit}"/>
       </StackPanel>
 
       <StackPanel x:Name="TogetherSection" Spacing="8" IsVisible="{CompiledBinding Panoramica.HasChildren}">

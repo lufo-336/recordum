@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
@@ -77,6 +78,105 @@ public class ContentSectionsTests
             await UntilAsync(() => MetricsAsync(o.Id).GetAwaiter().GetResult() is [{ } m] && m.UnitOfMeasureId == unit.Id);
             box.SelectedIndex = 0;   // «Nessuna unità»
             await UntilAsync(() => MetricsAsync(o.Id).GetAwaiter().GetResult() is [{ UnitOfMeasureId: null }]);
+        }
+        finally { o.Window.Close(); }
+    }
+
+    /// <summary>W2V-11: un'unità propria nasceva solo nel creatore, e un errore di battitura restava per sempre.</summary>
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task A_unit_of_ones_own_is_added_and_corrected_in_the_fields(string variant)
+    {
+        var (wrong, right) = ($"vashe {variant}", $"vasche {variant}");
+        var (o, _, s, v) = await OpenSectionAsync<MetricsSectionViewModel, MetricsSectionView>(e => e.Metrics, "Nuoto", HabitType.Counter,
+            async id => await AddMetricAsync(id));
+        o.Window.RequestedThemeVariant = variant == "dark" ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+        try
+        {
+            var box = Named<ChoiceBox>(v, "MetricUnitBox");
+            var form = Named<UnitForm>(v, "UnitForm");
+            form.IsEffectivelyVisible.Should().BeFalse();
+            Named<Button>(v, "EditUnitButton").IsEffectivelyVisible.Should().BeFalse("il campo non ha unità");
+
+            // L'ultima voce dell'elenco apre la scheda, e si scrive subito.
+            box.Focus();
+            box.IsDropDownOpen = true;
+            PrivateDbHost.Pump();
+            box.SelectedIndex = box.ItemCount - 1;
+            box.IsDropDownOpen = false;
+            PrivateDbHost.Pump();
+            form.IsEffectivelyVisible.Should().BeTrue();
+            box.SelectedItem.Should().BeNull("il campo è ancora senza unità");
+            Named<TextBox>(form, "UnitFormName").IsFocused.Should().BeTrue();
+            o.Window.KeyTextInput(wrong);
+            PrivateDbHost.Pump();
+            Named<TextBlock>(form, "UnitFormExample").Text.Should().Contain($"12 {wrong}");
+            o.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
+            await UntilAsync(() => MetricsAsync(o.Id).GetAwaiter().GetResult() is [{ UnitOfMeasureId: { } id }] && id == s.Metrics[0].UnitOfMeasureId);
+            PrivateDbHost.Pump();
+            form.IsEffectivelyVisible.Should().BeFalse();
+            (box.IsFocused, Shown(box)).Should().Be((true, wrong), "il fuoco torna alla casella dell'unità");
+
+            // Esc chiude la scheda e basta.
+            var edit = Named<Button>(v, "EditUnitButton");
+            edit.IsEffectivelyVisible.Should().BeTrue();
+            edit.Command!.Execute(null);
+            PrivateDbHost.Pump();
+            var name = Named<TextBox>(form, "UnitFormName");
+            (name.IsFocused, name.Text).Should().Be((true, wrong));
+            o.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, Avalonia.Input.RawInputModifiers.None);
+            PrivateDbHost.Pump();
+            form.IsEffectivelyVisible.Should().BeFalse();
+            o.Vm.Workspace.ActiveSubjectTab!.Screen.IsConfiguraOpen.Should().BeTrue();
+
+            edit.Command.Execute(null);
+            PrivateDbHost.Pump();
+            name.Text = right;
+            Named<TextBox>(form, "UnitFormSymbol").Text = "vs";
+            PrivateDbHost.Pump();
+            form.BringIntoView();
+            PrivateDbHost.Pump();
+            ScreenshotProbeTests.Capture(o.Window, $"configura-unit-form-{variant}");
+            Named<Button>(form, "UnitFormConfirm").Command!.Execute(null);
+            await UntilAsync(() => !form.IsEffectivelyVisible && Shown(box) == right);
+            var unit = (await InScope(sp => sp.GetRequiredService<IReferenceDataQueryService>().ListUnitsAsync().AsTask())).Single(u => u.Name == right);
+            (unit.Id, unit.Symbol).Should().Be((s.Metrics[0].UnitOfMeasureId!.Value, "vs"));
+
+            // La registrazione aperta accanto la chiama col nome nuovo.
+            await UntilAsync(() => o.Vm.Workspace.ActiveSubjectTab!.Screen.QuickAdd is CounterSeriesQuickAddViewModel q && q.Series[0].Cells[0].UnitLabel == "vs");
+        }
+        finally { o.Window.Close(); }
+
+        static string Shown(ChoiceBox box) => string.Join(' ', box.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+    }
+
+    [AvaloniaFact]
+    public async Task A_field_shows_only_the_boxes_that_mean_something()
+    {
+        var (o, _, s, v) = await OpenSectionAsync<MetricsSectionViewModel, MetricsSectionView>(e => e.Metrics, "Campi", HabitType.Counter, async id =>
+        {
+            await AddMetricAsync(id);
+            await AddMetricAsync(id, MetricType.Text);
+            await InScope(async sp =>
+            {
+                var mood = (await sp.GetRequiredService<IReferenceDataQueryService>().ListScalesAsync()).First(t => t.Code == "mood-5");
+                return await sp.GetRequiredService<IMetricDefinitionService>().CreateAsync(new MetricDefinition
+                {
+                    Id = Guid.NewGuid(), HabitNodeId = id, Name = "Fatica", Type = MetricType.Decimal, SortOrder = 2, ScaleTemplateId = mood.Id,
+                });
+            });
+        });
+        try
+        {
+            List<bool> Seen(string name) => [.. v.GetVisualDescendants().OfType<Control>().Where(c => c.Name == name).Select(c => c.IsEffectivelyVisible)];
+            Seen("MetricTypeBox").Should().Equal(true, true, false);
+            Seen("MetricUnitBox").Should().Equal(true, false, false);
+            Seen("ScaleLabel").Should().Equal(false, false, true);
+            s.Metrics[2].ScaleLabel.Should().StartWith(Strings.Editor_Field_Scale);
+            v.GetVisualDescendants().OfType<TextBlock>().Last(t => t.Name == "ScaleLabel").BringIntoView();
+            PrivateDbHost.Pump();
+            ScreenshotProbeTests.Capture(o.Window, "configura-fields-kinds");
         }
         finally { o.Window.Close(); }
     }

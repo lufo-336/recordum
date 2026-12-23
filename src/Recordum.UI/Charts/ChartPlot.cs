@@ -70,7 +70,7 @@ public sealed class ChartPlot : Control
     {
         FocusableProperty.OverrideDefaultValue<ChartPlot>(true);
         ClipToBoundsProperty.OverrideDefaultValue<ChartPlot>(true);
-        AffectsRender<ChartPlot>(TextBrushProperty, InkBrushProperty, GridBrushProperty, SeriesBrushProperty, PaperBrushProperty, EdgeBrushProperty, IsFocusedProperty);
+        AffectsRender<ChartPlot>(TextBrushProperty, InkBrushProperty, GridBrushProperty, SeriesBrushProperty, PaperBrushProperty, EdgeBrushProperty);
     }
 
     public ChartPlot()
@@ -219,8 +219,6 @@ public sealed class ChartPlot : Control
             Guides(context, scene);
         }
         if (Current() is { } reader) Bubble(context, scene, reader);
-        if (IsFocused && ((IPseudoClasses)Classes).Contains(":focus-visible"))
-            context.DrawRectangle(new Pen(InkBrush, 1.5), new Rect(Bounds.Size).Deflate(1), 4);
     }
 
     private static double Crisp(double at) => Math.Round(at) + 0.5;

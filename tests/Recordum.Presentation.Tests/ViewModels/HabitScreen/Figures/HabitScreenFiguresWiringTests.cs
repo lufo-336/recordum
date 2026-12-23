@@ -64,7 +64,7 @@ public class HabitScreenFiguresWiringTests
         rig.Tree.HomeRows.Add(Row(id, null, null, false));
         rig.Tree.HomeRows.Add(Row(child, id, HabitType.Action, false));
         await rig.Vm.LoadAsync(id);
-        rig.Vm.GroupFigures!.Items.Select(f => f.Value).Should().Equal("0", "0%");
+        rig.Vm.GroupFigures!.Items.Should().BeEmpty();
 
         var today = new DateOnly(2026, 10, 28);
         history.Children.Add(new GroupChildHistory(child, "a", "#112233", HabitType.Action, 0, today,
@@ -86,13 +86,14 @@ public class HabitScreenFiguresWiringTests
         rig.Goals.Store[Guid.NewGuid()] = new Goal { HabitNodeId = group, Name = "obiettivo", TargetValue = 5, PeriodType = GoalPeriodType.Rolling, RollingDays = 7 };
         rig.Tree.HomeRows.Add(Row(group, null, null, false));
         rig.Tree.HomeRows.Add(Row(child, group, HabitType.Action, false));
+        history.Children.Add(DueToday(child));
 
         await rig.Vm.LoadAsync(group);
         rig.Vm.Panoramica.TodayLabel.Should().Contain("0/1");
         rig.Vm.GroupFigures!.Items.Last().Value.Should().Contain("0");
 
         rig.Tree.HomeRows[1] = Row(child, group, HabitType.Action, true);
-        history.Children.Add(DoneToday(child));   // sul gruppo non si registra: la giornata si completa con la figlia
+        history.Children[0] = DoneToday(child);   // sul gruppo non si registra: la giornata si completa con la figlia
         rig.Bus.Publish(new CompletionRecordedPayload(Guid.NewGuid(), child, new DateTime(2026, 10, 28, 9, 0, 0, DateTimeKind.Utc)));
         await WaitUntilAsync(() => rig.Vm.Panoramica.TodayLabel.Contains("1/1"));
 
@@ -113,8 +114,11 @@ public class HabitScreenFiguresWiringTests
         rig.Nodes.Store[group] = new HabitNode { Id = group, NodeType = NodeType.Group, Name = "g", CreatedAt = new DateTime(2026, 10, 20, 12, 0, 0, DateTimeKind.Utc) };
         rig.Tree.HomeRows.Add(Row(group, null, null, false));
         rig.Tree.HomeRows.Add(Row(child, group, childType, false) with { AbstinenceStatus = AbstinenceStatus.Relapsed });
+        history.Children.Add(DueToday(child));
         return (rig, history, group, child);
     }
+
+    private static GroupChildHistory DueToday(Guid child) => DoneToday(child) with { Done = [] };
 
     private static GroupChildHistory DoneToday(Guid child) => new(child, "a", "#112233", HabitType.Resistance, 0, Today,
         System.Collections.Immutable.ImmutableHashSet.Create(Today), System.Collections.Immutable.ImmutableHashSet.Create(Today));
@@ -134,7 +138,7 @@ public class HabitScreenFiguresWiringTests
         rig.Vm.GroupFigures!.Items[0].Value.Should().Be("0");
 
         rig.Tree.HomeRows[1] = rig.Tree.HomeRows[1] with { AbstinenceStatus = AbstinenceStatus.Abstaining };
-        history.Children.Add(DoneToday(child));
+        history.Children[0] = DoneToday(child);
         rig.Bus.Publish(new AbstinenceChangedPayload(child, name));
         await WaitUntilAsync(() => rig.Vm.Panoramica.CompletedToday == 1 && rig.Vm.GroupFigures.Items[0].Value == "1");
 

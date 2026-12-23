@@ -39,7 +39,11 @@ public sealed class ChoiceBox : ComboBox
         {
             // Un null non lo sceglie nessuno: è la casella che perde l'elenco. E mentre cambia riga o elenco la casella ridice per
             // un attimo la scelta di prima, che nella riga nuova sarebbe il valore di un'altra abitudine.
-            if (!_changingList && change.NewValue is { } picked) SetCurrentValue(ValueProperty, picked);
+            if (_changingList || change.NewValue is not { } picked) return;
+            SetCurrentValue(ValueProperty, picked);
+            // Chi la riceve può non accettarla («Nuova unità…» apre una scheda): per il binding non è cambiato niente, e la casella
+            // terrebbe scritta la voce rifiutata. Si rilegge ciò che è rimasto, a scelta finita.
+            Dispatcher.UIThread.Post(() => BindingOperations.GetBindingExpressionBase(this, ValueProperty)?.UpdateTarget());
         }
         else if ((change.Property == ItemCountProperty || change.Property == ItemsSourceProperty) && !_followPending)
         {

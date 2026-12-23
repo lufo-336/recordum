@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Recordum.Core.Abstractions;
 using Recordum.Presentation.ViewModels.HabitScreen.Calendar;
@@ -44,6 +45,32 @@ public class HistoryMapTests
         cell.Step.Should().Be(3);
         cell.NoteCount.Should().Be(2);
         cell.Value.Should().Be("5");
+    }
+
+    [Fact]
+    public async Task A_day_says_when_it_was_what_happened_and_whether_it_has_a_note()
+    {
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo("it-IT");
+        var vm = Vm(
+            new CalendarDayMarker(new(2026, 10, 19), 0, null, 1),
+            new CalendarDayMarker(new(2026, 10, 20), 4, null, 1, MarkerTint.Danger),
+            new CalendarDayMarker(new(2026, 10, 21), 1, null, 0, MarkerTint.Danger),
+            new CalendarDayMarker(new(2026, 10, 22), 3, null, 0, Words: "libero"),
+            new CalendarDayMarker(new(2026, 10, 23), 4, null, 0),
+            new CalendarDayMarker(new(2026, 10, 24), 2, "3", 2),
+            new CalendarDayMarker(new(2026, 10, 25), 1, "0", 0));
+        await vm.LoadAsync(new(2026, 1, 1), new(2026, 12, 31), MapShape.Heatmap, Today, null, default);
+
+        var said = vm.Weeks.SelectMany(w => w).Where(c => c.Date >= new DateOnly(2026, 10, 19) && c.Date <= Today).Select(c => (c.AccessibleName, c.Tip));
+        said.Should().Equal(
+            ("19 ottobre · con una nota", "19 ottobre · con una nota"),
+            ("20 ottobre · ricaduta · con una nota", "20 ottobre · ricaduta · con una nota"),
+            ("21 ottobre", null),
+            ("22 ottobre · libero", "22 ottobre · libero"),
+            ("23 ottobre · registrato", "23 ottobre · registrato"),
+            ("24 ottobre · 3 · con una nota", "24 ottobre · 3 · con una nota"),
+            ("25 ottobre · 0", "25 ottobre · 0"),
+            ("26 ottobre", null), ("27 ottobre", null), ("28 ottobre", null));
     }
 
     [Fact]

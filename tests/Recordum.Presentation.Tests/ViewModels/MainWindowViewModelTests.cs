@@ -384,6 +384,26 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task The_page_of_an_empty_group_creates_the_habit_inside_it()
+    {
+        var picker = new FakeHabitTemplatePickerLauncher();
+        var (sut, parts) = CreateSut(picker);
+        var id = Guid.NewGuid();
+        parts.Screens.Known.Add(new HabitNode { Id = id, Name = "Mattina", NodeType = NodeType.Group });
+        await sut.Workspace.OpenSubjectAsync(id, WorkspaceTabKind.Group, "Mattina", pin: true);
+
+        sut.Workspace.Tabs[0].Screen.Panoramica.NewHabitCommand.Execute(null);
+
+        Assert.Equal((1, id), (picker.PickCallCount, picker.LastParentId));
+
+        // Chiusa la scheda, la sua schermata non parla più a nessuno.
+        var panoramica = sut.Workspace.Tabs[0].Screen.Panoramica;
+        sut.Workspace.CloseTab(sut.Workspace.Tabs[0]);
+        panoramica.NewHabitCommand.Execute(null);
+        Assert.Equal(1, picker.PickCallCount);
+    }
+
+    [Fact]
     public void ShowHome_switches_back()
     {
         var (sut, _) = CreateSut();
@@ -809,13 +829,13 @@ public class MainWindowViewModelTests
         new(id, parent, name, "#000000", type, null, 0, false, PinScope.None, 0, false,
             ImmutableArray.Create(0, 0, 0, 0, 0, 0, 0), ImmutableArray<Guid>.Empty);
 
-    private static (MainWindowViewModel sut, Parts parts) CreateSut()
+    private static (MainWindowViewModel sut, Parts parts) CreateSut(FakeHabitTemplatePickerLauncher? picker = null)
     {
         var query = new FakeHabitTreeQueryService();
         var nodes = new FakeHabitNodeService();
         var purge = new FakePurgeService();
         var settings = new FakeAppSettingService();
-        var home = new HomeViewModel(query, nodes, purge);
+        var home = new HomeViewModel(query, nodes, purge, picker);
         var clock = new FakeClock();
         var ats = new FakeActiveTimerService();
         var timerStatusBar = new TimerStatusBarViewModel(ats, clock, nodes, new FakeEventBus(), NullTickSourceFactory.Instance);

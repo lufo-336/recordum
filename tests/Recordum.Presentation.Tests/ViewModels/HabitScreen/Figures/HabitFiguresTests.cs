@@ -370,7 +370,7 @@ public sealed class HabitFiguresTests : IDisposable
     {
         var vm = Vm();
         await vm.LoadAsync(Node(HabitType.Action, new DateTime(2026, 10, 28, 8, 0, 0, DateTimeKind.Utc)), Daily(), HabitCase.Action, Boundary);
-        Values(vm).Should().Equal("0", "0", "0%", "0");
+        Values(vm).Should().Equal(new[] { "0", "0", "—", "0" }, "il primo giorno è ancora aperto: non c'è niente da giudicare");
 
         Heat(Days(Today.AddDays(-4), Today).ToArray());
         await vm.LoadAsync(Node(HabitType.Action, new DateTime(2026, 10, 24, 8, 0, 0, DateTimeKind.Utc)), Daily(), HabitCase.Action, Boundary);

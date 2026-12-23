@@ -332,10 +332,19 @@ public sealed class GroupFiguresTests : IDisposable
     }
 
     [Fact]
-    public async Task Empty_group_has_no_nan()
+    public async Task An_empty_group_has_no_figures()
     {
         var vm = await LoadAsync();
 
-        vm.Items.Select(i => i.Value).Should().Equal("0", "0%");
+        vm.Items.Should().BeEmpty("«0 giorni completi» e «0%» giudicano un gruppo che non ha ancora niente da fare");
+        vm.StartDay.Should().Be(D(1));
+    }
+
+    [Fact]
+    public async Task A_group_whose_first_day_is_still_open_is_not_judged_yet()
+    {
+        Child("a", 28, Set(28), Set());
+
+        Of(await LoadAsync()).Should().Equal(("0", "giorni completi di fila"), ("—", "30 giorni"));
     }
 }

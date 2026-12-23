@@ -57,6 +57,46 @@ public class PanoramicaViewModelTests
     }
 
     [Fact]
+    public async Task An_empty_group_offers_to_add_a_habit_inside_itself()
+    {
+        var g = Guid.NewGuid();
+        _tree.HomeRows.Add(Row(g, "G", null, type: null));
+        var sut = CreateSut();
+        await sut.LoadAsync(Group(g), DayBoundary.Utc);
+        Guid? asked = null;
+        sut.NewHabitRequested += (_, id) => asked = id;
+
+        sut.HasHabits.Should().BeFalse("«0 di 0 fatte oggi» non dice niente");
+        sut.CanAddHabit.Should().BeTrue();
+        sut.NewHabitCommand.Execute(null);
+
+        asked.Should().Be(g);
+    }
+
+    [Fact]
+    public async Task A_group_with_something_inside_or_archived_does_not_offer_it()
+    {
+        var (g, sub) = (Guid.NewGuid(), Guid.NewGuid());
+        _tree.HomeRows.Add(Row(g, "G", null, type: null));
+        var archived = Group(g);
+        archived.IsArchived = true;
+        var sut = CreateSut();
+        await sut.LoadAsync(archived, DayBoundary.Utc);
+        sut.CanAddHabit.Should().BeFalse("dentro un gruppo archiviato l'abitudine nuova non si vedrebbe");
+
+        _tree.HomeRows.Add(Row(sub, "Sub", g, type: null));
+        var told = new List<string?>();
+        sut.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        await sut.LoadAsync(Group(g), DayBoundary.Utc);
+        (sut.CanAddHabit, sut.HasHabits, sut.HasChildren).Should().Be((false, false, true));
+
+        _tree.HomeRows.Add(Row(Guid.NewGuid(), "dentro", sub));
+        await sut.LoadAsync(Group(g), DayBoundary.Utc);
+        sut.HasHabits.Should().BeTrue();
+        told.Should().Contain([nameof(sut.CanAddHabit), nameof(sut.HasHabits)]);
+    }
+
+    [Fact]
     public async Task Selecting_a_subgroup_row_raises_ChildSelected_with_its_id()
     {
         var g = Guid.NewGuid();

@@ -79,6 +79,8 @@ public sealed class PanoramicaRowsTests : IDisposable
         var rig = CreateRig(new QuickActionHandlerSelector([new ActionQuickActionHandler(completions, new FakeClock(Now), new FakeResetTimeResolver(), new FakeConfirmationDialog())]));
         var child = Guid.NewGuid();
         rig.Tree.HomeRows.Add(Row(child, _group, "corsa", HabitType.Action));
+        var today = new DateOnly(2026, 10, 28);
+        _history.Children.Add(new GroupChildHistory(child, "corsa", "#112233", HabitType.Action, 0, today, [today], []));
         await rig.Vm.LoadAsync(_group);
         rig.Vm.Panoramica.TodayLabel.Should().Contain("0/1");
         rig.Vm.GroupFigures!.Items[0].Value.Should().Be("0");
@@ -88,9 +90,7 @@ public sealed class PanoramicaRowsTests : IDisposable
         completions.LastRecord!.HabitNodeId.Should().Be(child);
         // Il bus annuncia la registrazione: il conto e i numeri del gruppo si rileggono.
         rig.Tree.HomeRows[1] = Row(child, _group, "corsa", HabitType.Action, today: true);
-        var today = new DateOnly(2026, 10, 28);
-        _history.Children.Add(new GroupChildHistory(child, "corsa", "#112233", HabitType.Action, 0, today,
-            ImmutableHashSet.Create(today), ImmutableHashSet.Create(today)));
+        _history.Children[0] = _history.Children[0] with { Done = [today] };
         rig.Bus.Publish(new CompletionRecordedPayload(Guid.NewGuid(), child, new DateTime(2026, 10, 28, 10, 0, 0, DateTimeKind.Utc)));
         await WaitUntilAsync(() => rig.Vm.Panoramica.TodayLabel.Contains("1/1") && rig.Vm.GroupFigures.Items[0].Value == "1");
 

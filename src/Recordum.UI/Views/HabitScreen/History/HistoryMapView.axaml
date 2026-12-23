@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:hvm="using:Recordum.Presentation.ViewModels.HabitScreen.History"
+             xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:conv="using:Recordum.UI.Converters"
              xmlns:hv="using:Recordum.UI.Views.HabitScreen.History"
              x:Name="Root"
@@ -85,7 +86,7 @@
             <Button Classes="day" Classes.fixed="{Binding !#Root.Selectable}" Classes.today="{CompiledBinding IsToday}" Classes.selected="{CompiledBinding IsSelected}"
                     IsEnabled="{CompiledBinding !IsFuture}" HorizontalAlignment="Stretch"
                     Command="{CompiledBinding #Root.((hvm:HistoryMapViewModel)DataContext).SelectCommand}" CommandParameter="{CompiledBinding}"
-                    ToolTip.Tip="{CompiledBinding Value}"
+                    ToolTip.Tip="{CompiledBinding Tip}"
                     AutomationProperties.Name="{CompiledBinding AccessibleName}">
               <Panel>
                 <!-- Fuori dal mese: solo il numero attenuato, nessuna cella. -->
@@ -139,7 +140,7 @@
     <!-- Tre mesi, anno, intervallo: una heatmap a colonne di settimana. -->
     <ScrollViewer x:Name="HeatmapBlock" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                   IsVisible="{CompiledBinding Shape, Converter={x:Static hv:HistoryMapView.IsHeatmapShape}}">
-      <hv:HeatGrid x:Name="Weeks" Selectable="{Binding #Root.Selectable}" Weeks="{CompiledBinding Weeks}" HabitColor="{Binding #Root.HabitColor}"
+      <hv:HeatGrid x:Name="Weeks" AutomationProperties.Name="{x:Static res:Strings.ExportDoc_Map}" Selectable="{Binding #Root.Selectable}" Weeks="{CompiledBinding Weeks}" HabitColor="{Binding #Root.HabitColor}"
                    SelectCommand="{CompiledBinding SelectCommand}"/>
     </ScrollViewer>
 
@@ -152,7 +153,7 @@
             <TextBlock Text="{CompiledBinding Year}" FontSize="{DynamicResource FontSize.Small}" FontWeight="SemiBold"
                        Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,0,4"/>
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <hv:HeatGrid Classes="year" Selectable="{Binding #Root.Selectable}" Weeks="{CompiledBinding Weeks}" HabitColor="{Binding #Root.HabitColor}"
+              <hv:HeatGrid Classes="year" AutomationProperties.Name="{CompiledBinding Year}" Selectable="{Binding #Root.Selectable}" Weeks="{CompiledBinding Weeks}" HabitColor="{Binding #Root.HabitColor}"
                            SelectCommand="{CompiledBinding #Root.((hvm:HistoryMapViewModel)DataContext).SelectCommand}"/>
             </ScrollViewer>
           </StackPanel>

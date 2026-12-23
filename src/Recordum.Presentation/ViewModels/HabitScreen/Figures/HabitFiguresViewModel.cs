@@ -138,12 +138,12 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         var (current, best) = await StreaksAsync(c, ct).ConfigureAwait(true);
         var (expected, done) = ScheduleAdherence.Between(
             _scheduler, Rules(c), c.WindowStart(30), c.Today, counts.Keys.ToHashSet(), c.Today) ?? (0, 0);
-        var pct = expected == 0 ? 0 : (int)Math.Round(100.0 * done / expected, MidpointRounding.AwayFromZero);
+        var pct = expected == 0 ? (int?)null : (int)Math.Round(100.0 * done / expected, MidpointRounding.AwayFromZero);
         return
         [
             InARow(c, current),
             new(Int(best), ByWeeks(c) ? Strings.Figures_BestStreakWeeks : Strings.Figures_BestStreak),
-            new(Pct(pct), Strings.Figures_Pct30),
+            new(HabitFigure.Percent(pct), Strings.Figures_Pct30),
             new(Int(counts.Count), Strings.Figures_Total),
         ];
     }

@@ -25,15 +25,13 @@ public static class HabitCompositionRules
         bool hasText = c.Fields.Contains(FieldNature.Text);
         switch (nature)
         {
-            case FieldNature.Text:
-                return !hasText && !c.Abstinence && !c.Sessions && c.Fields.All(f => f == FieldNature.Time);
+            case FieldNature.Text: // il testo sta da solo: il diario non sa registrare altro
+                return !c.Abstinence && !c.Sessions && c.Fields.Count == 0;
             case FieldNature.Quantity:
             case FieldNature.Scale:
                 return !hasText;
             case FieldNature.Time:
-                if (c.Sessions) return false; // la durata sta su completion.duration_seconds, mai su un campo Tempo
-                if (hasText) return !c.Fields.Contains(FieldNature.Time);
-                return true;
+                return !hasText && !c.Sessions; // in una sessione la durata sta su completion.duration_seconds
             case FieldNature.Count: // non è più un campo: mattone dedicato CountsOccurrences
             default:
                 return false;

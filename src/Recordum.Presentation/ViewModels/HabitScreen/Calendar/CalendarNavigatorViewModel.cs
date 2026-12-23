@@ -12,8 +12,10 @@ namespace Recordum.Presentation.ViewModels.HabitScreen.Calendar;
 /// <para><see cref="Tint"/> sceglie fra il colore di completamento del navigatore
 /// (<see cref="CalendarNavigatorViewModel.CompletedColorHex"/>, il default) e quello di pericolo
 /// per questo giorno specifico (es. una ricaduta) — non sovrascrive <c>CompletedColorHex</c> con un
-/// esadecimale proprio: la view risolve la tinta contro il tema corrente.</para></summary>
-public sealed record CalendarDayMarker(DateOnly Date, int TintStep, string? Number, int NoteCount, MarkerTint Tint = MarkerTint.Default);
+/// esadecimale proprio: la view risolve la tinta contro il tema corrente.</para>
+/// <para><see cref="Words"/>: che cosa dire di quel giorno (suggerimento, lettore di schermo) quando il numero non basta.</para></summary>
+public sealed record CalendarDayMarker(DateOnly Date, int TintStep, string? Number, int NoteCount, MarkerTint Tint = MarkerTint.Default,
+    string? Words = null);
 
 /// <summary>Day-markers for a date range, supplied by the host.</summary>
 public sealed record CalendarMarkers(IReadOnlyList<CalendarDayMarker> Days);

@@ -32,6 +32,8 @@ public sealed partial class SubjectTabViewModel : ObservableObject, IDisposable
     public event EventHandler? ExportRequested;
     /// <summary>Re-raised from the screen's Panoramica: a child row asks to open another subject.</summary>
     public event EventHandler<Guid>? ChildSelected;
+    /// <summary>Re-raised from the screen's Panoramica: a new habit inside this group.</summary>
+    public event EventHandler<Guid>? NewHabitRequested;
     /// <summary>L'abitudine (o il gruppo) è finita nel cestino: la scheda si chiude.</summary>
     public event EventHandler? SubjectGone;
 
@@ -50,6 +52,7 @@ public sealed partial class SubjectTabViewModel : ObservableObject, IDisposable
         Screen.AllColumnsClosed += OnScreenAllColumnsClosed;
         Screen.ExportRequested += OnScreenExportRequested;
         Screen.Panoramica.ChildSelected += OnScreenChildSelected;
+        Screen.Panoramica.NewHabitRequested += OnScreenNewHabitRequested;
         Screen.SubjectGone += OnScreenSubjectGone;
         Screen.PropertyChanged += OnScreenPropertyChanged;
     }
@@ -66,6 +69,7 @@ public sealed partial class SubjectTabViewModel : ObservableObject, IDisposable
     private void OnScreenAllColumnsClosed(object? s, EventArgs e) => AllColumnsClosed?.Invoke(this, EventArgs.Empty);
     private void OnScreenExportRequested(object? s, EventArgs e) => ExportRequested?.Invoke(this, EventArgs.Empty);
     private void OnScreenChildSelected(object? s, Guid id) => ChildSelected?.Invoke(this, id);
+    private void OnScreenNewHabitRequested(object? s, Guid groupId) => NewHabitRequested?.Invoke(this, groupId);
 
     /// <summary>Promote a preview tab to a persistent one (no-op if already pinned).</summary>
     public void Pin() => IsPreview = false;
@@ -78,6 +82,7 @@ public sealed partial class SubjectTabViewModel : ObservableObject, IDisposable
         Screen.AllColumnsClosed -= OnScreenAllColumnsClosed;
         Screen.ExportRequested -= OnScreenExportRequested;
         Screen.Panoramica.ChildSelected -= OnScreenChildSelected;
+        Screen.Panoramica.NewHabitRequested -= OnScreenNewHabitRequested;
         Screen.SubjectGone -= OnScreenSubjectGone;
         Screen.PropertyChanged -= OnScreenPropertyChanged;
         _scope.Dispose();

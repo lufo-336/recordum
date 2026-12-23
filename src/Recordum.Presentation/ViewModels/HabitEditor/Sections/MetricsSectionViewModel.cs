@@ -10,11 +10,13 @@ using Recordum.Core.Models;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.Templates;
+using Recordum.Presentation.ViewModels.HabitBuilder;
 
 namespace Recordum.Presentation.ViewModels.HabitEditor.Sections;
 
 public sealed partial class MetricsSectionViewModel(
-    IMetricDefinitionService metrics, IReferenceDataQueryService refData, IConfirmationDialog? confirm = null) : SectionViewModelBase
+    IMetricDefinitionService metrics, IReferenceDataQueryService refData, IConfirmationDialog? confirm = null,
+    IUnitOfMeasureService? units = null) : SectionViewModelBase
 {
     /// <summary>Un campo aggiunto, cambiato o tolto, già scritto nel database: chi elenca i campi (l'obiettivo) si rilegge.</summary>
     public event EventHandler? FieldsChanged;
@@ -52,14 +54,37 @@ public sealed partial class MetricsSectionViewModel(
         Metrics.Clear();
         NotifySummary();
         AvailableUnits.Clear();
-        foreach (var u in await _refData.ListUnitsAsync()) AvailableUnits.Add(u);
+        foreach (var u in OfficialTexts.Sorted(await _refData.ListUnitsAsync())) AvailableUnits.Add(u);
 
         NodeId = node.Id;
-        // A snapshot, not AvailableUnits itself: each row owns its list, so emptying the section's
-        // collection on the next load can never coerce a live row's SelectedValue to null (4d01f9c).
-        var units = AvailableUnits.ToList();
-        foreach (var m in (await _metrics.ListByHabitAsync(node.Id)).OrderBy(m => m.SortOrder))
-            Track(new MetricRowViewModel(m, _metrics, units));
+        var fields = await _metrics.ListByHabitAsync(node.Id);
+        var scales = fields.Any(m => m.ScaleTemplateId is not null) ? await _refData.ListScalesAsync() : [];
+        foreach (var m in fields.OrderBy(m => m.SortOrder)) Track(RowOf(m, scales.FirstOrDefault(s => s.Id == m.ScaleTemplateId)));
+    }
+
+    // A snapshot, not AvailableUnits itself: each row owns its list, so emptying the section's
+    // collection on the next load can never coerce a live row's SelectedValue to null (4d01f9c).
+    private MetricRowViewModel RowOf(MetricDefinition m, ScaleTemplate? scale = null) =>
+        new(m, _metrics, AvailableUnits.ToList(), units is null ? null : SaveUnitAsync, scale);
+
+    /// <summary>Scrive la scheda di un'unità e la porta negli elenchi di tutti i campi. Null se non ci riesce: lo stato dice
+    /// perché, e la scheda resta aperta con quello che c'è scritto.</summary>
+    private async Task<UnitOfMeasure?> SaveUnitAsync(Guid? editing, NewUnitFormViewModel form)
+    {
+        UnitOfMeasure? saved = null;
+        await ApplyAsync(async () =>
+        {
+            if (editing is { } id) await units!.UpdateAsync(id, form.Name, form.Symbol).ConfigureAwait(true);
+            else id = (await units!.CreateAsync(form.Name, form.Symbol).ConfigureAwait(true)).Id;
+            saved = (await _refData.ListUnitsAsync().ConfigureAwait(true)).First(u => u.Id == id);
+        }).ConfigureAwait(true);
+        if (saved is null) return null;
+        var sorted = OfficialTexts.Sorted(AvailableUnits.Where(u => u.Id != saved.Id).Append(saved));
+        AvailableUnits.Clear();
+        foreach (var u in sorted) AvailableUnits.Add(u);
+        foreach (var row in Metrics) row.Show(saved);
+        OnFieldSaved(this, EventArgs.Empty);
+        return saved;
     }
 
     public override bool IsApplicable(NodeType node, HabitType? habit) =>
@@ -79,7 +104,7 @@ public sealed partial class MetricsSectionViewModel(
         };
         await ApplyAsync(() => _metrics.CreateAsync(draft).AsTask());
         if (Status == EditorStatus.Error) return;
-        Track(new MetricRowViewModel(draft, _metrics, AvailableUnits.ToList()));
+        Track(RowOf(draft));
         OnFieldSaved(this, EventArgs.Empty);
     }
 
@@ -115,7 +140,8 @@ public sealed partial class MetricsSectionViewModel(
 public sealed partial class MetricRowViewModel : ObservableObject
 {
     private readonly IMetricDefinitionService _metrics;
-    private readonly IReadOnlyList<UnitOfMeasure> _allUnits;
+    private readonly Func<Guid?, NewUnitFormViewModel, Task<UnitOfMeasure?>>? _saveUnit;
+    private List<UnitOfMeasure> _allUnits;
     private bool _detached;
     private bool _suppressUnitPersist;
 
@@ -133,11 +159,33 @@ public sealed partial class MetricRowViewModel : ObservableObject
     [ObservableProperty] private Guid? _unitOfMeasureId;
     [ObservableProperty] private int _sortOrder;
 
-    public MetricRowViewModel(MetricDefinition metric, IMetricDefinitionService metrics, IReadOnlyList<UnitOfMeasure> allUnits)
+    /// <summary>La scheda aperta sotto il campo, per un'unità nuova o da correggere; null se non ce n'è.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditUnit))]
+    private NewUnitFormViewModel? _unitForm;
+
+    private Guid? _editing;
+
+    /// <summary>Il nome della scala, per un campo che ne ha una: non è un intero né un decimale, e non ha unità.</summary>
+    public string? ScaleLabel { get; }
+
+    public bool HasType => ScaleLabel is null;
+    public bool HasUnit => HasType && Type != MetricType.Text;
+
+    private UnitOfMeasure? Own => _saveUnit is null || !HasUnit || Type == MetricType.Seconds ? null
+        : _allUnits.FirstOrDefault(u => u.Id == UnitOfMeasureId && !u.IsOfficial);
+
+    public bool CanEditUnit => UnitForm is null && Own is not null;
+    public string? EditUnitLabel => Own is { } own ? string.Format(CultureInfo.CurrentCulture, Strings.Unit_Edit, own.Name) : null;
+
+    internal MetricRowViewModel(MetricDefinition metric, IMetricDefinitionService metrics, List<UnitOfMeasure> allUnits,
+        Func<Guid?, NewUnitFormViewModel, Task<UnitOfMeasure?>>? saveUnit, ScaleTemplate? scale)
     {
         ArgumentNullException.ThrowIfNull(metric);
         _metrics = metrics;
         _allUnits = allUnits;
+        _saveUnit = saveUnit;
+        ScaleLabel = scale is null ? null : $"{Strings.Editor_Field_Scale} · {OfficialTexts.ScaleName(scale)}";
         Id = metric.Id;
         _name = metric.Name;
         _type = metric.Type;
@@ -164,19 +212,84 @@ public sealed partial class MetricRowViewModel : ObservableObject
     partial void OnNameChanged(string value) { if (!_detached) _ = PersistAsync(m => m.Name = value); }
     partial void OnSortOrderChanged(int value) { if (!_detached) _ = PersistAsync(m => m.SortOrder = value); }
 
-    partial void OnUnitOfMeasureIdChanged(Guid? value)
+    partial void OnUnitOfMeasureIdChanged(Guid? oldValue, Guid? newValue)
     {
         // «Nessuna unità», la prima voce dell'elenco: non è un'unità, e nel database non arriva.
-        if (value == Guid.Empty) { UnitOfMeasureId = null; return; }
+        if (newValue == Guid.Empty) { UnitOfMeasureId = null; return; }
+        // «Nuova unità…», l'ultima, nemmeno: il campo resta com'era e si apre la scheda.
+        if (newValue == UnitChoices.NewId)
+        {
+            var was = _suppressUnitPersist;
+            _suppressUnitPersist = true;
+            UnitOfMeasureId = oldValue;
+            _suppressUnitPersist = was;
+            OpenUnitForm(null);
+            return;
+        }
+        SayUnit();
         if (_detached || _suppressUnitPersist) return;
-        _ = PersistAsync(m => m.UnitOfMeasureId = value);
+        _ = PersistAsync(m => m.UnitOfMeasureId = newValue);
+    }
+
+    private void SayUnit()
+    {
+        OnPropertyChanged(nameof(CanEditUnit));
+        OnPropertyChanged(nameof(EditUnitLabel));
+    }
+
+    // ---- unità dell'utente (W2V-11) ----
+
+    private void OpenUnitForm(UnitOfMeasure? editing)
+    {
+        _editing = editing?.Id;
+        UnitForm = new NewUnitFormViewModel(_allUnits.Where(u => u.Id != _editing).Select(OfficialTexts.UnitName), editing);
+    }
+
+    [RelayCommand]
+    private void EditUnit() { if (Own is { } own) OpenUnitForm(own); }
+
+    [RelayCommand]
+    private void CancelUnit() => UnitForm = null;
+
+    [RelayCommand]
+    private async Task ConfirmUnitAsync()
+    {
+        if (UnitForm is not { CanConfirm: true } form || _saveUnit is null) return;
+        var editing = _editing;
+        if (await _saveUnit(editing, form).ConfigureAwait(true) is not { } saved || UnitForm != form) return;
+        UnitForm = null;
+        if (editing is null) UnitOfMeasureId = saved.Id;
+    }
+
+    /// <summary>Un'unità nuova o corretta, qui o su un altro campo: entra nell'elenco al suo posto. Una voce alla volta:
+    /// svuotarlo farebbe perdere la scelta alla casella (4d01f9c).</summary>
+    internal void Show(UnitOfMeasure unit)
+    {
+        _allUnits = OfficialTexts.Sorted(_allUnits.Where(u => u.Id != unit.Id).Append(unit));
+        var was = _suppressUnitPersist;
+        _suppressUnitPersist = true;
+        try
+        {
+            var at = Units.ToList().FindIndex(u => u.Id == unit.Id);
+            if (at >= 0) Units.RemoveAt(at);
+            if (Type != MetricType.Seconds) Units.Insert(1 + _allUnits.IndexOf(unit), unit);   // dopo «Nessuna unità»
+            else if (at >= 0) Units.Insert(at, unit);
+        }
+        finally { _suppressUnitPersist = was; }
+        SayUnit();
     }
 
     partial void OnTypeChanged(MetricType value)
     {
+        UnitForm = null;
         // A duration must carry a time unit: keep one already chosen, otherwise assign minutes and
-        // drop a unit that made sense for the old type (litres on what is now a duration).
-        var unit = value == MetricType.Seconds ? CoerceToTimeUnit(UnitOfMeasureId) : UnitOfMeasureId;
+        // drop a unit that made sense for the old type (litres on what is now a duration, or a text).
+        var unit = value switch
+        {
+            MetricType.Seconds => CoerceToTimeUnit(UnitOfMeasureId),
+            MetricType.Text => null,
+            _ => UnitOfMeasureId,
+        };
         if (unit != UnitOfMeasureId)
         {
             // Suppress the unit's own write: type and unit go out as ONE update below, so two
@@ -186,6 +299,8 @@ public sealed partial class MetricRowViewModel : ObservableObject
             _suppressUnitPersist = false;
         }
         RebuildUnits();
+        OnPropertyChanged(nameof(HasUnit));
+        SayUnit();
         if (_detached) return;
         _ = PersistAsync(m => { m.Type = value; m.UnitOfMeasureId = unit; });
     }
@@ -213,6 +328,7 @@ public sealed partial class MetricRowViewModel : ObservableObject
             {
                 Units.Add(UnitChoices.None());
                 foreach (var u in _allUnits) Units.Add(u);
+                if (_saveUnit is not null) Units.Add(UnitChoices.New());
             }
             else
             {

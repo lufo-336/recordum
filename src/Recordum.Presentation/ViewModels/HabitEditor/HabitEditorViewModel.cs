@@ -101,7 +101,8 @@ public sealed partial class HabitEditorViewModel : ObservableObject
         IResetTimeResolver? resetTimes = null,
         IHabitTemplateService? templates = null,
         IConfirmationDialog? confirm = null,
-        IGroupHistoryQueryService? groups = null)
+        IGroupHistoryQueryService? groups = null,
+        IUnitOfMeasureService? units = null)
     {
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(configs);
@@ -119,7 +120,7 @@ public sealed partial class HabitEditorViewModel : ObservableObject
         Scheduling = new SchedulingSectionViewModel(configs);
         Streak = new StreakSectionViewModel(configs);
         Timer = new TimerSectionViewModel(configs);
-        Metrics = new MetricsSectionViewModel(metrics, refData, confirm);
+        Metrics = new MetricsSectionViewModel(metrics, refData, confirm, units);
         Scales = new ScalesSectionViewModel(metrics, refData, scaleTemplates);
         Registration = new RegistrationSectionViewModel(configs, uiPrefs);
         Goal = new GoalSectionViewModel(goals, metrics, refData, groups);

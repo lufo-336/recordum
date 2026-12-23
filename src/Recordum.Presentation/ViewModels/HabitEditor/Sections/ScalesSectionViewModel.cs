@@ -72,7 +72,7 @@ public sealed partial class ScalesSectionViewModel : SectionViewModelBase
         try
         {
             AvailableScales.Clear();
-            foreach (var s in await _refData.ListScalesAsync()) AvailableScales.Add(s);
+            foreach (var s in OfficialTexts.Sorted(await _refData.ListScalesAsync())) AvailableScales.Add(s);
 
             NodeId = node.Id;
             var list = await _metrics.ListByHabitAsync(node.Id);

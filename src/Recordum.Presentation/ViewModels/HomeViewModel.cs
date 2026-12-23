@@ -586,9 +586,20 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private async Task OpenNewHabitAsync()
     {
         if (_launcher is null) return;
-        var newId = await _launcher.PickAsync(ResolveCreationParentId());
+        var newId = await _launcher.PickAsync(_createIn ?? ResolveCreationParentId());
         if (newId is { } id) await ShowCreatedAsync(id);
     }
+
+    /// <summary>Come «Nuova», ma dentro questo gruppo, qualunque riga sia scelta: lo chiede la sua pagina.</summary>
+    public async Task OpenNewHabitInAsync(Guid groupId)
+    {
+        if (OpenNewHabitCommand.IsRunning) return;
+        _createIn = groupId;
+        try { await OpenNewHabitCommand.ExecuteAsync(null); }
+        finally { _createIn = null; }
+    }
+
+    private Guid? _createIn;
 
     /// <summary>Ciò che l'utente ha appena creato si vede, ed è scelto: dall'archivio e dal cestino si torna alle attive, una ricerca
     /// finisce, i gruppi che lo contengono si aprono.</summary>

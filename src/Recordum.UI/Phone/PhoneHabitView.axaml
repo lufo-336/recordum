@@ -95,14 +95,14 @@
 
       <StackPanel Margin="16,12,16,6" IsVisible="{CompiledBinding !IsGroupNode}">
         <StackPanel x:Name="NameBlock">
-          <StackPanel Orientation="Horizontal">
-            <Path x:Name="IconPath" Width="20" Height="20" Margin="0,0,8,0" Stretch="Uniform" VerticalAlignment="Center"
+          <Grid ColumnDefinitions="Auto,*">
+            <Path x:Name="IconPath" Width="20" Height="20" Margin="0,2,8,0" Stretch="Uniform" VerticalAlignment="Top"
                   StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
                   Data="{CompiledBinding Node.Icon, Converter={x:Static conv:IconKeyToGeometryConverter.Instance}}"
                   IsVisible="{Binding #IconPath.Data, Converter={x:Static ObjectConverters.IsNotNull}}"
                   Stroke="{Binding #HabitName.Foreground}"/>
-            <TextBlock x:Name="HabitName" Text="{CompiledBinding Name}" FontSize="{DynamicResource FontSize.Title}"
-                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+            <TextBlock x:Name="HabitName" Grid.Column="1" Text="{CompiledBinding Name}" FontSize="{DynamicResource FontSize.Title}"
+                       FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
               <TextBlock.Foreground>
                 <MultiBinding Converter="{StaticResource HabitText}">
                   <Binding Path="Node.Color"/>
@@ -110,7 +110,7 @@
                 </MultiBinding>
               </TextBlock.Foreground>
             </TextBlock>
-          </StackPanel>
+          </Grid>
           <WrapPanel Orientation="Horizontal" Margin="0,2,0,0">
             <TextBlock x:Name="ScheduleText" Text="{CompiledBinding ScheduleLabel}" FontSize="{DynamicResource FontSize.Small}"
                        Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,8,0"

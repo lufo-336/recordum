@@ -2304,13 +2304,10 @@ Details: {0}</value>
     <value>Not with an abstinence: it records the relapses</value>
   </data>
   <data name="HabitBuilder.Tile.Disabled.TextWithMeasures" xml:space="preserve">
-    <value>Text goes with a duration only: remove quantities and scales first</value>
+    <value>Text stands alone: remove the other fields first</value>
   </data>
   <data name="HabitBuilder.Tile.Disabled.Journal" xml:space="preserve">
-    <value>Not in a journal: next to the text, only a duration</value>
-  </data>
-  <data name="HabitBuilder.Tile.Disabled.JournalTime" xml:space="preserve">
-    <value>A journal holds a single duration</value>
+    <value>Not in a journal: to measure something, add another habit</value>
   </data>
   <data name="HabitBuilder.AddSession" xml:space="preserve">
     <value>Intervals</value>
@@ -4273,5 +4270,35 @@ Details: {0}</value>
   </data>
   <data name="HabitBuilder.BroughtByTemplate" xml:space="preserve">
     <value>The template also brings: {0}. You change these in Configure.</value>
+  </data>
+  <data name="HabitScreen.Panoramica.Add" xml:space="preserve">
+    <value>Add a habit</value>
+  </data>
+  <data name="HabitBuilder.Tile.Disabled.TextInSessions" xml:space="preserve">
+    <value>Not with sessions: text stands alone</value>
+  </data>
+  <data name="History.Day.Recorded" xml:space="preserve">
+    <value>recorded</value>
+  </data>
+  <data name="History.Day.Relapse" xml:space="preserve">
+    <value>relapse</value>
+  </data>
+  <data name="History.Day.Free" xml:space="preserve">
+    <value>free</value>
+  </data>
+  <data name="History.Day.WithNote" xml:space="preserve">
+    <value>with a note</value>
+  </data>
+  <data name="Unit.Edit" xml:space="preserve">
+    <value>Edit “{0}”…</value>
+  </data>
+  <data name="Unit.EditTitle" xml:space="preserve">
+    <value>Edit unit</value>
+  </data>
+  <data name="Unit.Error.Taken" xml:space="preserve">
+    <value>“{0}” is already in the list.</value>
+  </data>
+  <data name="Unit.Example" xml:space="preserve">
+    <value>It will read “{0}”.</value>
   </data>
 </root>

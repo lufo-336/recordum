@@ -913,7 +913,6 @@ public static class Strings
     public static string HabitBuilder_Tile_Disabled_Abstinence => Get("HabitBuilder.Tile.Disabled.Abstinence");
     public static string HabitBuilder_Tile_Disabled_TextWithMeasures => Get("HabitBuilder.Tile.Disabled.TextWithMeasures");
     public static string HabitBuilder_Tile_Disabled_Journal => Get("HabitBuilder.Tile.Disabled.Journal");
-    public static string HabitBuilder_Tile_Disabled_JournalTime => Get("HabitBuilder.Tile.Disabled.JournalTime");
     public static string HabitBuilder_AddSession => Get("HabitBuilder.AddSession");
     public static string HabitBuilder_CounterBlock_Help => Get("HabitBuilder.CounterBlock.Help");
     public static string HabitBuilder_AbstinenceBlock_Help => Get("HabitBuilder.AbstinenceBlock.Help");
@@ -1465,6 +1464,16 @@ public static class Strings
     public static string Editor_Error_ScheduleDays => Get("Editor.Error.ScheduleDays");
     public static string Editor_Schedule_MonthDays_Help => Get("Editor.Schedule.MonthDays.Help");
     public static string HabitBuilder_BroughtByTemplate => Get("HabitBuilder.BroughtByTemplate");
+    public static string HabitScreen_Panoramica_Add => Get("HabitScreen.Panoramica.Add");
+    public static string HabitBuilder_Tile_Disabled_TextInSessions => Get("HabitBuilder.Tile.Disabled.TextInSessions");
+    public static string History_Day_Recorded => Get("History.Day.Recorded");
+    public static string History_Day_Relapse => Get("History.Day.Relapse");
+    public static string History_Day_Free => Get("History.Day.Free");
+    public static string History_Day_WithNote => Get("History.Day.WithNote");
+    public static string Unit_Edit => Get("Unit.Edit");
+    public static string Unit_EditTitle => Get("Unit.EditTitle");
+    public static string Unit_Error_Taken => Get("Unit.Error.Taken");
+    public static string Unit_Example => Get("Unit.Example");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }
