@@ -449,6 +449,26 @@ public sealed class PhoneBackupDocumentsTests : IDisposable
         one.Kept.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task A_delivery_for_the_old_choice_does_not_vouch_for_the_files_of_the_new_one()
+    {
+        // Oltre al cancello: qui il file appena scritto era il primo e nella scelta nuova e' il secondo. Segnare buono il primo
+        // manderebbe il backup dopo proprio sull'unico file buono.
+        var (one, _) = await ChosenAsync();
+        var place = (await _documents.NextAsync(Ct))!;
+        var other = _store.Add(Two);
+        _store.Answers.Enqueue(other);
+        _store.Answers.Enqueue(one);
+        (await _documents.PickAsync(Ct)).Should().Be(AutoBackupFilesPick.Chosen);
+
+        await File.WriteAllBytesAsync(place.Path, Bytes(1), Ct);
+        await place.Options.DeliverAsync!(Ct);
+        await BackupAsync(_documents, Bytes(2));
+
+        one.Content.Should().Equal(Bytes(1));
+        other.Content.Should().Equal(Bytes(2));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("{}")]

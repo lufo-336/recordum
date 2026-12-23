@@ -214,11 +214,16 @@ public class PhoneBackupPagesTests
         finally { window.Close(); }
     }
 
-    private sealed class MemoryKeys(string? key = null) : IAutoBackupKeyStore
+    private sealed class MemoryKeys(string? key = null, ManualResetEventSlim? answers = null) : IAutoBackupKeyStore
     {
         public string? Key { get; private set; } = key;
         public bool HasKey() => Key is not null;
-        public void WriteKey(string passphrase) => Key = passphrase;
+        public void WriteKey(string passphrase)
+        {
+            answers?.Wait(TimeSpan.FromSeconds(20));
+            Key = passphrase;
+        }
+
         public void DeleteKey() => Key = null;
         public string? ReadKey() => Key;
     }
@@ -358,6 +363,42 @@ public class PhoneBackupPagesTests
         }
         finally
         {
+            s.Shell.Dispose();
+            s.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Back_waits_while_the_passphrase_is_being_saved()
+    {
+        // Togliere la pagina adesso direbbe «non impostata» di una passphrase che un attimo dopo c'è.
+        using var _ = TestCulture.Pin();
+        using var answers = new ManualResetEventSlim();
+        var keys = new MemoryKeys(answers: answers);
+        var db = NewDb(new FakeDocumentStore(), keys);
+        var s = await ShowAsync(db);
+        try
+        {
+            var shown = db.Provider.GetRequiredService<IBackupDialogLauncher>().ShowAutoBackupPassphraseAsync(replacesOne: false);
+            var page = await WaitForPassphrasePageAsync(s);
+            (page.ViewModel.Passphrase, page.ViewModel.ConfirmPassphrase) = (Secret, Secret);
+            NavigationPage.GetIsBackButtonEnabled(page).Should().BeTrue();
+
+            var saving = page.ViewModel.SaveCommand.ExecuteAsync(null);
+            NavigationPage.GetIsBackButtonEnabled(page).Should().BeFalse();
+            s.Shell.HandleBack().Should().BeTrue();
+            PrivateDbHost.Pump();
+            s.Shell.Settings.CurrentPage.Should().BeSameAs(page);
+            shown.IsCompleted.Should().BeFalse();
+
+            answers.Set();
+            await saving;
+            (await shown.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+            keys.Key.Should().Be(Secret);
+        }
+        finally
+        {
+            answers.Set();
             s.Shell.Dispose();
             s.Window.Close();
         }
