@@ -154,6 +154,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   dai dati appena si apre la schermata.
 - Una colonna `Auto` e uno `StackPanel` orizzontale misurano i figli senza limite: niente va a capo né si accorcia, e l'ultimo
   pulsante esce dalla finestra. `IsVisible` legato a un percorso che può essere null vuole `FallbackValue=False`.
+- Una pagina è più alta della finestra: la scritta che risponde a un gesto prende `beh:InSight.WhenShown="True"` (le `settingserror`
+  ce l'hanno dallo stile), o chi ha premuto in fondo non vede che qualcosa non è riuscito.
 - Un controllo che disegna testo da sé prende il carattere da `TextElement.GetFontFamily(this)`, mai `FontFamily.Default`.
 
 ## 9. Come si lavora
