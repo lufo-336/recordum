@@ -229,6 +229,62 @@ public class HomeKeyboardTests
         h.W.Close();
     }
 
+    /// <summary>Cercare e aprire senza mouse: Invio apre la prima abitudine trovata, ↓ passa all'elenco. Il gruppo che la contiene sta
+    /// sopra di lei solo per dire dov'è, e non conta.</summary>
+    [AvaloniaTheory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void Enter_and_down_in_the_search_box_reach_what_was_found(string variant)
+    {
+        using var culture = TestCulture.Pin();
+        var training = Row("Allenamento", type: null, children: 2);
+        var bench = Row("Panca", HabitType.Counter, training.HabitNodeId);
+        var h = Show(training, Row("Squat", HabitType.Counter, training.HabitNodeId), bench, Row("Lettura"), Row("Panchina al parco"));
+        h.W.RequestedThemeVariant = variant == "Dark" ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+        var opened = new List<Guid>();
+        h.Vm.HabitActivationRequested += (_, id) => opened.Add(id);
+        Press(h.W, Key.F, PhysicalKey.F, "f", RawInputModifiers.Control);
+        var box = h.View.FindControl<TextBox>("SearchBox")!;
+        h.W.KeyTextInput("panc");
+        Pump();
+        h.View.GetVisualDescendants().OfType<GroupRow>().Should().ContainSingle();
+        h.View.GetVisualDescendants().OfType<HabitRow>().Should().HaveCount(2);
+        ScreenshotProbeTests.Capture(h.W, $"home-search-in-group-{variant}");
+
+        Press(h.W, Key.Enter, PhysicalKey.Enter, "\r");
+        opened.Should().Equal(bench.HabitNodeId);
+        h.Vm.SelectedRow!.HabitNodeId.Should().Be(bench.HabitNodeId);
+
+        h.Vm.SelectedRow = null;
+        box.Focus();
+        Down(h.W);
+        h.Vm.SelectedRow!.HabitNodeId.Should().Be(bench.HabitNodeId);
+        box.IsFocused.Should().BeFalse();
+        Down(h.W);
+        h.Vm.SelectedRow!.Name.Should().Be("Panchina al parco");
+        opened.Should().ContainSingle("↓ sceglie, non fissa");
+        h.W.Close();
+    }
+
+    /// <summary>Senza niente da aprire, Invio nella casella non fa niente.</summary>
+    [AvaloniaFact]
+    public void Enter_in_the_search_box_with_nothing_found_does_nothing()
+    {
+        var h = Show(Row("Lettura"));
+        var opened = 0;
+        h.Vm.HabitActivationRequested += (_, _) => opened++;
+        Press(h.W, Key.F, PhysicalKey.F, "f", RawInputModifiers.Control);
+        h.W.KeyTextInput("panc");
+        Pump();
+
+        Press(h.W, Key.Enter, PhysicalKey.Enter, "\r");
+        Down(h.W);
+
+        opened.Should().Be(0);
+        h.Vm.SelectedRow.Should().BeNull();
+        h.W.Close();
+    }
+
     [AvaloniaFact]
     public void Arrows_do_nothing_while_renaming()
     {

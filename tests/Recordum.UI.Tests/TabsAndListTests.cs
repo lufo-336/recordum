@@ -112,6 +112,36 @@ public sealed class TabsAndListTests : IDisposable
         vm.Workspace.ActiveSubjectTab!.SubjectId.Should().Be(second);
     }
 
+    /// <summary>Archiviare l'abitudine che si guarda la toglie da questo elenco: si torna all'elenco, come per dire che è successo. La sua
+    /// scheda resta nella striscia.</summary>
+    [AvaloniaFact]
+    public async Task Archiving_what_one_is_looking_at_goes_back_to_the_list()
+    {
+        var (vm, first, second) = await TwoTabsAsync();
+
+        await vm.Home.Rows.Single(r => r.HabitNodeId == second).ArchiveCommand.ExecuteAsync(null);
+        await SettleAsync();
+
+        vm.Home.Rows.Select(r => r.HabitNodeId).Should().Equal(first);
+        vm.Workspace.ActiveSubjectTab.Should().BeNull();
+        vm.Home.SelectedRow.Should().BeNull();
+        vm.Workspace.Tabs.Should().HaveCount(2);
+    }
+
+    /// <summary>Cestinarla chiude anche la sua scheda: davanti viene quella accanto, come chiudendola a mano.</summary>
+    [AvaloniaFact]
+    public async Task Trashing_what_one_is_looking_at_shows_the_tab_beside()
+    {
+        var (vm, first, second) = await TwoTabsAsync();
+
+        await vm.Home.Rows.Single(r => r.HabitNodeId == second).SoftDeleteCommand.ExecuteAsync(null);
+        await SettleAsync();
+
+        vm.Workspace.Tabs.Should().ContainSingle();
+        vm.Workspace.ActiveSubjectTab!.SubjectId.Should().Be(first);
+        vm.Home.SelectedRow!.HabitNodeId.Should().Be(first);
+    }
+
     /// <summary>Più righe scelte servono a spostarle o cestinarle insieme: tornano all'elenco intero e restano scelte.</summary>
     [AvaloniaFact]
     public async Task Choosing_several_rows_keeps_them_chosen()

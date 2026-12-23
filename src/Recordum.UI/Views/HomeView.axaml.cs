@@ -256,6 +256,18 @@ public partial class HomeView : UserControl
             return;
         }
 
+        // Cercare e aprire senza mouse: ↓ passa all'elenco, Invio apre ciò che si è trovato.
+        if (SearchBox.IsKeyboardFocusWithin && e.KeyModifiers == KeyModifiers.None && e.Key is Key.Down or Key.Enter)
+        {
+            e.Handled = true;
+            if (home.Rows.Count == 0) return;
+            home.SelectFirstFound();
+            BringIntoView(home);
+            if (e.Key == Key.Enter) home.ActivateSelected();
+            else FocusList();
+            return;
+        }
+
         // D5: i tasti di riga agiscono sulla riga SELEZIONATA, non su quella che ha il fuoco —
         // in WPF funzionavano solo se il fuoco era su un discendente focusabile della riga.
         if (focused is TextBox) return;
@@ -296,6 +308,19 @@ public partial class HomeView : UserControl
         }
         e.Handled = true;
         return true;
+    }
+
+    // Avalonia 12 non ha ClearFocus: il fuoco lo prende l'elenco, focusabile solo finché lo tiene. Sempre focusabile, un clic su una riga
+    // lo toglierebbe a chi sta scrivendo.
+    private void FocusList()
+    {
+        TreeRegion.Focusable = true;
+        TreeRegion.Focus();
+    }
+
+    private void OnListLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, TreeRegion)) TreeRegion.Focusable = false;
     }
 
     private void BringIntoView(HomeViewModel home)

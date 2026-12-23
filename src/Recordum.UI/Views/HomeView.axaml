@@ -67,6 +67,7 @@
         <TextBox x:Name="SearchBox" DockPanel.Dock="Right" IsVisible="False" Width="200" Margin="10,0,0,0"
                  VerticalAlignment="Center"
                  Text="{CompiledBinding SearchText, Mode=TwoWay}"
+                 AutomationProperties.Name="{x:Static res:Strings.Home_Search}"
                  PlaceholderText="{x:Static res:Strings.Home_Filter_SearchPlaceholder}">
           <TextBox.InnerLeftContent>
             <Path Width="13" Height="13" Margin="10,0,0,0" Stretch="Uniform"
@@ -236,7 +237,7 @@
 
     <!-- Lo sfondo Transparent (non null) rende lo spazio vuoto sotto le righe colpibile dal
          puntatore: è il clic che deseleziona. Vale in Avalonia come in WPF. -->
-    <Border x:Name="TreeRegion" Grid.Row="3" Background="Transparent" Margin="0,0,0,0">
+    <Border x:Name="TreeRegion" Grid.Row="3" Background="Transparent" Margin="0,0,0,0" LostFocus="OnListLostFocus">
       <ContentControl Content="{CompiledBinding State}">
         <ContentControl.ContentTemplate>
           <v:HomeStateTemplate>

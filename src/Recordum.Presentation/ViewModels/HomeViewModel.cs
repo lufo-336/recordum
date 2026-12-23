@@ -42,6 +42,16 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private IReadOnlyList<HomeTreeRow> _lastFetched = Array.Empty<HomeTreeRow>();
     private bool _suppressRebuild;
     private readonly HashSet<Guid> _collapsedGroupIds = [];
+    private readonly HashSet<Guid> _closedWhileFinding = [];
+
+    /// <summary>Si cerca qualcosa (testo, tag, tipo). «Nascondi le fatte» no: si tiene acceso tutto il giorno.</summary>
+    private bool IsFinding => !string.IsNullOrWhiteSpace(SearchText) || !TagFilter.IsEmpty || !TypeFilter.IsEmpty;
+
+    /// <summary>I gruppi chiusi in ciò che si vede adesso. Mentre si cerca sono tutti aperti, o ciò che si è trovato non si vedrebbe; chi
+    /// ne chiude uno lo chiude per quella ricerca, e dopo tornano com'erano.</summary>
+    private HashSet<Guid> ClosedGroups => IsFinding ? _closedWhileFinding : _collapsedGroupIds;
+
+    private HashSet<Guid>? _found;   // ciò che si è trovato, senza i gruppi che ci portano; null quando non si cerca
     private bool _rebuilding;
     private readonly HashSet<Guid> _selectedIds = [];
     private Guid? _selectionAnchor;
@@ -402,6 +412,12 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         SelectedRow = Rows[at < 0 ? (step > 0 ? 0 : Rows.Count - 1) : Math.Clamp(at + step, 0, Rows.Count - 1)];
     }
 
+    /// <summary>Dalla casella di ricerca all'elenco: la prima riga trovata. I gruppi che portano lì non contano.</summary>
+    public void SelectFirstFound()
+    {
+        if (Rows.FirstOrDefault(r => _found?.Contains(r.HabitNodeId) != false) is { } row) SelectedRow = row;
+    }
+
     /// <summary>Invio (A2): apre e fissa la scheda della riga scelta. Non è una richiesta di registrare.</summary>
     public void ActivateSelected()
     {
@@ -540,14 +556,13 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         await LoadCommand.ExecuteAsync(null);
     }
 
-    /// <summary>Selects a node by id, expanding any collapsed ancestor so its row is visible
-    /// (used by the group Panoramica child navigation, spec §A.3).</summary>
+    /// <summary>Selects a node by id, expanding any collapsed ancestor so its row is visible.</summary>
     public void SelectById(Guid id)
     {
         var byId = _lastFetched.ToDictionary(r => r.HabitNodeId);
         var changed = false;
         for (var cur = byId.GetValueOrDefault(id); cur?.ParentId is { } pid; cur = byId.GetValueOrDefault(pid))
-            changed |= _collapsedGroupIds.Remove(pid);
+            changed |= ClosedGroups.Remove(pid);
         if (changed) Rebuild();
         SelectedRow = Rows.FirstOrDefault(r => r.HabitNodeId == id);
     }
@@ -572,14 +587,30 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     {
         if (_launcher is null) return;
         var newId = await _launcher.PickAsync(ResolveCreationParentId());
-        if (newId is null) return;
-        ++_reloadGeneration;   // un ricaricamento partito con il selettore aperto porta la vecchia selezione: qui vince la nuova
-        await LoadAsync();
-        SelectedRow = Rows.FirstOrDefault(r => r.HabitNodeId == newId);
+        if (newId is { } id) await ShowCreatedAsync(id);
     }
 
-    // ＋Nuova▾ context: group selected → inside it; habit selected → sibling; nothing → root.
-    private Guid? ResolveCreationParentId() => SelectedRow switch
+    /// <summary>Ciò che l'utente ha appena creato si vede, ed è scelto: dall'archivio e dal cestino si torna alle attive, una ricerca
+    /// finisce, i gruppi che lo contengono si aprono.</summary>
+    private async Task ShowCreatedAsync(Guid id)
+    {
+        ++_reloadGeneration;   // un ricaricamento partito con il selettore aperto porta la vecchia selezione: qui vince la nuova
+        if (ActiveTab != HomeTab.Active)
+        {
+            ActiveTab = HomeTab.Active;
+            ResetFilters();
+        }
+        else
+        {
+            StopFinding();
+        }
+        await LoadAsync();
+        SelectById(id);
+    }
+
+    // ＋Nuova▾ context: group selected → inside it; habit selected → sibling; nothing → root. Dentro un gruppo archiviato o
+    // cestinato non si vedrebbe.
+    private Guid? ResolveCreationParentId() => ActiveTab != HomeTab.Active ? null : SelectedRow switch
     {
         null => null,
         { IsGroup: true } row => row.HabitNodeId,
@@ -596,8 +627,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             Color = "#808080",
             ParentId = ResolveCreationParentId(),
         });
-        await LoadAsync();
-        SelectedRow = Rows.FirstOrDefault(r => r.HabitNodeId == id);
+        await ShowCreatedAsync(id);
         GroupCreated?.Invoke(this, id);
     }
 
@@ -612,35 +642,34 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private void FilterByTag(Guid? id) =>
         TagFilter = id is { } g ? ImmutableHashSet.Create(g) : ImmutableHashSet<Guid>.Empty;
 
-    partial void OnTypeFilterChanged(ImmutableHashSet<HabitType> value) { if (!_suppressRebuild) RebuildPreservingSelection(); }
+    partial void OnTypeFilterChanged(ImmutableHashSet<HabitType> value) => OnFindingChanged();
     partial void OnTagFilterChanged(ImmutableHashSet<Guid> value)
     {
         RefreshTagOptions();
-        if (!_suppressRebuild) RebuildPreservingSelection();
+        OnFindingChanged();
     }
     partial void OnHideCompletedTodayChanged(bool value) { if (!_suppressRebuild) RebuildPreservingSelection(); }
-    partial void OnSearchTextChanged(string? value) { if (!_suppressRebuild) RebuildPreservingSelection(); }
+    partial void OnSearchTextChanged(string? value) => OnFindingChanged();
+
+    private void OnFindingChanged()
+    {
+        _closedWhileFinding.Clear();
+        if (!_suppressRebuild) RebuildPreservingSelection();
+    }
     partial void OnSortOptionChanged(HomeSort value) { if (!_suppressRebuild) RebuildPreservingSelection(); }
 
     [RelayCommand]
     private void ClearFilters()
     {
+        StopFinding();
         _suppressRebuild = true;
-        try
-        {
-            SearchText = null;
-            TypeFilter = ImmutableHashSet<HabitType>.Empty;
-            TagFilter = ImmutableHashSet<Guid>.Empty;
-            HideCompletedToday = false;
-        }
-        finally
-        {
-            _suppressRebuild = false;
-        }
+        try { HideCompletedToday = false; }
+        finally { _suppressRebuild = false; }
         RebuildPreservingSelection();
     }
 
-    private void ResetFilters()
+    /// <summary>Toglie ciò che si cercava, senza rifare le righe.</summary>
+    private void StopFinding()
     {
         _suppressRebuild = true;
         try
@@ -648,6 +677,16 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             SearchText = null;
             TypeFilter = ImmutableHashSet<HabitType>.Empty;
             TagFilter = ImmutableHashSet<Guid>.Empty;
+        }
+        finally { _suppressRebuild = false; }
+    }
+
+    private void ResetFilters()
+    {
+        StopFinding();
+        _suppressRebuild = true;
+        try
+        {
             HideCompletedToday = false;
             SortOption = HomeSort.Manual;
             DaysBack = 0;   // cambiare scheda riporta a oggi
@@ -671,6 +710,12 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         if (generation != _reloadGeneration) return;
         var target = _selectedIds.SetEquals(keep) ? keep : _selectedIds.ToList();
         RestoreSelection(target);
+        // Archiviata, o tolta dall'archivio, mentre la si guardava: in questo elenco non c'è più, e si torna all'elenco. Per una
+        // cestinata non serve: la sua scheda si chiude da sé.
+        var archived = IsArchived(_shown);
+        var moved = _shownArchived is { } before && archived is { } now && now != before;
+        _shownArchived = archived;
+        if (moved) ClickBackground();
     }
 
     private void RebuildPreservingSelection()
@@ -681,6 +726,9 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     }
 
     private Guid? _shown;
+    private bool? _shownArchived;
+
+    private bool? IsArchived(Guid? id) => id is { } shown ? _lastFetched.FirstOrDefault(r => r.HabitNodeId == shown)?.IsArchived : null;
 
     /// <summary>L'abitudine che si guarda accanto all'elenco (la scheda davanti), o null. L'elenco la segue: è la sua la riga scelta,
     /// se si vede. Una scelta di più righe finisce solo quando si va su un'altra scheda. Non è un'apertura dell'utente: chi
@@ -688,6 +736,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     public void Follow(Guid? shown)
     {
         _shown = shown;
+        _shownArchived = IsArchived(shown);
         if (shown is null ? _selectedIds.Count != 1 : _selectedIds.Count == 1 && SelectedRow?.HabitNodeId == shown) return;
         RestoreSelection(shown is { } id ? [id] : []);
         if (SelectedRow is { } row) _selectionAnchor = row.HabitNodeId;
@@ -788,6 +837,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             _ => _lastFetched,
         }).ToList();
         var tabHasRows = tabRows.Count > 0;
+        var byId = tabRows.ToDictionary(r => r.HabitNodeId);
         IEnumerable<HomeTreeRow> q = tabRows;
         if (!TypeFilter.IsEmpty)
             q = q.Where(r => r.HabitType.HasValue && TypeFilter.Contains(r.HabitType.Value));
@@ -798,10 +848,20 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
             var needle = SearchText.Trim();
-            q = q.Where(r => r.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
+            bool Named(HomeTreeRow r) => r.Name.Contains(needle, StringComparison.OrdinalIgnoreCase);
+            q = q.Where(r => Named(r)
                 || (!r.TagIds.IsDefaultOrEmpty && r.TagIds.Any(id =>
                     _tagNames.TryGetValue(id, out var tagName)
-                    && tagName.Contains(needle, StringComparison.OrdinalIgnoreCase))));
+                    && tagName.Contains(needle, StringComparison.OrdinalIgnoreCase)))
+                // Un gruppo trovato per nome si apre su ciò che contiene. Archivio e cestino sono elenchi piatti: il gruppo non si vedrebbe.
+                || (ActiveTab == HomeTab.Active && AncestorsOf(r, byId).Any(Named)));
+        }
+        _found = IsFinding ? q.Select(r => r.HabitNodeId).ToHashSet() : null;
+        if (_found is { } found && ActiveTab == HomeTab.Active)
+        {
+            // L'elenco parte da ciò che non sta in nessun gruppo: senza i gruppi che ci portano, ciò che si è trovato dentro non si vedrebbe.
+            var kept = found.Concat(found.SelectMany(id => AncestorsOf(byId[id], byId)).Select(r => r.HabitNodeId)).ToHashSet();
+            q = tabRows.Where(r => kept.Contains(r.HabitNodeId));
         }
         _rebuilding = true;
         _clockTicker.Clear();
@@ -820,7 +880,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
                     RecordDay = DaysBack == 0 ? null : SelectedDay,
                     FrameSlices = frames[i],
                     CurrentTab = ActiveTab,
-                    IsExpanded = !_collapsedGroupIds.Contains(row.HabitNodeId),
+                    IsExpanded = !ClosedGroups.Contains(row.HabitNodeId),
                     SessionToggleFromHome = _sessionToggleFromHome,
                 };
                 if (_quickActions is not null) vm.AttachQuickActionSelector(_quickActions);
@@ -950,6 +1010,11 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             boundaries.TryGetValue(r.HabitNodeId, out var b) ? b : appDay)));
     }
 
+    private static IEnumerable<HomeTreeRow> AncestorsOf(HomeTreeRow row, Dictionary<Guid, HomeTreeRow> byId)
+    {
+        for (var up = row.ParentId; up is { } id && byId.TryGetValue(id, out var parent); up = parent.ParentId) yield return parent;
+    }
+
     private IEnumerable<(HomeTreeRow Row, int Level)> OrderHierarchically(IReadOnlyList<HomeTreeRow> rows)
     {
         if (ActiveTab != HomeTab.Active)
@@ -995,15 +1060,15 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
     private void OnRowExpandToggled(object? sender, EventArgs e)
     {
         if (_rebuilding || sender is not HomeRowViewModel row || !row.IsGroup) return;
-        if (row.IsExpanded) _collapsedGroupIds.Remove(row.HabitNodeId);
-        else _collapsedGroupIds.Add(row.HabitNodeId);
+        if (row.IsExpanded) ClosedGroups.Remove(row.HabitNodeId);
+        else ClosedGroups.Add(row.HabitNodeId);
         RebuildPreservingSelection();
     }
 
     private IEnumerable<(HomeTreeRow Row, int Level)> WalkSubtree(HomeTreeRow node, int level, ILookup<Guid?, HomeTreeRow> byParent)
     {
         yield return (node, level);
-        if (_collapsedGroupIds.Contains(node.HabitNodeId)) yield break;
+        if (ClosedGroups.Contains(node.HabitNodeId)) yield break;
         var children = byParent[node.HabitNodeId].ToList();
         var sortedChildren = ApplySort(children)
             .OrderByDescending(c => c.PinScope == PinScope.Local)
