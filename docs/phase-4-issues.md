@@ -12,8 +12,8 @@
 > della sua onda. I problemi trovati dalla revisione del 2026-09-25 (`RV-*`) sono nel piano del Passo 0, non qui; i
 > finding di F1 (`F1-*`) sono nella sezione "Onda F1". **Quando una voce cambia stato, si aggiorna anche questo indice.**
 
-**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centoquaranta difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
-su Windows e Linux con la sezione 6 della checklist. Le cose minori rimandate (M1…M40) sono in fondo a
+**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centoquarantacinque difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
+su Windows e Linux con la sezione 6 della checklist. Le cose minori rimandate (M1…M41) sono in fondo a
 `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
 **Prima del dogfooding — quel che resta del lotto P-6** (F0-Y1 = A5, W2V-10…15 e F0-M5 sono `fixed`, W2V-20 dall'onda "Giornata")
@@ -2977,8 +2977,8 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
 ## Desktop verso la v1.0 (`DSK-*`, 2026-12-22/23, branch `desktop-v1`)
 
 Trovati usando l'app da utente nuovo, guardando i PNG e nella review; tutti `fixed`, e tutti **da rivedere a schermo su Windows
-e Linux** (`docs/CHECKLIST.md`, sezione 6). Fra parentesi il commit, dove stanno anche i test. I minori rimandati (M1…M40) e le
-scelte (S1…S218) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
+e Linux** (`docs/CHECKLIST.md`, sezione 6). Fra parentesi il commit, dove stanno anche i test. I minori rimandati (M1…M41) e le
+scelte (S1…S223) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
 **Backup, ripristino, export e Impostazioni**
 
@@ -3188,3 +3188,11 @@ scelte (S1…S218) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decis
 - **DSK-140** · Nelle Impostazioni la risposta a un gesto poteva comparire fuori vista: con un elenco di backup lungo, "Elimina" o "Apri
   cartella" non riusciti sembravano non fare niente (il messaggio sta in cima all'elenco); lo stesso "Apri in chiaro" di "Unisci". Ora la
   pagina scorre fino alla risposta. (`7f7d9a4e`)
+- **DSK-141** · Sotto le cifre una cosa sola si leggeva al plurale: «1 voci», «1 volte oggi», «1 entries this week». (`f544196d`)
+- **DSK-142** · La stessa ora d'inizio della giornata si leggeva «00:00», «0:00» e «12:00 AM» in tre schermate, e quella mostrata non si
+  poteva riscrivere com'era. Ora è scritta ovunque come nel paese di chi legge e si capisce anche «5 am». (`f544196d`)
+- **DSK-143** · Con una scheda aperta la data in testa alla Home si tagliava a metà e il conto delle cose fatte finiva sotto le frecce,
+  in tutte e due le lingue. (`f544196d`)
+- **DSK-144** · L'obiettivo si riassumeva «negli ultimi 1 giorni», e «0 giorni» con la casella ancora vuota. (`f544196d`)
+- **DSK-145** · Parole di chi programma davanti a chi usa l'app («children», «session-mode», «figlie», «snapshot»), grafia britannica e
+  americana mescolate, e un avviso che diceva fermo un backup automatico mai acceso. (`f544196d`)

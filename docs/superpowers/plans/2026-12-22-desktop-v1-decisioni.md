@@ -22,7 +22,7 @@
 - **S189** — «ogni X giorni» si conta dal primo giorno registrato, non da quando si è creata l'abitudine.
 - **S190** — un'astinenza non ha «Campi» né «Timer».
 
-## Tutte, per parte (218)
+## Tutte, per parte (223)
 
 ### Impostazioni a categorie (Task 1)
 
@@ -268,8 +268,13 @@
 - **S216** · Cartella e frase appena date fanno partire subito un'unione, senza i 30 secondi di pausa fra un giro e l'altro — sul secondo computer non arrivava niente per cinque minuti — costo: un giro in più.
 - **S217** · Ciò che arriva da un'unione si vede subito nelle schermate aperte, senza spostare il giorno scelto né toccare ciò che si sta scrivendo; una scheda su un'abitudine eliminata altrove si chiude — l'unione non avvisava nessuno (evento nuovo `app.data.merged`, anche per i plugin) — costo: una rilettura in più quando arriva qualcosa.
 - **S218** · La scritta di un salvataggio non riuscito dice la causa solo quando chi usa l'app può farci qualcosa (disco pieno, database occupato), altrimenti «Qualcosa è andato storto. Riprova.» — il testo dell'eccezione è in inglese e parla di codice — costo: per segnalare un guasto raro il dettaglio si copia da `recordum.log` (ce lo scrive già Entity Framework, che lì registra ogni scrittura fallita), non dallo schermo.
+- **S219** · Un'ora si mostra sempre come la scrive il paese di chi legge («00:00», «12:00 AM») e si capisce anche scritta «5», «5.30» o «5 am»; quella salvata resta «HH:mm» — la stessa ora compariva in tre modi, e uno non si poteva riscrivere — costo: nessuno per i dati; la casella è più larga.
+- **S220** · Quando la testa della Home è stretta il giorno si dice in breve («mer 28 ott») e, se non basta, sparisce la data e resta il conto — si tagliava a metà e il conto finiva sotto le frecce — costo: a finestra stretta il mese è abbreviato.
+- **S221** · L'inglese dell'app è scritto all'americana («color», «organize»), con una guardia — le due grafie stavano mescolate — costo: per averlo alla britannica servirebbe una terza lingua.
+- **S222** · Le descrizioni dei modelli ufficiali sono riscritte in parole semplici nelle stringhe, e i semi del database non si toccano — parlavano di «figlie» e di «session-mode» — costo: nel database resta il testo vecchio, che l'app non mostra.
+- **S223** · Nel Configura di un gruppo la parte sulle abitudini che contiene si chiama «Per le sue abitudini» — «Per le figlie» è una parola di chi programma — costo: nullo.
 
-## Rimandate (40)
+## Rimandate (41)
 
 Difetti piccoli o lavori di pulizia visti e lasciati lì: nessuno cancella ciò che si è registrato.
 
@@ -313,6 +318,7 @@ Difetti piccoli o lavori di pulizia visti e lasciati lì: nessuno cancella ciò 
 - **M38** · Lingua e formato delle date cambiano in memoria prima di essere scritti: se la scrittura non riesce valgono fino al riavvio.
 - **M39** · Dietro ogni scheda gira ancora il vecchio calendario, che nessuna vista mostra: qualche lettura in più a ogni registrazione.
 - **M40** · Configura già aperta mentre arriva un'unione mostra i valori di prima finché non la si riapre (niente di nuovo si perde: ogni sezione salva solo il proprio campo).
+- **M41** · 84 testi non più usati sono rimasti nei file delle stringhe (nessuna schermata li mostra).
 
 ## Rilievi della review risultati infondati
 

@@ -22,22 +22,30 @@
 - **Dati veri**: finché le sezioni 1 e 2 di `docs/CHECKLIST.md` non sono fatte, la voce Recordum del menu apre la
   cartella dati vera — **non avviarla**.
 
-### Si riprende da qui
+### Si riprende da qui: quel che manca alla 1.0
 
-1. **Computer** (autore): sezione 6 della checklist su Windows e su Linux, poi la PR da `desktop-v1` e il merge. Le decisioni
-   che servono al passo dopo stanno in "Decisioni", più sotto.
-2. **Telefono** (dal PC Windows, la cui chiave firma l'app sul Galaxy: da un'altra macchina va copiata prima):
+L'autore (2026-12-23) vuole arrivare alla 1.0 sul computer **e** su Android, con attenzione e qualità. In quest'ordine, col 6 che corre accanto agli altri:
+
+1. **In `main`**: una PR da `desktop-v1`, che porta anche "Unisci" e il telefono; il merge lo fa l'autore.
+2. **Telefono, chiudere l'onda 5** (piano `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`). Serve una macchina con l'Android
+   SDK e con la chiave che firma l'app sul Galaxy: oggi è il PC Windows, da un'altra la chiave va copiata prima.
    - APK nuovo con `scripts/android/install-phone.ps1`, avvisando prima (`adb install -r`, mai `adb uninstall`). Porta anche lo
      schema 2.23: **va fatto prima di ripristinare sul telefono un backup del computer**;
-   - prova sul Galaxy: Alan Wake II ricreato con "Sessioni con durata" (TEL5-1), poi TEL5-2, 3, 6, 17, 18, 20, 21, 22, 25 (a, b,
-     d, e) e 27;
-   - TEL5-4, 23, 24 e 26 (tastiera che copre, tema chiaro, pulsanti col colore grigio, backup dei dati del telefono); PNG del manifesto
-     (`phone-manifesto-*`) con l'autore; Task 8 (notifica del timer), 9 (cartella SAF e backup) e 12 (chiusura) del piano
-     `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`; dell'onda 4 restano l'avvio sotto i 3 s e le prove degli Step 3
+   - prova sul Galaxy: Alan Wake II ricreato con "Sessioni con durata" (TEL5-1), poi TEL5-2, 3, 5, 6, 17, 18, 20, 21, 22, 25 (a, b,
+     d, e, g), 27 e 29; PNG del manifesto (`phone-manifesto-*`) con l'autore;
+   - a codice: **Task 9** (cartella del selettore e backup automatico: oggi sul telefono si fa solo a mano, TEL5-26), **Task 8**
+     (notifica del timer), TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il
+     **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
      (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
-3. **"Unisci"**: con l'app vera sul Mac, tre dispositivi finti e una cartella in comune, funziona (2026-12-23). Resta la prova con
-   l'autore, su due computer e col cloud vero (`docs/CHECKLIST.md`, sezione 6, "Unisci"). Il telefono ha un piano a parte.
-4. **Dati protetti e dogfooding sul computer** (passo 3, lo fa l'autore): sezioni 1 e 2 della checklist, `install-linux.sh`.
+3. **Telefono, quel che una 1.0 deve avere**: "Cerca" e "Statistiche", che dicono ancora "In arrivo"; la parte telefono di "Unisci"
+   (piano da scrivere: file scelti dal selettore, non una cartella); i promemoria.
+4. **Computer**: sezione 6 della checklist su Windows e su Linux; "Unisci" su due computer e col cloud vero (sul Mac, fra tre
+   dispositivi finti, funziona dal 2026-12-23). I difetti che ne escono, e le decisioni qui sotto.
+5. **Verso il pubblico**: un numero di versione solo (oggi il computer dice 1.0.0, che è il valore di serie, e il telefono 0.4);
+   pacchetti per Windows e Linux che non chiedano .NET già installato (oggi c'è solo `install-linux.sh`, che lo chiede) e APK firmato
+   con la chiave della pubblicazione; primo avvio per chi non sa niente; revisione di sicurezza; pagina del repository.
+6. **Dati protetti e dogfooding** (autore), in parallelo e il prima possibile, perché le quattro settimane decidono la data: comincia
+   appena il telefono ha il backup automatico (punto 2). Sul computer prima le sezioni 1 e 2 della checklist, poi `install-linux.sh`.
 
 ## Il percorso
 

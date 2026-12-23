@@ -926,7 +926,7 @@ colonna Dettaglio e motore dei grafici disegnato con le primitive di Avalonia, s
 grafici propri (Ctrl+4); diario a tutta finestra e a schermo intero, con "Diario" nella barra; l'obiettivo di un gruppo si
 compone (quali abitudini contano, quante ne servono; schema 2.23); ogni abitudine e ogni gruppo si salva come modello; "Giorni del mese";
 unità proprie corrette da Configura; mappa dell'anno e grafici che si leggono da tastiera e col lettore di schermo.
-Centoquaranta difetti corretti strada facendo, elencati nel tracker (`DSK-*`).
+Centoquarantacinque difetti corretti strada facendo, elencati nel tracker (`DSK-*`).
 
 *Cosa ha insegnato*: i difetti peggiori non li trovava nessuna suite — li ha trovati l'app vera, aperta su una cartella vuota e
 usata da principiante. Il motore dei giorni di fila contava oggi come già perso (0 ogni mattina, da sempre); aprire
@@ -943,5 +943,5 @@ resto (logica, viste: nessun rilievo grave, quattro medi, cinque bassi). Ogni ri
 pesano corretti con un test prima rosso, tre infondati, i piccoli rimandati.
 
 *Non consegnato*: niente è stato visto a schermo su Windows e su Linux (`docs/CHECKLIST.md`, sezione 6) né sul Galaxy;
-promemoria, tolleranza e timer di riposo, pausa, "Cerca" unico, cambio della passphrase; 40 cose minori rimandate, in fondo al
+promemoria, tolleranza e timer di riposo, pausa, "Cerca" unico, cambio della passphrase; 41 cose minori rimandate, in fondo al
 documento delle scelte.
