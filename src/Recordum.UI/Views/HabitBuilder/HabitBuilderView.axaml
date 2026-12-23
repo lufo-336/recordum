@@ -405,11 +405,10 @@
           </StackPanel>
 
           <!-- ===== 3. Quando conta ===== -->
-          <StackPanel x:Name="WhenBlock" Classes="blockpanel">
+          <StackPanel x:Name="WhenBlock" Classes="blockpanel" IsVisible="{CompiledBinding ShowsSchedule}">
             <TextBlock Classes="block" Text="{x:Static res:Strings.Editor_Block_When}"/>
             <StackPanel>
               <TextBlock Classes="caption" Text="{x:Static res:Strings.Editor_Field_ScheduleType}"/>
-              <!-- Cinque tipi nello scope del creatore; Monthly/Custom restano in Configura. -->
               <ctl:ChoiceBox x:Name="ScheduleTypeBox" MinWidth="200" ItemsSource="{x:Static hb:HabitBuilderView.ScheduleTypes}"
                         AutomationProperties.Name="{x:Static res:Strings.Editor_Field_ScheduleType}"
                         SelectedItem="{CompiledBinding Schedule.ScheduleType, Mode=TwoWay}"
@@ -429,6 +428,21 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!-- Come su un calendario: sette per riga. -->
+            <StackPanel Spacing="4" IsVisible="{CompiledBinding Schedule.ScheduleType, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:ScheduleType.Monthly}}">
+              <ItemsControl x:Name="MonthDaysList" ItemsSource="{CompiledBinding Schedule.MonthDays}" HorizontalAlignment="Left">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ScheduleDayToggle">
+                    <ToggleButton Classes="pill" Content="{CompiledBinding Label}" Margin="0,0,4,4" MinWidth="40" HorizontalAlignment="Stretch"
+                                  IsChecked="{CompiledBinding IsSelected, Mode=TwoWay}"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="MonthDaysHelp" Classes="caption" Text="{CompiledBinding Schedule.MonthDaysHelp}"
+                         IsVisible="{CompiledBinding Schedule.MonthDaysHelp, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            </StackPanel>
 
             <StackPanel IsVisible="{CompiledBinding Schedule.ScheduleType, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:ScheduleType.WeeklyX}}">
               <TextBlock Classes="caption" Text="{x:Static res:Strings.Editor_Field_TimesPerWeek}"/>
@@ -500,6 +514,10 @@
               </WrapPanel>
             </StackPanel>
           </StackPanel>
+
+          <!-- Un modello salvato da un'abitudine può portare impostazioni che qui non si vedono: ci sono, e si dice dove stanno. -->
+          <TextBlock x:Name="BroughtByTemplate" Classes="caption" Text="{CompiledBinding BroughtByTemplate}"
+                     IsVisible="{CompiledBinding BroughtByTemplate, Converter={x:Static ObjectConverters.IsNotNull}}"/>
 
           <!-- GIO-21: tolleranza, timer di riposo e richiesta automatica si salvano ma nessun calcolo li legge: nascosti finché non
                funzionano. Restano qui perché un modello che li porta non li perda e un valore rifiutato si dica. -->

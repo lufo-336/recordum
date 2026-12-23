@@ -81,6 +81,72 @@ public class HabitBuilderViewTests
         return (node, metrics);
     }
 
+    /// <summary>Un'abitudine regolata in Configura, salvata come modello, personalizzata e creata: nel database arriva tutto, e il
+    /// creatore dice quello che non mostra.</summary>
+    [AvaloniaFact]
+    public async Task A_saved_habit_customized_reaches_the_database_with_all_its_settings()
+    {
+        using var _ = TestCulture.Pin();
+        Guid source, template;
+        using (var scope = Host.Provider.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            source = await sp.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+            {
+                Name = Unique("Craving"), NodeType = NodeType.Habit, HabitType = HabitType.Resistance, Color = "#27ae60", ResetTime = new TimeOnly(4, 30),
+            });
+            var configs = sp.GetRequiredService<IHabitConfigService>();
+            await configs.AddSegmentAsync(source, new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = source, Name = "Respira" });
+            await configs.UpsertAsync(source, c =>
+            {
+                (c.HasIntegratedTimer, c.TimerMode, c.SessionBaseTimer, c.NoteMarkerColor) = (true, TimerMode.Session, true, "#00aa55");
+            });
+            await sp.GetRequiredService<IHabitUiPrefsService>().UpdateAsync(source, p => p with { Strip = HomeStrip.None });
+            template = await sp.GetRequiredService<IHabitTemplateService>().CreateFromNodeAsync(source);
+        }
+        var o = await OpenAsync();
+        try
+        {
+            await o.Vm.LoadTemplateAsync(template);
+            Pump();
+            var line = Named<TextBlock>(o.View, "BroughtByTemplate");
+            line.IsEffectivelyVisible.Should().BeTrue();
+            line.Text.Should().Be("Dal modello arrivano anche: Inizio della giornata, Timer, Riga Home, Note. Si cambiano in Configura.");
+            var when = Named<StackPanel>(o.View, "WhenBlock");
+            when.IsEffectivelyVisible.Should().BeFalse("un'astinenza conta il tempo da sola: programma e giorni di fila non la riguardano");
+            Recordum.UI.Tests.ScreenshotProbeTests.Capture(o.Window, "builder-brought-by-template");
+
+            var name = Unique("Copia");
+            Named<TextBox>(o.View, "NameBox").Text = name;
+            Pump();
+            Click(o.Window, Named<Button>(o.View, "LaunchButton"));
+            await UntilAsync(() => o.Vm.CreatedHabitNodeId is not null);
+
+            using var scope = Host.Provider.CreateScope();
+            var sp = scope.ServiceProvider;
+            var id = o.Vm.CreatedHabitNodeId!.Value;
+            var node = await sp.GetRequiredService<IHabitNodeService>().GetAsync(id);
+            (node!.Name, node.HabitType, node.ResetTime).Should().Be((name, HabitType.Resistance, new TimeOnly(4, 30)));
+            var config = await sp.GetRequiredService<IHabitConfigService>().GetAsync(id);
+            (config!.HasIntegratedTimer, config.TimerMode, config.NoteMarkerColor).Should().Be((true, TimerMode.Session, "#00aa55"));
+            (await sp.GetRequiredService<IHabitConfigService>().ListSegmentsAsync(id)).Select(s => s.Name).Should().Equal("Respira");
+            (await sp.GetRequiredService<IHabitUiPrefsService>().GetAsync(id)).Strip.Should().Be(HomeStrip.None);
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task A_new_creator_has_nothing_hidden_to_declare()
+    {
+        var o = await OpenAsync();
+        try
+        {
+            Named<TextBlock>(o.View, "BroughtByTemplate").IsEffectivelyVisible.Should().BeFalse();
+            Named<StackPanel>(o.View, "WhenBlock").IsEffectivelyVisible.Should().BeTrue();
+        }
+        finally { o.Window.Close(); o.Scope.Dispose(); }
+    }
+
     // ---- 2.1 ----------------------------------------------------------------------------------------------
 
     [AvaloniaFact]

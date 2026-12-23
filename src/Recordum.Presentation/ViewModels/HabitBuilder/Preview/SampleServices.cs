@@ -40,6 +40,8 @@ internal static class SampleServices
     {
         public ValueTask<IReadOnlyList<int>> GetHourlyAsync(Guid habitNodeId, DateOnly fromDate,
             DateOnly toDate, CancellationToken ct = default) => new([]);
+        public ValueTask<IReadOnlyList<int>> GetMinutesOfDayAsync(Guid habitNodeId, DateOnly fromDate,
+            DateOnly toDate, CancellationToken ct = default) => new([]);
     }
 
     internal sealed class NoMetrics : IMetricDefinitionService

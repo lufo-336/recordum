@@ -127,4 +127,28 @@ public sealed class HourlyDistributionQueryServiceTests
         Assert.Equal(2, rows.Sum());
         await fx.DisposeAsync();
     }
+
+    /// <summary>I minuti sull'orologio di casa, con le stesse regole delle ore: niente registrazioni aggiunte dopo, l'inizio
+    /// di una sessione, il giorno locale come finestra.</summary>
+    [Fact]
+    public async Task The_minutes_of_the_day_follow_the_same_rules_as_the_hours()
+    {
+        var fx = new DbFixture(new FakeClock(new DateTimeOffset(2026, 8, 20, 6, 0, 0, TimeSpan.Zero), Plus2));
+        var habit = new HabitNode { Id = Guid.NewGuid(), NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "h" };
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            db.HabitNodes.Add(habit);
+            await db.SaveChangesAsync();
+        }
+        await RecordAt(fx, habit.Id, new DateTime(2026, 8, 18, 22, 30, 0, DateTimeKind.Utc));                       // il 19 alle 00:30
+        await RecordAt(fx, habit.Id, new DateTime(2026, 8, 19, 19, 50, 0, DateTimeKind.Utc));                       // il 19 alle 21:50
+        await RecordAt(fx, habit.Id, new DateTime(2026, 8, 19, 10, 0, 0, DateTimeKind.Utc), isRetroactive: true);   // un'ora segnaposto
+        await RecordAt(fx, habit.Id, new DateTime(2026, 8, 18, 12, 0, 0, DateTimeKind.Utc));                        // fuori dalla finestra
+
+        var minutes = await new HourlyDistributionQueryService(fx.Factory, fx.ResetTimes)
+            .GetMinutesOfDayAsync(habit.Id, new DateOnly(2026, 8, 19), new DateOnly(2026, 8, 19));
+
+        Assert.Equal([30, 21 * 60 + 50], minutes.Order());
+        await fx.DisposeAsync();
+    }
 }

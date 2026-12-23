@@ -239,11 +239,16 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         NotifyQuickAddRouting();
     }
 
+    /// <summary>Qualcuno ha chiesto questa colonna adesso (il suo pulsante, «Imposta un obiettivo…», un gruppo appena creato):
+    /// la vista la porta sotto gli occhi. Le colonne ritrovate aprendo un'abitudine non lo dicono.</summary>
+    public event EventHandler<HabitColumn>? ColumnOpened;
+
     private void OnColumnFlag(HabitColumn column, bool open)
     {
         if (open) { if (!_openOrder.Contains(column)) _openOrder.Add(column); }
         else { _openOrder.Remove(column); if (FocusedColumn == column) FocusedColumn = null; }
         if (_restoringColumns) return;
+        if (open) ColumnOpened?.Invoke(this, column);
         _ = PersistOpenColumnsAsync();      // legacy global (kept warm for brand-new habits)
         _ = PersistSubjectColumnsAsync();   // per-habit prefs (the authoritative set from now on)
         if (!open)
@@ -264,6 +269,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         _restoringColumns = true;
         try { IsConfiguraOpen = true; }
         finally { _restoringColumns = false; }
+        ColumnOpened?.Invoke(this, HabitColumn.Configura);
         await PersistSubjectColumnsAsync().ConfigureAwait(true);
         await LoadEditorAsync().ConfigureAwait(true);
     }
@@ -527,7 +533,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     /// <summary>Sotto il nome di un gruppo: quante abitudini contiene e a che ora comincia la sua giornata (quella del gruppo).</summary>
 #pragma warning disable CA1863 // CompositeFormat non vale la pena per una stringa a bassa frequenza
     public string GroupSubtitle => string.Format(System.Globalization.CultureInfo.CurrentCulture,
-        Resources.Strings.Group_Head_Subtitle, Panoramica.TotalChildren, _dayBoundary.ResetTime.ToString("t", System.Globalization.CultureInfo.CurrentCulture));
+        Panoramica.TotalChildren == 1 ? Resources.Strings.Group_Head_Subtitle_One : Resources.Strings.Group_Head_Subtitle, Panoramica.TotalChildren, _dayBoundary.ResetTime.ToString("t", System.Globalization.CultureInfo.CurrentCulture));
 
     /// <summary>"3 di 5": il numero grande in testa al gruppo.</summary>
     public string GroupProgressCount => string.Format(System.Globalization.CultureInfo.CurrentCulture,
@@ -971,7 +977,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         // before the parallel block because the lists must know the series names BEFORE they populate.
         var config = await _configs.GetAsync(node.Id, ct).ConfigureAwait(true);
         if (generation != _loadGeneration) return;
-        CompletionList.SeriesLabelsJson = config?.SeriesLabelsJson;
+        ShareWithLists(config);
         var metricsList = node.NodeType == NodeType.Group
             ? (IReadOnlyList<MetricDefinition>)Array.Empty<MetricDefinition>()
             : await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true);
@@ -1348,13 +1354,22 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
 
             // Obiettivo, unita', etichette di scala, ritmo e streak vivono nella fascia Oggi e nelle liste della
             // Cronologia: si rileggono, senza toccare il giorno scelto ne' i valori digitati nel quick-add.
-            CompletionList.SeriesLabelsJson = cfg?.SeriesLabelsJson;
-            // UX2A-8: l'elenco del periodo (Cronologia) porta le stesse etichette: senza, restava vecchio fino al prossimo evento.
-            PeriodRecords.Records.SeriesLabelsJson = cfg?.SeriesLabelsJson;
+            ShareWithLists(cfg);
             await Task.WhenAll(TodayStrip.LoadAsync(refreshed, _dayBoundary), Detail.LoadAsync(refreshed, _dayBoundary),
                 CompletionList.LoadAsync(refreshed.Id), Records.ReloadAsync(), PeriodRecords.ShowRangeAsync(Period.From, Period.To)).ConfigureAwait(true);
         }
         catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnHabitUpdatedEvent failed: {ex}"); }
+    }
+
+    /// <summary>Ciò che le righe prendono dalla configurazione, uguale per tutti gli elenchi (UX2A-8: quello dimenticato restava vecchio
+    /// fino al prossimo evento). Va dato prima di caricarli.</summary>
+    private void ShareWithLists(HabitConfig? config)
+    {
+        foreach (var list in new[] { CompletionList, Records.Records, PeriodRecords.Records })
+        {
+            list.SeriesLabelsJson = config?.SeriesLabelsJson;
+            list.LateHelp = StreakLabels.LateHelp(config);
+        }
     }
 
     private async Task<CalendarMarkers> LoadMarkersAsync(DateOnly from, DateOnly to, CancellationToken ct)

@@ -38,14 +38,14 @@ public class SectionSummaryTests : IDisposable
         new() { Id = Guid.NewGuid(), Name = "h", NodeType = NodeType.Habit, HabitType = type, ResetTime = reset };
 
     [Fact]
-    public async Task Scheduling_describes_the_schedule_and_says_custom_when_empty()
+    public async Task Scheduling_describes_the_schedule_and_says_when_no_day_is_chosen()
     {
         var sut = new SchedulingSectionViewModel(new FakeHabitConfigService());
         await sut.LoadAsync(Habit(), new HabitConfig { ScheduleType = ScheduleType.WeeklyX, ScheduleWeeklyTarget = 3 });
         sut.Summary.Should().Be("3 volte a settimana");
 
         await sut.LoadAsync(Habit(), new HabitConfig { ScheduleType = ScheduleType.SpecificDays, ScheduleDaysJson = null });
-        sut.Summary.Should().Be("Personalizzato");
+        sut.Summary.Should().Be("Nessun giorno scelto");
     }
 
     [Fact]
@@ -57,10 +57,10 @@ public class SectionSummaryTests : IDisposable
         var raised = new List<string?>();
         sut.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
-        sut.ScheduleType = ScheduleType.Monthly;
+        sut.ScheduleType = ScheduleType.Free;
 
         raised.Should().Contain(nameof(SectionViewModelBase.Summary));
-        sut.Summary.Should().Be("Ogni mese");
+        sut.Summary.Should().Be("Libera");
     }
 
     [Fact]

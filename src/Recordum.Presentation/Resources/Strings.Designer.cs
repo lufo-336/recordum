@@ -520,7 +520,6 @@ public static class Strings
     public static string Editor_Error_FixedDatesRequired => Get("Editor.Error.FixedDatesRequired");
     public static string Editor_ResetTime_Warning => Get("Editor.ResetTime.Warning");
     public static string Editor_Schedule_Monthly => Get("Editor.Schedule.Monthly");
-    public static string Editor_Schedule_Custom => Get("Editor.Schedule.Custom");
 
     // Editor sections
     public static string Editor_Section_Scheduling => Get("Editor.Section.Scheduling");
@@ -799,7 +798,6 @@ public static class Strings
     public static string Group_Together_ShowDays => Get("Group.Together.ShowDays");
     public static string Group_Together_ShowWeeks => Get("Group.Together.ShowWeeks");
     public static string Group_Map_Legend => Get("Group.Map.Legend");
-    public static string Editor_Summary_Custom => Get("Editor.Summary.Custom");
     public static string Editor_Summary_NoGoal => Get("Editor.Summary.NoGoal");
     public static string Editor_Summary_Inherited => Get("Editor.Summary.Inherited");
     public static string Editor_Summary_InheritedBare => Get("Editor.Summary.InheritedBare");
@@ -1455,6 +1453,18 @@ public static class Strings
     public static string Group_Figures_DaysWithSome => Get("Group.Figures.DaysWithSome");
     public static string Group_Figures_DaysWithChosen => Get("Group.Figures.DaysWithChosen");
     public static string Group_Figures_DaysWith => Get("Group.Figures.DaysWith");
+    public static string CompletionRow_AddedLater => Get("CompletionRow.AddedLater");
+    public static string CompletionRow_AddedLaterHelp => Get("CompletionRow.AddedLaterHelp");
+    public static string Figures_CurrentStreak_One => Get("Figures.CurrentStreak.One");
+    public static string Figures_CurrentStreakWeeks_One => Get("Figures.CurrentStreakWeeks.One");
+    public static string Figures_GoalStreak_One => Get("Figures.GoalStreak.One");
+    public static string Group_Figures_CompleteRun_One => Get("Group.Figures.CompleteRun.One");
+    public static string Group_Head_Subtitle_One => Get("Group.Head.Subtitle.One");
+    public static string Schedule_Monthly_One => Get("Schedule.Monthly.One");
+    public static string Schedule_NoDays => Get("Schedule.NoDays");
+    public static string Editor_Error_ScheduleDays => Get("Editor.Error.ScheduleDays");
+    public static string Editor_Schedule_MonthDays_Help => Get("Editor.Schedule.MonthDays.Help");
+    public static string HabitBuilder_BroughtByTemplate => Get("HabitBuilder.BroughtByTemplate");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

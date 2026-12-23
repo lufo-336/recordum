@@ -116,18 +116,36 @@ public sealed class ScheduleAdherenceTests
         // Nata giovedì 10: quattro giorni su sette di «3 volte» → 2, non 3.
         => WeeklyDays(3, 7, 13, December(10), new DateOnly(2026, 12, 10)).Should().Equal(10, 13);
 
+    /// <summary>«Tre volte a settimana» creata di sabato: in due giorni tre volte non ci stanno, e chiederne una lo stesso
+    /// giorno faceva leggere 0%, poi 50%, e lunedì 100% senza che nessuno avesse fatto altro.</summary>
+    [Fact]
+    public void The_week_a_habit_is_born_asks_for_its_part_from_the_first_day()
+    {
+        var rules = Rules(ScheduleType.WeeklyX, 3) with { HabitCreatedDate = new DateOnly(2026, 12, 12) };
+        DateOnly saturday = new(2026, 12, 12), sunday = new(2026, 12, 13), monday = new(2026, 12, 14);
+
+        Between(rules, 7, 12, [], saturday).Should().Be((0, 0));
+        Between(rules, 7, 12, December(12), saturday).Should().Be((1, 1));
+        Between(rules, 7, 13, December(12), sunday).Should().Be((1, 1));
+        Between(rules, 7, 14, December(12), monday).Should().Be((1, 1));
+        Between(rules, 7, 14, [], monday).Should().Be((1, 0), "la sua parte, una volta, non è stata fatta");
+        Between(rules, 7, 13, December(12, 13), sunday).Should().Be((2, 2), "farne di più non toglie niente");
+    }
+
     [Fact]
     public void The_days_and_the_count_tell_the_same_story()
     {
         var random = new Random(20261222);
-        for (var i = 0; i < 400; i++)
+        for (var i = 0; i < 800; i++)
         {
             var target = random.Next(1, 9);
             var today = new DateOnly(2026, 12, 7).AddDays(random.Next(0, 21));
-            var done = Enumerable.Range(0, 21).Select(d => new DateOnly(2026, 12, 7).AddDays(d)).Where(d => d <= today && random.Next(3) == 0).ToHashSet();
-            var days = ScheduleAdherence.WeeklyDays(target, Born, new DateOnly(2026, 12, 7), today, done).Where(d => d != today || done.Contains(d)).ToList();
-            var (expected, hit) = ScheduleAdherence.Between(new Evaluator(), Rules(ScheduleType.WeeklyX, target), new DateOnly(2026, 12, 7), today, done, today)!.Value;
-            days.Count(d => !done.Contains(d)).Should().Be(expected - hit, "{0} volte, fino al {1}: {2}", target, today, string.Join(' ', done.Select(d => d.Day)));
+            var born = i % 2 == 0 ? Born : new DateOnly(2026, 12, 7).AddDays(random.Next(0, today.DayNumber - new DateOnly(2026, 12, 7).DayNumber + 1));
+            var done = Enumerable.Range(0, 21).Select(d => new DateOnly(2026, 12, 7).AddDays(d)).Where(d => d >= born && d <= today && random.Next(3) == 0).ToHashSet();
+            var days = ScheduleAdherence.WeeklyDays(target, born, new DateOnly(2026, 12, 7), today, done).Where(d => d != today || done.Contains(d)).ToList();
+            var rules = Rules(ScheduleType.WeeklyX, target) with { HabitCreatedDate = born };
+            var (expected, hit) = ScheduleAdherence.Between(new Evaluator(), rules, new DateOnly(2026, 12, 7), today, done, today)!.Value;
+            days.Count(d => !done.Contains(d)).Should().Be(expected - hit, "{0} volte, nata il {1}, fino al {2}: {3}", target, born, today, string.Join(' ', done.Select(d => d.Day)));
         }
     }
 }

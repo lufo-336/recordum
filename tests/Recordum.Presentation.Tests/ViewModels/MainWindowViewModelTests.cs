@@ -83,11 +83,13 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void ShowHome_on_the_home_workspace_toggles_the_sidebar()
+    public async Task ShowHome_on_the_home_workspace_toggles_the_sidebar()
     {
         // Model A: ⌂ on Home collapses/expands the tree sidebar so an open habit's columns + focus can
         // fill the window. (Making the tree fill the window instead is via empty-click / closing tabs.)
-        var (sut, _) = CreateSut();
+        var d = await CreateDaySutAsync(HabitType.Action);
+        var sut = d.Sut;
+        await sut.Workspace.OpenSubjectAsync(d.Id, WorkspaceTabKind.Habit, "x", pin: true);
         sut.IsHomeWorkspace.Should().BeTrue();
         sut.Workspace.SidebarCollapsed.Should().BeFalse();
 
@@ -95,6 +97,19 @@ public class MainWindowViewModelTests
         sut.Workspace.SidebarCollapsed.Should().BeTrue();
 
         sut.ShowHomeCommand.Execute(null);
+        sut.Workspace.SidebarCollapsed.Should().BeFalse();
+    }
+
+    /// <summary>Senza un'abitudine aperta l'elenco è già a tutta finestra: premere «Oggi» non cambia niente a schermo, e non
+    /// deve nemmeno nasconderlo appena se ne apre una.</summary>
+    [Fact]
+    public void Today_on_the_full_list_does_not_hide_it_from_the_next_habit()
+    {
+        var (sut, _) = CreateSut();
+        sut.Workspace.ActiveSubjectTab.Should().BeNull();
+
+        sut.ShowHomeCommand.Execute(null);
+
         sut.Workspace.SidebarCollapsed.Should().BeFalse();
     }
 

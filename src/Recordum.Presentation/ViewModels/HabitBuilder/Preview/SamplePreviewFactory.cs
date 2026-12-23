@@ -35,8 +35,8 @@ public sealed class SamplePreviewFactory(IClock clock)
     }
 
     private static HomeRowPreviewModel BuildHomeRow(BuilderPreviewInput input) =>
-        HomeRowFor(input.Type, HomeRowPresentation.ResolveKeyFigure(input.Type, null, input.IsFreeSchedule, input.IsSessionCounter),
-            HomeRowPresentation.ResolveStrip(null), input.Name, input.Color, input.Icon, input.Fields);
+        HomeRowFor(input.Type, HomeRowPresentation.ResolveKeyFigure(input.Type, input.RowPrefs, input.IsFreeSchedule, input.IsSessionCounter),
+            HomeRowPresentation.ResolveStrip(input.RowPrefs), input.Name, input.Color, input.Icon, input.Fields);
 
     /// <summary>La riga Home con valore e striscia <b>scelti</b> (Configura: anteprima viva). Stessa logica del builder,
     /// che passa i suoi default; senza campi il valore del contatore e' senza unita'. Con <paramref name="sample"/> falso
@@ -118,8 +118,10 @@ public sealed class SamplePreviewFactory(IClock clock)
                     IsFreeSchedule = input.IsFreeSchedule,
                     CurrentStreak = input.IsFreeSchedule ? 0 : SampleStreak,
                     Pct30 = input.IsFreeSchedule ? 0 : 80,
-                    UsualHour = "08:00",
+                    UsualHour = new TimeOnly(8, 0).ToString("t", CultureInfo.CurrentCulture),
                 };
+            case HabitType.Counter when input.IsSessionCounter:
+                return null;   // il comando di una sessione è il cronometro: sta sotto «Registrazione»
             case HabitType.Counter:
                 var measured = FirstMeasured(input.Fields);
                 var counter = new CounterTodayContent(new SampleServices.NoCompletions(), new SampleServices.NoMetrics(),
@@ -147,7 +149,7 @@ public sealed class SamplePreviewFactory(IClock clock)
                 var resistance = new ResistanceTodayContent(new SampleServices.NoAbstinence(), _clock, NullTickSourceFactory.Instance)
                 {
                     Status = AbstinenceStatus.Abstaining,
-                    AttemptsLast90Days = 1,
+                    AttemptsLast90Days = 2,
                 };
                 // Set, never Start(): a ticking source in a preview would both leak and
                 // contradict the determinism the sample data is built on (spec §3, constraint 3).
@@ -176,6 +178,7 @@ public sealed class SamplePreviewFactory(IClock clock)
             HabitType.Journal => input.JournalGesture == JournalPrimaryGesture.QuickNote
                 ? RecordingPreviewKind.QuickNote
                 : RecordingPreviewKind.Diary,
+            HabitType.Counter when input.IsSessionCounter => RecordingPreviewKind.Session,
             HabitType.Counter when input.CountsOccurrences => RecordingPreviewKind.Tap,
             HabitType.Counter or HabitType.State => RecordingPreviewKind.Fields,
             _ => RecordingPreviewKind.Done,

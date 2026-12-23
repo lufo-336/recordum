@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitScreen;
 
@@ -14,31 +15,17 @@ public sealed partial class SchedulingSectionViewModel(IHabitConfigService confi
 {
     public override string Title => Strings.Editor_Section_Scheduling;
 
-    public override string Summary
+    public override string Summary => ScheduleText.Describe(new HabitConfig
     {
-        get
-        {
-            var text = ScheduleText.Describe(new HabitConfig
-            {
-                ScheduleType = ScheduleType, ScheduleDaysJson = ScheduleDaysJson,
-                ScheduleWeeklyTarget = ScheduleWeeklyTarget, ScheduleEveryXDays = ScheduleEveryXDays,
-            }, CultureInfo.CurrentCulture);
-            return string.IsNullOrEmpty(text) ? Strings.Editor_Summary_Custom : text;
-        }
-    }
-
-    // Ordered day keys matching ScheduleEvaluator's 3-letter convention.
-    private static readonly (string Key, string Label)[] DayDefinitions =
-    [
-        ("Mon", "Mon"), ("Tue", "Tue"), ("Wed", "Wed"), ("Thu", "Thu"),
-        ("Fri", "Fri"), ("Sat", "Sat"), ("Sun", "Sun")
-    ];
+        ScheduleType = ScheduleType, ScheduleDaysJson = ScheduleDaysJson, ScheduleMonthlyDaysJson = ScheduleMonthlyDaysJson,
+        ScheduleWeeklyTarget = ScheduleWeeklyTarget, ScheduleEveryXDays = ScheduleEveryXDays,
+    }, CultureInfo.CurrentCulture);
 
     private readonly IHabitConfigService _configs = configs;
     private bool _loading;
     internal Guid NodeId { get; private set; }
 
-    public IReadOnlyList<ScheduleType> AvailableScheduleTypes { get; } = Enum.GetValues<ScheduleType>();
+    public IReadOnlyList<ScheduleType> AvailableScheduleTypes { get; } = ScheduleChoices.All;
     public bool IsFree => ScheduleType == ScheduleType.Free;
     public string? HelpText => IsFree ? Strings.Schedule_Free_Help : null;
 
@@ -46,14 +33,20 @@ public sealed partial class SchedulingSectionViewModel(IHabitConfigService confi
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] private string? _scheduleDaysJson;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] private int? _scheduleWeeklyTarget;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] private int? _scheduleEveryXDays;
-    [ObservableProperty] private string? _scheduleMonthlyDaysJson;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary), nameof(MonthDaysHelp))] private string? _scheduleMonthlyDaysJson;
 
     /// <summary>
     /// Seven day toggles (Mon..Sun) bound by the view when ScheduleType == SpecificDays.
     /// Each toggle's IsSelected change re-serialises ScheduleDaysJson and persists.
     /// </summary>
     public IReadOnlyList<DayToggleViewModel> DayOptions { get; } =
-        DayDefinitions.Select(d => new DayToggleViewModel(d.Key, d.Label)).ToList();
+        ScheduleChoices.WeekDays.Select(d => new DayToggleViewModel(d.Key, d.Label)).ToList();
+
+    /// <summary>I giorni del mese, da spuntare con «Giorni del mese»: senza, l'abitudine non sarebbe mai prevista.</summary>
+    public IReadOnlyList<DayToggleViewModel> MonthDayOptions { get; } =
+        ScheduleChoices.MonthDays.Select(d => new DayToggleViewModel(d, d)).ToList();
+
+    public string? MonthDaysHelp => ScheduleChoices.MonthDaysHelp(ScheduleChoices.ReadMonthDays(ScheduleMonthlyDaysJson));
 
     public Task LoadAsync(HabitNode node, HabitConfig? cfg)
     {
@@ -61,20 +54,14 @@ public sealed partial class SchedulingSectionViewModel(IHabitConfigService confi
         try
         {
             NodeId = node.Id;
-            ScheduleType = cfg?.ScheduleType ?? ScheduleType.Daily;
+            ScheduleType = ScheduleChoices.Read(cfg?.ScheduleType ?? ScheduleType.Daily);
             ScheduleDaysJson = cfg?.ScheduleDaysJson;
             ScheduleWeeklyTarget = cfg?.ScheduleWeeklyTarget;
             ScheduleEveryXDays = cfg?.ScheduleEveryXDays;
             ScheduleMonthlyDaysJson = cfg?.ScheduleMonthlyDaysJson;
 
-            // Parse and apply day selections.
-            var selected = ParseDays(cfg?.ScheduleDaysJson);
-            foreach (var day in DayOptions)
-            {
-                day.IsSelectedChanged -= OnDayIsSelectedChanged;
-                day.IsSelected = selected.Contains(day.DayKey);
-                day.IsSelectedChanged += OnDayIsSelectedChanged;
-            }
+            Tick(DayOptions, ParseDays(cfg?.ScheduleDaysJson), OnDayIsSelectedChanged);
+            Tick(MonthDayOptions, ScheduleChoices.ReadMonthDays(cfg?.ScheduleMonthlyDaysJson).Select(d => ScheduleChoices.MonthDays[d - 1]).ToHashSet(), OnMonthDayIsSelectedChanged);
         }
         finally { _loading = false; }
         return Task.CompletedTask;
@@ -84,78 +71,66 @@ public sealed partial class SchedulingSectionViewModel(IHabitConfigService confi
     public override bool IsApplicable(NodeType node, HabitType? habit)
         => node == NodeType.Habit && habit != HabitType.Resistance;
 
-    partial void OnScheduleTypeChanged(ScheduleType value)
+    private static void Tick(IReadOnlyList<DayToggleViewModel> days, HashSet<string> chosen, EventHandler changed)
     {
-        if (_loading || NodeId == Guid.Empty) return;
-        // Il tipo si salva solo con il suo parametro (ValidateCrossFields): senza, errore del ViewModel e non salvato;
-        // quando il parametro arriva, lo salva insieme al tipo (sotto), cosi' DB e schermata non divergono.
-        if (value == ScheduleType.WeeklyX && ScheduleWeeklyTarget is null or <= 0)
+        foreach (var day in days)
         {
-            ErrorMessage = Strings.Editor_Error_WeeklyTargetPositive;
-            Status = EditorStatus.Error;
-            return;
+            day.IsSelectedChanged -= changed;
+            day.IsSelected = chosen.Contains(day.DayKey);
+            day.IsSelectedChanged += changed;
         }
-        if (value == ScheduleType.EveryXDays && ScheduleEveryXDays is null or <= 0)
-        {
-            ErrorMessage = Strings.Editor_Error_EveryXDaysPositive;
-            Status = EditorStatus.Error;
-            return;
-        }
-        _ = ApplyAsync(() => _configs.UpsertAsync(NodeId, c => c.ScheduleType = value).AsTask());
     }
 
-    partial void OnScheduleDaysJsonChanged(string? value)
-    {
-        if (_loading || NodeId == Guid.Empty) return;
-        _ = ApplyAsync(() => _configs.UpsertAsync(NodeId, c => c.ScheduleDaysJson = value).AsTask());
-    }
+    partial void OnScheduleTypeChanged(ScheduleType value) => Save();
+    partial void OnScheduleWeeklyTargetChanged(int? value) => Save();
+    partial void OnScheduleEveryXDaysChanged(int? value) => Save();
 
-    partial void OnScheduleWeeklyTargetChanged(int? value)
-    {
-        if (_loading || NodeId == Guid.Empty) return;
-        if (ScheduleType == ScheduleType.WeeklyX && (value is null or <= 0))
-        {
-            ErrorMessage = Strings.Editor_Error_WeeklyTargetPositive;
-            Status = EditorStatus.Error;
-            return;
-        }
-        _ = ApplyAsync(() => _configs.UpsertAsync(NodeId, c => { c.ScheduleType = ScheduleType; c.ScheduleWeeklyTarget = value; }).AsTask());
-    }
-
-    partial void OnScheduleEveryXDaysChanged(int? value)
-    {
-        if (_loading || NodeId == Guid.Empty) return;
-        if (ScheduleType == ScheduleType.EveryXDays && (value is null or <= 0))
-        {
-            ErrorMessage = Strings.Editor_Error_EveryXDaysPositive;
-            Status = EditorStatus.Error;
-            return;
-        }
-        _ = ApplyAsync(() => _configs.UpsertAsync(NodeId, c => { c.ScheduleType = ScheduleType; c.ScheduleEveryXDays = value; }).AsTask());
-    }
-
-    partial void OnScheduleMonthlyDaysJsonChanged(string? value)
-    {
-        if (_loading || NodeId == Guid.Empty) return;
-        _ = ApplyAsync(() => _configs.UpsertAsync(NodeId, c => c.ScheduleMonthlyDaysJson = value).AsTask());
-    }
-
-    // Called when any DayToggleViewModel.IsSelected changes (hooked during LoadAsync).
     private void OnDayIsSelectedChanged(object? sender, EventArgs e)
     {
-        if (_loading || NodeId == Guid.Empty) return;
-        var selected = DayOptions
-            .Where(d => d.IsSelected)
-            .Select(d => d.DayKey)
-            .ToArray();
-        var json = selected.Length > 0
-            ? JsonSerializer.Serialize(selected)
-            : null;
-        _loading = true;
-        try { ScheduleDaysJson = json; }
-        finally { _loading = false; }
-        _ = ApplyAsync(() => _configs.UpsertAsync(NodeId, c => c.ScheduleDaysJson = json).AsTask());
+        string[] chosen = [.. DayOptions.Where(d => d.IsSelected).Select(d => d.DayKey)];
+        ScheduleDaysJson = chosen.Length > 0 ? JsonSerializer.Serialize(chosen) : null;
+        Save();
     }
+
+    private void OnMonthDayIsSelectedChanged(object? sender, EventArgs e)
+    {
+        ScheduleMonthlyDaysJson = ScheduleChoices.WriteMonthDays(MonthDayOptions.Where(d => d.IsSelected).Select(d => int.Parse(d.DayKey, CultureInfo.InvariantCulture)));
+        Save();
+    }
+
+    // Il programma si salva solo con quello che gli serve per voler dire qualcosa: senza, si dice che cosa manca e resta quello
+    // di prima; quando arriva, vanno insieme, così il database e la schermata non divergono.
+    private void Save()
+    {
+        if (_loading || NodeId == Guid.Empty) return;
+        if (Missing() is { } missing)
+        {
+            ErrorMessage = missing;
+            Status = EditorStatus.Error;
+            return;
+        }
+        var (type, days, weekly, everyX, monthly) = (ScheduleType, ScheduleDaysJson, ScheduleWeeklyTarget, ScheduleEveryXDays, ScheduleMonthlyDaysJson);
+        _ = ApplyAsync(() => _configs.UpsertAsync(NodeId, c =>
+        {
+            c.ScheduleType = type;
+            switch (type)
+            {
+                case ScheduleType.SpecificDays: c.ScheduleDaysJson = days; break;
+                case ScheduleType.WeeklyX: c.ScheduleWeeklyTarget = weekly; break;
+                case ScheduleType.EveryXDays: c.ScheduleEveryXDays = everyX; break;
+                case ScheduleType.Monthly: c.ScheduleMonthlyDaysJson = monthly; break;
+            }
+        }).AsTask());
+    }
+
+    private string? Missing() => ScheduleType switch
+    {
+        ScheduleType.WeeklyX when ScheduleWeeklyTarget is null or <= 0 => Strings.Editor_Error_WeeklyTargetPositive,
+        ScheduleType.EveryXDays when ScheduleEveryXDays is null or <= 0 => Strings.Editor_Error_EveryXDaysPositive,
+        ScheduleType.SpecificDays when ScheduleDaysJson is null => Strings.Editor_Error_ScheduleDays,
+        ScheduleType.Monthly when ScheduleMonthlyDaysJson is null => Strings.Editor_Error_ScheduleDays,
+        _ => null,
+    };
 
     private static HashSet<string> ParseDays(string? json)
     {

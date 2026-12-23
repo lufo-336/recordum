@@ -3,6 +3,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Time;
 
 namespace Recordum.Data.Services.Aggregators;
@@ -66,7 +67,8 @@ public sealed class SchedulingAwareStreakAggregator(
         var timeline = new HabitConfigTimeline(cfg, history, dayBoundary);
         var habitCreatedDate = dayBoundary.DayOf(habitNode.CreatedAt);
 
-        var heatmap = await completions.GetHeatmapAsync(habitNodeId, fromDate, toDate, ct).ConfigureAwait(false);
+        // Dal lunedì: una settimana tagliata dalla finestra si giudica intera.
+        var heatmap = await completions.GetHeatmapAsync(habitNodeId, ScheduleAdherence.MondayOf(fromDate), toDate, ct).ConfigureAwait(false);
         var dailyLive = heatmap.ToDictionary(c => c.Date, c => c.Count - c.RetroactiveCount);
         var dailyAll = heatmap.ToDictionary(c => c.Date, c => c.Count);
 
@@ -243,16 +245,18 @@ public sealed class SchedulingAwareStreakAggregator(
         DateOnly day, HabitConfig cfg, IReadOnlyDictionary<DateOnly, int> daily, DateOnly createdDate, DateOnly today)
     {
         if (cfg.StreakMode != StreakMode.Weekly && cfg.StreakMode != StreakMode.Both) return null;
-        var target = cfg.ScheduleWeeklyTarget ?? 1;
-        // ISO week boundaries: Monday..Sunday.
-        var dow = ((int)day.DayOfWeek + 6) % 7; // Mon=0
-        var weekStart = day.AddDays(-dow);
+        var weekStart = ScheduleAdherence.MondayOf(day);
         var weekEnd = weekStart.AddDays(6);
+        if (createdDate > weekEnd) return null;   // prima di nascere non ci sono settimane
+        // La settimana in cui nasce chiede solo la sua parte; di domenica può non chiedere niente, e allora vale solo se è fatta.
+        var first = weekStart < createdDate ? createdDate : weekStart;
+        var share = ScheduleAdherence.WeekShare(cfg.ScheduleWeeklyTarget ?? 1, first);
         var completionsSoFar = 0;
-        for (var d = weekStart; d <= day; d = d.AddDays(1))
-            if (d >= createdDate) completionsSoFar += daily.GetValueOrDefault(d, 0);
+        for (var d = first; d <= day; d = d.AddDays(1))
+            completionsSoFar += daily.GetValueOrDefault(d, 0);
         // La settimana in corso si giudica a oggi: raggiunto il numero vale subito, come vale subito il giorno fatto. Contando
         // «entrambe» il numero sono giorni, e una settimana raggiunta il venerdì non ne deve aggiungere uno che sabato sparisce.
-        return new WeeklyPeriodState(target, completionsSoFar, day == weekEnd || (day == today && cfg.StreakMode == StreakMode.Weekly));
+        var closes = day == weekEnd || (day == today && cfg.StreakMode == StreakMode.Weekly);
+        return new WeeklyPeriodState(Math.Max(1, share), completionsSoFar, closes && (share > 0 || completionsSoFar > 0));
     }
 }

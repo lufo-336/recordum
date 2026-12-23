@@ -11,6 +11,15 @@
       <Setter Property="Padding" Value="10,3"/>
       <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
     </Style>
+    <!-- Cornice, spunta e «×» distinguono una serie dall'altra. Una quantità al giorno è una riga sola: casella e basta. -->
+    <Style Selector="Border#SeriesFrame">
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Border#SeriesFrame.series">
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="6"/>
+      <Setter Property="Margin" Value="0,0,0,6"/>
+    </Style>
     <Style Selector="Button.chip.selected">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
       <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
@@ -55,13 +64,15 @@
     <ItemsControl x:Name="Rows" ItemsSource="{CompiledBinding Series}" Margin="0,0,0,8">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="qa:SeriesRowViewModel">
-          <Border BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}" Padding="6" Margin="0,0,0,6"
+          <Border x:Name="SeriesFrame" BorderBrush="{DynamicResource Brush.Border}"
+                  Classes.series="{CompiledBinding #Root.((qa:CounterSeriesQuickAddViewModel)DataContext).IsRepeatable}"
                   CornerRadius="3" IsVisible="{CompiledBinding IsVisibleRow}">
             <Grid ColumnDefinitions="Auto,*,Auto">
               <!-- Marcatore di validita': pieno se una cella ha un valore, spento altrimenti (spec D6). -->
-              <Path Grid.Column="0" Width="14" Height="14" Margin="0,6,6,0" VerticalAlignment="Top" Stretch="Uniform"
+              <Path x:Name="ValidMark" Grid.Column="0" Width="14" Height="14" Margin="0,6,6,0" VerticalAlignment="Top" Stretch="Uniform"
                     Stroke="{DynamicResource Brush.Accent}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
-                    Data="{StaticResource Icon.CheckCircle}" Opacity="{CompiledBinding IsValid, Converter={x:Static v:SeriesQuickAddView.ValidityOpacity}}"/>
+                    Data="{StaticResource Icon.CheckCircle}" Opacity="{CompiledBinding IsValid, Converter={x:Static v:SeriesQuickAddView.ValidityOpacity}}"
+                    IsVisible="{CompiledBinding #Root.((qa:CounterSeriesQuickAddViewModel)DataContext).IsRepeatable}"/>
               <ItemsControl Grid.Column="1" ItemsSource="{CompiledBinding Cells}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -75,6 +86,7 @@
               <!-- Togli serie: spento (CanRemoveSeries) quando ne resta una sola. -->
               <Button x:Name="RemoveButton" Grid.Column="2" Width="24" Height="24" Padding="0" VerticalAlignment="Top"
                       Background="Transparent" BorderThickness="0"
+                      IsVisible="{CompiledBinding #Root.((qa:CounterSeriesQuickAddViewModel)DataContext).IsRepeatable}"
                       ToolTip.Tip="{x:Static res:Strings.HabitScreen_QuickAdd_RemoveSeries}"
                       AutomationProperties.Name="{x:Static res:Strings.HabitScreen_QuickAdd_RemoveSeries}"
                       Command="{CompiledBinding #Root.((qa:CounterSeriesQuickAddViewModel)DataContext).RemoveSeriesCommand}"

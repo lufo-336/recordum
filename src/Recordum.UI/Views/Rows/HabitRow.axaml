@@ -87,7 +87,7 @@
           <Panel Grid.Column="2" VerticalAlignment="Center">
             <TextBlock Text="{CompiledBinding Name}"
                        FontSize="{StaticResource FontSize.Body}" FontWeight="Medium"
-                       TextTrimming="CharacterEllipsis"
+                       TextTrimming="CharacterEllipsis" beh:TrimmedText.ShowsTip="True"
                        Foreground="{DynamicResource Brush.Text}"
                        IsVisible="{CompiledBinding !IsRenaming}"/>
             <TextBox Text="{CompiledBinding PendingName, Mode=TwoWay}"

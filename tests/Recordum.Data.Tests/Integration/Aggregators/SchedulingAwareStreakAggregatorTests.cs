@@ -654,6 +654,49 @@ public sealed class SchedulingAwareStreakAggregatorTests
         Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 28, 9, 0, 0)));   // martedì dopo
     }
 
+    /// <summary>La settimana in cui un'abitudine nasce chiede solo la sua parte: chi comincia di giovedì con «tre volte a settimana»
+    /// e ne fa due su quattro giorni ha una settimana, non zero.</summary>
+    [Theory]
+    [InlineData(9, "X.X.", 1)]     // giovedì: due volte bastano
+    [InlineData(9, "X...", 0)]     // e una no
+    [InlineData(11, "X.", 1)]      // sabato: una
+    [InlineData(12, "X", 1)]       // domenica
+    [InlineData(12, ".", 0)]       // domenica senza farla: niente da contare, e niente di perso
+    public async Task The_week_a_habit_is_born_is_a_week_when_it_has_its_part(int day, string pattern, int weeks)
+    {
+        var born = new DateOnly(2026, 4, day);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.WeeklyX, StreakMode.Weekly, StreakRecovery.None, born, weeklyTarget: 3);
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, born, pattern);
+        Assert.Equal((weeks, weeks), await CurrentAsync(fx, aggr, habitId, born, new DateTime(2026, 4, 13, 9, 0, 0)));   // lunedì
+        await SeedCompletionsAsync(fx, habitId, new DateOnly(2026, 4, 13), "XXX");
+        Assert.Equal((weeks + 1, 1), await CurrentAsync(fx, aggr, habitId, born, new DateTime(2026, 4, 20, 9, 0, 0)));   // e il lunedì dopo
+    }
+
+    /// <summary>Contando anche i giorni, la domenica della prima settimana non interrompe chi li ha fatti tutti.</summary>
+    [Fact]
+    public async Task Counting_both_the_first_sunday_does_not_break_who_did_every_day()
+    {
+        var saturday = new DateOnly(2026, 4, 11);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.Daily, StreakMode.Both, StreakRecovery.None, saturday, weeklyTarget: 3);
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, saturday, "XXX");
+        Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, saturday, new DateTime(2026, 4, 13, 20, 0, 0)));
+    }
+
+    /// <summary>La Home legge l'ultimo anno, che comincia un giorno qualsiasi: la settimana tagliata conta anche quello che è
+    /// stato fatto prima del taglio.</summary>
+    [Fact]
+    public async Task A_window_that_opens_midweek_knows_what_was_done_before()
+    {
+        var monday = new DateOnly(2026, 4, 6);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.WeeklyX, StreakMode.Weekly, StreakRecovery.None, monday, weeklyTarget: 3);
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, monday, "XXX....XXX....");
+        var run = Assert.Single(await aggr.GetHistoryAsync(habitId, new DateOnly(2026, 4, 9), new DateOnly(2026, 4, 19)));
+        Assert.Equal(2, run.Length);
+    }
+
     /// <summary>Contando sia i giorni sia le settimane il numero sono giorni: la settimana raggiunta prima non ne aggiunge uno di passaggio.</summary>
     [Fact]
     public async Task Counting_both_a_week_reached_early_adds_no_passing_day()

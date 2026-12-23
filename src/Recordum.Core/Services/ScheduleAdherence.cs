@@ -37,7 +37,7 @@ public static class ScheduleAdherence
         {
             var sunday = monday.AddDays(6);
             var first = monday < start ? start : monday;
-            var missing = (int)Math.Round(target * (sunday.DayNumber - first.DayNumber + 1) / 7.0, MidpointRounding.AwayFromZero);
+            var missing = WeekShare(target, first);
             for (var d = first; d <= sunday && d <= to; d = d.AddDays(1))
             {
                 if (!done.Contains(d) && missing <= sunday.DayNumber - d.DayNumber) continue;
@@ -49,6 +49,14 @@ public static class ScheduleAdherence
 
     /// <summary>Le settimane di «N volte a settimana» vanno dal lunedì alla domenica, qualunque sia la lingua.</summary>
     public static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+
+    /// <summary>Quante volte la settimana chiede a chi comincia da <paramref name="first"/>: tutte da lunedì, la parte dei giorni che
+    /// restano da un altro giorno (di domenica anche nessuna).</summary>
+    public static int WeekShare(int target, DateOnly first)
+    {
+        var days = 7 - ((int)first.DayOfWeek + 6) % 7;
+        return (int)Math.Round(target * days / 7.0, MidpointRounding.AwayFromZero);
+    }
 
     private static (int, int) ByDay(
         IScheduleEvaluator scheduler, ScheduledRules rules, DateOnly from, DateOnly to, IReadOnlySet<DateOnly> done, DateOnly today)
@@ -81,7 +89,7 @@ public static class ScheduleAdherence
             {
                 // La settimana in corso: è perso solo ciò che non ci sta più nei giorni che restano.
                 var left = sunday.DayNumber - today.DayNumber + (done.Contains(today) ? 0 : 1);
-                asked = times + Math.Max(0, target - times - left);
+                asked = times + Math.Max(0, WeekShare(target, first) - times - left);
             }
             else
             {

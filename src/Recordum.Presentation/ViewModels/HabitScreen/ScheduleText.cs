@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 
 namespace Recordum.Presentation.ViewModels.HabitScreen;
@@ -22,11 +23,12 @@ public static class ScheduleText
         if (config is null) return Strings.Schedule_Daily;
         return config.ScheduleType switch
         {
-            ScheduleType.Daily => Strings.Schedule_Daily,
+            ScheduleType.Daily or ScheduleType.Custom => Strings.Schedule_Daily,
             ScheduleType.SpecificDays => Days(config.ScheduleDaysJson, culture),
             ScheduleType.WeeklyX => TimesAWeek(config.ScheduleWeeklyTarget ?? 0, culture),
-            ScheduleType.EveryXDays => Format(Strings.Schedule_EveryXDays, config.ScheduleEveryXDays ?? 0, culture),
-            ScheduleType.Monthly => Strings.Schedule_Monthly,
+            ScheduleType.EveryXDays when config.ScheduleEveryXDays is null or <= 1 => Strings.Schedule_Daily,
+            ScheduleType.EveryXDays => Format(Strings.Schedule_EveryXDays, config.ScheduleEveryXDays.Value, culture),
+            ScheduleType.Monthly => MonthDays(config.ScheduleMonthlyDaysJson, culture),
             ScheduleType.Free => Strings.Schedule_Free_Short,
             _ => string.Empty,
         };
@@ -38,14 +40,23 @@ public static class ScheduleText
     /// <summary>Quante volte a settimana chiede il programma; null quando non si conta a settimane (ogni tot giorni, ogni mese, libera).</summary>
     public static int? PerWeek(HabitConfig? config) => config?.ScheduleType switch
     {
-        null or ScheduleType.Daily => 7,
+        null or ScheduleType.Daily or ScheduleType.Custom => 7,
         ScheduleType.SpecificDays => Chosen(config.ScheduleDaysJson).Count(),
         ScheduleType.WeeklyX => config.ScheduleWeeklyTarget,
         _ => null,
     };
 
     private static string Days(string? json, CultureInfo culture)
-        => string.Join(", ", Chosen(json).Select(day => culture.DateTimeFormat.GetAbbreviatedDayName(day)));
+        => string.Join(", ", Chosen(json).Select(day => culture.DateTimeFormat.GetAbbreviatedDayName(day))) is { Length: > 0 } days ? days : Strings.Schedule_NoDays;
+
+#pragma warning disable CA1863 // CompositeFormat caching not worth complexity for low-frequency UI strings
+    private static string MonthDays(string? json, CultureInfo culture)
+    {
+        var days = ScheduleChoices.ReadMonthDays(json);
+        return days.Count == 0 ? Strings.Schedule_NoDays
+            : string.Format(culture, days.Count == 1 ? Strings.Schedule_Monthly_One : Strings.Schedule_Monthly, string.Join(", ", days));
+    }
+#pragma warning restore CA1863
 
     private static IEnumerable<DayOfWeek> Chosen(string? json)
     {

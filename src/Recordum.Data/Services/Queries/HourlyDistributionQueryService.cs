@@ -11,6 +11,15 @@ public sealed class HourlyDistributionQueryService(
     public async ValueTask<IReadOnlyList<int>> GetHourlyAsync(
         Guid habitNodeId, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default)
     {
+        var buckets = new int[24];
+        foreach (var minute in await GetMinutesOfDayAsync(habitNodeId, fromDate, toDate, ct).ConfigureAwait(false))
+            buckets[minute / 60]++;
+        return buckets;
+    }
+
+    public async ValueTask<IReadOnlyList<int>> GetMinutesOfDayAsync(
+        Guid habitNodeId, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default)
+    {
         var day = await resetTimes.GetDayBoundaryAsync(habitNodeId, ct).ConfigureAwait(false);
         var (from, toExclusive) = day.RangeOf(fromDate, toDate);
         var fromMs = from.ToUnixTimeMilliseconds();
@@ -24,15 +33,13 @@ public sealed class HourlyDistributionQueryService(
             .Select(c => c.StartedAtMs ?? c.CompletedAtMs)
             .ToListAsync(ct).ConfigureAwait(false);
 
-        // Il bucket resta l'ora locale REALE dell'orologio, non spostata dal reset_time: "di solito
-        // verso le 20:00" parla dell'orologio da parete, non del giorno di appartenenza. Il confine
-        // decide quali registrazioni entrano nella finestra (sopra), non in quale ora cadono.
-        var buckets = new int[24];
-        foreach (var ms in timestamps)
+        // L'ora locale REALE dell'orologio, non spostata dal reset_time: "di solito verso le 20:00" parla
+        // dell'orologio da parete, non del giorno di appartenenza. Il confine decide quali registrazioni
+        // entrano nella finestra (sopra), non in quale ora cadono.
+        return timestamps.ConvertAll(ms =>
         {
             var local = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(ms), day.TimeZone);
-            buckets[local.Hour]++;
-        }
-        return buckets;
+            return local.Hour * 60 + local.Minute;
+        });
     }
 }

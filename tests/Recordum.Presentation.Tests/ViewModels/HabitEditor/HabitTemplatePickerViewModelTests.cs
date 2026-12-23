@@ -446,10 +446,28 @@ public sealed class HabitTemplatePickerTemplateTests : IDisposable
         sut.Selected = Card(sut, id);
         await sut.DetailLoad;
         sut.Detail!.HomeRow!.Name.Should().Be("Lettura serale");
+    }
+
+    /// <summary>«Usa» passava dal creatore, che non conosce tutto ciò che un'abitudine può avere: l'inizio della giornata, il
+    /// cronometro e l'obiettivo di un'azione si perdevano senza dirlo.</summary>
+    [Fact]
+    public async Task Use_on_my_template_makes_the_habit_exactly_as_it_was_saved()
+    {
+        Pin("it-IT");
+        var id = await _templates.CreateAsync(new HabitTemplate
+        {
+            Name = "Palestra", PayloadJson = """{"node":{"name":"Palestra","node_type":"Habit","habit_type":"Action","reset_time":"04:00"},"goal":{"target":3,"period_type":"Rolling","rolling_days":7,"metric":-1}}""",
+        });
+        var parent = Guid.NewGuid();
+        var sut = await LoadedAsync(parent);
+        sut.Selected = Card(sut, id);
 
         await sut.UseSelectedCommand.ExecuteAsync(null);
 
-        _composed.Requests.Should().ContainSingle().Which.Node.Name.Should().Be("Lettura serale");
+        var call = _templates.InstantiateCalls.Should().ContainSingle().Subject;
+        (call.TemplateId, call.ParentId).Should().Be((id, parent));
+        sut.CreatedHabitNodeId.Should().Be(call.NewNodeId);
+        _composed.Requests.Should().BeEmpty();
     }
 
     [Fact]

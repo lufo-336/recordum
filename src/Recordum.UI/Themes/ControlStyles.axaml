@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Recordum.UI.Controls">
 
     <!--
     Stili globali (F1 Task 2). A differenza di BaseStyles.xaml in WPF (1046 righe, quasi tutte
@@ -140,6 +141,10 @@
           </Border>
         </ControlTemplate>
       </Setter>
+    </Style>
+    <!-- Sul telefono si tocca col dito: i giorni stanno uno accanto all'altro e uno sotto l'altro. -->
+    <Style Selector="ToggleButton.pill[(c|HomeRowsMetrics.Touch)=True]">
+      <Setter Property="MinHeight" Value="{x:Static c:HomeRowsMetrics.TouchTarget}"/>
     </Style>
     <Style Selector="ToggleButton.pill:pointerover">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>

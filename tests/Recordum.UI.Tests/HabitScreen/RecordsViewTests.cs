@@ -115,6 +115,32 @@ public class RecordsViewTests
         finally { o.Window.Close(); }
     }
 
+    /// <summary>«0 giorni di fila» accanto a un giorno pieno: la riga di una registrazione aggiunta un altro giorno lo dice, senza
+    /// inventare un'ora, e passandoci sopra spiega che cosa vale.</summary>
+    [AvaloniaFact]
+    public async Task A_record_added_later_says_so_and_explains_itself()
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync(HabitType.Action, async (scope, id) =>
+        {
+            var at = Noon.AddDays(-1);
+            await scope.ServiceProvider.GetRequiredService<ICompletionService>().RecordAsync(new Completion
+            {
+                HabitNodeId = id, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(), IsRetroactive = true,
+            });
+        });
+        try
+        {
+            Click(o.Window, Day(o.View, new DateOnly(2026, 3, 14)));
+            await UntilAsync(() => Lines(o).Contains("aggiunta dopo"));
+            Lines(o).Should().NotContain(l => l.Contains("12:00", StringComparison.Ordinal) || l.Contains("13:00", StringComparison.Ordinal));
+            var text = RecordsHost(o).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "aggiunta dopo");
+            ToolTip.GetTip(text).Should().BeOfType<string>().Which.Should().Contain("vale come saltato").And.Contain("«Vale anche registrato dopo»");
+            ScreenshotProbeTests.Capture(o.Window, "record-added-later-light");
+        }
+        finally { o.Window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData("en-US", "[photo]")]
     [InlineData("it-IT", "[foto]")]

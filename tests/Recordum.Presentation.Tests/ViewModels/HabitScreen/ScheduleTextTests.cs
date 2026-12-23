@@ -20,13 +20,20 @@ public sealed class ScheduleTextTests : IDisposable
     [InlineData(ScheduleType.SpecificDays, "[\"Mon\",\"Wed\",\"Fri\"]", null, null, "lun, mer, ven")]
     [InlineData(ScheduleType.WeeklyX, null, 3, null, "3 volte a settimana")]
     [InlineData(ScheduleType.EveryXDays, null, null, 2, "Ogni 2 giorni")]
-    [InlineData(ScheduleType.Monthly, null, null, null, "Ogni mese")]
+    [InlineData(ScheduleType.EveryXDays, null, null, 1, "Ogni giorno")]
+    [InlineData(ScheduleType.SpecificDays, null, null, null, "Nessun giorno scelto")]
+    [InlineData(ScheduleType.Monthly, null, null, null, "Nessun giorno scelto")]
+    [InlineData(ScheduleType.Monthly, "[]", null, null, "Nessun giorno scelto")]
+    [InlineData(ScheduleType.Monthly, "non json", null, null, "Nessun giorno scelto")]
+    [InlineData(ScheduleType.Monthly, "[1]", null, null, "Ogni mese, giorno 1")]
+    [InlineData(ScheduleType.Monthly, "[15,1,15]", null, null, "Ogni mese, giorni 1, 15")]
     [InlineData(ScheduleType.Free, null, null, null, "Libera")]
-    [InlineData(ScheduleType.Custom, null, null, null, "")]
+    [InlineData(ScheduleType.Custom, null, null, null, "Ogni giorno")]   // non aveva niente da personalizzare: vale ogni giorno
     public void Describe(ScheduleType type, string? days, int? weekly, int? everyX, string expected)
         => ScheduleText.Describe(new HabitConfig
         {
-            ScheduleType = type, ScheduleDaysJson = days, ScheduleWeeklyTarget = weekly, ScheduleEveryXDays = everyX,
+            ScheduleType = type, ScheduleDaysJson = type == ScheduleType.Monthly ? null : days, ScheduleMonthlyDaysJson = type == ScheduleType.Monthly ? days : null,
+            ScheduleWeeklyTarget = weekly, ScheduleEveryXDays = everyX,
         }, It).Should().Be(expected);
 
     [Fact]

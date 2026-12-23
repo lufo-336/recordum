@@ -329,12 +329,29 @@ public class RestoreDialogViewModelTests
         var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog(), new FakeClock())
         {
             SourcePath = "first.recbak",
-            Passphrase = "short",
+            Passphrase = "",
         };
 
         vm.PreviewCommand.CanExecute(null).Should().BeFalse();
         await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
 
         restore.PreviewCalls.Should().Be(0);
+    }
+
+    /// <summary>La lunghezza minima vale per una passphrase nuova. Qui si scrive quella di un backup: se è corta è sbagliata, e chi l'ha
+    /// scritta deve sentirselo dire invece di guardare un pulsante spento.</summary>
+    [Fact]
+    public async Task A_short_passphrase_gets_an_answer_not_a_dead_button()
+    {
+        var vm = new RestoreDialogViewModel(new FakeRestoreService { PreviewThrows = new Recordum.Core.Backup.BackupException("invalid_passphrase") }, new FakeOpenFileDialog(), new FakeClock())
+        {
+            SourcePath = "first.recbak",
+            Passphrase = "corta",
+        };
+
+        vm.PreviewCommand.CanExecute(null).Should().BeTrue();
+        await vm.PreviewCommand.ExecuteAsync(null);
+
+        vm.ErrorMessage.Should().Be(Strings.Restore_Errors_InvalidPassphrase);
     }
 }

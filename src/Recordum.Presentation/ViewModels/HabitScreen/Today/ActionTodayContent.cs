@@ -5,6 +5,7 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Core.Time;
 
 namespace Recordum.Presentation.ViewModels.HabitScreen.Today;
@@ -96,19 +97,9 @@ public sealed partial class ActionTodayContent : ObservableObject, ITodayContent
             Pct30 = (int)Math.Round(100.0 * distinctDays / 30.0, MidpointRounding.AwayFromZero);
         }
 
-        // Usual hour: the peak bucket over the last 90 days, or null when there is no data.
-        var hours = await _hourly.GetHourlyAsync(_habitId, today.AddDays(-89), today, ct).ConfigureAwait(true);
-        UsualHour = ResolveUsualHour(hours);
-    }
-
-    private static string? ResolveUsualHour(IReadOnlyList<int> hours)
-    {
-        if (hours is null || hours.Count == 0) return null;
-        var peak = -1;
-        var max = 0;
-        for (var h = 0; h < hours.Count; h++)
-            if (hours[h] > max) { max = hours[h]; peak = h; }
-        return peak < 0 ? null : new TimeOnly(peak, 0).ToString("t", CultureInfo.CurrentCulture);
+        // Usual hour over the last 90 days, or null when there is no "usually" yet.
+        var minutes = await _hourly.GetMinutesOfDayAsync(_habitId, today.AddDays(-89), today, ct).ConfigureAwait(true);
+        UsualHour = UsualHourRule.Of(minutes)?.ToString("t", CultureInfo.CurrentCulture);
     }
 
     [RelayCommand]

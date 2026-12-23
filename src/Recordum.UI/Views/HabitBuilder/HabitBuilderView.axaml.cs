@@ -18,10 +18,8 @@ namespace Recordum.UI.Views.HabitBuilder;
 
 public partial class HabitBuilderView : UserControl
 {
-    // Le programmazioni nello scope del mattone (Monthly/Custom restano in Configura) e le etichette
-    // localizzate: mai il nome grezzo dell'enum (F0-11).
-    public static readonly ScheduleType[] ScheduleTypes =
-        [ScheduleType.Daily, ScheduleType.SpecificDays, ScheduleType.WeeklyX, ScheduleType.EveryXDays, ScheduleType.Free];
+    // Le stesse di Configura, con le etichette localizzate: mai il nome grezzo dell'enum (F0-11).
+    public static readonly IReadOnlyList<ScheduleType> ScheduleTypes = ScheduleChoices.All;
     public static readonly StreakMode[] StreakModes = Enum.GetValues<StreakMode>();
     public static readonly StreakRecovery[] StreakRecoveries = Enum.GetValues<StreakRecovery>();
 
@@ -49,15 +47,7 @@ public partial class HabitBuilderView : UserControl
     public const double NarrowWidth = 720;
     private bool _narrow;
 
-    public static readonly IValueConverter ScheduleLabel = new FuncValueConverter<ScheduleType, string>(t => t switch
-    {
-        ScheduleType.Daily => Strings.HabitBuilder_Schedule_Daily,
-        ScheduleType.SpecificDays => Strings.HabitBuilder_Schedule_SpecificDays,
-        ScheduleType.WeeklyX => Strings.HabitBuilder_Schedule_WeeklyX,
-        ScheduleType.EveryXDays => Strings.HabitBuilder_Schedule_EveryXDays,
-        ScheduleType.Free => Strings.Schedule_Free,
-        _ => string.Empty,
-    });
+    public static readonly IValueConverter ScheduleLabel = new FuncValueConverter<ScheduleType, string>(ScheduleChoices.For);
     public static readonly IValueConverter StreakModeLabel = new FuncValueConverter<StreakMode, string>(m => StreakLabels.For(m));
     public static readonly IValueConverter StreakRecoveryLabel = new FuncValueConverter<StreakRecovery, string>(r => StreakLabels.For(r));
     // La riga sotto ciascuna scelta: che cosa succede davvero.

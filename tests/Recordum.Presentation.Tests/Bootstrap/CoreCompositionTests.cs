@@ -368,6 +368,39 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(RecordumOptions.DataDirectoryArgument, habit.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>I dati finti raccontano una storia possibile: un'abitudine nasce prima delle sue registrazioni (sennò «record, 1
+    /// giorno» sta accanto a una settimana piena), niente nel futuro, e quello di oggi è stato segnato oggi.</summary>
+    [Fact]
+    public async Task The_demo_data_tell_a_possible_story()
+    {
+        var now = new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero);
+        var services = new ServiceCollection();
+        services.AddRecordumCore(Options());
+        services.AddShellDoubles(new FixedKeyProvider(new byte[KeyMaterial.LengthBytes]));
+        services.AddSingleton<IClock>(new FakeClock(now));
+        await using var provider = services.BuildServiceProvider();
+        await provider.GetRequiredService<CoreInitializer>().InitializeAsync();
+        await using var scope = provider.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+
+        await using var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<Data.RecordumDbContext>>().CreateDbContextAsync();
+        var records = await db.Completions.AsNoTracking().ToListAsync();
+        records.Should().HaveCountGreaterThan(300).And.OnlyContain(c => c.CompletedAtMs <= now.ToUnixTimeMilliseconds(), "niente è già successo domani");
+        var midnight = new DateTimeOffset(2026, 3, 15, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        records.Where(c => c.CompletedAtMs >= midnight).Should().NotBeEmpty().And.OnlyContain(c => !c.IsRetroactive);
+        records.Where(c => c.IsRetroactive).Should().NotBeEmpty().And.OnlyContain(c => DateTimeOffset.FromUnixTimeMilliseconds(c.CompletedAtMs).Hour == 12, "aggiunta un altro giorno non ha un'ora: l'app la mette a mezzogiorno");
+        foreach (var node in await db.HabitNodes.AsNoTracking().ToListAsync())
+        {
+            var born = new DateTimeOffset(DateTime.SpecifyKind(node.CreatedAt, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+            records.Where(c => c.HabitNodeId == node.Id && c.CompletedAtMs < born).Should().BeEmpty(node.Name);
+        }
+
+        var walk = await db.HabitNodes.AsNoTracking().SingleAsync(n => n.Name == "Camminata");
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var runs = await scope.ServiceProvider.GetRequiredService<IStreakAggregator>().GetHistoryAsync(walk.Id, DateOnly.FromDateTime(walk.CreatedAt), today);
+        runs.Max(r => r.Length).Should().BeGreaterThan(3, "quattro giorni su cinque per cento giorni");
+    }
+
     private sealed class SpyStartupStep : IStartupStep
     {
         public int Calls { get; private set; }

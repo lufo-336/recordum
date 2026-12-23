@@ -118,11 +118,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>«Oggi» nella barra: riporta all'elenco di oggi da qualunque cosa lo copra (le Statistiche, la pagina del
-    /// diario, una colonna a tutta finestra). Dall'elenco stesso lo chiude e lo riapre, per dare posto all'abitudine.</summary>
+    /// diario, una colonna a tutta finestra). Con l'elenco accanto a un'abitudine lo chiude e lo riapre, per darle posto; da
+    /// solo è già tutta la finestra, e chiuderlo si noterebbe soltanto dopo, aprendo un'abitudine e non trovandolo più.</summary>
     [RelayCommand]
     private void ShowHome()
     {
-        if (IsHomeWorkspace && !Workspace.IsFocusZen) Workspace.ToggleSidebar();
+        if (IsHomeWorkspace && Workspace.ActiveSubjectTab is null) ShowList();
+        else if (IsHomeWorkspace && !Workspace.IsFocusZen) Workspace.ToggleSidebar();
         else UncoverHome();
     }
 

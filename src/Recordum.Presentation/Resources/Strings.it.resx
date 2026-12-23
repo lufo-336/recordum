@@ -477,7 +477,7 @@ Dettagli: {0}</value>
     <value>Ogni giorno</value>
   </data>
   <data name="HabitBuilder.Schedule.SpecificDays" xml:space="preserve">
-    <value>Giorni specifici</value>
+    <value>Giorni della settimana</value>
   </data>
   <data name="HabitBuilder.Schedule.WeeklyX" xml:space="preserve">
     <value>Volte a settimana</value>
@@ -1582,10 +1582,7 @@ Dettagli: {0}</value>
     <value>Quello che registri prima di quest'ora conta per il giorno prima. Vuota, vale quella del gruppo o dell'app. Cambiarla rilegge anche i giorni passati.</value>
   </data>
   <data name="Editor.Schedule.Monthly" xml:space="preserve">
-    <value>Mensile</value>
-  </data>
-  <data name="Editor.Schedule.Custom" xml:space="preserve">
-    <value>Personalizzata</value>
+    <value>Giorni del mese</value>
   </data>
   <data name="Editor.Error.FixedDatesRequired" xml:space="preserve">
     <value>Scegli sia il primo sia l'ultimo giorno.</value>
@@ -1885,7 +1882,7 @@ Dettagli: {0}</value>
     <value>Ogni {0} giorni</value>
   </data>
   <data name="Schedule.Monthly" xml:space="preserve">
-    <value>Ogni mese</value>
+    <value>Ogni mese, giorni {0}</value>
   </data>
   <data name="Head.UsualHour" xml:space="preserve">
     <value>di solito verso le {0}</value>
@@ -2000,9 +1997,6 @@ Dettagli: {0}</value>
   </data>
   <data name="Group.Map.Legend" xml:space="preserve">
     <value>intensità = quante figlie quel giorno; pieno = tutte</value>
-  </data>
-  <data name="Editor.Summary.Custom" xml:space="preserve">
-    <value>Personalizzato</value>
   </data>
   <data name="Editor.Summary.NoGoal" xml:space="preserve">
     <value>Nessun obiettivo</value>
@@ -3052,7 +3046,7 @@ Dettagli: {0}</value>
     <value>+1 h</value>
   </data>
   <data name="HabitBuilder.CountHow.Help" xml:space="preserve">
-    <value>▶/■ sulla riga; tocca il numero di oggi per +1. Ogni sessione tiene la sua durata. Puoi aggiungere altri campi (es. capitolo).</value>
+    <value>Si avvia e si ferma dalla sua riga; toccando il numero di oggi se ne aggiunge una. Ogni sessione tiene la sua durata. Puoi aggiungere altri campi (es. capitolo).</value>
   </data>
   <data name="Sessions.Edit.OutOfDay" xml:space="preserve">
     <value>Così la sessione finirebbe in un altro giorno.</value>
@@ -4229,5 +4223,41 @@ Dettagli: {0}</value>
   </data>
   <data name="Group.Figures.DaysWith" xml:space="preserve">
     <value>giorni con {0}</value>
+  </data>
+  <data name="CompletionRow.AddedLater" xml:space="preserve">
+    <value>aggiunta dopo</value>
+  </data>
+  <data name="CompletionRow.AddedLaterHelp" xml:space="preserve">
+    <value>L'hai aggiunta un altro giorno: per i giorni di fila quel giorno vale come saltato. Per farlo contare, in Configura scegli «{0}» alla voce «{1}».</value>
+  </data>
+  <data name="Figures.CurrentStreak.One" xml:space="preserve">
+    <value>giorno di fila</value>
+  </data>
+  <data name="Figures.CurrentStreakWeeks.One" xml:space="preserve">
+    <value>settimana di fila</value>
+  </data>
+  <data name="Figures.GoalStreak.One" xml:space="preserve">
+    <value>giorno a obiettivo</value>
+  </data>
+  <data name="Group.Figures.CompleteRun.One" xml:space="preserve">
+    <value>giorno completo di fila</value>
+  </data>
+  <data name="Group.Head.Subtitle.One" xml:space="preserve">
+    <value>{0} abitudine · la giornata comincia alle {1}</value>
+  </data>
+  <data name="Schedule.Monthly.One" xml:space="preserve">
+    <value>Ogni mese, giorno {0}</value>
+  </data>
+  <data name="Schedule.NoDays" xml:space="preserve">
+    <value>Nessun giorno scelto</value>
+  </data>
+  <data name="Editor.Error.ScheduleDays" xml:space="preserve">
+    <value>Scegli almeno un giorno.</value>
+  </data>
+  <data name="Editor.Schedule.MonthDays.Help" xml:space="preserve">
+    <value>Nei mesi più corti i giorni che non ci sono si saltano.</value>
+  </data>
+  <data name="HabitBuilder.BroughtByTemplate" xml:space="preserve">
+    <value>Dal modello arrivano anche: {0}. Si cambiano in Configura.</value>
   </data>
 </root>

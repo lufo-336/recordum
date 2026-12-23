@@ -339,6 +339,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         var payload = ParseTemplatePayload(template.PayloadJson);
         string Text(string seeded) => OfficialTexts.TemplateText(templateId, seeded);
         var config = payload.Config;
+        _brought = payload;
 
         // Un modello dell'utente si chiama come lo chiama l'utente: rinominato, dà il nome nuovo (come InstantiateAsync).
         Name = template.IsOfficial ? Text(payload.Node?.Name ?? template.Name) : template.Name;
@@ -363,7 +364,9 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         else if (isSessionCounter) CounterMode = CounterCountingMode.Sessions;
         else if (habitType == HabitType.Counter && metrics.Count == 0) CountsOccurrences = true;
         else if (habitType == HabitType.Journal) AddField(FieldNature.Text);
-        foreach (var m in metrics) LoadMetric(m, payload, Text);
+        var fieldAt = new Dictionary<int, Guid>();   // per posto nel modello: il suo obiettivo dice così quale campo conta
+        foreach (var m in metrics)
+            if (LoadMetric(m, payload, Text) is { } field) fieldAt[payload.Metrics!.IndexOf(m)] = field;
 
         // Il lettore tratta un payload senza "config" cosi': il resto del programma resta quello di default di HabitConfig,
         // che per il recupero della serie e' None (il creatore parte da GraceDay).
@@ -374,7 +377,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         }
         else
         {
-            Schedule.ScheduleType = ParseEnum(config.ScheduleType, ScheduleType.Daily);
+            Schedule.ScheduleType = ScheduleChoices.Read(ParseEnum(config.ScheduleType, ScheduleType.Daily));
             Schedule.WeeklyTarget = config.ScheduleWeeklyTarget;
             Schedule.EveryXDays = config.ScheduleEveryXDays;
             Schedule.StreakMode = ParseEnum(config.StreakMode, StreakMode.Daily);
@@ -382,21 +385,27 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
             Schedule.StreakToleranceMinutes = config.StreakToleranceMinutes;
             foreach (var day in DaysOf(config.ScheduleDaysJson))
                 if (Schedule.Days.FirstOrDefault(d => d.DayKey == day) is { } toggle) toggle.IsSelected = true;
+            foreach (var day in ScheduleChoices.ReadMonthDays(config.ScheduleMonthlyDaysJson)) Schedule.MonthDays[day - 1].IsSelected = true;
             Repeatable = config.Repeatable ?? payload.RepeatableLegacy ?? false;
             foreach (var label in config.SeriesLabels ?? [])
                 SeriesLabels.Add(new SeriesLabelRowViewModel { Name = Text(label) });
             LoadSession(config, payload.Segments, Text);
+            // Un cronometro che i mattoni non dicono (accanto a un campo Tempo, di un'astinenza, a intervalli senza campi).
+            if (hasIntegratedTimer && !SessionBrick.HasSession && !(Sessions && timerMode != TimerMode.Session)
+                && (timerMode != TimerMode.Session || payload.Segments?.Any(s => !string.IsNullOrWhiteSpace(s.Name)) == true))
+                _broughtTimer = timerMode;
         }
-        LoadGoal(payload.Goal, Text);
+        LoadGoal(payload.Goal, fieldAt, Text);
+        Recompute();
     }
 
-    private void LoadMetric(MetricPayload m, TemplatePayload payload, Func<string, string> text)
+    private Guid? LoadMetric(MetricPayload m, TemplatePayload payload, Func<string, string> text)
     {
         var type = ParseEnum(m.Type, MetricType.Integer);
         var nature = type == MetricType.Seconds ? FieldNature.Time
             : m.ScaleCode is not null ? FieldNature.Scale
             : FieldNature.Quantity;
-        if (!CanAddField(nature)) return;   // una composizione che la grammatica rifiuta (modello a mano) non si carica a meta'
+        if (!CanAddField(nature)) return null;   // una composizione che la grammatica rifiuta (modello a mano) non si carica a meta'
         AddField(nature);
         var field = Fields[^1];
         field.Name = text(m.Name!);
@@ -404,6 +413,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         else field.UnitOfMeasureId = FindOrStageUnit(m.Unit, payload.Units);
         // Un decimale senza unita' si ricorda a parte (il peso del Registro allenamento): con l'unita' lo e' gia'.
         if (nature == FieldNature.Quantity && field.UnitOfMeasureId is null) field.AllowsDecimals = type == MetricType.Decimal;
+        return field.Id;
     }
 
     // Il lettore risolve per codice senza badare alle maiuscole; qui uguale. Un codice che il catalogo non ha ma che il
@@ -471,11 +481,49 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         SessionBrick.TimerAutoPrompt = config.TimerAutoPrompt ?? false;
     }
 
-    private void LoadGoal(GoalPayload? goal, Func<string, string> text)
+    private void LoadGoal(GoalPayload? goal, Dictionary<int, Guid> fieldAt, Func<string, string> text)
     {
         if (goal is null || !GoalBrick.IsAvailable) return;
         GoalBrick.Load(goal.Target, string.IsNullOrWhiteSpace(goal.Name) ? null : text(goal.Name),
             ParseEnum(goal.PeriodType, GoalPeriodType.Open), goal.RollingDays);
+        _broughtMeasure = goal.Metric is { } place ? fieldAt.GetValueOrDefault(place, TheTimes) : null;
+    }
+
+    // ===== Ciò che un modello salvato da un'abitudine porta e i mattoni non mostrano =====
+
+    private static readonly Guid TheTimes = Guid.Empty;
+
+    private TemplatePayload? _brought;
+    private TimerMode? _broughtTimer;
+    /// <summary>Che cosa conta l'obiettivo del modello: un campo, o <see cref="TheTimes"/>. Null = lo dice il modello di prima, o
+    /// nessuno: allora il primo campo che si somma.</summary>
+    private Guid? _broughtMeasure;
+
+    /// <summary>Quel cronometro, finché la composizione lo regge: gli stessi tipi di <see cref="TimerSectionViewModel.IsApplicable"/>, e
+    /// senza che togliendo un campo diventi «conta le sessioni», che qui è un'altra scelta.</summary>
+    private TimerMode? KeptTimer =>
+        _broughtTimer is { } mode && !SessionBrick.HasSession && DerivedType is HabitType.Counter or HabitType.Resistance
+        && SessionCounterRules.IsSessionCounter(DerivedType, true, mode, Fields.Select(f => f.MetricType)) == Sessions ? mode : null;
+
+    private TimeOnly? KeptResetTime =>
+        TimeOnly.TryParseExact(_brought?.Node?.ResetTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
+
+    private HomeStrip? KeptStrip => Enum.TryParse<HomeStrip>(_brought?.UiPrefs?.Strip, ignoreCase: true, out var strip) ? strip : null;
+
+    /// <summary>«Dal modello arrivano anche: …», coi nomi delle sezioni di Configura dove si cambiano; null se si vede già tutto.</summary>
+    public string? BroughtByTemplate
+    {
+        get
+        {
+            var sections = new List<string>();
+            if (KeptResetTime is not null) sections.Add(Strings.Editor_Section_ResetTime);
+            if (KeptTimer is not null) sections.Add(Strings.Editor_Section_Timer);
+            if (KeptStrip is not null || _brought?.UiPrefs?.KeyFigure is not null) sections.Add(Strings.Editor_Section_HomeRow);
+            if (_brought?.Config?.NoteMarkerColor is not null) sections.Add(Strings.Editor_Section_Notes);
+#pragma warning disable CA1863 // CompositeFormat caching not worth it for a line that changes with the culture
+            return sections.Count == 0 ? null : string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_BroughtByTemplate, string.Join(", ", sections));
+#pragma warning restore CA1863
+        }
     }
 
     /// <summary>Quanto serve alla scheda di un modello nel selettore, letto dal payload senza caricare un creatore: il colore,
@@ -795,6 +843,9 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         foreach (var c in await _favoriteColors.GetAsync(ct).ConfigureAwait(true)) FavoriteColors.Add(c);
     }
 
+    /// <summary>Un'astinenza conta il tempo da sola: programma, giorni di fila e obiettivo non la riguardano, come in Configura.</summary>
+    public bool ShowsSchedule => DerivedType != HabitType.Resistance;
+
     /// <summary>False when the schedule is Free (history only: no streak, no goal).</summary>
     public bool ShowStreak => !Schedule.IsFree;
 
@@ -807,7 +858,9 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         // GoalBrickViewModel.OnIsAvailableChanged forces HasGoal off when it goes false — the brick
         // switches itself off rather than leaving an orphaned goal in a draft that stopped deriving
         // Counter (e.g. adding a Text field flips it to Journal) or switched to Free schedule.
-        GoalBrick.IsAvailable = DerivedType == HabitType.Counter && !Schedule.IsFree;
+        // Un'azione, uno stato o un diario un obiettivo ce l'hanno in Configura: qui solo se lo porta il modello.
+        GoalBrick.IsAvailable = !Schedule.IsFree && (DerivedType == HabitType.Counter || (_brought?.Goal is not null && DerivedType != HabitType.Resistance));
+        if (!GoalBrick.HasGoal) _broughtMeasure = null;   // tolto e rimesso è un obiettivo nuovo
         GoalBrick.Measure = CountedField() is { } counted ? GoalMeasure.Of(MetricOf(counted), UnitOf(counted)) : GoalMeasure.Times;
         // SessionBrickViewModel.OnIsAvailableChanged forces HasSession off (and clears the seeded
         // segments) when it goes false — a tap counter has no per-segment fields to record, so the
@@ -815,6 +868,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         // supports them (same pattern as GoalBrick).
         SessionBrick.IsAvailable = DerivedType == HabitType.Counter && !CountsOccurrences && !Sessions;
         Preview = _previewFactory.Build(BuildPreviewInput());
+        OnPropertyChanged(nameof(ShowsSchedule));
         OnPropertyChanged(nameof(ShowStreak));
         OnPropertyChanged(nameof(CanEnableCounter));
         OnPropertyChanged(nameof(CanEnableAbstinence));
@@ -827,6 +881,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowJournalGesture));
         OnPropertyChanged(nameof(DerivedTypeWord));
         OnPropertyChanged(nameof(DerivedTypeLine));
+        OnPropertyChanged(nameof(BroughtByTemplate));
         foreach (var tile in new[] { QuantityTile, TimeTile, ScaleTile, TextTile })
         {
             tile.IsEnabled = CanAddField(tile.Nature);
@@ -856,7 +911,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         && Fields.All(f => f.Nature != FieldNature.Time || f.UnitOfMeasureId is not null)
         && GoalBrick.IsComplete
         && SessionBrick.IsComplete
-        && Schedule.IsComplete;
+        && (!ShowsSchedule || Schedule.IsComplete);
 
     /// <summary>Inverse of <see cref="CanLaunch"/>, for the "why is Launch disabled" hint.</summary>
     public bool LaunchBlocked => !CanLaunch;
@@ -885,7 +940,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
             if (GoalBrick.HasGoal && GoalBrick.Target is not > 0) return Strings.HabitBuilder_Blocked_GoalTarget;
             if (GoalBrick is { HasGoal: true, AsksDays: true, Days: not > 0 })
                 return string.Format(CultureInfo.CurrentCulture, Strings.HabitBuilder_Blocked_RollingDays, Strings.Editor_Goal_HowManyDays);
-            if (!Schedule.IsFree && Schedule.StreakToleranceMinutes is <= 0 or > ScheduleBrickViewModel.MaxToleranceMinutes)
+            if (ShowsSchedule && !Schedule.IsFree && Schedule.StreakToleranceMinutes is <= 0 or > ScheduleBrickViewModel.MaxToleranceMinutes)
                 return Strings.HabitBuilder_Blocked_Tolerance;
             if (SessionBrick is { HasSession: true, RestTimerSeconds: <= 0 }) return Strings.HabitBuilder_Blocked_Rest;
             if (!SessionBrick.IsComplete) return Strings.Editor_Error_SessionRequiresSegment;
@@ -918,10 +973,12 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         return null;
     }
 
-    /// <summary>What the goal counts: the first field whose values add up (of a weight or a level a day's total means
-    /// nothing), or none — then it counts the times.</summary>
+    /// <summary>What the goal counts: what the template's goal counted, or the first field whose values add up (of a weight or a
+    /// level a day's total means nothing), or none — then it counts the times.</summary>
     private FieldBlockViewModel? CountedField() =>
-        Fields.FirstOrDefault(f => f.Nature != FieldNature.Text && GoalMeasure.CanAddUp(MetricOf(f), UnitOf(f)));
+        _broughtMeasure == TheTimes ? null
+        : Fields.FirstOrDefault(f => f.Id == _broughtMeasure)
+            ?? Fields.FirstOrDefault(f => f.Nature != FieldNature.Text && GoalMeasure.CanAddUp(MetricOf(f), UnitOf(f)));
 
     private static MetricDefinition MetricOf(FieldBlockViewModel f) => new()
     {
@@ -1006,6 +1063,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
             Description = Description,
             Color = Color,
             Icon = Icon,
+            ResetTime = KeptResetTime,
         };
         var metrics = Fields.Where(f => f.Nature != FieldNature.Text).Select((f, i) => new MetricDefinition
         {
@@ -1019,7 +1077,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         }).ToList();
         var config = BuildConfig(nodeId);
         var goal = GoalBrick.Build(nodeId, Name.Trim());
-        var segments = SessionBrick.HasSession ? SessionBrick.BuildSegments(nodeId) : null;
+        var segments = BuildSegments(nodeId);
         // Only the staged definitions a metric actually points at: dropping the field that used one
         // leaves it in the draft (so re-adding the field can pick it again) but it must not be
         // materialised for nobody.
@@ -1029,14 +1087,25 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         var newScales = _stagedScales.Where(s => usedScales.Contains(s.Id)).ToList();
         // I3: the gesture knob used to reach only a saved template's payload — Lancia never applied
         // it, so a "quick note with photos" composition still launched with the Markdown editor.
-        var uiPrefs = DerivedType == HabitType.Journal
-            ? new HabitUiPrefs { JournalGesture = JournalGesture }
-            : null;
+        var uiPrefs = BuildUiPrefs();
         return new ComposedHabitRequest(node, config, metrics, Segments: segments, Goal: goal,
             NewUnits: newUnits.Count > 0 ? newUnits : null,
             NewScales: newScales.Count > 0 ? newScales : null,
-            UiPrefs: uiPrefs);
+            UiPrefs: uiPrefs == new HabitUiPrefs() ? null : uiPrefs);
     }
+
+    private HabitUiPrefs BuildUiPrefs() => new()
+    {
+        JournalGesture = DerivedType == HabitType.Journal ? JournalGesture : null,
+        KeyFigure = _brought?.UiPrefs?.KeyFigure,
+        Strip = KeptStrip,
+    };
+
+    private IReadOnlyList<SegmentDefinition>? BuildSegments(Guid nodeId) =>
+        SessionBrick.HasSession ? SessionBrick.BuildSegments(nodeId)
+        : KeptTimer != TimerMode.Session ? null
+        : [.. _brought!.Segments!.Where(s => !string.IsNullOrWhiteSpace(s.Name)).OrderBy(s => s.SortOrder)
+            .Select((s, i) => new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = s.Name!, IsRest = s.IsRest, SortOrder = i })];
 
     // Default config so streak/scheduling engines work out of the box; the editor refines it later.
     // Instance method (not static) since U8 needs the builder's Repeatable knob and Onda 2.5 T3 needs
@@ -1044,7 +1113,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     private HabitConfig BuildConfig(Guid nodeId)
     {
         var cfg = new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = nodeId, Repeatable = Repeatable };
-        Schedule.ApplyTo(cfg);
+        if (ShowsSchedule) Schedule.ApplyTo(cfg);
         if (Sessions)
         {
             cfg.HasIntegratedTimer = true;
@@ -1054,6 +1123,13 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         {
             SessionBrick.ApplyTo(cfg);
         }
+        if (KeptTimer is { } mode)
+        {
+            cfg.HasIntegratedTimer = true;
+            cfg.TimerMode = mode;
+            cfg.SessionBaseTimer = mode == TimerMode.Session;   // la regola di HabitConfigService.ValidateCrossFields
+        }
+        cfg.NoteMarkerColor = _brought?.Config?.NoteMarkerColor;
         var labels = NamedSeriesLabels();
         cfg.SeriesLabelsJson = Repeatable && labels.Length > 0 ? JsonSerializer.Serialize(labels) : null;
         return cfg;
@@ -1083,8 +1159,9 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
             ? SessionBrick.Segments.Select(s => s.Name).Where(n => !string.IsNullOrWhiteSpace(n)).ToList()
             : [],
         GoalTarget: GoalBrick.HasGoal ? GoalBrick.Target : null,
-        IsFreeSchedule: Schedule.IsFree,
-        IsSessionCounter: Sessions);
+        IsFreeSchedule: ShowsSchedule && Schedule.IsFree,
+        IsSessionCounter: Sessions,
+        RowPrefs: BuildUiPrefs());
 
     // One reading per value of the scale (GIO-23: the names live in the scale's anchors, read through ScaleText).
     private List<string> ScaleLabelsOf(Guid? scaleId) =>
@@ -1133,11 +1210,9 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         // strade non possono divergere (è esattamente ciò che il guard di parità T10 verifica).
         var launched = BuildConfig(Guid.Empty);
         var seriesLabels = NamedSeriesLabels();
-        var segments = SessionBrick.HasSession
-            ? SessionBrick.BuildSegments(Guid.Empty)
-                .Select(s => new SegmentPayload { Name = s.Name, IsRest = s.IsRest, SortOrder = s.SortOrder })
-                .ToList()
-            : null;
+        var segments = BuildSegments(Guid.Empty)?
+            .Select(s => new SegmentPayload { Name = s.Name, IsRest = s.IsRest, SortOrder = s.SortOrder })
+            .ToList();
         // Il posto del campo contato: il lettore, senza, prende il primo (i modelli di prima e gli ufficiali).
         var counted = fields.FindIndex(f => f.Id == GoalBrick.Measure.MetricId);
         var countedUnitCode = counted >= 0 && fields[counted].UnitOfMeasureId is { } gid
@@ -1152,6 +1227,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
                 HabitType = DerivedType.ToString(),
                 Color = Color,
                 Icon = Icon,
+                ResetTime = KeptResetTime is null ? null : _brought!.Node!.ResetTime,
             },
             // Sempre presente e con i default scritti espliciti: il lettore ha fallback propri
             // (StreakRecovery.None) che non coincidono con quelli del builder, e i template seed li
@@ -1162,6 +1238,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
                 ScheduleDaysJson = launched.ScheduleDaysJson,
                 ScheduleWeeklyTarget = launched.ScheduleWeeklyTarget,
                 ScheduleEveryXDays = launched.ScheduleEveryXDays,
+                ScheduleMonthlyDaysJson = launched.ScheduleMonthlyDaysJson,
                 StreakMode = launched.ScheduleType == ScheduleType.Free ? null : launched.StreakMode.ToString(),
                 StreakRecovery = launched.ScheduleType == ScheduleType.Free ? null : launched.StreakRecovery.ToString(),
                 StreakToleranceMinutes = launched.StreakToleranceMinutes,
@@ -1169,13 +1246,13 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
                 TimerAutoPrompt = launched.TimerAutoPrompt ? true : null,
                 HasIntegratedTimer = launched.HasIntegratedTimer ? true : null,
                 TimerMode = launched.TimerMode?.ToString(),
+                NoteMarkerColor = launched.NoteMarkerColor,
                 Repeatable = launched.Repeatable ? true : null,
                 SeriesLabels = seriesLabels.Length > 0 && launched.SeriesLabelsJson is not null
                     ? seriesLabels.ToList() : null,
             },
-            UiPrefs = DerivedType == HabitType.Journal
-                ? new UiPrefsPayload { JournalGesture = JournalGesture.ToString() }
-                : null,
+            UiPrefs = BuildUiPrefs() is var prefs && prefs == new HabitUiPrefs() ? null
+                : new UiPrefsPayload { JournalGesture = prefs.JournalGesture?.ToString(), KeyFigure = prefs.KeyFigure, Strip = prefs.Strip?.ToString() },
             Metrics = fields
                 .Select(f => new MetricPayload
                 {
@@ -1239,6 +1316,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         public string? ScheduleDaysJson { get; set; }
         public int? ScheduleWeeklyTarget { get; set; }
         public int? ScheduleEveryXDays { get; set; }
+        public string? ScheduleMonthlyDaysJson { get; set; }
         public string? StreakMode { get; set; }
         public string? StreakRecovery { get; set; }
         public bool? HasIntegratedTimer { get; set; }
@@ -1249,6 +1327,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         public int? StreakToleranceMinutes { get; set; }
         public int? RestTimerSeconds { get; set; }
         public bool? TimerAutoPrompt { get; set; }
+        public string? NoteMarkerColor { get; set; }
     }
 
     private sealed class SegmentPayload
@@ -1297,6 +1376,8 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
     private sealed class UiPrefsPayload
     {
         public string? JournalGesture { get; set; }
+        public string? KeyFigure { get; set; }
+        public string? Strip { get; set; }
     }
 
     private sealed class NodePayload
@@ -1306,6 +1387,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
         public string? HabitType { get; set; }
         public string? Color { get; set; }
         public string? Icon { get; set; }
+        public string? ResetTime { get; set; }
     }
 
     private sealed class MetricPayload

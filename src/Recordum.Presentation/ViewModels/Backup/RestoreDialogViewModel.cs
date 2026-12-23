@@ -195,7 +195,7 @@ public sealed partial class RestoreDialogViewModel(
     };
 
     private bool CanPreview() =>
-        !string.IsNullOrWhiteSpace(SourcePath) && Passphrase.Length >= NewPassphrase.MinLength && CanEdit;
+        !string.IsNullOrWhiteSpace(SourcePath) && Passphrase.Length > 0 && CanEdit;   // corta è sbagliata, e lo dice la lettura
 
     private bool CanRun() => IsPreviewLoaded && CanEdit;
 }

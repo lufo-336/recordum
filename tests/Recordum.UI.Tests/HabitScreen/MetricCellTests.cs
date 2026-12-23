@@ -376,6 +376,35 @@ public class MetricCellTests
         finally { o.Window.Close(); }
     }
 
+    /// <summary>Una quantità al giorno (il modello «Acqua», la prima abitudine di molti) è una casella e «Salva»: la cornice,
+    /// la spunta e la «×» servono a distinguere le serie, e qui di serie non ce ne sono.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_tools_of_the_series_show_only_where_there_are_series(bool repeatable)
+    {
+        var o = repeatable ? await OpenSeriesAsync() : await OpenAsync(HabitType.Counter, async (scope, id) =>
+            await scope.ServiceProvider.GetRequiredService<IMetricDefinitionService>().CreateAsync(new MetricDefinition
+            {
+                HabitNodeId = id, Name = "Quantità", Type = MetricType.Integer,
+            }));
+        try
+        {
+            Named<TextBox>(o.View, "IntegerBox").IsEffectivelyVisible.Should().BeTrue();
+            Named<Button>(o.View, "SaveButton").IsEffectivelyVisible.Should().BeTrue();
+            var row = Quick(o.View).GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SeriesFrame");
+            row.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "RemoveButton" && b.IsEffectivelyVisible).Should().HaveCount(repeatable ? 1 : 0);
+            row.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Where(p => p.Name == "ValidMark" && p.IsEffectivelyVisible).Should().HaveCount(repeatable ? 1 : 0);
+            row.BorderThickness.Should().Be(new Thickness(repeatable ? 1 : 0));
+
+            // Senza la cornice, l'unità di misura finisce dove finisce «Salva»: una colonna sola, allineata a destra.
+            if (!repeatable)
+                row.TranslatePoint(new Point(row.Bounds.Width - row.Padding.Right, 0), o.View)!.Value.X.Should().BeApproximately(
+                    Named<Button>(o.View, "SaveButton").TranslatePoint(new Point(Named<Button>(o.View, "SaveButton").Bounds.Width, 0), o.View)!.Value.X, 1);
+        }
+        finally { o.Window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task The_last_series_cannot_be_removed()
     {

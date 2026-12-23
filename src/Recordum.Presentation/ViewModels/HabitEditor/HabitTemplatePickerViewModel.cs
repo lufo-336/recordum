@@ -21,9 +21,9 @@ namespace Recordum.Presentation.ViewModels.HabitEditor;
 /// empty node) and surfaces the new id via <see cref="CreatedHabitNodeId"/> for the modal host
 /// to close itself and load it into the editor.
 /// <para>Il selettore di spec §7.2 (Avalonia) aggiunge la ricerca, la scheda scelta col suo dettaglio, "Usa questo modello" e
-/// "Personalizza…": entrambi passano dal creatore (<paramref name="builders"/>, dalla DI), cosi' un modello crea la stessa
-/// abitudine che il creatore comporrebbe (principio 8) e i testi ufficiali si traducono in un punto solo. WPF usa
-/// <see cref="PickAsync"/> com'era.</para>
+/// "Personalizza…": un modello ufficiale passa sempre dal creatore (<paramref name="builders"/>, dalla DI), cosi' crea la stessa
+/// abitudine che il creatore comporrebbe (principio 8) e i testi si traducono in un punto solo; uno dell'utente, usato com'e',
+/// rifa' esattamente cio' che si era salvato.</para>
 /// </summary>
 public sealed partial class HabitTemplatePickerViewModel(
     IHabitTemplateService templates,
@@ -291,7 +291,8 @@ public sealed partial class HabitTemplatePickerViewModel(
 
     /// <summary>"Usa questo modello": crea l'abitudine con un creatore nuovo caricato dal modello, senza mostrarlo. Se il creatore
     /// non la puo' creare cosi' com'e' (un'unita' o una scala che non c'e', una finestra mobile senza giorni), non tace:
-    /// lo chiede aperto, come "Personalizza…", e la sua riga del perche' lo spiega.</summary>
+    /// lo chiede aperto, come "Personalizza…", e la sua riga del perche' lo spiega. Un modello dell'utente puo' portare cio' che
+    /// il creatore non conosce: superato lo stesso controllo, si ripete com'e'.</summary>
     [RelayCommand(CanExecute = nameof(HasSelectedTemplate))]
     private async Task UseSelectedAsync()
     {
@@ -304,6 +305,7 @@ public sealed partial class HabitTemplatePickerViewModel(
             if (_builders is null || option.NodeType == NodeType.Group) { await PickCoreAsync(option); return; }
             var builder = await LoadedBuilderAsync(id).ConfigureAwait(true);
             if (!builder.CanLaunch) { CustomizeTemplateRequested = id; return; }
+            if (option.IsCustom) { await PickCoreAsync(option); return; }
             await builder.LaunchCommand.ExecuteAsync(null).ConfigureAwait(true);
             CreatedHabitNodeId = builder.CreatedHabitNodeId;
         }

@@ -496,7 +496,7 @@ Details: {0}</value>
     <value>Every day</value>
   </data>
   <data name="HabitBuilder.Schedule.SpecificDays" xml:space="preserve">
-    <value>Specific days</value>
+    <value>Days of the week</value>
   </data>
   <data name="HabitBuilder.Schedule.WeeklyX" xml:space="preserve">
     <value>Times per week</value>
@@ -1596,10 +1596,7 @@ Details: {0}</value>
     <value>What you record before this time counts for the day before. Leave it empty to use the group's or the app's. Changing it re-reads past days too.</value>
   </data>
   <data name="Editor.Schedule.Monthly" xml:space="preserve">
-    <value>Monthly</value>
-  </data>
-  <data name="Editor.Schedule.Custom" xml:space="preserve">
-    <value>Custom</value>
+    <value>Days of the month</value>
   </data>
   <data name="Editor.Error.FixedDatesRequired" xml:space="preserve">
     <value>Pick both the first and the last day.</value>
@@ -1899,7 +1896,7 @@ Details: {0}</value>
     <value>Every {0} days</value>
   </data>
   <data name="Schedule.Monthly" xml:space="preserve">
-    <value>Monthly</value>
+    <value>Every month, days {0}</value>
   </data>
   <data name="Head.UsualHour" xml:space="preserve">
     <value>usually around {0}</value>
@@ -2014,9 +2011,6 @@ Details: {0}</value>
   </data>
   <data name="Group.Map.Legend" xml:space="preserve">
     <value>intensity = how many children that day; full = all</value>
-  </data>
-  <data name="Editor.Summary.Custom" xml:space="preserve">
-    <value>Custom</value>
   </data>
   <data name="Editor.Summary.NoGoal" xml:space="preserve">
     <value>No goal</value>
@@ -3066,7 +3060,7 @@ Details: {0}</value>
     <value>+1 h</value>
   </data>
   <data name="HabitBuilder.CountHow.Help" xml:space="preserve">
-    <value>▶/■ on the row; tap today's number for +1. Each session keeps its duration. You can add more fields (e.g. chapter).</value>
+    <value>Start and stop it from its row, or tap today's number to add one. Each session keeps its duration. You can add more fields (e.g. chapter).</value>
   </data>
   <data name="Sessions.Edit.OutOfDay" xml:space="preserve">
     <value>This change would move the session to another day.</value>
@@ -4243,5 +4237,41 @@ Details: {0}</value>
   </data>
   <data name="Group.Figures.DaysWith" xml:space="preserve">
     <value>days with {0}</value>
+  </data>
+  <data name="CompletionRow.AddedLater" xml:space="preserve">
+    <value>added later</value>
+  </data>
+  <data name="CompletionRow.AddedLaterHelp" xml:space="preserve">
+    <value>You added it on another day: for your streak that day counts as missed. To make it count, choose “{0}” under “{1}” in Configure.</value>
+  </data>
+  <data name="Figures.CurrentStreak.One" xml:space="preserve">
+    <value>day in a row</value>
+  </data>
+  <data name="Figures.CurrentStreakWeeks.One" xml:space="preserve">
+    <value>week in a row</value>
+  </data>
+  <data name="Figures.GoalStreak.One" xml:space="preserve">
+    <value>day on goal</value>
+  </data>
+  <data name="Group.Figures.CompleteRun.One" xml:space="preserve">
+    <value>complete day in a row</value>
+  </data>
+  <data name="Group.Head.Subtitle.One" xml:space="preserve">
+    <value>{0} habit · the day starts at {1}</value>
+  </data>
+  <data name="Schedule.Monthly.One" xml:space="preserve">
+    <value>Every month, day {0}</value>
+  </data>
+  <data name="Schedule.NoDays" xml:space="preserve">
+    <value>No days chosen</value>
+  </data>
+  <data name="Editor.Error.ScheduleDays" xml:space="preserve">
+    <value>Pick at least one day.</value>
+  </data>
+  <data name="Editor.Schedule.MonthDays.Help" xml:space="preserve">
+    <value>In shorter months, the days that don't exist are skipped.</value>
+  </data>
+  <data name="HabitBuilder.BroughtByTemplate" xml:space="preserve">
+    <value>The template also brings: {0}. You change these in Configure.</value>
   </data>
 </root>

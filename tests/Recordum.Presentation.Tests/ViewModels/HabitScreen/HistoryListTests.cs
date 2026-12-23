@@ -3,6 +3,7 @@ using FluentAssertions;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Time;
+using Recordum.Presentation.Resources;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.History;
@@ -79,6 +80,35 @@ public sealed class HistoryListTests : IDisposable
 
         rig.Vm.PeriodRecords.Records.SeriesLabelsJson.Should().Be("[\"a\",\"b\"]");
         rig.Vm.PeriodRecords.Records.Rows.Single().Should().NotBeSameAs(before, "l'elenco e' stato riletto");
+    }
+
+    /// <summary>Un giorno pieno sulla mappa e «0 giorni di fila»: la riga spiega che cosa vale, e dove si cambia; tace quando vale
+    /// come le altre.</summary>
+    [Theory]
+    [InlineData(ScheduleType.Daily, StreakRecovery.None, true)]
+    [InlineData(ScheduleType.Daily, StreakRecovery.GraceDay, true)]
+    [InlineData(ScheduleType.Daily, StreakRecovery.Retroactive, false)]
+    [InlineData(ScheduleType.Free, StreakRecovery.None, false)]
+    public async Task A_late_record_explains_what_it_is_worth_in_the_run(ScheduleType schedule, StreakRecovery recovery, bool explains)
+    {
+        var (rig, id) = await LoadAsync(HabitType.Action, (r, i) =>
+        {
+            Add(r, i, new DateTimeOffset(2026, 10, 27, 7, 0, 0, TimeSpan.Zero));
+            Add(r, i, new DateTimeOffset(2026, 10, 26, 11, 0, 0, TimeSpan.Zero));
+            r.Completions.Store.Values.Single(c => c.CompletedAt.Day == 26).IsRetroactive = true;
+            r.Configs.Store[i] = new HabitConfig { HabitNodeId = i, ScheduleType = schedule, StreakRecovery = recovery };
+        });
+        var rows = rig.Vm.PeriodRecords.Records.Rows;
+        rows[0].LateHelp.Should().BeNull("è stata segnata lo stesso giorno");
+        (rows[1].LateHelp is not null).Should().Be(explains);
+        if (explains) rows[1].LateHelp.Should().Contain(Strings.HabitBuilder_Recovery_Retroactive).And.Contain(Strings.Editor_Field_Recovery);
+
+        // Cambiata la regola in Configura, la riga cambia con lei, anche nel blocco del giorno.
+        rig.Configs.Store[id] = new HabitConfig { HabitNodeId = id, ScheduleType = ScheduleType.Daily, StreakRecovery = explains ? StreakRecovery.Retroactive : StreakRecovery.None };
+        await rig.Vm.SelectDayAsync(new DateOnly(2026, 10, 26));
+        rig.Bus.Publish(new Recordum.Plugins.Contracts.Events.HabitUpdatedPayload(id));
+        await Task.Delay(100);
+        (rig.Vm.PeriodRecords.Records.Rows.Concat(rig.Vm.Records.Records.Rows).Any(r => r.LateHelp is not null)).Should().Be(!explains);
     }
 
     [Fact]

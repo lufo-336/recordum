@@ -4,6 +4,7 @@
              xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:conv="using:Recordum.UI.Converters"
              xmlns:ctl="using:Recordum.UI.Controls"
+             xmlns:beh="using:Recordum.UI.Behaviors"
              x:Class="Recordum.UI.Views.Rows.GroupRow"
              x:DataType="vm:HomeRowViewModel">
   <!-- Il menu della riga è una risorsa: il dizionario XAML costruisce le voci solo al primo accesso,
@@ -59,7 +60,7 @@
 
         <TextBlock Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center"
                    FontSize="{StaticResource FontSize.Small}" FontWeight="SemiBold"
-                   TextTrimming="CharacterEllipsis"
+                   TextTrimming="CharacterEllipsis" beh:TrimmedText.ShowsTip="True"
                    Foreground="{DynamicResource Brush.TextMuted}"
                    Text="{CompiledBinding Name}"/>
 

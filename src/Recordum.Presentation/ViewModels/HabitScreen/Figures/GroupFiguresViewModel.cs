@@ -7,6 +7,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Services;
 using Recordum.Core.Time;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitScreen.Detail;
 
@@ -71,7 +72,7 @@ public sealed partial class GroupFiguresViewModel(IGroupHistoryQueryService hist
 
         var figures = new List<HabitFigure>
         {
-            new(Int(run), goodDay == rule ? Strings.Figures_GoalStreak : Strings.Group_Figures_CompleteRun),
+            new(Int(run), goodDay == rule ? StreakLabels.OnGoal(run) : run == 1 ? Strings.Group_Figures_CompleteRun_One : Strings.Group_Figures_CompleteRun),
             new(string.Create(CultureInfo.CurrentCulture, $"{pct}%"), Strings.Figures_Pct30),
         };
         if (active is not null && rule is not null) figures.Add(GoalFigure(goal, active, rule, isDaily, created, today));

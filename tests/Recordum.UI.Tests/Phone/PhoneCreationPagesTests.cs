@@ -672,6 +672,44 @@ public class PhoneCreationPagesTests
         }
     }
 
+    /// <summary>Trentuno giorni sotto il dito: sette per riga, alti 40, dentro i 360 px.</summary>
+    [AvaloniaFact]
+    public async Task The_days_of_the_month_fit_a_phone()
+    {
+        using var _ = TestCulture.Pin();
+        var s = await ShowAsync(NewDb());
+        HomeRowsMetrics.SetTouch(s.Shell, true);
+        try
+        {
+            var launchTask = s.Navigator.LaunchAsync();
+            var page = await WaitForCreatorPageAsync(s);
+            var view = (HabitBuilderView)page.Content!;
+            var vm = (HabitBuilderViewModel)view.DataContext!;
+            vm.Name = "Affitto";
+            Named<ComboBox>(view, "ScheduleTypeBox").SelectedItem = ScheduleType.Monthly;
+            PrivateDbHost.Pump();
+            Named<Button>(view, "LaunchButton").IsEffectivelyEnabled.Should().BeFalse("manca il giorno");
+
+            var list = Named<ItemsControl>(view, "MonthDaysList");
+            var days = list.GetVisualDescendants().OfType<ToggleButton>().ToList();
+            days.Should().HaveCount(31).And.OnlyContain(d => d.Bounds.Height >= HomeRowsMetrics.TouchTarget);
+            var last = days[6].TranslatePoint(new Point(days[6].Bounds.Width, 0), s.Window)!.Value.X;
+            last.Should().BeLessThanOrEqualTo(360 - 8);
+            AssertPageLayout(s.Window, page);
+
+            days[0].IsChecked = true;
+            PrivateDbHost.Pump();
+            Named<Button>(view, "LaunchButton").IsEffectivelyEnabled.Should().BeTrue();
+            list.BringIntoView();
+            PrivateDbHost.Pump();
+            ScreenshotProbeTests.Capture(s.Window, "phone-creator-month-days");
+
+            await s.Shell.Today.PopAsync();
+            launchTask.IsCompleted.Should().BeFalse("c'è qualcosa di composto: prima si chiede");
+        }
+        finally { s.Window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData("light")]
     [InlineData("dark")]

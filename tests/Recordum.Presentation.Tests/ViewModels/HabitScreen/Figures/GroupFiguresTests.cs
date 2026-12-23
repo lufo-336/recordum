@@ -279,7 +279,7 @@ public sealed class GroupFiguresTests : IDisposable
         var vm = await LoadWithAsync(Last7(1));
 
         Of(vm)[2].Should().Be(("4 di 5", "giorni con almeno una fatta · ultimi 7 giorni"));
-        Of(await LoadWithAsync(EveryDay(1)))[..3].Should().Equal(("1", "giorni a obiettivo"), ("14%", "30 giorni"), ("1 di 1", "obiettivo di oggi"));
+        Of(await LoadWithAsync(EveryDay(1)))[..3].Should().Equal(("1", "giorno a obiettivo"), ("14%", "30 giorni"), ("1 di 1", "obiettivo di oggi"));
     }
 
     /// <summary>Una libera non ha giorni previsti, quindi da sola non porta indietro l'inizio del gruppo; se conta per

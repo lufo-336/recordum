@@ -31,6 +31,24 @@
       </ItemsControl>
     </StackPanel>
 
+    <!-- Come su un calendario: sette per riga. -->
+    <StackPanel Spacing="4" IsVisible="{CompiledBinding ScheduleType, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:ScheduleType.Monthly}}">
+      <TextBlock Text="{x:Static res:Strings.Editor_Field_Days}" Foreground="{DynamicResource Brush.TextMuted}"/>
+      <ItemsControl x:Name="MonthDaysList" ItemsSource="{CompiledBinding MonthDayOptions}" HorizontalAlignment="Left">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:DayToggleViewModel">
+            <ToggleButton Classes="pill" Content="{CompiledBinding Label}" IsChecked="{CompiledBinding IsSelected, Mode=TwoWay}"
+                          Margin="0,0,4,4" MinWidth="40" HorizontalAlignment="Stretch"/>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock x:Name="MonthDaysHelp" Classes="help" Text="{CompiledBinding MonthDaysHelp}"
+                 IsVisible="{CompiledBinding MonthDaysHelp, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    </StackPanel>
+
     <StackPanel Spacing="4" IsVisible="{CompiledBinding ScheduleType, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:ScheduleType.WeeklyX}}">
       <TextBlock Text="{x:Static res:Strings.Editor_Field_TimesPerWeek}" Foreground="{DynamicResource Brush.TextMuted}"/>
       <TextBox x:Name="WeeklyTargetBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_TimesPerWeek}" HorizontalAlignment="Left" MinWidth="120"

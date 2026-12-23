@@ -17,6 +17,7 @@ public sealed partial class CompletionRowViewModel : ObservableObject
     private readonly string? _overrideNotes;
     private readonly Func<Guid, CancellationToken, Task>? _deleteOverride;
     private readonly IConfirmationDialog? _confirm;
+    private readonly string? _lateHelp;
 
     /// <summary>Il confine dell'abitudine, dalla lista che possiede la riga. Serve alla modifica a
     /// mano della data: l'utente scrive un orario di parete, non un istante UTC.</summary>
@@ -45,12 +46,22 @@ public sealed partial class CompletionRowViewModel : ObservableObject
     /// <summary>Il giorno della registrazione secondo il confine dell'abitudine, breve ("mer 28 ott").</summary>
     public string DayLabel => DayText.Weekday(_day.DayOf(Completion.CompletedAtMs));
 
-    /// <summary>L'ora di parete nel formato breve della cultura.</summary>
-    /// <summary>Per una sessione con inizio e fine (cronometro, o aggiunta con la durata) l'intervallo «12:13–12:43»
-    /// (TEL5-20); altrimenti l'ora della registrazione.</summary>
-    public string TimeLabel => Completion is { StartedAt: { } start, EndedAt: { } end }
-        ? $"{ToWallTime(start).ToString("t", System.Globalization.CultureInfo.CurrentCulture)}–{ToWallTime(end).ToString("t", System.Globalization.CultureInfo.CurrentCulture)}"
-        : ToWallTime(CompletedAt).ToString("t", System.Globalization.CultureInfo.CurrentCulture);
+    /// <summary>L'ora di parete nel formato breve della cultura; per una sessione con inizio e fine (cronometro, o aggiunta con la
+    /// durata) l'intervallo «12:13–12:43» (TEL5-20). Una registrazione aggiunta un altro giorno è timbrata a mezzogiorno, un'ora che
+    /// nessuno ha detto: al suo posto c'è scritto che è stata aggiunta dopo.</summary>
+    public string TimeLabel
+    {
+        get
+        {
+            var range = Completion is { StartedAt: { } start, EndedAt: { } end }
+                ? $"{DayText.Time(ToWallTime(start))}–{DayText.Time(ToWallTime(end))}" : null;
+            if (!IsRetroactive) return range ?? DayText.Time(ToWallTime(CompletedAt));
+            return range is null ? Strings.CompletionRow_AddedLater : $"{range} · {Strings.CompletionRow_AddedLater}";
+        }
+    }
+
+    /// <summary>Che cosa vale nei giorni di fila se è stata aggiunta un altro giorno, e dove si cambia; null se vale come le altre.</summary>
+    public string? LateHelp => IsRetroactive ? _lateHelp : null;
 
     /// <summary>La durata registrata in parole («30 min», «1 h 05 min»), o null (TEL5-20).</summary>
     public string? DurationLabel => Completion.DurationSeconds is { } seconds ? Formatting.DurationFormat.FormatWords(seconds) : null;
@@ -90,7 +101,8 @@ public sealed partial class CompletionRowViewModel : ObservableObject
         bool canInlineEdit = true,
         DayBoundary? dayBoundary = null,
         IConfirmationDialog? confirm = null,
-        IReadOnlyList<TagChip>? tagChips = null)
+        IReadOnlyList<TagChip>? tagChips = null,
+        string? lateHelp = null)
     {
         ArgumentNullException.ThrowIfNull(completion);
         ArgumentNullException.ThrowIfNull(completions);
@@ -105,6 +117,7 @@ public sealed partial class CompletionRowViewModel : ObservableObject
         CanInlineEdit = canInlineEdit;
         _day = dayBoundary ?? DayBoundary.Utc;
         _confirm = confirm;
+        _lateHelp = lateHelp;
         EditedNotes = completion.Notes;
         EditedDate = ToWallTime(completion.CompletedAt);
     }

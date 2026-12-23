@@ -119,7 +119,7 @@ public class GroupGoalTests
             var howMany = Named<ComboBox>(view, "HowManyBox");
             howMany.SelectedItem = howMany.Items.OfType<GoalHowMany>().Single(x => x.AtLeast == 1);
             await HeadSaysAsync(o, "1 di 1 obiettivo di oggi");
-            Head(o).Should().Contain("1 giorni a obiettivo");
+            Head(o).Should().Contain("1 giorno a obiettivo");
             editor.Goal.Summary.Should().Be("Ogni giorno · almeno 1 di 3");
 
             var saved = (await GoalAsync(group))!;

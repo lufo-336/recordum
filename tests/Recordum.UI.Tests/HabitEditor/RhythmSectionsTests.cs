@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -87,6 +88,47 @@ public class RhythmSectionsTests
             await UntilAsync(() => ConfigAsync(o.Id).GetAwaiter().GetResult() is { ScheduleType: ScheduleType.WeeklyX, ScheduleWeeklyTarget: 3 });
         }
         finally { o.Window.Close(); }
+    }
+
+    /// <summary>«Mensile» non chiedeva quali giorni: l'abitudine non era più prevista, senza dirlo.</summary>
+    [AvaloniaTheory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public async Task Days_of_the_month_are_ticked_as_on_a_calendar(string variant)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Avalonia.Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = variant == "Dark" ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+        var (o, pane, s, v) = await OpenSectionAsync<SchedulingSectionViewModel, SchedulingSectionView>(e => e.Scheduling, "Affitto");
+        try
+        {
+            var row = pane.GetVisualDescendants().OfType<ConfigRow>().Single(r => r.Section == s);
+            var type = Named<ComboBox>(v, "ScheduleTypeBox");
+            type.Items.Cast<ScheduleType>().Should().NotContain(ScheduleType.Custom);
+            type.SelectedItem = ScheduleType.Monthly;
+            PrivateDbHost.Pump();
+            Named<TextBlock>(row, "ErrorText").Text.Should().Be("Scegli almeno un giorno.");
+            Named<TextBlock>(row, "SummaryText").Text.Should().Be("Nessun giorno scelto");
+
+            var days = Named<ItemsControl>(v, "MonthDaysList").GetVisualDescendants().OfType<ToggleButton>().ToList();
+            days.Select(d => d.Content).Should().Equal(Enumerable.Range(1, 31).Select(d => $"{d}"));
+            days.Should().OnlyContain(d => d.IsEffectivelyVisible);
+            Point At(int day) => days[day - 1].TranslatePoint(default, v)!.Value;
+            (At(8).X, At(8).Y > At(1).Y, At(7).Y).Should().Be((At(1).X, true, At(1).Y), "sette per riga");
+            (At(7).X + days[6].Bounds.Width).Should().BeLessThanOrEqualTo(v.Bounds.Width);
+            Named<TextBlock>(v, "MonthDaysHelp").IsEffectivelyVisible.Should().BeFalse();
+
+            days[0].IsChecked = true;
+            days[30].IsChecked = true;
+            await UntilAsync(() => ConfigAsync(o.Id).GetAwaiter().GetResult() is { ScheduleType: ScheduleType.Monthly, ScheduleMonthlyDaysJson: "[1,31]" });
+            PrivateDbHost.Pump();
+            Named<TextBlock>(row, "ErrorText").IsEffectivelyVisible.Should().BeFalse();
+            Named<TextBlock>(row, "SummaryText").Text.Should().Be("Ogni mese, giorni 1, 31");
+            Named<TextBlock>(v, "MonthDaysHelp").IsEffectivelyVisible.Should().BeTrue("febbraio non ha il 31");
+            ScreenshotProbeTests.Capture(o.Window, $"configura-month-days-{variant.ToLowerInvariant()}");
+        }
+        finally { o.Window.Close(); app.RequestedThemeVariant = before; }
     }
 
     [AvaloniaFact]

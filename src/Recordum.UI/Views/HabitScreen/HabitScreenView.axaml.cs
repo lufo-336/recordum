@@ -115,12 +115,28 @@ public partial class HabitScreenView : UserControl
         Dispatcher.UIThread.Post(() => DiarioHost.GetVisualDescendants().OfType<IWritingSurface>().FirstOrDefault()?.TakeFocus(), DispatcherPriority.Loaded);
     }
 
+    // Le colonne che non entrano scorrono: quella appena aperta si vede tutta. Dopo il layout, perché la sua larghezza nasce adesso.
+    private void OnColumnOpened(object? sender, HabitColumn column)
+    {
+        Border opened = column switch
+        {
+            HabitColumn.Panoramica => PanoramicaColumn,
+            HabitColumn.Diario => DiarioColumn,
+            HabitColumn.Cronologia => CronologiaColumn,
+            HabitColumn.Dettaglio => DettaglioColumn,
+            HabitColumn.Note => NoteColumn,
+            _ => ConfiguraColumn,
+        };
+        Dispatcher.UIThread.Post(() => opened.BringIntoView(), DispatcherPriority.Loaded);
+    }
+
     private void Rebind()
     {
         if (_vm is not null)
         {
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm.WriteRequested -= OnWriteRequested;
+            _vm.ColumnOpened -= OnColumnOpened;
         }
         if (NoteHost.Child is not null) _vm?.Notes.SavePending();
         _vm = DataContext as HabitScreenViewModel;
@@ -128,6 +144,7 @@ public partial class HabitScreenView : UserControl
         {
             _vm.PropertyChanged += OnVmPropertyChanged;
             _vm.WriteRequested += OnWriteRequested;
+            _vm.ColumnOpened += OnColumnOpened;
         }
         ApplyAccent();
         ApplyDiarySize();

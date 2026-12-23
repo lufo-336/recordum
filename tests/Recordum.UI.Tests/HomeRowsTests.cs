@@ -403,4 +403,30 @@ public class HomeRowsTests
         BoundsIn(HeaderDays(view)[0], view).Left.Should().BeGreaterThan(0);
         w.Close();
     }
+
+    /// <summary>Nella Home stretta un nome lungo si taglia: passandoci sopra si legge intero. Uno che si legge già non apre
+    /// un riquadro che ripete quello che c'è scritto.</summary>
+    [AvaloniaFact]
+    public void A_name_cut_short_can_be_read_by_hovering()
+    {
+        var group = Row("Tutto quello che faccio la sera prima di dormire", null);
+        var (w, view, _, _) = Show(340, HomeRows.Comfortable, group, Row("Niente schermi dopo le undici", parent: group.HabitNodeId), Row("Sonno"));
+
+        string? TipOver(string name)
+        {
+            var text = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == name && t.IsEffectivelyVisible);
+            w.MouseMove(text.TranslatePoint(new Point(6, text.Bounds.Height / 2), w)!.Value);   // sulle lettere, non sul vuoto dopo il nome
+            Pump();
+            return ToolTip.GetTip(text) as string;
+        }
+
+        TipOver("Niente schermi dopo le undici").Should().Be("Niente schermi dopo le undici");
+        TipOver("Tutto quello che faccio la sera prima di dormire").Should().Be("Tutto quello che faccio la sera prima di dormire");
+        TipOver("Sonno").Should().BeNull();
+
+        w.Width = 900;   // c'è posto: il nome si legge, il riquadro sparisce
+        Pump();
+        TipOver("Niente schermi dopo le undici").Should().BeNull();
+        w.Close();
+    }
 }
