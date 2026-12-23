@@ -89,6 +89,7 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   `SyncCatalog` (la guardia lo impone); le scritture su tabelle che viaggiano passano dai trigger (un build senza
   `SyncConnectionInterceptor` non può scrivere: "no such function"); una migrazione che ricostruisce `sync_tombstone`
   toglie prima i `trg_sync_*`; durante l'unione `SyncConnectionState.Applying` va acceso solo sulla connessione aperta da EF.
+  L'unione non passa dai servizi e non pubblica `habit.*` né `completion.*`: chi tiene dati a schermo ascolta anche `app.data.merged`.
 - **Migrazioni**: `dotnet ef migrations add <Nome> --project src/Recordum.Data --startup-project src/Recordum.Data`
   (startup = Data). Nel file generato aggiungere `#pragma warning disable CA1861` dopo `#nullable disable`. Un
   bump di `schema_version` tocca 8 riferimenti nei test, nomi dei metodi compresi. Mai editare a mano `*.Designer.cs` e
@@ -134,6 +135,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   `new PrivateDbHost(..., s => s.AddRecordumPhoneShell())` + `home.LoadCommand.ExecuteAsync(null)` + `PrivateDbHost.Pump()`
   (oppure `PhoneStartupHost` + `ShowMain` per blocco/ripasso, `HomeRowsMetrics.SetTouch(..., true)` per i bersagli tattili,
   `TestCulture.Pin()` per etichette `it-IT`).
+- **Finestre su un database di classe**: `MainWindow` si apre con `ShellFixture.OpenMainWindowAsync`, che alla chiusura libera Home e
+  schede. Un ViewModel rimasto in ascolto si rilegge a ogni evento delle prove dopo, e la suite rallenta sempre di più (da 1 a 5 s a prova).
 - **Test UI mirati**: eseguire il binario (`tests/Recordum.UI.Tests/bin/Debug/net10.0/<rid>/Recordum.UI.Tests[.exe] -class <Namespace.Classe>`):
   `dotnet test … -- --filter-class` passa da vstest, ignora il filtro e lancia l'intera suite (~30 min). `--blame-hang` non
   vede xunit v3: usare `-longRunning N`.
@@ -196,7 +199,8 @@ dotnet test tests/Recordum.Data.Tests --filter "Category!=WindowsOnly"          
     **unito** (`*/android/manifest/AndroidManifest.xml` in `obj/Release`, vietati `INTERNET` e `CAMERA`, obbligatorio
     `android:allowBackup="false"`); con poca RAM su `illink` fare `dotnet build-server shutdown` e compilare da sola con
     `UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0`.
-- **CI** (`.github/workflows/ci.yml`): job `linux` (suite portabili), `windows` (le stesse più `WindowsOnly`) e `android`
+- **CI** (`.github/workflows/ci.yml`): job `linux` (suite portabili), `windows` (le stesse più `WindowsOnly`; in tutti e due la suite UI
+  gira in quattro processi insieme, `telefono`, `abitudine`, `configura` e `resto`: una classe in una cartella nuova finisce in `resto` da sé) e `android`
   (`ubuntu-latest`, `dotnet workload install android`, JDK 21 `temurin`, `dotnet build src/Recordum.Android/Recordum.Android.csproj -c Release`,
   `check-manifest.sh`); PNG headless negli artefatti; i push di sola documentazione non la fanno partire. I test di
   prestazioni (`Category=Performance`) non girano in CI: su un runner condiviso i tempi oscillano; si eseguono in locale.

@@ -35,7 +35,8 @@
      (`phone-manifesto-*`) con l'autore; Task 8 (notifica del timer), 9 (cartella SAF e backup) e 12 (chiusura) del piano
      `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`; dell'onda 4 restano l'avvio sotto i 3 s e le prove degli Step 3
      (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
-3. **"Unisci"**: prova a mano con l'autore, due `--data-dir` e una cartella condivisa. Il telefono ha un piano a parte.
+3. **"Unisci"**: con l'app vera sul Mac, tre dispositivi finti e una cartella in comune, funziona (2026-12-23). Resta la prova con
+   l'autore, su due computer e col cloud vero (`docs/CHECKLIST.md`, sezione 6, "Unisci"). Il telefono ha un piano a parte.
 4. **Dati protetti e dogfooding sul computer** (passo 3, lo fa l'autore): sezioni 1 e 2 della checklist, `install-linux.sh`.
 
 ## Il percorso
@@ -67,7 +68,7 @@ globale, import CSV, risparmio e "voglia resistita", routine ordinata.
 
 | # | Decisione | Stato |
 |---|---|---|
-| D8 | Repository pubblico o privato | aperta — quando si decide di pubblicare |
+| D8 | Repository pubblico o privato | aperta — su GitHub oggi risulta **pubblico** (visto il 2026-12-23): confermarlo o renderlo privato; la revisione di sicurezza è ancora da fare |
 | — | Promemoria nella v1.0 del computer | aperta — dopo due settimane di dogfooding (sul telefono servono) |
 | D6 | Builder dei grafici e Statistiche | **nella v1.0** (2026-11-10); a codice sul computer il 2026-12-22 |
 | D1, D11 | Dove vivono i dati | superate il 2026-11-10: il telefono è la casa dei dati, il computer unisce |

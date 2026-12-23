@@ -12,7 +12,7 @@
 > della sua onda. I problemi trovati dalla revisione del 2026-09-25 (`RV-*`) sono nel piano del Passo 0, non qui; i
 > finding di F1 (`F1-*`) sono nella sezione "Onda F1". **Quando una voce cambia stato, si aggiorna anche questo indice.**
 
-**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centosedici difetti trovati e corretti (e cinque aperti, DSK-117…121) dal 2026-12-22, da rivedere a schermo
+**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centotrentanove difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
 su Windows e Linux con la sezione 6 della checklist. Le cose minori rimandate (M1…M40) sono in fondo a
 `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
@@ -2978,7 +2978,7 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
 
 Trovati usando l'app da utente nuovo, guardando i PNG e nella review; tutti `fixed`, e tutti **da rivedere a schermo su Windows
 e Linux** (`docs/CHECKLIST.md`, sezione 6). Fra parentesi il commit, dove stanno anche i test. I minori rimandati (M1…M40) e le
-scelte (S1…S185) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
+scelte (S1…S218) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
 **Backup, ripristino, export e Impostazioni**
 
@@ -3149,12 +3149,39 @@ scelte (S1…S185) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decis
 - **DSK-115** · **Grave.** Rinominando dalla Home con Invio l'elenco restava vuoto finché non si faceva altro (i dati c'erano). (`5d5edd6b`)
 - **DSK-116** · **Grave.** Un testo non numerico in una casella numerica mostrava l'eccezione ("System.InvalidCastException: Could not
   convert…"), in tutta l'app; ora "Solo numeri" / "Solo numeri interi". (`5d5edd6b`)
-
-Aperti, visti nell'app vera il 2026-12-23 (stato `reported`):
-
-- **DSK-117** · Un tag appena creato in Configura non compare nel filtro "Tag" del menu "…" della Home. Causa non cercata.
-- **DSK-118** · Dopo "+ Nuova nota" non si capisce dove scrivere: nessun invito e nessun cursore visibile. Da verificare se il fuoco va
-  all'editor.
-- **DSK-119** · Ogni nota dice "Modificata il…" già dopo il primo salvataggio, con la stessa ora (nasce vuota al "+").
-- **DSK-120** · Nelle versioni di una nota "Ripristina" è acceso anche sulla versione corrente.
-- **DSK-121** · Accanto a "Inizio" di un'astinenza c'è "per un altro giorno", ma l'inizio è sempre adesso (`StartAsync` non riceve il giorno).
+- **DSK-117** · Un tag appena creato in Configura non compariva nel filtro "Tag" del menu "…" della Home: il servizio dei tag non
+  avvisava nessuno. (`9f037353`)
+- **DSK-118** · Dopo "+ Nuova nota" non si capiva dove scrivere; ora c'è l'invito "Scrivi la nota…" e il cursore è lì. (`9f037353`)
+- **DSK-119** · Ogni nota diceva "Modificata il…" già dopo il primo salvataggio; ora solo se è cambiata in un altro giorno. (`9f037353`)
+- **DSK-120** · Nelle versioni di una nota "Ripristina" era acceso anche sulla versione attuale. (`9f037353`)
+- **DSK-121** · Accanto a "Inizio" di un'astinenza c'era "per un altro giorno", ma partiva sempre da adesso; ora parte da mezzogiorno del
+  giorno scelto, e se quel giorno il periodo di prima non era finito lo dice. (`9f037353`)
+- **DSK-122** · Aprendo le versioni di una nota mancava l'ultima cosa scritta: si leggevano prima di salvarla. (`9f037353`)
+- **DSK-123** · Il giorno scelto di un altro anno si leggeva senza l'anno. (`9f037353`)
+- **DSK-124** · **Grave.** Nel Cestino "Elimina definitivamente" cancellava subito, senza chiedere niente. (`9f037353`)
+- **DSK-125** · **Grave.** Nel Cestino le abitudini di un gruppo stavano sparse, e ripristinarne una dava "Operazione non completata". Ora
+  sono sotto il loro gruppo, e da ognuna si ripristina il gruppo intero. (`9f037353`)
+- **DSK-126** · Un clic su una riga del Cestino apriva una scheda vuota datata 1 gennaio 0001, e sul telefono una pagina. (`9f037353`)
+- **DSK-127** · **Grave.** Archiviato un gruppo, le sue abitudini non si vedevano né si trovavano più, in Home come in Archivio (era fra i
+  minori rimandati). (`9f037353`)
+- **DSK-128** · In Archivio e nel Cestino ogni riga aveva il pulsante per registrare; ora ha quello per riportarla in Home. Nel
+  Cestino Canc elimina definitivamente, dopo aver chiesto; Ctrl+E e F2 non fanno niente. (`9f037353`)
+- **DSK-129** · Un'abitudine il cui gruppo è nel cestino (può succedere unendo due dispositivi) non si vedeva da nessuna parte; ora sta in
+  Home al primo livello. (`9f037353`)
+- **DSK-130** · L'errore di un giorno restava scritto sotto "Inizio" e sotto "Salva" anche scegliendone un altro. (`9f037353`)
+- **DSK-131** · Nella mappa oggi e il giorno scelto avevano la stessa cornice; ora la cornice è del giorno scelto e oggi ha un anello
+  attorno al numero. (`9f037353`)
+- **DSK-132** · Una singola abitudine già in uso non si salvava come modello: solo un gruppo, o il creatore prima di crearla. (`9f037353`)
+- **DSK-133** · Il nome lungo di un gruppo toccava il conto ("Allenamento della mattina0 di 4"). (`9f037353`)
+- **DSK-134** · **Grave.** "Unisci" sul primo dispositivo restava fermo: scelte cartella e frase aspettava una scelta in fondo alla pagina, fuori
+  vista, "Unisci ora" non univa niente e non lo diceva, e la scelta consigliata non poteva riuscire. Ora c'è un gesto solo, "Comincia da
+  questo dispositivo", subito sotto la frase, e "Unisci ora" è spento e dice che cosa manca. (`9f037353`)
+- **DSK-135** · In "Unisci" lo stato e gli errori stavano in fondo, lontani da "Unisci ora", e durante l'unione non c'era nessun segno. (`9f037353`)
+- **DSK-136** · **Grave.** Sul secondo computer, vuoto, la frase scritta entro 30 secondi dalla cartella non faceva partire l'unione: per cinque
+  minuti niente, e la pagina restava su "Nessuna unione finora" anche dopo. (`9f037353`)
+- **DSK-137** · **Grave.** Ciò che l'unione portava con l'app aperta non si vedeva: Home, schede e note restavano quelle di prima fino alla
+  riapertura (sul secondo computer, vuote). (`9f037353`)
+- **DSK-138** · Gli errori di "Unisci" erano il testo inglese dell'eccezione ("Could not find a part of the path…"), "Apri in chiaro" e
+  "Ricifra" non dicevano se erano riusciti né dove stava il file, e il file di un altro giorno era "delle 12/03/2026". (`9f037353`)
+- **DSK-139** · Un salvataggio non riuscito (disco pieno, database occupato) mostrava il testo inglese dell'eccezione nelle registrazioni,
+  nelle sessioni e in Configura; ora dice che cosa è successo e che cosa fare. (`9f037353`)

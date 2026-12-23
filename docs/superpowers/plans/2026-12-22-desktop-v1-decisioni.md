@@ -22,7 +22,7 @@
 - **S189** — «ogni X giorni» si conta dal primo giorno registrato, non da quando si è creata l'abitudine.
 - **S190** — un'astinenza non ha «Campi» né «Timer».
 
-## Tutte, per parte (201)
+## Tutte, per parte (218)
 
 ### Impostazioni a categorie (Task 1)
 
@@ -251,6 +251,23 @@
 - **S199** · «+ Nuova nota» nella vista «Giorno» scrive del giorno scelto sul calendario; nella vista «Periodo» di oggi, e se il periodo si ferma prima di oggi l'elenco torna a «Tutto» — la nota nasceva sempre di oggi e al primo salvataggio spariva da quello che si stava guardando — costo: nullo.
 - **S200** · Le note si elencano per il giorno che mostrano, dal più recente, e nello stesso giorno per quando sono nate — l'elenco andava per ultima modifica, e le date sembravano a caso — costo: per ritrovare l'ultima nota ritoccata bisogna ricordarne il giorno.
 - **S201** · Sotto il nome di un'astinenza c'è «dal 3 dic 2026» invece di «Ogni giorno», e niente quando nessun periodo è in corso — non ha un programma, ed è quello che diceva il disegno approvato — costo: nullo.
+- **S202** · Un'astinenza può cominciare da un giorno passato: scelto il giorno, «Inizio» la fa partire da mezzogiorno di quel giorno, o subito dopo l'ultima ricaduta se è dello stesso giorno; non prima che il periodo di prima finisse, e lo dice — «per un altro giorno» c'era, ma partiva sempre da adesso — costo: l'ora esatta non si sceglie, l'orologio può sbagliare di mezza giornata.
+- **S203** · Accanto a una nota «Modificata il…» si legge solo se è cambiata in un altro giorno — compariva su ogni nota appena scritta — costo: una correzione dello stesso giorno si vede solo nelle versioni.
+- **S204** · Aprendo le versioni di una nota si salva prima quello che si sta scrivendo, e «Ripristina» è spento sulla versione attuale — il confronto era con un testo più vecchio di quello sullo schermo — costo: nullo.
+- **S205** · Archivio e Cestino sono ad albero come la Home, col gruppo e ciò che contiene; da una riga dentro un gruppo si riporta il gruppo più esterno («Ripristina il gruppo «Salute»») — le figlie stavano sparse, o non si vedevano affatto, e ripristinarne una dava un errore — costo: non si riporta una sola abitudine lasciando il suo gruppo nel cestino.
+- **S206** · In Archivio e Cestino il pulsante in fondo alla riga riporta in Home invece di registrare — con un clic si registrava su un'abitudine messa via — costo: per registrare su un'archiviata bisogna aprirla.
+- **S207** · Una riga del cestino non si apre — apriva una scheda vuota datata 1 gennaio 0001 — costo: per guardarci dentro bisogna ripristinarla.
+- **S208** · «Elimina definitivamente» chiede sempre, una volta sola anche per più righe, e dice che cosa se ne va; Canc nel cestino fa la stessa cosa — cancellava subito, senza una domanda e senza ritorno — costo: un clic in più.
+- **S209** · Un'abitudine viva col gruppo nel cestino (può succedere unendo due dispositivi) sta in Home al primo livello — non si vedeva da nessuna parte — costo: nullo.
+- **S210** · «Salva come modello» c'è anche nel Configura di una singola abitudine — si poteva solo dal creatore, cioè prima di averla usata e regolata (principio 8) — costo: nullo.
+- **S211** · Nella mappa la cornice è del giorno scelto e oggi ha un anello attorno al numero — due cornici nere uguali non dicevano quale fosse il giorno scelto — costo: nullo.
+- **S212** · In CI la suite dell'interfaccia gira in quattro processi insieme (telefono, schermata dell'abitudine, Configura, tutto il resto) — di fila superava il tempo massimo del job — costo: quattro registri intrecciati, ognuno col suo nome davanti.
+- **S213** · «Unisci» sul primo dispositivo chiede un gesto solo, «Comincia da questo dispositivo», con un backup prima, invece della scelta fra i dati degli altri e i propri — non c'è nessun altro da cui partire, e la scelta consigliata non poteva riuscire — costo: chi ne ha già collegato un altro e non aspetta il suo file si ritrova poi le due storie unite, coi doppioni da sistemare (il backup di prima c'è).
+- **S214** · «Unisci ora» è spento finché il dispositivo non è collegato, e la riga sotto dice che cosa manca — finiva subito senza unire niente e senza dirlo — costo: nullo.
+- **S215** · Nella pagina «Unisci» lo stato e gli errori stanno sotto i comandi, il collegamento sta subito sotto la frase, e ciò che manca si porta da solo in vista — erano in fondo, fuori dalla finestra — costo: la pagina scorre da sé una volta, dopo la frase.
+- **S216** · Cartella e frase appena date fanno partire subito un'unione, senza i 30 secondi di pausa fra un giro e l'altro — sul secondo computer non arrivava niente per cinque minuti — costo: un giro in più.
+- **S217** · Ciò che arriva da un'unione si vede subito nelle schermate aperte, senza spostare il giorno scelto né toccare ciò che si sta scrivendo; una scheda su un'abitudine eliminata altrove si chiude — l'unione non avvisava nessuno (evento nuovo `app.data.merged`, anche per i plugin) — costo: una rilettura in più quando arriva qualcosa.
+- **S218** · La scritta di un salvataggio non riuscito dice la causa solo quando chi usa l'app può farci qualcosa (disco pieno, database occupato), altrimenti «Qualcosa è andato storto. Riprova.» — il testo dell'eccezione è in inglese e parla di codice — costo: per segnalare un guasto raro il dettaglio si copia da `recordum.log` (ce lo scrive già Entity Framework, che lì registra ogni scrittura fallita), non dallo schermo.
 
 ## Rimandate (40)
 
@@ -288,14 +305,14 @@ Difetti piccoli o lavori di pulizia visti e lasciati lì: nessuno cancella ciò 
 - **M30** · In un contatore con un campo a scala una serie vuota conta come compilata, perché il cursore parte dal minimo.
 - **M31** · Contando le settimane, una settimana senza giorni previsti (un programma «Giorni del mese») spezza la fila.
 - **M32** · Un contatore con la sola scala, aperto con «Personalizza…», nasce come «stato».
-- **M33** · Nell'archivio le abitudini di un gruppo archiviato non compaiono e non si trovano cercando.
-- **M34** · Salvando un modello da un'abitudine con due obiettivi aperti si prende il più vecchio, mentre la scheda mostra il più recente.
-- **M35** · L'anteprima del creatore usa «2» come valore d'esempio anche dove non ha senso (W2V-17 b).
-- **M36** · Un pezzo della suite dell'interfaccia può chiudersi con «Waiting 10 seconds for foreground threads to exit…»: i test sono già finiti.
-- **M37** · Un lettore di schermo dice i colori col loro codice («#2F8FB0»), non con un nome.
-- **M38** · In Impostazioni › Generale un salvataggio riuscito spegne l'avviso di un altro fallito poco prima.
-- **M39** · Lingua e formato delle date cambiano in memoria prima di essere scritti: se la scrittura non riesce valgono fino al riavvio.
-- **M40** · Dietro ogni scheda gira ancora il vecchio calendario, che nessuna vista mostra: qualche lettura in più a ogni registrazione.
+- **M33** · Salvando un modello da un'abitudine con due obiettivi aperti si prende il più vecchio, mentre la scheda mostra il più recente.
+- **M34** · L'anteprima del creatore usa «2» come valore d'esempio anche dove non ha senso (W2V-17 b).
+- **M35** · Un pezzo della suite dell'interfaccia può chiudersi con «Waiting 10 seconds for foreground threads to exit…»: i test sono già finiti.
+- **M36** · Un lettore di schermo dice i colori col loro codice («#2F8FB0»), non con un nome.
+- **M37** · In Impostazioni › Generale un salvataggio riuscito spegne l'avviso di un altro fallito poco prima.
+- **M38** · Lingua e formato delle date cambiano in memoria prima di essere scritti: se la scrittura non riesce valgono fino al riavvio.
+- **M39** · Dietro ogni scheda gira ancora il vecchio calendario, che nessuna vista mostra: qualche lettura in più a ogni registrazione.
+- **M40** · Configura già aperta mentre arriva un'unione mostra i valori di prima finché non la si riapre (niente di nuovo si perde: ogni sezione salva solo il proprio campo).
 
 ## Rilievi della review risultati infondati
 

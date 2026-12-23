@@ -91,7 +91,8 @@ is the stable surface plugins compile against; `Recordum.Plugins` is the runtime
 - Both engines are referenced by `Recordum.Desktop` only. `FirstPartyEnginesStep` activates them at startup; one that fails is
   logged and the app starts without it.
 - **Events**: `habit.created`, `habit.updated`, `habit.moved`, `habit.deleted`, plus completions, timers and
-  `app.day_start.changed`. Open screens follow the habit through them; a move announces only itself.
+  `app.day_start.changed`. Open screens follow the habit through them; a move announces only itself. A merge writes past the
+  services, so it announces once per round that brought something (`app.data.merged`) and open screens read their data again.
 
 ### Recordum.UI, Recordum.Desktop, and Recordum.Android — the UI library and heads
 `Recordum.UI` is a `net10.0` Avalonia 12 library holding all shared views, the mobile shell (`Phone/`),

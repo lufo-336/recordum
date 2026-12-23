@@ -304,6 +304,14 @@ Il proprio file si scrive quando l'app va in secondo piano e, se qualcosa è cam
 **Collegare un dispositivo che ha già dati suoi**: la scelta del §5.7. In tutti e due i casi prima si fa un backup
 locale automatico (*mia scelta*: è il momento più rischioso).
 
+**Il primo dispositivo** (*mia scelta*, 2026-12-23): se ha dati suoi e nella cartella non c'è il file di nessun altro, non
+c'è da scegliere da chi partire: un solo gesto, "Comincia da questo dispositivo" (backup, poi il suo file). Una cartella che
+non si legge non è una cartella vuota: in quel caso resta la scelta del §5.7. Finché manca il gesto non si unisce niente, e
+la pagina lo dice sotto "Unisci ora". Un dispositivo senza dati si collega da solo appena ci sono cartella e frase.
+
+**Con l'app aperta** ciò che arriva si vede subito nelle schermate aperte (evento `app.data.merged`), senza spostare il
+giorno scelto né toccare ciò che si sta scrivendo; una scheda su un'abitudine eliminata altrove si chiude.
+
 **Peso del file con le foto** (*mia scelta*, coerente con la decisione 5): ogni scrittura ricarica il file intero, foto
 comprese. Si scrive solo se qualcosa è cambiato, quando l'app va in secondo piano o al più ogni qualche minuto. Lo stato
 mostra la dimensione del file. Se cresce troppo (centinaia di MB), il rimedio è un file foto separato scritto solo

@@ -108,7 +108,7 @@ telefono: lo schema dati è 2.23.
   - [ ] togliere un campo già usato: la conferma dice che cosa se ne va;
   - [ ] un'unità propria: crearla, correggerne il nome, provare un nome che c'è già;
   - [ ] creare un tag; inizio della giornata scritto "5", "5.30", "05:30"; timer a cronometro e a intervalli;
-  - [ ] "Salva come modello" su un gruppo e su un'abitudine propria, poi "Usa" e "Personalizza…".
+  - [ ] "Salva come modello" in fondo a Configura, su un gruppo e su un'abitudine, poi "Usa" e "Personalizza…".
 
 **Home e schede**
 
@@ -116,7 +116,9 @@ telefono: lo schema dati è 2.23.
   - [ ] tasto destro su una riga e su un gruppo, anche nel vuoto accanto al nome: il menu si apre lì, la riga resta segnata e
     l'abitudine non si apre; tasto Menu e Maiusc+F10 sulla riga scelta;
   - [ ] due schede aperte: registrare in una non cambia quella davanti; chiuderla mostra quella accanto;
-  - [ ] archiviare, cestinare e ripristinare l'abitudine che si sta guardando.
+  - [ ] archiviare, cestinare e ripristinare l'abitudine che si sta guardando;
+  - [ ] archiviare e poi cestinare un gruppo: in Archivio e nel Cestino c'è con le sue abitudini, il pulsante sulla riga lo riporta in Home;
+    nel Cestino "Elimina definitivamente" e Canc chiedono prima (provarlo su un gruppo di prova).
 
 **Diario**
 
@@ -124,6 +126,14 @@ telefono: lo schema dati è 2.23.
     barra di sistema nascosta;
   - [ ] a schermo intero il mouse in alto fa comparire testa e barra; Ctrl+Maiusc+B; tasto destro: Taglia, Copia, Incolla;
   - [ ] chiudere la finestra a metà frase e riaprire; Versioni di una nota con l'ora giusta.
+
+**"Unisci"** (due computer, o due `--data-dir` sullo stesso; una cartella in comune, meglio quella vera del cloud)
+
+  - [ ] sul primo, con dati: cartella, frase, "Comincia da questo dispositivo"; nella cartella compare il suo file;
+  - [ ] sul secondo, vuoto: stessa cartella e stessa frase, e la Home si riempie da sola;
+  - [ ] su uno dei due rinominare, registrare e cestinare con l'altro aperto: entro cinque minuti, o con "Unisci ora", si vede anche lì;
+  - [ ] un terzo con dati suoi: "Parti dai dati degli altri", e il backup di prima si riapre con la frase dell'unione;
+  - [ ] cartella tolta di mezzo, frase diversa, computer in stand-by: lo stato lo dice e niente si perde.
 
 **Impostazioni, backup, export**
 

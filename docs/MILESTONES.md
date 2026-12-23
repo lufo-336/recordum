@@ -924,9 +924,9 @@ il desktop il più avanti possibile, con gli occhi di chi lo userà alla 1.0"). 
 che cosa fa; "Esporta…" di un'abitudine, di un gruppo o di tutto in PDF, pagina web, Markdown, CSV e JSON, rifatti da capo;
 colonna Dettaglio e motore dei grafici disegnato con le primitive di Avalonia, senza pacchetti nuovi; Statistiche con i
 grafici propri (Ctrl+4); diario a tutta finestra e a schermo intero, con "Diario" nella barra; l'obiettivo di un gruppo si
-compone (quali abitudini contano, quante ne servono; schema 2.23); un gruppo si salva come modello; "Giorni del mese";
+compone (quali abitudini contano, quante ne servono; schema 2.23); ogni abitudine e ogni gruppo si salva come modello; "Giorni del mese";
 unità proprie corrette da Configura; mappa dell'anno e grafici che si leggono da tastiera e col lettore di schermo.
-Centosedici difetti corretti strada facendo, elencati nel tracker (`DSK-*`).
+Centotrentanove difetti corretti strada facendo, elencati nel tracker (`DSK-*`).
 
 *Cosa ha insegnato*: i difetti peggiori non li trovava nessuna suite — li ha trovati l'app vera, aperta su una cartella vuota e
 usata da principiante. Il motore dei giorni di fila contava oggi come già perso (0 ogni mattina, da sempre); aprire
@@ -935,7 +935,8 @@ sola, `ChoiceBox`, con una guardia sugli axaml); "Mensile" non chiedeva i giorni
 `Auto` o uno `StackPanel` orizzontale misurano i figli senza limite: niente va a capo, e "Salva" finisce fuori dalla finestra.
 Sul Mac la cultura è inglese neozelandese, in CI americana: le date attese vanno scritte nell'ordine del paese, e Presentation si
 rilancia in `en_US` prima di ogni push. Un'eccezione dentro un salvataggio in coda spegneva la coda in silenzio: chi scrive
-deve dire quando non ci riesce.
+deve dire quando non ci riesce. I percorsi che nessuno prova fino in fondo sono i più rotti: Cestino e Archivio
+avevano sette difetti (uno cancellava senza chiedere), e "Unisci" fra due computer nuovi non arrivava in fondo.
 
 *Review*: sei review indipendenti di Antigravity, quattro fino a `ce28b2cf` (dati, export e grafici, ViewModel, viste) e due sul
 resto (logica, viste: nessun rilievo grave, quattro medi, cinque bassi). Ogni rilievo ricontrollato nel codice: quelli veri e che
