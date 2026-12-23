@@ -27,10 +27,22 @@ public partial class MetricCellView : UserControl
         set => SetValue(StackedProperty, value);
     }
 
+    /// <summary>Accanto ad altre celle, sulla stessa riga: il nome è largo quanto il suo testo. In colonna invece i nomi prendono tutti la
+    /// stessa larghezza e le caselle si allineano; sulla riga quello spazio lo staccava dalla sua casella e lo attaccava a quella prima.</summary>
+    public static readonly StyledProperty<bool> InRowProperty =
+        AvaloniaProperty.Register<MetricCellView, bool>(nameof(InRow));
+
+    public bool InRow
+    {
+        get => GetValue(InRowProperty);
+        set => SetValue(InRowProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == StackedProperty) InvalidateMeasure();
+        if (change.Property == InRowProperty) Layout.Classes.Set("row", InRow);
     }
 
     /// <summary>Il nome sta accanto alla casella finché ci stanno tutti e due, poi va sopra: in una scheda stretta una scala, o un tempo

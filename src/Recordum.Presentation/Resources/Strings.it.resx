@@ -1269,7 +1269,7 @@ Dettagli: {0}</value>
     <value>Note</value>
   </data>
   <data name="Editor.Config.NoteColor" xml:space="preserve">
-    <value>Colore marcatore note</value>
+    <value>Colore del segno sui giorni con una nota</value>
   </data>
   <data name="Editor.Section.AiSharing" xml:space="preserve">
     <value>Condivisione AI</value>
@@ -4406,5 +4406,8 @@ Dettagli: {0}</value>
   </data>
   <data name="IconWords.Music" xml:space="preserve">
     <value>Musica, nota, canzone, strumento</value>
+  </data>
+  <data name="Editor.Summary.NoteColor" xml:space="preserve">
+    <value>Colore del segno</value>
   </data>
 </root>

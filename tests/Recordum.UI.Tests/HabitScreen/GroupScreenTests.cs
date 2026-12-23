@@ -341,6 +341,8 @@ public class GroupScreenTests(ITestOutputHelper output)
         var column = o.Vm.Panoramica.Map.Weeks.ToList().FindIndex(w => w.Any(c => c.IsToday));
         (column * grid.Pitch).Should().BeGreaterThanOrEqualTo(scroll.Offset.X, "oggi sta nella finestra");
         ((column + 1) * grid.Pitch).Should().BeApproximately(scroll.Offset.X + scroll.Viewport.Width, grid.Pitch + 1, "oggi è all'estremo destro");
+        (scroll.Viewport.Height - grid.Top - 7 * grid.Pitch).Should().BeGreaterThanOrEqualTo(6, "la barra di scorrimento non copre l'ultima riga di giorni");
+        Shoot(o, "group-map-narrow-light");
 
         // Chi guarda marzo e registra resta su marzo: la mappa si ricarica, il periodo è lo stesso.
         scroll.Offset = new Vector(40, 0);
@@ -350,6 +352,40 @@ public class GroupScreenTests(ITestOutputHelper output)
         await UntilAsync(() => o.Vm.Panoramica.Map.Weeks.SelectMany(w => w).Single(c => c.IsToday).Step == 4);
         Pump();
         scroll.Offset.X.Should().Be(40);
+    }
+
+    /// <summary>A tutta larghezza l'anno ci sta e non c'è niente da scorrere; poi la colonna si stringe (si apre Configura accanto) e la
+    /// mappa restava su gennaio, coi giorni di adesso fuori vista. Chi invece ha scorso da sé resta dov'era.</summary>
+    [AvaloniaFact]
+    public async Task A_map_that_stops_fitting_keeps_today_in_view()
+    {
+        using var o = await OpenAsync(width: 1100);
+        var map = Named<HistoryMapView>(o.Column, "Map");
+        var (scroll, grid) = (Named<ScrollViewer>(map, "HeatmapBlock"), Named<HeatGrid>(map, "Weeks"));
+        await UntilAsync(() => o.Vm.Panoramica.Map.Weeks.Count >= 52 && scroll.Viewport.Width > 0);
+        Pump();
+        scroll.Extent.Width.Should().BeLessThanOrEqualTo(scroll.Viewport.Width + 1, "l'anno ci sta tutto");
+        void TodayIsAtTheRightEdge(string when) =>
+            ((o.Vm.Panoramica.Map.Weeks.ToList().FindIndex(w => w.Any(c => c.IsToday)) + 1) * grid.Pitch)
+                .Should().BeApproximately(scroll.Offset.X + scroll.Viewport.Width, grid.Pitch + 1, when);
+
+        // La finestra e non Configura: le colonne aperte restano nel database, che le altre prove condividono.
+        o.Window.Width = 540;
+        await UntilAsync(() => scroll.Extent.Width > scroll.Viewport.Width + 60);
+        Pump();
+        TodayIsAtTheRightEdge("stretta");
+        o.Window.Width = 480;
+        Pump();
+        TodayIsAtTheRightEdge("ancora più stretta");
+        o.Window.Width = 560;
+        Pump();
+        TodayIsAtTheRightEdge("di nuovo larga");
+
+        scroll.Offset = new Vector(20, 0);
+        Pump();
+        o.Window.Width = 500;
+        Pump();
+        scroll.Offset.X.Should().Be(20, "ha scorso da sé");
     }
 
     [AvaloniaTheory]

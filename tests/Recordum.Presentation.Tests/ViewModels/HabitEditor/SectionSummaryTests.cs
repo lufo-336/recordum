@@ -239,11 +239,11 @@ public class SectionSummaryTests : IDisposable
     }
 
     [Fact]
-    public async Task Notes_summary_is_empty()
+    public async Task Notes_say_that_only_the_mark_is_chosen_here()
     {
         var sut = new NotesSectionViewModel(new FakeHabitConfigService(), new Recordum.Presentation.Services.RecentColorStore(new FakeAppSettingService()), new Recordum.Presentation.Services.FavoriteColorStore(new FakeAppSettingService()), new FakeScreenColorPicker());
         await sut.LoadAsync(Habit(), null);
-        sut.Summary.Should().BeEmpty();
+        sut.Summary.Should().Be("Colore del segno", "era l'unica riga che da chiusa non diceva niente");
     }
 
     [Fact]

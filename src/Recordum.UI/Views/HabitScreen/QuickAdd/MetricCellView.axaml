@@ -19,6 +19,9 @@
       <Setter Property="MinWidth" Value="110"/>
       <Setter Property="Margin" Value="0,0,8,0"/>
     </Style>
+    <Style Selector="StackPanel#Layout.row > TextBlock.CellName">
+      <Setter Property="MinWidth" Value="0"/>
+    </Style>
     <Style Selector="StackPanel#ScalePanel">
       <Setter Property="MinWidth" Value="200"/>
       <Setter Property="MaxWidth" Value="300"/>

@@ -397,10 +397,10 @@ public class MetricCellTests
             row.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Where(p => p.Name == "ValidMark" && p.IsEffectivelyVisible).Should().HaveCount(repeatable ? 1 : 0);
             row.BorderThickness.Should().Be(new Thickness(repeatable ? 1 : 0));
 
-            // Senza la cornice, l'unità di misura finisce dove finisce «Salva»: una colonna sola, allineata a destra.
+            // Senza la cornice non resta spazio perso: la riga finisce dove comincia «Salva».
             if (!repeatable)
                 row.TranslatePoint(new Point(row.Bounds.Width - row.Padding.Right, 0), o.View)!.Value.X.Should().BeApproximately(
-                    Named<Button>(o.View, "SaveButton").TranslatePoint(new Point(Named<Button>(o.View, "SaveButton").Bounds.Width, 0), o.View)!.Value.X, 1);
+                    Named<Button>(o.View, "SaveButton").TranslatePoint(default, o.View)!.Value.X, 1);
         }
         finally { o.Window.Close(); }
     }

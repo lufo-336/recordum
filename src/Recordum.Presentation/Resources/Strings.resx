@@ -1286,7 +1286,7 @@ Details: {0}</value>
     <value>Notes</value>
   </data>
   <data name="Editor.Config.NoteColor" xml:space="preserve">
-    <value>Note marker color</value>
+    <value>Color of the mark on days with a note</value>
   </data>
   <data name="Editor.Section.Tags" xml:space="preserve">
     <value>Tags</value>
@@ -4420,5 +4420,8 @@ Details: {0}</value>
   </data>
   <data name="IconWords.Music" xml:space="preserve">
     <value>Music, note, song, instrument</value>
+  </data>
+  <data name="Editor.Summary.NoteColor" xml:space="preserve">
+    <value>Mark color</value>
   </data>
 </root>

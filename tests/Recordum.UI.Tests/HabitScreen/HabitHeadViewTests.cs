@@ -242,6 +242,60 @@ public class HabitHeadViewTests
         o.Window.Close();
     }
 
+    /// <summary>Un campo solo si registra su una riga, come nel disegno approvato («Le combinazioni»): nome, casella, «Salva».</summary>
+    [AvaloniaTheory]
+    [InlineData(900)]
+    [InlineData(488)]
+    public async Task One_field_is_recorded_on_one_line(double width)
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync(HabitCase.Measured, width);
+        try
+        {
+            ScreenshotProbeTests.Capture(o.Window, $"head-one-field-{width}");
+            Rect R(Visual c) => new(c.TranslatePoint(default, o.Window)!.Value, c.Bounds.Size);
+            var command = Named<Border>(Head(o), "CommandHost");
+            var (box, save) = (Named<TextBox>(command, "IntegerBox"), Named<Button>(command, "SaveButton"));
+            var name = command.GetVisualDescendants().OfType<TextBlock>().Single(t => t is { Text: "pagine", IsEffectivelyVisible: true });
+            (R(box).X - R(name).X - name.TextLayout.Width).Should().BeInRange(0, 16, "il nome sta accanto alla sua casella");
+            (R(save).X - R(box).Right).Should().BeInRange(4, 24, "«Salva» segue la casella");
+            R(save).Center.Y.Should().BeApproximately(R(box).Center.Y, 1.5, "sulla stessa riga");
+        }
+        finally { o.Window.Close(); }
+    }
+
+    /// <summary>Con più campi ogni nome sta più vicino alla sua casella che a quella prima: «ripetizioni [ ] kg» si leggeva come se i kg
+    /// fossero l'unità delle ripetizioni. «Salva» chiude la riga; con più registrazioni al giorno, dove vale per tutte, sta sotto.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_name_reads_with_its_own_box(bool repeatable)
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync(HabitCase.Series, 900,
+            async (sp, id) => await sp.GetRequiredService<IHabitConfigService>().UpsertAsync(id, c => c.Repeatable = repeatable));
+        try
+        {
+            ScreenshotProbeTests.Capture(o.Window, $"head-two-fields-{(repeatable ? "repeatable" : "once")}");
+            Rect R(Visual c) => new(c.TranslatePoint(default, o.Window)!.Value, c.Bounds.Size);
+            var command = Named<Border>(Head(o), "CommandHost");
+            TextBlock Name(string text) => command.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == text && t.IsEffectivelyVisible);
+            var (reps, kg) = (Named<TextBox>(Cell(command, "ripetizioni"), "IntegerBox"), Named<TextBox>(Cell(command, "kg"), "DecimalBox"));
+            var name = Name("kg");
+            R(name).Center.Y.Should().BeApproximately(R(reps).Center.Y, 3, "i due campi stanno sulla stessa riga");
+            var (before, after) = (R(name).X - R(reps).Right, R(kg).X - R(name).X - name.TextLayout.Width);
+            before.Should().BeGreaterThan(2 * after, "«kg» si legge con la casella che lo segue");
+
+            var save = R(Named<Button>(command, "SaveButton"));
+            if (repeatable) save.Y.Should().BeGreaterThan(R(kg).Bottom, "«Salva» vale per tutte le serie");
+            else save.Center.Y.Should().BeApproximately(R(kg).Center.Y, 1.5, "«Salva» chiude la riga");
+        }
+        finally { o.Window.Close(); }
+    }
+
+    private static MetricCellView Cell(Visual root, string name) =>
+        root.GetVisualDescendants().OfType<MetricCellView>().Single(c => c.IsEffectivelyVisible && ((SeriesCellViewModel)c.DataContext!).Name == name);
+
     /// <summary>Con tre campi, o con tante serie, la registrazione va a capo: caselle, «Salva» e «per un altro giorno» restano nella
     /// finestra, e al nome resta il suo posto.</summary>
     [AvaloniaTheory]
@@ -283,6 +337,7 @@ public class HabitHeadViewTests
             foreach (var part in parts)
                 R(part).Right.Should().BeLessThanOrEqualTo(width - 15, $"{part.GetType().Name} {part.Name} resta nella finestra");
             R(Named<StackPanel>(head, "NameBlock")).Width.Should().BeGreaterThanOrEqualTo(199, "il nome si legge");
+            R(Named<Button>(head, "SaveButton")).Y.Should().BeGreaterThanOrEqualTo(parts.OfType<Slider>().Max(s => R(s).Bottom), "«Salva» sta sotto una scala, non al suo fianco");
         }
         finally { o.Window.Close(); }
     }

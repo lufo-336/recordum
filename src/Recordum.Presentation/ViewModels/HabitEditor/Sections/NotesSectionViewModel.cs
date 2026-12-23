@@ -20,6 +20,7 @@ public sealed partial class NotesSectionViewModel(IHabitConfigService configs, I
     public const string DefaultNoteMarkerColor = "#e0b341";
 
     public override string Title => Strings.Editor_Section_Notes;
+    public override string Summary => Strings.Editor_Summary_NoteColor;
 
     private readonly IHabitConfigService _configs = configs;
     private readonly IRecentColorStore _recentColors = recentColors;

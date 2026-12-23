@@ -61,7 +61,8 @@
       <Button x:Name="AddSeriesButton" Content="{x:Static res:Strings.HabitScreen_QuickAdd_AddSeries}" Padding="8,3" Margin="0,0,0,4"
               Command="{CompiledBinding AddSeriesCommand}"/>
     </WrapPanel>
-    <ItemsControl x:Name="Rows" ItemsSource="{CompiledBinding Series}" Margin="0,0,0,8">
+    <v:FieldsAndSavePanel>
+    <ItemsControl x:Name="Rows" ItemsSource="{CompiledBinding Series}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="qa:SeriesRowViewModel">
           <Border x:Name="SeriesFrame" BorderBrush="{DynamicResource Brush.Border}"
@@ -75,11 +76,11 @@
                     IsVisible="{CompiledBinding #Root.((qa:CounterSeriesQuickAddViewModel)DataContext).IsRepeatable}"/>
               <ItemsControl Grid.Column="1" ItemsSource="{CompiledBinding Cells}">
                 <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                  <ItemsPanelTemplate><WrapPanel ItemSpacing="12"/></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="qa:SeriesCellViewModel">
-                    <v:MetricCellView Host="{CompiledBinding #Root.((qa:CounterSeriesQuickAddViewModel)DataContext)}"/>
+                    <v:MetricCellView InRow="True" Host="{CompiledBinding #Root.((qa:CounterSeriesQuickAddViewModel)DataContext)}"/>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -99,8 +100,8 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-    <Button x:Name="SaveButton" Classes="record" Content="{CompiledBinding SaveLabel}" Command="{CompiledBinding SaveCommand}"
-            HorizontalAlignment="Right"/>
+    <Button x:Name="SaveButton" Classes="record" Content="{CompiledBinding SaveLabel}" Command="{CompiledBinding SaveCommand}"/>
+    </v:FieldsAndSavePanel>
     <TextBlock x:Name="Error" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
                Text="{CompiledBinding ErrorMessage}"
                IsVisible="{CompiledBinding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"/>

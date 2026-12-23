@@ -25,6 +25,7 @@ namespace Recordum.UI.Views.HabitScreen.History;
 public sealed class HeatGrid : Control
 {
     public const double Cell = 11, MaxCell = 18, Gap = 2, MonthsHeight = 16;
+    private const double ScrollBarRoom = 8;
 
     /// <summary>Lato della cella più lo spazio, con la larghezza di adesso.</summary>
     public double Pitch => _cell + Gap;
@@ -95,11 +96,18 @@ public sealed class HeatGrid : Control
         if (_host is not null) _host.PropertyChanged += OnHostChanged;
     }
 
-    // Lo ScrollViewer misura il contenuto con larghezza infinita: la larghezza da riempire è la sua.
+    // Lo ScrollViewer misura il contenuto con larghezza infinita: la larghezza da riempire è la sua. Se cambia (si apre un'altra colonna
+    // accanto) oggi resta all'estremo destro: un anno che prima ci stava tutto si troverebbe fermo su gennaio.
     private void OnHostChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == BoundsProperty) InvalidateMeasure();
+        if (e.Property != BoundsProperty) return;
+        InvalidateMeasure();
+        if (_host is null || _shown is null || Math.Abs(_host.Offset.X - Math.Min(_placed, Room)) > 1) return;   // ha scorso da sé
+        _shown = null;
+        PostShowToday();
     }
+
+    private double Room => _host is null ? 0 : Math.Max(0, _host.Extent.Width - _host.Viewport.Width);
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -113,6 +121,7 @@ public sealed class HeatGrid : Control
     private readonly List<HistoryDayCell> _cells = [];
     private bool _attached, _showPending;
     private (DateOnly From, DateOnly To)? _shown;
+    private double _placed;
 
     // La collezione è la stessa a ogni caricamento (svuotata e riempita): si ascolta anche lei, non solo la proprietà.
     private void Hook(object? weeks, bool on)
@@ -134,8 +143,13 @@ public sealed class HeatGrid : Control
         foreach (var c in _cells) c.PropertyChanged += OnCellChanged;
         InvalidateMeasure();
         InvalidateVisual();
-        if (_cells.Count == 0 || _showPending) return;
-        // Dopo la misura: prima, lo ScrollViewer non sa quanto è larga la mappa.
+        if (_cells.Count > 0) PostShowToday();
+    }
+
+    // Dopo la misura: prima, lo ScrollViewer non sa quanto è larga la mappa.
+    private void PostShowToday()
+    {
+        if (_showPending) return;
         _showPending = true;
         Dispatcher.UIThread.Post(ShowToday, DispatcherPriority.Loaded);
     }
@@ -148,10 +162,10 @@ public sealed class HeatGrid : Control
         var days = _cells.Where(c => c.InRange).ToList();
         if (_host is null || Weeks is not { } weeks || days.Count == 0 || _shown == (days[0].Date, days[^1].Date)) return;
         _shown = (days[0].Date, days[^1].Date);
-        var room = Math.Max(0, _host.Extent.Width - _host.Viewport.Width);
         var today = weeks.ToList().FindIndex(w => w.Any(c => c is { InRange: true, IsToday: true }));
-        var x = today < 0 ? room : (today + 1) * Pitch - _host.Viewport.Width;
-        _host.Offset = _host.Offset.WithX(Math.Clamp(x, 0, room));
+        var x = today < 0 ? Room : (today + 1) * Pitch - _host.Viewport.Width;
+        _host.Offset = _host.Offset.WithX(Math.Clamp(x, 0, Room));
+        _placed = _host.Offset.X;
     }
 
     private void OnCellChanged(object? sender, PropertyChangedEventArgs e)
@@ -201,7 +215,8 @@ public sealed class HeatGrid : Control
         var room = double.IsFinite(availableSize.Width) ? availableSize.Width : _host?.Bounds.Width ?? 0;
         _cell = count > 0 && room > 0 ? Math.Clamp(room / count - Gap, Cell, MaxCell) : Cell;
         Months = MonthsOf(Weeks);
-        return new Size(count * Pitch, Top + 7 * Pitch);
+        // Se si scorre, sotto resta il posto della barra: sennò passa sopra l'ultima riga di giorni.
+        return new Size(count * Pitch, Top + 7 * Pitch + (count * Pitch > room + 1 ? ScrollBarRoom : 0));
     }
 
     private static List<(int, string)> MonthsOf(IReadOnlyList<IReadOnlyList<HistoryDayCell>>? weeks)
