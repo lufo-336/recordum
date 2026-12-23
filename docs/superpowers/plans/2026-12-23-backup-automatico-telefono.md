@@ -1,6 +1,6 @@
 # Backup automatico del telefono: piano
 
-> **Da approvare** (2026-12-23). È il primo blocco verso la 1.0: le quattro settimane d'uso vero partono da qui.
+> **Approvato il 2026-12-23**, in esecuzione. È il primo blocco verso la 1.0: le quattro settimane d'uso vero partono da qui.
 > Sostituisce il Task 9 di `2026-12-04-telefono-onda-5.md` e chiude TEL5-26. Branch `telefono-backup`, nato da `desktop-v1`
 > perché la PR 2 non è ancora in `main`.
 
