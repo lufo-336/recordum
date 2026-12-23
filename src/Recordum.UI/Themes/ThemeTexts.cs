@@ -48,6 +48,8 @@ public sealed class ThemeTexts : ResourceProvider
         // Le nostre: gli stili dell'app si caricano prima di sapere la lingua scelta, quindi non possono dirle con x:Static.
         ["Text.DatePicker.Open"] = () => Strings.DatePicker_Open,
         ["Text.DatePicker.Placeholder"] = () => Strings.DatePicker_Placeholder,
+        ["Text.Calendar.Previous"] = () => Strings.Calendar_Previous,
+        ["Text.Calendar.Next"] = () => Strings.Calendar_Next,
     };
 
     public static IReadOnlyCollection<string> Keys => Texts.Keys;

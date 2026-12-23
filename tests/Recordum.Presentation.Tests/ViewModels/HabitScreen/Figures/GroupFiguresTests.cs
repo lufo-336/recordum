@@ -167,6 +167,31 @@ public sealed class GroupFiguresTests : IDisposable
         _history.Calls[1].From.Should().Be(new DateOnly(2026, 9, 20));
     }
 
+    /// <summary>Un gruppo nato oggi, mercoledì, con dentro un'abitudine di lunedì e venerdì: la sua storia c'è già, non arriva venerdì.</summary>
+    [Fact]
+    public async Task A_child_not_planned_today_still_brings_its_days_to_a_new_group()
+    {
+        _group.CreatedAt = new DateTime(2026, 10, 28, 8, 0, 0, DateTimeKind.Utc);
+        Child("a", 16, Set(16, 19, 23, 26), Set(19, 23, 26));
+
+        var vm = await LoadAsync();
+
+        vm.StartDay.Should().Be(D(16));
+        Of(vm)[..2].Should().Equal(("3", "giorni completi di fila"), ("75%", "30 giorni"));
+    }
+
+    /// <summary>Un'astinenza mai cominciata non ha giorni da portare: comincia quando la si comincia.</summary>
+    [Fact]
+    public async Task An_abstinence_never_begun_does_not_move_the_start()
+    {
+        _group.CreatedAt = new DateTime(2026, 10, 28, 8, 0, 0, DateTimeKind.Utc);
+        Child("a", 28, Set(28), []);
+        Child("fumo", 10, [], []);
+        _history.Children[1] = _history.Children[1] with { Type = HabitType.Resistance };
+
+        (await LoadAsync()).StartDay.Should().Be(D(28));
+    }
+
     [Fact]
     public async Task Goal_figure_only_with_a_goal()
     {

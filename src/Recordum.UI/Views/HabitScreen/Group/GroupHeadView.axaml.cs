@@ -14,7 +14,8 @@ public partial class GroupHeadView : UserControl
     public static readonly StyledProperty<bool> ShowColumnButtonsProperty =
         AvaloniaProperty.Register<GroupHeadView, bool>(nameof(ShowColumnButtons), true);
 
-    /// <summary>Mostra i chip delle colonne sotto i numeri: vero sul computer, falso sul telefono dove ci sono i segmenti.</summary>
+    /// <summary>Mostra i chip delle colonne sotto i numeri: vero sul computer, falso sul telefono dove ci sono i segmenti. Con loro va
+    /// il menu ⋯: la sua unica voce, «Esporta…», sul telefono non fa niente.</summary>
     public bool ShowColumnButtons
     {
         get => GetValue(ShowColumnButtonsProperty);
@@ -84,6 +85,9 @@ public partial class GroupHeadView : UserControl
             UpdateColumnButtonsVisibility();
     }
 
-    private void UpdateColumnButtonsVisibility() =>
+    private void UpdateColumnButtonsVisibility()
+    {
         ColumnButtons.IsVisible = ShowColumnButtons && (_vm?.ShowChipBar ?? false);
+        Menu.IsVisible = ShowColumnButtons;
+    }
 }

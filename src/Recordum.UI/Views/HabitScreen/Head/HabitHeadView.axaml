@@ -34,14 +34,14 @@
             </TextBlock.Foreground>
           </TextBlock>
         </Grid>
-        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+        <WrapPanel Margin="0,2,0,0">
           <TextBlock x:Name="ScheduleText" Text="{CompiledBinding ScheduleLabel}" FontSize="{DynamicResource FontSize.Small}"
-                     Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,8,0"
+                     Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,8,0" TextWrapping="Wrap"
                      IsVisible="{CompiledBinding ScheduleLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <TextBlock x:Name="UsualHour" FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}"
                      Text="{CompiledBinding Figures.UsualHour, StringFormat={x:Static res:Strings.Head_UsualHour}}"
                      IsVisible="{CompiledBinding Figures.UsualHour, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-        </StackPanel>
+        </WrapPanel>
       </StackPanel>
 
       <StackPanel x:Name="CommandBlock" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">

@@ -47,9 +47,9 @@ public sealed partial class GroupFiguresViewModel(IGroupHistoryQueryService hist
         }
         var active = goal.Active;
         var rule = active is null ? null : GroupGoalRule.Of(active, children);
-        // Una figlia nata prima del gruppo (spostata dentro): i suoi giorni vecchi non erano nella finestra, si rilegge. Una
-        // libera non ha giorni previsti: porta indietro l'inizio solo se conta per l'obiettivo.
-        var begin = children.Where(c => c.Scheduled.Count > 0 || (c.IsFree && rule?.Counted.Contains(c) == true))
+        // Una figlia nata prima del gruppo (spostata dentro): i suoi giorni vecchi non erano nella finestra, si rilegge, anche se
+        // nella finestra non era prevista. Una libera porta indietro l'inizio solo se conta per l'obiettivo; un'astinenza solo cominciata.
+        var begin = children.Where(c => c.IsFree ? rule?.Counted.Contains(c) == true : c.Type != HabitType.Resistance || c.Scheduled.Count > 0)
             .Select(c => c.StartsOn).DefaultIfEmpty(created).Min();
         if (begin < created)
         {

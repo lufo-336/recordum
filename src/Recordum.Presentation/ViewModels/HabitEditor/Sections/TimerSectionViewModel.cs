@@ -66,7 +66,7 @@ public sealed partial class TimerSectionViewModel(IHabitConfigService configs) :
     }
 
     public override bool IsApplicable(NodeType node, HabitType? habit) =>
-        node == NodeType.Habit && habit is HabitType.Counter or HabitType.Resistance;
+        node == NodeType.Habit && habit == HabitType.Counter;
 
     partial void OnHasIntegratedTimerChanged(bool value)
     {

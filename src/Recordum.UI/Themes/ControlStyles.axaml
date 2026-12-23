@@ -214,6 +214,35 @@
       <Setter Property="AutomationProperties.AccessibilityView" Value="Raw"/>
     </Style>
 
+    <!-- Il calendarietto (un altro giorno, un intervallo): i numeri alla misura del testo, non a 20, e un fondo solo. Dietro ai giorni
+         e ai mesi il tema mette il colore del bordo; lo scrive nel template, e solo uno stile con una condizione lo supera. -->
+    <Style Selector="CalendarItem:not(:disabled) /template/ Border#BackgroundLayer">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="CalendarItem:not(:disabled) /template/ Grid#PART_YearView">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <!-- Il bordo c'è già: è della finestrella. Quello del selettore di date sta per conto suo e lo tiene. -->
+    <Style Selector="FlyoutPresenter > Calendar">
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="CalendarDayButton, CalendarButton">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}"/>
+    </Style>
+    <Style Selector="CalendarDayButton /template/ Border, CalendarButton /template/ Border">
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <Style Selector="CalendarItem /template/ Button#PART_HeaderButton">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="CalendarItem /template/ Button#PART_PreviousButton">
+      <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.Calendar.Previous}"/>
+    </Style>
+    <Style Selector="CalendarItem /template/ Button#PART_NextButton">
+      <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.Calendar.Next}"/>
+    </Style>
+
     <!-- Senza una data scelta il tema scrive il suo formato («<dd/MM/yyyy>»): si dice in parole. -->
     <Style Selector="CalendarDatePicker">
       <Setter Property="PlaceholderText" Value="{DynamicResource Text.DatePicker.Placeholder}"/>

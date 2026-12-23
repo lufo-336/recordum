@@ -112,7 +112,7 @@ Dettagli: {0}</value>
     <value>Nome</value>
   </data>
   <data name="Home.Filter.Sort.LastCompletion" xml:space="preserve">
-    <value>Ultimo completamento</value>
+    <value>Ultima registrazione</value>
   </data>
   <data name="Home.Filter.TypeLabel" xml:space="preserve">
     <value>Tipo</value>
@@ -121,7 +121,7 @@ Dettagli: {0}</value>
     <value>Tag</value>
   </data>
   <data name="Home.Filter.HideCompleted" xml:space="preserve">
-    <value>Nascondi completate oggi</value>
+    <value>Nascondi le abitudini fatte oggi</value>
   </data>
   <data name="Home.Filter.SearchPlaceholder" xml:space="preserve">
     <value>Cerca…</value>
@@ -1390,7 +1390,7 @@ Dettagli: {0}</value>
   </data>
   <!-- Editor section field labels (B9) -->
   <data name="Editor.Field.ScheduleType" xml:space="preserve">
-    <value>Tipo di pianificazione</value>
+    <value>In quali giorni</value>
   </data>
   <data name="Editor.Field.TimesPerWeek" xml:space="preserve">
     <value>Volte a settimana</value>
@@ -4286,5 +4286,125 @@ Dettagli: {0}</value>
   </data>
   <data name="Unit.Example" xml:space="preserve">
     <value>Si leggerà «{0}».</value>
+  </data>
+  <data name="IconWords.Dumbbell" xml:space="preserve">
+    <value>Manubrio, palestra, pesi, forza, allenamento</value>
+  </data>
+  <data name="IconWords.Bike" xml:space="preserve">
+    <value>Bicicletta, bici, pedalare</value>
+  </data>
+  <data name="IconWords.Footprints" xml:space="preserve">
+    <value>Orme, camminata, corsa, passi</value>
+  </data>
+  <data name="IconWords.Trophy" xml:space="preserve">
+    <value>Coppa, trofeo, gara, vittoria</value>
+  </data>
+  <data name="IconWords.Mountain" xml:space="preserve">
+    <value>Montagna, escursione, arrampicata, natura</value>
+  </data>
+  <data name="IconWords.Heart" xml:space="preserve">
+    <value>Cuore, amore, affetto, famiglia</value>
+  </data>
+  <data name="IconWords.HeartPulse" xml:space="preserve">
+    <value>Battito, cardio, pressione, salute</value>
+  </data>
+  <data name="IconWords.Pill" xml:space="preserve">
+    <value>Pillola, medicina, farmaco, vitamine, integratori</value>
+  </data>
+  <data name="IconWords.Stethoscope" xml:space="preserve">
+    <value>Stetoscopio, medico, visita, salute</value>
+  </data>
+  <data name="IconWords.Activity" xml:space="preserve">
+    <value>Tracciato, attività, energia</value>
+  </data>
+  <data name="IconWords.Brain" xml:space="preserve">
+    <value>Cervello, mente, concentrazione, memoria</value>
+  </data>
+  <data name="IconWords.Moon" xml:space="preserve">
+    <value>Luna, notte, sonno, dormire</value>
+  </data>
+  <data name="IconWords.Sun" xml:space="preserve">
+    <value>Sole, mattina, luce, giorno</value>
+  </data>
+  <data name="IconWords.Smile" xml:space="preserve">
+    <value>Sorriso, umore, felice, faccina</value>
+  </data>
+  <data name="IconWords.Leaf" xml:space="preserve">
+    <value>Foglia, meditazione, calma, natura</value>
+  </data>
+  <data name="IconWords.BookOpen" xml:space="preserve">
+    <value>Libro aperto, lettura, leggere, studio</value>
+  </data>
+  <data name="IconWords.GraduationCap" xml:space="preserve">
+    <value>Cappello di laurea, studio, scuola, università, esame</value>
+  </data>
+  <data name="IconWords.PenLine" xml:space="preserve">
+    <value>Penna, scrittura, scrivere, diario, appunti</value>
+  </data>
+  <data name="IconWords.Laptop" xml:space="preserve">
+    <value>Computer portatile, lavoro, programmare</value>
+  </data>
+  <data name="IconWords.Target" xml:space="preserve">
+    <value>Bersaglio, obiettivo, mira</value>
+  </data>
+  <data name="IconWords.Utensils" xml:space="preserve">
+    <value>Posate, cibo, pasto, mangiare, cucina</value>
+  </data>
+  <data name="IconWords.Apple" xml:space="preserve">
+    <value>Mela, frutta, cibo, dieta</value>
+  </data>
+  <data name="IconWords.Coffee" xml:space="preserve">
+    <value>Tazza di caffè, tè, colazione</value>
+  </data>
+  <data name="IconWords.Droplet" xml:space="preserve">
+    <value>Goccia, acqua, idratazione</value>
+  </data>
+  <data name="IconWords.GlassWater" xml:space="preserve">
+    <value>Bicchiere d'acqua, bere, idratazione</value>
+  </data>
+  <data name="IconWords.House" xml:space="preserve">
+    <value>Casa, faccende, pulizie, famiglia</value>
+  </data>
+  <data name="IconWords.Bath" xml:space="preserve">
+    <value>Vasca, bagno, doccia, igiene</value>
+  </data>
+  <data name="IconWords.Brush" xml:space="preserve">
+    <value>Pennello, dipingere, disegno, arte</value>
+  </data>
+  <data name="IconWords.Shirt" xml:space="preserve">
+    <value>Maglietta, vestiti, bucato</value>
+  </data>
+  <data name="IconWords.Sprout" xml:space="preserve">
+    <value>Germoglio, piante, giardino, orto, crescita</value>
+  </data>
+  <data name="IconWords.Cigarette" xml:space="preserve">
+    <value>Sigaretta, fumo, fumare</value>
+  </data>
+  <data name="IconWords.Wine" xml:space="preserve">
+    <value>Calice di vino, alcol, bere</value>
+  </data>
+  <data name="IconWords.Ban" xml:space="preserve">
+    <value>Divieto, smettere, evitare, stop</value>
+  </data>
+  <data name="IconWords.ShieldCheck" xml:space="preserve">
+    <value>Scudo, protezione, sicurezza</value>
+  </data>
+  <data name="IconWords.Flame" xml:space="preserve">
+    <value>Fiamma, fuoco, energia, calorie</value>
+  </data>
+  <data name="IconWords.Star" xml:space="preserve">
+    <value>Stella, preferito, speciale</value>
+  </data>
+  <data name="IconWords.CheckCircle" xml:space="preserve">
+    <value>Spunta, fatto, completato</value>
+  </data>
+  <data name="IconWords.Calendar" xml:space="preserve">
+    <value>Calendario, data, appuntamento</value>
+  </data>
+  <data name="IconWords.Clock" xml:space="preserve">
+    <value>Orologio, tempo, ora</value>
+  </data>
+  <data name="IconWords.Music" xml:space="preserve">
+    <value>Musica, nota, canzone, strumento</value>
   </data>
 </root>

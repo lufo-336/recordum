@@ -50,7 +50,8 @@ internal static class ExportServices
             new BothStreakModeEvaluator(daily, weekly),
             new NoneStreakRecoveryPolicy(), new GraceDayStreakRecoveryPolicy(),
             new ManualStreakRecoveryPolicy(), new RetroactiveStreakRecoveryPolicy(),
-            new AbstinenceService(fx.Factory, fx.Clock, bus, fx.ResetTimes), fx.Clock, fx.ResetTimes);
+            new AbstinenceService(fx.Factory, fx.Clock, bus, fx.ResetTimes), fx.Clock, fx.ResetTimes,
+            new GroupHistoryQueryService(fx.Factory, fx.Clock, fx.ResetTimes, new ScheduleEvaluator()));
     }
 
     private sealed class NoStreaks : IStreakAggregator

@@ -16,7 +16,7 @@ public partial class GroupRow : UserControl
     {
         InitializeComponent();
         ApplyRows();
-        RowMenu.AttachOnDemand(this, MenuHost);
+        RowMenu.AttachOnDemand(this, MenuHost, Block);
     }
 
     private void ApplyRows()

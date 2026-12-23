@@ -1,36 +1,54 @@
+using Recordum.Presentation.Formatting;
+using Recordum.Presentation.Resources;
+
 namespace Recordum.Presentation.Services;
 
-/// <summary>Curated, searchable list of Lucide icon resource keys available to the icon picker.
-/// Each entry is a key into Resources/Icons.xaml. Keep in sync with that file (covered by a test).</summary>
+/// <summary>Le icone Lucide che un'abitudine può avere, con le parole per trovarle. Ogni chiave sta in <c>Themes/Icons.axaml</c>
+/// (un test tiene allineati i due elenchi).</summary>
 public static class IconCatalog
 {
-    public static IReadOnlyList<string> All { get; } = new[]
-    {
-        // movement / sport
-        "Icon.Dumbbell", "Icon.Bike", "Icon.Footprints", "Icon.Trophy", "Icon.Mountain",
-        // health / medical
-        "Icon.Heart", "Icon.HeartPulse", "Icon.Pill", "Icon.Stethoscope", "Icon.Activity",
-        // mind / sleep
-        "Icon.Brain", "Icon.Moon", "Icon.Sun", "Icon.Smile", "Icon.Leaf",
-        // study / work
-        "Icon.BookOpen", "Icon.GraduationCap", "Icon.PenLine", "Icon.Laptop", "Icon.Target",
-        // food / hydration
-        "Icon.Utensils", "Icon.Apple", "Icon.Coffee", "Icon.Droplet", "Icon.GlassWater",
-        // home / care
-        "Icon.House", "Icon.Bath", "Icon.Brush", "Icon.Shirt", "Icon.Sprout",
-        // abstinence / control
-        "Icon.Cigarette", "Icon.Wine", "Icon.Ban", "Icon.ShieldCheck", "Icon.Flame",
-        // misc / general
-        "Icon.Star", "Icon.CheckCircle", "Icon.Calendar", "Icon.Clock", "Icon.Music",
-    };
+    /// <summary>La prima parola è il nome dell'icona; le altre servono solo a trovarla («palestra» trova il manubrio).</summary>
+    private static readonly (string Key, Func<string> Words)[] s_icons =
+    [
+        // movimento, sport
+        ("Icon.Dumbbell", () => Strings.IconWords_Dumbbell), ("Icon.Bike", () => Strings.IconWords_Bike),
+        ("Icon.Footprints", () => Strings.IconWords_Footprints), ("Icon.Trophy", () => Strings.IconWords_Trophy),
+        ("Icon.Mountain", () => Strings.IconWords_Mountain),
+        // salute
+        ("Icon.Heart", () => Strings.IconWords_Heart), ("Icon.HeartPulse", () => Strings.IconWords_HeartPulse),
+        ("Icon.Pill", () => Strings.IconWords_Pill), ("Icon.Stethoscope", () => Strings.IconWords_Stethoscope),
+        ("Icon.Activity", () => Strings.IconWords_Activity),
+        // mente, sonno
+        ("Icon.Brain", () => Strings.IconWords_Brain), ("Icon.Moon", () => Strings.IconWords_Moon),
+        ("Icon.Sun", () => Strings.IconWords_Sun), ("Icon.Smile", () => Strings.IconWords_Smile),
+        ("Icon.Leaf", () => Strings.IconWords_Leaf),
+        // studio, lavoro
+        ("Icon.BookOpen", () => Strings.IconWords_BookOpen), ("Icon.GraduationCap", () => Strings.IconWords_GraduationCap),
+        ("Icon.PenLine", () => Strings.IconWords_PenLine), ("Icon.Laptop", () => Strings.IconWords_Laptop),
+        ("Icon.Target", () => Strings.IconWords_Target),
+        // cibo, acqua
+        ("Icon.Utensils", () => Strings.IconWords_Utensils), ("Icon.Apple", () => Strings.IconWords_Apple),
+        ("Icon.Coffee", () => Strings.IconWords_Coffee), ("Icon.Droplet", () => Strings.IconWords_Droplet),
+        ("Icon.GlassWater", () => Strings.IconWords_GlassWater),
+        // casa, cura di sé
+        ("Icon.House", () => Strings.IconWords_House), ("Icon.Bath", () => Strings.IconWords_Bath),
+        ("Icon.Brush", () => Strings.IconWords_Brush), ("Icon.Shirt", () => Strings.IconWords_Shirt),
+        ("Icon.Sprout", () => Strings.IconWords_Sprout),
+        // astinenza
+        ("Icon.Cigarette", () => Strings.IconWords_Cigarette), ("Icon.Wine", () => Strings.IconWords_Wine),
+        ("Icon.Ban", () => Strings.IconWords_Ban), ("Icon.ShieldCheck", () => Strings.IconWords_ShieldCheck),
+        ("Icon.Flame", () => Strings.IconWords_Flame),
+        // il resto
+        ("Icon.Star", () => Strings.IconWords_Star), ("Icon.CheckCircle", () => Strings.IconWords_CheckCircle),
+        ("Icon.Calendar", () => Strings.IconWords_Calendar), ("Icon.Clock", () => Strings.IconWords_Clock),
+        ("Icon.Music", () => Strings.IconWords_Music),
+    ];
 
-    public static IReadOnlyList<string> Search(string? query)
-    {
-        if (string.IsNullOrWhiteSpace(query)) return All;
-        var q = query.Trim();
-        return All.Where(k => Name(k).Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
-    }
+    public static IReadOnlyList<string> All { get; } = [.. s_icons.Select(i => i.Key)];
 
-    // "Icon.BookOpen" → "BookOpen" (the searchable name).
-    private static string Name(string key) => key.StartsWith("Icon.", StringComparison.Ordinal) ? key[5..] : key;
+    public static IReadOnlyList<string> Search(string? query) =>
+        [.. s_icons.Where(i => TextSearch.Finds(query, i.Words())).Select(i => i.Key)];
+
+    /// <summary>Il nome dell'icona nella lingua dell'app («Manubrio»).</summary>
+    public static string NameOf(string key) => s_icons.First(i => i.Key == key).Words().Split(',')[0];
 }

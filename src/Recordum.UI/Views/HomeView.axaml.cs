@@ -9,6 +9,7 @@ using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Home;
 using Recordum.UI.Behaviors;
 using Recordum.UI.Controls;
+using Recordum.UI.Views.Rows;
 
 namespace Recordum.UI.Views;
 
@@ -143,33 +144,22 @@ public partial class HomeView : UserControl
         base.OnAttachedToVisualTree(e);
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(KeyDownEvent, OnKeyDownTunnel, RoutingStrategies.Tunnel);
+        _top?.AddHandler(KeyUpEvent, OnKeyUpTunnel, RoutingStrategies.Tunnel);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _top?.RemoveHandler(KeyDownEvent, OnKeyDownTunnel);
+        _top?.RemoveHandler(KeyUpEvent, OnKeyUpTunnel);
         _top = null;
         base.OnDetachedFromVisualTree(e);
     }
 
     private void OnPointerPressedTunnel(object? sender, PointerPressedEventArgs e)
     {
-        if (DataContext is not HomeViewModel home) return;
-        var props = e.GetCurrentPoint(this).Properties;
-
-        if (props.IsLeftButtonPressed)
-        {
-            _pressPoint = e.GetPosition(this);
-            return;
-        }
-
-        // Tasto destro su una riga FUORI dalla selezione: la selezione collassa su quella riga,
-        // come nei gestori di file, così il menu agisce su ciò che l'utente vede evidenziato.
-        // In Avalonia il menu contestuale si apre al RILASCIO, quindi qui si è ancora in tempo.
-        if (props.IsRightButtonPressed && FindRow(e.Source) is { IsSelected: false } row)
-        {
-            home.SelectRowCommand.Execute(row);
-        }
+        // Il tasto destro non sceglie la riga: sceglierla la apre, e l'elenco si stringe sotto il puntatore prima del menu, che
+        // Avalonia mostra al rilascio.
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) _pressPoint = e.GetPosition(this);
     }
 
     private void OnPointerReleasedTunnel(object? sender, PointerReleasedEventArgs e)
@@ -232,15 +222,28 @@ public partial class HomeView : UserControl
         return (found, interactive);
     }
 
-    private static HomeRowViewModel? FindRow(object? source) => Probe(source).Row;
+    /// <summary>Se i tasti sono per l'elenco: coi grafici davanti (o un'altra pagina del telefono) la riga scelta non si vede, e Canc non la
+    /// butta, Spazio non la registra.</summary>
+    private bool HasKeys(out IInputElement? focused)
+    {
+        focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        return IsEffectivelyVisible && (focused is not Visual fv || this.IsVisualAncestorOf(fv));
+    }
+
+    // Il tasto Menu e Maiusc+F10: Avalonia chiede il menu all'elemento a fuoco, e le righe non ne prendono.
+    private void OnKeyUpTunnel(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not HomeViewModel { SelectedRow: { } row } home || !HasKeys(out var focused) || focused is TextBox or MenuItem) return;
+        if (e is not ({ Key: Key.Apps } or { Key: Key.F10, KeyModifiers: KeyModifiers.Shift })) return;
+        BringIntoView(home);
+        if (this.GetVisualDescendants().OfType<UserControl>().FirstOrDefault(c => c is HabitRow or GroupRow && c.DataContext == row) is not { } shown) return;
+        RowMenu.Request(shown);
+        e.Handled = true;
+    }
 
     private void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
-        // Coi grafici davanti (o un'altra pagina del telefono) la riga scelta non si vede: Canc non la butta, Spazio non la registra.
-        if (DataContext is not HomeViewModel home || !IsEffectivelyVisible) return;
-
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-        if (focused is Visual fv && !this.IsVisualAncestorOf(fv)) return;
+        if (DataContext is not HomeViewModel home || !HasKeys(out var focused)) return;
 
         if (e.Key == Key.Escape && _searchOpen && SearchBox.IsKeyboardFocusWithin)
         {

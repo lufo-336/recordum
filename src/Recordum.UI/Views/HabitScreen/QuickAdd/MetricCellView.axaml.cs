@@ -17,7 +17,7 @@ public partial class MetricCellView : UserControl
         set => SetValue(HostProperty, value);
     }
 
-    /// <summary>Telefono: una cella con la scala mette il nome sopra e la scala a tutta larghezza.</summary>
+    /// <summary>Telefono: una scala ha il nome sopra e prende tutta la larghezza, anche quando ci starebbe accanto.</summary>
     public static readonly StyledProperty<bool> StackedProperty =
         AvaloniaProperty.Register<MetricCellView, bool>(nameof(Stacked));
 
@@ -30,26 +30,32 @@ public partial class MetricCellView : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == StackedProperty) UpdateScaleColumn();
+        if (change.Property == StackedProperty) InvalidateMeasure();
     }
 
-    // Si impila solo una scala (i campi numerici stanno bene a fianco del nome anche a 360 px): con Stacked e la scala
-    // visibile il nome va sopra e la prima colonna prende lo spazio residuo; altrimenti tutto come sul computer.
-    private void UpdateScaleColumn()
+    /// <summary>Il nome sta accanto alla casella finché ci stanno tutti e due, poi va sopra: in una scheda stretta una scala, o un tempo
+    /// col cronometro acceso, uscivano dalla finestra. Con <see cref="Stacked"/> una scala lo ha sopra sempre.</summary>
+    protected override Size MeasureOverride(Size availableSize)
     {
-        if (InputRow is null || InputRow.ColumnDefinitions.Count == 0) return;
-        var stack = Stacked && ScalePanel.IsVisible;
-        Layout.Classes.Set("stacked", stack);
-        InputRow.ColumnDefinitions[0].Width = stack ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        var above = Stacked && ScalePanel.IsVisible;
+        NameAbove(above);
+        if (above) return base.MeasureOverride(availableSize);
+
+        var beside = base.MeasureOverride(availableSize.WithWidth(double.PositiveInfinity));
+        if (beside.Width <= availableSize.Width) return beside;
+        NameAbove(true);
+        return base.MeasureOverride(availableSize);
+    }
+
+    private void NameAbove(bool above)
+    {
+        Layout.Classes.Set("stacked", above);
+        InputRow.ColumnDefinitions[0].Width = above && ScalePanel.IsVisible ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
     }
 
     public MetricCellView()
     {
         InitializeComponent();
-        ScalePanel.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == IsVisibleProperty) UpdateScaleColumn();
-        };
         CommitOnEnter.Watch(this);
         RejectedTextGuard.Watch<SeriesCellViewModel>(IntegerBox, this, vm => vm.IntegerValue = null);
         RejectedTextGuard.Watch<SeriesCellViewModel>(DecimalBox, this, vm => vm.DecimalValue = null);

@@ -8,6 +8,7 @@ using Recordum.Data.Services;
 using Recordum.Data.Services.Aggregators;
 using Recordum.Data.Services.Evaluators;
 using Recordum.Data.Services.Policies;
+using Recordum.Data.Services.Queries;
 using Recordum.Data.Tests.Fixtures;
 using Xunit;
 
@@ -99,6 +100,7 @@ public sealed class StreakAggregatorPerfTests
         return new SchedulingAwareStreakAggregator(
             nodes, configs, completions, pauses, scheduler,
             dailyEval, weeklyEval, occEval, bothEval,
-            noneRec, graceRec, manualRec, retroRec, abstinence, fx.Clock, fx.ResetTimes);
+            noneRec, graceRec, manualRec, retroRec, abstinence, fx.Clock, fx.ResetTimes,
+            new GroupHistoryQueryService(fx.Factory, fx.Clock, fx.ResetTimes, new ScheduleEvaluator()));
     }
 }

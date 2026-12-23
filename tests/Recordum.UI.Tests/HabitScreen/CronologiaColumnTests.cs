@@ -180,6 +180,35 @@ public class CronologiaColumnTests
         o.Window.Close();
     }
 
+    /// <summary>Il giorno scelto può stare in un altro anno: la prima freccia entra dall'ultimo giorno passato, non dal 31 dicembre che
+    /// deve ancora venire (e da cui nessuna freccia portava da qualche parte).</summary>
+    [AvaloniaFact]
+    public async Task The_first_arrow_enters_a_year_that_has_no_chosen_day()
+    {
+        var o = await OpenAsync(seed: (sp, id) => Record(sp, id, Now.AddDays(-3)),
+            createdAt: new DateTimeOffset(2025, 1, 5, 12, 0, 0, TimeSpan.Zero));
+        Named<RadioButton>(o.Column, "YearPeriod").IsChecked = true;
+        await UntilAsync(() => Heat(o).Any(g => g.Name == "Weeks" && g.Bounds.Width > 0));
+        var grid = Named<HeatGrid>(o.Column, "Weeks");
+        async Task Step(string button, int year)
+        {
+            Click(o.Window, Named<Button>(o.Column, button));
+            await UntilAsync(() => o.Vm.Period.From.Year == year && grid.Weeks!.SelectMany(w => w).Any(c => c.InRange && c.Date.Year == year));
+            grid.Weeks!.SelectMany(w => w).Should().NotContain(c => c.InRange && c.IsSelected);
+            grid.Focus(NavigationMethod.Tab);
+            Pump();
+        }
+
+        await Step("PreviousButton", 2025);
+        o.Window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+        await UntilAsync(() => o.Vm.SelectedDay == new DateOnly(2025, 12, 31));
+
+        await Step("NextButton", 2026);
+        o.Window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+        await UntilAsync(() => o.Vm.SelectedDay == new DateOnly(2026, 10, 28));
+        o.Window.Close();
+    }
+
     /// <summary>Pixel della griglia nel colore dell'abitudine (#2F8FB0: il blu stacca dal rosso; le celle vuote sono neutre).</summary>
     private static int HabitPixels(Opened o, Control grid)
     {

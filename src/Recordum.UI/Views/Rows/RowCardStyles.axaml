@@ -29,17 +29,20 @@
   <Style Selector="Border.habitblock.selected:not(.touch) Border.tint, Border.habitblock.droptarget Border.tint, Border.habitblock.selected:not(.touch) Border.todaytint, Border.habitblock.droptarget Border.todaytint">
     <Setter Property="Opacity" Value="{DynamicResource Opacity.RowTintSelected}"/>
   </Style>
-  <!-- Sul telefono (.touch) la selezione non si disegna: serve solo ad aprire la pagina (TEL5-25 d). -->
-  <Style Selector="Border.habitblock.selected:not(.touch)" x:DataType="vm:HomeRowViewModel">
+  <!-- Padding = il bordo cambiato di segno: accendere una riga non la fa crescere, e l'elenco sotto non salta.
+       Sul telefono (.touch) la selezione non si disegna: serve solo ad aprire la pagina (TEL5-25 d). -->
+  <Style Selector="Border.habitblock.selected:not(.touch), Border.habitblock.menuopen:not(.touch)" x:DataType="vm:HomeRowViewModel">
     <Setter Property="BorderBrush"
             Value="{CompiledBinding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
     <Setter Property="BorderThickness" Value="1.5"/>
+    <Setter Property="Padding" Value="-1.5"/>
   </Style>
   <!-- DOPO `selected`, di proposito: a parità di specificità vince l'ultimo dichiarato, ed è così
        che l'affordance di rilascio prevale sulla selezione come nei DataTrigger WPF. -->
   <Style Selector="Border.habitblock.droptarget" x:DataType="vm:HomeRowViewModel">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
     <Setter Property="BorderThickness" Value="1.5"/>
+    <Setter Property="Padding" Value="-1.5"/>
   </Style>
 
   <Style Selector="Border.habitblock.dragging">
@@ -49,11 +52,13 @@
   <Style Selector="Border.habitblock.dropbefore">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
     <Setter Property="BorderThickness" Value="0,2,0,0"/>
+    <Setter Property="Padding" Value="0,-2,0,0"/>
   </Style>
 
   <Style Selector="Border.habitblock.dropafter">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
     <Setter Property="BorderThickness" Value="0,0,0,2"/>
+    <Setter Property="Padding" Value="0,0,0,-2"/>
   </Style>
 
   <!-- Il log rapido: il solo comando nel colore dell'abitudine (§4.4), a contorno, l'icona del tipo nel colore. -->

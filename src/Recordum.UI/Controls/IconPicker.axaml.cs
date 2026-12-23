@@ -78,7 +78,7 @@ public partial class IconPicker : UserControl
         _grid.Children.Clear();
         foreach (var key in IconCatalog.Search(_search.Text))
         {
-            var name = key.StartsWith("Icon.", StringComparison.Ordinal) ? key[5..] : key;
+            var name = IconCatalog.NameOf(key);
             var cell = new Button
             {
                 Tag = "icon",

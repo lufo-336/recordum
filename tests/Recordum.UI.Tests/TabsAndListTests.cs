@@ -1,4 +1,9 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Services;
@@ -8,6 +13,7 @@ using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
 using Recordum.UI.Tests.Fixtures;
 using Recordum.UI.Views;
+using Recordum.UI.Views.Rows;
 using Xunit;
 
 namespace Recordum.UI.Tests;
@@ -71,6 +77,29 @@ public sealed class TabsAndListTests : IDisposable
         vm.Workspace.CloseTab(vm.Workspace.Tabs[0]);
         await SettleAsync();
         vm.Home.SelectedRow.Should().BeNull("non si guarda più nessuna abitudine");
+    }
+
+    /// <summary>Alla pressione del tasto destro l'abitudine si apriva, l'elenco si stringeva, e al rilascio sotto il puntatore non
+    /// c'era più la riga: con l'elenco a tutta larghezza il menu non compariva mai.</summary>
+    [AvaloniaFact]
+    public async Task A_right_click_in_the_full_width_list_shows_the_menu_and_leaves_the_list_as_it_is()
+    {
+        await HabitAsync("Corsa");
+        var (window, vm) = await ShellFixture.OpenMainWindowAsync(_host.Provider.CreateScope().ServiceProvider.GetRequiredService<MainWindowViewModel>());
+        _window = window;
+        await SettleAsync();
+        var row = window.GetVisualDescendants().OfType<HabitRow>().Single();
+        var p = row.TranslatePoint(new Point(row.Bounds.Width * 0.6, row.Bounds.Height / 2), window)!.Value;
+
+        window.MouseDown(p, MouseButton.Right);
+        await SettleAsync();
+        window.MouseUp(p, MouseButton.Right);
+        await SettleAsync();
+
+        var menu = row.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "MenuHost").ContextMenu;
+        menu.Should().NotBeNull();
+        menu!.IsOpen.Should().BeTrue();
+        vm.Workspace.Tabs.Should().BeEmpty();
     }
 
     /// <summary>Un clic dopo l'altro sull'elenco riusa la stessa scheda, sul giorno che l'elenco mostra.</summary>

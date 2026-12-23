@@ -208,6 +208,30 @@ public class HabitEditorViewModelTests
         sut.StatusText.Should().Be($"{Strings.Editor_Status_Error}: boom");
     }
 
+    /// <summary>Un programma lasciato a metà non è stato salvato: riaperto Configura si rivede quello di prima, e l'errore non c'entra
+    /// più. Lo stesso passando a un'altra abitudine, che non ha ancora salvato niente.</summary>
+    [Fact]
+    public async Task What_the_footer_said_does_not_outlive_what_it_was_about()
+    {
+        var (sut, id) = await LoadedAsync(NodeType.Habit);
+        sut.Scheduling.ScheduleType = ScheduleType.WeeklyX;
+        sut.StatusText.Should().Contain(Strings.Editor_Error_WeeklyTargetPositive);
+
+        await sut.LoadAsync(id);
+        sut.Scheduling.ScheduleType.Should().Be(ScheduleType.Daily);
+        sut.StatusText.Should().BeEmpty();
+
+        sut.Scheduling.ScheduleType = ScheduleType.Free;
+        sut.StatusText.Should().Be(Strings.Editor_Status_Saved);
+        await sut.LoadAsync(id);
+        sut.StatusText.Should().Be(Strings.Editor_Status_Saved, "la stessa abitudine, riletta dopo un salvataggio");
+
+        var other = Guid.NewGuid();
+        _nodes.Store[other] = new HabitNode { Id = other, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "Corsa", Color = "#16A34A" };
+        await sut.LoadAsync(other);
+        sut.StatusText.Should().BeEmpty();
+    }
+
     [Fact]
     public void Error_wins_over_Saving_in_aggregate()
     {

@@ -6,6 +6,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Errors;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Presentation.Formatting;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.Templates;
@@ -109,14 +110,8 @@ public sealed partial class HabitTemplatePickerViewModel(
             : null;
     }
 
-    // Sul testo che l'utente vede (tradotto), senza maiuscole ne' accenti: "umóre" trova "Umore".
-    private static bool Matches(PickerOption o, string query)
-    {
-        if (query.Length == 0) return true;
-        var compare = CultureInfo.CurrentCulture.CompareInfo;
-        const CompareOptions options = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
-        return compare.IndexOf(o.Name, query, options) >= 0 || compare.IndexOf(o.Description, query, options) >= 0;
-    }
+    // Sul testo che l'utente vede, tradotto.
+    private static bool Matches(PickerOption o, string query) => TextSearch.Finds(query, o.Name, o.Description);
 
     // Toglie e inserisce senza svuotare: la scheda scelta, se resta visibile, non esce mai dalla lista (e la lista non perde
     // la selezione a ogni tasto). Le due sequenze seguono lo stesso ordine, quindi basta inserire al proprio indice.

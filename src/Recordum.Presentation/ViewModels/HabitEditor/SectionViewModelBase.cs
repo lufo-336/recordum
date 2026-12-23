@@ -54,6 +54,8 @@ public abstract partial class SectionViewModelBase : ObservableObject
         }
     }
 
+    internal void ClearStatus() => (Status, ErrorMessage) = (EditorStatus.Idle, null);
+
     /// <summary>The on-screen text of a failed save; a section whose service speaks in codes translates them here.</summary>
     protected virtual string Describe(Exception ex) => ex.Message;
 

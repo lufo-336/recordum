@@ -4,6 +4,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Services.Dtos;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Plugins.Contracts.Events;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Tests.Fixtures;
 using Xunit;
@@ -44,6 +45,32 @@ public class MapDayWordsTests
     public async Task A_quantity_says_its_total_not_how_many_times_it_was_recorded()
         => (await SaidAsync(HabitType.Counter, 1, (rig, id) => rig.Series.Add(id, SeriesWhat.Measure, Field(rig, id, MetricType.Integer, "l"), Day, 5, 7)))
             .Should().Be("10 maggio · 12 l");
+
+    /// <summary>Zero è una misura: chi oggi segna 0 sigarette non si sente dire che ne ha fumata una volta.</summary>
+    [Fact]
+    public async Task A_zero_is_said_as_it_was_written()
+        => (await SaidAsync(HabitType.Counter, 1, (rig, id) => rig.Series.Add(id, SeriesWhat.Measure, Field(rig, id, MetricType.Integer, "l"), Day, 0)))
+            .Should().Be("10 maggio · 0 l");
+
+    /// <summary>Cambiata in Configura, la mappa usa subito le parole nuove: rileggeva i giorni prima di sapere che cosa era cambiato.</summary>
+    [Fact]
+    public async Task What_changes_in_configure_changes_the_words_at_once()
+    {
+        using var _ = new CultureScope("it-IT");
+        var rig = HabitScreenViewModelFactory.CreateRig(new DateTimeOffset(2026, 5, 21, 12, 0, 0, TimeSpan.Zero));
+        var id = Guid.NewGuid();
+        rig.Nodes.Store[id] = new HabitNode { Id = id, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Prova", Color = "#3366cc" };
+        rig.Completions.MagnitudeByHabit[id] = [new DailyMagnitude(Day, 3)];
+        await rig.Vm.LoadAsync(id);
+        string? Said() => rig.Vm.Map.Cells.Single(c => c.Date == Day).Tip;
+        Said().Should().Be("10 maggio · 3 volte");
+
+        rig.Configs.Store[id] = new HabitConfig { HabitNodeId = id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch };
+        rig.Bus.Publish(new HabitUpdatedPayload(id));
+        for (var i = 0; i < 50 && Said() != "10 maggio · 3 sessioni"; i++) await Task.Delay(10);
+
+        Said().Should().Be("10 maggio · 3 sessioni");
+    }
 
     [Fact]
     public async Task A_time_says_hours_and_minutes()

@@ -157,12 +157,13 @@ public class MetricsSectionViewModelTests
         _metrics.Store[metricId].UnitOfMeasureId.Should().Be(unitId);
     }
 
+    /// <summary>Una ricaduta non chiede campi: averli in un'astinenza non faceva succedere niente.</summary>
     [Fact]
-    public void IsApplicable_only_for_Counter_and_Resistance()
+    public void IsApplicable_only_for_Counter()
     {
         var sut = new MetricsSectionViewModel(_metrics, _refData);
         sut.IsApplicable(NodeType.Habit, HabitType.Counter).Should().BeTrue();
-        sut.IsApplicable(NodeType.Habit, HabitType.Resistance).Should().BeTrue();
+        sut.IsApplicable(NodeType.Habit, HabitType.Resistance).Should().BeFalse();
         sut.IsApplicable(NodeType.Habit, HabitType.Action).Should().BeFalse();
         sut.IsApplicable(NodeType.Habit, HabitType.State).Should().BeFalse();
     }

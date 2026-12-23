@@ -1314,9 +1314,6 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             Node = refreshed;
             OnPropertyChanged(nameof(Name));
             Calendar.CompletedColorHex = refreshed.Color;
-            // Un gruppo: l'obiettivo (GoalService pubblica HabitUpdated del gruppo) sta nella Panoramica e nei numeri della testa.
-            await Task.WhenAll(Calendar.JumpAsync(),
-                IsGroupNode ? ReloadGroupAsync() : ReloadHistoryAsync(CancellationToken.None)).ConfigureAwait(true);
 
             // A config write (HabitConfigService publishes HabitUpdated) can re-shape the open screen: a "repeatable"
             // flip rebuilds the registration module, a timer change re-reads the Cronologia stopwatch. Both only when
@@ -1328,9 +1325,13 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             if (refreshed.NodeType != NodeType.Group)
                 Case = HabitCases.Resolve(refreshed.HabitType ?? HabitType.Action, cfg, defs.Count);
             _config = cfg;
-            var wasSession = _isSessionCounter;
             _isSessionCounter = refreshed.NodeType != NodeType.Group
                 && Recordum.Core.Composition.SessionCounterRules.IsSessionCounter(refreshed.HabitType, cfg, defs);
+            // Dopo la configurazione, che decide tinte e parole dei giorni. Un gruppo: l'obiettivo (GoalService pubblica HabitUpdated
+            // del gruppo) sta nella Panoramica e nei numeri della testa.
+            await Task.WhenAll(Calendar.JumpAsync(),
+                IsGroupNode ? ReloadGroupAsync() : ReloadHistoryAsync(CancellationToken.None)).ConfigureAwait(true);
+            if (Node is null || Node.Id != refreshed.Id) return;
             if (_isSessionCounter)
             {
                 if (Sessions is null)
@@ -1341,8 +1342,6 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             {
                 SwapSessions(null);
             }
-            if (wasSession != _isSessionCounter)
-                await Calendar.JumpAsync().ConfigureAwait(true);
             ScheduleLabel = ScheduleText.Describe(cfg, System.Globalization.CultureInfo.CurrentUICulture);
             await LoadFiguresAsync(CancellationToken.None).ConfigureAwait(true);
             if (QuickAdd is not null && await QuickAddShapeAsync(cfg, defs, CancellationToken.None).ConfigureAwait(true) != _quickAddShape)
@@ -1458,7 +1457,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         if (measure.What == SeriesWhat.Times) return (_, n) => Times(n);
         var values = (await _series.GetAsync(node.Id, measure.What, measure.FieldId, from, to, ct).ConfigureAwait(true))
             .ToDictionary(d => d.Day, d => SeriesBuckets.ValueOf(d, measure.Rule));
-        return (day, n) => values.TryGetValue(day, out var value) && (value != 0 || type == HabitType.State) ? measure.Write(value) : Times(n);
+        return (day, n) => values.TryGetValue(day, out var value) ? measure.Write(value) : Times(n);
     }
 
     /// <summary>Calendar marker builder for <see cref="HabitType.Resistance"/> habits. Derives day colors

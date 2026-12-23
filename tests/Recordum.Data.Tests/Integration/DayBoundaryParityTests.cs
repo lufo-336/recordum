@@ -120,7 +120,8 @@ public class DayBoundaryParityTests
             new OccurrencesStreakModeEvaluator(), new BothStreakModeEvaluator(dailyEval, weeklyEval),
             new NoneStreakRecoveryPolicy(), new GraceDayStreakRecoveryPolicy(),
             new ManualStreakRecoveryPolicy(), new RetroactiveStreakRecoveryPolicy(),
-            new AbstinenceService(fx.Factory, fx.Clock, bus, fx.ResetTimes), fx.Clock, fx.ResetTimes);
+            new AbstinenceService(fx.Factory, fx.Clock, bus, fx.ResetTimes), fx.Clock, fx.ResetTimes,
+            new GroupHistoryQueryService(fx.Factory, fx.Clock, fx.ResetTimes, new ScheduleEvaluator()));
     }
 
     private static async Task<int> ExportedRowsAsync(DbFixture fx, Guid habitId, DateOnly day)

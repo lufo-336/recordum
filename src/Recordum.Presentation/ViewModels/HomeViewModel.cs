@@ -384,6 +384,7 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
         ResetFilters();
         SelectedRow = null;
         await LoadAsync();
+        RestoreSelection([]);   // la riga di ciò che si guarda, se era nascosta e in questo elenco c'è
     }
 
     /// <summary>Un clic sulla riga già scelta: <see cref="SelectedRow"/> non cambia, ma è un gesto dell'utente e la
@@ -854,16 +855,15 @@ public sealed partial class HomeViewModel : ObservableObject, IRowSelectionHost,
             q = q.Where(r => r.HabitType.HasValue && TypeFilter.Contains(r.HabitType.Value));
         if (!TagFilter.IsEmpty)
             q = q.Where(r => !r.TagIds.IsDefaultOrEmpty && r.TagIds.Any(TagFilter.Contains));
-        if (HideCompletedToday && ActiveTab == HomeTab.Active)
+        // Chi scrive un nome sa che cosa cerca: una fatta si trova anche mentre le fatte sono nascoste.
+        if (HideCompletedToday && ActiveTab == HomeTab.Active && string.IsNullOrWhiteSpace(SearchText))
             q = q.Where(r => r.IsFreeSchedule || !GroupProgress.IsDoneOn(r, GroupProgress.CellBack(r, DaysBack, _clock)));
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
-            var needle = SearchText.Trim();
-            bool Named(HomeTreeRow r) => r.Name.Contains(needle, StringComparison.OrdinalIgnoreCase);
+            bool Named(HomeTreeRow r) => TextSearch.Finds(SearchText, r.Name);
             q = q.Where(r => Named(r)
                 || (!r.TagIds.IsDefaultOrEmpty && r.TagIds.Any(id =>
-                    _tagNames.TryGetValue(id, out var tagName)
-                    && tagName.Contains(needle, StringComparison.OrdinalIgnoreCase)))
+                    _tagNames.TryGetValue(id, out var tagName) && TextSearch.Finds(SearchText, tagName)))
                 // Un gruppo trovato per nome si apre su ciò che contiene. Archivio e cestino sono elenchi piatti: il gruppo non si vedrebbe.
                 || (ActiveTab == HomeTab.Active && AncestorsOf(r, byId).Any(Named)));
         }

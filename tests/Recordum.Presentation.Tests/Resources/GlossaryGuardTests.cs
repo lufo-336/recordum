@@ -17,7 +17,9 @@ public sealed class GlossaryGuardTests
         "template",
         "pulit",
         "ho ceduto",
-        "gesto primario"
+        "gesto primario",
+        "pianificazione",
+        "completament"
     ];
 
     private static readonly string[] s_englishForbiddenWords =

@@ -61,7 +61,8 @@
       <Panel>
       <!-- La tinta: il colore pieno all'opacità del tema, sopra il pannello (stile in RowCardStyles.axaml). -->
       <Border Classes="tint"/>
-      <Grid x:Name="MenuHost"
+      <!-- Il fondo trasparente si lascia cliccare: senza, il tasto destro trovava il menu solo sopra una scritta. -->
+      <Grid x:Name="MenuHost" Background="Transparent"
             ColumnDefinitions="Auto,*,Auto,Auto,Auto">
         <Rectangle Grid.Column="0"
                    Width="{StaticResource Layout.AccentBarWidth}"

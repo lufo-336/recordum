@@ -8,6 +8,7 @@ using Recordum.Data.Services;
 using Recordum.Data.Services.Aggregators;
 using Recordum.Data.Services.Evaluators;
 using Recordum.Data.Services.Policies;
+using Recordum.Data.Services.Queries;
 using Recordum.Data.Tests.Fixtures;
 using Xunit;
 
@@ -19,7 +20,7 @@ public sealed class SchedulingAwareStreakAggregatorTests
         TimeZoneInfo.CreateCustomTimeZone("Test+2", TimeSpan.FromHours(2), "Test+2", "Test+2");
 
     private static async Task<(DbFixture fx, SchedulingAwareStreakAggregator aggr, Guid habitId)> SeedAsync(
-        ScheduleType st, StreakMode sm, StreakRecovery sr, DateOnly created, int? weeklyTarget = null, string? days = null)
+        ScheduleType st, StreakMode sm, StreakRecovery sr, DateOnly created, int? weeklyTarget = null, string? days = null, int? everyX = null)
     {
         var clock = new FakeClock(new DateTimeOffset(created.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
         var fx = new DbFixture(clock);
@@ -46,6 +47,7 @@ public sealed class SchedulingAwareStreakAggregatorTests
             c.StreakRecovery = sr;
             if (weeklyTarget is { } wt) c.ScheduleWeeklyTarget = wt;
             if (days is not null) c.ScheduleDaysJson = days;
+            if (everyX is { } x) c.ScheduleEveryXDays = x;
         });
 
         var aggr = BuildAggregator(fx, configs);
@@ -73,7 +75,8 @@ public sealed class SchedulingAwareStreakAggregatorTests
         return new SchedulingAwareStreakAggregator(
             nodes, configs, completions, pauses, scheduler,
             dailyEval, weeklyEval, occEval, bothEval,
-            noneRec, graceRec, manualRec, retroRec, abstinence, fx.Clock, fx.ResetTimes);
+            noneRec, graceRec, manualRec, retroRec, abstinence, fx.Clock, fx.ResetTimes,
+            new GroupHistoryQueryService(fx.Factory, fx.Clock, fx.ResetTimes, new ScheduleEvaluator()));
     }
 
     /// <summary>Seeds a daily habit (default schedule/mode/recovery) with CreatedAt = createdUtc,
@@ -722,6 +725,48 @@ public sealed class SchedulingAwareStreakAggregatorTests
         await using var _ = fx;
         await SeedCompletionsAsync(fx, habitId, monday, "X.X.X..X.L.X");
         Assert.Equal((current, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 20, 9, 0, 0)));   // il lunedì dopo
+    }
+
+    /// <summary>Le registrazioni aggiunte a giorni di prima della creazione contano come le altre aggiunte dopo: solo per chi l'ha
+    /// scelto. Le altre cifre partono già da lì.</summary>
+    [Theory]
+    [InlineData(StreakMode.Daily, StreakRecovery.Retroactive, 5)]
+    [InlineData(StreakMode.Daily, StreakRecovery.None, 2)]
+    [InlineData(StreakMode.Occurrences, StreakRecovery.Retroactive, 5)]
+    [InlineData(StreakMode.Weekly, StreakRecovery.Retroactive, 2)]
+    [InlineData(StreakMode.Weekly, StreakRecovery.None, 1)]
+    public async Task Days_added_before_the_habit_was_created_count_for_who_chose_it(StreakMode mode, StreakRecovery recovery, int current)
+    {
+        // Creata sabato 11; aggiunti mercoledì, giovedì e venerdì. La settimana dopo le ha fatte tutte e tre lunedì e martedì.
+        var first = new DateOnly(2026, 4, 8);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.Daily, mode, recovery, first.AddDays(3), weeklyTarget: 2);
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, first, mode == StreakMode.Weekly ? "LLL..XX" : "LLLXX");
+        Assert.Equal((current, 1), await CurrentAsync(fx, aggr, habitId, first, new DateTime(2026, 4, mode == StreakMode.Weekly ? 14 : 12, 20, 0, 0)));
+    }
+
+    /// <summary>«Ogni 3 giorni» si conta dal primo giorno dell'abitudine, come nella percentuale e nel gruppo: contando dalla creazione,
+    /// chi era puntuale restava a zero.</summary>
+    [Fact]
+    public async Task Every_few_days_is_counted_from_the_first_record()
+    {
+        var first = new DateOnly(2026, 4, 6);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.EveryXDays, StreakMode.Daily, StreakRecovery.None, first.AddDays(2), everyX: 3);
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, first, "L..X..X..X");
+        Assert.Equal((3, 1), await CurrentAsync(fx, aggr, habitId, first, new DateTime(2026, 4, 15, 20, 0, 0)));
+    }
+
+    /// <summary>Una registrazione aggiunta che non conta non rende più lunga la settimana in cui l'abitudine nasce: nata di venerdì,
+    /// chiede solo la parte dei giorni che restano.</summary>
+    [Fact]
+    public async Task A_day_added_before_does_not_ask_more_of_the_first_week()
+    {
+        var monday = new DateOnly(2026, 4, 6);
+        var (fx, aggr, habitId) = await SeedAsync(ScheduleType.WeeklyX, StreakMode.Weekly, StreakRecovery.None, monday.AddDays(4), weeklyTarget: 3);
+        await using var _ = fx;
+        await SeedCompletionsAsync(fx, habitId, monday, "L....X");
+        Assert.Equal((1, 1), await CurrentAsync(fx, aggr, habitId, monday, new DateTime(2026, 4, 13, 9, 0, 0)));
     }
 
     /// <summary>«Manuale»: finché non lo dici tu, i giorni di fila non finiscono. «A occorrenze»: i giorni vuoti non contano.</summary>

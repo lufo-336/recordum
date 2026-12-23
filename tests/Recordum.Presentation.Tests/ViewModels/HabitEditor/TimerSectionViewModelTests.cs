@@ -164,12 +164,13 @@ public class TimerSectionViewModelTests
         _configs.Segments.Single().Name.Should().Be("Work");
     }
 
+    /// <summary>Un'astinenza ha il suo orologio: il timer non lo usava nessuna delle sue schermate.</summary>
     [Fact]
-    public void IsApplicable_only_for_Counter_and_Resistance()
+    public void IsApplicable_only_for_Counter()
     {
         var sut = new TimerSectionViewModel(_configs);
         sut.IsApplicable(NodeType.Habit, HabitType.Counter).Should().BeTrue();
-        sut.IsApplicable(NodeType.Habit, HabitType.Resistance).Should().BeTrue();
+        sut.IsApplicable(NodeType.Habit, HabitType.Resistance).Should().BeFalse();
         sut.IsApplicable(NodeType.Habit, HabitType.Action).Should().BeFalse();
         sut.IsApplicable(NodeType.Habit, HabitType.Journal).Should().BeFalse();
         sut.IsApplicable(NodeType.Habit, HabitType.State).Should().BeFalse();

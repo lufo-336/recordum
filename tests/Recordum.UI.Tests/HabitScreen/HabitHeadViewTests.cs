@@ -110,6 +110,41 @@ public class HabitHeadViewTests
         o.Window.Close();
     }
 
+    /// <summary>Un programma lungo va a capo sotto il nome, e l'ora abituale con lui: nessuno dei due passa sotto il comando.</summary>
+    [AvaloniaTheory]
+    [InlineData(660)]
+    [InlineData(420)]
+    public async Task A_long_schedule_wraps_under_the_name(double width)
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync(HabitCase.Series, width, async (sp, id) =>
+        {
+            await sp.GetRequiredService<IHabitConfigService>().UpsertAsync(id, c =>
+                (c.ScheduleType, c.ScheduleMonthlyDaysJson) = (ScheduleType.Monthly, "[1,3,5,7,9,11,13,15,17,19,21,23,25,27,29,31]"));
+            for (var day = 1; day <= 6; day++)
+            {
+                var at = new DateTimeOffset(2026, 10, 27, 8, 0, 0, TimeSpan.Zero).AddDays(-day);
+                await sp.GetRequiredService<ICompletionService>().RecordAsync(new Completion
+                    { HabitNodeId = id, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds() });
+            }
+        });
+        try
+        {
+            ScreenshotProbeTests.Capture(o.Window, $"head-long-schedule-{width}");
+            var head = Head(o);
+            Rect R(Visual c) => new(c.TranslatePoint(default, o.Window)!.Value, c.Bounds.Size);
+            var (schedule, hour, name) = (Named<TextBlock>(head, "ScheduleText"), Named<TextBlock>(head, "UsualHour"), Named<StackPanel>(head, "NameBlock"));
+            hour.IsVisible.Should().BeTrue("sei registrazioni alla stessa ora");
+            foreach (var text in new[] { schedule, hour })
+            {
+                R(text).Right.Should().BeLessThanOrEqualTo(R(name).Right + 0.5, text.Name);
+                text.TextLayout.Width.Should().BeLessThanOrEqualTo(R(name).Width + 0.5, text.Name);
+            }
+            R(schedule).Intersects(R(hour)).Should().BeFalse();
+        }
+        finally { o.Window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task Head_shows_four_figures()
     {
@@ -248,6 +283,46 @@ public class HabitHeadViewTests
             foreach (var part in parts)
                 R(part).Right.Should().BeLessThanOrEqualTo(width - 15, $"{part.GetType().Name} {part.Name} resta nella finestra");
             R(Named<StackPanel>(head, "NameBlock")).Width.Should().BeGreaterThanOrEqualTo(199, "il nome si legge");
+        }
+        finally { o.Window.Close(); }
+    }
+
+    /// <summary>La finestra al minimo lascia 488 px alla scheda, 368 con l'elenco al massimo: ci stanno anche una scala, un tempo col
+    /// cronometro acceso e nomi lunghi, dentro una serie con la sua «×».</summary>
+    [AvaloniaTheory]
+    [InlineData(700)]
+    [InlineData(640)]
+    [InlineData(488)]
+    [InlineData(420)]
+    [InlineData(368)]
+    public async Task The_widest_fields_stay_in_the_narrowest_tab(double width)
+    {
+        using var _ = TestCulture.Pin();
+        var o = await OpenAsync(HabitCase.Series, width, async (sp, id) =>
+        {
+            var (scales, fields) = (sp.GetRequiredService<IReferenceDataQueryService>(), sp.GetRequiredService<IMetricDefinitionService>());
+            await fields.CreateAsync(new MetricDefinition { HabitNodeId = id, Name = "Tempo di recupero", Type = MetricType.Seconds, SortOrder = 2 });
+            await fields.CreateAsync(new MetricDefinition
+            {
+                HabitNodeId = id, Name = "Fatica percepita alla fine", Type = MetricType.Integer, SortOrder = 3, ScaleTemplateId = (await scales.ListScalesAsync()).First().Id,
+            });
+            await sp.GetRequiredService<IHabitConfigService>().UpsertAsync(id, c =>
+            {
+                c.Repeatable = true;
+                (c.ScheduleType, c.ScheduleDaysJson) = (ScheduleType.SpecificDays, """["Mon","Tue","Wed","Thu","Fri","Sat"]""");
+            });
+        });
+        try
+        {
+            var quickAdd = o.Vm.QuickAdd.Should().BeOfType<CounterSeriesQuickAddViewModel>().Subject;
+            quickAdd.ToggleChronoCommand.Execute(quickAdd.Series[0].Cells.Single(c => c.IsDuration));
+            PrivateDbHost.Pump();
+            ScreenshotProbeTests.Capture(o.Window, $"head-widest-fields-{width}");
+
+            Rect R(Visual c) => new(c.TranslatePoint(default, o.Window)!.Value, c.Bounds.Size);
+            Named<StackPanel>(Head(o), "CommandBlock").GetVisualDescendants().OfType<Control>()
+                .Where(c => c.IsEffectivelyVisible && c is Button or TextBox or Slider or ComboBox or TextBlock && (R(c).Right > width - 15 || R(c).X < 0))
+                .Select(c => $"{c.GetType().Name} {c.Name} {(c as TextBlock)?.Text} {R(c).Right}").Should().BeEmpty($"a {width} px tutto sta nella finestra");
         }
         finally { o.Window.Close(); }
     }

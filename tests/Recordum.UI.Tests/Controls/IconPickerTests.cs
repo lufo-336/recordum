@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using FluentAssertions;
 using Recordum.Presentation.Services;
 using Recordum.UI.Controls;
+using Recordum.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Recordum.UI.Tests.Controls;
@@ -81,7 +82,26 @@ public class IconPickerTests
             panel.GetLogicalDescendants().OfType<Button>().Should().OnlyContain(b => !string.IsNullOrWhiteSpace(AutomationProperties.GetName(b)));
 
             panel.GetLogicalDescendants().OfType<TextBox>().Single().Text = "heart";
-            Cells(panel).Select(AutomationProperties.GetName).Should().BeEquivalentTo("Heart", "HeartPulse");
+            Cells(panel).Select(AutomationProperties.GetName).Should().BeEquivalentTo("Heart", "Heartbeat");
+        }
+        finally { w.Close(); }
+    }
+
+    /// <summary>Il nome che si legge passandoci sopra era quello nel codice: «GlassWater».</summary>
+    [AvaloniaFact]
+    public void The_icons_are_named_and_found_in_the_language_of_the_app()
+    {
+        using var _ = TestCulture.Pin();
+        var picker = new IconPicker();
+        var w = new Window { Content = picker };
+        w.Show();
+        try
+        {
+            var panel = PanelOf(picker);
+            panel.GetLogicalDescendants().OfType<TextBox>().Single().Text = "acqua";
+
+            Cells(panel).Select(AutomationProperties.GetName).Should().BeEquivalentTo("Bicchiere d'acqua", "Goccia");
+            Cells(panel).Select(b => (string?)ToolTip.GetTip(b)).Should().BeEquivalentTo("Bicchiere d'acqua", "Goccia");
         }
         finally { w.Close(); }
     }

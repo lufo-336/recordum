@@ -79,6 +79,40 @@ public class HomeFindInGroupsTests
         Shown(sut).Should().Equal("Allenamento", " Panca");
     }
 
+    /// <summary>Chi scrive un nome sa che cosa cerca: una fatta si trova anche con «Nascondi le fatte» acceso, che torna a valere a
+    /// ricerca finita.</summary>
+    [Fact]
+    public async Task A_search_finds_what_is_done_even_while_the_done_ones_are_hidden()
+    {
+        var sut = await OpenAsync();
+        sut.HideCompletedToday = true;
+        Shown(sut).Should().NotContain("  Squat");
+
+        sut.SearchText = "squat";
+        Shown(sut).Should().Equal("Allenamento", " Gambe", "  Squat");
+
+        sut.SearchText = null;
+        Shown(sut).Should().NotContain("  Squat");
+        sut.HideCompletedToday.Should().BeTrue();
+    }
+
+    /// <summary>Come nel selettore dei modelli: chi cerca non bada agli accenti.</summary>
+    [Theory]
+    [InlineData("caffe")]
+    [InlineData("CAFFÈ")]
+    [InlineData("universita")]   // per il nome del suo tag
+    public async Task A_search_does_not_mind_accents(string typed)
+    {
+        var university = Guid.NewGuid();
+        _tags.Tags[university] = new Tag { Id = university, Name = "Università" };
+        Add(Guid.NewGuid(), null, "Caffè", HabitType.Counter, tag: university);
+        var sut = await OpenAsync();
+
+        sut.SearchText = typed;
+
+        Shown(sut).Should().Equal("Caffè");
+    }
+
     /// <summary>Un gruppo che l'utente tiene chiuso si apre su ciò che si è trovato, e finita la ricerca è di nuovo chiuso.</summary>
     [Fact]
     public async Task A_closed_group_opens_on_what_was_found_and_goes_back()
@@ -145,6 +179,26 @@ public class HomeFindInGroupsTests
         sut.SearchText.Should().BeNull();
         sut.HideCompletedToday.Should().BeTrue("non la nascondeva");
         sut.SelectedRow!.Name.Should().Be("Nuova");
+    }
+
+    /// <summary>La riga dell'abitudine che si guarda, nascosta da una ricerca: passando dall'archivio la ricerca si vuota, la riga torna
+    /// e la scheda è sempre quella.</summary>
+    [Fact]
+    public async Task Coming_back_from_the_archive_the_row_of_what_one_is_looking_at_is_lit()
+    {
+        var sut = await OpenAsync();
+        sut.Follow(_reading);
+        sut.SearchText = "panc";
+        sut.SelectedRow.Should().BeNull();
+
+        var kept = _query.HomeRows.ToList();
+        _query.HomeRows.Clear();
+        await sut.SwitchTabCommand.ExecuteAsync(HomeTab.Archived);
+        sut.SelectedRow.Should().BeNull();
+        _query.HomeRows.AddRange(kept);
+        await sut.SwitchTabCommand.ExecuteAsync(HomeTab.Active);
+
+        sut.SelectedRow!.HabitNodeId.Should().Be(_reading);
     }
 
     [Theory]

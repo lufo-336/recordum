@@ -17,7 +17,7 @@ public partial class HabitRow : UserControl
     {
         InitializeComponent();
         ApplyRows();
-        RowMenu.AttachOnDemand(this, MenuHost);
+        RowMenu.AttachOnDemand(this, MenuHost, Block);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

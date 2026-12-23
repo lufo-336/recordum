@@ -9,7 +9,7 @@
              x:DataType="qa:SeriesCellViewModel">
   <!-- Una cella per metrica: [nome] [ingresso] [unita]. L'ingresso e' scelto da Kind/Type; i rami non attivi sono
        IsVisible=False (qui non c'e' un template statico da materializzare: sono controlli leggeri). -->
-  <!-- Stacked (telefono): il nome va sopra e la scala prende tutta la larghezza; senza, il layout e' quello di sempre. -->
+  <!-- "stacked": il nome sopra. Lo decide la misura (MetricCellView.axaml.cs): sul telefono per ogni scala, altrove quando accanto non ci sta. -->
   <!-- I valori di base stanno negli stili, non sugli elementi: un valore locale vincerebbe sullo stile "stacked". -->
   <UserControl.Styles>
     <Style Selector="StackPanel#Layout">
@@ -29,6 +29,7 @@
     <Style Selector="StackPanel#Layout.stacked > TextBlock.CellName">
       <Setter Property="MinWidth" Value="0"/>
       <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="StackPanel#Layout.stacked StackPanel#ScalePanel">
       <Setter Property="MinWidth" Value="0"/>

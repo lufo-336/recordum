@@ -482,6 +482,8 @@ public class PhoneHabitPageTests
             var columnButtons = Named<Panel>(groupHead, "ColumnButtons");
             columnButtons.IsVisible.Should().BeFalse();
             columnButtons.IsEffectivelyVisible.Should().BeFalse();
+            groupHead.GetVisualDescendants().OfType<Recordum.UI.Views.HabitScreen.Head.HeadMenuButton>().Should()
+                .NotContain(m => m.IsEffectivelyVisible, "la sua unica voce è «Esporta…», e sul telefono non esporta niente");
 
             vm.IsPanoramicaOpen.Should().BeTrue();
             Named<Border>(view, "SectionHost").Child.Should().BeOfType<PanoramicaColumnView>();

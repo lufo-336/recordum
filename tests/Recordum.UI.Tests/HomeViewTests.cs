@@ -123,17 +123,106 @@ public class HomeViewTests
         w.Close();
     }
 
+    private static Control Part(Visual row, string name) => row.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
+
+    private static ContextMenu? MenuOf(Visual row) => Part(row, "MenuHost").ContextMenu;
+
+    private static void Settle()
+    {
+        for (var i = 0; i < 3; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+    }
+
+    /// <summary>Il menu dice di quale riga è, e non la sceglie: la scelta apre l'abitudine. Si chiede anche dove la riga è vuota.</summary>
     [AvaloniaFact]
-    public void A_right_click_on_an_unselected_row_selects_it_first()
+    public void A_right_click_opens_the_menu_of_that_row_and_chooses_nothing()
     {
         var (w, view, vm, _) = Show(Guid.NewGuid(), Guid.NewGuid());
+        vm.SelectRowCommand.Execute(vm.Rows[0]);
         var second = view.GetVisualDescendants().OfType<HabitRow>().ElementAt(1);
-        var p = second.TranslatePoint(new Point(second.Bounds.Width / 2, second.Bounds.Height / 2), w)!.Value;
+        foreach (var x in new[] { 90d, 640d })
+        {
+            var p = second.TranslatePoint(new Point(x, second.Bounds.Height / 2), w)!.Value;
+            w.MouseDown(p, MouseButton.Right);
+            Settle();
+            w.MouseUp(p, MouseButton.Right);
+            Settle();
+
+            var menu = MenuOf(second)!;
+            menu.IsOpen.Should().BeTrue();
+            vm.SelectedRow.Should().BeSameAs(vm.Rows[0], "il menu non sceglie niente");
+            Part(second, "Block").Classes.Should().Contain("menuopen", "si vede di quale riga è");
+
+            menu.Close();
+            Settle();
+            Part(second, "Block").Classes.Should().NotContain("menuopen");
+        }
+        w.Close();
+    }
+
+    /// <summary>Il bordo di una riga accesa (scelta, col menu aperto, sotto un trascinamento) la faceva crescere, e l'elenco sotto saltava.</summary>
+    [AvaloniaTheory]
+    [InlineData("selected")]
+    [InlineData("menuopen")]
+    [InlineData("droptarget")]
+    [InlineData("dropbefore")]
+    [InlineData("dropafter")]
+    public void Lighting_a_row_moves_nothing(string how)
+    {
+        var (w, view, _, _) = Show(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var rows = view.GetVisualDescendants().OfType<HabitRow>().ToList();
+        double[] Where() => [.. rows.SelectMany(r => new[] { r.TranslatePoint(new Point(0, 0), w)!.Value.Y, Part(r, "MenuHost").TranslatePoint(new Point(0, 0), w)!.Value.X, Part(r, "MenuHost").Bounds.Height })];
+        var before = Where();
+
+        Part(rows[1], "Block").Classes.Add(how);
+        Settle();
+
+        ((Border)Part(rows[1], "Block")).BorderThickness.Should().NotBe(new Thickness(0));
+        Where().Should().Equal(before);
+        w.Close();
+    }
+
+    /// <summary>Su una riga fuori dalle scelte il menu vale per quella sola; le altre restano scelte.</summary>
+    [AvaloniaFact]
+    public async Task The_menu_of_a_row_outside_the_chosen_ones_acts_on_that_row_only()
+    {
+        var (w, view, vm, nodes) = Show(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        vm.SelectRowCommand.Execute(vm.Rows[0]);
+        vm.SelectInteractive(vm.Rows[1], ctrl: true, shift: false);
+        var third = view.GetVisualDescendants().OfType<HabitRow>().ElementAt(2);
+        var id = vm.Rows[2].HabitNodeId;
+        var p = third.TranslatePoint(new Point(90, third.Bounds.Height / 2), w)!.Value;
 
         w.MouseDown(p, MouseButton.Right);
-        Dispatcher.UIThread.RunJobs();
+        w.MouseUp(p, MouseButton.Right);
+        Settle();
+        vm.Rows.Count(r => r.IsSelected).Should().Be(2);
+        await ((HomeRowViewModel)MenuOf(third)!.DataContext!).SoftDeleteCommand.ExecuteAsync(null);
 
-        vm.SelectedRow.Should().BeSameAs(second.DataContext);
+        nodes.SoftDeleted.Should().Equal(id);
+        w.Close();
+    }
+
+    /// <summary>Senza mouse: il tasto Menu, o Maiusc+F10, apre il menu sotto la riga scelta, ovunque sia rimasto il puntatore.
+    /// «Fissa» sta solo lì.</summary>
+    [AvaloniaTheory]
+    [InlineData(Key.Apps, RawInputModifiers.None, PhysicalKey.ContextMenu)]
+    [InlineData(Key.F10, RawInputModifiers.Shift, PhysicalKey.F10)]
+    public void The_menu_key_opens_the_menu_of_the_chosen_row(Key key, RawInputModifiers modifiers, PhysicalKey physical)
+    {
+        var (w, view, vm, _) = Show(Guid.NewGuid(), Guid.NewGuid());
+        vm.SelectRowCommand.Execute(vm.Rows[1]);
+        w.MouseMove(new Point(700, 400));
+        Settle();
+
+        w.KeyPress(key, modifiers, physical, null);
+        w.KeyRelease(key, modifiers, physical, null);
+        Settle();
+
+        var rows = view.GetVisualDescendants().OfType<HabitRow>().ToList();
+        var menu = MenuOf(rows[1])!;
+        menu.IsOpen.Should().BeTrue();
+        menu.TranslatePoint(new Point(0, 0), w)!.Value.Y.Should().BeApproximately(rows[1].TranslatePoint(new Point(0, rows[1].Bounds.Height), w)!.Value.Y, 12);
+        MenuOf(rows[0]).Should().BeNull();
         w.Close();
     }
 

@@ -42,7 +42,8 @@ public sealed class SchedulingAwareStreakAggregator(
     [FromKeyedServices(StreakRecovery.Retroactive)] IStreakRecoveryPolicy retroRec,
     IAbstinenceService abstinence,
     IClock clock,
-    IResetTimeResolver resetTimes) : IStreakAggregator
+    IResetTimeResolver resetTimes,
+    IHabitStartQueryService starts) : IStreakAggregator
 {
     public async ValueTask<IReadOnlyList<StreakRun>> GetHistoryAsync(
         Guid habitNodeId, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default)
@@ -66,6 +67,8 @@ public sealed class SchedulingAwareStreakAggregator(
         var history = await configs.ListHistoryAsync(habitNodeId, ct).ConfigureAwait(false);
         var timeline = new HabitConfigTimeline(cfg, history, dayBoundary);
         var habitCreatedDate = dayBoundary.DayOf(habitNode.CreatedAt);
+        // Il primo giorno delle altre cifre: può venire prima della creazione, con una registrazione aggiunta dopo.
+        var firstDay = await starts.GetStartDayAsync(habitNodeId, ct).ConfigureAwait(false);
 
         // Dal lunedì: una settimana tagliata dalla finestra si giudica intera.
         var heatmap = await completions.GetHeatmapAsync(habitNodeId, ScheduleAdherence.MondayOf(fromDate), toDate, ct).ConfigureAwait(false);
@@ -122,13 +125,13 @@ public sealed class SchedulingAwareStreakAggregator(
                 cfgForDay.ScheduleWeeklyTarget,
                 cfgForDay.ScheduleEveryXDays,
                 cfgForDay.ScheduleMonthlyDaysJson,
-                habitCreatedDate);
+                firstDay);
 
-            var isScheduled = scheduler.IsScheduled(day, rules);
-            // Le registrazioni fatte dopo contano solo per chi lo ha scelto: nel giorno e nella sua settimana.
-            var daily = cfgForDay.StreakRecovery == StreakRecovery.Retroactive ? dailyAll : dailyLive;
+            // Le registrazioni fatte dopo contano solo per chi lo ha scelto: nel giorno, nella sua settimana, e prima della creazione.
+            var (daily, judgedFrom) = cfgForDay.StreakRecovery == StreakRecovery.Retroactive ? (dailyAll, firstDay) : (dailyLive, habitCreatedDate);
+            var isScheduled = day >= judgedFrom && scheduler.IsScheduled(day, rules);
             var completedCount = daily.GetValueOrDefault(day, 0);
-            var weekState = BuildWeekState(day, cfgForDay, daily, habitCreatedDate, today);
+            var weekState = BuildWeekState(day, cfgForDay, daily, judgedFrom, today);
             var ctx = new DayContext(day, isScheduled, IsPaused: false, CompletedValue: 0m,
                                      CompletedCount: completedCount, WeekState: weekState);
             var verdict = modeEvaluators[cfgForDay.StreakMode].Evaluate(ctx);
@@ -242,14 +245,14 @@ public sealed class SchedulingAwareStreakAggregator(
     }
 
     private static WeeklyPeriodState? BuildWeekState(
-        DateOnly day, HabitConfig cfg, IReadOnlyDictionary<DateOnly, int> daily, DateOnly createdDate, DateOnly today)
+        DateOnly day, HabitConfig cfg, IReadOnlyDictionary<DateOnly, int> daily, DateOnly judgedFrom, DateOnly today)
     {
         if (cfg.StreakMode != StreakMode.Weekly && cfg.StreakMode != StreakMode.Both) return null;
         var weekStart = ScheduleAdherence.MondayOf(day);
         var weekEnd = weekStart.AddDays(6);
-        if (createdDate > weekEnd) return null;   // prima di nascere non ci sono settimane
+        if (judgedFrom > weekEnd) return null;   // prima di nascere non ci sono settimane
         // La settimana in cui nasce chiede solo la sua parte; di domenica può non chiedere niente, e allora vale solo se è fatta.
-        var first = weekStart < createdDate ? createdDate : weekStart;
+        var first = weekStart < judgedFrom ? judgedFrom : weekStart;
         var share = ScheduleAdherence.WeekShare(cfg.ScheduleWeeklyTarget ?? 1, first);
         var completionsSoFar = 0;
         for (var d = first; d <= day; d = d.AddDays(1))

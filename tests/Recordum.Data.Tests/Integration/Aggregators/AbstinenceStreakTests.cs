@@ -6,6 +6,7 @@ using Recordum.Data.Services;
 using Recordum.Data.Services.Aggregators;
 using Recordum.Data.Services.Evaluators;
 using Recordum.Data.Services.Policies;
+using Recordum.Data.Services.Queries;
 using Recordum.Data.Tests.Fixtures;
 using Xunit;
 
@@ -30,7 +31,8 @@ public sealed class AbstinenceStreakTests
             nodes, configs, completions, pauses, new ScheduleEvaluator(),
             dailyEval, weeklyEval, new OccurrencesStreakModeEvaluator(), new BothStreakModeEvaluator(dailyEval, weeklyEval),
             new NoneStreakRecoveryPolicy(), new GraceDayStreakRecoveryPolicy(),
-            new ManualStreakRecoveryPolicy(), new RetroactiveStreakRecoveryPolicy(), abstinence, fx.Clock, fx.ResetTimes);
+            new ManualStreakRecoveryPolicy(), new RetroactiveStreakRecoveryPolicy(), abstinence, fx.Clock, fx.ResetTimes,
+            new GroupHistoryQueryService(fx.Factory, fx.Clock, fx.ResetTimes, new ScheduleEvaluator()));
     }
 
     private static readonly TimeZoneInfo Plus2 =

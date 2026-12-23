@@ -275,7 +275,8 @@ public sealed class HeatGrid : Control
         ToolTip.SetTip(this, CellAt(e.GetPosition(this))?.AccessibleName);
     }
 
-    // Tastiera: ← → una settimana, ↑ ↓ un giorno, dal giorno scelto (o dall'ultimo del blocco).
+    // Tastiera: ← → una settimana, ↑ ↓ un giorno, dal giorno scelto. Se il giorno scelto è altrove, la prima freccia entra
+    // dall'ultimo giorno passato del blocco: l'ultimo e basta, nell'anno in corso, è il 31 dicembre.
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -283,8 +284,9 @@ public sealed class HeatGrid : Control
         if (step == 0 || !Selectable || Weeks is not { } weeks) return;
         var cells = weeks.SelectMany(w => w).Where(c => c.InRange).ToList();
         if (cells.Count == 0) return;
-        var from = cells.FirstOrDefault(c => c.IsSelected)?.Date ?? cells[^1].Date;
-        var next = cells.FirstOrDefault(c => c.Date == from.AddDays(step));
+        var next = cells.FirstOrDefault(c => c.IsSelected) is { } chosen
+            ? cells.FirstOrDefault(c => c.Date == chosen.Date.AddDays(step))
+            : cells.LastOrDefault(c => !c.IsFuture);
         Choose(next);
         if (next is { IsFuture: false })
             this.BringIntoView(new Rect(weeks.ToList().FindIndex(w => w.Contains(next)) * Pitch, 0, Pitch, Bounds.Height));

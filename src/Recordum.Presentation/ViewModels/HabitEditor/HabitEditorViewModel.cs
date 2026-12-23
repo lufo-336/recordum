@@ -233,6 +233,7 @@ public sealed partial class HabitEditorViewModel : ObservableObject
 
             var node = await _nodes.GetAsync(habitNodeId.Value, ct);
             if (generation != _loadGeneration) return; // superseded by a newer load/deselect
+            var another = Node?.Id != node?.Id;
             Node = node;
             if (node is null)
             {
@@ -278,6 +279,9 @@ public sealed partial class HabitEditorViewModel : ObservableObject
 
             HeaderStatus = EditorStatus.Idle;
             HeaderError = null;
+            // Riletta dal database: un errore parlava di quello che non è stato salvato, un «Salvato» dell'abitudine di prima.
+            foreach (var s in EnumerateSections())
+                if (another || s.Status == EditorStatus.Error) s.ClearStatus();
             OnPropertyChanged(nameof(HasNode));
         }
         finally

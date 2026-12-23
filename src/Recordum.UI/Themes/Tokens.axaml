@@ -1,23 +1,9 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!--
-    Porting 1:1 di src/Recordum.WPF/Resources/Tokens.xaml + Light.xaml + Dark.xaml — 43 chiavi,
-    stesso nome chiave dei tre file WPF, così le due shell si confrontano chiave per chiave.
-    NON è un file di produzione: è la sonda probe (branch avalonia-linux-slice) che misura quanto
-    del linguaggio visivo di Recordum sopravvive al passaggio da WPF a FluentTheme.
+    <!-- I gettoni della direzione visiva (§4): misure e caratteri qui in cima, i colori nelle due varianti "Light" e "Dark", fra cui
+         sceglie Avalonia (ActualThemeVariant). In fondo a ogni variante, i nomi che il tema Fluent si aspetta puntano ai nostri. -->
 
-    Differenza di meccanismo rispetto a WPF: là Light.xaml e Dark.xaml sono DUE ResourceDictionary
-    separati, scambiati per intero da ThemeService (swap del MergedDictionaries a runtime). Qui le
-    due varianti vivono nello STESSO file, sotto ResourceDictionary.ThemeDictionaries con chiave
-    "Light"/"Dark": è Avalonia stesso a risolvere quale Brush.* usare in base a
-    Window.ActualThemeVariant (o Application.RequestedThemeVariant), non serve un servizio nostro
-    che scambia dizionari. Le chiavi non themed (FontSize.*, Font.*, Layout.*) restano al livello
-    superiore del ResourceDictionary, fuori da ThemeDictionaries, perché non cambiano con la
-    variante.
-    -->
-
-    <!-- Font sizes — invarianti, identiche ai valori WPF. -->
     <!-- La scala della direzione visiva (§4.1): 12 note e giorni · 13 etichette e comandi · 14 testo · 16 titoli di
          sezione · 20 titoli di schermata e numeri grandi. -->
     <x:Double x:Key="FontSize.Small">12</x:Double>
@@ -128,6 +114,21 @@
         <StaticResource x:Key="CalendarDatePickerBorderBrushPressed" ResourceKey="Brush.Ink"/>
         <StaticResource x:Key="CalendarDatePickerBackgroundDisabled" ResourceKey="Brush.Surface"/>
         <StaticResource x:Key="CalendarDatePickerBorderBrushDisabled" ResourceKey="Brush.Border"/>
+        <!-- Menu, elenchi, finestrelle e calendario stanno sul fondo dei popup (§4.2), non sul grigio freddo del tema. -->
+        <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="TimePickerFlyoutPresenterBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="TimePickerFlyoutPresenterBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="CalendarViewBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="CalendarViewBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="CalendarViewOutOfScopeBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="CalendarViewOutOfScopeForeground" ResourceKey="Brush.TextFaint"/>
+        <!-- Bianco fisso, in scuro oggi spariva sul riempimento chiaro. -->
+        <StaticResource x:Key="CalendarViewTodayForeground" ResourceKey="Brush.OnInk"/>
         <StaticResource x:Key="TimePickerButtonBackground" ResourceKey="Brush.SurfaceElevated"/>
         <StaticResource x:Key="TimePickerButtonBorderBrush" ResourceKey="Brush.FieldBorder"/>
         <StaticResource x:Key="TimePickerButtonBackgroundPointerOver" ResourceKey="Brush.SurfaceElevated"/>
@@ -237,6 +238,21 @@
         <StaticResource x:Key="CalendarDatePickerBorderBrushPressed" ResourceKey="Brush.Ink"/>
         <StaticResource x:Key="CalendarDatePickerBackgroundDisabled" ResourceKey="Brush.Surface"/>
         <StaticResource x:Key="CalendarDatePickerBorderBrushDisabled" ResourceKey="Brush.Border"/>
+        <!-- Menu, elenchi, finestrelle e calendario stanno sul fondo dei popup (§4.2), non sul grigio freddo del tema. -->
+        <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="TimePickerFlyoutPresenterBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="TimePickerFlyoutPresenterBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="CalendarViewBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="CalendarViewBorderBrush" ResourceKey="Brush.FieldBorder"/>
+        <StaticResource x:Key="CalendarViewOutOfScopeBackground" ResourceKey="Brush.SurfaceElevated"/>
+        <StaticResource x:Key="CalendarViewOutOfScopeForeground" ResourceKey="Brush.TextFaint"/>
+        <!-- Bianco fisso, in scuro oggi spariva sul riempimento chiaro. -->
+        <StaticResource x:Key="CalendarViewTodayForeground" ResourceKey="Brush.OnInk"/>
         <StaticResource x:Key="TimePickerButtonBackground" ResourceKey="Brush.SurfaceElevated"/>
         <StaticResource x:Key="TimePickerButtonBorderBrush" ResourceKey="Brush.FieldBorder"/>
         <StaticResource x:Key="TimePickerButtonBackgroundPointerOver" ResourceKey="Brush.SurfaceElevated"/>

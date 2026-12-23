@@ -88,7 +88,7 @@ public sealed partial class MetricsSectionViewModel(
     }
 
     public override bool IsApplicable(NodeType node, HabitType? habit) =>
-        node == NodeType.Habit && habit is HabitType.Counter or HabitType.Resistance;
+        node == NodeType.Habit && habit == HabitType.Counter;
 
     [RelayCommand]
     private async Task AddMetricAsync()
