@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -68,14 +69,16 @@ public class PhoneBackupPagesTests
         return new Shown(window, shell, navigator);
     }
 
-    private static async Task UntilAsync(Func<bool> done)
+    /// <summary>Un limite in secondi, non in giri: qui si aspettano backup veri, e in CI la macchina intera può rallentare per dieci
+    /// secondi. Se scade dice che cosa si vede (<paramref name="seen"/>): lento e guasto non sono la stessa cosa.</summary>
+    private static async Task UntilAsync(Func<bool> done, Func<string?>? seen = null)
     {
-        for (var i = 0; i < 200 && !done(); i++)
+        for (var waited = Stopwatch.StartNew(); !done() && waited.Elapsed < TimeSpan.FromSeconds(30);)
         {
             await Task.Delay(10);
             PrivateDbHost.Pump();
         }
-        done().Should().BeTrue("la condizione doveva avverarsi entro il tempo");
+        done().Should().BeTrue("la condizione doveva avverarsi entro 30 secondi; si vede «{0}»", seen?.Invoke());
     }
 
     private static async Task<PhoneSettingsCategoryPage> OpenBackupCategoryAsync(Shown s)
@@ -321,9 +324,10 @@ public class PhoneBackupPagesTests
 
             var tryButton = Named<Button>(page, "TryButton");
             Tap(s.Window, tryButton);
-            await UntilAsync(() => tryRow.Hint == Strings.Backup_Settings_TestCreated);
+            await UntilAsync(() => tryRow.Hint == Strings.Backup_Settings_TestCreated, () => $"{tryRow.Hint} {warning.Text}");
             Tap(s.Window, tryButton);
-            await UntilAsync(() => page.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Name == "PathText") == 2);
+            await UntilAsync(() => page.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Name == "PathText") == 2,
+                () => $"{tryRow.Hint} {warning.Text}");
             store.Files.Should().HaveCount(2).And.OnlyContain(f => f.Content.Length > 0);
             page.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Name == "PathText").Select(t => t.Text)
                 .Should().BeEquivalentTo("Recordum telefono 1.recbak", "Recordum telefono 2.recbak");
@@ -499,7 +503,7 @@ public class PhoneBackupPagesTests
                 using var scope = db.Provider.CreateScope();
                 return await scope.ServiceProvider.GetRequiredService<IAppSettingService>().GetAsync("backup.auto.frequency_days");
             }
-            for (var i = 0; i < 100 && await SavedAsync() != "3"; i++) await Task.Delay(10);
+            for (var waited = Stopwatch.StartNew(); await SavedAsync() != "3" && waited.Elapsed < TimeSpan.FromSeconds(30);) await Task.Delay(10);
             (await SavedAsync()).Should().Be("3", "sul telefono si esce con Indietro, senza toccare altro");
         }
         finally

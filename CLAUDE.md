@@ -137,6 +137,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   `TestCulture.Pin()` per etichette `it-IT`).
 - **Dopo un ripristino riuscito** il cancello del database resta chiuso apposta (l'app esce): una prova che rilegge i dati apre un
   secondo host sulla stessa cartella (`PrivateDbHost` con `dataDirectory`), sennò aspetta per sempre.
+- **Un'attesa si misura in secondi, mai in giri**: 200 giri da 10 ms sono 3 s, e in CI la macchina intera può rallentare per dieci. Se
+  scade, il messaggio dice che cosa si vede (`PhoneBackupPagesTests.UntilAsync`): lento e guasto non sono la stessa cosa.
 - **Finestre su un database di classe**: `MainWindow` si apre con `ShellFixture.OpenMainWindowAsync`, che alla chiusura libera Home e
   schede. Un ViewModel rimasto in ascolto si rilegge a ogni evento delle prove dopo, e la suite rallenta sempre di più (da 1 a 5 s a prova).
 - **Test UI mirati**: eseguire il binario (`tests/Recordum.UI.Tests/bin/Debug/net10.0/<rid>/Recordum.UI.Tests[.exe] -class <Namespace.Classe>`):

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Styling;
@@ -31,11 +32,16 @@ internal static class SettingsHarness
         return (created!, shown);
     }
 
+    /// <summary>Un limite in secondi, non in giri: c'è chi aspetta un backup vero, e in CI la macchina intera può rallentare.</summary>
     public static async Task WaitAsync(Func<bool> condition)
     {
-        for (var i = 0; i < 200 && !condition(); i++) { PrivateDbHost.Pump(); await Task.Delay(10); }
+        for (var waited = Stopwatch.StartNew(); !condition() && waited.Elapsed < TimeSpan.FromSeconds(30);)
+        {
+            PrivateDbHost.Pump();
+            await Task.Delay(10);
+        }
         PrivateDbHost.Pump();
-        condition().Should().BeTrue("l'attesa è finita senza arrivare allo stato atteso");
+        condition().Should().BeTrue("in 30 secondi non è arrivato allo stato atteso");
     }
 
     public static async Task CloseAsync(Window window, Task shown)

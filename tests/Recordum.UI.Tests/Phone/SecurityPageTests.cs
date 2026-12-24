@@ -1,4 +1,5 @@
 // TestCulture.Pin() fissa it-IT: le etichette attese sono in italiano.
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -78,7 +79,7 @@ public class SecurityPageTests
 
     private static async Task UntilAsync(Func<bool> done)
     {
-        for (var i = 0; i < 200 && !done(); i++)
+        for (var waited = Stopwatch.StartNew(); !done() && waited.Elapsed < TimeSpan.FromSeconds(30);)   // in secondi: in CI la macchina può rallentare
         {
             await Task.Delay(10);
             PrivateDbHost.Pump();
@@ -354,6 +355,7 @@ public class SecurityPageTests
             s.AddSingleton<IDeviceKeyAccess>(new FakeKeys(AuthorPhone) { Mode = locks ?? DeviceUnlockMode.PassphraseEachTime, ConfirmAnswer = true });
             s.AddSingleton<IPassphraseCheck, FakeCheck>();
             s.AddSingleton<IBackupScheduler>(scheduler);
+            s.AddSingleton(new BackupSchedulerOptions { InitialDelay = TimeSpan.FromHours(1) });   // qui si conta solo il ritorno
         });
         await db.Provider.GetRequiredService<IAppSettingService>().SetAsync("inactivity_timeout_minutes", "1");
         var fake = new FakeSingleView();
