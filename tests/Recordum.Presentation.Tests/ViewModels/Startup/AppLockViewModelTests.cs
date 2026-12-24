@@ -22,7 +22,7 @@ public sealed class AppLockViewModelTests : IDisposable
 
     public void Dispose() => Strings.Culture = _previous;
 
-    private sealed record Sut(AppLockViewModel Vm, FakeDeviceKeyAccess Keys, FakePassphraseCheck Check, FakeClock Clock);
+    private sealed record Sut(AppLockViewModel Vm, FakeDeviceKeyAccess Keys, FakePassphraseCheck Check, FakeClock Clock, SecurityPreferences Prefs);
 
     private static async Task<Sut> CreateAsync(DeviceUnlockMode mode, int relockMinutes = 5, bool arm = true)
     {
@@ -39,7 +39,7 @@ public sealed class AppLockViewModelTests : IDisposable
         var check = new FakePassphraseCheck(Right);
         var vm = new AppLockViewModel(keys, check, prefs, clock, new PassphraseAttempts(clock));
         if (arm) vm.Arm();
-        return new Sut(vm, keys, check, clock);
+        return new Sut(vm, keys, check, clock, prefs);
     }
 
     private static async Task AwayAsync(Sut s, TimeSpan away)
@@ -315,6 +315,49 @@ public sealed class AppLockViewModelTests : IDisposable
         await s.Vm.OnResumedAsync();
 
         s.Vm.IsLocked.Should().BeTrue("tre ore fuori, il velo torna");
+    }
+
+    [Theory]
+    [InlineData(5, 180, true)]    // tre ore dopo può averlo in mano un altro
+    [InlineData(5, 1, false)]
+    [InlineData(0, 1, true)]      // «Subito»: ogni uscita conta
+    [InlineData(-1, 180, false)]  // «Solo alla chiusura»
+    public async Task A_check_still_running_on_return_counts_the_time_away(int relockMinutes, int minutesAway, bool locked)
+    {
+        // Spento lo schermo appena premuto «Sblocca», Android può fermare il processo a metà del controllo: finisce al rientro, ore dopo.
+        var s = await CreateAsync(DeviceUnlockMode.Biometric, relockMinutes: 5);
+        await AwayAsync(s, TimeSpan.FromMinutes(10));
+        await s.Prefs.SetRelockMinutesAsync(relockMinutes);
+        s.Vm.IsLocked.Should().BeTrue();
+
+        s.Check.Pending = new TaskCompletionSource();
+        s.Vm.Passphrase = Right;
+        var unlocking = s.Vm.UnlockWithPassphraseCommand.ExecuteAsync(null);
+        await AwayAsync(s, TimeSpan.FromMinutes(minutesAway));
+        s.Check.Pending.SetResult();
+        await unlocking;
+
+        s.Vm.IsLocked.Should().Be(locked);
+        s.Keys.ConfirmCalls.Should().Be(locked ? 2 : 1, "se resta bloccata, l'impronta si richiede come a ogni rientro");
+    }
+
+    [Fact]
+    public async Task Time_away_during_a_wrong_passphrase_does_not_weigh_on_the_next_one()
+    {
+        var s = await CreateAsync(DeviceUnlockMode.PassphraseEachTime, relockMinutes: 5);
+        await AwayAsync(s, TimeSpan.FromMinutes(10));
+
+        s.Check.Pending = new TaskCompletionSource();
+        s.Vm.Passphrase = "sbagliata";
+        var checking = s.Vm.UnlockWithPassphraseCommand.ExecuteAsync(null);
+        await AwayAsync(s, TimeSpan.FromHours(3));
+        s.Check.Pending.SetResult();
+        await checking;
+        s.Vm.IsLocked.Should().BeTrue();
+
+        s.Vm.Passphrase = Right;
+        await s.Vm.UnlockWithPassphraseCommand.ExecuteAsync(null);
+        s.Vm.IsLocked.Should().BeFalse("chi la scrive adesso è qui adesso");
     }
 
     [Fact]

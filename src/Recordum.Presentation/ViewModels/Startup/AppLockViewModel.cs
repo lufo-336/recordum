@@ -32,7 +32,7 @@ public sealed partial class AppLockViewModel(
     // Usciti mentre l'app chiedeva l'impronta: Android annulla il riquadro, e al ritorno va riaperto.
     private bool _leftDuringPrompt;
 
-    // Riaperto da solo una volta per blocco: dove è il riquadro stesso a mettere in pausa l'app, chi lo annulla se lo ritroverebbe davanti per
+    // Riaperto da solo una volta per rientro: dove è il riquadro stesso a mettere in pausa l'app, chi lo annulla se lo ritroverebbe davanti per
     // sempre, e non arriverebbe più al campo della passphrase.
     private bool _askedAgain;
 
@@ -118,6 +118,7 @@ public sealed partial class AppLockViewModel(
     /// il campo della passphrase sembra l'unica strada.</summary>
     private async Task AskAgainAsync()
     {
+        if (IsBusy) return;   // si sta controllando la passphrase: il tempo passato fuori lo conta lei, appena finisce
         var left = _pausedAt is not null;
         var interrupted = _leftDuringPrompt && !_askedAgain;
         _pausedAt = null;
@@ -166,16 +167,26 @@ public sealed partial class AppLockViewModel(
 
         IsBusy = true;
         ErrorMessage = null;
+        var awayTooLong = false;
         try
         {
-            if (await _check.MatchesAsync(candidate))
+            var matches = await _check.MatchesAsync(candidate);
+            // Usciti e rientrati prima della risposta (a schermo spento Android può fermare il controllo a metà per ore): chi ha il telefono
+            // adesso può non essere chi l'ha scritta.
+            if (!_paused)
             {
-                Unlock();
+                awayTooLong = _pausedAt is { } left && AccessPolicy.ShouldRelock(left, _clock.UtcNow, _prefs.RelockMinutes);
+                _pausedAt = null;
             }
-            else
+
+            if (!matches)
             {
                 var delay = _attempts.RecordFailure();
                 ErrorMessage = delay > TimeSpan.Zero ? FormatTooManyAttempts(delay) : Strings.Unlock_WrongPassphrase;
+            }
+            else if (!awayTooLong)
+            {
+                Unlock();
             }
         }
         finally
@@ -183,6 +194,8 @@ public sealed partial class AppLockViewModel(
             Passphrase = "";
             IsBusy = false;
         }
+
+        if (awayTooLong) await UnlockWithDeviceAsync();
     }
 
     private void Unlock()
