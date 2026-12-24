@@ -46,7 +46,7 @@ da fare: **F2d1-4** miniature sul thread UI (accettato dall'autore, si rivede co
 composer durante una modifica (`fixed`: spenti durante una modifica) · **F2d1-6** `BeginEdit` su un'altra riga scarta la modifica aperta (`fixed` in F2d-2) · **F2d1-7** chip dei tag in
 Cronologia (`fixed` in F2d-2) ·
 **F2d1-8** decodifica JPEG scalata · **F2d1-9** import al primo avvio senza avanzamento · **F2d1-10** log di salvataggio solo su
-`Debug.WriteLine` · **F2d1-11** "#pra" nella riga Tag senza Crea · **F2d1-12** CrashLoggerTests su Windows (`fixed` nel test) ·
+`Debug.WriteLine` (`fixed`) · **F2d1-11** "#pra" nella riga Tag senza Crea · **F2d1-12** CrashLoggerTests su Windows (`fixed` nel test) ·
 **F2d1-13** minori rimandati.
 
 **Trovati in F2d-2 (sezione "Onda F2d-2")** — editor del diario della sera. `fixed` dal giro finale: **F2d2-1** la bozza di una
@@ -74,7 +74,7 @@ veloce durante una modifica · **F2d2-11** minori rimandati.
 - **F2a-1**, **F2a-2**, **F2a-8** — superate (colonne del gruppo, periodi della Cronologia, cifre in testa) · **F2a-3** — il cronometro di cella di una serie compare nella barra dei timer
   e il suo Stop registra una durata (CM-4) · **F2a-4** — il purge toglie `active_timer` senza evento: la barra tiene una riga
   morta il cui Stop lancia · **F2a-5** — Presentation traccia con `Debug.WriteLine`: in Release i guasti in background sono
-  invisibili · **F2a-6** — F0-Y2 `fixed` nel calendario Avalonia; W2V-4/U4 **non** risolti (vedi sotto) · **F2a-7** — rinomina dalla Home non arrivava all'intestazione · `fixed` · **F2a-9** — il flip di Ripetibile non pubblica `HabitUpdated` · **F2a-10** — `ActiveTimerService.StopAsync` non atomico · `fixed` · **F2a-11** — eccezioni dei comandi async → `CrashLogger` `Handled=false` · `fixed` · **F2a-12** — `TimerStatusBarViewModel` transient con `IHabitNodeService` scoped (F2a-9 e F2a-12 `reported`) · stati: F2a-1…F2a-5 `reported`, F2a-6 `fixed` solo per F0-Y2 (W2V-4/U4 `reported`)
+  invisibili · `fixed` · **F2a-6** — F0-Y2 `fixed` nel calendario Avalonia; W2V-4/U4 **non** risolti (vedi sotto) · **F2a-7** — rinomina dalla Home non arrivava all'intestazione · `fixed` · **F2a-9** — il flip di Ripetibile non pubblica `HabitUpdated` · **F2a-10** — `ActiveTimerService.StopAsync` non atomico · `fixed` · **F2a-11** — eccezioni dei comandi async → `CrashLogger` `Handled=false` · `fixed` · **F2a-12** — `TimerStatusBarViewModel` transient con `IHabitNodeService` scoped (F2a-9 e F2a-12 `reported`) · stati: F2a-1…F2a-5 `reported`, F2a-6 `fixed` solo per F0-Y2 (W2V-4/U4 `reported`)
 
 **Trovati e chiusi in F2b (sezione "Onda F2b")**
 - **F2b-1** — l'orario di reset cambiato su un gruppo non arriva ai tab aperti dei figli · **F2b-2** — "Date fisse" dell'obiettivo
@@ -1995,9 +1995,10 @@ Restano questi, ciascuno con la sua ragione.
   tollera `ActiveTimerNotFound`.
 - **F2a-4 — il purge cancella `active_timer` senza evento** · `reported` (preesistente) · La barra dei timer tiene una riga
   morta: il suo Stop lancia perché la riga non c'è più. Da risolvere pubblicando `TimerStopped` dal purge (Data).
-- **F2a-5 — i catch di Presentation tracciano con `Debug.WriteLine`** · `reported` · Il codice è compilato via in Release,
-  quindi un guasto in background (gestori di eventi `async void`, ricarichi) non lascia traccia nelle build spedite.
-  Presentation non ha un logger; serve un'astrazione (come il sink di log di F1 in UI) prima della v1.0 pubblica.
+- **F2a-5 — i catch di Presentation tracciavano con `Debug.WriteLine`** · `fixed` (2026-12-24, guardia rossa prima della correzione) · Il codice è
+  compilato via in Release, quindi un guasto in background (gestori di eventi `async void`, ricarichi) non lasciava traccia nelle build
+  spedite. I 55 punti, cinque dei quali nelle viste, passano ora da `FailureLog`, che scrive nel registro dell'app in ogni versione; lo stesso
+  guasto al più una volta al minuto. `FailureLogTests` non lascia tornare `Debug` e `Trace` in `src/`.
 - **F2a-6 — F0-Y2 `fixed` nel calendario Avalonia; W2V-4 e U4 ancora aperti** · F0-Y2 (il calendario non si ritingeva al
   cambio di tema) è `fixed` per costruzione: le celle leggono i pennelli come risorse dinamiche e il test
   `The_calendar_retints_on_a_theme_switch` legge il pixel in chiaro e in scuro (resta lo sguardo a schermo). **W2V-4**
@@ -2188,8 +2189,8 @@ Aperti, con le decisioni del controllore:
   decodifica a dimensione piena può usare ~400 MB a 100 MP. Serve una decodifica scalata (Skia `SampleSize`/scaled codec).
 - **F2d1-9 — l'import al primo avvio non dà avanzamento e decodifica ogni file storico** · `triaged` · Da misurare sui
   dati veri dell'autore (checklist ROADMAP, primo punto).
-- **F2d1-10 — il log del salvataggio fallito va solo a `Debug.WriteLine`** · `triaged` · Si perde nelle build Release (nel
-  ViewModel non c'è un logger e non si è aggiunta una dipendenza per questo); da risolvere quando ci sarà un logger portabile.
+- **F2d1-10 — il log del salvataggio fallito andava solo a `Debug.WriteLine`** · `fixed` (2026-12-24, con F2a-5) · Si perdeva nelle build
+  Release; ora il motivo finisce nel registro.
 - **F2d1-11 — nella riga Tag "#pra" non offre Crea** · `triaged` · Cosmetico: la query grezza è validata prima di togliere il
   `#`, mentre `Add` lo toglie.
 - **F2d1-12 — `CrashLoggerTests` falliva su Windows con una violazione di condivisione** · `fixed` (`86424e48`, nel test) ·

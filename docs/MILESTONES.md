@@ -1043,4 +1043,7 @@ e «Dati e backup» aperta si aggiorna quando un backup parte da solo (TEL5-32).
 Windows, faceva ripartire l'app con un database vuoto (DSK-158); una versione vecchia apriva e scriveva i dati di una più nuova (DSK-159). Il primo
 non si è rattoppato: si è tolto il momento sbagliato, scambiando il database per ultimo e con una rinomina sola.
 
+*E il registro*: i guasti che l'app assorbe senza fermarsi (55 punti) nelle versioni installate non lasciavano traccia; ora il motivo si scrive
+(F2a-5). Serve alle quattro settimane d'uso vero: un difetto visto una volta sola si potrà almeno leggere.
+
 *Non consegnato*: come si vede tutto questo davvero, sul Galaxy (`docs/CHECKLIST.md` §5).
