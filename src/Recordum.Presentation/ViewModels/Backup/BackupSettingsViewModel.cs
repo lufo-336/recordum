@@ -321,7 +321,7 @@ public sealed partial class BackupSettingsViewModel : ObservableObject
             SelfDisabled = true;
         }
         catch (SecretStoreUnavailableException) { TryResult = Strings.Backup_Settings_KeyringUnavailable; }
-#pragma warning disable CA1031 // qualunque guasto si dice nella pagina, con parole leggibili; il dettaglio è nel log dello scheduler
+#pragma warning disable CA1031 // qualunque guasto si dice nella pagina, con parole leggibili; il dettaglio lo scrive nel registro chi fa il giro
         catch (Exception ex)
 #pragma warning restore CA1031
         {
