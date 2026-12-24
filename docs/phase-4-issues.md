@@ -13,8 +13,8 @@
 > finding di F1 (`F1-*`) sono nella sezione "Onda F1". **Quando una voce cambia stato, si aggiorna anche questo indice.**
 
 **Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centocinquantasei difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
-su Windows e Linux con la sezione 6 della checklist. **DSK-157** (un avvio interrotto bloccava tutti quelli dopo) è `fixed` e va ancora provato
-sul Galaxy. Aperti **DSK-158**, un ripristino interrotto su Windows · `reported`; **DSK-159**, i dati di una versione più nuova ·
+su Windows e Linux con la sezione 6 della checklist. **DSK-157** (un avvio interrotto bloccava tutti quelli dopo) è `verified-fixed`, provato sul
+Galaxy il 2026-12-24. Aperti **DSK-158**, un ripristino interrotto su Windows · `reported`; **DSK-159**, i dati di una versione più nuova ·
 `reported`; **DSK-156**, l'icona che manca · `reported`. Le cose minori rimandate (M1…M41) sono in fondo a
 `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
@@ -3231,13 +3231,13 @@ scelte (S1…S223) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decis
   (`50bc57fb`)
 - **DSK-156** · `reported` · L'app per computer non ha un'icona: finestra, barra delle applicazioni e collegamenti hanno quella generica del
   sistema. Il telefono ce l'ha. Serve prima dei pacchetti.
-- **DSK-157** · `fixed` (2026-12-24, `e7adf93f` e `e22c86d6`; da provare sul Galaxy) · **Chiudere l'app mentre prepara il database la bloccava per
+- **DSK-157** · `verified-fixed` (2026-12-24, `e7adf93f` e `e22c86d6`; provato sul Galaxy con l'autore) · **Chiudere l'app mentre prepara il database la bloccava per
   sempre.** EF scrive un lucchetto (`__EFMigrationsLock`) a ogni `MigrateAsync`, anche se non c'è niente da migrare, e lo aspetta
   senza scadenza: ucciso il processo in cinque momenti diversi, l'avvio dopo è rimasto in attesa 5 volte su 5. I dati restano integri: tolto il
   lucchetto si aprono. Ora si migra solo se manca qualcosa, su una copia che prende il posto del database quando è completa; quella di prima resta
   fra i backup. Con l'app vera su Windows, uccisa quattro volte a metà, si è sempre riaperta coi suoi dati. Piano:
-  `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md`. L'APK che c'è sul telefono (`16ef42e9`) ha ancora il difetto:
-  finché non si aggiorna, si lascia l'app aperta fino alla Home.
+  `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md`. Sul Galaxy, col database vero ancora allo schema 2.21: fermata 42 ms dopo l'inizio
+  dell'aggiornamento e riaperta, ha ricominciato, ha finito in 0,6 s e la Home aveva le cinque abitudini di prima.
 - **DSK-158** · `reported` (2026-12-24, letto nel codice, non provato) · Su Windows, se l'app muore fra i due spostamenti con cui un ripristino
   scambia i file, l'avvio dopo non trova il database e ne crea uno vuoto: `ReconcileOrphans` recupera `recordum.db.old` solo se c'è il salt,
   che con la chiave di Windows non esiste. I dati restano in `recordum.db.old`, che il ripristino successivo cancella.

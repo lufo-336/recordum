@@ -91,7 +91,7 @@ password) fuori dal PC.
 c'è adesso sul telefono, o il backup fatto prima di aggiornare l'app.
 
   - [ ] alla prima apertura si legge «Aggiorno i tuoi dati», poi la Home con le abitudini di prima;
-  - [ ] chiusa l'app a metà dell'aggiornamento, quella dopo si apre lo stesso e i dati ci sono;
+  - [x] chiusa l'app a metà dell'aggiornamento, quella dopo si apre lo stesso e i dati ci sono (2026-12-24, da 2.21 a 2.23);
   - [ ] negli altri giorni quella scritta non si vede, e l'avvio non è più lento di prima.
 
 **Backup a blocchi** (`.recbak` v2, `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`): provato sul PC, mai sul telefono, dove

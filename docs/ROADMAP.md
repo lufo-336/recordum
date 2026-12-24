@@ -59,10 +59,10 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      ogni funzione nuova: il 2026-11-30 servivano ≈ 3,7 s più l'impronta.
 3. **Telefono, quel che una 1.0 deve avere** (discusso il 2026-11-10, ribadito il 2026-12-23, completato con l'autore il 2026-12-24). In
    quest'ordine:
-   - **aggiornare l'app senza rischiare i dati**, anche sul computer (era E17 del piano di luglio): a codice il 2026-12-24, piano
+   - **aggiornare l'app senza rischiare i dati**, anche sul computer (era E17 del piano di luglio): fatto il 2026-12-24, piano
      `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md`. Si aggiorna una copia, e quella di prima resta fra i backup. Chiude anche
-     DSK-157: chiudere l'app mentre preparava il database la bloccava per sempre. **Resta la prova sul Galaxy** (`docs/CHECKLIST.md` §5), prima
-     che comincino i dati veri; fino all'APK nuovo, sul telefono si lascia l'app aperta fino alla Home;
+     DSK-157: chiudere l'app mentre preparava il database la bloccava per sempre. Provato sul Galaxy lo
+     stesso giorno, fermando l'app a metà dell'aggiornamento;
    - **"Unisci"**, prima fra le funzioni perché è quella che può fare più danni ai dati (piano da scrivere: file scelti dal selettore,
      non una cartella; il motore è lo stesso del computer);
    - **un primo avvio meno duro**: oggi chiede subito una passphrase di 12 caratteri e nessuno propone il backup; la Home avvisa se i

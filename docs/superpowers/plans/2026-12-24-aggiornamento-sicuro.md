@@ -142,7 +142,10 @@ documentato dei passi d'avvio non cambia. Immagini delle due schermate del telef
      una copia fra i backup e nessun avanzo. Anche due primi avvii uccisi a metà ripartono da capo.
 2. **Sul Galaxy**, con dati di prova: si ripristina il backup vecchio (`…-1525.recbak`, schema 2.21), così l'avvio dopo deve aggiornare davvero, e lo si
    interrompe apposta a metà. Poi la misura dell'avvio, prima e dopo.
-3. DSK-157 passa a `fixed`; `verified-fixed` dopo il Galaxy.
+   - [x] 2026-12-24, senza bisogno del ripristino: il database del telefono era ancora allo schema 2.21. Installato `ba6cd1fb` sopra la versione di
+     prima, l'app è stata fermata 42 ms dopo l'inizio dell'aggiornamento; riaperta, ha aggiornato in 0,6 s e la Home aveva le cinque abitudini.
+     Resta la misura dell'avvio.
+3. DSK-157 è `verified-fixed`.
 
 ## Fuori da qui
 
