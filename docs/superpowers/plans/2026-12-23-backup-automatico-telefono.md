@@ -118,6 +118,9 @@ Review di agy sull'intero branch, giudicata da Claude riga per riga; `py -3 tool
 
 ## Task 7: sul Galaxy, con l'autore
 
+- [ ] In corso dal 2026-12-24 (Claude con l'autore): riusciti i punti 1–4, manca il 5. Misure: 330 KB in 0,9–2,2 s, memoria da 357 a 436 MB.
+  Senza rete il file resta sul telefono e parte insieme al backup dopo. Trovati lungo la strada TEL5-31, 33, 34 e 35 (corretti), 37 e 38 (aperti).
+
 Prima: «Backup ora» sul telefono, e una copia della chiave di firma fuori dal PC: il file `.jks` e la sua password, che si rilegge come
 spiega la testa di `scripts/android/create-signing-key.ps1`. Poi, col suo sì, l'aggiornamento con `install-phone.ps1`.
 
@@ -131,5 +134,5 @@ spiega la testa di `scripts/android/create-signing-key.ps1`. Poi, col suo sì, l
 
 ## Fuori da questo blocco
 
-- Il backup a blocchi (blocco 2). Oggi la cifratura tiene in memoria 3-4 volte l'archivio: la misura del Task 7 dice quanto è urgente.
+- Il backup a blocchi (blocco 2), fatto il 2026-12-24: `2026-12-24-backup-a-blocchi.md`.
 - Un avviso nella Home se i backup non riescono da giorni: è una scelta d'interfaccia, da portare all'autore con un'immagine.

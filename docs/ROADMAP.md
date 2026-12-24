@@ -14,9 +14,10 @@
   esegue l'autore. Schema dati **2.23**.
 - **Su `telefono-backup`** (nato da `desktop-v1`): il **backup automatico del telefono**, a codice. Una volta al giorno, all'apertura, un
   backup cifrato in uno dei due file scelti su Drive, riletto prima di dirlo buono; l'ultimo file buono non si tocca mai. E il **backup a
-  blocchi** (`.recbak` v2): poca memoria qualunque sia la dimensione dei dati, e un file rovinato che dice di essere rovinato. Dal
-  2026-12-24 si provano sul Galaxy con l'autore: i file fatti dal telefono si aprono sul PC; che cosa manca è in `docs/CHECKLIST.md` §5. Le
-  scelte del secondo (B1…B8, in fondo al piano) le ha confermate il 2026-12-24.
+  blocchi** (`.recbak` v2): poca memoria qualunque sia la dimensione dei dati, e un file rovinato che dice di essere rovinato. Le scelte
+  del secondo (B1…B8, in fondo al piano) l'autore le ha confermate il 2026-12-24.
+- **Provati sul Galaxy il 2026-12-24**, con l'autore: aggiornamento dell'app, backup automatico e a mano, ripristino sul telefono riescono, e i
+  file del telefono si aprono sul PC. Restano il backup che parte da solo il giorno dopo e tre prove del ripristino (`docs/CHECKLIST.md` §5).
 - **Il desktop** (piano `docs/superpowers/plans/2026-12-22-desktop-v1.md`, cronaca in `docs/MILESTONES.md`): a codice le
   Impostazioni a categorie, backup e ripristino, export, grafici del Dettaglio, Statistiche, diario a tutta finestra e
   obiettivo di un gruppo a scelta, più i difetti trovati usando l'app da utente nuovo (tracker, `DSK-*`). Nessuna schermata del
@@ -39,17 +40,18 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
    correzione è su `telefono-backup`, da unire subito dopo.
 2. **Telefono, chiudere l'onda 5** (piano `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`). Serve una macchina con l'Android
    SDK e con la chiave che firma l'app sul Galaxy: oggi è il PC Windows, da un'altra la chiave va copiata prima.
-   - APK nuovo con `scripts/android/install-phone.ps1`, avvisando prima (`adb install -r`, mai `adb uninstall`). Porta anche lo
-     schema 2.23: **va fatto prima di ripristinare sul telefono un backup del computer**;
+   - sul Galaxy c'è l'app del 2026-12-24 (schema 2.23, come il computer). Un APK nuovo si installa con `scripts/android/install-phone.ps1`,
+     avvisando prima (`adb install -r`, mai `adb uninstall`);
    - prova sul Galaxy: Alan Wake II ricreato con "Sessioni con durata" (TEL5-1), poi TEL5-2, 3, 5, 6, 17, 18, 20, 21, 22, 25 (a, b,
-     d, e, g), 27 e 29; PNG del manifesto (`phone-manifesto-*`) con l'autore;
+     d, e, g), 29 e 30; PNG del manifesto (`phone-manifesto-*`) con l'autore;
    - **backup automatico** (TEL5-26): a codice il 2026-12-24 su `telefono-backup`, due file su Drive che si alternano, senza DriveSync.
-     **È il passo in corso**: Task 7 del piano `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`, sul Galaxy con l'autore. Il
-     2026-12-24 installata la versione nuova, scelti i file, «Prova adesso» riuscito anche dopo un riavvio, senza rete e dopo aver perso e
-     rimesso a posto uno dei file; tutti aperti sul PC. Lì è venuto fuori che la tastiera cambiava le passphrase (TEL5-33, corretto). Resta
-     il backup che parte da solo il giorno dopo; e una copia della chiave di firma fuori dal PC;
-   - **backup a blocchi** (`.recbak` v2): fatto il 2026-12-24, piano `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`. Resta la
-     prova sul telefono (`docs/CHECKLIST.md` §5);
+     Provato sul Galaxy lo stesso giorno (Task 7 del piano `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`): riesce anche dopo un
+     riavvio, senza rete e dopo aver perso e rimesso a posto uno dei file; tutti aperti sul PC. Lì è venuto fuori che la tastiera cambiava
+     le passphrase (TEL5-33, corretto). **Resta il backup che parte da solo il giorno dopo**; e una copia della chiave di firma fuori dal PC;
+   - **backup a blocchi** (`.recbak` v2): fatto il 2026-12-24, piano `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`. Sul telefono
+     backup a mano e ripristino riescono; restano tre file da provare lì: uno di versione 1, uno tagliato a metà, uno fatto dal PC;
+   - **prima dei dati veri, TEL5-38**: la copia di sicurezza che Recordum fa prima di un ripristino, sul telefono, non si può riaprire. Si decide
+     con l'autore su un'immagine;
    - poi: **Task 8** (notifica del timer), TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il
      **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
      (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`);
@@ -58,7 +60,8 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      occhi di chi apre l'app per la prima volta; ne esce una lista in ordine di peso, coi mockup per ciò che decide l'autore;
    - **valutazione delle prestazioni, coi miglioramenti che ne escono** (chiesta dall'autore il 2026-12-24): avvio, Home, apertura di
      un'abitudine, scrittura, backup e memoria, misurati sul Galaxy e sul computer con un archivio realistico. L'**avvio** viene prima di
-     ogni funzione nuova: il 2026-11-30 servivano ≈ 3,7 s più l'impronta.
+     ogni funzione nuova: il 2026-11-30 servivano ≈ 3,7 s più l'impronta; il 2026-12-24, dal registro, 3,1–3,3 s dopo l'impronta e 4,9 s
+     appena riacceso il telefono.
 3. **Telefono, quel che una 1.0 deve avere** (discusso il 2026-11-10, ribadito il 2026-12-23, completato con l'autore il 2026-12-24). In
    quest'ordine:
    - **aggiornare l'app senza rischiare i dati**, anche sul computer (era E17 del piano di luglio): fatto il 2026-12-24, piano

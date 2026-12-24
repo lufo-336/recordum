@@ -124,7 +124,8 @@ che le prove se ne accorgono; `py -3 tools/suite.py`; CI verde; `CLAUDE.md` §6,
 
 ## Fuori da questo blocco
 
-- La prova sul Galaxy: il telefono è scollegato. Si aggiunge a quelle già in lista (`docs/CHECKLIST.md` §5).
+- La prova sul Galaxy (`docs/CHECKLIST.md` §5): dal 2026-12-24 backup e ripristino sul telefono riescono, e la passphrase sbagliata non tocca
+  niente. Restano un file di versione 1, uno tagliato a metà e uno fatto dal PC.
 - Togliere del tutto i file in chiaro di passaggio, cifrando mentre si comprime: si può fare senza cambiare il formato.
 - Un backup che finisce di copiare i dati nell'istante esatto in cui un ripristino riesce resta ad aspettare il database, coi dati in chiaro
   accanto, finché l'app non si chiude (cioè subito dopo). Li distrugge l'avvio seguente. Leggere prima quello che gli serve bloccherebbe la

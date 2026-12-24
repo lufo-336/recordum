@@ -1,7 +1,7 @@
 # Aggiornare l'app senza rischiare i dati
 
-> **Stato**: approvato dall'autore il 2026-12-24 con le tre decisioni qui sotto, e scritto lo stesso giorno (Task 1–3). Resta la prova sul
-> Galaxy (Chiusura, punto 2). È il primo punto di «quel che una 1.0 deve avere» (`docs/ROADMAP.md`, punto 3). Chiude anche DSK-157.
+> **Stato**: approvato dall'autore il 2026-12-24 con le tre decisioni qui sotto, scritto e provato sul Galaxy lo stesso giorno. Resta la
+> misura dell'avvio (Chiusura, punto 2). È il primo punto di «quel che una 1.0 deve avere» (`docs/ROADMAP.md`, punto 3). Chiude anche DSK-157.
 
 ## Perché
 

@@ -997,3 +997,29 @@ che l'app ne crei di suoi. Il codice rotto apposta in diciannove punti: diciotto
 tagliato, passphrase sbagliata, ripristino, riapertura; le schermate principali e ogni pagina delle Impostazioni; l'export nei cinque formati.
 
 *Non consegnato*: la prova sul Galaxy (`docs/CHECKLIST.md` §5), Linux a schermo, un'icona per il computer.
+
+## Aggiornare senza rischi, e il backup provato sul Galaxy (2026-12-24, branch `telefono-backup`)
+
+Piani `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md` e Task 7 di `2026-12-23-backup-automatico-telefono.md`. Codice di Claude (dati
+e sicurezza non si danno ad altri modelli), una review di Antigravity in sola lettura, prove sul telefono fatte insieme all'autore.
+
+*Cosa*: quando cambia lo schema, l'app aggiorna una copia del database e la mette al suo posto con un solo rinomina; quello di prima resta fra i
+backup. Chiudere l'app nel momento sbagliato non la blocca più (DSK-157: prima, da lì in poi non si apriva). Poi quattro correzioni nate
+dalle prove: la tastiera non tocca più le passphrase (TEL5-33), l'impronta si richiede a ogni rientro (TEL5-34), uscire da Dati e backup durante un
+backup non chiude l'app (TEL5-31), e nel registro del telefono ogni riga esce una volta sola (TEL5-35).
+
+*Provato sul Galaxy*, app installata sopra quella di prima, dati al loro posto:
+- aggiornamento da 2.21 a 2.23 fermato a metà: riaperta, l'app ha finito in 0,6 s e la Home era quella di prima;
+- backup automatico, 330 KB in 1–2 s: due file che si alternano, anche dopo un riavvio, senza rete, con un file finito nel cestino di Drive e poi
+  rimesso a posto; quello buono non è mai stato toccato;
+- i file del telefono si aprono sul PC con le stesse abitudini, note e foto;
+- backup a mano e ripristino sul telefono stesso: torna tutto com'era, impostazioni comprese, e il backup automatico funziona ancora.
+
+*Cosa ha insegnato*: il difetto peggiore non stava nel backup, stava nella tastiera. Per Android i campi coperti erano campi qualunque: correggeva le
+parole sotto i pallini, e la passphrase salvata non era quella scritta. L'ha scoperto solo il giro intero, telefono → Drive → PC: le prove
+automatiche, che non hanno una tastiera, erano verdi. Senza rete il file resta sul telefono e parte insieme al backup dopo: per questo la pagina
+dice di aprire Drive. E una promessa scritta nell'app va seguita fino in fondo: la copia di sicurezza prima di un ripristino c'è davvero, ma sul
+telefono nessuno può raggiungerla (TEL5-38).
+
+*Non consegnato*: il backup che parte da solo il giorno dopo; tre prove del ripristino (un file di versione 1, uno tagliato a metà, uno fatto dal
+PC); TEL5-37 e TEL5-38.

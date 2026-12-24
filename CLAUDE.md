@@ -167,6 +167,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 - Una pagina è più alta della finestra: la scritta che risponde a un gesto prende `beh:InSight.WhenShown="True"` (le `settingserror`
   ce l'hanno dallo stile), o chi ha premuto in fondo non vede che qualcosa non è riuscito.
 - Un controllo che disegna testo da sé prende il carattere da `TextElement.GetFontFamily(this)`, mai `FontFamily.Default`.
+- Un segreto si scrive in un `SecretTextBox`, mai in un `TextBox` con `PasswordChar`: per la tastiera del telefono quello è un campo qualunque,
+  e correggeva le passphrase sotto i pallini (TEL5-33). Un backup non è provato finché il suo file non si è aperto su un'altra macchina.
 - Una finestra può ricevere `OnPropertyChanged` mentre `InitializeComponent` la costruisce, coi controlli ancora null: su Windows lo fa la
   barra del titolo, e l'app non partiva con tutte le prove verdi. Le finestre headless non rispondono al sistema: l'avvio vero lo prova
   `RealStartupTests`.

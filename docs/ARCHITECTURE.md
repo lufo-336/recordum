@@ -259,6 +259,11 @@ while adapting navigation, storage pickers, security, and lifecycle to Android.
     `SetRecentsScreenshotEnabled(!HideInRecents)` without blocking screenshots (`FLAG_SECURE`).
     `PassphraseReminderViewModel` / `PassphraseReminderPage` offer optional periodic passphrase
     checks (off by default).
+  - The overlay asks for the fingerprint again on every return: a file picker, or leaving the app, cancels the system prompt.
+    Where the prompt itself pauses the app (device PIN), it is repeated only once.
+  - Every secret is typed in a `SecretTextBox`: it exposes only its dots to accessibility services, and tells the on-screen
+    keyboard that it is a password (`TextInputOptions`). A plain covered `TextBox` lets the phone's keyboard autocorrect a
+    passphrase under the dots, and learn it.
 - **Lifecycle (process vs. activity, restart)**:
   - `RecordumAndroidApplication` (`AvaloniaAndroidApplication<App>`) owns the process-wide
     `DataDirectoryLock`, unlocked key, DI container, `AppStartup`, and `PhoneStartupHost`.
