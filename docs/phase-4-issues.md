@@ -2963,8 +2963,8 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
 - **TEL5-26 — i dati del telefono non hanno backup** · `fixed` (2026-12-24, `e1eaa6a8`, piano
   `2026-12-23-backup-automatico-telefono.md`: due file scelti una volta e riscritti a turno, riletti e confrontati prima di dirli buoni;
   parte da solo all'apertura dopo 24 ore; in Impostazioni la riga dei backup dice se l'ultimo non è riuscito; il 2026-12-24 sul Galaxy
-  «Prova adesso» riesce, 330 KB in 1 s circa, e i due file si aprono sul PC con le stesse abitudini, note e foto; mancano il riavvio, la
-  modalità aereo e il backup che parte da solo, Task 7 del piano) · Impostazioni › Backup sul Galaxy: «Nessun backup ancora», e sul telefono non c'era backup automatico. Rischio
+  «Prova adesso» riesce, 330 KB in 1 s circa, anche dopo aver riavviato il telefono, e i due file si aprono sul PC con le stesse abitudini,
+  note e foto; mancano la modalità aereo, un file cancellato da Drive e il backup che parte da solo, Task 7 del piano) · Impostazioni › Backup sul Galaxy: «Nessun backup ancora», e sul telefono non c'era backup automatico. Rischio
   concreto per il dogfooding.
 - **TEL5-27 — orari in UTC sul telefono** · `fixed` (2026-12-15: nome proposto del backup e cronologia in ora locale da `IClock.LocalTimeZone`, test rossi provati con fuso UTC+1; la nota era già a posto con TEL5-16; l'estensione doppia era già corretta in `PhoneBackupSaveFileDialog`, il file del 30-11 è precedente; restano in UTC, voluto, i nomi interni `auto-`/`pre-restore-`/`pre-sync-join-` e la Diagnostica che dice «UTC»; da provare sul Galaxy) · alle 14:00 locali (UTC+1) il backup creato dal telefono si chiama
   `recordum-20261215-1300.recbak` e la cronologia dice «2026-12-15 13:00»; la nota creata alle 12:45 dice 11:45

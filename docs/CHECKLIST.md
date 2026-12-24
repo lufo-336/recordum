@@ -79,7 +79,8 @@
 l'app: «Backup ora» sul telefono in un file nuovo (serve anche dopo: è di versione 1), e una copia della chiave di firma (`.jks` e
 password) fuori dal PC.
 
-  - [ ] scelti i due file su Drive e impostata la passphrase, riavviato il telefono, «Prova adesso» riesce ancora;
+  - [x] scelti i due file su Drive e impostata la passphrase, riavviato il telefono, «Prova adesso» riesce ancora (2026-12-24: 2,2 s, il
+    file arriva sul PC in pochi secondi e si apre);
   - [x] «Prova adesso» due volte: su Drive due file con ore diverse (2026-12-24: 330 KB, 1,4 s e 0,9 s, memoria da 357 a 436 MB);
   - [x] uno dei due, preso da Drive, si apre sul PC in una cartella di prova (`--data-dir`): stesse abitudini, note e foto (2026-12-24: 5
     abitudini, 15 registrazioni, 5 note, 1 foto; ripristinato col codice dell'app, poi aperto con l'app. Al primo tentativo «passphrase
