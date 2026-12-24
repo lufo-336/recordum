@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Controls.Primitives;
+using Recordum.UI.Behaviors;
 
 namespace Recordum.UI.Phone;
 
@@ -83,7 +84,9 @@ internal sealed class KeyboardInsetTracker : IDisposable
     {
         if (_disposed) return;
         var height = _top?.ClientSize.Height ?? _host.Bounds.Height;
-        _apply(ComputeInset(height, state, occluded), safe);
+        var inset = ComputeInset(height, state, occluded);
+        _apply(inset, safe);
+        if (inset > 0) InSight.ShowWhereWriting(_host);
     }
 
     private void Update()

@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Recordum.UI.Behaviors;
 
@@ -32,5 +34,17 @@ public sealed class InSight
     public static void Show(Control c) => Dispatcher.UIThread.Post(() =>
     {
         if (c is { IsEffectivelyVisible: true, Bounds.Height: > 0 }) c.BringIntoView(new Rect(c.Bounds.Size).Inflate(new Thickness(0, 12)));
+    }, DispatcherPriority.Loaded);
+
+    /// <summary>La tastiera ha accorciato la pagina, e il campo in cui si scrive può essere finito sotto il bordo (TEL5-4). Si porta in vista la
+    /// riga del cursore, non il campo intero: di una nota lunga si vedrebbe l'inizio.</summary>
+    public static void ShowWhereWriting(Visual near) => Dispatcher.UIThread.Post(() =>
+    {
+        if (TopLevel.GetTopLevel(near)?.FocusManager?.GetFocusedElement() is not TextBox { IsEffectivelyVisible: true } field
+            || field.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault() is not { } text) return;
+        var line = text.TextLayout.HitTestTextPosition(text.CaretIndex);
+        // Lo chiede il campo e non il testo: il campo ha uno scorrimento suo, che si terrebbe la richiesta.
+        if (text.TranslatePoint(line.Position, field) is { } at)
+            field.BringIntoView(new Rect(at, line.Size).Inflate(new Thickness(0, 24)));
     }, DispatcherPriority.Loaded);
 }

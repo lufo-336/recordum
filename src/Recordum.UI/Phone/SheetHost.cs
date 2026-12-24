@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Recordum.UI.Behaviors;
 
 namespace Recordum.UI.Phone;
 
@@ -285,6 +286,8 @@ public sealed class SheetHost : Panel
     private void OnInputPaneStateChanged(object? sender, InputPaneStateEventArgs e) =>
         ApplyBottomMargin(e.NewState, e.EndRect);
 
+    internal void ApplyKeyboardForTest(InputPaneState state, Rect occluded) => ApplyBottomMargin(state, occluded);
+
     private void UpdateBottomMargin(double? viewHeight = null) =>
         ApplyBottomMargin(_inputPane?.State, _inputPane?.OccludedRect, viewHeight);
 
@@ -300,6 +303,7 @@ public sealed class SheetHost : Panel
         var margin = new Thickness(0, 0, 0, BottomInset(height, keyboardTop, safe));
         if (_sheet.Margin != margin) _sheet.Margin = margin;
         if (_overlaySheet.Margin != margin) _overlaySheet.Margin = margin;
+        if (open) InSight.ShowWhereWriting(this);
     }
 
     private void UpdateScrimBrush()
