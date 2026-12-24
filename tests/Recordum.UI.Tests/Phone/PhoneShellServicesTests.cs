@@ -34,6 +34,8 @@ public class PhoneShellServicesTests
         typeof(IDeviceKeyAccess),
         typeof(ICameraCapture),
         typeof(IClipboard),
+        typeof(ITimerNotifier),
+        typeof(TimerNotifications),
     ];
 
     // Funzioni spente per contratto sul telefono (unica eccezione ammessa per implementazioni Null* in AddRecordumPhoneShell).

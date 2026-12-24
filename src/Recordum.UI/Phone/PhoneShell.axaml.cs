@@ -317,6 +317,14 @@ public sealed partial class PhoneShell : UserControl, IDisposable
         }
     }
 
+    /// <summary>Apre l'abitudine per chi arriva da fuori, dalla notifica di un timer: se una pagina si sta ancora muovendo aspetta, perché quel tocco non
+    /// si può ripetere.</summary>
+    public async Task OpenHabitAsync(Guid habitNodeId, string title)
+    {
+        await WaitForTodayIdleAsync().ConfigureAwait(true);
+        await PushHabitAsync(habitNodeId, title, day: null).ConfigureAwait(true);
+    }
+
     private bool IsAlive(PhoneHabitPage page) => !_disposed && _pushedPages.Contains(page);
 
     private bool IsDiaryAlive(PhoneDiaryPage page) => !_disposed && _pushedDiaryPages.Contains(page);

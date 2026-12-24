@@ -4583,4 +4583,19 @@ Details: {0}</value>
   <data name="Startup.Update.DiskFull" xml:space="preserve">
     <value>Space ran out while updating your data. Make some room and open Recordum again: your data has not been changed.</value>
   </data>
+  <data name="Phone.Timer.Notification.Channel" xml:space="preserve">
+    <value>Running timers</value>
+  </data>
+  <data name="Phone.Timer.Notification.ChannelDesc" xml:space="preserve">
+    <value>Shown while a timer is running. It makes no sound.</value>
+  </data>
+  <data name="Phone.Timer.Notification.Since" xml:space="preserve">
+    <value>since {0}</value>
+  </data>
+  <data name="Phone.Timer.Notification.Paused" xml:space="preserve">
+    <value>{0} · paused</value>
+  </data>
+  <data name="Phone.Timer.Notification.Hidden" xml:space="preserve">
+    <value>A timer is running</value>
+  </data>
 </root>

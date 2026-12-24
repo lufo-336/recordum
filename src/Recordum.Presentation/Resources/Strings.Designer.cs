@@ -1568,6 +1568,11 @@ public static class Strings
     public static string Startup_Update_NoSpace => Get("Startup.Update.NoSpace");
     public static string Startup_Update_Failed => Get("Startup.Update.Failed");
     public static string Startup_Update_DiskFull => Get("Startup.Update.DiskFull");
+    public static string Phone_Timer_Notification_Channel => Get("Phone.Timer.Notification.Channel");
+    public static string Phone_Timer_Notification_ChannelDesc => Get("Phone.Timer.Notification.ChannelDesc");
+    public static string Phone_Timer_Notification_Since => Get("Phone.Timer.Notification.Since");
+    public static string Phone_Timer_Notification_Paused => Get("Phone.Timer.Notification.Paused");
+    public static string Phone_Timer_Notification_Hidden => Get("Phone.Timer.Notification.Hidden");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

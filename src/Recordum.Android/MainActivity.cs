@@ -21,6 +21,9 @@ public class MainActivity : AvaloniaMainActivity
     private static int _recentsSubscribed;
     private static global::Android.App.Activity? _current;
 
+    // L'abitudine toccata nella notifica di un timer: si tiene finché l'ospite non c'è e si consegna una volta sola.
+    private static Guid? _tappedHabit;
+
     /// <summary>L'activity attiva del processo per <see cref="Security.BiometricGate"/>: impostata in
     /// <c>OnCreate</c>/<c>OnResume</c> e azzerata in <c>OnDestroy</c> solo se corrisponde a questa istanza.</summary>
     internal static global::Android.App.Activity? Current => Volatile.Read(ref _current);
@@ -38,8 +41,36 @@ public class MainActivity : AvaloniaMainActivity
             PhoneHost?.RebuildShell();
         }
 
+        // Un'activity ricreata o riaperta dalle app recenti riceve di nuovo l'intent vecchio: non va riletto.
+        if (savedInstanceState is null
+            && Intent is { } launch
+            && (launch.Flags & global::Android.Content.ActivityFlags.LaunchedFromHistory) == 0)
+            RememberTappedHabit(launch);
+        DeliverTappedHabit();
+
         ApplyRecents();
         SubscribeRecents();
+    }
+
+    protected override void OnNewIntent(global::Android.Content.Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        RememberTappedHabit(intent);
+        DeliverTappedHabit();
+    }
+
+    private static void RememberTappedHabit(global::Android.Content.Intent? intent)
+    {
+        if (intent?.Action == global::Android.Content.Intent.ActionView
+            && global::Recordum.UI.Phone.TimerNotification.HabitIn(intent.DataString) is { } habit)
+            _tappedHabit = habit;
+    }
+
+    private static void DeliverTappedHabit()
+    {
+        if (_tappedHabit is not { } habit || PhoneHost is not { } host) return;
+        _tappedHabit = null;
+        host.OpenHabitWhenReady(habit);
     }
 
     // Onda 5, Task 5: l'esito della fotocamera va ad AndroidCameraCapture; gli altri codici (selettori di file di
@@ -71,6 +102,7 @@ public class MainActivity : AvaloniaMainActivity
     {
         base.OnResume();
         Volatile.Write(ref _current, this);
+        DeliverTappedHabit();
         ApplyRecents();
         SubscribeRecents();
         _ = ResumeAsync();

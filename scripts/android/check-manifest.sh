@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Verifica il manifest Android unito: vieta INTERNET e CAMERA, impone android:allowBackup="false" e la query IMAGE_CAPTURE.
+# Verifica il manifest Android unito: vieta INTERNET, CAMERA e i servizi in primo piano; impone android:allowBackup="false", la query
+# IMAGE_CAPTURE e il permesso per la notifica del timer.
 #
 #   scripts/android/check-manifest.sh              # cerca il manifest unito più recente sotto obj/Release
 #   scripts/android/check-manifest.sh <percorso>   # controlla il file indicato
@@ -36,6 +37,14 @@ if grep -Fq 'android.permission.INTERNET' "$manifest"; then
 fi
 if grep -Fq 'android.permission.CAMERA' "$manifest"; then
     echo "Errore: il manifest unito ($manifest) contiene android.permission.CAMERA." >&2
+    failed=1
+fi
+if grep -Fq 'android.permission.FOREGROUND_SERVICE' "$manifest"; then
+    echo "Errore: il manifest unito ($manifest) contiene android.permission.FOREGROUND_SERVICE." >&2
+    failed=1
+fi
+if ! grep -Fq 'android.permission.POST_NOTIFICATIONS' "$manifest"; then
+    echo "Errore: il manifest unito ($manifest) non contiene android.permission.POST_NOTIFICATIONS: la notifica del timer non si vedrebbe." >&2
     failed=1
 fi
 if ! grep -Fq 'android:allowBackup="false"' "$manifest"; then

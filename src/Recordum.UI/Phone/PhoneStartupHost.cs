@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
+using Recordum.Core.Abstractions.Services;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
@@ -46,6 +47,13 @@ public sealed class PhoneStartupHost : IStartupHost
     private PhoneShell? _shell;
     private LockOverlay? _lockOverlay;
 
+    // L'abitudine della notifica toccata, finché non si può aprire.
+    private Guid? _tappedHabit;
+
+    // Da quando si esce a quando, rientrati, si è deciso se bloccare: Android consegna il tocco sulla notifica prima.
+    private bool _away;
+    private int _exits;
+
     /// <param name="attach">Riceve la radice: l'app la assegna a <c>ISingleViewApplicationLifetime.MainView</c>
     /// (un'interfaccia che i test non possono implementare).</param>
     /// <param name="copyToClipboard">Callback opzionale della testa per copiare i dettagli dell'errore fatale
@@ -81,19 +89,56 @@ public sealed class PhoneStartupHost : IStartupHost
 
     public void NotifyPaused()
     {
+        _away = true;
+        _exits++;
         _ = _shell?.FlushOpenNoteAsync();
         _lock?.OnPaused();
     }
 
     public async Task NotifyResumedAsync()
     {
-        if (_lock is null) return;
-        _checkedOnUnlock = false;
-        await _lock.OnResumedAsync().ConfigureAwait(true);
-        if (!_lock.IsLocked && !_checkedOnUnlock) CheckBackup();   // se si era bloccata, lo fa lo sblocco
+        var exits = _exits;
+        if (_lock is not null)
+        {
+            _ = _services?.GetService<TimerNotifications>()?.RealignAsync();
+            _checkedOnUnlock = false;
+            await _lock.OnResumedAsync().ConfigureAwait(true);
+            if (!_lock.IsLocked && !_checkedOnUnlock) CheckBackup();   // se si era bloccata, lo fa lo sblocco
+        }
+        if (exits != _exits) return;   // usciti di nuovo mentre si chiedeva l'impronta: ci pensa il prossimo rientro
+        _away = false;
+        await OpenTappedHabitAsync().ConfigureAwait(true);
     }
 
     private void CheckBackup() => _ = _services?.GetService<BackupSchedulerHost>()?.CheckNowAsync();
+
+    /// <summary>Il tocco sulla notifica di un timer. L'abitudine si apre appena si può: la Home è pronta e l'app non è bloccata.</summary>
+    public void OpenHabitWhenReady(Guid habitNodeId)
+    {
+        _tappedHabit = habitNodeId;
+        _ = OpenTappedHabitAsync();
+    }
+
+    private async Task OpenTappedHabitAsync()
+    {
+        if (_tappedHabit is not { } habit || _away || !_mainReady.Task.IsCompleted || _services is null || _lock is not { IsLocked: false }) return;
+        _tappedHabit = null;   // prima di ogni attesa: un tocco apre una volta sola
+        try
+        {
+            string? name;
+            var scope = _services.CreateAsyncScope();
+            await using (scope.ConfigureAwait(true))
+                name = (await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().GetAsync(habit).ConfigureAwait(true))?.Name;
+            if (name is not null && _shell is not null)   // nel frattempo può essere finita nel cestino
+                await _shell.OpenHabitAsync(habit, name).ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // nessuno aspetta l'esito: al peggio resta aperta la Home
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            CrashLogger.Log("PhoneStartupHost.OpenTappedHabit", ex);
+        }
+    }
 
     public void ShowWaiting(string status)
     {
@@ -328,6 +373,9 @@ public sealed class PhoneStartupHost : IStartupHost
         {
             _mainReady.TrySetResult();
         }
+
+        await OpenTappedHabitAsync().ConfigureAwait(true);
+        _ = _services.GetService<TimerNotifications>()?.StartAsync();   // per ultime: non devono rallentare l'avvio
     }
 
     private void OnPreferencesChanged(object? sender, EventArgs e) => UpdateHideInRecents(forceNotify: false);
@@ -348,6 +396,7 @@ public sealed class PhoneStartupHost : IStartupHost
         {
             _checkedOnUnlock = true;
             CheckBackup();
+            await OpenTappedHabitAsync().ConfigureAwait(true);
             await ShowReminderIfDueAsync().ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // gestore async void: un guasto nel controllo del ripasso non deve uscire sul dispatcher

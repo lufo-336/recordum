@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+  <!-- La notifica di un timer che corre: si chiede al primo timer, non all'apertura. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <queries>
     <intent>
       <action android:name="android.media.action.IMAGE_CAPTURE" />

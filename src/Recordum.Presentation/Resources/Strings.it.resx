@@ -4569,4 +4569,19 @@ Dettagli: {0}</value>
   <data name="Startup.Update.DiskFull" xml:space="preserve">
     <value>Lo spazio non è bastato per aggiornare i tuoi dati. Fai un po' di posto e riapri Recordum: i dati sono rimasti com'erano.</value>
   </data>
+  <data name="Phone.Timer.Notification.Channel" xml:space="preserve">
+    <value>Timer in corso</value>
+  </data>
+  <data name="Phone.Timer.Notification.ChannelDesc" xml:space="preserve">
+    <value>Si vede finché un timer corre. Non suona.</value>
+  </data>
+  <data name="Phone.Timer.Notification.Since" xml:space="preserve">
+    <value>dalle {0}</value>
+  </data>
+  <data name="Phone.Timer.Notification.Paused" xml:space="preserve">
+    <value>{0} · in pausa</value>
+  </data>
+  <data name="Phone.Timer.Notification.Hidden" xml:space="preserve">
+    <value>Un timer è in corso</value>
+  </data>
 </root>

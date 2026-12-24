@@ -8,6 +8,7 @@ using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Startup;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Diagnostics;
+using Recordum.UI.Phone;
 
 namespace Recordum.Android;
 
@@ -68,6 +69,9 @@ public sealed class AndroidHead : IAppHead
         services.AddSingleton<global::Recordum.Presentation.Services.ICameraCapture>(
             sp => sp.GetRequiredService<Media.AndroidCameraCapture>());
         services.AddSingleton<IClipboard>(_ => new Services.AndroidClipboard(global::Android.App.Application.Context));
+        services.AddSingleton<ITimerNotifier>(_ => new Notifications.AndroidTimerNotifier(
+            global::Android.App.Application.Context, () => MainActivity.Current));
+        services.AddSingleton<TimerNotifications>();
     }
 
     public Task<bool> CopyToClipboardAsync(string text) =>
