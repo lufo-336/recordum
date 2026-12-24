@@ -135,6 +135,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   `new PrivateDbHost(..., s => s.AddRecordumPhoneShell())` + `home.LoadCommand.ExecuteAsync(null)` + `PrivateDbHost.Pump()`
   (oppure `PhoneStartupHost` + `ShowMain` per blocco/ripasso, `HomeRowsMetrics.SetTouch(..., true)` per i bersagli tattili,
   `TestCulture.Pin()` per etichette `it-IT`).
+- **Dopo un ripristino riuscito** il cancello del database resta chiuso apposta (l'app esce): una prova che rilegge i dati apre un
+  secondo host sulla stessa cartella (`PrivateDbHost` con `dataDirectory`), sennò aspetta per sempre.
 - **Finestre su un database di classe**: `MainWindow` si apre con `ShellFixture.OpenMainWindowAsync`, che alla chiusura libera Home e
   schede. Un ViewModel rimasto in ascolto si rilegge a ogni evento delle prove dopo, e la suite rallenta sempre di più (da 1 a 5 s a prova).
 - **Test UI mirati**: eseguire il binario (`tests/Recordum.UI.Tests/bin/Debug/net10.0/<rid>/Recordum.UI.Tests[.exe] -class <Namespace.Classe>`):

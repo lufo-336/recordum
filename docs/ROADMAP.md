@@ -4,7 +4,7 @@
 > Qui non entra cronaca (sta in `docs/MILESTONES.md`) e non entrano checklist (stanno in `docs/CHECKLIST.md`).
 > Il *perché* del prodotto è in `docs/PRODUCT.md`; i finding nel tracker `docs/phase-4-issues.md`.
 
-## Dove siamo — 2026-12-23
+## Dove siamo — 2026-12-24
 
 - **In `main`** (`d27df7f0`, 2026-11-19): la shell Avalonia con Home, registrazione dei cinque tipi, creare e configurare,
   dati al sicuro (portachiavi, backup, ripristino), diario con tag e foto, la direzione visiva fino all'onda 3a, l'onda
@@ -12,6 +12,9 @@
 - **Su `desktop-v1`, non ancora in `main`**: una catena sola che contiene per intero `unisci` (parte computer),
   `telefono-onda4`, `telefono-onda5` e il **desktop verso la v1.0**. La PR da `desktop-v1` porta tutto in `main`; il merge lo
   esegue l'autore. Schema dati **2.23**.
+- **Su `telefono-backup`** (nato da `desktop-v1`): il **backup automatico del telefono**, a codice. Una volta al giorno, all'apertura, un
+  backup cifrato in uno dei due file scelti su Drive, riletto prima di dirlo buono; l'ultimo file buono non si tocca mai. Manca la
+  prova sul Galaxy, da fare con l'autore.
 - **Il desktop** (piano `docs/superpowers/plans/2026-12-22-desktop-v1.md`, cronaca in `docs/MILESTONES.md`): a codice le
   Impostazioni a categorie, backup e ripristino, export, grafici del Dettaglio, Statistiche, diario a tutta finestra e
   obiettivo di un gruppo a scelta, più i difetti trovati usando l'app da utente nuovo (tracker, `DSK-*`). Nessuna schermata del
@@ -36,9 +39,9 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      schema 2.23: **va fatto prima di ripristinare sul telefono un backup del computer**;
    - prova sul Galaxy: Alan Wake II ricreato con "Sessioni con durata" (TEL5-1), poi TEL5-2, 3, 5, 6, 17, 18, 20, 21, 22, 25 (a, b,
      d, e, g), 27 e 29; PNG del manifesto (`phone-manifesto-*`) con l'autore;
-   - a codice, per primo: **backup automatico** (oggi sul telefono si fa solo a mano, TEL5-26). Piano nuovo, da approvare:
-     `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`, due file su Drive che si alternano, senza DriveSync. Il Task 9 del 4
-     dicembre è superato;
+   - **backup automatico** (TEL5-26): a codice il 2026-12-24 su `telefono-backup`, due file su Drive che si alternano, senza DriveSync.
+     **Si riprende dal Task 7** del piano `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`, sul Galaxy con l'autore:
+     prima «Backup ora» e una copia della chiave di firma fuori dal PC, poi l'APK nuovo e le prove di `docs/CHECKLIST.md` §5;
    - subito dopo, **backup a blocchi** (`.recbak` v2, deciso il 2026-10-21 "prima della v1.0" in
      `docs/superpowers/specs/2026-10-21-wave-f2d-diary-design.md` §7 e mai fatto): oggi la cifratura tiene tutto in memoria, con un
      tetto di 2 GiB. «Unisci» cifra già a blocchi (`ChunkedAesGcmEnvelope`);
@@ -64,7 +67,7 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
    pacchetti per Windows e Linux che non chiedano .NET già installato (oggi c'è solo `install-linux.sh`, che lo chiede) e APK firmato
    con la chiave della pubblicazione; primo avvio per chi non sa niente; revisione di sicurezza.
 7. **Dati protetti e dogfooding** (autore), in parallelo e il prima possibile: le quattro settimane, confermate il 2026-12-23,
-   decidono la data. Comincia appena il telefono ha il backup automatico (punto 2). Sul computer prima le sezioni 1 e 2 della
+   decidono la data. Cominciano il giorno in cui il backup del telefono parte da solo (punto 2). Sul computer prima le sezioni 1 e 2 della
    checklist, poi `install-linux.sh`.
 
 ## Il percorso
@@ -114,7 +117,8 @@ globale, import CSV, risparmio e "voglia resistita", routine ordinata.
   dell'astinenza senza secondi, o elenco più largo); il cursore di una scala parte dal minimo con "Salva" già acceso; se
   svuotare le caselle dopo aver registrato; una pagina di riepilogo già pronta nelle Statistiche; obiettivo di un'azione già dal
   creatore; come si ritira la testa sul telefono, il menu dell'elenco e la conferma rossa (TEL5-20, 25 c/f); un formato solo per
-  le durate (TEL5-19); "Cerca" e "Statistiche" del telefono, che dicono ancora "In arrivo".
+  le durate (TEL5-19); "Cerca" e "Statistiche" del telefono, che dicono ancora "In arrivo"; un avviso nella Home se i backup del
+  telefono non riescono da giorni (oggi lo dice solo la riga in Impostazioni).
 - *Pubblicazione*: onboarding, pacchetti, numero di versione.
 
 Ancora valide: D2 (niente promemoria prima del dogfooding), D3 (su Linux lo sblocco dal portachiavi), D4 (merge in

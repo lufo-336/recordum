@@ -945,3 +945,28 @@ pesano corretti con un test prima rosso, tre infondati, i piccoli rimandati.
 *Non consegnato*: niente è stato visto a schermo su Windows e su Linux (`docs/CHECKLIST.md`, sezione 6) né sul Galaxy;
 promemoria, tolleranza e timer di riposo, pausa, "Cerca" unico, cambio della passphrase; 41 cose minori rimandate, in fondo al
 documento delle scelte.
+
+## Telefono, backup automatico (2026-12-23/24, branch `telefono-backup`)
+
+Piano `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`, approvato dall'autore: contratti, testi, prove e pagina di
+Claude, il giro del backup e i due file di Antigravity.
+
+*Cosa*: una volta al giorno, all'apertura, il telefono scrive un backup cifrato in uno dei due file scelti una volta col selettore di
+Android (di solito su Drive), lo rilegge e confronta l'impronta prima di dirlo buono; il turno dopo tocca all'altro, quindi l'ultimo
+file buono non si tocca mai. «Dove salvarli» e la passphrase stanno in Impostazioni › Dati e backup, e la riga nell'elenco dice se
+l'ultimo non è riuscito. Il controllo parte 10 secondi dopo l'avvio e a ogni ritorno nell'app. Sul computer i backup vanno dove andavano.
+
+*Cosa ha insegnato*: DriveSync non serviva, bastavano due file: la domanda dell'autore ha tolto un'app intera dal percorso. Riscrivere
+un documento di Android lo svuota prima, quindi la sicurezza sta nell'ordine (scrivi l'altro, rileggi, poi segna), non nel numero di
+copie. Dopo un ripristino riuscito il database resta chiuso apposta: una prova che lo riapriva nello stesso processo aspettava per
+sempre. Col PIN del telefono lo sblocco e il ritorno chiedevano due controlli di fila: l'ha mostrato la prova fatta col modo di sblocco
+vero dell'autore, non quella con la passphrase.
+
+*Review*: due di Antigravity, con due modelli. Il primo (Hydrogen) ha trovato solo una prova mancante; il secondo (Neon) un difetto grave, vero e
+più vecchio di questo blocco: la cronologia dei backup viveva nello scope della pagina, quindi uscendo durante «Prova adesso» il backup
+riuscito risultava fallito e l'app si chiudeva, anche sul computer. Più due piccoli, veri anche loro: tutti corretti con una prova prima
+rossa. Un modello solo non bastava. Poi il codice è stato rotto apposta, una riga alla volta, in una copia del progetto: due rotture su
+trenta non le vedeva nessuna prova; una non cambia niente, l'altra ora ha la sua. La suite lanciava sempre quattro gruppi dell'interfaccia
+insieme e sul PC Windows finiva la memoria: adesso conta quella libera e dice quanti ne lancia.
+
+*Non consegnato*: la prova sul Galaxy (Task 7 del piano, `docs/CHECKLIST.md` §5), che si fa con l'autore.

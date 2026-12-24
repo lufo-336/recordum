@@ -75,6 +75,17 @@
   - [x] l'editor del diario con la correzione automatica: **non regge** (il diario del telefono usa un campo di testo);
   - [ ] da rifare a ogni onda del telefono: tempo dall'icona alla Home, tastiera, fotocamera, impronta.
 
+**Backup automatico** (TEL5-26; Task 7 di `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`). Prima di aggiornare
+l'app: «Backup ora» sul telefono, e una copia della chiave di firma (`.jks` e password) fuori dal PC.
+
+  - [ ] scelti i due file su Drive e impostata la passphrase, riavviato il telefono, «Prova adesso» riesce ancora;
+  - [ ] «Prova adesso» due volte: su Drive due file con ore diverse (durata e dimensione: `adb logcat -s Recordum`);
+  - [ ] uno dei due, preso da Drive, si apre sul PC in una cartella di prova (`--data-dir`): stesse abitudini, note e foto;
+  - [ ] usciti dalla pagina durante «Prova adesso», l'app resta aperta e il backup compare in cronologia;
+  - [ ] in modalità aereo, e con uno dei due file cancellato da Drive, la pagina dice la verità;
+  - [ ] col blocco immediato acceso, il secondo selettore si apre lo stesso e la scelta riesce;
+  - [ ] il giorno dopo il backup è partito da solo: **è il primo giorno delle quattro settimane**.
+
 ## 6. Desktop verso la v1.0 — su Windows **e** su Linux (branch `desktop-v1`)
 
 Tutto ciò che segue è provato nei test e nell'app sul Mac, mai a schermo sui due sistemi veri. Si fa in una cartella di prova

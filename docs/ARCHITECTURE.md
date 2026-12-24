@@ -206,9 +206,18 @@ while adapting navigation, storage pickers, security, and lifecycle to Android.
     - `PhoneSettingsPage` renders categories from `SettingsWindowViewModel.Categories`; openable
       categories (`General`, `Appearance`, `Diary`, `Backup`, `Security`, `About`) push `PhoneSettingsCategoryPage` (holding a
       per-page `IServiceScope`). `PhoneBackupLauncher` pushes `PhoneBackupPage` /
-      `PhoneRestorePage`; `PhoneOpenFileDialog` and `PhoneBackupSaveFileDialog` copy SAF
-      `content://` documents through `TempDirectory` with `SecureWipe` cleanup (folder pickers/openers
-      remain `NullFolderPicker` / `NullFolderOpener` in wave 4).
+      `PhoneRestorePage` / `PhoneBackupPassphrasePage`; `PhoneOpenFileDialog` and `PhoneBackupSaveFileDialog` copy SAF
+      `content://` documents through `TempDirectory` with `SecureWipe` cleanup (the phone never picks folders:
+      `NullFolderPicker` / `NullFolderOpener`).
+- **Automatic backups (`IAutoBackupDestination`)**:
+  - `BackupScheduler` decides when, the head decides where: `FolderBackupDestination` on the computer (a folder, one dated file
+    per backup), `PhoneBackupDocuments` on the phone. `AutoBackupGate` lets one run through at a time.
+  - On the phone the user picks two documents once, usually on Google Drive (`SaveFilePickerAsync`, permission kept with
+    `SaveBookmarkAsync`). Rewriting a document empties it first, so **the last good file is never touched**: a run writes the
+    other one from a temporary copy, reads it back, compares the SHA-256, and only then marks it as the last good one.
+  - The two bookmarks and which one is good live in `backup.auto.documents`, a local setting: a restore keeps the phone's own.
+  - With the app closed the database is locked, so runs happen while it is open: 10 seconds after start-up, every half hour, and
+    on each return to the app once it is unlocked. A successful run reports its size and duration to the log.
 - **Bottom sheets (`SheetHost`) and confirmations (`PhoneConfirmationDialog`)**:
   - `SheetHost` is a `Panel` layered above `PageNavigationHost` in `PhoneShell`. It renders a
     theme-aware scrim (tapping dismisses with `null`) and a bottom-docked elevated surface with a

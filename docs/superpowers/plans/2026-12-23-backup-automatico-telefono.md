@@ -1,6 +1,6 @@
 # Backup automatico del telefono: piano
 
-> **Approvato il 2026-12-23**, in esecuzione. È il primo blocco verso la 1.0: le quattro settimane d'uso vero partono da qui.
+> **Approvato il 2026-12-23**; Task 1–6 fatti il 2026-12-24, resta il Task 7 con l'autore. È il primo blocco verso la 1.0: le quattro settimane d'uso vero partono da qui.
 > Sostituisce il Task 9 di `2026-12-04-telefono-onda-5.md` e chiude TEL5-26. Branch `telefono-backup`, nato da `desktop-v1`
 > perché la PR 2 non è ancora in `main`.
 
@@ -49,6 +49,8 @@ Recordum crea i file da sé con la data nel nome e tiene gli ultimi 7, come nell
 
 ## Task 1: contratti, testi, prove rosse (Claude)
 
+- [x] Fatto 2026-12-24 (Claude)
+
 - `Recordum.Core/Backup/IAutoBackupDestination.cs` (nuovo): `NextAsync` dice dove va il prossimo backup, o null se nessuno l'ha ancora
   scelto. La risposta è `AutoBackupPlace`: il percorso su cui scrivere e le `BackupOptions` da usare.
 - `BackupRunOutcome.NoPlace` (nuovo): acceso, ma manca il posto. Non è un errore e non spegne niente.
@@ -57,6 +59,8 @@ Recordum crea i file da sé con la data nel nome e tiene gli ultimi 7, come nell
 - Testi in inglese e in italiano con `tools/strings.py`. Le prove dei Task 2-5, rosse per il motivo giusto.
 
 ## Task 2: il giro del backup (agy, `Recordum.Data`)
+
+- [x] Fatto 2026-12-24 (agy, riletto da Claude) — verifica: prove rosse sul codice rotto, riga per riga
 
 - `Backup/FolderBackupDestination.cs` (nuovo): la cartella e il nome con la data che oggi decide `BackupScheduler`, spostati qui. La
   registra la testa del computer.
@@ -69,6 +73,8 @@ Recordum crea i file da sé con la data nel nome e tiene gli ultimi 7, come nell
 e non sposta l'ultimo giro; due giri insieme fanno un backup solo; due backup con lo stesso nome lasciano una riga.
 
 ## Task 3: i due file (agy, `Recordum.UI/Phone`)
+
+- [x] Fatto 2026-12-24 (agy, riletto da Claude) — verifica: come il Task 2
 
 - `PhoneBackupDocuments.cs` (nuovo), nello stile di `PhoneBackupSaveFileDialog`: sceglie i due file e fa da `IAutoBackupDestination`.
   `IPickedDocument` impara a tenere il permesso, a riaprirsi da un segnalibro, a lasciarlo e a cancellarsi.
@@ -86,6 +92,8 @@ girata in `IOException`, o la pagina dice «errore» senza dire che cosa sistema
 
 ## Task 4: la pagina (agy per l'XAML, Claude per la passphrase)
 
+- [x] Fatto 2026-12-24 (Claude) — verifica: prove a 360 × 780, immagini in chiaro e scuro guardate
+
 - `DataAndBackupPage` è la stessa del computer: sul telefono il pannello compare, con la riga dei due file al posto di cartella e «Backup da
   tenere». Alla prima scelta la frequenza passa a 1, se è ancora quella di serie.
 - `BackupSettingsViewModel`: l'avviso «manca il posto» e un testo per il file che non si riesce a scrivere; «Provalo» solo se c'è tutto.
@@ -95,6 +103,8 @@ girata in `IOException`, o la pagina dice «errore» senza dire che cosa sistema
 **Prove:** la pagina a 360 × 780 coi comandi raggiungibili, quella del computer uguale a prima; immagini in chiaro e scuro per l'autore.
 
 ## Task 5: quando parte (Claude)
+
+- [x] Fatto 2026-12-24 (Claude)
 
 - Sul telefono il primo controllo arriva 10 secondi dopo la Home (sul computer restano 2 minuti), e se ne fa uno a ogni ritorno nell'app,
   dopo lo sblocco: Android congela le app in secondo piano e il controllo ogni mezz'ora non basta.

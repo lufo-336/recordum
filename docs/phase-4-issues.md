@@ -24,7 +24,7 @@ su Windows e Linux con la sezione 6 della checklist. Le cose minori rimandate (M
   riparta dopo `Clear()` · `reported`
 - **R9-M1…M8** — i minori della review di R9 · `reported`
 
-**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-9/14/15/16/28 `verified-fixed` il 2026-12-15 · TEL5-4, TEL5-17…27 e TEL5-29 `reported`
+**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-9/14/15/16/28 `verified-fixed` il 2026-12-15 · TEL5-4, TEL5-17…25, TEL5-27 e TEL5-29 `reported` · TEL5-26 (backup automatico), TEL5-30 (campi bassi) e TEL5-31 (uscire durante «Prova adesso») `fixed` il 2026-12-24, da provare sul Galaxy · TEL5-32 (pagina aperta che non si aggiorna) `reported`
 
 **Trovati in F1 (sezione "Onda F1")**
 - **F1-PERF1** — la Home con 300 righe: era ≈ 3,8 s a caldo contro il budget di 500 ms (E9/E20); ora ≈ 115 ms in
@@ -2958,9 +2958,11 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   la riga mostra lo stesso «● 9:10» rosso di quando corre; (f) conferma «Elimina registrazione»: «Elimina» è il pulsante
   chiaro principale (non distruttivo) e dice «registrazione» dove la pagina dice «sessione»; (g) Configura › Orario di
   reset: etichetta «(HH:mm, vuoto = ereditato)» e un'icona d'avviso gialla senza spiegazione finché non si apre.
-- **TEL5-26 — i dati del telefono non hanno backup** · `triaged` (2026-12-23, piano `2026-12-23-backup-automatico-telefono.md`) · Impostazioni › Backup sul Galaxy: «Nessun backup
-  ancora», e sul telefono non c'è backup automatico. Rischio concreto per il dogfooding (da fare subito a mano; il
-  backup automatico è da decidere).
+- **TEL5-26 — i dati del telefono non hanno backup** · `fixed` (2026-12-24, `e1eaa6a8`, piano
+  `2026-12-23-backup-automatico-telefono.md`: due file scelti una volta e riscritti a turno, riletti e confrontati prima di dirli buoni;
+  parte da solo all'apertura dopo 24 ore; in Impostazioni la riga dei backup dice se l'ultimo non è riuscito; da provare sul Galaxy,
+  Task 7 del piano) · Impostazioni › Backup sul Galaxy: «Nessun backup ancora», e sul telefono non c'era backup automatico. Rischio
+  concreto per il dogfooding.
 - **TEL5-27 — orari in UTC sul telefono** · `fixed` (2026-12-15: nome proposto del backup e cronologia in ora locale da `IClock.LocalTimeZone`, test rossi provati con fuso UTC+1; la nota era già a posto con TEL5-16; l'estensione doppia era già corretta in `PhoneBackupSaveFileDialog`, il file del 30-11 è precedente; restano in UTC, voluto, i nomi interni `auto-`/`pre-restore-`/`pre-sync-join-` e la Diagnostica che dice «UTC»; da provare sul Galaxy) · alle 14:00 locali (UTC+1) il backup creato dal telefono si chiama
   `recordum-20261215-1300.recbak` e la cronologia dice «2026-12-15 13:00»; la nota creata alle 12:45 dice 11:45
   (TEL5-16). Mai `UtcNow` per ciò che si mostra o si propone come nome: ora locale da `IClock`. Visto anche: in Drive un
@@ -2973,6 +2975,16 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
 - **TEL5-29 — «Elimina» della cronologia backup: senza conferma, e il file resta** · `fixed` (2026-12-22, `e10290c1`: chiede conferma e dice che cosa sparisce — sul computer il file, sul telefono solo la riga —; **da decidere** se sul telefono debba togliere anche il file; da provare sul Galaxy) · sul Galaxy (2026-12-15)
   «Elimina» su una riga della cronologia la toglie subito, senza chiedere; il file `.recbak` su Drive resta (visto nel
   selettore). Da decidere che cosa fa (solo la riga o anche il file) e dirlo nella conferma.
+- **TEL5-30 — campi di testo bassi per il pollice** · `fixed` (2026-12-24, `e1eaa6a8`: 44 px come i pulsanti, prove rosse prima; da
+  provare sul Galaxy) · trovato facendo TEL5-26: «Inizio della giornata» in Generali e i campi della passphrase in Backup ora e in
+  Ripristina erano alti 32 px.
+- **TEL5-31 — uscire da Dati e backup durante «Prova adesso» chiudeva l'app** · `fixed` (2026-12-24, `3c344a48`: la cronologia apre un
+  contesto per chiamata invece di tenere quello della pagina; guardia `ScopedContextGuardTests`) · trovato dalla review di TEL5-26: il
+  backup riusciva ma risultava fallito, senza riga in cronologia. Lo stesso sul computer, chiudendo le Impostazioni (visto rosso con la
+  finestra vera, `e5563b84`). Con `d75db257` corretti
+  due minori: l'errore dei file vecchi che restava scritto dopo averne scelti altri, e il permesso tolto a un file ancora in uso.
+- **TEL5-32 — Dati e backup aperta non si accorge del backup che parte da solo** · `reported` (2026-12-24, letto nel codice) · se l'app
+  riparte su quella pagina, la cronologia e l'avviso restano quelli di prima finché non si esce e si rientra.
 
 ## Desktop verso la v1.0 (`DSK-*`, 2026-12-22/23, branch `desktop-v1`)
 
