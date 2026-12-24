@@ -611,6 +611,57 @@ public class PhoneBackupPagesTests
             throw new NotSupportedException();
     }
 
+    /// <summary>A ogni giro un backup è dovuto e riesce: qui conta che cosa ne vede chi ha la pagina aperta.</summary>
+    private sealed class AlwaysDue(IBackupLogService log) : IBackupScheduler
+    {
+        public const string FileName = "Recordum telefono 1.recbak";
+
+        public async Task<BackupRunOutcome> RunDueAsync(CancellationToken ct = default)
+        {
+            await log.RecordAsync(new BackupLog
+            {
+                Id = Guid.NewGuid(), CreatedAt = new DateTime(2026, 3, 15, 12, 0, 0, DateTimeKind.Utc), Kind = "Auto", Path = FileName, SizeBytes = 1,
+                SchemaVersion = "2.23", AppVersion = "1.0.0",
+            }, ct);
+            return BackupRunOutcome.Created;
+        }
+
+        public Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public DateTime? NextRunUtc => null;
+        public bool IsEnabled => true;
+    }
+
+    [AvaloniaFact]
+    public async Task The_open_page_shows_a_backup_that_starts_by_itself_and_a_closed_one_does_not_follow()
+    {
+        // TEL5-32: l'app può ripartire proprio su questa pagina, ed è allora che il backup parte da solo.
+        var db = NewDb(services => services.AddScoped<IBackupScheduler, AlwaysDue>());
+        var s = await ShowAsync(db);
+        try
+        {
+            var page = (await OpenBackupCategoryAsync(s)).GetVisualDescendants().OfType<DataAndBackupPage>().Single();
+            var rows = ((DataAndBackupPageViewModel)page.DataContext!).History.Rows;
+            int Shown() => page.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Text == AlwaysDue.FileName);
+            Shown().Should().Be(0);
+            var scheduler = db.Provider.GetRequiredService<BackupSchedulerHost>();
+            scheduler.Initialize();
+
+            await scheduler.CheckNowAsync();   // come fa PhoneStartupHost a ogni rientro
+            await UntilAsync(() => Shown() == 1);
+
+            await s.Shell.Settings.PopAsync();
+            await UntilAsync(() => s.Shell.Settings.StackDepth == 1 && !s.Shell.Settings.IsNavigating);
+            await scheduler.CheckNowAsync();
+            for (var i = 0; i < 20; i++) { await Task.Delay(10); PrivateDbHost.Pump(); }
+            rows.Should().ContainSingle("la pagina non c'è più");
+        }
+        finally
+        {
+            s.Shell.Dispose();
+            s.Window.Close();
+        }
+    }
+
     private sealed class CountingLifetime : IApplicationLifetime
     {
         public int Shutdowns { get; private set; }

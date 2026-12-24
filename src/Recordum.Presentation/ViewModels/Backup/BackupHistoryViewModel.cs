@@ -43,7 +43,8 @@ public sealed partial class BackupHistoryViewModel(
         }
 
         await log.DeleteAsync(row.Id).ConfigureAwait(true);
-        Rows.Remove(row);
+        // Per id: con la domanda aperta l'elenco può essere stato riletto, e la riga di prima non è più la stessa.
+        if (Rows.FirstOrDefault(r => r.Id == row.Id) is { } shown) Rows.Remove(shown);
     }
 
     private static string WhatGoesAway(string path)

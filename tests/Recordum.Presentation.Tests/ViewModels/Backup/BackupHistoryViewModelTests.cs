@@ -3,6 +3,7 @@ using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Models;
 using Recordum.Presentation.Resources;
+using Recordum.Presentation.Services;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.Backup;
 using Xunit;
@@ -41,6 +42,27 @@ public class BackupHistoryViewModelTests
     {
         var s = await LoadedAsync("/x");
         s.Vm.Rows.Should().ContainSingle().Which.Kind.Should().Be("Manual");
+    }
+
+    private sealed class WhileAsking(Func<Task> meanwhile) : IConfirmationDialog
+    {
+        public async Task<bool> ConfirmAsync(string title, string message, string confirmLabel) { await meanwhile(); return true; }
+    }
+
+    [Fact]
+    public async Task A_row_deleted_while_the_list_was_being_read_again_goes_away_all_the_same()
+    {
+        // La pagina ora si rilegge da sola quando parte un backup: può succedere con la domanda «Elimina?» aperta.
+        var log = new FakeBackupLogService();
+        log.Rows.Add(Row("document.recbak"));
+        BackupHistoryViewModel vm = null!;
+        vm = new BackupHistoryViewModel(log, new FakeFolderOpener(), new FakeClock(), new WhileAsking(() => vm.LoadAsync()));
+        await vm.LoadAsync();
+
+        await vm.DeleteCommand.ExecuteAsync(vm.Rows[0]);
+
+        log.Deleted.Should().ContainSingle();
+        vm.Rows.Should().BeEmpty();
     }
 
     /// <summary>Ogni lettura aspetta il suo turno, nell'ordine in cui è partita.</summary>

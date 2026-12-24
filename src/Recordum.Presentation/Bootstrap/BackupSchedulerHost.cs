@@ -20,6 +20,10 @@ public sealed class BackupSchedulerHost(
     private Task? _loop;
     private FileSystemInfo[] _leftovers = [];
 
+    /// <summary>Un giro a tempo ha lasciato qualcosa da vedere: un backup nuovo, il motivo per cui non è riuscito, o si è spento da solo.
+    /// Arriva sul thread del giro, e chi ascolta non deve lanciare eccezioni.</summary>
+    public event EventHandler? Ran;
+
     /// <summary>L'elenco di ciò che un backup o un restore interrotti hanno lasciato: dump del database in chiaro, anche di giga, che chi
     /// riprova un ripristino occuperebbe una seconda volta. Lo distrugge <see cref="Initialize"/>. Nella temp di sistema non si va (RV-4).
     /// <para>Va chiesto prima di mostrare la finestra. La cartella dati è di un processo solo, quindi fin lì quei file sono di uno morto; poi
@@ -107,15 +111,16 @@ public sealed class BackupSchedulerHost(
         {
             await using var scope = scopes.CreateAsyncScope();
             var sched = scope.ServiceProvider.GetRequiredService<IBackupScheduler>();
-            await sched.RunDueAsync(ct).ConfigureAwait(false);
+            if (await sched.RunDueAsync(ct).ConfigureAwait(false) is not (BackupRunOutcome.Created or BackupRunOutcome.SwitchedOff)) return;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { return; }
         catch (Exception ex)
         {
 #pragma warning disable CA1848
             log.LogWarning(ex, "auto-backup tick failed");
 #pragma warning restore CA1848
         }
+        Ran?.Invoke(this, EventArgs.Empty);
     }
 
     public void Dispose()

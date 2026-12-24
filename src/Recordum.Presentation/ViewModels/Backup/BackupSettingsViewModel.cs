@@ -315,10 +315,7 @@ public sealed partial class BackupSettingsViewModel : ObservableObject
             };
             if (outcome == BackupRunOutcome.Created) LastError = null;
             if (outcome == BackupRunOutcome.NoPlace) Files = null;
-            if (outcome != BackupRunOutcome.SwitchedOff) return;
-            Quietly(() => IsEnabled = false);   // l'ha già scritto lo scheduler
-            HasPassphrase = false;
-            SelfDisabled = true;
+            if (outcome == BackupRunOutcome.SwitchedOff) ShowSwitchedOff();
         }
         catch (SecretStoreUnavailableException) { TryResult = Strings.Backup_Settings_KeyringUnavailable; }
 #pragma warning disable CA1031 // qualunque guasto si dice nella pagina, con parole leggibili; il dettaglio lo scrive nel registro chi fa il giro
@@ -328,6 +325,23 @@ public sealed partial class BackupSettingsViewModel : ObservableObject
             TryResult = null;
             LastError = ex is IOException or UnauthorizedAccessException ? BackupScheduler.FolderError : BackupScheduler.OtherError;
         }
+    }
+
+    /// <summary>Un backup è partito da solo a pagina aperta: si rilegge quello che scrive lui, non quello che sta scegliendo l'utente.
+    /// Il portachiavi non si interroga: può voler dire una domanda a schermo.</summary>
+    internal async Task FollowRunAsync()
+    {
+        LastError = await _settings.GetAsync(LastErrorKey).ConfigureAwait(true);
+        if (IsEnabled && await _settings.GetAsync(EnabledKey).ConfigureAwait(true) != "true"
+            && !string.IsNullOrEmpty(await _settings.GetAsync(DisabledReasonKey).ConfigureAwait(true)))
+            ShowSwitchedOff();
+    }
+
+    private void ShowSwitchedOff()
+    {
+        Quietly(() => IsEnabled = false);   // l'ha già scritto lo scheduler
+        HasPassphrase = false;
+        SelfDisabled = true;
     }
 
     private void Write(string key, string value) => _writes.Enqueue(() => _settings.SetAsync(key, value).AsTask());

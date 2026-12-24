@@ -1,6 +1,11 @@
 using System.Globalization;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Recordum.Core.Backup;
 using Recordum.Core.Models;
+using Recordum.Data.Backup;
+using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.Backup;
@@ -10,26 +15,53 @@ namespace Recordum.Presentation.Tests.ViewModels.Backup;
 
 public class DataAndBackupPageViewModelTests
 {
-    private sealed record Sut(DataAndBackupPageViewModel Page, FakeBackupDialogLauncher Launcher, FakeBackupLogService Log, FakeExportDialogLauncher Export)
+    private sealed class Scheduler : IBackupScheduler
     {
+        public Func<BackupRunOutcome> Run { get; set; } = () => BackupRunOutcome.NotDue;
+        public Task<BackupRunOutcome> RunDueAsync(CancellationToken ct = default) => Task.FromResult(Run());
+        public Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public DateTime? NextRunUtc => null;
+        public bool IsEnabled => true;
+    }
+
+    private sealed record Sut(DataAndBackupPageViewModel Page, FakeBackupDialogLauncher Launcher, FakeBackupLogService Log, FakeExportDialogLauncher Export,
+        FakeAppSettingService Saved, Scheduler Scheduler, BackupSchedulerHost Host)
+    {
+        /// <summary>Un giro parte da solo a pagina aperta, e la pagina ha finito di seguirlo.</summary>
+        public async Task RunsByItselfAsync(Func<BackupRunOutcome> run)
+        {
+            Scheduler.Run = run;
+            await Host.CheckNowAsync();
+            await Page.Following;
+        }
+
         public void ABackupAppears(string kind = "Manual") => Log.Rows.Add(new BackupLog
         {
             Id = Guid.NewGuid(), CreatedAt = DateTime.UtcNow, Kind = kind, Path = "/x", SizeBytes = 1, SchemaVersion = "2.21", AppVersion = "1.0.0",
         });
     }
 
-    private static async Task<Sut> LoadedAsync(bool restored = false)
+    /// <param name="ui">Il thread della pagina; senza, segue i giri direttamente.</param>
+    private static async Task<Sut> LoadedAsync(bool restored = false, SynchronizationContext? ui = null)
     {
         var settings = new FakeAppSettingService { Store = { ["backup.auto.enabled"] = "true" } };
         var launcher = new FakeBackupDialogLauncher { Restored = restored };
         var log = new FakeBackupLogService();
         var export = new FakeExportDialogLauncher();
+        var scheduler = new Scheduler();
+        var host = new BackupSchedulerHost(
+            new ServiceCollection().AddScoped<IBackupScheduler>(_ => scheduler).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<BackupSchedulerHost>.Instance, new BackupSchedulerOptions { InitialDelay = TimeSpan.FromHours(1), Interval = TimeSpan.FromHours(1) },
+            new FakeBackupStoragePaths(), new FakeClock());
+        host.Initialize();
+        SynchronizationContext.SetSynchronizationContext(ui);
         var page = new DataAndBackupPageViewModel(
             new BackupSettingsViewModel(settings, new FakeAutoBackupKeyStore { Has = true }, new FakeBackupSchedulerRunner(),
                 new FakeFolderPicker(), new FakeAutoBackupDocuments(), new FakeBackupStoragePaths(), launcher),
-            new BackupHistoryViewModel(log, new FakeFolderOpener(), new FakeClock(), new FakeConfirmationDialog()), launcher, export);
+            new BackupHistoryViewModel(log, new FakeFolderOpener(), new FakeClock(), new FakeConfirmationDialog()), launcher, export, host);
+        SynchronizationContext.SetSynchronizationContext(null);
         await page.LoadAsync();
-        return new Sut(page, launcher, log, export);
+        return new Sut(page, launcher, log, export, settings, scheduler, host);
     }
 
     [Fact]
@@ -60,6 +92,91 @@ public class DataAndBackupPageViewModelTests
 
         s.Page.Settings.TryResult.Should().Be(Strings.Backup_Settings_TestCreated, "dice di guardare nella cronologia: dev'esserci");
         s.Page.History.Rows.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task A_backup_that_starts_by_itself_shows_on_the_open_page()
+    {
+        // TEL5-32: sul telefono l'app può ripartire proprio su questa pagina, ed è lì che il backup parte da solo.
+        var s = await LoadedAsync();
+        s.Saved.Store[BackupScheduler.LastErrorKey] = BackupScheduler.OtherError;
+        await s.Page.LoadAsync();
+        s.Page.Settings.Warning.Should().Be(Strings.Backup_Settings_LastFailed_Other);
+
+        await s.RunsByItselfAsync(() =>
+        {
+            s.ABackupAppears("Auto");
+            s.Saved.Store[BackupScheduler.LastErrorKey] = string.Empty;
+            return BackupRunOutcome.Created;
+        });
+
+        s.Page.History.Rows.Should().ContainSingle();
+        s.Page.Settings.Warning.Should().BeNull("quello di prima è superato");
+    }
+
+    [Fact]
+    public async Task One_that_fails_by_itself_warns_on_the_open_page()
+    {
+        var s = await LoadedAsync();
+
+        await s.RunsByItselfAsync(() =>
+        {
+            s.Saved.Store[BackupScheduler.LastErrorKey] = BackupScheduler.FolderError;
+            throw new IOException("la cartella non c'è più");
+        });
+
+        s.Page.Settings.Warning.Should().Be(Strings.Backup_Settings_LastFailed_Folder);
+    }
+
+    [Fact]
+    public async Task One_that_switches_itself_off_is_seen_off_on_the_open_page()
+    {
+        var s = await LoadedAsync();
+        var written = s.Saved.SetCount;
+
+        await s.RunsByItselfAsync(() =>
+        {
+            s.Saved.Store["backup.auto.enabled"] = "false";
+            s.Saved.Store[BackupScheduler.DisabledReasonKey] = BackupScheduler.NoPassphrase;
+            return BackupRunOutcome.SwitchedOff;
+        });
+
+        s.Page.Settings.IsEnabled.Should().BeFalse();
+        s.Page.Settings.Warning.Should().Be(Strings.Backup_Settings_SelfDisabledWarning);
+        await s.Page.Settings.PendingWrite;
+        s.Saved.SetCount.Should().Be(written, "l'ha già scritto chi si è spento: non è una scelta dell'utente");
+    }
+
+    private sealed class WaitingLine : SynchronizationContext
+    {
+        private readonly List<Action> _posted = [];
+        public override void Post(SendOrPostCallback d, object? state) => _posted.Add(() => d(state));
+        public void Run() => _posted.ForEach(call => call());
+    }
+
+    [Fact]
+    public async Task The_page_changes_only_on_its_own_thread()
+    {
+        var ui = new WaitingLine();
+        var s = await LoadedAsync(ui: ui);
+
+        await s.RunsByItselfAsync(() => { s.ABackupAppears("Auto"); return BackupRunOutcome.Created; });
+        s.Page.History.Rows.Should().BeEmpty("il giro finisce su un altro thread, e l'elenco è a schermo");
+
+        ui.Run();
+        await s.Page.Following;
+        s.Page.History.Rows.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task A_closed_page_stops_following()
+    {
+        var s = await LoadedAsync();
+        s.Page.Dispose();
+
+        await s.RunsByItselfAsync(() => { s.ABackupAppears("Auto"); return BackupRunOutcome.Created; });
+
+        s.Page.History.Rows.Should().BeEmpty();
     }
 
     [Fact]

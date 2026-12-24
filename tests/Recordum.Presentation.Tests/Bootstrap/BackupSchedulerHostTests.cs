@@ -14,12 +14,13 @@ public class BackupSchedulerHostTests
     private sealed class FakeScheduler : IBackupScheduler
     {
         private int _runDueCount;
+        public Func<BackupRunOutcome> Answer { get; init; } = () => BackupRunOutcome.NotDue;
         public int RunDueCount => Volatile.Read(ref _runDueCount);
         public Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default) => throw new NotSupportedException("il giro a tempo guarda se è dovuto");
         public Task<BackupRunOutcome> RunDueAsync(CancellationToken ct = default)
         {
             Interlocked.Increment(ref _runDueCount);
-            return Task.FromResult(BackupRunOutcome.NotDue);
+            return Task.FromResult(Answer());
         }
         public DateTime? NextRunUtc => null;
         public bool IsEnabled => true;
@@ -50,9 +51,9 @@ public class BackupSchedulerHostTests
         sched.RunDueCount.Should().BeGreaterThan(0);
     }
 
-    private static (BackupSchedulerHost Host, FakeScheduler Scheduler) Idle()
+    private static (BackupSchedulerHost Host, FakeScheduler Scheduler) Idle(Func<BackupRunOutcome>? answer = null)
     {
-        var sched = new FakeScheduler();
+        var sched = answer is null ? new FakeScheduler() : new FakeScheduler { Answer = answer };
         var provider = new ServiceCollection().AddScoped<IBackupScheduler>(_ => sched).BuildServiceProvider();
         // I giri a tempo sono lontani: nel test contano solo quelli chiesti.
         return (new BackupSchedulerHost(provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<BackupSchedulerHost>.Instance,
@@ -73,6 +74,29 @@ public class BackupSchedulerHostTests
             await host.CheckNowAsync();
             await host.CheckNowAsync();
             sched.RunDueCount.Should().Be(2);
+        }
+    }
+
+    [Theory]
+    [InlineData(BackupRunOutcome.Created, 1)]
+    [InlineData(BackupRunOutcome.SwitchedOff, 1)]
+    [InlineData(null, 1)]   // non riuscito
+    [InlineData(BackupRunOutcome.NotDue, 0)]
+    [InlineData(BackupRunOutcome.Disabled, 0)]
+    [InlineData(BackupRunOutcome.NoPlace, 0)]
+    [InlineData(BackupRunOutcome.KeyringUnavailable, 0)]
+    public async Task It_says_when_a_run_left_something_to_see(BackupRunOutcome? outcome, int times)
+    {
+        var (host, _) = Idle(() => outcome ?? throw new IOException("disco pieno"));
+        using (host)
+        {
+            var said = 0;
+            host.Ran += (_, _) => said++;
+            host.Initialize();
+
+            await host.CheckNowAsync();
+
+            said.Should().Be(times);
         }
     }
 
