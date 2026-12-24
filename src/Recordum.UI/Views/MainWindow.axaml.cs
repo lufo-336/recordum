@@ -230,6 +230,10 @@ public partial class MainWindow : Window
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        // Windows risponde alle richieste dello XAML mentre lo XAML si sta ancora caricando, prima che esistano i controlli con un
+        // nome: qui dentro nessuno di loro c'e' ancora, e l'app non partiva. Che cosa ha risposto lo legge OnOpened.
+        if (RootGrid is null) return;
+
         // Il risultato dell'estensione non e' definitivo a Opened: la piattaforma puo' riportarlo (o
         // cambiarlo) dopo, e i pulsanti di didascalia devono seguirlo.
         if (change.Property == IsExtendedIntoWindowDecorationsProperty)
