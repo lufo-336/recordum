@@ -4,6 +4,7 @@ using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
+using Recordum.Core.Backup;
 using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
@@ -108,6 +109,47 @@ public class AppStartupTests
             sp.Should().NotBeNull();
             step.Called.Should().BeTrue();
             step.OnUiThread.Should().BeFalse();
+        }
+        finally
+        {
+            await startup.DisposeAsync();
+            SqliteConnection.ClearAllPools();
+            CrashLogger.ResetForTests();
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task What_a_dead_run_left_behind_is_destroyed_and_what_this_one_writes_is_not()
+    {
+        // L'unione parte appena la finestra è davanti e le sue copie si chiamano come i resti di ieri. Le date non bastano: un computer
+        // lento ci mette secondi, e l'orologio si può spostare.
+        var dir = NewDir();
+        CrashLogger.ResetForTests();
+        var options = ResolveTempOptions(dir);
+        var dead = Path.Combine(options.TempDirectory, "recordum-rs-1.zip");
+        var mine = Path.Combine(options.TempDirectory, "recordum-sync-1.zip");
+        await File.WriteAllTextAsync(dead, "x", TestContext.Current.CancellationToken);
+        File.SetCreationTimeUtc(dead, DateTime.UtcNow.AddDays(-1));
+        var host = new FakeStartupHost(options)
+        {
+            OnMain = () =>
+            {
+                File.WriteAllText(mine, "x");
+                File.SetCreationTimeUtc(mine, DateTime.UtcNow.AddMinutes(-1));
+            },
+        };
+        var firstCheck = new FirstCheck();   // il primo giro dei backup viene dopo la pulizia
+        var startup = new AppStartup(new FakeAppHead { Options = options }, host, services => services
+            .AddSingleton(new BackupSchedulerOptions { InitialDelay = TimeSpan.Zero, Interval = TimeSpan.FromHours(1) })
+            .AddScoped<IBackupScheduler>(_ => firstCheck));
+        try
+        {
+            await startup.RunAsync();
+            await firstCheck.Asked.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+            File.Exists(dead).Should().BeFalse("è di un processo morto, e può contenere i dati in chiaro");
+            File.Exists(mine).Should().BeTrue("lo sta usando questa app");
         }
         finally
         {
@@ -266,6 +308,7 @@ public class AppStartupTests
         public string? FatalMessage { get; private set; }
         public string? FatalLogPath { get; private set; }
         public UnlockViewModel? CapturedUnlockViewModel { get; private set; }
+        public Action? OnMain { get; init; }
 
         public void ShowWaiting(string status) => Calls.Add($"waiting:{status}");
 
@@ -286,7 +329,25 @@ public class AppStartupTests
             FatalLogPath = logPath;
         }
 
-        public void ShowMain(IServiceProvider services) => Calls.Add("main");
+        public void ShowMain(IServiceProvider services)
+        {
+            Calls.Add("main");
+            OnMain?.Invoke();
+        }
+    }
+
+    private sealed class FirstCheck : IBackupScheduler
+    {
+        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task Asked => _asked.Task;
+        public Task<BackupRunOutcome> RunDueAsync(CancellationToken ct = default)
+        {
+            _asked.TrySetResult();
+            return Task.FromResult(BackupRunOutcome.NotDue);
+        }
+        public Task<BackupRunOutcome> RunNowAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public DateTime? NextRunUtc => null;
+        public bool IsEnabled => true;
     }
 
     private sealed class ThreadRecordingStep : IStartupStep

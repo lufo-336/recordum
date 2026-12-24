@@ -170,7 +170,6 @@ public sealed class LargeBackupTests
             await held.ReadExactlyAsync(bytes);
             bytes.Should().HaveCount(5000).And.OnlyContain(b => b == 0);
         }
-        Directory.EnumerateFileSystemEntries(fixture.RootDir, ".restore-new-*").Should().BeEmpty();
     }
 
     [Fact]

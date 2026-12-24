@@ -18,17 +18,53 @@ public sealed class BackupSchedulerHost(
     private PeriodicTimer? _timer;
     private CancellationTokenSource? _cts;
     private Task? _loop;
+    private FileSystemInfo[] _leftovers = [];
+
+    /// <summary>L'elenco di ciò che un backup o un restore interrotti hanno lasciato: dump del database in chiaro, anche di giga, che chi
+    /// riprova un ripristino occuperebbe una seconda volta. Lo distrugge <see cref="Initialize"/>. Nella temp di sistema non si va (RV-4).
+    /// <para>Va chiesto prima di mostrare la finestra. La cartella dati è di un processo solo, quindi fin lì quei file sono di uno morto; poi
+    /// l'app ne crea con gli stessi nomi (l'unione parte appena la finestra è davanti), e le date non bastano a distinguerli.</para></summary>
+    public void FindLeftovers()
+    {
+        try
+        {
+            var anHourAgo = clock.UtcNow.UtcDateTime.AddHours(-1);
+            _leftovers =
+            [
+                .. In(paths.TempDirectory, "recordum-*"),
+                // Le copie che un ripristino prepara accanto ai dati, prima dello scambio (RestoreService).
+                .. In(Path.GetDirectoryName(paths.DatabasePath)!, ".restore-new-*"),
+                // Il resto non si sa di chi è (una foto appena scattata): si aspetta un'ora.
+                .. In(paths.TempDirectory, "*").Where(entry => entry.CreationTimeUtc < anHourAgo),
+            ];
+        }
+        catch (Exception ex)   // qualunque guasto: senza la pulizia l'app funziona lo stesso
+        {
+#pragma warning disable CA1848
+            log.LogWarning(ex, "could not list the leftovers");
+#pragma warning restore CA1848
+        }
+
+        static IEnumerable<FileSystemInfo> In(string directory, string pattern)
+        {
+            var folder = new DirectoryInfo(directory);
+            return folder.Exists ? folder.EnumerateFileSystemInfos(pattern) : [];
+        }
+    }
 
     public void Initialize()
     {
         if (_loop is not null) return; // idempotent — already started
         _cts = new CancellationTokenSource();
         var ct = _cts.Token; // read now: a Dispose racing the pool thread would make a later _cts.Token throw
-        var started = clock.UtcNow.UtcDateTime.AddSeconds(-2);   // un file system può segnare un file un po' prima di adesso
         _loop = Task.Run(() =>
         {
             // Qui e non in chi avvia l'app: distruggere i resti di un archivio grande vuol dire riscriverli tutti.
-            CleanupLeftovers(started);
+            foreach (var entry in _leftovers)
+            {
+                if (entry is DirectoryInfo) SecureWipe.DeleteDirectory(entry.FullName);
+                else SecureWipe.DeleteFile(entry.FullName);
+            }
             return LoopAsync(ct);
         });
     }
@@ -79,53 +115,6 @@ public sealed class BackupSchedulerHost(
 #pragma warning disable CA1848
             log.LogWarning(ex, "auto-backup tick failed");
 #pragma warning restore CA1848
-        }
-    }
-
-    /// <summary>I resti di un backup o di un restore interrotti sono dump del database in chiaro: si distruggono
-    /// come il backup distrugge i propri (CR4). Stanno nella cartella dati: nella temp di sistema non si va (RV-4).
-    /// <para>La cartella dati è di un processo solo, quindi i nostri file nati prima di <paramref name="started"/> non servono più a
-    /// nessuno, nemmeno se sono di un minuto fa: possono essere giga, e chi riprova un ripristino ne ha bisogno subito.</para></summary>
-    internal void CleanupLeftovers(DateTime started)
-    {
-        try
-        {
-            WipeOlderThan(paths.TempDirectory, "recordum-*", started);
-            // Le copie che un ripristino prepara accanto ai dati, prima dello scambio (RestoreService).
-            WipeOlderThan(Path.GetDirectoryName(paths.DatabasePath)!, ".restore-new-*", started);
-            // Il resto non si sa di chi è (una foto appena scattata): si aspetta un'ora.
-            WipeOlderThan(paths.TempDirectory, "*", started.AddHours(-1));
-        }
-        catch (Exception ex)   // qualunque guasto: questo compito, subito dopo, fa i backup automatici
-        {
-#pragma warning disable CA1848
-            log.LogWarning(ex, "leftover cleanup failed");
-#pragma warning restore CA1848
-        }
-    }
-
-    private void WipeOlderThan(string dir, string pattern, DateTime cutoff)
-    {
-        if (!Directory.Exists(dir)) return;
-        foreach (var entry in Directory.EnumerateFileSystemEntries(dir, pattern))
-        {
-            try
-            {
-                if (Directory.Exists(entry))
-                {
-                    if (Directory.GetCreationTimeUtc(entry) < cutoff) SecureWipe.DeleteDirectory(entry);
-                }
-                else if (File.GetCreationTimeUtc(entry) < cutoff)
-                {
-                    SecureWipe.DeleteFile(entry);
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-#pragma warning disable CA1848
-                log.LogWarning(ex, "could not wipe the leftover {Entry}", entry);
-#pragma warning restore CA1848
-            }
         }
     }
 

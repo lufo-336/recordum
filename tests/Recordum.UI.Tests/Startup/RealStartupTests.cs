@@ -37,6 +37,7 @@ public sealed class RealStartupTests
             limit.CancelAfter(TimeSpan.FromSeconds(30));
             await app.WaitForExitAsync(limit.Token);
             app.ExitCode.Should().Be(0);
+            ReadLog(data).Should().NotContain("Exception", "la Home finisce di caricarsi dopo che la finestra è comparsa");
         }
         finally
         {
@@ -46,7 +47,7 @@ public sealed class RealStartupTests
                 app.WaitForExit(5000);
             }
             try { Directory.Delete(data, recursive: true); }
-            catch (IOException) { }   // un antivirus lo sta ancora leggendo
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // un antivirus lo sta ancora leggendo
         }
     }
 

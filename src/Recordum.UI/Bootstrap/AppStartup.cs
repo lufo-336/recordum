@@ -177,6 +177,7 @@ public sealed class AppStartup : IAsyncDisposable
 
             await Task.Run(async () =>
             {
+                services.GetRequiredService<BackupSchedulerHost>().FindLeftovers();
                 await services.GetRequiredService<CoreInitializer>().InitializeAsync().ConfigureAwait(false);
 
                 // Strumento di sviluppo: popola una libreria credibile (idempotente).

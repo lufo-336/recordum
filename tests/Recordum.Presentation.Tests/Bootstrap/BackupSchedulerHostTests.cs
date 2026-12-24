@@ -105,41 +105,38 @@ public class BackupSchedulerHostTests
             string[] data = [paths.DatabasePath, paths.DatabasePath + ".old", paths.SaltFilePath, Path.Combine(root, "restore-new-mio.txt")];
             var other = Path.Combine(paths.TempDirectory, "cam-1.jpg");
             foreach (var file in left.Concat(data).Append(other)) await File.WriteAllTextAsync(file, "x");
-            using var host = new BackupSchedulerHost(
-                new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), NullLogger<BackupSchedulerHost>.Instance,
-                new BackupSchedulerOptions(), paths, new FakeClock(DateTimeOffset.UnixEpoch));
 
-            host.CleanupLeftovers(DateTime.UtcNow.AddMinutes(-30));
-            left.Should().OnlyContain(f => File.Exists(f), "sono nati dopo l'avvio: possono essere di un ripristino in corso");
-
-            // Chi riapre l'app subito dopo un ripristino interrotto riprova: quei file occupano lo spazio che gli serve.
-            host.CleanupLeftovers(DateTime.UtcNow.AddSeconds(1));
+            // Anche se sono di un attimo fa: chi riapre l'app dopo un ripristino interrotto riprova, e quei file occupano lo spazio che gli serve.
+            await OpenTheAppAsync(paths, DateTimeOffset.UtcNow);
             left.Should().OnlyContain(f => !File.Exists(f));
             Directory.Exists(Path.Combine(root, ".restore-new-attach-1")).Should().BeFalse();
             data.Should().OnlyContain(f => File.Exists(f), "i dati dell'utente non si toccano");
             File.Exists(other).Should().BeTrue("non è di un backup: può essere una foto in arrivo");
 
-            host.CleanupLeftovers(DateTime.UtcNow.AddMinutes(61));
+            await OpenTheAppAsync(paths, DateTimeOffset.UtcNow.AddMinutes(61));
             File.Exists(other).Should().BeFalse("dopo un'ora non arriva più nessuno");
         }
         finally { Directory.Delete(root, recursive: true); }
     }
 
-    [Fact]
-    public async Task A_cleanup_that_fails_does_not_stop_the_automatic_backups()
+    private static async Task OpenTheAppAsync(IBackupStoragePaths paths, DateTimeOffset now)
     {
         var sched = new FakeScheduler();
         using var provider = new ServiceCollection().AddScoped<IBackupScheduler>(_ => sched).BuildServiceProvider();
         using var host = new BackupSchedulerHost(provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<BackupSchedulerHost>.Instance,
-            new BackupSchedulerOptions { InitialDelay = TimeSpan.FromMilliseconds(20), Interval = TimeSpan.FromHours(1) },
-            new BrokenPaths(), new FakeClock(DateTimeOffset.UnixEpoch));
+            new BackupSchedulerOptions { InitialDelay = TimeSpan.FromMilliseconds(20), Interval = TimeSpan.FromHours(1) }, paths, new FakeClock(now));
 
+        host.FindLeftovers();
         host.Initialize();
 
-        var waited = System.Diagnostics.Stopwatch.StartNew();
+        var waited = System.Diagnostics.Stopwatch.StartNew();   // il primo giro dei backup viene dopo la pulizia
         while (sched.RunDueCount == 0 && waited.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(20);
         sched.RunDueCount.Should().Be(1);
     }
+
+    [Fact]
+    public Task A_cleanup_that_fails_stops_neither_the_app_nor_the_automatic_backups() =>
+        OpenTheAppAsync(new BrokenPaths(), DateTimeOffset.UnixEpoch);
 
     private sealed class BrokenPaths : IBackupStoragePaths
     {
