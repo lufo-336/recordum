@@ -22,6 +22,7 @@ using Xunit.Abstractions;
 
 namespace Recordum.Presentation.Tests.Bootstrap;
 
+[Collection(SqlitePoolCollection.Name)]
 public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "recordum-core-" + Guid.NewGuid().ToString("N"));

@@ -89,7 +89,7 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
             using var initCtx = new RecordumDbContext(initOpts);
             await initCtx.Database.MigrateAsync();
         }
-        SqliteConnection.ClearAllPools();
+        ClearPool(dbPath);
 
         var deviceIdentity = new FakeDeviceIdentity();
         var gate = new DatabaseGate();
@@ -186,9 +186,16 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        SqliteConnection.ClearAllPools();
+        ClearPool(Options.DatabasePath);
         await Task.Delay(50);   // let pooled connections close
         try { Directory.Delete(RootDir, recursive: true); } catch { }
+    }
+
+    // Only this database's pool: ClearAllPools() can close a connection that a test running in parallel is opening.
+    private static void ClearPool(string dbPath)
+    {
+        using var connection = new SqliteConnection($"Data Source={dbPath}");
+        SqliteConnection.ClearPool(connection);
     }
 
     // ── Inner types ─────────────────────────────────────────────────────────

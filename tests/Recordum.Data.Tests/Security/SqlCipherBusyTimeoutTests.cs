@@ -15,6 +15,7 @@ namespace Recordum.Data.Tests.Security;
 /// SQLITE_BUSY ("database is locked") instead of waiting — which crashed the app when a background
 /// operation overlapped a user write. See phase-4 issue B-dbLock.
 /// </summary>
+[Collection(SqlCipherPoolCollection.Name)]
 public class SqlCipherBusyTimeoutTests
 {
     [Fact]

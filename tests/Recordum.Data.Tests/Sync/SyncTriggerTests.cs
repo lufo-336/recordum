@@ -10,11 +10,13 @@ using Recordum.Data.Services;
 using Recordum.Data.Sync;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Data.Tests.Fixtures.Sync;
+using Recordum.Data.Tests.Security;
 
 namespace Recordum.Data.Tests.Sync;
 
 /// <summary>I trigger del Task 3: lapidi e ore di modifica scritte dal database, con l'ora da <c>IClock</c>,
 /// per ogni via di scrittura (ExecuteDelete/ExecuteUpdate, SQL, cascade).</summary>
+[Collection(SqlCipherPoolCollection.Name)]
 public sealed class SyncTriggerTests
 {
     private static FakeClock ClockAt(long ms) => new(DateTimeOffset.FromUnixTimeMilliseconds(ms));

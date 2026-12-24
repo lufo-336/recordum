@@ -10,6 +10,7 @@ namespace Recordum.Data.Tests.Security;
 /// A new database is born in SQLCipher 4 format, not in the ChaCha20 default of SQLite3 Multiple Ciphers: otherwise the
 /// next provider change (or a step back) would not read it (wave D9, review focus 5).
 /// </summary>
+[Collection(SqlCipherPoolCollection.Name)]
 public sealed class CipherFormatTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), $"recordum-cipher-format-{Guid.NewGuid():N}");

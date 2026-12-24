@@ -8,6 +8,7 @@ using Recordum.Data.Security;
 namespace Recordum.Data.Tests.Security;
 
 /// <summary>Le due copie che cambiano la cifratura del database: aprono, hanno gli stessi dati, e se falliscono non dicono la chiave.</summary>
+[Collection(SqlCipherPoolCollection.Name)]
 public sealed class DatabaseCopyTests : IDisposable
 {
     private const string Diary = "Oggi ho dormito male, è stata una giornata lunga.";

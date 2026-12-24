@@ -6,6 +6,7 @@ using Xunit;
 
 namespace Recordum.Data.Tests.Security;
 
+[Collection(SqlCipherPoolCollection.Name)]
 public class SqlCipherConnectionFactoryTests
 {
     [Fact]

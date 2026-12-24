@@ -10,6 +10,7 @@ namespace Recordum.Data.Tests.Security;
 
 [SupportedOSPlatform("windows")]
 [Trait("Category", "WindowsOnly")]
+[Collection(SqlCipherPoolCollection.Name)]
 public class KeyTransitionServiceTests
 {
     [Fact]

@@ -5,6 +5,7 @@ using Recordum.Core.Backup;
 using Recordum.Core.Models;
 using Recordum.Data.Security;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.Data.Tests.Security;
 using Xunit;
 
 namespace Recordum.Data.Tests.Migrations;
@@ -15,6 +16,7 @@ namespace Recordum.Data.Tests.Migrations;
 /// vere diventano scale proprie. Il seme è scritto in SQL grezzo sullo schema 2.19: il modello EF di oggi non ha più
 /// <c>labels_json</c>.
 /// </summary>
+[Collection(SqlCipherPoolCollection.Name)]
 public sealed class ScaleAnchorsV220MigrationTests
 {
     private static readonly Guid Nrs = Guid.Parse("00000002-0000-0000-0000-000000000003");

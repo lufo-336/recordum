@@ -12,6 +12,7 @@ namespace Recordum.Presentation.Tests.Bootstrap;
 
 /// <summary>DSK-157: chiudere l'app mentre prepara il database lasciava nel file il lucchetto di EF, e ogni avvio dopo lo
 /// aspettava senza scadenza.</summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class InterruptedStartupTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "recordum-interrupted-" + Guid.NewGuid().ToString("N"));

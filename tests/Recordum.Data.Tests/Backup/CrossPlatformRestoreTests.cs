@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Backup;
 using Recordum.Data.Security;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.Data.Tests.Security;
 using Xunit;
 using S = Recordum.Data.Tests.Backup.RecbakReferenceSeed;
 
@@ -11,6 +12,7 @@ namespace Recordum.Data.Tests.Backup;
 
 /// <summary>A .recbak made on one OS restores on the other. The reference files are committed; both CI jobs restore all of them.
 /// <c>linux.recbak</c> and <c>windows.recbak</c> are version 1 and cannot be made again: nobody writes it any more.</summary>
+[Collection(SqlCipherPoolCollection.Name)]
 public class CrossPlatformRestoreTests
 {
     [Theory]

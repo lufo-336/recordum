@@ -16,6 +16,7 @@ namespace Recordum.Data.Tests.Security;
 /// Databases made by the SQLCipher 4.5.2 bundle of before wave D9 (frozen in Fixtures/Cipher) still open with the same key.
 /// A failure here, error 26, would tell a user with the right passphrase that it is wrong.
 /// </summary>
+[Collection(SqlCipherPoolCollection.Name)]
 public sealed class LegacyCipherDatabaseTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), $"recordum-legacy-cipher-{Guid.NewGuid():N}");
