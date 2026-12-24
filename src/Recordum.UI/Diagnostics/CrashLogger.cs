@@ -6,12 +6,13 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Threading;
+using Recordum.Presentation;
 
 namespace Recordum.UI.Diagnostics;
 
 /// <summary>
 /// Best-effort global unhandled-exception logger. Appends to
-/// <c>%LocalAppData%/Recordum/logs/recordum.log</c> from three .NET sinks:
+/// <c>%LocalAppData%/Recordum/logs/recordum.log</c> what <see cref="FailureLog"/> reports, and from three .NET sinks:
 /// UI thread (<see cref="Dispatcher.UnhandledException"/>),
 /// non-UI thread (<see cref="AppDomain.UnhandledException"/>),
 /// and unobserved <see cref="Task"/> exceptions.
@@ -68,6 +69,7 @@ public static class CrashLogger
             Dispatcher.UIThread.UnhandledException += OnDispatcher;
             AppDomain.CurrentDomain.UnhandledException += OnDomain;
             TaskScheduler.UnobservedTaskException += OnUnobservedTask;
+            FailureLog.Sink = Log;
         }
         catch
         {
@@ -222,6 +224,7 @@ public static class CrashLogger
         Dispatcher.UIThread.UnhandledException -= OnDispatcher;
         AppDomain.CurrentDomain.UnhandledException -= OnDomain;
         TaskScheduler.UnobservedTaskException -= OnUnobservedTask;
+        FailureLog.Sink = null;
         _logPath = null;
         _wired = false;
         RecoverableError = null;

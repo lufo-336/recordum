@@ -62,7 +62,7 @@ public abstract partial class QuickAddViewModelBase : ObservableObject
     /// so a raw EF/SQLite message (e.g. "UNIQUE constraint failed") never leaks into the UI (CR21).</summary>
     protected void SetUnexpectedError(Exception ex)
     {
-        System.Diagnostics.Debug.WriteLine($"QuickAdd save failed: {ex}");
+        FailureLog.Write("QuickAdd save failed", ex);
         ErrorMessage = SaveFailure.Cause(ex) ?? Strings.QuickAdd_Error_Unexpected;
     }
 

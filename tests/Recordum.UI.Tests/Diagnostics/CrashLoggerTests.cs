@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Errors;
 using Recordum.Data.Backup;
+using Recordum.Presentation;
 using Recordum.Presentation.Bootstrap;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Diagnostics;
@@ -74,6 +75,29 @@ public class CrashLoggerTests
             log.Should().NotContain("un consiglio sul modello").And.NotContain("tutto bene");
             log.Should().Contain("Validation [Error]: una lettura fallita").And.Contain("disco pieno");
             log.Should().Contain("BackupScheduler [Warning]: la cartella non c'è").And.NotContain("no exception object", "un avviso non ne ha bisogno");
+        }
+        finally
+        {
+            CrashLogger.ResetForTests();
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>F2a-5: a schermo c'è solo «non riuscito», quando c'è. Il motivo deve restare da qualche parte anche nell'app installata.</summary>
+    [AvaloniaFact]
+    public void A_failure_the_app_absorbs_leaves_its_reason_in_the_log()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"recordum-crashlog-{Guid.NewGuid():N}");
+        try
+        {
+            CrashLogger.ResetForTests();
+            FailureLog.Write("prima del registro", new InvalidOperationException());
+            CrashLogger.WireUp(Path.Combine(root, "logs"));
+
+            FailureLog.Write("SaveLeftNote failed", new InvalidOperationException("la nota non c'è più"));
+
+            ReadLog().Should().Contain("SaveLeftNote failed").And.Contain("InvalidOperationException: la nota non c'è più")
+                .And.NotContain("prima del registro");
         }
         finally
         {

@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.Journal;
+using Recordum.Presentation;
 
 namespace Recordum.UI.Views.HabitScreen.Journal;
 
@@ -167,7 +168,7 @@ public partial class JournalDiaryView : UserControl, IWritingSurface
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            System.Diagnostics.Debug.WriteLine($"JournalDiaryView insert image failed: {ex}");
+            FailureLog.Write("JournalDiaryView insert image failed", ex);
             vm.ErrorMessage = Strings.Diario_Editor_InsertImageFailed;
         }
     }

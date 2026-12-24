@@ -208,7 +208,7 @@ public sealed partial class SessionListViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"SessionListViewModel reload failed: {ex}");
+            FailureLog.Write("SessionListViewModel reload failed", ex);
         }
     }
 

@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Recordum.Presentation.ViewModels;
+using Recordum.Presentation;
 
 namespace Recordum.UI.Behaviors;
 
@@ -135,7 +136,7 @@ public static class TreeDragDropBehavior
             // prosegue, come i gestori di MainWindow dopo CR15.
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                System.Diagnostics.Trace.TraceError($"drag-and-drop non riuscito: {ex}");
+                FailureLog.Write("drag-and-drop non riuscito", ex);
             }
             finally
             {
@@ -208,7 +209,7 @@ public static class TreeDragDropBehavior
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                System.Diagnostics.Trace.TraceError($"rilascio non applicato: {ex}");
+                FailureLog.Write("rilascio non applicato", ex);
             }
         }
     }

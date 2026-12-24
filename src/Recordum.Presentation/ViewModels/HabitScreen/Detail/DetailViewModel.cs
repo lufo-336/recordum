@@ -129,7 +129,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     private async void OnRangeChanged(object? sender, EventArgs e)
     {
         try { if (_subject is { } s && ShowHours) await ReadHoursAsync(s).ConfigureAwait(true); }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Detail hours failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("Detail hours failed", ex); }
     }
 
     private async void OnCompletionEvent(EventEnvelope envelope)
@@ -143,7 +143,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         };
         if (Node is not { } node || habitId != node.Id) return;
         try { await LoadAsync(node, _day).ConfigureAwait(true); }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Detail reload failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("Detail reload failed", ex); }
     }
 
     [RelayCommand]

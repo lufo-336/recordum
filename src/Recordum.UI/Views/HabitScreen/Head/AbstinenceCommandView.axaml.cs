@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
+using Recordum.Presentation;
 
 namespace Recordum.UI.Views.HabitScreen.Head;
 
@@ -81,6 +82,6 @@ public partial class AbstinenceCommandView : UserControl
             LapseButton.Flyout?.Hide();
             if (DataContext is AbstinenceQuickAddViewModel vm) await vm.LapseCommand.ExecuteAsync(null);
         }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"OnConfirmLapse failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("OnConfirmLapse failed", ex); }
     }
 }

@@ -108,7 +108,7 @@ public sealed partial class ChartSeriesRowViewModel : ObservableObject
         var generation = ++_generation;
         IReadOnlyList<ChartMeasure> measures;
         try { measures = habit is null ? [] : await _loadMeasures(habit.HabitNodeId, default).ConfigureAwait(true); }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Measures failed: {ex}"); measures = []; }
+        catch (Exception ex) { FailureLog.Write("Measures failed", ex); measures = []; }
         if (generation != _generation) return;
         Measures = measures;
         SelectedMeasure = measures.Count == 0 ? null

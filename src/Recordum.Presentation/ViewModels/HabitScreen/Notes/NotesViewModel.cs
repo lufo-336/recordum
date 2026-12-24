@@ -224,7 +224,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
             await SavePendingAsync().ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // fire-and-forget da una vista che si chiude: l'errore si registra, non deve abbattere l'app
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"SavePending failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("SavePending failed", ex); }
 #pragma warning restore CA1031
     }
 
@@ -273,7 +273,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
             await DiscardLeftNoteCoreAsync(row).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // fire-and-forget da un setter: l'errore si registra, non deve abbattere l'app
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"DiscardLeftNote failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("DiscardLeftNote failed", ex); }
 #pragma warning restore CA1031
     }
 
@@ -287,7 +287,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
             await PersistAsync(row, body, CancellationToken.None).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // fire-and-forget da un setter: l'errore si registra, non deve abbattere l'app
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"SaveLeftNote failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("SaveLeftNote failed", ex); }
 #pragma warning restore CA1031
     }
 
@@ -437,7 +437,7 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is not OperationCanceledException)
 #pragma warning restore CA1031
         {
-            System.Diagnostics.Debug.WriteLine($"TakePhoto failed: {ex}");
+            FailureLog.Write("TakePhoto failed", ex);
         }
         finally { Recordum.Data.Backup.SecureWipe.DeleteFile(path); }
     }

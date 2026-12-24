@@ -115,7 +115,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private async Task LoadDetailAsync()
     {
         try { await Detail.RefreshAsync().ConfigureAwait(true); }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"Detail load failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("Detail load failed", ex); }
     }
 
     // «Imposta un obiettivo…» nel Dettaglio: si fa in Configura, con la sua sezione già aperta.
@@ -132,7 +132,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     {
         if (Node is null) return;
         try { await Editor.LoadAsync(Node.Id).ConfigureAwait(true); }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"Editor load failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("Editor load failed", ex); }
     }
 
     /// <summary>Focus mode (spec §3.6): when set, only this column fills the whole tab and the chip bar
@@ -690,7 +690,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private async void OnPeriodChanged(object? sender, EventArgs e)
     {
         try { await ReloadHistoryAsync(CancellationToken.None).ConfigureAwait(true); }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnPeriodChanged failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnPeriodChanged failed", ex); }
     }
 
     /// <summary>Ricarica ciò che segue il periodo: la mappa (e, dal Task 5, l'elenco del periodo).</summary>
@@ -944,7 +944,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             await Task.WhenAll(TodayStrip.LoadAsync(node, _dayBoundary), Detail.LoadAsync(node, _dayBoundary),
                 LoadFiguresAsync(CancellationToken.None), Calendar.JumpAsync(), ReloadHistoryAsync(CancellationToken.None)).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"CheckDayRollover failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("CheckDayRollover failed", ex); }
     }
 
     public async Task LoadAsync(Guid? habitNodeId, CancellationToken ct = default)
@@ -1210,7 +1210,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             if (IsGroupNode) { await ReloadGroupIfDescendantAsync(habitId).ConfigureAwait(true); return; }
             if (habitId == Node.Id) await ReloadRecordsAsync(Node).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnCompletionEvent failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnCompletionEvent failed", ex); }
     }
 
     /// <summary>Rilegge tutto ciò che legge le registrazioni dell'abitudine, senza toccare il giorno scelto.</summary>
@@ -1262,7 +1262,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             if (IsGroupNode) await ReloadGroupIfDescendantAsync(a.HabitNodeId).ConfigureAwait(true);
             else if (a.HabitNodeId == node.Id) await ReloadAbstinenceAsync(node).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnAbstinenceEvent failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnAbstinenceEvent failed", ex); }
     }
 
     // L'inizio della giornata dell'app (Impostazioni › Generale) sposta il confine del giorno di tutta la schermata: si
@@ -1273,7 +1273,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         {
             if (Node is { } node && !HasWritingInProgress) await LoadAsync(node.Id).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnDayStartChanged failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnDayStartChanged failed", ex); }
     }
 
     // Un'unione, di solito in sottofondo, può aver cambiato tutto ciò che si guarda, o averlo tolto. Si rilegge come dopo un
@@ -1295,7 +1295,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             if (habit.HabitType == HabitType.Resistance) await ReloadAbstinenceAsync(habit).ConfigureAwait(true);
             if (DayNote.HasDate && !DayNote.CanSave) await DayNote.LoadDayAsync(SelectedDay).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnDataMerged failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnDataMerged failed", ex); }
     }
 
     /// <summary>L'abitudine (o il gruppo) che la schermata mostra è finita nel cestino.</summary>
@@ -1330,7 +1330,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             _treeReloadPending = false;
             await ReloadGroupAsync().ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnTreeChanged failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnTreeChanged failed", ex); }
     }
 
     /// <summary>Solo un evento di un'abitudine (o sottogruppo) del gruppo lo rilegge: su un gruppo grande costa.</summary>
@@ -1356,7 +1356,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             if (CompletionList.IsJournal) await Task.WhenAll(Calendar.JumpAsync(), CompletionList.LoadAsync(Node.Id), ReloadHistoryAsync(CancellationToken.None)).ConfigureAwait(true);
             else await Task.WhenAll(Calendar.JumpAsync(), ReloadHistoryAsync(CancellationToken.None)).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnNoteEvent failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnNoteEvent failed", ex); }
     }
 
     // A habit edit in Configura (name/color/icon) must reflect live in the open workspace:
@@ -1374,7 +1374,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             }
             await RefreshSubjectAsync(Node).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnHabitUpdatedEvent failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnHabitUpdatedEvent failed", ex); }
     }
 
     /// <summary>L'abitudine (o il gruppo) e la sua configurazione, rilette sul posto: il giorno scelto e i valori digitati restano.</summary>
@@ -1691,7 +1691,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private async void OnCalendarDateSelected(object? sender, DateOnly date)
     {
         try { await SelectDayAsync(date).ConfigureAwait(true); }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnCalendarDateSelected failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnCalendarDateSelected failed", ex); }
     }
 
     /// <summary>Sceglie il giorno su cui registrare e che mostrano il giorno della Cronologia, la nota del giorno e le

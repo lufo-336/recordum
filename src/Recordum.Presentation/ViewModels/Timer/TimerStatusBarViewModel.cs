@@ -47,7 +47,7 @@ public sealed partial class TimerStatusBarViewModel : ObservableObject
     private async Task RefreshInBackground()
     {
         try { await RefreshAsync().ConfigureAwait(true); }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"TimerStatusBar refresh failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("TimerStatusBar refresh failed", ex); }
     }
 
     public ValueTask LoadAsync(CancellationToken ct = default) => RefreshAsync(ct);

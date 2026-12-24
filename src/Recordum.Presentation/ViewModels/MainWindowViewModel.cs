@@ -167,7 +167,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private async void OnDiaryChosen(object? sender, DiaryChoice diary)
     {
         try { await OpenDiaryAsync(diary.Id, diary.Name).ConfigureAwait(true); }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnDiaryChosen failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnDiaryChosen failed", ex); }
     }
 
     private async void OnDiaryCreated(object? sender, Guid id)
@@ -177,7 +177,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             await Home.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
             await OpenDiaryAsync(id, ResolveTitle(id, WorkspaceTabKind.Habit)).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnDiaryCreated failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnDiaryCreated failed", ex); }
     }
 
     /// <summary>La pagina del diario sul giorno di oggi; una scrittura lasciata a metà su un altro giorno resta dov'è.</summary>
@@ -256,7 +256,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             await Workspace.OpenSubjectAsync(row.HabitNodeId, KindOf(row), row.Name).ConfigureAwait(true);
             if (opened) await LandOnHomeDayAsync(row, recording).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnHomePropertyChanged failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnHomePropertyChanged failed", ex); }
     }
 
     private Guid? _selectedSubject;
@@ -287,7 +287,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             await Workspace.OpenSubjectAsync(habitNodeId, KindOf(row), row.Name).ConfigureAwait(true);
             await LandOnHomeDayAsync(row, recording: false).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnSelectedRowClicked failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnSelectedRowClicked failed", ex); }
     }
 
     // "+" on a habit whose row is already selected, or Enter on the selected row: SelectedRow won't change, so pin
@@ -302,7 +302,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             await Workspace.OpenSubjectAsync(habitNodeId, KindOf(row), row.Name, pin: true).ConfigureAwait(true);
             await LandOnHomeDayAsync(row, recording).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnHabitActivationRequested failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnHabitActivationRequested failed", ex); }
     }
 
     // New group from ＋Nuova▾: open it as a pinned tab (Configura auto-opens per-tab in Task 2).
@@ -316,7 +316,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             // Un gruppo nuovo si apre su Configura (decisione 7 di F2b): e' li' che si rinomina e si ricolora.
             if (Workspace.Tabs.FirstOrDefault(t => t.SubjectId == id) is { } tab) await tab.Screen.OpenConfiguraForSubjectAsync().ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnHomeGroupCreated failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnHomeGroupCreated failed", ex); }
     }
 
     // Il nome lo dice la schermata: la riga della Home può non esserci (gruppo chiuso, filtro) o avere ancora quello vecchio.
@@ -326,13 +326,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             await _exportLauncher.ShowForNodeAsync(tab.SubjectId, tab.Screen.Name, tab.Kind == WorkspaceTabKind.Group).ConfigureAwait(true);
         }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnWorkspaceExportRequested failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnWorkspaceExportRequested failed", ex); }
     }
 
     private async void OnWorkspaceNewHabitRequested(object? sender, Guid groupId)
     {
         try { await Home.OpenNewHabitInAsync(groupId).ConfigureAwait(true); }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"OnWorkspaceNewHabitRequested failed: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("OnWorkspaceNewHabitRequested failed", ex); }
     }
 
     /// <summary>Apre la scheda dell'abitudine e la porta sul giorno richiesto, salvo scrittura in corso.</summary>

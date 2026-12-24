@@ -51,7 +51,7 @@ public sealed partial class DataAndBackupPageViewModel : ObservableObject, IDisp
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            System.Diagnostics.Debug.WriteLine($"DataAndBackupPageViewModel follow failed: {ex}");
+            FailureLog.Write("DataAndBackupPageViewModel follow failed", ex);
         }
     }
 

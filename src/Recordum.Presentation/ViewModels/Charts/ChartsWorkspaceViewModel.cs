@@ -73,7 +73,7 @@ public sealed partial class ChartsWorkspaceViewModel : ObservableObject
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Ciò che si vedeva resta: un elenco vuoto farebbe credere di aver perso i grafici.
-            System.Diagnostics.Debug.WriteLine($"Charts failed: {ex}");
+            FailureLog.Write("Charts failed", ex);
             ErrorMessage = Strings.Charts_ListError;
             return;
         }
@@ -116,7 +116,7 @@ public sealed partial class ChartsWorkspaceViewModel : ObservableObject
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                System.Diagnostics.Debug.WriteLine($"Chart failed: {ex}");
+                FailureLog.Write("Chart failed", ex);
                 error = Strings.Charts_ReadError;
             }
         }

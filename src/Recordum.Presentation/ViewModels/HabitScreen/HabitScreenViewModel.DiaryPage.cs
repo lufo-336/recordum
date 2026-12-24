@@ -127,7 +127,7 @@ public sealed partial class HabitScreenViewModel
     private async Task SaveDiaryBarAsync()
     {
         try { await _appSettings.SetAsync(DiaryBarSettingKey, _barInWindow ? "shown" : "hidden").ConfigureAwait(true); }
-        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"Diary bar preference not saved: {ex}"); }
+        catch (System.Exception ex) { FailureLog.Write("Diary bar preference not saved", ex); }
     }
 
     private async Task LoadDiaryPageAsync(bool isDiaryPage, CancellationToken ct)

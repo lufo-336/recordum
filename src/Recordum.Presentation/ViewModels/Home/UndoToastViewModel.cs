@@ -115,7 +115,7 @@ public sealed partial class UndoToastViewModel : ObservableObject, IDisposable
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            System.Diagnostics.Debug.WriteLine($"Undo failed: {ex}");
+            FailureLog.Write("Undo failed", ex);
         }
         finally
         {

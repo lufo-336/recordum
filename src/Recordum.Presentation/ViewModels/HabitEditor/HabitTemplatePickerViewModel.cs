@@ -190,7 +190,7 @@ public sealed partial class HabitTemplatePickerViewModel(
         catch (Exception ex)
         {
             // Nessuno aspetta questo Task: un guasto non osservato sparirebbe e il riquadro inviterebbe ancora a scegliere.
-            System.Diagnostics.Debug.WriteLine($"Template detail load failed: {ex}");
+            FailureLog.Write("Template detail load failed", ex);
             failed = true;
         }
         if (generation != _detailGeneration) return;

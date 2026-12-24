@@ -68,7 +68,7 @@ public abstract partial class SeriesQuickAddViewModelBase : QuickAddViewModelBas
             if (Node is null || !ChronoRunning) return;
             if (await _timers.GetActiveAsync(Node.Id).ConfigureAwait(true) is null) ResetChrono();
         }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"ResyncChronoAsync failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("ResyncChronoAsync failed", ex); }
     }
 
     private void ResetChrono()

@@ -181,7 +181,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IDisposable
             if (group.Screen.Panoramica.Children.FirstOrDefault(c => c.HabitNodeId == id) is not { } child) return;
             await OpenSubjectAsync(id, child.IsGroup ? WorkspaceTabKind.Group : WorkspaceTabKind.Habit, child.Name).ConfigureAwait(true);
         }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"OpenChildAsync failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("OpenChildAsync failed", ex); }
     }
 
     public void PinActiveTab()

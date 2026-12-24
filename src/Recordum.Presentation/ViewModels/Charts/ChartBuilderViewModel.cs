@@ -236,7 +236,7 @@ public sealed partial class ChartBuilderViewModel : ObservableObject, IDisposabl
         if (CanSave)
         {
             try { picture = await _composer.ComposeAsync(ToChart(), ToSeries(), ct).ConfigureAwait(true); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Chart preview failed: {ex}"); }   // l'anteprima non butta mai giù il modulo
+            catch (Exception ex) { FailureLog.Write("Chart preview failed", ex); }   // l'anteprima non butta mai giù il modulo
         }
         if (generation == _generation) Preview = picture;
     }
@@ -264,7 +264,7 @@ public sealed partial class ChartBuilderViewModel : ObservableObject, IDisposabl
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            System.Diagnostics.Debug.WriteLine($"Chart save failed: {ex}");
+            FailureLog.Write("Chart save failed", ex);
             ErrorMessage = Strings.Charts_Builder_SaveError;
         }
     }

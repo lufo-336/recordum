@@ -184,7 +184,7 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
     private async Task ReloadAsync()
     {
         try { if (_group is { } g) await LoadAsync(g, _day).ConfigureAwait(true); }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Panoramica reload failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("Panoramica reload failed", ex); }
     }
 
     // Registrata: l'evento del bus ricarica (HabitScreenViewModel). Altrimenti la registrazione rapida non basta: si apre la figlia.

@@ -42,7 +42,7 @@ public sealed partial class PhotoImportSettingsViewModel(IAppSettingService sett
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            System.Diagnostics.Debug.WriteLine($"PhotoImportSettingsViewModel save failed: {ex}");
+            FailureLog.Write("PhotoImportSettingsViewModel save failed", ex);
             ErrorMessage = Strings.Settings_Photos_SaveFailed;
         }
     }

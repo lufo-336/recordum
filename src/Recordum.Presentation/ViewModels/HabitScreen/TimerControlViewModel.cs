@@ -99,7 +99,7 @@ public sealed partial class TimerControlViewModel : ObservableObject, IDisposabl
             UpdateElapsed(_activeSnapshot);
             UpdateCommandsCanExecute();
         }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"TimerControl resync failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("TimerControl resync failed", ex); }
     }
 
     public async Task SetContextAsync(HabitNode? node, HabitConfig? config, CancellationToken ct = default)

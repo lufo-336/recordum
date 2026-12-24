@@ -333,7 +333,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
                 catch (Exception ex) when (ex is not OperationCanceledException)
 #pragma warning restore CA1031
                 {
-                    System.Diagnostics.Debug.WriteLine($"JournalQuickEntryViewModel draft write failed: {ex}");
+                    FailureLog.Write("JournalQuickEntryViewModel draft write failed", ex);
                     ErrorMessage = Strings.Diario_Editor_DraftFailed;
                     lastSucceeded = false;
                 }
@@ -364,14 +364,14 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         catch (Exception ex) when (ex is not OperationCanceledException)
 #pragma warning restore CA1031
         {
-            System.Diagnostics.Debug.WriteLine($"JournalQuickEntryViewModel draft read failed: {ex}");
+            FailureLog.Write("JournalQuickEntryViewModel draft read failed", ex);
             ErrorMessage = Strings.Diario_Editor_DraftReadFailed;
             return;
         }
         try { if (!string.IsNullOrEmpty(raw)) dto = JsonSerializer.Deserialize<DraftDto>(raw, DraftJson); }
         catch (JsonException ex) // valore illeggibile = nessuna bozza
         {
-            System.Diagnostics.Debug.WriteLine($"JournalQuickEntryViewModel draft unreadable: {ex}");
+            FailureLog.Write("JournalQuickEntryViewModel draft unreadable", ex);
         }
         if (dto is null) return;
         // La bozza riapre sul giorno in cui era stata scritta (senza "day" = versione vecchia: resta oggi), purche' non sia
@@ -460,7 +460,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            System.Diagnostics.Debug.WriteLine($"JournalQuickEntryViewModel.ReloadEntriesAsync failed: {ex}");
+            FailureLog.Write("JournalQuickEntryViewModel.ReloadEntriesAsync failed", ex);
         }
     }
 
@@ -551,7 +551,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         catch (Exception ex) when (ex is not OperationCanceledException)
 #pragma warning restore CA1031
         {
-            System.Diagnostics.Debug.WriteLine($"JournalQuickEntryViewModel tag list failed: {ex}");
+            FailureLog.Write("JournalQuickEntryViewModel tag list failed", ex);
         }
     }
 
@@ -870,7 +870,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                System.Diagnostics.Debug.WriteLine($"JournalQuickEntryViewModel edit save failed: {ex}");
+                FailureLog.Write("JournalQuickEntryViewModel edit save failed", ex);
                 ErrorMessage = Strings.Diario_QuickEntry_Error_SaveFailed; // la modifica resta aperta, con tutto quello che c'era
                 return false;
             }
@@ -914,7 +914,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            System.Diagnostics.Debug.WriteLine($"JournalQuickEntryViewModel save failed: {ex}");
+            FailureLog.Write("JournalQuickEntryViewModel save failed", ex);
             ErrorMessage = Strings.Diario_QuickEntry_Error_SaveFailed;
             return false;
         }

@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Recordum.Presentation.ViewModels.HabitScreen.QuickAdd;
 using Recordum.Presentation.ViewModels.HabitScreen.Today;
+using Recordum.Presentation;
 
 namespace Recordum.UI.Views.HabitScreen.Head;
 
@@ -105,6 +106,6 @@ public partial class HabitHeadView : HabitCommandScope
             OtherDayFlyout.Hide();
             await _vm.SelectDayAsync(day);
         }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"OnOtherDayPicked failed: {ex}"); }
+        catch (Exception ex) { FailureLog.Write("OnOtherDayPicked failed", ex); }
     }
 }
