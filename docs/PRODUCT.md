@@ -56,8 +56,7 @@ composizione dell'utente si può salvare come template, e ogni template ufficial
 ## Cosa Recordum non è
 
 - **Non è un servizio**: funziona senza account e senza server. I dati stanno sul dispositivo, cifrati. La
-  sincronizzazione arriverà attraverso un cloud dell'utente (Dropbox, Drive, OneDrive, iCloud); un server nostro, se mai
-  ci sarà, sarà un'opzione fra anni, e l'app non ne dipenderà.
+  sincronizzazione passa dal cloud dell'utente (Dropbox, Drive, OneDrive, iCloud): un server nostro non è previsto.
 - **Non è un gioco**: niente badge, punti, classifiche, frasi motivazionali, animazioni che premiano.
 - **Non è una lista di cose da fare**, e non riduce un'abitudine a una casella.
 - **Non è un dispositivo medico**: registra, non diagnostica.
@@ -92,8 +91,9 @@ dettagliati stanno in `docs/ROADMAP.md`.
 
 ## Dopo la v1.0
 
-Senza date, prima la v1.0: una sincronizzazione che non chieda una cartella da tenere allineata; plugin e marketplace;
-la versione web;
-statistiche e correlazioni, anche con l'AI, solo con consenso esplicito e con l'AI spenta al primo avvio. Molto più in
-là — si parla di anni — forse una sincronizzazione con un server nostro, sempre opzionale (confermato dall'autore il
-2026-09-30).
+Per prima cosa un widget nella schermata iniziale del telefono; il resto della 1.1 sta in `docs/ROADMAP.md`. Più avanti, senza date:
+una sincronizzazione che non chieda una cartella da tenere allineata; la versione web; le correlazioni fra abitudini, calcolate sul
+dispositivo.
+
+Non sono più in programma (autore, 2026-12-24) il marketplace dei plugin, l'intelligenza artificiale e una sincronizzazione con un
+server nostro: ognuno è un prodotto a sé, e gli ultimi due stonano con un'app che si sceglie per la privacy.

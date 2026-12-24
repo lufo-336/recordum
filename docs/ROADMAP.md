@@ -53,14 +53,25 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`);
    - **valutazione di UI e UX del telefono, fatta da Claude** (chiesta dall'autore il 2026-12-24): a onda 5 chiusa, e di nuovo quando ci
      sono le funzioni del punto 3. Si rifà la giornata di `docs/DOGFOODING.md` schermata per schermata, in chiaro e in scuro, con gli
-     occhi di chi apre l'app per la prima volta; ne esce una lista in ordine di peso, coi mockup per ciò che decide l'autore.
-3. **Telefono, quel che una 1.0 deve avere** (discusso il 2026-11-10, ribadito dall'autore il 2026-12-23): "Cerca" fra nomi, voci e note;
-   "Statistiche" con i grafici da guardare; la parte telefono di "Unisci" (piano da scrivere: file scelti dal selettore, non una
-   cartella; il motore è lo stesso del computer); i promemoria. Oggi le prime tre dicono ancora "In arrivo".
+     occhi di chi apre l'app per la prima volta; ne esce una lista in ordine di peso, coi mockup per ciò che decide l'autore;
+   - **valutazione delle prestazioni, coi miglioramenti che ne escono** (chiesta dall'autore il 2026-12-24): avvio, Home, apertura di
+     un'abitudine, scrittura, backup e memoria, misurati sul Galaxy e sul computer con un archivio realistico. L'**avvio** viene prima di
+     ogni funzione nuova: il 2026-11-30 servivano ≈ 3,7 s più l'impronta.
+3. **Telefono, quel che una 1.0 deve avere** (discusso il 2026-11-10, ribadito il 2026-12-23, completato con l'autore il 2026-12-24). In
+   quest'ordine:
+   - **una copia dei dati prima di ogni migrazione**, anche sul computer: oggi `CoreInitializer` migra senza (era E17 del piano di
+     luglio). Serve **prima** che comincino i dati veri, perché in quelle settimane l'app si aggiorna spesso;
+   - **"Unisci"**, prima fra le funzioni perché è quella che può fare più danni ai dati (piano da scrivere: file scelti dal selettore,
+     non una cartella; il motore è lo stesso del computer);
+   - **un primo avvio meno duro**: oggi chiede subito una passphrase di 12 caratteri e nessuno propone il backup; la Home avvisa se i
+     backup non riescono da giorni;
+   - **"Statistiche" che funzioni senza computer**: il riepilogo settimanale, che era nella 1.1;
+   - **l'export dal telefono**: CSV, JSON, Markdown e pagina web (il PDF resta al computer);
+   - **"Cerca"** fra nomi, voci e note; **i promemoria**, da spuntare già dalla notifica.
 4. **Computer**: sezione 6 della checklist su Windows (sul PC c'è un'anteprima pronta da aprire, nella cartella `recordum-anteprima`
    accanto al repository) e su Linux; "Unisci" su due computer e col cloud vero (sul Mac, fra tre dispositivi finti, funziona dal
    2026-12-23). I difetti che ne escono, e le decisioni qui sotto. Per la 1.0 restano anche "Cerca"
-   unico, pausa e cambio della passphrase, accettati il 2026-11-10 e da rivedere dopo due settimane d'uso.
+   unico, pausa (senza, un'influenza azzera i giorni di fila) e cambio della passphrase, confermati dall'autore il 2026-12-24.
 5. **Pulizia di ciò che è pubblico** (chiesta dall'autore il 2026-12-23): dopo il merge in `main` e prima di qualunque pacchetto. Prima
    un piano e una copia completa del repository; niente si cancella e niente si riscrive senza il suo sì.
    - *Rami*: `unisci`, `unisci-spec`, `telefono-onda4` e `telefono-onda5` sono già per intero in `desktop-v1`;
@@ -69,13 +80,24 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
    - *Documenti*: 239 file, 107 già in `docs/superpowers/archive/`, quasi tutti appunti di lavoro in italiano. Decidere che cosa resta
      per chi arriva (in inglese, aggiornato) e che cosa va in archivio; togliere ciò che è superato (`docs/decisions/0001` sostiene
      ancora WPF) e ciò che è personale.
-   - *Pagina*: descrizione e argomenti, README con le immagini, come si contribuisce, come si segnala un problema di sicurezza.
+   - *Pagina*: descrizione e argomenti, README con le immagini, come si contribuisce, come si segnala un problema di sicurezza; via le
+     promesse su AI, marketplace dei plugin e server nostro (autore, 2026-12-24).
 6. **Verso il pubblico**: un numero di versione solo (oggi il computer dice 1.0.0, che è il valore di serie, e il telefono 0.4);
    un'icona per il computer (c'è solo quella del telefono: finestre e collegamenti hanno quella generica del sistema);
    il .NET aggiornato sulla macchina che fa i pacchetti, perché ci finisce dentro (il 2026-12-24 il PC Windows era a 10.0.10, sei
    aggiornamenti di sicurezza indietro);
    pacchetti per Windows e Linux che non chiedano .NET già installato (oggi c'è solo `install-linux.sh`, che lo chiede) e APK firmato
-   con la chiave della pubblicazione; primo avvio per chi non sa niente; revisione di sicurezza.
+   con la chiave della pubblicazione; primo avvio per chi non sa niente; revisione di sicurezza. Tre cose che mancavano da questo elenco
+   (2026-12-24):
+   - **la chiave di firma**: decidere prima dei dati veri se quella di oggi resta anche per la 1.0; cambiarla dopo vuol dire disinstallare;
+   - **la registrazione presso Google**, che può fare solo l'autore (documento, prova di residenza, 25 dollari). Nel 2027 ogni app
+     Android dovrà avere uno sviluppatore verificato, [anche se scaricata da un sito](https://developer.android.com/developer-verification/guides.md.txt):
+     [da gennaio nei grandi negozi, entro marzo negli altri](https://ppc.land/google-wants-a-name-behind-every-android-app-by-march-2027/),
+     poi i download diretti, senza una data. Senza, chi installa passa dalla modalità sviluppatore e da
+     [24 ore d'attesa](https://developer.android.com/developer-verification/guides/faq.md.txt);
+   - **un canale che avvisi degli aggiornamenti**: l'app non va in rete, quindi chi ha la 1.0 non saprebbe mai di una correzione. Sul
+     telefono un negozio di app libere ([IzzyOnDroid](https://izzyondroid.org/docs/general/AppInclusionPolicy/): fino a circa 30 MB, l'APK ne pesa 26);
+     sul computer da decidere, insieme alla firma per Windows.
 7. **Dati protetti e dogfooding** (autore), in parallelo e il prima possibile: le quattro settimane, confermate il 2026-12-23,
    decidono la data. Cominciano il giorno in cui il backup del telefono parte da solo (punto 2). **Sul telefono si riparte da zero**
    (autore, 2026-12-24): le abitudini si ricreano a mano e i dati del PC non ci passano; quelle di prova si cestinano dopo le prove del
@@ -91,12 +113,14 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
 | 4 | **Testa Android** — `Recordum.UI` diventa libreria con due teste (`Recordum.Desktop`, `Recordum.Android`); avvio fuori dal thread UI con la schermata d'attesa; la cornice (barra in basso, pagine, fogli dal basso); portachiavi di Android e impronta | a codice; resta l'avvio sotto i 3 s | l'APK apre la Home dei dati veri; tempo dall'icona alla Home misurato |
 | 5 | **Telefono: registrare tutto** — i cinque tipi, il diario in un campo di testo con la barra, la fotocamera, il timer in background → **★ dogfooding vero**, sul telefono (si riparte da zero: autore, 2026-12-24) | in corso: restano notifica del timer, backup dal telefono, chiusura | il manifesto di `DOGFOODING.md` coperto dal telefono |
 | 6 | **"Unisci"** — sincronizzazione attraverso una cartella: ogni dispositivo scrive il proprio file cifrato e unisce quello dell'altro; lapidi per le cancellazioni. Parte telefono dopo la testa Android | parte computer a codice, da provare a mano | spec approvata; due dispositivi che scrivono e non perdono niente, provato con test |
-| 7 | **In parallelo al dogfooding**: Impostazioni a categorie, backup, diario a tutta finestra, export, grafici del Dettaglio, Statistiche e builder dei grafici (sul telefono si guardano) — poi promemoria (telefono) · **tolleranza della serie e timer di riposo** (GIO-21: oggi si salvano e niente li legge, quindi sono nascosti; decidere cosa fa la tolleranza, farli funzionare, spiegarli in una riga, unità a scelta) · pausa · "Cerca" unico · cambia passphrase | la prima metà a codice sul computer (2026-12-23), da provare a schermo; il resto ☐ | ogni onda: review di branch, CI verde, PNG |
+| 7 | **In parallelo al dogfooding**: Impostazioni a categorie, backup, diario a tutta finestra, export, grafici del Dettaglio, Statistiche e builder dei grafici — poi promemoria (telefono) · pausa · "Cerca" unico · cambia passphrase | la prima metà a codice sul computer (2026-12-23), da provare a schermo; il resto ☐ | ogni onda: review di branch, CI verde, PNG |
 | 8 | **Verso il pubblico** — verità sul core e tempi d'avvio; APK firmato e pacchetti per Windows e Linux; onboarding; revisione di sicurezza; beta | ☐ | i criteri qui sotto |
 
 Dopo due settimane di dogfooding si rivede lo scope con i dati dell'uso vero.
-**Alla 1.1**: riepilogo settimanale, modalità Calendario, "Cosa dice il gruppo", palette dei comandi, cattura rapida
-globale, import CSV, risparmio e "voglia resistita", routine ordinata.
+**Alla 1.1**: per primo un widget nella schermata iniziale del telefono; poi modalità Calendario, "Cosa dice il gruppo", palette dei
+comandi, cattura rapida globale, import CSV, risparmio e "voglia resistita", routine ordinata.
+**Dopo, senza data** (autore, 2026-12-24): tolleranza della serie, timer di riposo e le altre funzioni oggi nascoste (GIO-21); PDF e
+grafici personalizzati sul telefono. **Non più promessi**: marketplace dei plugin, AI, server nostro.
 
 ## Chi esegue
 
@@ -122,14 +146,13 @@ globale, import CSV, risparmio e "voglia resistita", routine ordinata.
 - *Modello*: l'intensità della mappa di un contatore misurato, oggi uguale per 1 L e per 12 L (W2V-5; consiglio: il totale del
   giorno); obiettivo di un'astinenza; se una registrazione aggiunta il giorno dopo debba contare nei giorni di fila di
   partenza; scrittura cronometrata nel diario.
-- *Funzioni nascoste perché non fanno ancora niente*: tolleranza della serie, timer di riposo e richiesta automatica (GIO-21),
-  conto alla rovescia, modelli di export, AI e plugin nelle Impostazioni, cambio della passphrase (F2c-9).
+- *Funzioni nascoste perché non fanno ancora niente*: **dopo la 1.0** (autore, 2026-12-24) tolleranza della serie, timer di riposo e
+  richiesta automatica (GIO-21), conto alla rovescia, modelli di export; il cambio della passphrase (F2c-9) invece entra nella 1.0.
 - *Interfaccia*: nella Home stretta a 340 px i nomi si riducono a due lettere (quattro giorni invece di cinque, orologio
   dell'astinenza senza secondi, o elenco più largo); il cursore di una scala parte dal minimo con "Salva" già acceso; se
-  svuotare le caselle dopo aver registrato; una pagina di riepilogo già pronta nelle Statistiche; obiettivo di un'azione già dal
-  creatore; come si ritira la testa sul telefono, il menu dell'elenco e la conferma rossa (TEL5-20, 25 c/f); un formato solo per
-  le durate (TEL5-19); "Cerca" e "Statistiche" del telefono, che dicono ancora "In arrivo"; un avviso nella Home se i backup del
-  telefono non riescono da giorni (oggi lo dice solo la riga in Impostazioni).
+  svuotare le caselle dopo aver registrato; una pagina di riepilogo già pronta anche nelle Statistiche del computer; obiettivo di
+  un'azione già dal creatore; come si ritira la testa sul telefono, il menu dell'elenco e la conferma rossa (TEL5-20, 25 c/f); un formato
+  solo per le durate (TEL5-19); com'è fatto l'avviso nella Home quando i backup del telefono non riescono da giorni.
 - *Pubblicazione*: onboarding, pacchetti, numero di versione.
 
 Ancora valide: D2 (niente promemoria prima del dogfooding), D3 (su Linux lo sblocco dal portachiavi), D4 (merge in
