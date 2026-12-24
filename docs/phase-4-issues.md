@@ -13,7 +13,9 @@
 > finding di F1 (`F1-*`) sono nella sezione "Onda F1". **Quando una voce cambia stato, si aggiorna anche questo indice.**
 
 **Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centocinquantacinque difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
-su Windows e Linux con la sezione 6 della checklist; aperto **DSK-156**, l'icona che manca · `reported`. Le cose minori rimandate (M1…M41) sono in fondo a
+su Windows e Linux con la sezione 6 della checklist; aperti **DSK-157**, un avvio interrotto che blocca
+tutti quelli dopo · `verified`, piano pronto; **DSK-158**, un ripristino interrotto su Windows · `reported`; **DSK-156**, l'icona che manca ·
+`reported`. Le cose minori rimandate (M1…M41) sono in fondo a
 `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
 **Prima del dogfooding — quel che resta del lotto P-6** (F0-Y1 = A5, W2V-10…15 e F0-M5 sono `fixed`, W2V-20 dall'onda "Giornata")
@@ -3229,3 +3231,11 @@ scelte (S1…S223) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decis
   (`50bc57fb`)
 - **DSK-156** · `reported` · L'app per computer non ha un'icona: finestra, barra delle applicazioni e collegamenti hanno quella generica del
   sistema. Il telefono ce l'ha. Serve prima dei pacchetti.
+- **DSK-157** · `verified` (2026-12-24, misurato su un database finto, non ancora sul telefono) · **Chiudere l'app mentre prepara il database
+  la blocca per sempre.** EF scrive un lucchetto (`__EFMigrationsLock`) a ogni `MigrateAsync`, anche se non c'è niente da migrare, e lo aspetta
+  senza scadenza: ucciso il processo in cinque momenti diversi, l'avvio dopo è rimasto in attesa 5 volte su 5. I dati restano integri: tolto il
+  lucchetto si aprono. Piano: `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md`. Finché non è corretto, sul telefono si lascia l'app
+  aperta fino alla Home.
+- **DSK-158** · `reported` (2026-12-24, letto nel codice, non provato) · Su Windows, se l'app muore fra i due spostamenti con cui un ripristino
+  scambia i file, l'avvio dopo non trova il database e ne crea uno vuoto: `ReconcileOrphans` recupera `recordum.db.old` solo se c'è il salt,
+  che con la chiave di Windows non esiste. I dati restano in `recordum.db.old`, che il ripristino successivo cancella.

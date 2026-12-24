@@ -60,7 +60,9 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
 3. **Telefono, quel che una 1.0 deve avere** (discusso il 2026-11-10, ribadito il 2026-12-23, completato con l'autore il 2026-12-24). In
    quest'ordine:
    - **una copia dei dati prima di ogni migrazione**, anche sul computer: oggi `CoreInitializer` migra senza (era E17 del piano di
-     luglio). Serve **prima** che comincino i dati veri, perché in quelle settimane l'app si aggiorna spesso;
+     luglio). Serve **prima** che comincino i dati veri, perché in quelle settimane l'app si aggiorna spesso. Piano scritto il 2026-12-24,
+     **attende l'ok dell'autore**: `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md`. Chiude anche DSK-157, più grave: chiudere
+     l'app mentre prepara il database la blocca per sempre. Finché non è corretto, sul telefono si lascia l'app aperta fino alla Home;
    - **"Unisci"**, prima fra le funzioni perché è quella che può fare più danni ai dati (piano da scrivere: file scelti dal selettore,
      non una cartella; il motore è lo stesso del computer);
    - **un primo avvio meno duro**: oggi chiede subito una passphrase di 12 caratteri e nessuno propone il backup; la Home avvisa se i
