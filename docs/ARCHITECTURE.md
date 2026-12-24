@@ -48,6 +48,9 @@ with every key in `Security/CipherPragmas`). Highlights:
   `dotnet ef migrations add <Name> --project src/Recordum.Data --startup-project src/Recordum.Data`,
   and verify the generated SQL against the schema docs before applying. The generated
   `*.Designer.cs` / `*ModelSnapshot.cs` files are **never** hand-edited (a repo hook enforces this).
+- **`DatabaseUpdater`** applies them at startup, to a copy that replaces the database in a single rename once it is complete.
+  The previous file stays in the backups folder (`pre-update-*`, the last two). When nothing is pending `MigrateAsync` is not
+  called at all: EF writes a lock row on every call and waits for it forever, so a killed process would block every later start.
 - **`TimestampInterceptor`** auto-populates `CreatedAt` / `UpdatedAt` / `UpdatedAtMs` (and plugin
   provenance) on save, so services don't set timestamps by hand.
 - **Soft delete** is a global query filter on `HabitNode` (`DeletedAt == null`). Use
@@ -265,6 +268,8 @@ while adapting navigation, storage pickers, security, and lifecycle to Android.
     after the first in the same process calls `PhoneStartupHost.RebuildShell()` so a recreated
     activity gets a fresh `PhoneShell` over the same `HomeViewModel`, `TimerStatusBarViewModel`,
     `AppLockViewModel`, and services (disposing the old shell and any pushed page scopes).
+  - Startup runs once per process: if it failed, leaving the app ends the process (`MainActivity.OnStop`), so opening it
+    again really tries again.
   - After a database restore, `AndroidApplicationLifetime.Shutdown()` starts `RestartActivity` in an
     isolated `:restart` process (where `RecordumAndroidApplication` sets `Head = null` to avoid
     acquiring `DataDirectoryLock`), kills the main PID, and relaunches `MainActivity`.

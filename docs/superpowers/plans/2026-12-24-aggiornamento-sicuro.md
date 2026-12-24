@@ -1,7 +1,7 @@
 # Aggiornare l'app senza rischiare i dati
 
-> **Stato**: scritto il 2026-12-24, **attende l'ok dell'autore**. È il primo punto di «quel che una 1.0 deve avere» (`docs/ROADMAP.md`, punto 3)
-> e va in uso **prima** che comincino i dati veri. Chiude anche DSK-157.
+> **Stato**: approvato dall'autore il 2026-12-24 con le tre decisioni qui sotto, e scritto lo stesso giorno (Task 1–3). Resta la prova sul
+> Galaxy (Chiusura, punto 2). È il primo punto di «quel che una 1.0 deve avere» (`docs/ROADMAP.md`, punto 3). Chiude anche DSK-157.
 
 ## Perché
 
@@ -31,7 +31,7 @@ reinstallare e ripristinare un backup.
 - Prima di ogni aggiornamento dei dati resta una copia di com'erano.
 - Negli altri giorni non si vede niente, e l'avvio salta un passaggio (76 → 5 ms sul PC; sul Galaxy è da misurare).
 
-## Decisioni da confermare
+## Decisioni (confermate il 2026-12-24)
 
 1. **Senza spazio non si aggiorna.** Serve libero il triplo del database (due copie e il lavoro della migrazione). Se non c'è, l'app non tocca niente
    e dice quanto spazio serve. L'alternativa è aggiornare senza copia: sconsigliata.
@@ -69,11 +69,15 @@ tornare indietro: non c'è un «tornare indietro» che possa fallire.
 | `src/Recordum.Core/Errors/` | nuovo: `DatabaseUpdateException`, col motivo (spazio e byte che servono, oppure non riuscito) |
 | `src/Recordum.Presentation/Bootstrap/CoreInitializer.cs` | usa `DatabaseUpdater`; i trigger della sync restano dove sono, sul database vero |
 | `src/Recordum.Presentation/Bootstrap/RecordumServiceCollectionExtensions.cs` | registrazione |
-| `src/Recordum.Presentation/Bootstrap/BackupSchedulerHost.cs` | `FindLeftovers` raccoglie anche i file di lavoro rimasti (`.update-new-*`) |
+| `src/Recordum.Presentation/Bootstrap/StartupFailure.cs` | nuovo: che cosa dire quando l'avvio si ferma |
+| `src/Recordum.UI/Phone/PhoneStartupHost.cs`, `src/Recordum.Android/MainActivity.cs` | sul telefono «riapri Recordum» riparte davvero |
 | `src/Recordum.UI/Bootstrap/AppStartup.cs` | scritta d'attesa e messaggi d'errore |
-| `Strings` (tre file, da shell) | tre stringhe |
+| `src/Recordum.UI/Diagnostics/CrashLoggerAdapter.cs` | nel registro, inizio e fine di un aggiornamento: uno interrotto lascia almeno l'inizio |
+| `Strings` (tre file, da shell) | quattro stringhe |
 
 ## Task 1 — Un avvio interrotto non blocca quelli dopo
+
+- [x] Fatto 2026-12-24 (Claude): due prove rosse col codice di prima (in attesa dopo 30 s), verdi adesso.
 
 Prove, rosse col codice di oggi:
 - database aggiornato con un lucchetto abbandonato: l'avvio arriva in fondo;
@@ -84,8 +88,12 @@ torna rosso.
 
 ## Task 2 — Si lavora su una copia, e quella di prima resta
 
+- [x] Fatto 2026-12-24 (Claude): 17 prove; ogni pezzo della correzione, tolto apposta, ne fa diventare rossa almeno una. Un aggiornamento non
+  riuscito non lascia copie fra i backup: sarebbero doppioni del database che c'è, uno per tentativo.
+
 Il file di lavoro si chiama `.update-new-<guid>.db`, come `.restore-new-*` del ripristino. La copia di sicurezza va nella cartella dei backup come
-`pre-update-<schema>-<data e ora>.db`, scritta prima con un nome provvisorio.
+`pre-update-<data e ora>-schema-<schema>.db` (la data davanti: in ordine di nome sono in ordine di tempo), scritta prima con un nome provvisorio.
+I file di lavoro rimasti li toglie `DatabaseUpdater` stesso prima di cominciare, così non occupano lo spazio che sta per controllare.
 
 Prove:
 - da schema 2.19: il database arriva allo schema di oggi; la copia di sicurezza è identica all'originale byte per byte e si apre con la stessa chiave;
@@ -98,7 +106,9 @@ Prove:
 - terzo aggiornamento: restano due copie; i backup dell'utente e i `pre-restore-*` non si toccano.
 
 Trappole:
-- un `-journal` lasciato da un processo morto: prima si legge il database (SQLite lo annulla), poi si copia;
+- un `-journal` o un `-wal` (su Windows EF crea i database in WAL) lasciato da un processo morto: prima si legge il database, che lo rimette a
+  posto, poi si chiudono le connessioni e si copia;
+- a un database nuovo non si tocca il lucchetto: aprirlo prima di EF gli toglierebbe il modo di scrittura WAL;
 - `SqliteConnection.ClearAllPools()` prima dello scambio, o su Windows il file risulta occupato;
 - il file di lavoro sta accanto al database, non in `TempDirectory`: il rinomina è un colpo solo se il disco è lo stesso;
 - l'indirizzo si cambia sul contesto già creato dalla factory, così restano chiave, orologio e trigger. La factory non è in pool: se un giorno lo
@@ -106,11 +116,16 @@ Trappole:
 
 ## Task 3 — Dirlo a chi aspetta
 
+- [x] Fatto 2026-12-24 (Claude): testi, prove e immagini (`phone-startup-*`). Guardandole è uscito che sul telefono «riapri Recordum» non bastava:
+  l'avvio gira una volta per processo e si rivedeva lo stesso errore. Ora, se l'avvio è fallito, uscendo dall'app il processo si chiude. Non provato
+  sul telefono: non c'è un modo innocuo di far fallire l'avvio là.
+
 | Chiave | Italiano | Inglese |
 |---|---|---|
 | `Startup.Waiting.Updating` | Aggiorno i tuoi dati. Non chiudere l'app. | Updating your data. Please keep the app open. |
 | `Startup.Update.NoSpace` | Per aggiornare i tuoi dati servono {0} liberi. Fai un po' di posto e riapri Recordum: i dati sono rimasti com'erano. | Updating your data needs {0} of free space. Make some room and open Recordum again: your data has not been changed. |
 | `Startup.Update.Failed` | L'aggiornamento dei dati non è riuscito. I tuoi dati sono rimasti com'erano: riapri Recordum per riprovare. | Your data could not be updated. It has not been changed: open Recordum again to retry. |
+| `Startup.Update.DiskFull` | Lo spazio non è bastato per aggiornare i tuoi dati. Fai un po' di posto e riapri Recordum: i dati sono rimasti com'erano. | Space ran out while updating your data. Make some room and open Recordum again: your data has not been changed. |
 
 Prove: la scritta d'attesa compare solo quando c'è da aggiornare; i due errori arrivano alla schermata giusta su computer e telefono; l'ordine
 documentato dei passi d'avvio non cambia. Immagini delle due schermate del telefono da guardare con l'autore.
@@ -118,6 +133,10 @@ documentato dei passi d'avvio non cambia. Immagini delle due schermate del telef
 ## Chiusura
 
 1. `py -3 tools\suite.py`, push, CI verde; revisione di un altro modello sull'intero blocco.
+   - [x] Revisione di agy (Hydrogen xhigh, sola lettura) il 2026-12-24: nessun modo di perdere dati, un punto medio e quattro bassi. Corretti: se il
+     disco si riempie a metà il messaggio non dà più una cifra falsa; i file di lavoro che non si potevano cancellare vanno via all'avvio dopo; lo
+     spazio si conta sul database col suo `-wal`; la registrazione è esplicita. Lasciato: se l'aggiornamento fallisce mentre l'app è in secondo
+     piano, tornandoci si legge quell'errore, ed è vero.
 2. **Sul Galaxy**, con dati di prova: si ripristina il backup vecchio (`…-1525.recbak`, schema 2.21), così l'avvio dopo deve aggiornare davvero, e lo si
    interrompe apposta a metà. Poi la misura dell'avvio, prima e dopo.
 3. DSK-157 passa a `fixed`; `verified-fixed` dopo il Galaxy.

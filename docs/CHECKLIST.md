@@ -87,6 +87,13 @@ password) fuori dal PC.
   - [ ] col blocco immediato acceso, il secondo selettore si apre lo stesso e la scelta riesce;
   - [ ] il giorno dopo il backup è partito da solo: **è il primo giorno delle quattro settimane**.
 
+**Aggiornamento dei dati** (DSK-157, `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md`). Serve un database di uno schema prima: quello che
+c'è adesso sul telefono, o il backup fatto prima di aggiornare l'app.
+
+  - [ ] alla prima apertura si legge «Aggiorno i tuoi dati», poi la Home con le abitudini di prima;
+  - [ ] chiusa l'app a metà dell'aggiornamento, quella dopo si apre lo stesso e i dati ci sono;
+  - [ ] negli altri giorni quella scritta non si vede, e l'avvio non è più lento di prima.
+
 **Backup a blocchi** (`.recbak` v2, `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`): provato sul PC, mai sul telefono, dove
 cifratura e spazio libero passano da altre librerie. Dopo i punti qui sopra, e con un backup fatto **prima** di aggiornare l'app:
 

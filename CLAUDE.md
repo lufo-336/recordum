@@ -93,7 +93,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 - **Migrazioni**: `dotnet ef migrations add <Nome> --project src/Recordum.Data --startup-project src/Recordum.Data`
   (startup = Data). Nel file generato aggiungere `#pragma warning disable CA1861` dopo `#nullable disable`. Un
   bump di `schema_version` tocca 8 riferimenti nei test, nomi dei metodi compresi. Mai editare a mano `*.Designer.cs` e
-  `*ModelSnapshot.cs` di EF.
+  `*ModelSnapshot.cs` di EF. All'avvio le applica `DatabaseUpdater`, su una copia che poi prende il posto del database: mai
+  `MigrateAsync` diretto nell'app. EF mette un lucchetto nel database a ogni chiamata, anche a vuoto, e lo aspetta senza scadenza (DSK-157).
 
 ## 6. Sicurezza e dati dell'utente
 
@@ -124,6 +125,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 - Test che confrontano etichette localizzate: fissare la cultura (in inglese alcune etichette coincidono con l'enum). La CI gira
   in inglese americano, il PC Windows in italiano: Presentation deve passare in tutte e due (`tools/suite.py veloci` lo fa).
 - Su Windows, per leggere un file che SQLite tiene aperto: `FileShare.ReadWrite`.
+- Una classe che chiama `SqliteConnection.ClearAllPools()`, o fa girare l'avvio, sta in una raccolta senza parallelismo (`SqlCipherPoolCollection`,
+  `SqlitePoolCollection`): può far sparire la connessione che un'altra prova sta aprendo (`ObjectDisposedException`, misurato). Meglio `ClearPool`.
 - Test che dipendono da DPAPI: `[Trait("Category", "WindowsOnly")]`; su Linux `--filter "Category!=WindowsOnly"`.
 - Filtri `dotnet test` per **nome di classe**, e controllare il totale eseguito: un filtro vuoto sembra verde.
 - Quando cambia una firma, l'elenco dei chiamanti lo dà il compilatore, non un `grep`: un `new(...)` senza tipo li nasconde.
