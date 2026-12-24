@@ -114,6 +114,17 @@ altre librerie, quindi le prove sul PC non bastano.
   - [ ] uno del PC si apre sul telefono;
   - [ ] ripristinato il backup sbagliato, si può tornare ai dati di prima (oggi no: TEL5-38).
 
+**Notifica del timer** (Task 8 di `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`; prima si installa l'app nuova). Sul PC si prova quando
+compare e quando sparisce; come si vede e che cosa fa Android, solo qui.
+
+  - [ ] aperta l'app senza timer, nessuna richiesta; avviato il primo timer, Android chiede il permesso delle notifiche;
+  - [ ] detto sì, la notifica c'è: nome dell'abitudine, cronometro uguale a quello dell'app, nessun suono;
+  - [ ] a schermo bloccato si vede; coi contenuti delicati nascosti dice solo «Un timer è in corso»;
+  - [ ] in pausa il tempo si ferma, ripreso riparte da lì; due timer, due notifiche; fermato il timer, la sua sparisce;
+  - [ ] chiusa l'app dalle recenti, la notifica resta e il tempo va avanti; toccandola si apre quell'abitudine, dopo l'impronta se serve;
+  - [ ] riavviato il telefono, torna appena si apre Recordum;
+  - [ ] detto no al permesso, il timer funziona lo stesso e la domanda non torna.
+
 ## 6. Desktop verso la v1.0 — su Windows **e** su Linux (branch `desktop-v1`)
 
 Tutto ciò che segue è provato nei test e nell'app sul Mac. Su Windows il 2026-12-24 un programma ha aperto l'app vera e fatto le strade

@@ -1021,5 +1021,19 @@ automatiche, che non hanno una tastiera, erano verdi. Senza rete il file resta s
 dice di aprire Drive. E una promessa scritta nell'app va seguita fino in fondo: la copia di sicurezza prima di un ripristino c'è davvero, ma sul
 telefono nessuno può raggiungerla (TEL5-38).
 
+*Una seconda revisione* dell'aggiornamento, la sera, con un altro modello: niente di grave, ma due difetti bassi che valeva la pena di togliere
+(DSK-160, un database pieno preso per nuovo; TEL5-39, il blocco che si alzava da solo). Nessuno dei due si vedeva usando l'app.
+
 *Non consegnato*: il backup che parte da solo il giorno dopo; tre prove del ripristino (un file di versione 1, uno tagliato a metà, uno fatto dal
-PC); TEL5-37 e TEL5-38.
+PC); TEL5-38.
+
+## La notifica del timer (2026-12-24, branch `telefono-backup`)
+
+Task 8 di `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`. Il lato Android è di Antigravity (Sonnet), che
+aveva scritto anche una prima stesura della logica; prove, testi, riallineamento e apertura dopo lo sblocco sono di Claude.
+
+*Cosa*: finché un timer corre, sul telefono c'è una notifica col nome dell'abitudine e il cronometro, anche ad app chiusa; in pausa il tempo si ferma;
+toccandola si apre quell'abitudine, dopo lo sblocco se serve. Il permesso si chiede al primo timer, non all'apertura. Il cronometro lo disegna
+Android, quindi l'app non deve restare sveglia per farlo.
+
+*Non consegnato*: come si vede davvero, sul Galaxy (`docs/CHECKLIST.md` §5).

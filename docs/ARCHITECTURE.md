@@ -275,6 +275,11 @@ while adapting navigation, storage pickers, security, and lifecycle to Android.
     `AppLockViewModel`, and services (disposing the old shell and any pushed page scopes).
   - Startup runs once per process: if it failed, leaving the app ends the process (`MainActivity.OnStop`), so opening it
     again really tries again.
+  - A running timer has a notification. `TimerNotifications` (`Recordum.UI`, no Android in it) reads `active_timer` again on timer,
+    habit and merge events, at startup and on every resume, one pass at a time, and tells `ITimerNotifier` what to show; a read that
+    fails changes nothing. `AndroidTimerNotifier` posts one silent notification per habit (its tag is the habit id), with a chronometer
+    that Android draws: no foreground service, nothing of ours runs while the app is closed. A tap carries `recordum://timer/{id}`,
+    which `MainActivity` hands to `PhoneStartupHost.OpenHabitWhenReady`: it waits for the Home and for the lock.
   - After a database restore, `AndroidApplicationLifetime.Shutdown()` starts `RestartActivity` in an
     isolated `:restart` process (where `RecordumAndroidApplication` sets `Head = null` to avoid
     acquiring `DataDirectoryLock`), kills the main PID, and relaunches `MainActivity`.

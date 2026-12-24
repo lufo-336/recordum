@@ -832,6 +832,13 @@ coordinamento con `LockOverlay`; mai agy senza guida su Android OS).
 **Fermarsi e salire:** la notifica viene rimossa al primo riallineamento dopo un errore transitorio, si chiede
 `POST_NOTIFICATIONS` all'avvio anziché al primo timer, oppure il tocco a app bloccata apre l'abitudine prima dello sblocco.
 
+> **Com'è stato fatto** (2026-12-24, Claude e agy). Stesso comportamento, meno pezzi di quelli elencati qui sotto: `TimerNotification` (che cosa
+> dice), `TimerNotifications` (quando e per chi: sta in `Recordum.UI`, provata con una tendina finta), `ITimerNotifier` con
+> `AndroidTimerNotifier` (solo ciò che è di Android) e `PhoneStartupHost.OpenHabitWhenReady` al posto del router. Deciso scrivendolo: le notifiche
+> si distinguono dal **tag**, che è l'id dell'abitudine, e non da un numero calcolato che due abitudini potrebbero avere uguale; a chi nasconde i
+> contenuti delicati la schermata di blocco dice «Un timer è in corso», senza il nome; si riallinea anche se l'abitudine cambia nome, va nel
+> cestino o arriva da un'unione; «Recordum · in corso» non c'è, perché il nome dell'app lo mette già Android.
+
 **Files:**
 - Create: `src/Recordum.UI/Phone/TimerNotificationPlanner.cs` (**nuovo** — logica pura `net10.0`: calcolo di
   `NotificationId` stabile per abitudine, `ChronometerWhenUtcMs = StartedAtMs + AccumulatedPausedMs`, stato in pausa,
@@ -894,24 +901,24 @@ public sealed class NotificationNavigationRouter // nuovo: Review Focus 3
   con data URI `recordum://timer/{habitNodeId}` così due timer contemporanei non si scambiano l'intent; `OnCreate` e
   `OnNewIntent` alimentano `NotificationNavigationRouter`.
 
-- [ ] **Step 1: test rossi** (`TimerNotificationPlannerTests`): due `ActiveTimer` danno `NotificationId` distinti e stabili;
+- [x] **Step 1: test rossi** (2026-12-24: `TimerNotificationsTests` e `PhoneOpenFromNotificationTests`, 17 rossi prima del codice) (`TimerNotificationPlannerTests`): due `ActiveTimer` danno `NotificationId` distinti e stabili;
   `AccumulatedPausedMs = 180_000` sposta `ChronometerWhenUtcMs` in avanti di 180 s così il netto coincide con l'elapsed;
   timer in pausa produce `IsPaused = true` e testo `PausedElapsedDisplay` congelato; `OrphanNotificationIds` trova solo gli
   id attivi non più presenti in `active_timer`. `NotificationNavigationRouterTests` (Review Focus 3): un intent arrivato prima
   di `MainReady` aspetta, mentre `isLocked == true` aspetta e non naviga ancora, appena `!isLocked` naviga **una volta sola**
   su `habitNodeId`, chiamate duplicate di `TryDispatchAsync` non riaprono la pagina.
-- [ ] **Step 2:** implementare `TimerNotificationPlanner`, `NotificationNavigationRouter`, `AndroidTimerNotificationCoordinator`,
+- [x] **Step 2** (2026-12-24)**:** implementare `TimerNotificationPlanner`, `NotificationNavigationRouter`, `AndroidTimerNotificationCoordinator`,
   collegare eventi/riconciliazione in `AndroidHead.OnMainServicesReady`/`MainActivity` (`OnCreate`, `OnNewIntent`, `OnResume`,
   `OnRequestPermissionsResult`), `PhoneStartupHost` (`IsMainReady`, `IsLocked`, `LockStateChanged`), aggiungere
   `POST_NOTIFICATIONS` in `AndroidManifest.xml` e relativo controllo in `scripts/android/check-manifest.sh`.
-- [ ] **Step 3:** build Android + `check-manifest.sh` verde. **Sul Galaxy** (Backup ora + `install-phone.sh`, app nuova o
+- [ ] **Step 3:** build Android + `check-manifest.sh` verde (fatto il 2026-12-24); **resta il Galaxy**, `docs/CHECKLIST.md` §5. **Sul Galaxy** (Backup ora + `install-phone.sh`, app nuova o
   permesso revocato con `pm revoke`): aprire app senza timer → nessun riquadro permessi; premere `▶` su una sessione →
   chiede permesso notifica, comparsa notifica fissa col cronometro uguale alla barra; bloccare schermo → visibile senza suono
   come schermo 5; mettere in pausa → notifica si ferma sul tempo congelato; `am kill io.github.lufo336.recordum` → la
   notifica resta; tocco sulla notifica → riapre e spinge la pagina dell'abitudine (anche dietro il velo `"Blocca di nuovo"`,
   dopo lo sblocco!); `am force-stop` toglie la notifica → riaprire l'app la riallinea subito dal DB; premere `■` → la
   notifica sparisce.
-- [ ] **Step 4:** commit `feat(android): notifica fissa del timer con riallineamento e apertura da intent`.
+- [x] **Step 4:** commit `feat(android): notifica fissa del timer con riallineamento e apertura da intent`.
 
 ---
 

@@ -137,6 +137,10 @@ documentato dei passi d'avvio non cambia. Immagini delle due schermate del telef
      disco si riempie a metà il messaggio non dà più una cifra falsa; i file di lavoro che non si potevano cancellare vanno via all'avvio dopo; lo
      spazio si conta sul database col suo `-wal`; la registrazione è esplicita. Lasciato: se l'aggiornamento fallisce mentre l'app è in secondo
      piano, tornandoci si legge quell'errore, ed è vero.
+   - [x] Seconda revisione, con Opus di agy, lo stesso giorno: niente di grave, quattro punti bassi, tutti veri. Corretti due: un database pieno ma
+     senza la storia delle migrazioni veniva preso per nuovo e rifatto da capo (DSK-160), e il blocco si alzava da solo se il telefono si addormentava
+     mentre controllava la passphrase (TEL5-39). Il terzo era un commento impreciso. Lasciato: se l'app muore nei pochi millisecondi fra la copia di
+     riserva e lo scambio, le due copie tenute sono dello stesso database e si perde quella di due aggiornamenti fa.
    - [x] Provato con l'app vera su Windows il 2026-12-24 (cartella di prova, dati finti, da schema 2.21): processo ucciso dopo 0, 60, 150 e 300 ms
      dall'inizio dell'aggiornamento, quattro volte su quattro il database era quello di prima e l'app si è riaperta in meno di 3 s con tutto dentro,
      una copia fra i backup e nessun avanzo. Anche due primi avvii uccisi a metà ripartono da capo.

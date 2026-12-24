@@ -1,4 +1,4 @@
-﻿# Recordum — Fase 4 issue tracker
+# Recordum — Fase 4 issue tracker
 
 > **Scopo**: lista vivente dei bug e delle rifiniture aperte in Fase 4. Sostituisce le sezioni "Bloccanti / Rifinitura" che erano in `CLAUDE.md` §7. CLAUDE.md mantiene solo il pointer.
 >
@@ -14,7 +14,7 @@
 
 **Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centocinquantasei difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
 su Windows e Linux con la sezione 6 della checklist. **DSK-157** (un avvio interrotto bloccava tutti quelli dopo) è `verified-fixed`, provato sul
-Galaxy il 2026-12-24. Aperti **DSK-158**, un ripristino interrotto su Windows · `reported`; **DSK-159**, i dati di una versione più nuova ·
+Galaxy il 2026-12-24. **DSK-160** (un database pieno preso per nuovo) è `fixed`. Aperti **DSK-158**, un ripristino interrotto su Windows · `reported`; **DSK-159**, i dati di una versione più nuova ·
 `reported`; **DSK-156**, l'icona che manca · `reported`. Le cose minori rimandate (M1…M41) sono in fondo a
 `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
@@ -26,7 +26,7 @@ Galaxy il 2026-12-24. Aperti **DSK-158**, un ripristino interrotto su Windows ·
   riparta dopo `Clear()` · `reported`
 - **R9-M1…M8** — i minori della review di R9 · `reported`
 
-**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-9/14/15/16/28 `verified-fixed` il 2026-12-15 · TEL5-4, TEL5-17…25 e TEL5-29 `reported` · TEL5-27 (orari in UTC) `verified-fixed` il 2026-12-24 · TEL5-26 (backup automatico) `fixed` il 2026-12-24, sul Galaxy provato in parte (`docs/CHECKLIST.md` §5) · TEL5-30 (campi bassi) `fixed`, da provare sul Galaxy · TEL5-31 (uscire durante «Prova adesso»), **TEL5-33 (la tastiera cambiava le passphrase sotto i pallini)**, TEL5-34 (l'impronta che non tornava) e TEL5-35 (registro doppio) `verified-fixed` il 2026-12-24 · TEL5-32 (pagina aperta che non si aggiorna), TEL5-36 (appunti per la valutazione di UI e UX), TEL5-37 (nessuna traccia di un «Prova adesso» non riuscito) e **TEL5-38 (la copia di sicurezza di un ripristino non si raggiunge)** `reported`
+**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-9/14/15/16/28 `verified-fixed` il 2026-12-15 · TEL5-4, TEL5-17…25 e TEL5-29 `reported` · TEL5-27 (orari in UTC) `verified-fixed` il 2026-12-24 · TEL5-26 (backup automatico) `fixed` il 2026-12-24, sul Galaxy provato in parte (`docs/CHECKLIST.md` §5) · TEL5-30 (campi bassi) `fixed`, da provare sul Galaxy · TEL5-31 (uscire durante «Prova adesso»), **TEL5-33 (la tastiera cambiava le passphrase sotto i pallini)**, TEL5-34 (l'impronta che non tornava) e TEL5-35 (registro doppio) `verified-fixed` il 2026-12-24 · TEL5-32 (pagina aperta che non si aggiorna), TEL5-36 (appunti per la valutazione di UI e UX) e **TEL5-38 (la copia di sicurezza di un ripristino non si raggiunge)** `reported` · TEL5-37 (nessuna traccia di un «Prova adesso» non riuscito) e TEL5-39 (il blocco che si alzava da solo) `fixed` il 2026-12-24
 
 **Trovati in F1 (sezione "Onda F1")**
 - **F1-PERF1** — la Home con 300 righe: era ≈ 3,8 s a caldo contro il budget di 500 ms (E9/E20); ora ≈ 115 ms in
@@ -2932,7 +2932,8 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   alle 12:43 → riga «12:43 · 30:00» (12:43–13:13). Una durata aggiunta dopo il fatto dovrebbe finire adesso
   (12:13–12:43). In lista le sessioni nate da +1 o dal foglio mostrano solo l'inizio («12:35»), quelle del cronometro
   l'intervallo («12:36–12:36»). Il segnaposto «HH:mm» è tecnico.
-- **TEL5-19 — la durata ha cinque formati** · `reported` · testa «30 min» / «14 s», lista «30:00» / «0:14» (30:00 si legge
+- **TEL5-19 — la durata ha cinque formati** · `reported` · **al 2026-12-24** campo, testa e Cronologia sono già in parole (TEL5-17, TEL5-20);
+  restano l'elenco delle sessioni («0:14»), la riga Home («2 · 14s», «4h10») e il totale di un contatore di tempo senza unità («12:00») · com'era: testa «30 min» / «14 s», lista «30:00» / «0:14» (30:00 si legge
   come un orario), riga Home «2 · 14s» (senza spazio), campo «30:00», striscia «09:10». Da decidere un formato unico.
 - **TEL5-20 — Cronologia del contatore a sessioni senza durate** · `in-progress` (2026-12-17: **fixed** la durata in parole «· 30 min» e l'intervallo «12:13–12:43» sulle righe della Cronologia e del giorno scelto (`CompletionRowViewModel.DurationLabel`/`TimeLabel`, fa89e516); **fixed** il selettore del periodo su una riga a 360 px (margine dei segmenti 7 invece di 11, misurato: nessuna etichetta tagliata); «Dal… al…» **non riprodotto** a 360 px in headless — bottone, «Oggi» e riquadro delle date entrano — probabile carattere di sistema più grande sul Galaxy, da guardare lì; **resta** la testa della pagina che non si ritira (da decidere: come si ritira) ·  il giorno elenca solo gli orari (12:36,
   12:35) e la lista «Cronologia» «Lun 14 Dic 02:24» due volte, senza durata; la testa della pagina non si ritira, quindi
@@ -3016,15 +3017,22 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   passphrase sbagliata si legge ancora «Passphrase errata o file di backup danneggiato», anche se per un file della versione 2 Recordum sa
   distinguere i due casi; (i) in Cronologia una voce del diario non si apre e non dice che ha una foto: la foto si vede solo in «Diario»,
   scegliendo quel giorno.
-- **TEL5-37 — «Prova adesso» che non riesce non lascia traccia nel registro** · `reported` (2026-12-24, visto sul Galaxy) · la pagina
-  dice che cosa non va, ma il motivo vero (l'eccezione) lo scrive solo il giro automatico, `BackupSchedulerHost`; un commento in
-  `BackupSettingsViewModel.TryNowAsync` dà per scontato che ci sia. Senza, un guasto raccontato da un utente non si può capire.
+- **TEL5-37 — «Prova adesso» che non riesce non lascia traccia nel registro** · `fixed` (2026-12-24, visto sul Galaxy) · la pagina
+  diceva che cosa non andava, ma il motivo vero (l'eccezione) lo scriveva solo il giro automatico, `BackupSchedulerHost`: un guasto raccontato
+  da un utente non si poteva capire. Ora lo scrive anche `BackupSchedulerRunnerAdapter`, che sta fra il pulsante e il backup, su computer e
+  telefono. Un backup annullato non è un guasto e non lascia niente. Prove: `BackupSchedulerRunnerAdapterTests`, rossa prima della correzione.
 - **TEL5-38 — sul telefono la copia di sicurezza di un ripristino non si raggiunge** · `reported` (2026-12-24, visto sul Galaxy e letto nel
   codice) · **dati** · prima di ripristinare Recordum salva i dati di adesso in `pre-restore-*.recbak`, e la pagina lo promette. Sul telefono
   però quel file sta nella cartella privata dell'app: nessuna schermata lo mostra né lo apre, e la sua riga di cronologia è scritta nel
   database che viene sostituito. Chi ripristina il backup sbagliato non può tornare indietro. In più quelle copie non si tolgono mai, e con le
-  foto vere pesano. Sul computer manca la stessa riga, ma la cartella si apre. **Da decidere con l'autore**, su un'immagine: consiglio una voce
-  in Dati e backup per tornare a com'era prima dell'ultimo ripristino, tenendo solo le ultime due copie come fa l'aggiornamento.
+  foto vere pesano. Sul computer manca la stessa riga, ma la cartella si apre. **Da decidere con l'autore**, l'immagine è pronta (2026-12-24):
+  **A**, consigliata, una voce «Torna a prima del ripristino» sotto «Ripristina», che c'è solo se la copia c'è e chiede solo la passphrase di
+  quel ripristino; **B**, una riga della cronologia con «Riprendi…». In tutte e due le copie durano 30 giorni, non «le ultime due»: chi prova
+  tre backup sbagliati di fila perderebbe proprio quella buona.
+- **TEL5-39 — il blocco si alzava da solo se il telefono si addormentava controllando la passphrase** · `fixed` (2026-12-24, trovato dalla
+  seconda revisione di DSK-157, prova rossa prima della correzione) · scritta la passphrase giusta e spento subito lo schermo, Android può fermare il
+  controllo a metà e finirlo ore dopo, al rientro: l'app si apriva a chi aveva in mano il telefono in quel momento. Ora il tempo passato fuori conta
+  come in ogni altro rientro, e si richiede l'impronta.
 
 ## Desktop verso la v1.0 (`DSK-*`, 2026-12-22/23, branch `desktop-v1`)
 
@@ -3282,3 +3290,7 @@ scelte (S1…S223) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decis
 - **DSK-159** · `reported` (2026-12-24, letto nel codice, non provato) · Una versione vecchia dell'app apre senza dire niente i dati di una più
   nuova, e ci scrive senza conoscere ciò che è cambiato. Il ripristino di un backup invece lo rifiuta. Succede solo sul computer, tenendo due
   versioni sulla stessa cartella: Android non lascia installare una versione più vecchia.
+- **DSK-160** · `fixed` (2026-12-24, trovato dalla seconda revisione di DSK-157, prova rossa prima della correzione) · **dati** · Un database pieno
+  ma senza la storia delle migrazioni di EF veniva preso per nuovo: al suo posto ne nasceva uno vuoto, senza una copia. Non si conosce una strada
+  per arrivarci, ma si sarebbe perso tutto; prima dell'aggiornamento sicuro l'avvio falliva e basta. Ora conta come un database da aggiornare:
+  l'aggiornamento non riesce, l'app lo dice e il file resta com'è.

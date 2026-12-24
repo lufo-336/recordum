@@ -215,8 +215,8 @@ dotnet test tests/Recordum.Data.Tests --filter "Category!=WindowsOnly"          
     contro collisioni con Avalonia; `GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"` su **tutti** i
     `ProjectReference` (anche i transitivi, sennò `NETSDK1047`) più `NoWarn` `CS8012`; Debug APK pesa il doppio (~44 vs
     ~20,8 MiB: sul telefono solo Release firmata `*-Signed.apk` da `publish/`); `check-manifest.sh` controlla il manifest
-    **unito** (`*/android/manifest/AndroidManifest.xml` in `obj/Release`, vietati `INTERNET` e `CAMERA`, obbligatorio
-    `android:allowBackup="false"`); con poca RAM su `illink` fare `dotnet build-server shutdown` e compilare da sola con
+    **unito** (`*/android/manifest/AndroidManifest.xml` in `obj/Release`, vietati `INTERNET`, `CAMERA` e `FOREGROUND_SERVICE`, obbligatori
+    `android:allowBackup="false"` e `POST_NOTIFICATIONS`); con poca RAM su `illink` fare `dotnet build-server shutdown` e compilare da sola con
     `UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0`.
 - **CI** (`.github/workflows/ci.yml`): job `linux` (suite portabili), `windows` (le stesse più `WindowsOnly`; in tutti e due la suite UI
   gira in quattro processi insieme, `telefono`, `abitudine`, `configura` e `resto`: una classe in una cartella nuova finisce in `resto` da sé) e `android`
