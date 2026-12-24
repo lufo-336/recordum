@@ -1036,4 +1036,7 @@ aveva scritto anche una prima stesura della logica; prove, testi, riallineamento
 toccandola si apre quell'abitudine, dopo lo sblocco se serve. Il permesso si chiede al primo timer, non all'apertura. Il cronometro lo disegna
 Android, quindi l'app non deve restare sveglia per farlo.
 
-*Non consegnato*: come si vede davvero, sul Galaxy (`docs/CHECKLIST.md` §5).
+*Con lei*, due difetti che si potevano correggere e provare senza il telefono: con la tastiera aperta la riga in cui si scrive resta in vista (TEL5-4),
+e «Dati e backup» aperta si aggiorna quando un backup parte da solo (TEL5-32).
+
+*Non consegnato*: come si vede tutto questo davvero, sul Galaxy (`docs/CHECKLIST.md` §5).

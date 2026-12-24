@@ -53,8 +53,9 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
    - **prima dei dati veri, TEL5-38**: la copia di sicurezza che Recordum fa prima di un ripristino, sul telefono, non si può riaprire. Si decide
      con l'autore su un'immagine;
    - **notifica del timer** (Task 8): a codice il 2026-12-24. Resta da provare sul Galaxy con l'app nuova (`docs/CHECKLIST.md` §5);
-   - poi: TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il
-     **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
+   - **TEL5-4** (il campo coperto dalla tastiera) e **TEL5-32** (la pagina dei backup che non si aggiorna): a codice il 2026-12-24, da provare con
+     la stessa app nuova;
+   - poi: TEL5-23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
      (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`);
    - **valutazione di UI e UX del telefono, fatta da Claude** (chiesta dall'autore il 2026-12-24): a onda 5 chiusa, e di nuovo quando ci
      sono le funzioni del punto 3. Si rifà la giornata di `docs/DOGFOODING.md` schermata per schermata, in chiaro e in scuro, con gli

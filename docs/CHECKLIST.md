@@ -125,6 +125,12 @@ compare e quando sparisce; come si vede e che cosa fa Android, solo qui.
   - [ ] riavviato il telefono, torna appena si apre Recordum;
   - [ ] detto no al permesso, il timer funziona lo stesso e la domanda non torna.
 
+**Tastiera e pagina dei backup** (TEL5-4, TEL5-32; stessa app nuova):
+
+  - [ ] toccato un campo in fondo a una pagina lunga (Configura) o a un foglio (Aggiungi sessione, la nota), resta sopra la tastiera;
+  - [ ] in una nota lunga, toccato un punto a metà, si continua a vedere la riga in cui si scrive;
+  - [ ] rientrati nell'app su «Dati e backup» quando un backup è dovuto, la riga nuova compare da sola nella cronologia.
+
 ## 6. Desktop verso la v1.0 — su Windows **e** su Linux (branch `desktop-v1`)
 
 Tutto ciò che segue è provato nei test e nell'app sul Mac. Su Windows il 2026-12-24 un programma ha aperto l'app vera e fatto le strade
