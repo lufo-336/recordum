@@ -973,7 +973,8 @@ insieme e sul PC Windows finiva la memoria: adesso conta quella libera e dice qu
 
 ## Backup a blocchi e primo avvio su Windows (2026-12-24, branch `telefono-backup`)
 
-Piano `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`, scritto ed eseguito nella stessa notte: l'autore deve ancora leggerlo.
+Piano `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`, scritto ed eseguito nella stessa notte; le otto scelte (B1…B8) l'autore le ha
+confermate lo stesso giorno.
 Formato, prove, correzioni e misure di Claude; la pagina del formato, la prova oltre i 2 GiB, il lettore indipendente e le review di
 Antigravity.
 

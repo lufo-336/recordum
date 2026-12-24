@@ -1,8 +1,8 @@
 # Backup a blocchi (`.recbak` v2): piano
 
-> Scritto ed eseguito il 2026-12-24 su richiesta dell'autore («prosegui il blocco nuovo… continua per la notte»), che **non l'ha ancora
-> letto**: le scelte fatte intanto sono numerate in fondo (B1…B8), da confermare o cambiare. Branch `telefono-backup`. È il blocco dopo
-> il backup automatico del telefono in `docs/ROADMAP.md`, punto 2; spec: `2026-10-21-wave-f2d-diary-design.md` §7.
+> Scritto ed eseguito il 2026-12-24 su richiesta dell'autore («prosegui il blocco nuovo… continua per la notte»), che lo stesso giorno ha
+> **confermato le otto scelte** numerate in fondo (B1…B8). Branch `telefono-backup`. È il blocco dopo il backup automatico del telefono in
+> `docs/ROADMAP.md`, punto 2; spec: `2026-10-21-wave-f2d-diary-design.md` §7.
 
 **Obiettivo.** Un backup si crea e si ripristina usando sempre la stessa poca memoria, qualunque sia la dimensione dei dati, e un file
 rovinato lo dice con parole giuste. Il formato si cambia adesso perché dopo la 1.0 ogni utente avrà file da leggere per sempre.
@@ -130,7 +130,7 @@ che le prove se ne accorgono; `py -3 tools/suite.py`; CI verde; `CLAUDE.md` §6,
   accanto, finché l'app non si chiude (cioè subito dopo). Li distrugge l'avvio seguente. Leggere prima quello che gli serve bloccherebbe la
   finestra.
 
-## Scelte da rivedere
+## Scelte, confermate dall'autore il 2026-12-24
 
 - **B1** · I 16 byte di controllo della passphrase, che «Unisci» non ha. Senza, su un file piccolo «passphrase sbagliata» e «file
   rovinato» restano indistinguibili, e chi ha un file tagliato a metà crede di aver perso la passphrase. Dopo la 1.0 non si aggiungono più.

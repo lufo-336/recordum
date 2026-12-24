@@ -15,7 +15,7 @@
 - **Su `telefono-backup`** (nato da `desktop-v1`): il **backup automatico del telefono**, a codice. Una volta al giorno, all'apertura, un
   backup cifrato in uno dei due file scelti su Drive, riletto prima di dirlo buono; l'ultimo file buono non si tocca mai. E il **backup a
   blocchi** (`.recbak` v2): poca memoria qualunque sia la dimensione dei dati, e un file rovinato che dice di essere rovinato. Di tutti e
-  due manca la prova sul Galaxy, da fare con l'autore; del secondo anche il suo sì alle scelte B1…B8, in fondo al piano.
+  due manca la prova sul Galaxy, da fare con l'autore. Le scelte del secondo (B1…B8, in fondo al piano) le ha confermate il 2026-12-24.
 - **Il desktop** (piano `docs/superpowers/plans/2026-12-22-desktop-v1.md`, cronaca in `docs/MILESTONES.md`): a codice le
   Impostazioni a categorie, backup e ripristino, export, grafici del Dettaglio, Statistiche, diario a tutta finestra e
   obiettivo di un gruppo a scelta, più i difetti trovati usando l'app da utente nuovo (tracker, `DSK-*`). Nessuna schermata del
@@ -45,9 +45,9 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
    - **backup automatico** (TEL5-26): a codice il 2026-12-24 su `telefono-backup`, due file su Drive che si alternano, senza DriveSync.
      **Si riprende dal Task 7** del piano `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`, sul Galaxy con l'autore:
      prima «Backup ora» e una copia della chiave di firma fuori dal PC, poi l'APK nuovo e le prove di `docs/CHECKLIST.md` §5.
-     Rimandato dall'autore il 2026-12-24: il backup a blocchi qui sotto non ne dipende, aspettano solo le quattro settimane;
-   - **backup a blocchi** (`.recbak` v2): fatto il 2026-12-24, piano `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`. Restano le
-     scelte da confermare e la prova sul telefono (`docs/CHECKLIST.md` §5);
+     **È il prossimo passo**: il 2026-12-24 l'autore collega il telefono, e nello stesso giro si prova il backup a blocchi;
+   - **backup a blocchi** (`.recbak` v2): fatto il 2026-12-24, piano `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`. Resta la
+     prova sul telefono (`docs/CHECKLIST.md` §5);
    - poi: **Task 8** (notifica del timer), TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il
      **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
      (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).

@@ -76,7 +76,8 @@
   - [ ] da rifare a ogni onda del telefono: tempo dall'icona alla Home, tastiera, fotocamera, impronta.
 
 **Backup automatico** (TEL5-26; Task 7 di `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`). Prima di aggiornare
-l'app: «Backup ora» sul telefono, e una copia della chiave di firma (`.jks` e password) fuori dal PC.
+l'app: «Backup ora» sul telefono in un file nuovo (serve anche dopo: è di versione 1), e una copia della chiave di firma (`.jks` e
+password) fuori dal PC.
 
   - [ ] scelti i due file su Drive e impostata la passphrase, riavviato il telefono, «Prova adesso» riesce ancora;
   - [ ] «Prova adesso» due volte: su Drive due file con ore diverse (durata e dimensione: `adb logcat -s Recordum`);
