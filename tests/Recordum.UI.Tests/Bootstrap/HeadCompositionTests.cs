@@ -2,7 +2,9 @@ using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Recordum.Core.Abstractions.Security;
+using Recordum.Data.Backup;
 using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
@@ -36,6 +38,21 @@ public sealed class HeadCompositionTests : IDisposable
         var head = new FakeAppHead();
         using var sp = Build(head);
         head.ShellServicesCalls.Should().Be(1);
+    }
+
+    /// <summary>La cornice del telefono ripete le registrazioni comuni: ogni riga usciva due volte nel registro (visto sul Galaxy).</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_line_is_written_in_the_log_once(bool phone)
+    {
+        var head = new FakeAppHead { Phone = phone };
+        using var sp = Build(head);
+
+        sp.GetRequiredService<ILoggerFactory>().CreateLogger<BackupScheduler>()
+            .Log(LogLevel.Information, default, "fatto in 2 s", null, (s, _) => s);
+
+        head.Reported.Should().Equal("BackupScheduler [Information]: fatto in 2 s");
     }
 
     [AvaloniaTheory]

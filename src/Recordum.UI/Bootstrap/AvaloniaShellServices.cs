@@ -31,7 +31,8 @@ public static class AvaloniaShellServices
     /// <summary>Servizi Avalonia indipendenti dalla testa: tick, tema, impostazioni comuni e segnaposto Null.</summary>
     public static IServiceCollection AddRecordumAvaloniaCommon(this IServiceCollection services)
     {
-        services.AddSingleton<ILoggerProvider, CrashLoggerProvider>();
+        // Una volta sola anche se il metodo gira due volte (la cornice del telefono lo richiama): chi scrive il registro li usa tutti.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ILoggerProvider, CrashLoggerProvider>());
         services.AddSingleton<ITickSourceFactory, DispatcherTickSourceFactory>();
         services.AddSingleton<IThemeService>(sp =>
             new AvaloniaThemeService(sp.GetRequiredService<IAppSettingService>(), Application.Current!));

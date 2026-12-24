@@ -10,7 +10,8 @@ using Recordum.UI.Bootstrap;
 namespace Recordum.UI.Tests.Fixtures;
 
 /// <summary>Una testa per i test: i default rispondono come quella del computer (DesktopHead), ogni proprieta' si
-/// cambia per provare l'altro ramo (il "parametro muto"). Le registrazioni di shell sono quelle desktop.</summary>
+/// cambia per provare l'altro ramo (il "parametro muto"). Le registrazioni di shell sono quelle desktop, salvo
+/// <see cref="Phone"/>.</summary>
 public sealed class FakeAppHead : IAppHead
 {
     public IReadOnlyList<string> Args { get; init; } = [];
@@ -21,6 +22,7 @@ public sealed class FakeAppHead : IAppHead
     public bool UsesWindowsDpapi { get; init; } = OperatingSystem.IsWindows();
     public HomeRows DefaultHomeRows { get; init; } = HomeRows.Comfortable;
     public bool RunsSync { get; init; } = true;
+    public bool Phone { get; init; }
     public int ShellServicesCalls { get; private set; }
     public List<string> Reported { get; } = [];
 
@@ -31,7 +33,8 @@ public sealed class FakeAppHead : IAppHead
     public void AddShellServices(IServiceCollection services)
     {
         ShellServicesCalls++;
-        services.AddRecordumDesktopShell();
+        if (Phone) services.AddRecordumPhoneShell();
+        else services.AddRecordumDesktopShell();
     }
 
     public TimeSpan ElapsedSinceProcessStart() => TimeSpan.Zero;
