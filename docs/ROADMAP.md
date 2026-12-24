@@ -41,7 +41,8 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      d, e, g), 27 e 29; PNG del manifesto (`phone-manifesto-*`) con l'autore;
    - **backup automatico** (TEL5-26): a codice il 2026-12-24 su `telefono-backup`, due file su Drive che si alternano, senza DriveSync.
      **Si riprende dal Task 7** del piano `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`, sul Galaxy con l'autore:
-     prima «Backup ora» e una copia della chiave di firma fuori dal PC, poi l'APK nuovo e le prove di `docs/CHECKLIST.md` §5;
+     prima «Backup ora» e una copia della chiave di firma fuori dal PC, poi l'APK nuovo e le prove di `docs/CHECKLIST.md` §5.
+     Rimandato dall'autore il 2026-12-24: il backup a blocchi qui sotto non ne dipende, aspettano solo le quattro settimane;
    - subito dopo, **backup a blocchi** (`.recbak` v2, deciso il 2026-10-21 "prima della v1.0" in
      `docs/superpowers/specs/2026-10-21-wave-f2d-diary-design.md` §7 e mai fatto): oggi la cifratura tiene tutto in memoria, con un
      tetto di 2 GiB. «Unisci» cifra già a blocchi (`ChunkedAesGcmEnvelope`);
