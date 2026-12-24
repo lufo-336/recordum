@@ -45,9 +45,9 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      d, e, g), 27 e 29; PNG del manifesto (`phone-manifesto-*`) con l'autore;
    - **backup automatico** (TEL5-26): a codice il 2026-12-24 su `telefono-backup`, due file su Drive che si alternano, senza DriveSync.
      **È il passo in corso**: Task 7 del piano `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`, sul Galaxy con l'autore. Il
-     2026-12-24 installata la versione nuova, scelti i file, «Prova adesso» riuscito anche dopo un riavvio e senza rete, e i due file aperti
-     sul PC; lì è venuto fuori che la tastiera cambiava le passphrase (TEL5-33, corretto). Restano un file cancellato da Drive e il backup
-     che parte da solo il giorno dopo; e una copia della chiave di firma fuori dal PC;
+     2026-12-24 installata la versione nuova, scelti i file, «Prova adesso» riuscito anche dopo un riavvio, senza rete e dopo aver perso e
+     rimesso a posto uno dei file; tutti aperti sul PC. Lì è venuto fuori che la tastiera cambiava le passphrase (TEL5-33, corretto). Resta
+     il backup che parte da solo il giorno dopo; e una copia della chiave di firma fuori dal PC;
    - **backup a blocchi** (`.recbak` v2): fatto il 2026-12-24, piano `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`. Resta la
      prova sul telefono (`docs/CHECKLIST.md` §5);
    - poi: **Task 8** (notifica del timer), TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il
