@@ -213,6 +213,85 @@ public sealed class AppLockViewModelTests : IDisposable
         s.Vm.IsLocked.Should().BeTrue();
         s.Keys.ConfirmCalls.Should().Be(0);
     }
+
+    [Fact]
+    public async Task Leaving_while_the_fingerprint_is_asked_asks_for_it_again_on_return()
+    {
+        // Visto sul Galaxy il 2026-12-24: con «Subito», il secondo selettore di file annullava la richiesta e al ritorno restava solo il campo
+        // della passphrase, che l'autore ha preso per quella dei backup.
+        var s = await CreateAsync(DeviceUnlockMode.Biometric, relockMinutes: 0);
+        s.Keys.PendingConfirm = new TaskCompletionSource<bool>();
+        var fromFirstPicker = AwayAsync(s, TimeSpan.FromSeconds(8));
+        s.Vm.OnPaused();                          // si apre il secondo selettore
+        s.Keys.PendingConfirm.SetResult(false);   // e Android annulla il riquadro
+        await fromFirstPicker;
+        s.Clock.Advance(TimeSpan.FromSeconds(11));
+        s.Keys.PendingConfirm = new TaskCompletionSource<bool>();
+
+        var back = s.Vm.OnResumedAsync();
+
+        s.Keys.ConfirmCalls.Should().Be(2);
+        s.Keys.PendingConfirm.SetResult(true);
+        await back;
+        s.Vm.IsLocked.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Coming_back_to_a_locked_app_asks_for_the_fingerprint_again()
+    {
+        var s = await CreateAsync(DeviceUnlockMode.Biometric, relockMinutes: 5);
+        await AwayAsync(s, TimeSpan.FromMinutes(6));   // riquadro annullato dall'utente: si resta dietro il velo
+        s.Keys.ConfirmAnswers.Enqueue(true);
+
+        await AwayAsync(s, TimeSpan.FromSeconds(20));
+
+        s.Keys.ConfirmCalls.Should().Be(2);
+        s.Vm.IsLocked.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_prompt_that_pauses_the_app_does_not_come_back_forever_when_declined()
+    {
+        // Dove il PIN è un'activity di sistema, il riquadro mette in pausa l'app: annullarlo somiglia a un'uscita. Deve restare la strada
+        // della passphrase.
+        var s = await CreateAsync(DeviceUnlockMode.ScreenLock, relockMinutes: 0);
+        s.Keys.PendingConfirm = new TaskCompletionSource<bool>();
+        var running = AwayAsync(s, TimeSpan.FromSeconds(10));
+
+        for (var i = 0; i < 4; i++)
+        {
+            s.Vm.OnPaused();
+            var shown = s.Keys.PendingConfirm;
+            s.Keys.PendingConfirm = new TaskCompletionSource<bool>();
+            shown.SetResult(false);
+            await running;
+            var before = s.Keys.ConfirmCalls;
+            running = s.Vm.OnResumedAsync();
+            if (s.Keys.ConfirmCalls == before) break;
+        }
+
+        running.IsCompleted.Should().BeTrue("non c'è più un riquadro davanti al campo della passphrase");
+        s.Keys.ConfirmCalls.Should().BeLessThanOrEqualTo(2);
+        s.Vm.IsLocked.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_prompt_that_pauses_and_resumes_the_app_before_answering_is_not_a_way_out()
+    {
+        var s = await CreateAsync(DeviceUnlockMode.ScreenLock, relockMinutes: 0);
+        s.Keys.PendingConfirm = new TaskCompletionSource<bool>();
+        var running = AwayAsync(s, TimeSpan.FromSeconds(10));
+        s.Vm.OnPaused();
+        await s.Vm.OnResumedAsync();              // l'activity torna prima della risposta
+        s.Keys.PendingConfirm.SetResult(false);
+        await running;
+
+        await s.Vm.OnResumedAsync();
+
+        s.Keys.ConfirmCalls.Should().Be(1);
+        s.Vm.IsLocked.Should().BeTrue();
+    }
+
     // ---- Correzioni del Task 11: review Argon (corse pausa/ripresa) e attesa dopo gli errori ----
 
     [Fact]

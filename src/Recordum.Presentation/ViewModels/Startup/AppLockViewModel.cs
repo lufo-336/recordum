@@ -29,6 +29,13 @@ public sealed partial class AppLockViewModel(
     private bool _confirmingDevice;
     private bool _pausedDuringPrompt;
 
+    // Usciti mentre l'app chiedeva l'impronta: Android annulla il riquadro, e al ritorno va riaperto.
+    private bool _leftDuringPrompt;
+
+    // Riaperto da solo una volta per blocco: dove è il riquadro stesso a mettere in pausa l'app, chi lo annulla se lo ritroverebbe davanti per
+    // sempre, e non arriverebbe più al campo della passphrase.
+    private bool _askedAgain;
+
     [ObservableProperty]
     private bool _isLocked;
 
@@ -53,7 +60,12 @@ public sealed partial class AppLockViewModel(
 
     public void OnPaused()
     {
-        if (!_armed || _confirmingDevice) return;
+        if (!_armed) return;
+        if (_confirmingDevice)
+        {
+            _leftDuringPrompt = true;
+            return;
+        }
         _paused = true;
         if (_pausedAt is not null) return;
         _pausedAt = _clock.UtcNow;
@@ -64,15 +76,19 @@ public sealed partial class AppLockViewModel(
 
     public async Task OnResumedAsync()
     {
-        if (!_armed || _confirmingDevice) return;
-        _paused = false;
-        if (_pausedAt is null) return;
-        if (IsLocked)
+        if (!_armed) return;
+        if (_confirmingDevice)
         {
-            _pausedAt = null;
-            _pausedDuringPrompt = false;
+            _leftDuringPrompt = false;   // il riquadro è ancora aperto: era lui a coprire l'app
             return;
         }
+        _paused = false;
+        if (IsLocked)
+        {
+            await AskAgainAsync();
+            return;
+        }
+        if (_pausedAt is null) return;
 
         var seq = ++_resumeSeq;
         var mode = await _keys.GetModeAsync();
@@ -89,12 +105,27 @@ public sealed partial class AppLockViewModel(
         if (!AccessPolicy.ShouldRelock(pausedAt, _clock.UtcNow, timeout)) return;
 
         IsLocked = true;
+        _askedAgain = false;
         CanUseDevice = mode is DeviceUnlockMode.Biometric or DeviceUnlockMode.ScreenLock;
         ErrorMessage = null;
         Passphrase = "";
 
         if (CanUseDevice)
             await UnlockWithDeviceAsync();
+    }
+
+    /// <summary>Tornati su un'app già bloccata: l'impronta si richiede da sola, come al primo rientro. Con la sola schermata del blocco davanti,
+    /// il campo della passphrase sembra l'unica strada.</summary>
+    private async Task AskAgainAsync()
+    {
+        var left = _pausedAt is not null;
+        var interrupted = _leftDuringPrompt && !_askedAgain;
+        _pausedAt = null;
+        _pausedDuringPrompt = false;
+        _leftDuringPrompt = false;
+        if (!left && !interrupted) return;
+        _askedAgain = !left;
+        await UnlockWithDeviceAsync();
     }
 
     private bool CanUnlockWithDevice() => !IsBusy && CanUseDevice;
