@@ -108,7 +108,10 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   (`SystemTempGuardTests`). `--seed-demo` rifiuta la cartella dei dati veri.
 - Provider: `SQLite3MC.PCLRaw.bundle` (D9), un solo bundle SQLitePCLRaw nel grafo (`.Sqlite.Core`, mai `.Sqlite`). Il
   formato dei file resta **SQLCipher 4**: ogni chiave passa da `CipherPragmas` (senza, MC usa ChaCha20 e un DB di oggi
-  risponde 26 come una passphrase sbagliata). Niente `sqlcipher_export`: backup = `VACUUM INTO` + `rekey ''`. Un journal
+  risponde 26 come una passphrase sbagliata). Da cifrato a in chiaro e ritorno si passa da `DatabaseCopy` (`VACUUM INTO` con la
+  chiave nell'indirizzo), mai da `rekey` né `sqlcipher_export`: `rekey` tiene in memoria tutto il database. Quell'indirizzo contiene la
+  chiave e SQLite lo ripete nei suoi errori: passano solo i codici. Il `.recbak` è un formato pubblico (`docs/formats/backup-file.md`),
+  versione 2; la 1 si legge per sempre, e i suoi file di prova non si possono rifare. Un journal
   caldo del bundle di prima MC non lo annulla (lo scarta): `install-linux.sh` rifiuta di aggiornare sopra un `-journal`.
   La guardia di SEC-1 (`SqlCipherProviderGuardTests`: `sqlite3mc_version` c'è, SQLite ≥ 3.50) deve restare verde.
 - Prima di rendere pubblico qualcosa: `/security-review`.

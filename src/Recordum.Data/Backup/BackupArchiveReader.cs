@@ -13,9 +13,18 @@ public sealed class BackupArchiveReader
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
     };
 
-    // CR3: a malicious .recbak is an untrusted zip — cap how many bytes we will write out for the
-    // restored DB and (cumulatively) for attachments, so a decompression bomb cannot fill the disk.
-    private const long MaxExtractBytes = 4L * 1024 * 1024 * 1024;  // 4 GiB
+    private const string DatabaseEntry = "db/recordum.db";
+    private const string AttachmentsPrefix = "attachments/";
+
+    /// <summary>Quanto occuperà, una volta estratto. Chi ripristina lo confronta con lo spazio libero prima di scrivere (CR3: un archivio
+    /// costruito per gonfiarsi si ferma lì); un tetto fisso rifiuterebbe i dati di chi ne ha tanti, dopo averli salvati senza
+    /// dire niente. In double: le dimensioni le dichiara il file, e la somma di numeri enormi non deve tornare piccola.</summary>
+    internal static (double Database, double Attachments) ReadSizes(string zipPath)
+    {
+        using var zip = ZipFile.OpenRead(zipPath);
+        return (zip.GetEntry(DatabaseEntry)?.Length ?? 0,
+            zip.Entries.Where(e => e.FullName.StartsWith(AttachmentsPrefix, StringComparison.Ordinal)).Sum(e => (double)e.Length));
+    }
 
     public async Task<BackupManifest> ReadManifestAsync(string zipPath, CancellationToken ct = default)
     {
@@ -33,11 +42,11 @@ public sealed class BackupArchiveReader
     public async Task ExtractDbAsync(string zipPath, string destinationFile, CancellationToken ct = default)
     {
         using var zip = ZipFile.OpenRead(zipPath);
-        var entry = zip.GetEntry("db/recordum.db")
+        var entry = zip.GetEntry(DatabaseEntry)
             ?? throw new RestoreException("invalid_format", "db/recordum.db missing");
         await using var src = entry.Open();
         await using var dst = File.Create(destinationFile);
-        await CopyBoundedAsync(src, dst, MaxExtractBytes, ct).ConfigureAwait(false);
+        await src.CopyToAsync(dst, ct).ConfigureAwait(false);
     }
 
     public async Task ExtractAttachmentsAsync(string zipPath, string destinationDir, CancellationToken ct = default)
@@ -45,10 +54,9 @@ public sealed class BackupArchiveReader
         Directory.CreateDirectory(destinationDir);
         var destinationRoot = Path.GetFullPath(destinationDir);
         using var zip = ZipFile.OpenRead(zipPath);
-        var remaining = MaxExtractBytes;
         foreach (var entry in zip.Entries)
         {
-            if (!entry.FullName.StartsWith("attachments/", StringComparison.Ordinal)) continue;
+            if (!entry.FullName.StartsWith(AttachmentsPrefix, StringComparison.Ordinal)) continue;
             if (entry.FullName.EndsWith('/')) continue;
 
             // Photos are organized as attachments/{noteId}/{id}.{ext} — preserve that relative
@@ -56,7 +64,7 @@ public sealed class BackupArchiveReader
             // while still defeating zip-slip: reject any segment that isn't a plain name
             // (no "..", no rooted/drive segment), then verify the resolved path still lands
             // inside destinationRoot before writing anything.
-            var relative = entry.FullName["attachments/".Length..];
+            var relative = entry.FullName[AttachmentsPrefix.Length..];
             var segments = relative.Split('/', StringSplitOptions.RemoveEmptyEntries);
             if (segments.Length == 0 || segments.Any(IsUnsafeSegment)) continue;
 
@@ -66,27 +74,10 @@ public sealed class BackupArchiveReader
             Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
             await using var src = entry.Open();
             await using var fs = File.Create(dst);
-            remaining -= await CopyBoundedAsync(src, fs, remaining, ct).ConfigureAwait(false);
+            await src.CopyToAsync(fs, ct).ConfigureAwait(false);
         }
     }
 
     private static bool IsUnsafeSegment(string segment) =>
         segment is ".." or "." || segment.Contains(':') || segment.Contains('\\') || Path.IsPathRooted(segment);
-
-    // CR3: copy at most <paramref name="maxBytes"/> from an untrusted zip entry, returning the count
-    // copied so callers can enforce a cumulative budget across many entries.
-    private static async Task<long> CopyBoundedAsync(Stream src, Stream dst, long maxBytes, CancellationToken ct)
-    {
-        var buffer = new byte[81920];
-        long total = 0;
-        int read;
-        while ((read = await src.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
-        {
-            total += read;
-            if (total > maxBytes)
-                throw new RestoreException("invalid_format", "Backup archive exceeds the maximum supported size.");
-            await dst.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-        }
-        return total;
-    }
 }

@@ -47,7 +47,7 @@ public sealed class BackupService(
 
         try
         {
-            // 1. Plain DB dump via VACUUM INTO
+            // 1. Plain DB dump
             await DumpDbAsync(tempDb, ct).ConfigureAwait(false);
 
             // 2. Copy attachments (recursive: photos live under attachments/{noteId}/{id}.{ext} —
@@ -70,11 +70,19 @@ public sealed class BackupService(
             // 4. Stream-zip
             await using (var zfs = File.Create(tempZip))
                 await writer.WriteAsync(zfs, manifest, tempDb, tempAttachments, ct).ConfigureAwait(false);
+            // Everything is in the archive now: the plaintext goes at once, not at the end. On large data that is one whole copy
+            // less on the disk while the backup is being written.
+            SecureWipe.DeleteFile(tempDb);
+            SecureWipe.DeleteDirectory(tempAttachments);
 
-            // 5. Encrypt the envelope, then put it in place
+            // 5. Encrypt the envelope, then put it in place. It reaches the disk before it replaces the previous backup: a
+            //    power cut must leave the old one or the new one, never an empty file.
             await using (var src = File.OpenRead(tempZip))
             await using (var dst = File.Create(partial))
+            {
                 await cipher.EncryptAsync(src, dst, passphrase, ct).ConfigureAwait(false);
+                dst.Flush(flushToDisk: true);
+            }
             File.Move(partial, destinationPath, overwrite: true);
 
             // 6. Consegna (telefono: copia nel documento scelto) PRIMA dello storico: una consegna fallita non deve
@@ -127,37 +135,12 @@ public sealed class BackupService(
 
     private async Task DumpDbAsync(string targetPath, CancellationToken ct)
     {
-        // Plaintext copy. VACUUM INTO keeps the source's cipher and key (D9 probe §2, trap 2: a backup that restores only
-        // on this machine), so the copy is then opened with the same key and decrypted in place.
-        // The source is opened directly (not via EF Core) to control the key pragmas.
-        using var srcKey = await keyProvider.GetKeyAsync(ct).ConfigureAwait(false);
-        var dbPath = paths.DatabasePath;
-
+        using var key = await keyProvider.GetKeyAsync(ct).ConfigureAwait(false);
         for (var attempt = 0; ; attempt++)
         {
             try
             {
-                using (var conn = SqlCipherConnectionFactory.Open(dbPath, srcKey))
-                using (var vacuum = conn.CreateCommand())
-                {
-                    vacuum.CommandText = "VACUUM INTO @target";
-                    vacuum.Parameters.AddWithValue("@target", targetPath);
-                    await vacuum.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-                }
-
-                using var copy = SqlCipherConnectionFactory.Open(targetPath, srcKey);
-                try
-                {
-                    using var rekey = copy.CreateCommand();
-                    rekey.CommandText = CipherPragmas.Rekey([]);
-                    await rekey.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-                }
-                finally
-                {
-                    // Out of the pool: an idle pooled connection would keep the plaintext file open, and on Windows the
-                    // shredding in CreateAsync would silently fail to delete it.
-                    SqliteConnection.ClearPool(copy);
-                }
+                await DatabaseCopy.DecryptAsync(paths.DatabasePath, key, targetPath, ct).ConfigureAwait(false);
                 return;
             }
             catch (SqliteException ex) when (ex.SqliteErrorCode == 5 /* SQLITE_BUSY */ && attempt < 2)

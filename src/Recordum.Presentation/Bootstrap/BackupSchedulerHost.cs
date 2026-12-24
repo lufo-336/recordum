@@ -22,10 +22,13 @@ public sealed class BackupSchedulerHost(
     public void Initialize()
     {
         if (_loop is not null) return; // idempotent — already started
-        CleanupOrphanTempDirs();
         _cts = new CancellationTokenSource();
         var ct = _cts.Token; // read now: a Dispose racing the pool thread would make a later _cts.Token throw
-        _loop = Task.Run(() => LoopAsync(ct));
+        _loop = Task.Run(() =>
+        {
+            CleanupLeftovers();   // qui e non in chi avvia l'app: distruggere i resti di un archivio grande vuol dire riscriverli tutti
+            return LoopAsync(ct);
+        });
     }
 
     /// <summary>Un controllo subito, oltre a quelli a tempo: sul telefono a ogni ritorno nell'app, perché in secondo piano Android la
@@ -80,12 +83,28 @@ public sealed class BackupSchedulerHost(
     /// <summary>I resti di un backup o di un restore interrotti sono dump del database in chiaro: si distruggono
     /// come il backup distrugge i propri (CR4). Stanno nella cartella dati; la temp di sistema si guarda ancora per i
     /// resti delle versioni precedenti, che scrivevano lì — su Linux leggibili da ogni utente locale (RV-4).</summary>
-    private void CleanupOrphanTempDirs()
+    private void CleanupLeftovers()
     {
         var cutoff = clock.UtcNow.UtcDateTime.AddHours(-1);
+        try
+        {
+            WipeInterrupted(cutoff);
+            WipeOlderThan(Path.GetTempPath(), "recordum-bk-*", cutoff);
+            WipeOlderThan(Path.GetTempPath(), "recordum-rs-*", cutoff);
+        }
+        catch (Exception ex)   // qualunque guasto: questo compito, subito dopo, fa i backup automatici
+        {
+#pragma warning disable CA1848
+            log.LogWarning(ex, "leftover cleanup failed");
+#pragma warning restore CA1848
+        }
+    }
+
+    internal void WipeInterrupted(DateTime cutoff)
+    {
         WipeOlderThan(paths.TempDirectory, "*", cutoff);
-        WipeOlderThan(Path.GetTempPath(), "recordum-bk-*", cutoff);
-        WipeOlderThan(Path.GetTempPath(), "recordum-rs-*", cutoff);
+        // Le copie che un ripristino prepara accanto ai dati, prima dello scambio (RestoreService).
+        WipeOlderThan(Path.GetDirectoryName(paths.DatabasePath)!, ".restore-new-*", cutoff);
     }
 
     private void WipeOlderThan(string dir, string pattern, DateTime cutoff)

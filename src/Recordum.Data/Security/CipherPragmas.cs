@@ -21,6 +21,17 @@ internal static class CipherPragmas
         return $"{Format} PRAGMA key = \"x'{Convert.ToHexString(key.RawKey)}'\";";
     }
 
+    /// <summary>The same format and key as <see cref="Key"/>, for the target of a <c>VACUUM INTO</c>, which reads them from its address.
+    /// It carries the key in the clear: only <see cref="DatabaseCopy"/> builds it, and no error message may repeat it.</summary>
+    internal static string KeyedAddress(KeyMaterial key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return $"cipher=sqlcipher&legacy=4&key=x'{Convert.ToHexString(key.RawKey)}'";
+    }
+
+    /// <summary>For the target of a <c>VACUUM INTO</c> that must be plaintext. Without it the copy inherits the source's key.</summary>
+    internal const string PlainAddress = "key=";
+
     /// <summary>Re-encrypts the open database with <paramref name="raw"/>; an empty key removes the encryption.</summary>
     internal static string Rekey(byte[] raw)
     {

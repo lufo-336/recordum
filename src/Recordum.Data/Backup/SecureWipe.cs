@@ -15,7 +15,7 @@ public static class SecureWipe
         try
         {
             if (!File.Exists(path)) return;
-            Overwrite(path);
+            try { Overwrite(path); } catch { /* better gone without being wiped than still there */ }
             File.Delete(path);
         }
         catch { /* best-effort: never let cleanup failures surface */ }
@@ -39,7 +39,8 @@ public static class SecureWipe
     {
         var fi = new FileInfo(path);
         if (fi.Length == 0) return;
-        using var fs = File.Open(path, FileMode.Open, FileAccess.Write);
+        // Shared: whoever is reading the file (an antivirus, the search index) must not keep it from being wiped.
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
         var zero = new byte[(int)Math.Min(fi.Length, 65_536)];
         var remaining = fi.Length;
         while (remaining > 0)

@@ -269,6 +269,24 @@ while adapting navigation, storage pickers, security, and lifecycle to Android.
     isolated `:restart` process (where `RecordumAndroidApplication` sets `Head = null` to avoid
     acquiring `DataDirectoryLock`), kills the main PID, and relaunches `MainActivity`.
 
+## Backup files (`.recbak`)
+
+A backup is one encrypted file that restores on any device: the whole database in plaintext (photos included), zipped with
+a manifest, inside a passphrase-protected envelope. Public contract: [`formats/backup-file.md`](formats/backup-file.md).
+
+- **Envelope (`AesGcmBackupCipher`, `ChunkedAesGcmEnvelope`, `EnvelopeHeader`)**: version 2 is the same chunked envelope as
+  `.rcsync` (Argon2id + AES-256-GCM, 1 MiB chunks), plus a 16-byte passphrase check after the header, so a wrong passphrase
+  (`invalid_passphrase`) and a damaged file (`damaged`) are told apart. Version 1 (`AesGcmEnvelope`, one block held in memory)
+  is read forever and no longer written.
+- **Constant memory (`DatabaseCopy`)**: going from the device key to plaintext and back is `VACUUM INTO`, page by page, with
+  the key of the copy in the target's address (`CipherPragmas.KeyedAddress`). `PRAGMA rekey` would rebuild the database in
+  memory (930 MiB to restore 412). SQLite repeats that address, key included, when the target does not open: `DatabaseCopy`
+  passes on the error code only.
+- **On disk**: plaintext copies live only in `TempDirectory` and are destroyed by `SecureWipe` as soon as the next step no
+  longer needs them. A restore checks the free space before extracting (`no_space`), builds the new database as
+  `.restore-new-*` next to the live one, opens it with the device key and flushes it to disk before `CommitSwap`. What an
+  interrupted run leaves behind is destroyed at the next start (`BackupSchedulerHost.WipeInterrupted`).
+
 ## Sync ("Unisci")
 
 Cross-device synchronization relies on encrypted `.rcsync` exchange files on a shared folder

@@ -21,7 +21,8 @@ public sealed class RestoreService(
     IClock clock,
     DatabaseGate gate,
     TimeSpan? quiesceTimeout = null,
-    DeviceIdentity? deviceIdentity = null) : IRestoreService
+    DeviceIdentity? deviceIdentity = null,
+    Func<string, long>? freeSpace = null) : IRestoreService
 {
     /// <summary>Quanto il restore aspetta che gli altri utenti del database chiudano le connessioni (F2c-2).</summary>
     public static readonly TimeSpan DefaultQuiesceTimeout = TimeSpan.FromSeconds(10);
@@ -65,9 +66,10 @@ public sealed class RestoreService(
 
             return new RestorePreview(manifest, inactive);
         }
+        catch (Exception ex) when (IsDiskFull(ex)) { throw new RestoreException("no_space", ex.Message); }
         finally
         {
-            try { if (File.Exists(tempZip)) File.Delete(tempZip); } catch { }
+            SecureWipe.DeleteFile(tempZip);
         }
     }
 
@@ -87,7 +89,7 @@ public sealed class RestoreService(
             }
             catch (Exception ex)
             {
-                throw new RestoreException("safety_snapshot_failed", ex.Message);
+                throw new RestoreException(IsDiskFull(ex) ? "no_space" : "safety_snapshot_failed", ex.Message);
             }
         }
 
@@ -115,12 +117,14 @@ public sealed class RestoreService(
             await using (var dst = File.Create(tempZip))
                 await cipher.DecryptAsync(src, dst, passphrase, ct).ConfigureAwait(false);
 
+            EnsureSpace(tempZip);
             await reader.ExtractDbAsync(tempZip, tempPlainDb, ct).ConfigureAwait(false);
             await reader.ExtractAttachmentsAsync(tempZip, stagedAttach, ct).ConfigureAwait(false);
+            SecureWipe.DeleteFile(tempZip);   // subito: fra poco serve lo spazio per la copia cifrata
 
-            // Re-encrypt the plain DB into the staging file (NOT over the live DB).
+            // Encrypt the plain DB into the staging file (NOT over the live DB).
             using (var key = await keyProvider.GetKeyAsync(ct).ConfigureAwait(false))
-                await ReEncryptDbAsync(tempPlainDb, stagedDb, key.RawKey, localSettings, clock).ConfigureAwait(false);
+                await EncryptDbAsync(tempPlainDb, stagedDb, key, localSettings, clock, ct).ConfigureAwait(false);
 
             // 3. Close the gate: no other user of the DB (auto-backup tick, UI queries) holds the file or writes into
             //    the wrong copy. Then drain the pool, whose idle connections still hold the file open.
@@ -144,16 +148,13 @@ public sealed class RestoreService(
                 quiet.KeepClosed();
             }
         }
-        catch
-        {
-            // Staging or commit-rollback failed: the live DB/attachments are intact, and the
-            // pre-restore snapshot remains as the ultimate safety net.
-            try { if (File.Exists(stagedDb)) File.Delete(stagedDb); } catch { }
-            try { if (Directory.Exists(stagedAttach)) Directory.Delete(stagedAttach, recursive: true); } catch { }
-            throw;
-        }
+        catch (Exception ex) when (IsDiskFull(ex)) { throw new RestoreException("no_space", ex.Message); }
         finally
         {
+            // Still here only if staging or the swap failed: the live DB/attachments are intact, and the pre-restore snapshot
+            // remains as the ultimate safety net.
+            try { if (File.Exists(stagedDb)) File.Delete(stagedDb); } catch { }
+            try { if (Directory.Exists(stagedAttach)) Directory.Delete(stagedAttach, recursive: true); } catch { }
             // CR4: these temp artifacts hold PLAINTEXT DB data — shred, don't just unlink.
             SecureWipe.DeleteFile(tempPlainDb);
             SecureWipe.DeleteFile(tempZip);
@@ -168,38 +169,57 @@ public sealed class RestoreService(
         return new RestoreResult(unavailable);
     }
 
-    private static async Task ReEncryptDbAsync(
+    private static async Task EncryptDbAsync(
         string plainSourcePath,
         string destinationPath,
-        byte[] keyBytes,
+        KeyMaterial key,
         IReadOnlyList<LocalSettingRow> localSettings,
-        IClock clock)
+        IClock clock,
+        CancellationToken ct)
     {
-        // There is no sqlcipher_export: the plaintext dump is encrypted in place, in SQLCipher 4 format (D9 probe §2), and
-        // only then moved to the destination. It stays in TempDirectory while it is plaintext; if anything fails, the
-        // caller shreds it there. The journal stays in memory: the rekey rewrites every page, and a journal on disk would
-        // hold all the plaintext originals, deleted without SecureWipe (D9 review, measured).
-        await using (var conn = new SqliteConnection($"Data Source={plainSourcePath};Pooling=False"))
+        // The plaintext dump never leaves TempDirectory: what goes next to the live database is already encrypted. The few rows
+        // changed here keep their journal in memory, or their plaintext would be written to disk and deleted without SecureWipe.
+        await using var conn = new SqliteConnection($"Data Source={plainSourcePath};Pooling=False");
+        await conn.OpenAsync(ct).ConfigureAwait(false);
+        await using (var mem = conn.CreateCommand())
         {
-            await conn.OpenAsync();
-            await using (var mem = conn.CreateCommand())
-            {
-                mem.CommandText = "PRAGMA journal_mode = MEMORY;";
-                await mem.ExecuteNonQueryAsync();
-            }
-            // Spec §8.4-bis: sul database ripristinato si azzerano identità e base dell'unione prima che diventi vivo.
-            await ClearSyncIdentityAndBaseAsync(conn);
-            // Spec §8.4: rimettiamo le impostazioni locali del dispositivo prima del rekey. I trigger trg_sync_* di
-            // app_settings chiamano le funzioni dell'unione: SQLite le risolve quando prepara il trigger, anche se la
-            // condizione sulle chiavi che viaggiano poi lo salta. Senza, ogni scrittura risponde "no such function".
-            SyncConnectionInterceptor.Register(conn, clock);
-            await ReplaceLocalSettingsAsync(conn, localSettings).ConfigureAwait(false);
-            await using var rekey = conn.CreateCommand();
-            rekey.CommandText = $"{CipherPragmas.Format} {CipherPragmas.Rekey(keyBytes)}";
-            await rekey.ExecuteNonQueryAsync();
+            mem.CommandText = "PRAGMA journal_mode = MEMORY;";
+            await mem.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
-        File.Move(plainSourcePath, destinationPath);
+        // Spec §8.4-bis: sul database ripristinato si azzerano identità e base dell'unione prima che diventi vivo.
+        await ClearSyncIdentityAndBaseAsync(conn).ConfigureAwait(false);
+        // Spec §8.4: rimettiamo le impostazioni locali del dispositivo prima di cifrare. I trigger trg_sync_* di
+        // app_settings chiamano le funzioni dell'unione: SQLite le risolve quando prepara il trigger, anche se la
+        // condizione sulle chiavi che viaggiano poi lo salta. Senza, ogni scrittura risponde "no such function".
+        SyncConnectionInterceptor.Register(conn, clock);
+        await ReplaceLocalSettingsAsync(conn, localSettings).ConfigureAwait(false);
+        await DatabaseCopy.EncryptAsync(conn, destinationPath, key, ct).ConfigureAwait(false);
     }
+
+    /// <summary>Se c'è posto per quello che sta per uscire dall'archivio. Meglio saperlo adesso che dopo aver riempito il disco (su un
+    /// telefono, anche alle altre app).</summary>
+    private void EnsureSpace(string zipPath)
+    {
+        var (database, attachments) = BackupArchiveReader.ReadSizes(zipPath);
+        // Prima quello che esce dall'archivio; poi, tolto l'archivio, anche la copia cifrata del database (80 byte in più per pagina).
+        var needed = Math.Max(database + attachments, 2.05 * database + attachments - new FileInfo(zipPath).Length);
+        if ((freeSpace ?? FreeSpace)(paths.TempDirectory) < needed)
+            throw new RestoreException("no_space", "Not enough free space to extract the backup.");
+    }
+
+    /// <summary>Lo spazio libero dove sta la cartella. Se il sistema non risponde (una cartella di rete) non si ferma nessuno.</summary>
+    internal static long FreeSpace(string directory)
+    {
+        try { return new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(Path.GetFullPath(directory))! : directory).AvailableFreeSpace; }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { return long.MaxValue; }
+    }
+
+    private static bool IsDiskFull(Exception ex) => ex switch
+    {
+        IOException io => io.HResult is unchecked((int)0x80070070) /* ERROR_DISK_FULL */ or 28 /* ENOSPC */,
+        SqliteException sqlite => sqlite.SqliteErrorCode == 13 /* SQLITE_FULL */,
+        _ => false,
+    };
 
     private static bool IsBackupOwnedSettingKey(string key) =>
         key == SchemaVersionKey || SyncCatalog.TravellingSettingKeys.Contains(key);

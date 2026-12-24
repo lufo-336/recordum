@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Backup;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Tests.Fixtures;
@@ -86,6 +87,65 @@ public class BackupSchedulerHostTests
         await host.CheckNowAsync();
 
         sched.RunDueCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task What_an_interrupted_backup_or_restore_left_behind_is_destroyed()
+    {
+        // Un ripristino ucciso a metà lascia accanto ai dati una copia intera del database e delle foto: con archivi grandi sono giga
+        // che nessuno toglierebbe più.
+        var root = Directory.CreateTempSubdirectory("recordum-host-").FullName;
+        try
+        {
+            var paths = new FakeBackupStoragePaths { Root = root };
+            Directory.CreateDirectory(Path.Combine(paths.TempDirectory, "recordum-bk-1"));
+            Directory.CreateDirectory(Path.Combine(root, ".restore-new-attach-1", "nota"));
+            string[] left = [Path.Combine(paths.TempDirectory, "recordum-bk-1", "recordum.db"), Path.Combine(paths.TempDirectory, "recordum-rs-1.zip"),
+                Path.Combine(root, ".restore-new-1.db"), Path.Combine(root, ".restore-new-attach-1", "nota", "foto.jpg")];
+            string[] data = [paths.DatabasePath, paths.DatabasePath + ".old", paths.SaltFilePath, Path.Combine(root, "restore-new-mio.txt")];
+            foreach (var file in left.Concat(data)) await File.WriteAllTextAsync(file, "x");
+            using var host = new BackupSchedulerHost(
+                new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), NullLogger<BackupSchedulerHost>.Instance,
+                new BackupSchedulerOptions(), paths, new FakeClock(DateTimeOffset.UnixEpoch));
+
+            // Il taglio si passa a mano: spostare l'orologio di un'app intera pulirebbe anche la vera cartella temporanea di questo computer.
+            host.WipeInterrupted(DateTime.UtcNow.AddMinutes(-30));
+            left.Should().OnlyContain(f => File.Exists(f), "sono di adesso: possono essere di un ripristino in corso");
+
+            host.WipeInterrupted(DateTime.UtcNow.AddMinutes(30));
+            left.Should().OnlyContain(f => !File.Exists(f));
+            Directory.Exists(Path.Combine(root, ".restore-new-attach-1")).Should().BeFalse();
+            data.Should().OnlyContain(f => File.Exists(f), "i dati dell'utente non si toccano");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public async Task A_cleanup_that_fails_does_not_stop_the_automatic_backups()
+    {
+        var sched = new FakeScheduler();
+        using var provider = new ServiceCollection().AddScoped<IBackupScheduler>(_ => sched).BuildServiceProvider();
+        using var host = new BackupSchedulerHost(provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<BackupSchedulerHost>.Instance,
+            new BackupSchedulerOptions { InitialDelay = TimeSpan.FromMilliseconds(20), Interval = TimeSpan.FromHours(1) },
+            new BrokenPaths(), new FakeClock(DateTimeOffset.UnixEpoch));
+
+        host.Initialize();
+
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (sched.RunDueCount == 0 && waited.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(20);
+        sched.RunDueCount.Should().Be(1);
+    }
+
+    private sealed class BrokenPaths : IBackupStoragePaths
+    {
+        public string DatabasePath => throw Broken();
+        public string KeyFilePath => throw Broken();
+        public string SaltFilePath => throw Broken();
+        public string AttachmentsDirectory => throw Broken();
+        public string BackupsDirectory => throw Broken();
+        public string AutoBackupKeyPath => throw Broken();
+        public string TempDirectory => throw Broken();
+        private static InvalidOperationException Broken() => new("un guasto che nessuno aveva previsto");
     }
 
     [Fact]

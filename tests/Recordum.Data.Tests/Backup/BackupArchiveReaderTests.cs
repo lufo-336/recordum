@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using FluentAssertions;
 using Recordum.Core.Backup;
@@ -70,6 +71,36 @@ public class BackupArchiveReaderTests
             var restored = Path.Combine(outAtt, "22222222-2222-2222-2222-222222222222", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg");
             File.Exists(restored).Should().BeTrue();
             File.ReadAllBytes(restored).Should().Equal("PHOTO"u8.ToArray());
+        }
+        finally { Directory.Delete(tmp.FullName, recursive: true); }
+    }
+
+    [Fact]
+    public async Task An_entry_never_writes_more_than_it_declares()   // CR3
+    {
+        // Lo spazio si controlla sulle dimensioni dichiarate: un archivio che mente non deve poter scrivere di più.
+        var tmp = Directory.CreateTempSubdirectory("rec-bk-reader-bomb-");
+        try
+        {
+            var zipPath = Path.Combine(tmp.FullName, "bomb.zip");
+            await using (var fs = File.Create(zipPath))
+            using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
+            {
+                await using var es = zip.CreateEntry("db/recordum.db").Open();
+                await es.WriteAsync(new byte[10_000_000]);
+            }
+            var bytes = await File.ReadAllBytesAsync(zipPath);
+            var entry = bytes.AsSpan().LastIndexOf((ReadOnlySpan<byte>)[0x50, 0x4B, 0x01, 0x02]);   // la voce nell'indice dell'archivio
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(entry + 24)).Should().Be(10_000_000);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(entry + 24), 100);
+            await File.WriteAllBytesAsync(zipPath, bytes);
+
+            BackupArchiveReader.ReadSizes(zipPath).Should().Be((100d, 0d));
+            var outDb = Path.Combine(tmp.FullName, "extracted.db");
+            try { await new BackupArchiveReader().ExtractDbAsync(zipPath, outDb); }
+            catch (InvalidDataException) { }   // va bene anche rifiutarlo
+
+            new FileInfo(outDb).Length.Should().BeLessThanOrEqualTo(100);
         }
         finally { Directory.Delete(tmp.FullName, recursive: true); }
     }
