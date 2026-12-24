@@ -39,11 +39,12 @@ public sealed class RestoreService(
     public async Task<RestorePreview> PreviewAsync(string sourcePath, string passphrase, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
-        ArgumentException.ThrowIfNullOrWhiteSpace(passphrase);
+        ArgumentException.ThrowIfNullOrEmpty(passphrase);
         if (!File.Exists(sourcePath))
             throw new RestoreException("unreadable", $"Backup file not found: {sourcePath}");
 
         Directory.CreateDirectory(paths.TempDirectory);   // può mancare se qualcuno l'ha svuotata ad app aperta
+        EnsureSpace(new FileInfo(sourcePath).Length);     // l'archivio in chiaro è grande quanto il file
         var tempZip = Path.Combine(paths.TempDirectory, $"recordum-rs-{Guid.NewGuid():N}.zip");
         try
         {
@@ -64,6 +65,8 @@ public sealed class RestoreService(
                 .Select(p => p.PluginId)
                 .ToArray();
 
+            // Già qui: chi non ha posto lo sa prima di confermare, e prima della copia di sicurezza.
+            EnsureSpaceToExtract(tempZip);
             return new RestorePreview(manifest, inactive);
         }
         catch (Exception ex) when (IsDiskFull(ex)) { throw new RestoreException("no_space", ex.Message); }
@@ -117,7 +120,7 @@ public sealed class RestoreService(
             await using (var dst = File.Create(tempZip))
                 await cipher.DecryptAsync(src, dst, passphrase, ct).ConfigureAwait(false);
 
-            EnsureSpace(tempZip);
+            EnsureSpaceToExtract(tempZip);
             await reader.ExtractDbAsync(tempZip, tempPlainDb, ct).ConfigureAwait(false);
             await reader.ExtractAttachmentsAsync(tempZip, stagedAttach, ct).ConfigureAwait(false);
             SecureWipe.DeleteFile(tempZip);   // subito: fra poco serve lo spazio per la copia cifrata
@@ -125,6 +128,7 @@ public sealed class RestoreService(
             // Encrypt the plain DB into the staging file (NOT over the live DB).
             using (var key = await keyProvider.GetKeyAsync(ct).ConfigureAwait(false))
                 await EncryptDbAsync(tempPlainDb, stagedDb, key, localSettings, clock, ct).ConfigureAwait(false);
+            SecureWipe.DeleteFile(tempPlainDb);   // before waiting for the others: nothing in the clear is needed any more
 
             // 3. Close the gate: no other user of the DB (auto-backup tick, UI queries) holds the file or writes into
             //    the wrong copy. Then drain the pool, whose idle connections still hold the file open.
@@ -154,8 +158,8 @@ public sealed class RestoreService(
             // Still here only if staging or the swap failed: the live DB/attachments are intact, and the pre-restore snapshot
             // remains as the ultimate safety net.
             try { if (File.Exists(stagedDb)) File.Delete(stagedDb); } catch { }
-            try { if (Directory.Exists(stagedAttach)) Directory.Delete(stagedAttach, recursive: true); } catch { }
-            // CR4: these temp artifacts hold PLAINTEXT DB data — shred, don't just unlink.
+            // CR4: these hold the user's data in the CLEAR — shred, don't just unlink.
+            SecureWipe.DeleteDirectory(stagedAttach);
             SecureWipe.DeleteFile(tempPlainDb);
             SecureWipe.DeleteFile(tempZip);
         }
@@ -198,25 +202,30 @@ public sealed class RestoreService(
 
     /// <summary>Se c'è posto per quello che sta per uscire dall'archivio. Meglio saperlo adesso che dopo aver riempito il disco (su un
     /// telefono, anche alle altre app).</summary>
-    private void EnsureSpace(string zipPath)
+    private void EnsureSpaceToExtract(string zipPath)
     {
         var (database, attachments) = BackupArchiveReader.ReadSizes(zipPath);
         // Prima quello che esce dall'archivio; poi, tolto l'archivio, anche la copia cifrata del database (80 byte in più per pagina).
-        var needed = Math.Max(database + attachments, 2.05 * database + attachments - new FileInfo(zipPath).Length);
+        EnsureSpace(Math.Max(database + attachments, 2.05 * database + attachments - new FileInfo(zipPath).Length));
+    }
+
+    private void EnsureSpace(double needed)
+    {
         if ((freeSpace ?? FreeSpace)(paths.TempDirectory) < needed)
-            throw new RestoreException("no_space", "Not enough free space to extract the backup.");
+            throw new RestoreException("no_space", "Not enough free space to open the backup.");
     }
 
     /// <summary>Lo spazio libero dove sta la cartella. Se il sistema non risponde (una cartella di rete) non si ferma nessuno.</summary>
     internal static long FreeSpace(string directory)
     {
         try { return new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(Path.GetFullPath(directory))! : directory).AvailableFreeSpace; }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { return long.MaxValue; }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or OverflowException) { return long.MaxValue; }
     }
 
     private static bool IsDiskFull(Exception ex) => ex switch
     {
-        IOException io => io.HResult is unchecked((int)0x80070070) /* ERROR_DISK_FULL */ or 28 /* ENOSPC */,
+        IOException io => io.HResult is unchecked((int)0x80070070) /* ERROR_DISK_FULL */
+            or unchecked((int)0x80070027) /* ERROR_HANDLE_DISK_FULL */ or 28 /* ENOSPC */,
         SqliteException sqlite => sqlite.SqliteErrorCode == 13 /* SQLITE_FULL */,
         _ => false,
     };

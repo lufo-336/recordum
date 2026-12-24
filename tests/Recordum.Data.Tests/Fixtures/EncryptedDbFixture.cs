@@ -146,10 +146,10 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         }
     }
 
-    public BackupService NewBackupService(IBackupCipher? cipher = null) => new(
-        DbFactory, KeyProvider, Options,
+    public BackupService NewBackupService(IBackupCipher? cipher = null, IDbKeyProvider? keys = null) => new(
+        DbFactory, keys ?? KeyProvider, Options,
         cipher ?? new AesGcmBackupCipher(), new BackupArchiveWriter(),
-        LogService, PluginManager, Clock, appVersion: "3.10.0");
+        LogService, PluginManager, Clock, Gate, appVersion: "3.10.0");
 
     /// <summary>Il restore riuscito lascia il cancello chiuso fino all'uscita (F2c-2); i test che poi leggono il database
     /// lo riaprono qui. <paramref name="keepGateClosed"/> per chi deve vedere il cancello chiuso.</summary>

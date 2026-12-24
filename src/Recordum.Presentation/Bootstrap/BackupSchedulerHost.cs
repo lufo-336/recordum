@@ -24,9 +24,11 @@ public sealed class BackupSchedulerHost(
         if (_loop is not null) return; // idempotent — already started
         _cts = new CancellationTokenSource();
         var ct = _cts.Token; // read now: a Dispose racing the pool thread would make a later _cts.Token throw
+        var started = clock.UtcNow.UtcDateTime.AddSeconds(-2);   // un file system può segnare un file un po' prima di adesso
         _loop = Task.Run(() =>
         {
-            CleanupLeftovers();   // qui e non in chi avvia l'app: distruggere i resti di un archivio grande vuol dire riscriverli tutti
+            // Qui e non in chi avvia l'app: distruggere i resti di un archivio grande vuol dire riscriverli tutti.
+            CleanupLeftovers(started);
             return LoopAsync(ct);
         });
     }
@@ -81,16 +83,18 @@ public sealed class BackupSchedulerHost(
     }
 
     /// <summary>I resti di un backup o di un restore interrotti sono dump del database in chiaro: si distruggono
-    /// come il backup distrugge i propri (CR4). Stanno nella cartella dati; la temp di sistema si guarda ancora per i
-    /// resti delle versioni precedenti, che scrivevano lì — su Linux leggibili da ogni utente locale (RV-4).</summary>
-    private void CleanupLeftovers()
+    /// come il backup distrugge i propri (CR4). Stanno nella cartella dati: nella temp di sistema non si va (RV-4).
+    /// <para>La cartella dati è di un processo solo, quindi i nostri file nati prima di <paramref name="started"/> non servono più a
+    /// nessuno, nemmeno se sono di un minuto fa: possono essere giga, e chi riprova un ripristino ne ha bisogno subito.</para></summary>
+    internal void CleanupLeftovers(DateTime started)
     {
-        var cutoff = clock.UtcNow.UtcDateTime.AddHours(-1);
         try
         {
-            WipeInterrupted(cutoff);
-            WipeOlderThan(Path.GetTempPath(), "recordum-bk-*", cutoff);
-            WipeOlderThan(Path.GetTempPath(), "recordum-rs-*", cutoff);
+            WipeOlderThan(paths.TempDirectory, "recordum-*", started);
+            // Le copie che un ripristino prepara accanto ai dati, prima dello scambio (RestoreService).
+            WipeOlderThan(Path.GetDirectoryName(paths.DatabasePath)!, ".restore-new-*", started);
+            // Il resto non si sa di chi è (una foto appena scattata): si aspetta un'ora.
+            WipeOlderThan(paths.TempDirectory, "*", started.AddHours(-1));
         }
         catch (Exception ex)   // qualunque guasto: questo compito, subito dopo, fa i backup automatici
         {
@@ -98,13 +102,6 @@ public sealed class BackupSchedulerHost(
             log.LogWarning(ex, "leftover cleanup failed");
 #pragma warning restore CA1848
         }
-    }
-
-    internal void WipeInterrupted(DateTime cutoff)
-    {
-        WipeOlderThan(paths.TempDirectory, "*", cutoff);
-        // Le copie che un ripristino prepara accanto ai dati, prima dello scambio (RestoreService).
-        WipeOlderThan(Path.GetDirectoryName(paths.DatabasePath)!, ".restore-new-*", cutoff);
     }
 
     private void WipeOlderThan(string dir, string pattern, DateTime cutoff)

@@ -12,7 +12,7 @@ namespace Recordum.Data.Interceptors;
 public sealed class DatabaseGate : DbConnectionInterceptor
 {
     private readonly object _lock = new();
-    private readonly ConditionalWeakTable<DbConnection, object> _holders = [];
+    private readonly ConditionalWeakTable<object, object> _holders = [];
     private int _open;
     private bool _closed;
     private bool _keptClosed;
@@ -43,6 +43,15 @@ public sealed class DatabaseGate : DbConnectionInterceptor
         try { await drained.WaitAsync(timeout, ct).ConfigureAwait(false); }
         catch { Reopen(); throw; }
         return new Quiescence(this);
+    }
+
+    /// <summary>Un permesso per chi legge i file dell'utente senza una connessione di EF: la copia di un backup. Finché non lo
+    /// restituisce il restore aspetta, come per le connessioni; a cancello chiuso è lui che aspetta.</summary>
+    public async Task<IDisposable> EnterAsync(CancellationToken ct = default)
+    {
+        var permit = new Permit(this);
+        await TakeWhenOpenAsync(permit, ct).ConfigureAwait(false);
+        return permit;
     }
 
     /// <summary>Riapre il cancello. Dopo un restore riuscito l'app non lo chiama (si chiude, e l'avvio successivo riapre
@@ -76,16 +85,8 @@ public sealed class DatabaseGate : DbConnectionInterceptor
     public override async ValueTask<InterceptionResult> ConnectionOpeningAsync(
         DbConnection connection, ConnectionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
     {
-        while (true)
-        {
-            Task reopened;
-            lock (_lock)
-            {
-                if (!_closed) { Take(connection); return result; }
-                reopened = _reopened.Task;
-            }
-            await reopened.WaitAsync(cancellationToken).ConfigureAwait(false);
-        }
+        await TakeWhenOpenAsync(connection, cancellationToken).ConfigureAwait(false);
+        return result;
     }
 
     public override void ConnectionClosed(DbConnection connection, ConnectionEndEventData eventData) => Release(connection);
@@ -113,16 +114,30 @@ public sealed class DatabaseGate : DbConnectionInterceptor
         return Task.CompletedTask;
     }
 
-    private void Take(DbConnection connection)
+    private async Task TakeWhenOpenAsync(object holder, CancellationToken ct)
     {
-        if (_holders.TryAdd(connection, connection)) _open++;
+        while (true)
+        {
+            Task reopened;
+            lock (_lock)
+            {
+                if (!_closed) { Take(holder); return; }
+                reopened = _reopened.Task;
+            }
+            await reopened.WaitAsync(ct).ConfigureAwait(false);
+        }
     }
 
-    private void Release(DbConnection connection)
+    private void Take(object holder)
+    {
+        if (_holders.TryAdd(holder, holder)) _open++;
+    }
+
+    private void Release(object holder)
     {
         lock (_lock)
         {
-            if (!_holders.Remove(connection)) return;
+            if (!_holders.Remove(holder)) return;
             _open--;
             if (_open == 0) _drained?.TrySetResult();
         }
@@ -133,6 +148,11 @@ public sealed class DatabaseGate : DbConnectionInterceptor
         var tcs = new TaskCompletionSource();
         tcs.SetResult();
         return tcs;
+    }
+
+    private sealed class Permit(DatabaseGate gate) : IDisposable
+    {
+        public void Dispose() => gate.Release(this);
     }
 
     /// <summary>Il cancello chiuso. <c>Dispose</c> lo riapre; dopo <see cref="KeepClosed"/> resta chiuso fino all'uscita

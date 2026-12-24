@@ -103,6 +103,25 @@ public sealed class DatabaseCopyTests : IDisposable
         FluentActions.Invoking(() => DatabaseCopy.EnsureOpens(plain, key)).Should().Throw<SqliteException>();
     }
 
+    [Fact]
+    public async Task A_copy_the_app_could_not_open_is_refused_before_it_replaces_the_data()
+    {
+        // Un backup scritto da un altro programma può avere pagine di un'altra misura: SQLite lo copia senza dire niente, e quello che
+        // ne esce, con la nostra chiave, non si apre.
+        await using var open = await OpenAsync(Path.Combine(_root, "altre-pagine.db"));
+        await using (var size = open.CreateCommand())
+        {
+            size.CommandText = "PRAGMA page_size = 8192;";
+            await size.ExecuteNonQueryAsync();
+        }
+        await FillAsync(open);
+        using var key = Key();
+
+        var act = () => DatabaseCopy.EncryptAsync(open, Path.Combine(_root, "x.db"), key, CancellationToken.None);
+
+        (await act.Should().ThrowAsync<SqliteException>()).Which.SqliteErrorCode.Should().Be(26);
+    }
+
     private async Task CreateAsync(string path)
     {
         using var key = Key();

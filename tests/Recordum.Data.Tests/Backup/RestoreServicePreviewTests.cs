@@ -28,8 +28,10 @@ public class RestoreServicePreviewTests
         finally { await fixture.DisposeAsync(); }
     }
 
-    [Fact]
-    public async Task Preview_with_wrong_passphrase_throws_invalid_passphrase()
+    [Theory]
+    [InlineData("wrong-passphrase-here")]
+    [InlineData("   ")]   // qualche spazio per sbaglio: è sbagliata come le altre, non un errore tecnico in inglese
+    public async Task Preview_with_wrong_passphrase_throws_invalid_passphrase(string wrong)
     {
         var fixture = await EncryptedDbFixture.SeedAsync();
         try
@@ -39,7 +41,7 @@ public class RestoreServicePreviewTests
             var restore = fixture.NewRestoreService();
 
             var ex = await Assert.ThrowsAsync<RestoreException>(
-                () => restore.PreviewAsync(bk.Path, "wrong-passphrase-here"));
+                () => restore.PreviewAsync(bk.Path, wrong));
             ex.Code.Should().Be("invalid_passphrase");
         }
         finally { await fixture.DisposeAsync(); }

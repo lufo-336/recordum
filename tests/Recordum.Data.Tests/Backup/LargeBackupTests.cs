@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Backup;
 using Recordum.Data.Backup;
+using Recordum.Data.Interceptors;
 using Recordum.Data.Security;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Plugins.Contracts.Hosting;
@@ -102,6 +103,95 @@ public sealed class LargeBackupTests
     }
 
     [Fact]
+    public async Task While_the_file_is_delivered_nothing_is_left_in_the_clear()
+    {
+        // Sul telefono la consegna è la copia su Drive, più la rilettura: minuti, e Android può chiudere l'app nel mezzo.
+        await using var fixture = await EncryptedDbFixture.SeedAsync();
+        string[]? left = null;
+
+        await fixture.NewBackupService().CreateAsync(Path.Combine(fixture.Options.BackupsDirectory, "x.recbak"), Pass,
+            new BackupOptions(BackupKind.Manual, DeliverAsync: _ =>
+            {
+                left = FilesIn(fixture.Options.TempDirectory);
+                return Task.CompletedTask;
+            }));
+
+        left.Should().NotBeNull().And.BeEmpty();
+    }
+
+    [Fact]
+    public async Task While_a_restore_waits_for_the_database_nothing_is_left_in_the_clear()
+    {
+        await using var fixture = await EncryptedDbFixture.SeedAsync();
+        var file = (await fixture.CreateBackupAsync(Pass)).Path;
+        Task restore;
+        string[]? left = null;
+        await using (var busy = await fixture.DbFactory.CreateDbContextAsync())
+        {
+            await busy.Database.OpenConnectionAsync();   // qualcuno sta ancora leggendo: lo scambio aspetta
+            restore = Restore(fixture).RestoreAsync(file, Pass, new RestoreOptions(SkipSafetySnapshot: true));
+            var waited = Stopwatch.StartNew();
+            while (left is null && waited.Elapsed < TimeSpan.FromSeconds(30))
+            {
+                await Task.Delay(20);
+                await using var other = await fixture.DbFactory.CreateDbContextAsync();
+                try { other.Database.OpenConnection(); }
+                catch (DatabaseQuiescedException) { left = FilesIn(fixture.Options.TempDirectory); }
+            }
+        }
+
+        await restore;
+        left.Should().NotBeNull().And.BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_restore_that_fails_destroys_the_photos_it_had_taken_out()
+    {
+        await using var fixture = await EncryptedDbFixture.SeedAsync();
+        var folder = Directory.CreateDirectory(Path.Combine(fixture.Options.AttachmentsDirectory, "nota"));
+        await File.WriteAllBytesAsync(Path.Combine(folder.FullName, "foto.jpg"), Enumerable.Repeat((byte)7, 5000).ToArray());
+        var file = (await fixture.CreateBackupAsync(Pass)).Path;
+        FileStream? held = null;
+        var keys = new WatchedKeys(fixture.KeyProvider, () =>
+        {
+            // Si chiede la chiave anche prima; le foto sono fuori dall'archivio solo l'ultima volta.
+            if (Directory.EnumerateFiles(fixture.RootDir, "foto.jpg", SearchOption.AllDirectories)
+                    .FirstOrDefault(f => f.Contains(".restore-new-attach-", StringComparison.Ordinal)) is not { } staged) return;
+            held = new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            throw new IOException("Input/output error", 5);
+        });
+
+        var act = () => Restore(fixture, keys: keys).RestoreAsync(file, Pass, new RestoreOptions(SkipSafetySnapshot: true));
+
+        await act.Should().ThrowAsync<IOException>();
+        await using (held)
+        {
+            var bytes = new byte[held!.Length];
+            await held.ReadExactlyAsync(bytes);
+            bytes.Should().HaveCount(5000).And.OnlyContain(b => b == 0);
+        }
+        Directory.EnumerateFileSystemEntries(fixture.RootDir, ".restore-new-*").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_restore_waits_for_a_backup_that_is_still_copying_the_database()
+    {
+        // La copia apre il file per conto suo: senza dirlo al cancello, su Windows lo scambio falliva con un errore oscuro.
+        await using var fixture = await EncryptedDbFixture.SeedAsync();
+        var waits = false;
+        var keys = new WatchedKeys(fixture.KeyProvider, () =>
+        {
+            try { fixture.Gate.QuiesceAsync(TimeSpan.FromMilliseconds(200)).GetAwaiter().GetResult().Dispose(); }
+            catch (TimeoutException) { waits = true; }
+        });
+
+        await fixture.NewBackupService(keys: keys).CreateAsync(
+            Path.Combine(fixture.Options.BackupsDirectory, "x.recbak"), Pass, new BackupOptions(BackupKind.Manual));
+
+        waits.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task A_restore_drops_the_decrypted_archive_before_encrypting_the_database()
     {
         await using var fixture = await EncryptedDbFixture.SeedAsync();
@@ -141,6 +231,7 @@ public sealed class LargeBackupTests
 
     [Theory]
     [InlineData("windows", 1)]
+    [InlineData("windows, on a handle", 1)]
     [InlineData("unix", 1)]
     [InlineData("windows", 2)]
     [InlineData("sqlite", 2)]
@@ -157,6 +248,7 @@ public sealed class LargeBackupTests
                 if (++readings == atTheReading) throw where switch   // la prima è l'anteprima, la seconda il ripristino
                 {
                     "windows" => new IOException("There is not enough space on the disk.", unchecked((int)0x80070070)),
+                    "windows, on a handle" => new IOException("The disk is full.", unchecked((int)0x80070027)),
                     "unix" => new IOException("No space left on device", 28),
                     _ => new SqliteException("SQLite Error 13: 'database or disk is full'.", 13),
                 };
@@ -202,6 +294,33 @@ public sealed class LargeBackupTests
         FilesIn(fixture.Options.TempDirectory).Should().BeEmpty();
         Directory.EnumerateFileSystemEntries(fixture.RootDir, ".restore-new-*").Should().BeEmpty();
         (await ScalarAsync(fixture, "SELECT count(*) FROM habit_nodes")).Should().Be(habits);
+    }
+
+    [Fact]
+    public async Task A_file_that_does_not_fit_is_not_even_opened()
+    {
+        await using var fixture = await EncryptedDbFixture.SeedAsync();
+        var file = (await fixture.CreateBackupAsync(Pass)).Path;
+        var opened = false;
+        var cipher = new WatchedCipher { AfterDecrypt = _ => opened = true };
+
+        var act = () => Restore(fixture, cipher, freeSpace: _ => new FileInfo(file).Length / 2).PreviewAsync(file, Pass);
+
+        (await act.Should().ThrowAsync<RestoreException>()).Which.Code.Should().Be("no_space");
+        opened.Should().BeFalse("un telefono col disco pieno si ferma tutto, non solo Recordum");
+    }
+
+    [Fact]
+    public async Task Data_that_do_not_fit_are_said_before_making_the_safety_copy()
+    {
+        await using var fixture = await EncryptedDbFixture.SeedAsync();
+        var file = (await fixture.CreateBackupAsync(Pass)).Path;
+        var database = new FileInfo(fixture.Options.DatabasePath).Length;
+        var backups = new FailingBackups(new InvalidOperationException("la copia di sicurezza non si doveva nemmeno cominciare"));
+
+        var act = () => Restore(fixture, backups: backups, freeSpace: _ => database).RestoreAsync(file, Pass, new RestoreOptions(SkipSafetySnapshot: false));
+
+        (await act.Should().ThrowAsync<RestoreException>()).Which.Code.Should().Be("no_space");
     }
 
     [Fact]

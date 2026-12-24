@@ -67,6 +67,26 @@ public class DatabaseGateTests
     }
 
     [Fact]
+    public async Task Whoever_reads_the_files_without_EF_holds_the_gate_too_and_waits_when_it_is_closed()
+    {
+        var gate = new DatabaseGate();
+        var permit = await gate.EnterAsync();
+        await FluentActions.Awaiting(() => gate.QuiesceAsync(Short)).Should().ThrowAsync<TimeoutException>();
+        permit.Dispose();
+        permit.Dispose();   // vale una volta: due farebbero passare chi non deve
+
+        Task<IDisposable> waiting;
+        using (await gate.QuiesceAsync(Short))
+        {
+            waiting = gate.EnterAsync();
+            await Task.Delay(50);
+            waiting.IsCompleted.Should().BeFalse("i file si stanno scambiando");
+        }
+
+        using var entered = await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task An_async_open_on_a_closed_gate_waits_and_runs_when_it_reopens()
     {
         var fixture = await EncryptedDbFixture.SeedAsync();

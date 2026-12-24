@@ -103,19 +103,24 @@ public class BackupSchedulerHostTests
             string[] left = [Path.Combine(paths.TempDirectory, "recordum-bk-1", "recordum.db"), Path.Combine(paths.TempDirectory, "recordum-rs-1.zip"),
                 Path.Combine(root, ".restore-new-1.db"), Path.Combine(root, ".restore-new-attach-1", "nota", "foto.jpg")];
             string[] data = [paths.DatabasePath, paths.DatabasePath + ".old", paths.SaltFilePath, Path.Combine(root, "restore-new-mio.txt")];
-            foreach (var file in left.Concat(data)) await File.WriteAllTextAsync(file, "x");
+            var other = Path.Combine(paths.TempDirectory, "cam-1.jpg");
+            foreach (var file in left.Concat(data).Append(other)) await File.WriteAllTextAsync(file, "x");
             using var host = new BackupSchedulerHost(
                 new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), NullLogger<BackupSchedulerHost>.Instance,
                 new BackupSchedulerOptions(), paths, new FakeClock(DateTimeOffset.UnixEpoch));
 
-            // Il taglio si passa a mano: spostare l'orologio di un'app intera pulirebbe anche la vera cartella temporanea di questo computer.
-            host.WipeInterrupted(DateTime.UtcNow.AddMinutes(-30));
-            left.Should().OnlyContain(f => File.Exists(f), "sono di adesso: possono essere di un ripristino in corso");
+            host.CleanupLeftovers(DateTime.UtcNow.AddMinutes(-30));
+            left.Should().OnlyContain(f => File.Exists(f), "sono nati dopo l'avvio: possono essere di un ripristino in corso");
 
-            host.WipeInterrupted(DateTime.UtcNow.AddMinutes(30));
+            // Chi riapre l'app subito dopo un ripristino interrotto riprova: quei file occupano lo spazio che gli serve.
+            host.CleanupLeftovers(DateTime.UtcNow.AddSeconds(1));
             left.Should().OnlyContain(f => !File.Exists(f));
             Directory.Exists(Path.Combine(root, ".restore-new-attach-1")).Should().BeFalse();
             data.Should().OnlyContain(f => File.Exists(f), "i dati dell'utente non si toccano");
+            File.Exists(other).Should().BeTrue("non è di un backup: può essere una foto in arrivo");
+
+            host.CleanupLeftovers(DateTime.UtcNow.AddMinutes(61));
+            File.Exists(other).Should().BeFalse("dopo un'ora non arriva più nessuno");
         }
         finally { Directory.Delete(root, recursive: true); }
     }

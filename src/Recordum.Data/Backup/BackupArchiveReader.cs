@@ -44,9 +44,7 @@ public sealed class BackupArchiveReader
         using var zip = ZipFile.OpenRead(zipPath);
         var entry = zip.GetEntry(DatabaseEntry)
             ?? throw new RestoreException("invalid_format", "db/recordum.db missing");
-        await using var src = entry.Open();
-        await using var dst = File.Create(destinationFile);
-        await src.CopyToAsync(dst, ct).ConfigureAwait(false);
+        await ExtractAsync(entry, destinationFile, ct).ConfigureAwait(false);
     }
 
     public async Task ExtractAttachmentsAsync(string zipPath, string destinationDir, CancellationToken ct = default)
@@ -72,10 +70,19 @@ public sealed class BackupArchiveReader
             if (!dst.StartsWith(destinationRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;
 
             Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-            await using var src = entry.Open();
-            await using var fs = File.Create(dst);
-            await src.CopyToAsync(fs, ct).ConfigureAwait(false);
+            await ExtractAsync(entry, dst, ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Lo spazio si è guardato sulla lunghezza dichiarata (<see cref="ReadSizes"/>), quindi una voce deve essere lunga così. Se è
+    /// compressa .NET non va oltre; se non lo è copia tutto, e alla prima che mente ci si ferma.</summary>
+    private static async Task ExtractAsync(ZipArchiveEntry entry, string destinationFile, CancellationToken ct)
+    {
+        await using var src = entry.Open();
+        await using var dst = File.Create(destinationFile);
+        await src.CopyToAsync(dst, ct).ConfigureAwait(false);
+        if (dst.Length != entry.Length)
+            throw new RestoreException("damaged", $"{entry.FullName} is not as long as the archive says.");
     }
 
     private static bool IsUnsafeSegment(string segment) =>

@@ -285,7 +285,7 @@ a manifest, inside a passphrase-protected envelope. Public contract: [`formats/b
 - **On disk**: plaintext copies live only in `TempDirectory` and are destroyed by `SecureWipe` as soon as the next step no
   longer needs them. A restore checks the free space before extracting (`no_space`), builds the new database as
   `.restore-new-*` next to the live one, opens it with the device key and flushes it to disk before `CommitSwap`. What an
-  interrupted run leaves behind is destroyed at the next start (`BackupSchedulerHost.WipeInterrupted`).
+  interrupted run leaves behind is destroyed at the next start (`BackupSchedulerHost.CleanupLeftovers`).
 
 ## Sync ("Unisci")
 

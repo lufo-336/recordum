@@ -82,9 +82,11 @@ public sealed partial class BackupDialogViewModel(IBackupService backup, IBackup
         try
         {
             var path = target?.Path ?? Destination;
-            var loggedPath = target is not null && IsCopy(target) ? target.DisplayLocation : null;
-            var result = await backup.CreateAsync(path, Passphrase,
-                new BackupOptions(BackupKind.Manual, loggedPath, target is null ? null : target.CommitAsync));
+            // Solo una copia si consegna. Un percorso vero no: quello che c'è lì è un file dell'utente, e resta suo anche se va male.
+            var options = target is not null && IsCopy(target)
+                ? new BackupOptions(BackupKind.Manual, target.DisplayLocation, target.CommitAsync)
+                : new BackupOptions(BackupKind.Manual);
+            var result = await backup.CreateAsync(path, Passphrase, options);
             SuccessPath = target?.DisplayLocation ?? result.Path;
         }
 #pragma warning disable CA1863 // CompositeFormat caching not worth it for a once-per-dialog UI string

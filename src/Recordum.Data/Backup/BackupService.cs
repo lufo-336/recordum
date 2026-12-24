@@ -5,6 +5,7 @@ using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Backup;
 using Recordum.Core.Models;
+using Recordum.Data.Interceptors;
 using Recordum.Data.Security;
 using Recordum.Plugins.Contracts.Hosting;
 
@@ -20,6 +21,7 @@ public sealed class BackupService(
     IBackupLogService log,
     IPluginManager plugins,
     IClock clock,
+    DatabaseGate gate,
     string appVersion) : IBackupService
 {
     // Fallback only; the real value is read from AppSettings at manifest-build time (see
@@ -30,7 +32,7 @@ public sealed class BackupService(
     public async Task<BackupResult> CreateAsync(string destinationPath, string passphrase, BackupOptions options, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
-        ArgumentException.ThrowIfNullOrWhiteSpace(passphrase);
+        ArgumentException.ThrowIfNullOrEmpty(passphrase);
 
         var parent = Path.GetDirectoryName(destinationPath);
         if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
@@ -44,23 +46,28 @@ public sealed class BackupService(
         // Written next to the destination and moved over it only when complete: the destination may be the user's previous
         // backup ("Replace?" "Yes"), and a run that fails halfway must not cost them the good copy.
         var partial = destinationPath + ".part";
+        var placed = false;
 
         try
         {
-            // 1. Plain DB dump
-            await DumpDbAsync(tempDb, ct).ConfigureAwait(false);
-
-            // 2. Copy attachments (recursive: photos live under attachments/{noteId}/{id}.{ext} —
-            // a flat top-level-only copy would silently drop every attachment, since none of them
-            // sit directly in AttachmentsDirectory itself).
-            if (Directory.Exists(paths.AttachmentsDirectory))
+            // Both copies read the user's files directly: the permit keeps a restore from swapping them halfway through.
+            using (await gate.EnterAsync(ct).ConfigureAwait(false))
             {
-                foreach (var f in Directory.EnumerateFiles(paths.AttachmentsDirectory, "*", SearchOption.AllDirectories))
+                // 1. Plain DB dump
+                await DumpDbAsync(tempDb, ct).ConfigureAwait(false);
+
+                // 2. Copy attachments (recursive: photos live under attachments/{noteId}/{id}.{ext} —
+                // a flat top-level-only copy would silently drop every attachment, since none of them
+                // sit directly in AttachmentsDirectory itself).
+                if (Directory.Exists(paths.AttachmentsDirectory))
                 {
-                    var rel = Path.GetRelativePath(paths.AttachmentsDirectory, f);
-                    var dest = Path.Combine(tempAttachments, rel);
-                    Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                    File.Copy(f, dest, overwrite: true);
+                    foreach (var f in Directory.EnumerateFiles(paths.AttachmentsDirectory, "*", SearchOption.AllDirectories))
+                    {
+                        var rel = Path.GetRelativePath(paths.AttachmentsDirectory, f);
+                        var dest = Path.Combine(tempAttachments, rel);
+                        Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                        File.Copy(f, dest, overwrite: true);
+                    }
                 }
             }
 
@@ -83,7 +90,9 @@ public sealed class BackupService(
                 await cipher.EncryptAsync(src, dst, passphrase, ct).ConfigureAwait(false);
                 dst.Flush(flushToDisk: true);
             }
+            SecureWipe.DeleteFile(tempZip);   // before the delivery: on the phone that is an upload, and it takes minutes
             File.Move(partial, destinationPath, overwrite: true);
+            placed = true;
 
             // 6. Consegna (telefono: copia nel documento scelto) PRIMA dello storico: una consegna fallita non deve
             //    lasciare una riga che dice "fatto" senza il file. La dimensione si legge prima: la consegna puo'
@@ -117,8 +126,9 @@ public sealed class BackupService(
         catch (Exception ex) when (ex is not BackupException)
         {
             TryDelete(partial);
-            // Una copia da consegnare non e' un backup dell'utente: se la consegna fallisce non deve restare.
-            if (options.DeliverAsync is not null) TryDelete(destinationPath);
+            // Una copia da consegnare non e' un backup dell'utente: se la consegna fallisce non deve restare. Quello che c'era
+            // prima di scriverla, invece, non e' nostro.
+            if (placed && options.DeliverAsync is not null) TryDelete(destinationPath);
             throw;
         }
         finally

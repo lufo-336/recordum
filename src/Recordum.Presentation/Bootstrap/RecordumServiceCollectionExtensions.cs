@@ -205,6 +205,7 @@ public static class RecordumServiceCollectionExtensions
             sp.GetRequiredService<IBackupLogService>(),
             sp.GetRequiredService<IPluginManager>(),
             sp.GetRequiredService<IClock>(),
+            sp.GetRequiredService<DatabaseGate>(),
             appVersion: AppBuild.Current.Version));
         services.AddScoped<IRestoreService>(sp => new RestoreService(
             sp.GetRequiredService<IDbContextFactory<RecordumDbContext>>(),

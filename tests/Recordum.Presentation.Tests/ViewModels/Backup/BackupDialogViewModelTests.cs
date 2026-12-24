@@ -211,6 +211,7 @@ public class BackupDialogViewModelTests
         await vm.RunCommand.ExecuteAsync(null);
 
         backup.LastOptions!.LoggedPath.Should().BeNull();
+        backup.LastOptions.DeliverAsync.Should().BeNull("il file è già dove deve stare: con una consegna, un guasto lo cancellerebbe");
     }
 
     [Fact]

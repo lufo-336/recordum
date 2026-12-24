@@ -11,39 +11,40 @@ using Xunit.Abstractions;
 namespace Recordum.Data.Tests.Backup;
 
 /// <summary>
-/// Backup and restore over 2 GiB with the real cipher. Needs ~10 GiB of free disk space and a few minutes, which is why
-/// it does not run in CI.
+/// A database bigger than the ceilings there used to be (2 GiB in the cipher, 4 GiB in the archive) goes out and comes back with the
+/// real cipher. Only on request: RECORDUM_BIG_BACKUP_GIB says how big, and the temp directory needs five times as much free
+/// space (on Fedora <c>/tmp</c> is in memory: point TMPDIR at the disk). About a minute and a half per GiB.
 /// </summary>
 [Trait("Category", "Performance")]
 [Collection("BackupEnvelope")]
 public sealed class BackupPerformanceTests(ITestOutputHelper output)
 {
     private const string Pass = "passphrase-1234567890";
-    private const int BallastRows = 540;
     private const int BatchSize = 20;
     private const long MiB = 1024L * 1024;
     private const long GiB = 1024L * 1024 * 1024;
     private const long RowSize = 4 * MiB;
 
-    [Fact]
-    public async Task A_backup_over_2_GiB_goes_out_and_comes_back_in_little_memory()
+    [BigBackupFact]
+    public async Task A_huge_backup_goes_out_and_comes_back_in_little_memory()
     {
+        var rows = (int)(BigBackupFactAttribute.GiBs * GiB / RowSize);
         await using var fixture = await EncryptedDbFixture.SeedAsync();
         await ExecuteAsync(fixture, "CREATE TABLE ballast(id INTEGER PRIMARY KEY, x BLOB NOT NULL)");
-        for (var inserted = 0; inserted < BallastRows; inserted += BatchSize)
+        for (var inserted = 0; inserted < rows; inserted += BatchSize)
         {
-            var count = Math.Min(BatchSize, BallastRows - inserted);
+            var count = Math.Min(BatchSize, rows - inserted);
             await ExecuteAsync(fixture,
                 $"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {count}) INSERT INTO ballast(x) SELECT randomblob({RowSize}) FROM n");
         }
 
         var before = await DigestAsync(fixture);
-        var file = Path.Combine(fixture.Options.BackupsDirectory, "over-2gib.recbak");
+        var file = Path.Combine(fixture.Options.BackupsDirectory, "huge.recbak");
 
         var backup = await MeasureAsync(() =>
             fixture.NewBackupService().CreateAsync(file, Pass, new BackupOptions(BackupKind.Manual)));
 
-        // Mutate one row instead of emptying the table: with SECURE_DELETE, deleting all rows rewrites the full 2.16 GiB.
+        // One row instead of the whole table: with SECURE_DELETE, deleting them all rewrites every byte.
         await ExecuteAsync(fixture, "UPDATE ballast SET x = zeroblob(10) WHERE id = 1");
 
         var restore = await MeasureAsync(() =>
@@ -59,7 +60,7 @@ public sealed class BackupPerformanceTests(ITestOutputHelper output)
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"Restore: {restore.Seconds:0.0} s, SQLite peak {restore.Sqlite / (double)MiB:0.0} MiB, private delta {restore.Private / (double)MiB:0.0} MiB"));
 
-        fileSize.Should().BeGreaterThan(2L * GiB);
+        fileSize.Should().BeGreaterThan(rows * RowSize, "random bytes do not compress");
         after.Should().Equal(before);
         backup.Sqlite.Should().BeLessThan(16 * MiB, "SQLite in un backup");
         restore.Sqlite.Should().BeLessThan(16 * MiB, "SQLite in un ripristino");
@@ -135,5 +136,17 @@ public sealed class BackupPerformanceTests(ITestOutputHelper output)
     {
         await using var db = await fixture.DbFactory.CreateDbContextAsync();
         await db.Database.ExecuteSqlRawAsync(sql);
+    }
+}
+
+/// <summary>A skip (never a green pass) when RECORDUM_BIG_BACKUP_GIB is not set.</summary>
+public sealed class BigBackupFactAttribute : FactAttribute
+{
+    internal static double GiBs =>
+        double.TryParse(Environment.GetEnvironmentVariable("RECORDUM_BIG_BACKUP_GIB"), NumberStyles.Float, CultureInfo.InvariantCulture, out var size) ? size : 0;
+
+    public BigBackupFactAttribute()
+    {
+        if (GiBs <= 0) Skip = "Set RECORDUM_BIG_BACKUP_GIB=<size> to back up and restore a database that big.";
     }
 }

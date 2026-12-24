@@ -106,6 +106,39 @@ public class BackupArchiveReaderTests
     }
 
     [Fact]
+    public async Task An_archive_that_lies_about_its_sizes_is_refused()   // CR3
+    {
+        // Una voce non compressa .NET la copia tutta, qualunque lunghezza dichiari; e tante voci possono indicare gli stessi byte.
+        var tmp = Directory.CreateTempSubdirectory("rec-bk-reader-lies-");
+        try
+        {
+            var zipPath = Path.Combine(tmp.FullName, "lies.zip");
+            await using (var fs = File.Create(zipPath))
+            using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
+                foreach (var name in (string[])["db/recordum.db", "attachments/n/1.jpg", "attachments/n/2.jpg"])
+                {
+                    await using var es = zip.CreateEntry(name, CompressionLevel.NoCompression).Open();
+                    await es.WriteAsync(new byte[1000]);
+                }
+            var bytes = await File.ReadAllBytesAsync(zipPath);
+            for (var at = 0; (at = Array.IndexOf(bytes, (byte)0x50, at)) >= 0 && at < bytes.Length - 28; at++)
+                if (bytes.AsSpan(at, 4).SequenceEqual((ReadOnlySpan<byte>)[0x50, 0x4B, 0x01, 0x02]))
+                    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(at + 24), 1);
+            await File.WriteAllBytesAsync(zipPath, bytes);
+            BackupArchiveReader.ReadSizes(zipPath).Should().Be((1d, 2d));
+
+            var outDir = Path.Combine(tmp.FullName, "out");
+            var db = () => new BackupArchiveReader().ExtractDbAsync(zipPath, Path.Combine(tmp.FullName, "out.db"));
+            var photos = () => new BackupArchiveReader().ExtractAttachmentsAsync(zipPath, outDir);
+
+            (await db.Should().ThrowAsync<RestoreException>()).Which.Code.Should().Be("damaged");
+            (await photos.Should().ThrowAsync<RestoreException>()).Which.Code.Should().Be("damaged");
+            Directory.GetFiles(outDir, "*", SearchOption.AllDirectories).Should().HaveCount(1, "alla prima ci si ferma");
+        }
+        finally { Directory.Delete(tmp.FullName, recursive: true); }
+    }
+
+    [Fact]
     public async Task ExtractAttachments_rejects_zip_slip_path_traversal_entries()
     {
         var tmp = Directory.CreateTempSubdirectory("rec-bk-reader-zipslip-");

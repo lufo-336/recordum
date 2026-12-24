@@ -82,8 +82,10 @@ public class BackupServiceTests
         finally { await fixture.DisposeAsync(); }
     }
 
-    [Fact]
-    public async Task A_backup_that_fails_over_an_existing_one_leaves_the_old_file_as_it_was()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // chi consegna il file da qualche parte non lo ha ancora scritto: quello che c'è non è suo
+    public async Task A_backup_that_fails_over_an_existing_one_leaves_the_old_file_as_it_was(bool delivered)
     {
         // Chi rifà il backup ogni volta sullo stesso file («Sostituire?» «Sì») non deve perdere quello buono se il nuovo
         // non arriva in fondo: prima il file si troncava subito e un guasto lo cancellava.
@@ -94,7 +96,8 @@ public class BackupServiceTests
             Directory.CreateDirectory(fixture.Options.BackupsDirectory);
             await File.WriteAllTextAsync(dest, "il backup buono");
 
-            var act = () => fixture.NewBackupService(new FailingCipher()).CreateAsync(dest, Pass, new BackupOptions(BackupKind.Manual), default);
+            var options = new BackupOptions(BackupKind.Manual, DeliverAsync: delivered ? _ => Task.CompletedTask : null);
+            var act = () => fixture.NewBackupService(new FailingCipher()).CreateAsync(dest, Pass, options, default);
 
             await act.Should().ThrowAsync<IOException>();
             (await File.ReadAllTextAsync(dest)).Should().Be("il backup buono");

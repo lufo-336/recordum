@@ -5,18 +5,13 @@ namespace Recordum.Data.Tests.Architecture;
 
 /// <summary>Backup e restore scrivono dump del database in chiaro mentre lavorano: devono farlo nella cartella
 /// temporanea della cartella dati (<c>IBackupStoragePaths.TempDirectory</c>), mai nella temp di sistema — su Linux
-/// <c>/tmp</c> è leggibile da ogni utente locale (RV-4, Passo 0). Questo test fallisce se ricompare un
-/// <c>Path.GetTempPath()</c> fuori whitelist in <c>src/</c>.</summary>
+/// <c>/tmp</c> è leggibile da ogni utente locale (RV-4, Passo 0). Non ci si va nemmeno a pulire: un altro utente può
+/// metterci un collegamento a un file di chi usa l'app, e distruggere un file in chiaro vuol dire sovrascriverlo. Questo
+/// test fallisce se in <c>src/</c> ricompare un <c>Path.GetTempPath()</c>.</summary>
 public class SystemTempGuardTests
 {
-    private static readonly Dictionary<string, string> Allowed = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Recordum.Presentation/Bootstrap/BackupSchedulerHost.cs"] =
-            "solo per distruggere i resti delle versioni precedenti, che scrivevano lì",
-    };
-
     [Fact]
-    public void Nothing_in_src_writes_to_the_system_temp_directory()
+    public void Nothing_in_src_touches_the_system_temp_directory()
     {
         var srcRoot = Path.Combine(FindRepoRoot(), "src");
         var sep = Path.DirectorySeparatorChar;
@@ -26,7 +21,6 @@ public class SystemTempGuardTests
             if (file.Contains($"{sep}obj{sep}", StringComparison.Ordinal)
                 || file.Contains($"{sep}bin{sep}", StringComparison.Ordinal)) continue;
             var relative = Path.GetRelativePath(srcRoot, file).Replace('\\', '/');
-            if (Allowed.ContainsKey(relative)) continue;
 
             var lines = File.ReadAllLines(file);
             for (var i = 0; i < lines.Length; i++)
