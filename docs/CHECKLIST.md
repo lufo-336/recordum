@@ -88,7 +88,9 @@ password) fuori dal PC.
   - [x] usciti dalla pagina durante «Prova adesso», l'app resta aperta e il backup compare in cronologia (2026-12-24);
   - [x] senza rete la pagina dice la verità (2026-12-24: riesce in 0,8 s e il file resta sul telefono; tornata la rete non è partito da solo in
     quasi 8 minuti, è partito insieme al backup dopo. Con la modalità aereo il Wi-Fi può restare acceso: va spento anche quello);
-  - [ ] con uno dei due file cancellato da Drive la pagina dice la verità;
+  - [x] con uno dei due file cancellato da Drive la pagina dice la verità (2026-12-24: messo nel cestino quello da riscrivere, l'avviso dice
+    che non riesce a scrivere in uno dei due file e che cosa fare; quello buono non è stato toccato);
+  - [ ] rimesso a posto il file, «Prova adesso» riesce di nuovo e l'avviso sparisce;
   - [x] col blocco immediato acceso, il secondo selettore si apre lo stesso e la scelta riesce (2026-12-24, ma al ritorno l'impronta non
     veniva richiesta: TEL5-34, corretto e riprovato);
   - [ ] il giorno dopo il backup è partito da solo: **è il primo giorno delle quattro settimane**.
