@@ -137,6 +137,9 @@ documentato dei passi d'avvio non cambia. Immagini delle due schermate del telef
      disco si riempie a metà il messaggio non dà più una cifra falsa; i file di lavoro che non si potevano cancellare vanno via all'avvio dopo; lo
      spazio si conta sul database col suo `-wal`; la registrazione è esplicita. Lasciato: se l'aggiornamento fallisce mentre l'app è in secondo
      piano, tornandoci si legge quell'errore, ed è vero.
+   - [x] Provato con l'app vera su Windows il 2026-12-24 (cartella di prova, dati finti, da schema 2.21): processo ucciso dopo 0, 60, 150 e 300 ms
+     dall'inizio dell'aggiornamento, quattro volte su quattro il database era quello di prima e l'app si è riaperta in meno di 3 s con tutto dentro,
+     una copia fra i backup e nessun avanzo. Anche due primi avvii uccisi a metà ripartono da capo.
 2. **Sul Galaxy**, con dati di prova: si ripristina il backup vecchio (`…-1525.recbak`, schema 2.21), così l'avvio dopo deve aggiornare davvero, e lo si
    interrompe apposta a metà. Poi la misura dell'avvio, prima e dopo.
 3. DSK-157 passa a `fixed`; `verified-fixed` dopo il Galaxy.

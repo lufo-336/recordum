@@ -3235,7 +3235,8 @@ scelte (S1…S223) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decis
   sempre.** EF scrive un lucchetto (`__EFMigrationsLock`) a ogni `MigrateAsync`, anche se non c'è niente da migrare, e lo aspetta
   senza scadenza: ucciso il processo in cinque momenti diversi, l'avvio dopo è rimasto in attesa 5 volte su 5. I dati restano integri: tolto il
   lucchetto si aprono. Ora si migra solo se manca qualcosa, su una copia che prende il posto del database quando è completa; quella di prima resta
-  fra i backup. Piano: `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md`. L'APK che c'è sul telefono (`16ef42e9`) ha ancora il difetto:
+  fra i backup. Con l'app vera su Windows, uccisa quattro volte a metà, si è sempre riaperta coi suoi dati. Piano:
+  `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md`. L'APK che c'è sul telefono (`16ef42e9`) ha ancora il difetto:
   finché non si aggiorna, si lascia l'app aperta fino alla Home.
 - **DSK-158** · `reported` (2026-12-24, letto nel codice, non provato) · Su Windows, se l'app muore fra i due spostamenti con cui un ripristino
   scambia i file, l'avvio dopo non trova il database e ne crea uno vuoto: `ReconcileOrphans` recupera `recordum.db.old` solo se c'è il salt,
