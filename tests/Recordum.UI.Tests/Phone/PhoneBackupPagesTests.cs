@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -337,6 +338,76 @@ public class PhoneBackupPagesTests
             s.Shell.Dispose();
             s.Window.Close();
             app.RequestedThemeVariant = before;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Leaving_the_page_while_it_tries_does_not_spoil_the_backup()
+    {
+        // Un backup su Drive dura qualche secondo e la pagina non trattiene nessuno: quello che ha avviato deve finire senza di lei.
+        using var _ = TestCulture.Pin();
+        var store = new FakeDocumentStore();
+        var db = NewDb(store, new MemoryKeys(Secret));
+        (await db.Provider.GetRequiredService<IAutoBackupDocuments>().PickAsync()).Should().Be(AutoBackupFilesPick.Chosen);
+        var ready = new TaskCompletionSource();
+        store.Files[0].Ready = ready.Task;
+        var s = await ShowAsync(db);
+        try
+        {
+            var page = await OpenBackupCategoryAsync(s);
+            Tap(s.Window, Named<Button>(page, "TryButton"));
+            await UntilAsync(() => store.Files[0].Writes == 1);
+
+            s.Shell.HandleBack().Should().BeTrue();
+            await UntilAsync(() => s.Shell.Settings.StackDepth == 1 && !s.Shell.Settings.IsNavigating);
+            ready.SetResult();
+            using (await db.Provider.GetRequiredService<AutoBackupGate>().EnterAsync()) { }   // il giro è finito
+            for (var i = 0; i < 20; i++)
+            {
+                await Task.Delay(10);
+                PrivateDbHost.Pump();   // un'eccezione della pagina già chiusa uscirebbe qui, e sul telefono chiuderebbe l'app
+            }
+
+            using var scope = db.Provider.CreateScope();
+            var settings = scope.ServiceProvider.GetRequiredService<IAppSettingService>();
+            (await settings.GetAsync(BackupScheduler.LastErrorKey)).Should().BeNullOrEmpty("il backup è riuscito");
+            (await settings.GetAsync("backup.auto.last_run_utc")).Should().NotBeNullOrEmpty();
+            (await scope.ServiceProvider.GetRequiredService<IBackupLogService>().ListAsync()).Should().ContainSingle()
+                .Which.Path.Should().Be("Recordum telefono 1.recbak");
+        }
+        finally
+        {
+            ready.TrySetResult();
+            s.Shell.Dispose();
+            s.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task The_system_picker_is_asked_on_the_interface_thread_and_the_files_are_written_off_it()
+    {
+        var db = NewDb();
+        var s = await ShowAsync(db);
+        try
+        {
+            async Task<(bool Asked, bool After)> AskAsync()
+            {
+                var asked = false;
+                await PhoneShellServices.OnStorageAsync(db.Provider, _ =>
+                {
+                    asked = Dispatcher.UIThread.CheckAccess();
+                    return Task.FromResult<IPickedDocument?>(null);
+                }).ConfigureAwait(false);
+                return (asked, Dispatcher.UIThread.CheckAccess());
+            }
+
+            (await AskAsync()).Should().Be((true, false), "chiesto dalla pagina");
+            (await Task.Run(AskAsync)).Should().Be((true, false), "chiesto dal giro automatico");
+        }
+        finally
+        {
+            s.Shell.Dispose();
+            s.Window.Close();
         }
     }
 

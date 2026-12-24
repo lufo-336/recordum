@@ -68,12 +68,13 @@ internal sealed class FakeDocumentStore
             return Task.FromResult<Stream>(new MemoryStream(stale ? _file.Before : _file.Content, writable: false));
         }
 
-        public Task<Stream> OpenWriteAsync()
+        public async Task<Stream> OpenWriteAsync()
         {
             Usable();
             _file.Writes++;
             (_file.Before, _file.Content) = (_file.Content, []);
-            return Task.FromResult<Stream>(new FakeFile.Pipe(_file));
+            await _file.Ready.ConfigureAwait(false);
+            return new FakeFile.Pipe(_file);
         }
 
         public Task<string?> KeepAsync()
@@ -136,6 +137,9 @@ internal sealed class FakeFile(string bookmark, string name, string provider)
 
     /// <summary>Quante volte è stato aperto in scrittura, cioè svuotato.</summary>
     public int Writes { get; set; }
+
+    /// <summary>Finché non finisce, chi lo apre in scrittura aspetta (rete lenta).</summary>
+    public Task Ready { get; set; } = Task.CompletedTask;
 
     /// <summary>Recordum può riaprirlo da solo.</summary>
     public bool Kept { get; set; }

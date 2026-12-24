@@ -86,7 +86,7 @@ public static class PhoneShellServices
 
     /// <summary>Lo scheduler gira sul pool, ma il selettore si prende dalla finestra: sul thread dell'interfaccia. Senza una finestra
     /// un selettore e' annullato, mentre un file da riscrivere (<paramref name="needed"/>) e' un guasto da dire.</summary>
-    private static Task<IPickedDocument?> OnStorageAsync(
+    internal static Task<IPickedDocument?> OnStorageAsync(
         IServiceProvider services, Func<IStorageProvider, Task<IPickedDocument?>> use, bool needed = false) =>
         Dispatcher.UIThread.InvokeAsync(() =>
             TopLevel.GetTopLevel(services.GetRequiredService<PhoneNavigator>().Shell)?.StorageProvider is { } provider ? use(provider)

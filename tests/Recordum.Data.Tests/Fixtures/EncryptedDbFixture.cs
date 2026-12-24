@@ -12,6 +12,7 @@ using Recordum.Core.Models;
 using Recordum.Data.Backup;
 using Recordum.Data.Interceptors;
 using Recordum.Data.Security;
+using Recordum.Data.Services;
 using Recordum.Data.Sync;
 using Recordum.Plugins.Contracts.Hosting;
 using Recordum.Plugins.Contracts.Manifest;
@@ -99,7 +100,7 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         await using (var db = await dbFactory.CreateDbContextAsync())
             await SyncTriggerInstaller.EnsureAsync(db, CancellationToken.None);
 
-        var logService = new EncryptedBackupLogService(dbFactory);
+        var logService = new BackupLogService(dbFactory);
         var pluginManager = new StubPluginManager();
 
         return new EncryptedDbFixture(rootDir, options, dbFactory, keyProvider, logService, clock, deviceIdentity, pluginManager) { Gate = gate };
@@ -209,35 +210,6 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         string BackupsDirectory,
         string AutoBackupKeyPath,
         string TempDirectory) : IBackupStoragePaths;
-
-    private sealed class EncryptedBackupLogService(IDbContextFactory<RecordumDbContext> dbFactory) : IBackupLogService
-    {
-        public async Task RecordAsync(BackupLog row, CancellationToken ct = default)
-        {
-            await using var db = await dbFactory.CreateDbContextAsync(ct);
-            db.BackupLogs.Add(row);
-            await db.SaveChangesAsync(ct);
-        }
-
-        public async Task<IReadOnlyList<BackupLog>> ListAsync(int take = 50, CancellationToken ct = default)
-        {
-            await using var db = await dbFactory.CreateDbContextAsync(ct);
-            return await db.BackupLogs.AsNoTracking()
-                .OrderByDescending(x => x.CreatedAt).Take(take).ToListAsync(ct);
-        }
-
-        public async Task<BackupLog?> GetAsync(Guid id, CancellationToken ct = default)
-        {
-            await using var db = await dbFactory.CreateDbContextAsync(ct);
-            return await db.BackupLogs.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        }
-
-        public async Task DeleteAsync(Guid id, CancellationToken ct = default)
-        {
-            await using var db = await dbFactory.CreateDbContextAsync(ct);
-            await db.BackupLogs.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
-        }
-    }
 
     private sealed class EncryptedDbContextFactory(
         string dbPath,
