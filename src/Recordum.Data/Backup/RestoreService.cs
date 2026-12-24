@@ -139,7 +139,7 @@ public sealed class RestoreService(
             {
                 SqliteConnection.ClearAllPools();
 
-                // 4. Commit: swap staged → live, keeping the old copies aside for rollback (CR1).
+                // 4. Commit: swap staged → live (CR1).
                 try { CommitSwap(dbPath, stagedDb, attachDir, stagedAttach); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -361,56 +361,37 @@ public sealed class RestoreService(
         return await DbSchemaVersion.ReadAsync(db, FallbackSchemaVersion, ct).ConfigureAwait(false);
     }
 
-    // CR1: atomically replace the live DB + attachments with the staged copies, keeping the previous
-    // copies aside so a mid-swap failure rolls back instead of leaving a half-restored state.
-    private static void CommitSwap(string dbPath, string stagedDb, string attachDir, string stagedAttach)
+    /// <summary>Mette i file preparati al posto di quelli vivi (CR1). Il database per ultimo e con una rinomina sola: non c'è un momento in cui
+    /// manca, e un processo ucciso in qualunque punto lascia o i dati di prima o quelli nuovi, mai una cartella senza database (DSK-158).
+    /// Se qualcosa non riesce, tutto torna dov'era.</summary>
+    internal static void CommitSwap(string dbPath, string stagedDb, string attachDir, string stagedAttach)
     {
-        string? dbOld = null;
-        string? attachOld = null;
+        var attachOld = attachDir.TrimEnd(Path.DirectorySeparatorChar) + ".old";
+        var movedAside = false;
+        var movedIn = false;
         try
         {
-            if (File.Exists(dbPath))
-            {
-                dbOld = dbPath + ".old";
-                if (File.Exists(dbOld)) File.Delete(dbOld);
-                File.Move(dbPath, dbOld);
-            }
-            File.Move(stagedDb, dbPath);
-
             if (Directory.Exists(attachDir))
             {
-                attachOld = attachDir.TrimEnd(Path.DirectorySeparatorChar) + ".old";
                 if (Directory.Exists(attachOld)) Directory.Delete(attachOld, recursive: true);
                 Directory.Move(attachDir, attachOld);
+                movedAside = true;
             }
             Directory.Move(stagedAttach, attachDir);
+            movedIn = true;
+            File.Move(stagedDb, dbPath, overwrite: true);
         }
         catch
         {
-            // Roll back to the state we found before the swap.
             try
             {
-                if (dbOld is not null && File.Exists(dbOld))
-                {
-                    if (File.Exists(dbPath)) File.Delete(dbPath);
-                    File.Move(dbOld, dbPath);
-                }
+                if (movedIn) Directory.Move(attachDir, stagedAttach);   // sono in chiaro: il chiamante distrugge quella cartella
+                if (movedAside) Directory.Move(attachOld, attachDir);
             }
-            catch { /* best-effort rollback; the pre-restore snapshot is the backstop */ }
-            try
-            {
-                if (attachOld is not null && Directory.Exists(attachOld))
-                {
-                    if (Directory.Exists(attachDir)) Directory.Delete(attachDir, recursive: true);
-                    Directory.Move(attachOld, attachDir);
-                }
-            }
-            catch { /* best-effort rollback */ }
+            catch { /* best-effort: the pre-restore snapshot is the backstop */ }
             throw;
         }
 
-        // Success: drop the superseded copies.
-        try { if (dbOld is not null && File.Exists(dbOld)) File.Delete(dbOld); } catch { }
-        try { if (attachOld is not null && Directory.Exists(attachOld)) Directory.Delete(attachOld, recursive: true); } catch { }
+        try { if (movedAside) Directory.Delete(attachOld, recursive: true); } catch { }
     }
 }

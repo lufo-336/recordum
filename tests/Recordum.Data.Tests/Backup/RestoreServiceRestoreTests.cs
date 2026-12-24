@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Backup;
+using Recordum.Data.Backup;
 using Recordum.Data.Tests.Fixtures;
 using Xunit;
 
@@ -141,6 +142,64 @@ public class RestoreServiceRestoreTests
                     .Should().NotBe("2099-01-01T00:00:00Z");
         }
         finally { await fixture.DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task The_database_is_replaced_in_one_go_and_never_leaves_its_place()
+    {
+        // DSK-158: spostato di lato e poi sostituito, per un momento non c'era; se l'app moriva lì, l'avvio dopo ne creava uno vuoto.
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            var bk = await fixture.CreateBackupAsync(Pass);
+            var name = Path.GetFileName(fixture.Options.DatabasePath);
+            var renames = new System.Collections.Concurrent.ConcurrentQueue<(string? From, string? To)>();
+            using var watcher = new FileSystemWatcher(Path.GetDirectoryName(fixture.Options.DatabasePath)!) { EnableRaisingEvents = true };
+            watcher.Renamed += (_, e) => renames.Enqueue((e.OldName, e.Name));
+
+            await fixture.NewRestoreService().RestoreAsync(bk.Path, Pass, new RestoreOptions(SkipSafetySnapshot: true));
+
+            var deadline = DateTime.UtcNow.AddSeconds(10);   // gli eventi arrivano su un altro thread
+            while (!renames.Any(r => r.To == name) && DateTime.UtcNow < deadline) await Task.Delay(20);
+            renames.Should().Contain(r => r.To == name, "è così che la copia ripristinata prende il suo posto");
+            renames.Should().NotContain(r => r.From == name);
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
+
+    /// <summary>Chi legge «i dati sono invariati» deve trovarli: se manca un pezzo, quello che era già stato spostato torna indietro.</summary>
+    [Theory]
+    [InlineData("database", true)]
+    [InlineData("database", false)]
+    [InlineData("foto", true)]
+    [InlineData("foto", false)]
+    public void When_a_piece_cannot_take_its_place_everything_is_as_before(string missing, bool hadAttachments)
+    {
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"recordum-swap-{Guid.NewGuid():N}")).FullName;
+        try
+        {
+            var db = Path.Combine(root, "recordum.db");
+            var attachments = Path.Combine(root, "attachments");
+            File.WriteAllText(db, "i dati di prima");
+            if (hadAttachments) File.WriteAllText(Path.Combine(Directory.CreateDirectory(attachments).FullName, "vecchia.jpg"), "la foto di prima");
+            var newDb = Path.Combine(root, "nuovo.db");
+            var newAttachments = Path.Combine(root, "nuove");
+            if (missing != "database") File.WriteAllText(newDb, "i dati del backup");
+            if (missing != "foto") File.WriteAllText(Path.Combine(Directory.CreateDirectory(newAttachments).FullName, "nuova.jpg"), "la foto del backup");
+            var before = Everything();
+
+            var swap = () => RestoreService.CommitSwap(db, newDb, attachments, newAttachments);
+
+            swap.Should().Throw<IOException>();
+            Everything().Should().Equal(before, "anche ciò che era pronto torna dove chi chiama lo distrugge: le foto sono in chiaro");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+
+        string[] Everything() =>
+        [
+            .. Directory.GetFiles(root, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
+                .Select(file => $"{Path.GetRelativePath(root, file)}: {File.ReadAllText(file)}"),
+        ];
     }
 
     [Fact]

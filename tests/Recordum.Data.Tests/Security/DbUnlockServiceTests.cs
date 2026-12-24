@@ -271,6 +271,21 @@ public sealed class DbUnlockServiceTests : IDisposable
         Assert.Equal(UnlockOutcome.Unlocked, (await sut.UnlockAsync(DbUnlockState.NeedsPassphrase, Passphrase, remember: RememberChoice.LeaveAsIs)).Outcome);
     }
 
+    [Fact]
+    public async Task The_same_happens_where_the_system_keeps_the_key_and_there_is_no_salt()
+    {
+        // DSK-158: su Windows senza passphrase il salt non esiste, e l'avvio dopo creava un database vuoto accanto a quello dell'utente.
+        await SeedAsync(_paths.DatabasePath, new FixedKey(Bytes(7)));
+        File.Move(_paths.DatabasePath, _paths.DatabasePath + ".old");
+        var sut = Windows();
+
+        Assert.Equal(OrphanReconciliation.RecoveredInterruptedRestore, sut.ReconcileOrphans());
+
+        var opened = await sut.UnlockAsync(sut.DetectState(), "", remember: RememberChoice.LeaveAsIs);
+        Assert.Equal(UnlockOutcome.Unlocked, opened.Outcome);
+        Assert.Equal(42, await ReadAsync(_paths.DatabasePath, opened.Provider!));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -106,10 +106,10 @@ public sealed partial class DbUnlockService : IDbUnlockService
     public OrphanReconciliation ReconcileOrphans()
     {
         DatabaseFilePermissions.Realign(_paths.DatabasePath);   // F1-SEC1: prima di ogni apertura
-        if (!File.Exists(_paths.SaltFilePath) || HasDatabase()) return OrphanReconciliation.None;
+        if (HasDatabase()) return OrphanReconciliation.None;
 
-        // Il nome che RestoreService dà al database vecchio fra i due spostamenti: se il processo è morto lì,
-        // il database dell'utente è questo, e il salt presente è il suo.
+        // Fino al 2026-12-24 un ripristino spostava di lato il database vecchio, con questo nome, prima di mettere quello nuovo: se il
+        // processo è morto in mezzo, il database dell'utente è questo, e la chiave presente (il salt, o quella del sistema) è la sua.
         var old = _paths.DatabasePath + ".old";
         if (File.Exists(old))
         {
@@ -117,6 +117,7 @@ public sealed partial class DbUnlockService : IDbUnlockService
             LogRecovered(old);
             return OrphanReconciliation.RecoveredInterruptedRestore;
         }
+        if (!File.Exists(_paths.SaltFilePath)) return OrphanReconciliation.None;
 
         // Il timbro è quello del salt stesso: dice quando era nato, senza chiedere l'ora a nessuno.
         var stamp = File.GetLastWriteTimeUtc(_paths.SaltFilePath).ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
