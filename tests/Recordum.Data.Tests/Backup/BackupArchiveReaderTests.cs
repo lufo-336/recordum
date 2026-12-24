@@ -75,10 +75,13 @@ public class BackupArchiveReaderTests
         finally { Directory.Delete(tmp.FullName, recursive: true); }
     }
 
-    [Fact]
-    public async Task An_entry_never_writes_more_than_it_declares()   // CR3
+    [Theory]
+    [InlineData(CompressionLevel.Optimal)]
+    [InlineData(CompressionLevel.NoCompression)]
+    public async Task An_entry_never_writes_more_than_it_declares(CompressionLevel level)   // CR3
     {
-        // Lo spazio si controlla sulle dimensioni dichiarate: un archivio che mente non deve poter scrivere di più.
+        // Lo spazio si controlla sulle dimensioni dichiarate: un archivio che mente non deve poter scrivere di più. .NET si ferma dove dice la
+        // voce, ma fino alla 10.0.10 quelle non compresse le copiava tutte: allora la si rifiuta. La CI ha un .NET più nuovo dei nostri PC.
         var tmp = Directory.CreateTempSubdirectory("rec-bk-reader-bomb-");
         try
         {
@@ -86,7 +89,7 @@ public class BackupArchiveReaderTests
             await using (var fs = File.Create(zipPath))
             using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
             {
-                await using var es = zip.CreateEntry("db/recordum.db").Open();
+                await using var es = zip.CreateEntry("db/recordum.db", level).Open();
                 await es.WriteAsync(new byte[10_000_000]);
             }
             var bytes = await File.ReadAllBytesAsync(zipPath);
@@ -98,7 +101,11 @@ public class BackupArchiveReaderTests
             BackupArchiveReader.ReadSizes(zipPath).Should().Be((100d, 0d));
             var outDb = Path.Combine(tmp.FullName, "extracted.db");
             try { await new BackupArchiveReader().ExtractDbAsync(zipPath, outDb); }
-            catch (InvalidDataException) { }   // va bene anche rifiutarlo
+            catch (RestoreException refused)
+            {
+                refused.Code.Should().Be("damaged");
+                return;
+            }
 
             new FileInfo(outDb).Length.Should().BeLessThanOrEqualTo(100);
         }
@@ -106,9 +113,8 @@ public class BackupArchiveReaderTests
     }
 
     [Fact]
-    public async Task An_archive_that_lies_about_its_sizes_is_refused()   // CR3
+    public async Task An_entry_shorter_than_it_declares_is_refused_and_the_others_are_not_read()
     {
-        // Una voce non compressa .NET la copia tutta, qualunque lunghezza dichiari; e tante voci possono indicare gli stessi byte.
         var tmp = Directory.CreateTempSubdirectory("rec-bk-reader-lies-");
         try
         {
@@ -123,9 +129,9 @@ public class BackupArchiveReaderTests
             var bytes = await File.ReadAllBytesAsync(zipPath);
             for (var at = 0; (at = Array.IndexOf(bytes, (byte)0x50, at)) >= 0 && at < bytes.Length - 28; at++)
                 if (bytes.AsSpan(at, 4).SequenceEqual((ReadOnlySpan<byte>)[0x50, 0x4B, 0x01, 0x02]))
-                    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(at + 24), 1);
+                    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(at + 24), 5000);
             await File.WriteAllBytesAsync(zipPath, bytes);
-            BackupArchiveReader.ReadSizes(zipPath).Should().Be((1d, 2d));
+            BackupArchiveReader.ReadSizes(zipPath).Should().Be((5000d, 10_000d));
 
             var outDir = Path.Combine(tmp.FullName, "out");
             var db = () => new BackupArchiveReader().ExtractDbAsync(zipPath, Path.Combine(tmp.FullName, "out.db"));

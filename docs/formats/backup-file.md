@@ -77,7 +77,7 @@ Version `0x01` was written until December 2026. Writers no longer emit it; reade
 
 ## 4. Archive Contents
 
-Decrypting the envelope yields a standard ZIP archive (Deflate, ZIP64 when needed). `manifest.json` and `db/recordum.db` are always there; an archive without either is `invalid_format`, and an entry whose data are not as long as the archive declares is `damaged`:
+Decrypting the envelope yields a standard ZIP archive (Deflate, ZIP64 when needed). `manifest.json` and `db/recordum.db` are always there; an archive without either is `invalid_format`, and an entry whose data end before the length it declares is `damaged`. Never write more than an entry declares:
 
 ```text
 manifest.json

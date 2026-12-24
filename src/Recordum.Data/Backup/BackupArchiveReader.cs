@@ -74,8 +74,9 @@ public sealed class BackupArchiveReader
         }
     }
 
-    /// <summary>Lo spazio si è guardato sulla lunghezza dichiarata (<see cref="ReadSizes"/>), quindi una voce deve essere lunga così. Se è
-    /// compressa .NET non va oltre; se non lo è copia tutto, e alla prima che mente ci si ferma.</summary>
+    /// <summary>Lo spazio si è guardato sulla lunghezza dichiarata (<see cref="ReadSizes"/>), quindi una voce deve essere lunga così. Una più
+    /// corta è rovinata. Una più lunga .NET la ferma lì; fino alla 10.0.10, se non è compressa, la copia tutta: allora ci si ferma alla
+    /// prima.</summary>
     private static async Task ExtractAsync(ZipArchiveEntry entry, string destinationFile, CancellationToken ct)
     {
         await using var src = entry.Open();

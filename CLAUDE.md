@@ -219,6 +219,9 @@ dotnet test tests/Recordum.Data.Tests --filter "Category!=WindowsOnly"          
   `check-manifest.sh`); PNG headless negli artefatti; i push di sola documentazione non la fanno partire. I test di
   prestazioni (`Category=Performance`) non girano in CI: su un runner condiviso i tempi oscillano; si eseguono in locale.
   Un push che tocca `.github/workflows/` vuole lo scope `workflow` nel token di `gh`.
+- **La CI usa l'ultimo .NET 10.0.x, ogni macchina quello che ha**: una prova verde sul PC (10.0.10) era rossa là (10.0.16), perché .NET
+  aveva cambiato comportamento. Per provarla qui basta quel runtime scompattato in una cartella:
+  `dotnet test <progetto> -- RunConfiguration.DotNetHostPath=<cartella>/dotnet.exe`.
 - La regola `Backup*/` del `.gitignore` di Visual Studio esclude qualunque cartella `Backups/`.
 - VM Windows su Google Drive: `git status` può mostrare file modificati che non lo sono; si sblocca con
   `git checkout -- <file>`.

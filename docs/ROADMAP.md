@@ -69,6 +69,8 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
    - *Pagina*: descrizione e argomenti, README con le immagini, come si contribuisce, come si segnala un problema di sicurezza.
 6. **Verso il pubblico**: un numero di versione solo (oggi il computer dice 1.0.0, che è il valore di serie, e il telefono 0.4);
    un'icona per il computer (c'è solo quella del telefono: finestre e collegamenti hanno quella generica del sistema);
+   il .NET aggiornato sulla macchina che fa i pacchetti, perché ci finisce dentro (il 2026-12-24 il PC Windows era a 10.0.10, sei
+   aggiornamenti di sicurezza indietro);
    pacchetti per Windows e Linux che non chiedano .NET già installato (oggi c'è solo `install-linux.sh`, che lo chiede) e APK firmato
    con la chiave della pubblicazione; primo avvio per chi non sa niente; revisione di sicurezza.
 7. **Dati protetti e dogfooding** (autore), in parallelo e il prima possibile: le quattro settimane, confermate il 2026-12-23,
