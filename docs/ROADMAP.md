@@ -50,7 +50,10 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      prova sul telefono (`docs/CHECKLIST.md` §5);
    - poi: **Task 8** (notifica del timer), TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il
      **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
-     (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
+     (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`);
+   - **valutazione di UI e UX del telefono, fatta da Claude** (chiesta dall'autore il 2026-12-24): a onda 5 chiusa, e di nuovo quando ci
+     sono le funzioni del punto 3. Si rifà la giornata di `docs/DOGFOODING.md` schermata per schermata, in chiaro e in scuro, con gli
+     occhi di chi apre l'app per la prima volta; ne esce una lista in ordine di peso, coi mockup per ciò che decide l'autore.
 3. **Telefono, quel che una 1.0 deve avere** (discusso il 2026-11-10, ribadito dall'autore il 2026-12-23): "Cerca" fra nomi, voci e note;
    "Statistiche" con i grafici da guardare; la parte telefono di "Unisci" (piano da scrivere: file scelti dal selettore, non una
    cartella; il motore è lo stesso del computer); i promemoria. Oggi le prime tre dicono ancora "In arrivo".
@@ -74,8 +77,9 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
    pacchetti per Windows e Linux che non chiedano .NET già installato (oggi c'è solo `install-linux.sh`, che lo chiede) e APK firmato
    con la chiave della pubblicazione; primo avvio per chi non sa niente; revisione di sicurezza.
 7. **Dati protetti e dogfooding** (autore), in parallelo e il prima possibile: le quattro settimane, confermate il 2026-12-23,
-   decidono la data. Cominciano il giorno in cui il backup del telefono parte da solo (punto 2). Sul computer prima le sezioni 1 e 2 della
-   checklist, poi `install-linux.sh`.
+   decidono la data. Cominciano il giorno in cui il backup del telefono parte da solo (punto 2). **Sul telefono si riparte da zero**
+   (autore, 2026-12-24): le abitudini si ricreano a mano e i dati del PC non ci passano; quelle di prova si cestinano dopo le prove del
+   backup, che ne hanno bisogno. Sul computer prima le sezioni 1 e 2 della checklist, poi `install-linux.sh`.
 
 ## Il percorso
 
@@ -85,7 +89,7 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
 | 2 | **Onda "Giornata"** — la Home col giorno corrente e la testa su una riga; la tastiera; voce e nota; le parole (`docs/GLOSSARY.md` con la guardia); i difetti B1–B6 della revisione; la fixture "manifesto" coi PNG della Home piena; le righe della Home a scelta in Impostazioni › Aspetto, tre versioni (Compatta, Segni, Larga) su computer e telefono | ✓ | PNG della Home piena in chiaro e scuro, nelle tre versioni; CI verde |
 | 3 | **Dati protetti → ★ dogfooding sul computer** (prova generale; in parallelo al telefono) | ☐ | sezioni 1 e 2 della checklist; `install-linux.sh` |
 | 4 | **Testa Android** — `Recordum.UI` diventa libreria con due teste (`Recordum.Desktop`, `Recordum.Android`); avvio fuori dal thread UI con la schermata d'attesa; la cornice (barra in basso, pagine, fogli dal basso); portachiavi di Android e impronta | a codice; resta l'avvio sotto i 3 s | l'APK apre la Home dei dati veri; tempo dall'icona alla Home misurato |
-| 5 | **Telefono: registrare tutto** — i cinque tipi, il diario in un campo di testo con la barra, la fotocamera, il timer in background → **★ dogfooding vero**, sul telefono (i dati ci passano con un ripristino) | in corso: restano notifica del timer, backup dal telefono, chiusura | il manifesto di `DOGFOODING.md` coperto dal telefono |
+| 5 | **Telefono: registrare tutto** — i cinque tipi, il diario in un campo di testo con la barra, la fotocamera, il timer in background → **★ dogfooding vero**, sul telefono (si riparte da zero: autore, 2026-12-24) | in corso: restano notifica del timer, backup dal telefono, chiusura | il manifesto di `DOGFOODING.md` coperto dal telefono |
 | 6 | **"Unisci"** — sincronizzazione attraverso una cartella: ogni dispositivo scrive il proprio file cifrato e unisce quello dell'altro; lapidi per le cancellazioni. Parte telefono dopo la testa Android | parte computer a codice, da provare a mano | spec approvata; due dispositivi che scrivono e non perdono niente, provato con test |
 | 7 | **In parallelo al dogfooding**: Impostazioni a categorie, backup, diario a tutta finestra, export, grafici del Dettaglio, Statistiche e builder dei grafici (sul telefono si guardano) — poi promemoria (telefono) · **tolleranza della serie e timer di riposo** (GIO-21: oggi si salvano e niente li legge, quindi sono nascosti; decidere cosa fa la tolleranza, farli funzionare, spiegarli in una riga, unità a scelta) · pausa · "Cerca" unico · cambia passphrase | la prima metà a codice sul computer (2026-12-23), da provare a schermo; il resto ☐ | ogni onda: review di branch, CI verde, PNG |
 | 8 | **Verso il pubblico** — verità sul core e tempi d'avvio; APK firmato e pacchetti per Windows e Linux; onboarding; revisione di sicurezza; beta | ☐ | i criteri qui sotto |

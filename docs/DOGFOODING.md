@@ -8,6 +8,11 @@
 > (`docs/ROADMAP.md`, passi 3 e 5). La sezione "Due macchine senza sincronizzazione" (D11) è superata: i dispositivi
 > uniscono attraverso una cartella.
 
+> **Rivisto il 2026-12-24**: sul telefono si riparte **da zero**, senza i dati del computer; ricreare le abitudini è la prima prova
+> dell'interfaccia. Le quattro settimane cominciano quando il backup del telefono parte da solo, e servono anche a giudicare UI e UX:
+> ciò che rallenta si segna subito e una volta a settimana passa nel tracker (`DF-*`). Dopo due settimane si rivede lo scope. Proposto
+> da Claude, non ancora confermato: funzioni e correzioni nelle prime due settimane, solo correzioni nelle ultime due.
+
 ## Le abitudini
 
 L'autore segna **"a metà"**: le cose veloci subito, il resto la sera. Userà **Windows e Linux in parti uguali**.
