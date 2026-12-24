@@ -2964,7 +2964,8 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   `2026-12-23-backup-automatico-telefono.md`: due file scelti una volta e riscritti a turno, riletti e confrontati prima di dirli buoni;
   parte da solo all'apertura dopo 24 ore; in Impostazioni la riga dei backup dice se l'ultimo non è riuscito; il 2026-12-24 sul Galaxy
   «Prova adesso» riesce, 330 KB in 1 s circa, anche dopo aver riavviato il telefono, e i due file si aprono sul PC con le stesse abitudini,
-  note e foto; mancano la modalità aereo, un file cancellato da Drive e il backup che parte da solo, Task 7 del piano) · Impostazioni › Backup sul Galaxy: «Nessun backup ancora», e sul telefono non c'era backup automatico. Rischio
+  note e foto; senza rete riesce lo stesso, e il file parte per Drive insieme al backup dopo; mancano un file cancellato da Drive e il
+  backup che parte da solo, Task 7 del piano) · Impostazioni › Backup sul Galaxy: «Nessun backup ancora», e sul telefono non c'era backup automatico. Rischio
   concreto per il dogfooding.
 - **TEL5-27 — orari in UTC sul telefono** · `fixed` (2026-12-15: nome proposto del backup e cronologia in ora locale da `IClock.LocalTimeZone`, test rossi provati con fuso UTC+1; la nota era già a posto con TEL5-16; l'estensione doppia era già corretta in `PhoneBackupSaveFileDialog`, il file del 30-11 è precedente; restano in UTC, voluto, i nomi interni `auto-`/`pre-restore-`/`pre-sync-join-` e la Diagnostica che dice «UTC»; da provare sul Galaxy) · alle 14:00 locali (UTC+1) il backup creato dal telefono si chiama
   `recordum-20261215-1300.recbak` e la cronologia dice «2026-12-15 13:00»; la nota creata alle 12:45 dice 11:45
@@ -3009,7 +3010,8 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   a un'operazione si confonde con quella dei backup; (c) un selettore di file aperto da Recordum conta come un'uscita, e col blocco «Subito»
   scegliere i due file chiede l'impronta due volte; (d) all'apertura un'impronta interrotta si richiede con un pulsante, non da sola come
   ora nel blocco; (e) alcuni comandi di serie hanno il nome in inglese per TalkBack («Go back», «Line up», «Page down», «Position»); (f)
-  nelle pagine interne il titolo è grigio e attaccato alla freccia.
+  nelle pagine interne il titolo è grigio e attaccato alla freccia; (g) senza rete «Prova adesso» risponde «Fatto» come sempre: il file
+  però è ancora solo sul telefono, e a dirlo è una riga più in alto, sempre uguale («se eri senza rete, aprila una volta»).
 
 ## Desktop verso la v1.0 (`DSK-*`, 2026-12-22/23, branch `desktop-v1`)
 
