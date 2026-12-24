@@ -1,10 +1,15 @@
+using System.Globalization;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Backup;
+using Recordum.Data;
 using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
@@ -213,6 +218,96 @@ public class AppStartupTests
             CrashLogger.ResetForTests();
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
+    }
+
+    /// <summary>«Non chiudere l'app» lo legge solo chi ha già dei dati da aggiornare, non chi la apre per la prima volta o tutti i giorni.</summary>
+    [AvaloniaTheory]
+    [InlineData("nuovo", false)]
+    [InlineData("aggiornato", false)]
+    [InlineData("vecchio", true)]
+    public async Task The_wait_asks_to_keep_the_app_open_only_while_old_data_are_updated(string database, bool asks)
+    {
+        var dir = NewDir();
+        CrashLogger.ResetForTests();
+        var options = ResolveTempOptions(dir);
+        if (database != "nuovo")
+            await CreateDatabaseAsync(options, db => database == "vecchio" ? ToTheVersionBefore(db) : Task.CompletedTask);
+        var host = new FakeStartupHost(options);
+        var startup = new AppStartup(new FakeAppHead { Options = options }, host);
+        try
+        {
+            var sp = await startup.RunAsync();
+
+            sp.Should().NotBeNull();
+            host.Calls.Contains($"waiting:{Strings.Startup_Waiting_Updating}").Should().Be(asks);
+            host.Calls.Should().EndWith("main");
+            Directory.GetFiles(options.BackupsDirectory, "pre-update-*.db").Should().HaveCount(asks ? 1 : 0);
+        }
+        finally
+        {
+            await startup.DisposeAsync();
+            SqliteConnection.ClearAllPools();
+            CrashLogger.ResetForTests();
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_update_that_cannot_be_done_says_what_to_do_and_leaves_the_data_alone(bool noRoom)
+    {
+        using var _ = TestCulture.Pin();
+        var dir = NewDir();
+        CrashLogger.ResetForTests();
+        var options = ResolveTempOptions(dir);
+        await CreateDatabaseAsync(options, async db =>
+        {
+            await ToTheVersionBefore(db);
+            // La 2.23 aggiunge questa colonna: trovandola già, si ferma.
+            if (!noRoom) await db.Database.ExecuteSqlRawAsync("ALTER TABLE goals ADD COLUMN counted_habits_json TEXT", TestContext.Current.CancellationToken);
+        });
+        var before = await File.ReadAllBytesAsync(options.DatabasePath, TestContext.Current.CancellationToken);
+        var host = new FakeStartupHost(options);
+        var startup = new AppStartup(new FakeAppHead { Options = options }, host,
+            services => { if (noRoom) services.AddSingleton<Func<string, long>>(_ => _ => 0); });
+        try
+        {
+            var sp = await startup.RunAsync();
+
+            sp.Should().BeNull();
+            host.Calls.Should().EndWith("fatal").And.NotContain("main");
+            host.FatalMessage.Should().Be(noRoom
+                ? string.Format(CultureInfo.CurrentCulture, Strings.Startup_Update_NoSpace, $"{3 * before.Length / 1048576.0:F1}\u00A0MB")
+                : Strings.Startup_Update_Failed);
+            host.FatalLogPath.Should().NotBeNullOrWhiteSpace("la causa vera sta lì");
+            SqliteConnection.ClearAllPools();
+            (await File.ReadAllBytesAsync(options.DatabasePath, TestContext.Current.CancellationToken)).Should().Equal(before);
+        }
+        finally
+        {
+            await startup.DisposeAsync();
+            SqliteConnection.ClearAllPools();
+            CrashLogger.ResetForTests();
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static Task ToTheVersionBefore(RecordumDbContext db) => db.GetService<IMigrator>().MigrateAsync("WaterGoalV222");
+
+    /// <summary>Un database già usato, con la passphrase che <see cref="FakeStartupHost"/> scrive da sé.</summary>
+    private static async Task CreateDatabaseAsync(RecordumOptions options, Func<RecordumDbContext, Task> then)
+    {
+        var created = await AppComposition.CreateUnlockService(options, new NullSecretStore()).UnlockAsync(
+            DbUnlockState.NeedsCreation, "correct horse battery", RememberChoice.LeaveAsIs, TestContext.Current.CancellationToken);
+        created.Outcome.Should().Be(UnlockOutcome.Unlocked);
+        await using (var services = AppComposition.BuildServices(options, created.Provider!, new NullSecretStore(), new FakeAppHead { Options = options }))
+        {
+            await AppComposition.InitializeAsync(services);
+            await using var db = await services.GetRequiredService<IDbContextFactory<RecordumDbContext>>().CreateDbContextAsync();
+            await then(db);
+        }
+        SqliteConnection.ClearAllPools();
     }
 
     [AvaloniaFact]

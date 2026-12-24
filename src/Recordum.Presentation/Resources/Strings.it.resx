@@ -4557,4 +4557,13 @@ Dettagli: {0}</value>
   <data name="Restore.Errors.NoSpace" xml:space="preserve">
     <value>Non c'è abbastanza spazio libero per ripristinare questo backup. I dati sono invariati: libera spazio e riprova.</value>
   </data>
+  <data name="Startup.Waiting.Updating" xml:space="preserve">
+    <value>Aggiorno i tuoi dati. Non chiudere l'app.</value>
+  </data>
+  <data name="Startup.Update.NoSpace" xml:space="preserve">
+    <value>Per aggiornare i tuoi dati servono {0} liberi. Fai un po' di posto e riapri Recordum: i dati sono rimasti com'erano.</value>
+  </data>
+  <data name="Startup.Update.Failed" xml:space="preserve">
+    <value>L'aggiornamento dei dati non è riuscito. I tuoi dati sono rimasti com'erano: riapri Recordum per riprovare.</value>
+  </data>
 </root>

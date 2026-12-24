@@ -60,6 +60,13 @@ public class MainActivity : AvaloniaMainActivity
         PhoneHost?.NotifyPaused();
     }
 
+    protected override void OnStop()
+    {
+        base.OnStop();
+        if (PhoneHost?.StartupFailed == true)
+            global::Android.OS.Process.KillProcess(global::Android.OS.Process.MyPid());
+    }
+
     protected override void OnResume()
     {
         base.OnResume();

@@ -1564,6 +1564,9 @@ public static class Strings
     public static string Phone_Settings_LastAutoFailed => Get("Phone.Settings.LastAutoFailed");
     public static string Restore_Errors_Damaged => Get("Restore.Errors.Damaged");
     public static string Restore_Errors_NoSpace => Get("Restore.Errors.NoSpace");
+    public static string Startup_Waiting_Updating => Get("Startup.Waiting.Updating");
+    public static string Startup_Update_NoSpace => Get("Startup.Update.NoSpace");
+    public static string Startup_Update_Failed => Get("Startup.Update.Failed");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

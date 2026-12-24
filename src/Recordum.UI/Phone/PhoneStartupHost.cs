@@ -69,6 +69,10 @@ public sealed class PhoneStartupHost : IStartupHost
 
     public Task MainReady => _mainReady.Task;
 
+    /// <summary>L'avvio si è fermato su un errore. Gira una volta per processo, quindi tornando nell'app si rivedrebbe la stessa schermata
+    /// anche dopo aver rimediato: chi ospita la vista chiude il processo quando la si lascia, e «riapri Recordum» riparte davvero.</summary>
+    public bool StartupFailed { get; private set; }
+
     public bool HideInRecents { get; private set; } = true;
 
     public event EventHandler? HideInRecentsChanged;
@@ -121,6 +125,7 @@ public sealed class PhoneStartupHost : IStartupHost
     public void ShowFatal(string message, string? logPath)
     {
         ArgumentNullException.ThrowIfNull(message);
+        StartupFailed = true;
 
         var brand = new TextBlock
         {

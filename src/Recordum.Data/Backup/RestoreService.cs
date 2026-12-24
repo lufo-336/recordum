@@ -222,7 +222,7 @@ public sealed class RestoreService(
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or OverflowException) { return long.MaxValue; }
     }
 
-    private static bool IsDiskFull(Exception ex) => ex switch
+    internal static bool IsDiskFull(Exception ex) => ex switch
     {
         IOException io => io.HResult is unchecked((int)0x80070070) /* ERROR_DISK_FULL */
             or unchecked((int)0x80070027) /* ERROR_HANDLE_DISK_FULL */ or 28 /* ENOSPC */,

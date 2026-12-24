@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
@@ -59,6 +60,47 @@ public class PhoneStartupHostTests
         finally
         {
             window.Close();
+        }
+    }
+
+    /// <summary>Le tre scritte dell'aggiornamento, in italiano che è più lungo, su 360 × 780.</summary>
+    [AvaloniaFact]
+    public void The_update_texts_are_read_whole_on_a_phone()
+    {
+        using var _ = TestCulture.Pin();
+        var fake = new FakeSingleView();
+        var host = new PhoneStartupHost(root => fake.MainView = root);
+        var window = new Window { Width = 360, Height = 780, Content = fake.MainView };
+        window.Show();
+        const string log = "/data/user/0/io.github.lufo336.recordum/files/recordum.log";
+        try
+        {
+            host.ShowWaiting(Strings.Startup_Waiting_Updating);
+            Check("phone-startup-updating", Strings.Startup_Waiting_Updating);
+            host.StartupFailed.Should().BeFalse("chi esce durante l'attesa non deve interrompere l'aggiornamento");
+
+            var noSpace = string.Format(CultureInfo.CurrentCulture, Strings.Startup_Update_NoSpace, "1228,8\u00A0MB");
+            host.ShowFatal(noSpace, log);
+            Check("phone-startup-no-space", noSpace);
+            host.StartupFailed.Should().BeTrue("chi libera spazio e riapre l'app deve poterla far ripartire");
+
+            host.ShowFatal(Strings.Startup_Update_Failed, log);
+            Check("phone-startup-update-failed", Strings.Startup_Update_Failed);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        void Check(string name, string text)
+        {
+            PrivateDbHost.Pump();
+            ScreenshotProbeTests.Capture(window, name);
+            var block = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == text);
+            var bounds = new Rect(block.TranslatePoint(default, window)!.Value, block.Bounds.Size);
+            bounds.Width.Should().BeGreaterThan(0);
+            new Rect(0, 0, 360, 780).Contains(bounds).Should().BeTrue("{0} esce dallo schermo: {1}", name, bounds);
+            block.TextLayout.TextLines.Should().OnlyContain(line => !line.HasCollapsed && line.Width <= bounds.Width + 1);
         }
     }
 

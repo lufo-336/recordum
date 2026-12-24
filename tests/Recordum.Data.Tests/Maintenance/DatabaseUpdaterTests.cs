@@ -1,0 +1,269 @@
+using System.Globalization;
+using FluentAssertions;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Recordum.Core.Abstractions.Security;
+using Recordum.Core.Errors;
+using Recordum.Data.Interceptors;
+using Recordum.Data.Maintenance;
+using Recordum.Data.Security;
+using Recordum.Data.Tests.Fixtures;
+using Recordum.Data.Tests.Security;
+using Xunit;
+
+namespace Recordum.Data.Tests.Maintenance;
+
+/// <summary>L'aggiornamento lavora su una copia e tiene il database di prima. Si parte da uno vero di schema 2.19.</summary>
+public sealed class DatabaseUpdaterTests : IDisposable
+{
+    private const string Latest = "2.23";
+    private const string FirstHabit = "SELECT name FROM habit_nodes ORDER BY id LIMIT 1";
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"recordum-update-{Guid.NewGuid():N}");
+    private readonly EncryptedDbFixture.TestBackupPaths _paths;
+    private readonly FakeClock _clock = new(new DateTimeOffset(2026, 12, 24, 17, 30, 0, TimeSpan.Zero));
+    private readonly EncryptedDbFixture.EncryptedDbContextFactory _factory;
+
+    public DatabaseUpdaterTests()
+    {
+        string In(string name) => Path.Combine(_root, name);
+        _paths = new(In("recordum.db"), In("db.key"), In("db.salt"), In("attachments"), In("backups"), In("autobackup.key"), In("tmp"));
+        Directory.CreateDirectory(_paths.BackupsDirectory);
+        _factory = new(_paths.DatabasePath, new EncryptedDbFixture.FixedKeyProvider(CipherFixture.Key),
+            new TimestampInterceptor(_clock, new FakePluginContext(), new FakeDeviceIdentity()),
+            new HabitConfigHistoryInterceptor(_clock, NullLogger<HabitConfigHistoryInterceptor>.Instance), new DatabaseGate(),
+            new SyncConnectionInterceptor(_clock));
+    }
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        try { Directory.Delete(_root, recursive: true); } catch (IOException) { /* best effort */ }
+    }
+
+    [Fact]
+    public async Task An_old_database_is_updated_and_the_one_from_before_stays()
+    {
+        UseOldDatabase();
+        var before = Bytes(_paths.DatabasePath);
+        (await Updater().IsNeededAsync()).Should().BeTrue();
+
+        await Updater().RunAsync();
+
+        Read(_paths.DatabasePath, "SELECT value FROM app_settings WHERE key = 'schema_version'").Should().Be(Latest);
+        var kept = Directory.GetFiles(_paths.BackupsDirectory).Should().ContainSingle().Subject;
+        Path.GetFileName(kept).Should().Be("pre-update-20261224-173000-schema-2.19.db");
+        Bytes(kept).Should().Equal(before, "è il database di prima, non uno simile");
+        Read(kept, "SELECT value FROM app_settings WHERE key = 'schema_version'").Should().Be("2.19", "si apre con la stessa chiave");
+        Read(kept, "SELECT count(*) FROM completions").Should().Be(Read(_paths.DatabasePath, "SELECT count(*) FROM completions")).And.NotBe("0");
+        WorkingFiles().Should().BeEmpty();
+        (await Updater().IsNeededAsync()).Should().BeFalse();
+    }
+
+    /// <summary>Ogni avvio passa di qui. Un <c>MigrateAsync</c> a vuoto scrive e toglie il lucchetto: il file cambierebbe.</summary>
+    [Fact]
+    public async Task With_nothing_to_update_the_file_is_not_written()
+    {
+        UseOldDatabase();
+        await Updater().RunAsync();
+        var before = Bytes(_paths.DatabasePath);
+        var files = AllFiles();
+
+        await Updater(room: 0).RunAsync();
+
+        Bytes(_paths.DatabasePath).Should().Equal(before);
+        AllFiles().Should().Equal(files);
+    }
+
+    [Fact]
+    public async Task A_new_database_is_created_whole_and_there_is_nothing_to_keep()
+    {
+        var plain = Path.Combine(_root, "plain", "recordum.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(plain)!);
+        if (!OperatingSystem.IsWindows()) File.Create(plain).Dispose();   // come fa l'app su Unix, prima di EF
+        await using (var db = await _factory.CreateDbContextAsync())
+        {
+            db.Database.SetConnectionString($"Data Source={plain}");
+            await db.Database.MigrateAsync();
+        }
+        (await Updater().IsNeededAsync()).Should().BeFalse("chi apre l'app la prima volta non sta aggiornando niente");
+
+        await Updater().RunAsync();
+
+        Read(_paths.DatabasePath, "SELECT value FROM app_settings WHERE key = 'schema_version'").Should().Be(Latest);
+        Read(_paths.DatabasePath, "PRAGMA journal_mode").Should().Be(Read(plain, "PRAGMA journal_mode"), "il modo di scrittura resta quello di EF");
+        Directory.GetFiles(_paths.BackupsDirectory).Should().BeEmpty();
+        WorkingFiles().Should().BeEmpty();
+        if (!OperatingSystem.IsWindows())
+            File.GetUnixFileMode(_paths.DatabasePath).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+    }
+
+    [Fact]
+    public async Task An_update_that_fails_halfway_leaves_the_database_as_it_was()
+    {
+        UseOldDatabase();
+        Write(_paths.DatabasePath, "CREATE TABLE sync_field_ms (x INTEGER)");   // la crea anche la 2.21, dopo che la 2.20 è già riuscita
+        var before = Bytes(_paths.DatabasePath);
+
+        for (var attempt = 1; attempt <= 2; attempt++)
+        {
+            var failure = (await Updater().Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>()).Which;
+
+            failure.BytesNeeded.Should().BeNull("non è mancato lo spazio");
+            failure.InnerException.Should().BeOfType<SqliteException>().Which.Message.Should().Contain("sync_field_ms");
+            Bytes(_paths.DatabasePath).Should().Equal(before, "tentativo {0}", attempt);
+            WorkingFiles().Should().BeEmpty();
+            Directory.GetFiles(_paths.BackupsDirectory).Should().BeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task An_update_interrupted_before_starts_over_and_its_files_go_away()
+    {
+        UseOldDatabase();
+        await File.WriteAllTextAsync(Path.Combine(_root, ".update-new-dead.db"), "a metà");
+        await File.WriteAllTextAsync(Path.Combine(_root, ".update-new-dead.db-journal"), "a metà");
+
+        await Updater().RunAsync();
+
+        Read(_paths.DatabasePath, "SELECT value FROM app_settings WHERE key = 'schema_version'").Should().Be(Latest);
+        WorkingFiles().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Without_room_nothing_is_touched_and_the_error_says_how_much_is_needed()
+    {
+        UseOldDatabase();
+        var before = Bytes(_paths.DatabasePath);
+        var files = AllFiles();
+
+        var failure = (await Updater(room: 3 * before.Length - 1).Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>()).Which;
+
+        failure.BytesNeeded.Should().Be(3 * before.Length);
+        Bytes(_paths.DatabasePath).Should().Equal(before);
+        AllFiles().Should().Equal(files);
+
+        await Updater(room: 3 * before.Length).RunAsync();   // il primo valore che basta
+        (await Updater().IsNeededAsync()).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(2026)]
+    [InlineData(2020)]   // orologio tornato indietro: la copia appena fatta sembra la più vecchia, e resta
+    public async Task The_last_two_copies_stay_and_nothing_else_is_deleted(int year)
+    {
+        _clock.Set(new DateTimeOffset(year, 12, 24, 17, 30, 0, TimeSpan.Zero));
+        UseOldDatabase();
+        string[] others = ["pre-restore-20250101-000000.recbak", "auto-20250101-000000.recbak", "mio.recbak", "pre-update-appunti.txt"];
+        foreach (var name in (string[])["pre-update-20260101-000000-schema-2.9.db", "pre-update-20260601-000000-schema-2.10.db", .. others])
+            await File.WriteAllTextAsync(Path.Combine(_paths.BackupsDirectory, name), name);
+
+        await Updater().RunAsync();
+
+        Directory.GetFiles(_paths.BackupsDirectory).Select(Path.GetFileName).Should().BeEquivalentTo(
+            [$"pre-update-{year}1224-173000-schema-2.19.db", "pre-update-20260601-000000-schema-2.10.db", .. others]);
+    }
+
+    /// <summary>Un processo morto lascia accanto al database un pezzo che ne fa parte: una scrittura da annullare (<c>-journal</c>) o una
+    /// già confermata (<c>-wal</c>, su Windows). La copia fatta col solo file deve essere intera lo stesso.</summary>
+    [Theory]
+    [InlineData("delete")]
+    [InlineData("wal")]
+    public async Task What_a_dead_process_left_beside_the_database_is_settled_before_copying(string mode)
+    {
+        var source = Path.Combine(_root, "source.db");
+        File.Copy(CipherFixture.Path(CipherFixture.Clean), source);
+        var original = Read(source, FirstHabit);
+        using (var conn = Open(source))
+        {
+            Run(conn, $"PRAGMA journal_mode = {mode}; PRAGMA wal_autocheckpoint = 0; PRAGMA cache_size = 1;");
+            if (mode == "delete") Run(conn, "BEGIN IMMEDIATE");
+            Run(conn, "UPDATE habit_nodes SET name = 'CAMBIATA'");
+            Run(conn, "CREATE TABLE spill_filler (x BLOB)");
+            for (var i = 0; i < 20; i++) Run(conn, "INSERT INTO spill_filler VALUES (randomblob(8000))");
+            var side = mode == "delete" ? "-journal" : "-wal";
+            CopyShared(source, _paths.DatabasePath);
+            CopyShared(source + side, _paths.DatabasePath + side);
+            new FileInfo(_paths.DatabasePath + side).Length.Should().BeGreaterThan(0, "senza, la prova non dice niente");
+            if (mode == "delete") Run(conn, "ROLLBACK");
+        }
+        var expected = mode == "delete" ? original : "CAMBIATA";
+
+        await Updater().RunAsync();
+
+        var kept = Directory.GetFiles(_paths.BackupsDirectory).Should().ContainSingle().Subject;
+        foreach (var path in new[] { kept, _paths.DatabasePath })
+        {
+            Read(path, "PRAGMA integrity_check").Should().Be("ok");
+            Read(path, FirstHabit).Should().Be(expected);
+        }
+    }
+
+    /// <summary>Un backup ripristinato può venire da chiunque, e lo schema che dichiara finisce nel nome della copia.</summary>
+    [Fact]
+    public async Task The_name_of_the_copy_cannot_lead_outside_the_backups_folder()
+    {
+        UseOldDatabase();
+        Write(_paths.DatabasePath, "UPDATE app_settings SET value = '../../fuori\\2.19' WHERE key = 'schema_version'");
+
+        await Updater().RunAsync();
+
+        Path.GetFileName(Directory.GetFiles(_paths.BackupsDirectory).Should().ContainSingle().Subject)
+            .Should().Be("pre-update-20261224-173000-schema-....2.19.db");
+    }
+
+    private DatabaseUpdater Updater(long? room = null) => new(
+        _factory, _paths, _clock, NullLogger<DatabaseUpdater>.Instance, room is { } bytes ? _ => bytes : null);
+
+    private void UseOldDatabase() => File.Copy(CipherFixture.Path(CipherFixture.Clean), _paths.DatabasePath);
+
+    /// <summary>Con le connessioni chiuse: su Windows il pool tiene il file occupato.</summary>
+    private static byte[] Bytes(string path)
+    {
+        SqliteConnection.ClearAllPools();
+        return File.ReadAllBytes(path);
+    }
+
+    private string[] WorkingFiles() => Directory.GetFiles(_root, ".update-new-*");
+
+    private string[] AllFiles() => [.. Directory.GetFiles(_root, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+
+    private static SqliteConnection Open(string path)
+    {
+        using var key = new KeyMaterial(CipherFixture.Key);
+        return SqlCipherConnectionFactory.Open(path, key);
+    }
+
+    private static void Run(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // SQL delle prove, tutto scritto qui
+        command.CommandText = sql;
+#pragma warning restore CA2100
+        command.ExecuteNonQuery();
+    }
+
+    private static void Write(string path, string sql)
+    {
+        using (var connection = Open(path)) Run(connection, sql);
+        SqliteConnection.ClearAllPools();
+    }
+
+    private static string? Read(string path, string sql)
+    {
+        using var connection = Open(path);
+        using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // SQL delle prove, tutto scritto qui
+        command.CommandText = sql;
+#pragma warning restore CA2100
+        return Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    private static void CopyShared(string from, string to)
+    {
+        using var source = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var target = File.Create(to);
+        source.CopyTo(target);
+    }
+}

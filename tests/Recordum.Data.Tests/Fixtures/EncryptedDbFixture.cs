@@ -211,7 +211,7 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         string AutoBackupKeyPath,
         string TempDirectory) : IBackupStoragePaths;
 
-    private sealed class EncryptedDbContextFactory(
+    internal sealed class EncryptedDbContextFactory(
         string dbPath,
         IDbKeyProvider keyProvider,
         TimestampInterceptor timestamp,

@@ -15,11 +15,12 @@ namespace Recordum.Presentation.Bootstrap;
 /// <c>ApplicationInitializer</c>, Avalonia in <c>AppComposition.StartBackupScheduler</c>), perché il DB deve essere già
 /// migrato e la chiave dell'auto-backup viene dal deposito della shell (DPAPI o portachiavi). <b>Non</b> "innesca" il file con una connessione prima delle migrazioni come
 /// faceva WPF: quel passo dichiarava di far fallire subito una chiave sbagliata, ma
-/// <c>PRAGMA key</c> non verifica nulla (misurato) — l'errore arriva alla prima lettura, cioè dalla
-/// <c>MigrateAsync</c> qui sotto, ed è quel fallimento che ferma l'avvio. Lo sblocco interattivo,
+/// <c>PRAGMA key</c> non verifica nulla (misurato) — l'errore arriva alla prima lettura, cioè da
+/// <see cref="DatabaseUpdater"/>, ed è quel fallimento che ferma l'avvio. Lo sblocco interattivo,
 /// che invece DEVE offrire un nuovo tentativo, sta in <c>IDbUnlockService</c>, prima di questo.</para></summary>
 public sealed class CoreInitializer(
     IDbContextFactory<RecordumDbContext> dbFactory,
+    DatabaseUpdater updater,
     IServiceScopeFactory scopes,
     IPluginManager pluginManager,
     IEnumerable<IStartupStep> steps,
@@ -27,12 +28,11 @@ public sealed class CoreInitializer(
 {
     public async Task InitializeAsync(CancellationToken ct = default)
     {
+        await updater.RunAsync(ct).ConfigureAwait(false);
+
+        // I trigger della sync si ricreano dal catalogo, prima di ogni altra scrittura dell'avvio.
         await using (var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false))
-        {
-            await db.Database.MigrateAsync(ct).ConfigureAwait(false);
-            // I trigger della sync si ricreano dal catalogo, prima di ogni altra scrittura dell'avvio.
             await SyncTriggerInstaller.EnsureAsync(db, ct).ConfigureAwait(false);
-        }
 
         // Il nome del dispositivo in cache ora, a DB libero: letto pigramente dentro un SavingChanges con una
         // transazione grande aperta, aspetterebbe il busy_timeout (ruling 9).

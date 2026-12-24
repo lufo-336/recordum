@@ -1,9 +1,9 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Theming;
+using Recordum.Data.Maintenance;
 using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
@@ -79,7 +79,7 @@ public sealed class AppStartup : IAsyncDisposable
             // Senza opzioni non si sa dove scrivere: si ripiega sul percorso di default.
             CrashLogger.WireUp();
             CrashLogger.Log("AppStartup (opzioni)", ex);
-            await ShowFatalAsync(FormatStartupError(ex), CrashLogger.LogPath).ConfigureAwait(false);
+            await ShowFatalAsync(StartupFailure.Describe(ex), CrashLogger.LogPath).ConfigureAwait(false);
             return null;
         }
 
@@ -102,7 +102,7 @@ public sealed class AppStartup : IAsyncDisposable
             // l'utente crea la passphrase e il database veri e poi riceve un errore fatale (review F1, m4).
             if (SeedRefusedOnRealData(args, options))
             {
-                await ShowFatalAsync(FormatStartupError(new InvalidOperationException(DemoDataSeeder.RealDataRefusal)), CrashLogger.LogPath)
+                await ShowFatalAsync(StartupFailure.Describe(new InvalidOperationException(DemoDataSeeder.RealDataRefusal)), CrashLogger.LogPath)
                     .ConfigureAwait(false);
                 return null;
             }
@@ -178,6 +178,8 @@ public sealed class AppStartup : IAsyncDisposable
             await Task.Run(async () =>
             {
                 services.GetRequiredService<BackupSchedulerHost>().FindLeftovers();
+                if (await services.GetRequiredService<DatabaseUpdater>().IsNeededAsync().ConfigureAwait(false))
+                    await ShowWaitingAsync(Strings.Startup_Waiting_Updating).ConfigureAwait(false);
                 await services.GetRequiredService<CoreInitializer>().InitializeAsync().ConfigureAwait(false);
 
                 // Strumento di sviluppo: popola una libreria credibile (idempotente).
@@ -229,7 +231,7 @@ public sealed class AppStartup : IAsyncDisposable
         catch (Exception ex)
         {
             CrashLogger.Log("AppStartup (fatale)", ex);
-            await ShowFatalAsync(FormatStartupError(ex), CrashLogger.LogPath).ConfigureAwait(false);
+            await ShowFatalAsync(StartupFailure.Describe(ex), CrashLogger.LogPath).ConfigureAwait(false);
             return null;
         }
     }
@@ -252,10 +254,4 @@ public sealed class AppStartup : IAsyncDisposable
     /// <summary>Gli stessi flag e la stessa regola di <c>DemoDataSeeder.EnsureNotRealData</c>, valutati prima dello sblocco.</summary>
     internal static bool SeedRefusedOnRealData(string[] args, RecordumOptions options) =>
         options.IsDefaultLocation && (args.Contains("--seed-demo") || args.Contains("--seed-habit"));
-
-    // Letto al momento dell'uso, non in un campo statico: la cultura dell'app e' impostata dopo l'avvio.
-#pragma warning disable CA1863 // una volta per processo, e il formato non si puo' cachare prima della cultura
-    private static string FormatStartupError(Exception ex) =>
-        string.Format(CultureInfo.CurrentCulture, Strings.StartupErrorMessage, ex.Message);
-#pragma warning restore CA1863
 }
