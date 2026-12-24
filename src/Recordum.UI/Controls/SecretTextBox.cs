@@ -1,6 +1,7 @@
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Input.TextInput;
 
 namespace Recordum.UI.Controls;
 
@@ -8,9 +9,18 @@ namespace Recordum.UI.Controls;
 /// copre il testo a schermo, ma in Avalonia 12.1.2 il suo peer di automazione restituisce <c>Owner.Text</c>: su Android
 /// finisce in chiaro in <c>AccessibilityNodeInfo.Text</c>, leggibile da qualunque servizio di accessibilità installato
 /// (visto con <c>uiautomator dump</c> sul Galaxy, 2026-12-15). Qui l'automazione vede solo il carattere di copertura,
-/// tanti quanti i caratteri scritti, come lo schermo. Stesso aspetto di un <see cref="TextBox"/> (tema e stili).</summary>
+/// tanti quanti i caratteri scritti, come lo schermo. Stesso aspetto di un <see cref="TextBox"/> (tema e stili).
+/// <para>Copre, ma da solo non dice alla tastiera che è un segreto: quella di Android correggeva le parole sotto i pallini («qundo» diventava
+/// «quando», visto sul Galaxy il 2026-12-24) e le imparava. Una passphrase cambiata di nascosto non apre più i dati.</para></summary>
 public class SecretTextBox : TextBox
 {
+    public SecretTextBox()
+    {
+        TextInputOptions.SetContentType(this, TextInputContentType.Password);
+        TextInputOptions.SetShowSuggestions(this, false);
+        TextInputOptions.SetIsSensitive(this, true);
+    }
+
     protected override Type StyleKeyOverride => typeof(TextBox);
 
     protected override AutomationPeer OnCreateAutomationPeer() => new SecretTextBoxAutomationPeer(this);

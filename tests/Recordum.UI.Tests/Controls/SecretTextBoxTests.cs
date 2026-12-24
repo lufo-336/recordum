@@ -3,6 +3,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input.TextInput;
 using FluentAssertions;
 using Recordum.UI.Controls;
 using Xunit;
@@ -67,6 +68,19 @@ public class SecretTextBoxTests
         ValueOf(box).SetValue("nuova");
 
         box.Text.Should().Be("nuova");
+    }
+
+    /// <summary>Visto sul Galaxy il 2026-12-24: per la tastiera era un campo qualsiasi. «qundo» diventava «quando» sotto i pallini, e una
+    /// passphrase cambiata così non apre più niente; in più la tastiera ne imparava le parole.</summary>
+    [AvaloniaFact]
+    public void The_keyboard_is_told_not_to_correct_nor_to_learn_a_secret()
+    {
+        var told = TextInputOptions.FromStyledElement(new SecretTextBox { PasswordChar = '●' });
+
+        told.ContentType.Should().Be(TextInputContentType.Password);
+        told.ShowSuggestions.Should().BeFalse();
+        told.IsSensitive.Should().BeTrue();
+        told.AutoCapitalization.Should().BeFalse();
     }
 
     [AvaloniaFact]
