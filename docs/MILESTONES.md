@@ -1039,4 +1039,8 @@ Android, quindi l'app non deve restare sveglia per farlo.
 *Con lei*, due difetti che si potevano correggere e provare senza il telefono: con la tastiera aperta la riga in cui si scrive resta in vista (TEL5-4),
 e «Dati e backup» aperta si aggiorna quando un backup parte da solo (TEL5-32).
 
+*E due difetti sui dati*, letti nel codice durante l'aggiornamento sicuro e lasciati da parte: un ripristino interrotto nel momento sbagliato, su
+Windows, faceva ripartire l'app con un database vuoto (DSK-158); una versione vecchia apriva e scriveva i dati di una più nuova (DSK-159). Il primo
+non si è rattoppato: si è tolto il momento sbagliato, scambiando il database per ultimo e con una rinomina sola.
+
 *Non consegnato*: come si vede tutto questo davvero, sul Galaxy (`docs/CHECKLIST.md` §5).

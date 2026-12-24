@@ -14,8 +14,8 @@
 
 **Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centocinquantasei difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
 su Windows e Linux con la sezione 6 della checklist. **DSK-157** (un avvio interrotto bloccava tutti quelli dopo) è `verified-fixed`, provato sul
-Galaxy il 2026-12-24. **DSK-160** (un database pieno preso per nuovo) è `fixed`. Aperti **DSK-158**, un ripristino interrotto su Windows · `reported`; **DSK-159**, i dati di una versione più nuova ·
-`reported`; **DSK-156**, l'icona che manca · `reported`. Le cose minori rimandate (M1…M41) sono in fondo a
+Galaxy il 2026-12-24. **DSK-158** (un ripristino interrotto su Windows), **DSK-159** (i dati di una versione più nuova) e **DSK-160** (un database pieno
+preso per nuovo) sono `fixed`. Aperto **DSK-156**, l'icona che manca · `reported`. Le cose minori rimandate (M1…M41) sono in fondo a
 `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
 **Prima del dogfooding — quel che resta del lotto P-6** (F0-Y1 = A5, W2V-10…15 e F0-M5 sono `fixed`, W2V-20 dall'onda "Giornata")
@@ -3290,12 +3290,15 @@ scelte (S1…S223) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decis
   fra i backup. Con l'app vera su Windows, uccisa quattro volte a metà, si è sempre riaperta coi suoi dati. Piano:
   `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md`. Sul Galaxy, col database vero ancora allo schema 2.21: fermata 42 ms dopo l'inizio
   dell'aggiornamento e riaperta, ha ricominciato, ha finito in 0,6 s e la Home aveva le cinque abitudini di prima.
-- **DSK-158** · `reported` (2026-12-24, letto nel codice, non provato) · Su Windows, se l'app muore fra i due spostamenti con cui un ripristino
-  scambia i file, l'avvio dopo non trova il database e ne crea uno vuoto: `ReconcileOrphans` recupera `recordum.db.old` solo se c'è il salt,
-  che con la chiave di Windows non esiste. I dati restano in `recordum.db.old`, che il ripristino successivo cancella.
-- **DSK-159** · `reported` (2026-12-24, letto nel codice, non provato) · Una versione vecchia dell'app apre senza dire niente i dati di una più
-  nuova, e ci scrive senza conoscere ciò che è cambiato. Il ripristino di un backup invece lo rifiuta. Succede solo sul computer, tenendo due
-  versioni sulla stessa cartella: Android non lascia installare una versione più vecchia.
+- **DSK-158** · `fixed` (2026-12-24, letto nel codice, prove rosse prima della correzione) · **dati** · Su Windows, se l'app moriva fra i due
+  spostamenti con cui un ripristino scambiava i file, l'avvio dopo non trovava il database e ne creava uno vuoto: `ReconcileOrphans` recuperava
+  `recordum.db.old` solo col salt, che con la chiave di Windows non esiste, e il ripristino successivo lo cancellava. Ora non c'è più un momento
+  senza database: i file delle foto prima, il database per ultimo e con una rinomina sola, come nell'aggiornamento. Un `recordum.db.old` lasciato
+  da una versione di prima si recupera con qualunque chiave.
+- **DSK-159** · `fixed` (2026-12-24, letto nel codice, prove rosse prima della correzione) · **dati** · Una versione vecchia dell'app apriva senza
+  dire niente i dati di una più nuova, e ci scriveva senza conoscere ciò che era cambiato. Ora si ferma prima di toccarli e dice di aggiornare
+  l'app, come già faceva il ripristino di un backup. Decide lo schema dichiarato dai dati. Riguarda solo il computer, tenendo due versioni sulla
+  stessa cartella: Android non lascia installare una versione più vecchia.
 - **DSK-160** · `fixed` (2026-12-24, trovato dalla seconda revisione di DSK-157, prova rossa prima della correzione) · **dati** · Un database pieno
   ma senza la storia delle migrazioni di EF veniva preso per nuovo: al suo posto ne nasceva uno vuoto, senza una copia. Non si conosce una strada
   per arrivarci, ma si sarebbe perso tutto; prima dell'aggiornamento sicuro l'avvio falliva e basta. Ora conta come un database da aggiornare:

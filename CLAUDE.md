@@ -95,6 +95,7 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   bump di `schema_version` tocca 8 riferimenti nei test, nomi dei metodi compresi. Mai editare a mano `*.Designer.cs` e
   `*ModelSnapshot.cs` di EF. All'avvio le applica `DatabaseUpdater`, su una copia che poi prende il posto del database: mai
   `MigrateAsync` diretto nell'app. EF mette un lucchetto nel database a ogni chiamata, anche a vuoto, e lo aspetta senza scadenza (DSK-157).
+  I dati di uno `schema_version` più alto si rifiutano: tornando su un branch più vecchio serve un'altra `--data-dir`.
 
 ## 6. Sicurezza e dati dell'utente
 

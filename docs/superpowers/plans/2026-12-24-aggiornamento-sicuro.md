@@ -153,4 +153,5 @@ documentato dei passi d'avvio non cambia. Immagini delle due schermate del telef
 
 ## Fuori da qui
 
-DSK-158 (un ripristino interrotto fra due spostamenti, su Windows) si corregge a parte: stessa famiglia, altro codice.
+DSK-158 (un ripristino interrotto fra due spostamenti, su Windows) si corregge a parte: stessa famiglia, altro codice. Fatto la sera del
+2026-12-24, con DSK-159 (una versione vecchia che apre dati più nuovi).

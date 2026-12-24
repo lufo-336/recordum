@@ -69,7 +69,8 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
    - **aggiornare l'app senza rischiare i dati**, anche sul computer (era E17 del piano di luglio): fatto il 2026-12-24, piano
      `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md`. Si aggiorna una copia, e quella di prima resta fra i backup. Chiude anche
      DSK-157: chiudere l'app mentre preparava il database la bloccava per sempre. Provato sul Galaxy lo
-     stesso giorno, fermando l'app a metà dell'aggiornamento;
+     stesso giorno, fermando l'app a metà dell'aggiornamento. La sera, le due cose vicine che restavano: anche un ripristino scambia il
+     database in un colpo solo (DSK-158), e una versione vecchia rifiuta i dati di una più nuova (DSK-159);
    - **"Unisci"**, prima fra le funzioni perché è quella che può fare più danni ai dati (piano da scrivere: file scelti dal selettore,
      non una cartella; il motore è lo stesso del computer);
    - **un primo avvio meno duro**: oggi chiede subito una passphrase di 12 caratteri e nessuno propone il backup; la Home avvisa se i
