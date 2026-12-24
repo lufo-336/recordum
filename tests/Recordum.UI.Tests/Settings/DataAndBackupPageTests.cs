@@ -8,7 +8,9 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Backup;
 using Recordum.Core.Models;
+using Recordum.Data.Backup;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels;
 using Recordum.Presentation.ViewModels.Backup;
@@ -56,6 +58,20 @@ public class DataAndBackupPageTests
         public void WriteKey(string passphrase) => Key = passphrase;
         public void DeleteKey() => Key = null;
         public string? ReadKey() => Key;
+    }
+
+    /// <summary>La cartella dei backup, ma lenta a rispondere (disco di rete): aspetta <see cref="Ready"/>.</summary>
+    private sealed class SlowFolder(IAutoBackupDestination folder) : IAutoBackupDestination
+    {
+        public TaskCompletionSource Asked { get; } = new();
+        public TaskCompletionSource Ready { get; } = new();
+
+        public async Task<AutoBackupPlace?> NextAsync(CancellationToken ct = default)
+        {
+            Asked.TrySetResult();
+            await Ready.Task.ConfigureAwait(false);
+            return await folder.NextAsync(ct).ConfigureAwait(false);
+        }
     }
 
     private sealed class RecordingLauncher : ISettingsWindowLauncher
@@ -209,6 +225,43 @@ public class DataAndBackupPageTests
             Find<Recordum.UI.Controls.SettingRow>(window, "TryRow").Hint.Should().Be(Recordum.Presentation.Resources.Strings.Backup_Settings_TestCreated);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Closing_the_window_while_it_tries_does_not_spoil_the_backup()
+    {
+        var host = NewHost("set-try-close", more: s =>
+        {
+            s.AddSingleton<IAutoBackupKeyStore>(new MemoryKeys("correct horse battery"));
+            s.AddSingleton<IAutoBackupDestination>(sp => new SlowFolder(ActivatorUtilities.CreateInstance<FolderBackupDestination>(sp)));
+        });
+        var folder = (SlowFolder)host.Provider.GetRequiredService<IAutoBackupDestination>();
+        var (window, shown) = await SettingsHarness.OpenAsync(host.Provider, SettingsCategoryId.Backup);
+        try
+        {
+            Find<Button>(window, "TryButton").Command!.Execute(null);
+            await SettingsHarness.WaitAsync(() => folder.Asked.Task.IsCompleted);
+
+            await SettingsHarness.CloseAsync(window, shown);
+            folder.Ready.SetResult();
+            using (await host.Provider.GetRequiredService<AutoBackupGate>().EnterAsync()) { }   // il giro è finito
+            for (var i = 0; i < 20; i++)
+            {
+                await Task.Delay(10);
+                PrivateDbHost.Pump();   // un'eccezione della finestra già chiusa uscirebbe qui, e chiuderebbe l'app
+            }
+
+            await using var scope = host.Provider.CreateAsyncScope();
+            var settings = scope.ServiceProvider.GetRequiredService<IAppSettingService>();
+            (await settings.GetAsync(BackupScheduler.LastErrorKey)).Should().BeNullOrEmpty("il backup è riuscito");
+            File.Exists((await scope.ServiceProvider.GetRequiredService<IBackupLogService>().ListAsync()).Should().ContainSingle().Which.Path)
+                .Should().BeTrue();
+        }
+        finally
+        {
+            folder.Ready.TrySetResult();
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
