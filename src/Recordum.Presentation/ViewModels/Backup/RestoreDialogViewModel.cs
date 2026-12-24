@@ -185,6 +185,8 @@ public sealed partial class RestoreDialogViewModel(
         "unreadable" => Strings.Restore_Errors_Unreadable,
         "invalid_format" => Strings.Restore_Errors_InvalidFormat,
         "invalid_passphrase" => Strings.Restore_Errors_InvalidPassphrase,
+        "damaged" => Strings.Restore_Errors_Damaged,
+        "no_space" => Strings.Restore_Errors_NoSpace,
         "incompatible_schema" => Strings.Restore_Errors_IncompatibleSchema,
         "safety_snapshot_failed" => Strings.Restore_Errors_SafetySnapshotFailed,
         "busy" => Strings.Restore_Errors_Busy,

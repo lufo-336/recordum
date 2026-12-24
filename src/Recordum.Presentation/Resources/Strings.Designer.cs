@@ -1562,6 +1562,8 @@ public static class Strings
     public static string Backup_Settings_Files_NotReusable => Get("Backup.Settings.Files.NotReusable");
     public static string Backup_Settings_Files_Name => Get("Backup.Settings.Files.Name");
     public static string Phone_Settings_LastAutoFailed => Get("Phone.Settings.LastAutoFailed");
+    public static string Restore_Errors_Damaged => Get("Restore.Errors.Damaged");
+    public static string Restore_Errors_NoSpace => Get("Restore.Errors.NoSpace");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

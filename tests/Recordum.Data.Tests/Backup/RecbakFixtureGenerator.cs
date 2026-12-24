@@ -10,7 +10,8 @@ namespace Recordum.Data.Tests.Backup;
 /// <summary>
 /// Writes <c>&lt;os&gt;.recbak</c> into the folder named by RECORDUM_GENERATE_RECBAK. Not a regular test: excluded from
 /// both CI jobs and local runs (<c>Category=FixtureGenerator</c>), run only by the dedicated Windows CI step. The
-/// source database uses the platform key (DPAPI on Windows), like a real install.
+/// source database uses the platform key (DPAPI on Windows), like a real install. The file is in the version written today:
+/// commit it under a new name (<c>windows-v2.recbak</c>), never over a reference file of an older version.
 /// </summary>
 [Trait("Category", "FixtureGenerator")]
 public class RecbakFixtureGenerator

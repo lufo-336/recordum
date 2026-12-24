@@ -12,7 +12,7 @@ namespace Recordum.Data.Sync;
 public sealed class SyncFileCipher
 {
     private const int MaxCachedKeys = 16;
-    private readonly byte[] _processSalt = RandomNumberGenerator.GetBytes(AesGcmEnvelope.SaltLen);
+    private readonly byte[] _processSalt = RandomNumberGenerator.GetBytes(EnvelopeHeader.SaltLen);
     private readonly object _cacheLock = new();
     private readonly Dictionary<CacheKey, byte[]> _keyCache = new();
     private readonly Func<string, byte[], ushort, byte, byte, Task<byte[]>> _deriveKey;

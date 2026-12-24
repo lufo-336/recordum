@@ -155,6 +155,27 @@ public class RestoreDialogViewModelTests
     }
 
     [Theory]
+    [InlineData("damaged")]
+    [InlineData("no_space")]
+    [InlineData("invalid_passphrase")]
+    public async Task What_went_wrong_is_said_with_its_own_words(string code)
+    {
+        // Un file tagliato a metà non è una passphrase sbagliata: chi se lo sente dire crede di aver perso la sua.
+        var restore = new FakeRestoreService { PreviewThrows = new RestoreException(code, "raw detail") };
+        var vm = new RestoreDialogViewModel(restore, new FakeOpenFileDialog(), new FakeClock()) { SourcePath = "x.recbak", Passphrase = "a-passphrase-long" };
+
+        await vm.PreviewCommand.ExecuteAsync(null);
+
+        vm.ErrorMessage.Should().Be(code switch
+        {
+            "damaged" => Strings.Restore_Errors_Damaged,
+            "no_space" => Strings.Restore_Errors_NoSpace,
+            _ => Strings.Restore_Errors_InvalidPassphrase,
+        });
+        vm.IsPreviewLoaded.Should().BeFalse();
+    }
+
+    [Theory]
     [InlineData(SyncJoinState.Joined, true)]
     [InlineData(SyncJoinState.NotConfigured, false)]
     public async Task RestoreConfirmationMentionsSyncWhenActive(SyncJoinState state, bool expectedMention)

@@ -9,12 +9,14 @@ using S = Recordum.Data.Tests.Backup.RecbakReferenceSeed;
 
 namespace Recordum.Data.Tests.Backup;
 
-/// <summary>A .recbak made on one OS restores on the other. Both reference files are committed; both CI jobs restore both.</summary>
+/// <summary>A .recbak made on one OS restores on the other. The reference files are committed; both CI jobs restore all of them.
+/// <c>linux.recbak</c> and <c>windows.recbak</c> are version 1 and cannot be made again: nobody writes it any more.</summary>
 public class CrossPlatformRestoreTests
 {
     [Theory]
     [InlineData("linux.recbak")]
     [InlineData("windows.recbak")]
+    [InlineData("windows-v2.recbak")]
     public async Task Reference_backup_restores_with_known_values(string file)
     {
         var source = Path.Combine(AppContext.BaseDirectory, "Fixtures", "recbak", file);
@@ -32,6 +34,13 @@ public class CrossPlatformRestoreTests
         }
         finally { await fixture.DisposeAsync(); }
     }
+
+    [Theory]
+    [InlineData("linux.recbak", 1)]
+    [InlineData("windows.recbak", 1)]
+    [InlineData("windows-v2.recbak", 2)]
+    public void The_reference_files_cover_every_version_ever_written(string file, byte version) =>
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "recbak", file))[4].Should().Be(version);
 
     [Fact]
     public async Task Restored_database_is_encrypted_with_the_local_key_only()

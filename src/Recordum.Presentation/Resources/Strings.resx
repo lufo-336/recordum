@@ -4565,4 +4565,10 @@ Details: {0}</value>
   <data name="Phone.Settings.LastAutoFailed" xml:space="preserve">
     <value>The last automatic backup didn't work</value>
   </data>
+  <data name="Restore.Errors.Damaged" xml:space="preserve">
+    <value>This backup file is damaged or incomplete — the passphrase isn't the problem. Try another copy of the file.</value>
+  </data>
+  <data name="Restore.Errors.NoSpace" xml:space="preserve">
+    <value>There isn't enough free space to restore this backup. Your data is unchanged: free some space and try again.</value>
+  </data>
 </root>

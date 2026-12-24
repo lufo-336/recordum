@@ -4551,4 +4551,10 @@ Dettagli: {0}</value>
   <data name="Phone.Settings.LastAutoFailed" xml:space="preserve">
     <value>L'ultimo backup automatico non è riuscito</value>
   </data>
+  <data name="Restore.Errors.Damaged" xml:space="preserve">
+    <value>Questo file di backup è danneggiato o incompleto: la passphrase non c'entra. Prova con un'altra copia del file.</value>
+  </data>
+  <data name="Restore.Errors.NoSpace" xml:space="preserve">
+    <value>Non c'è abbastanza spazio libero per ripristinare questo backup. I dati sono invariati: libera spazio e riprova.</value>
+  </data>
 </root>

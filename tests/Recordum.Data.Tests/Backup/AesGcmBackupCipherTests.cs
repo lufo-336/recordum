@@ -41,7 +41,7 @@ public class AesGcmBackupCipherTests
     }
 
     [Fact]
-    public async Task Tampered_ciphertext_throws_invalid_passphrase()
+    public async Task Tampered_ciphertext_throws_damaged()
     {
         var cipher = new AesGcmBackupCipher();
         using var encrypted = new MemoryStream();
@@ -53,7 +53,7 @@ public class AesGcmBackupCipherTests
         using var decrypted = new MemoryStream();
         var ex = await Assert.ThrowsAsync<RestoreException>(
             () => cipher.DecryptAsync(new MemoryStream(bytes), decrypted, Pass));
-        ex.Code.Should().Be("invalid_passphrase");
+        ex.Code.Should().Be("damaged");
     }
 
     [Fact]
