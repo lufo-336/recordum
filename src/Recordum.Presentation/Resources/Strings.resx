@@ -4580,4 +4580,7 @@ Details: {0}</value>
   <data name="Startup.Update.Failed" xml:space="preserve">
     <value>Your data could not be updated. It has not been changed: open Recordum again to retry.</value>
   </data>
+  <data name="Startup.Update.DiskFull" xml:space="preserve">
+    <value>Space ran out while updating your data. Make some room and open Recordum again: your data has not been changed.</value>
+  </data>
 </root>

@@ -2,9 +2,12 @@ namespace Recordum.Core.Errors;
 
 /// <summary>Il database non si è potuto portare allo schema di questa versione. È rimasto com'era.</summary>
 /// <param name="message">Per il log, non per l'utente.</param>
-/// <param name="bytesNeeded">Quanto spazio libero serve, se è mancato quello.</param>
-/// <param name="inner">La causa, se non è lo spazio controllato prima di cominciare.</param>
-public sealed class DatabaseUpdateException(string message, long? bytesNeeded = null, Exception? inner = null) : Exception(message, inner)
+/// <param name="noSpace">È mancato lo spazio.</param>
+/// <param name="bytesNeeded">Quanto ne serve libero. Null se è finito a metà: quello controllato prima di cominciare c'era, e non è bastato.</param>
+/// <param name="inner">La causa, se è arrivata lavorando.</param>
+public sealed class DatabaseUpdateException(string message, bool noSpace = false, long? bytesNeeded = null, Exception? inner = null)
+    : Exception(message, inner)
 {
+    public bool NoSpace { get; } = noSpace;
     public long? BytesNeeded { get; } = bytesNeeded;
 }

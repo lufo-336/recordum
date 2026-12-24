@@ -1,13 +1,14 @@
 using Microsoft.Extensions.Logging;
 using Recordum.Data.Backup;
+using Recordum.Data.Maintenance;
 using Recordum.UI.Bootstrap;
 
 namespace Recordum.UI.Diagnostics;
 
 /// <summary>Porta nel registro di <see cref="CrashLogger"/> gli avvisi e gli errori che i servizi scrivono con
 /// <see cref="ILogger"/>. Passa solo il testo già formattato e l'eccezione: i servizi non mettono passphrase né chiavi nei
-/// messaggi, e qui non si aggiunge altro. Solo Warning e oltre: il registro è un diario dei guasti. Del backup automatico anche
-/// quando riesce, una riga con durata e dimensione.</summary>
+/// messaggi, e qui non si aggiunge altro. Solo Warning e oltre: il registro è un diario dei guasti. Del backup automatico e
+/// dell'aggiornamento dei dati anche quando riescono: sono rari, e se qualcosa va storto dopo si parte da lì.</summary>
 /// <param name="report">Dove vanno le righe senza eccezione, se non basta il file del registro.</param>
 public class CrashLoggerAdapter(string category, Action<string>? report = null) : ILogger
 {
@@ -19,7 +20,7 @@ public class CrashLoggerAdapter(string category, Action<string>? report = null) 
     // Di Entity Framework solo gli errori: i suoi avvisi sono consigli a chi scrive il modello, gli stessi a ogni avvio.
     private readonly LogLevel _from =
         category.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) ? LogLevel.Error
-        : category == typeof(BackupScheduler).FullName ? LogLevel.Information
+        : category == typeof(BackupScheduler).FullName || category == typeof(DatabaseUpdater).FullName ? LogLevel.Information
         : LogLevel.Warning;
 
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;

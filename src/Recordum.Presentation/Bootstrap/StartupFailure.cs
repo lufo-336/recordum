@@ -13,6 +13,7 @@ public static class StartupFailure
     {
         DatabaseUpdateException { BytesNeeded: { } bytes } =>
             string.Format(CultureInfo.CurrentCulture, Strings.Startup_Update_NoSpace, FileSize.Display(bytes)),
+        DatabaseUpdateException { NoSpace: true } => Strings.Startup_Update_DiskFull,
         DatabaseUpdateException => Strings.Startup_Update_Failed,
         _ => string.Format(CultureInfo.CurrentCulture, Strings.StartupErrorMessage, ex?.Message),
     };

@@ -63,7 +63,7 @@ public class PhoneStartupHostTests
         }
     }
 
-    /// <summary>Le tre scritte dell'aggiornamento, in italiano che è più lungo, su 360 × 780.</summary>
+    /// <summary>Le scritte dell'aggiornamento, in italiano che è più lungo, su 360 × 780.</summary>
     [AvaloniaFact]
     public void The_update_texts_are_read_whole_on_a_phone()
     {
@@ -83,6 +83,9 @@ public class PhoneStartupHostTests
             host.ShowFatal(noSpace, log);
             Check("phone-startup-no-space", noSpace);
             host.StartupFailed.Should().BeTrue("chi libera spazio e riapre l'app deve poterla far ripartire");
+
+            host.ShowFatal(Strings.Startup_Update_DiskFull, log);
+            Check("phone-startup-disk-full", Strings.Startup_Update_DiskFull);
 
             host.ShowFatal(Strings.Startup_Update_Failed, log);
             Check("phone-startup-update-failed", Strings.Startup_Update_Failed);

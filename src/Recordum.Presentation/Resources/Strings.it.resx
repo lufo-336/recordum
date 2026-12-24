@@ -4566,4 +4566,7 @@ Dettagli: {0}</value>
   <data name="Startup.Update.Failed" xml:space="preserve">
     <value>L'aggiornamento dei dati non è riuscito. I tuoi dati sono rimasti com'erano: riapri Recordum per riprovare.</value>
   </data>
+  <data name="Startup.Update.DiskFull" xml:space="preserve">
+    <value>Lo spazio non è bastato per aggiornare i tuoi dati. Fai un po' di posto e riapri Recordum: i dati sono rimasti com'erano.</value>
+  </data>
 </root>

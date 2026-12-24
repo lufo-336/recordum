@@ -12,6 +12,7 @@ using Recordum.Core.Services;
 using Recordum.Data;
 using Recordum.Data.Backup;
 using Recordum.Data.Interceptors;
+using Recordum.Data.Maintenance;
 using Recordum.Data.Security;
 using Recordum.Data.Services;
 using Recordum.Data.Services.Queries;
@@ -126,9 +127,13 @@ public static class RecordumServiceCollectionExtensions
         services.AddScoped<IFavoriteColorStore, FavoriteColorStore>();
         services.AddScoped<IResetTimeResolver, ResetTimeResolver>();
         // Passo di manutenzione R9, eseguito una volta dall'ApplicationInitializer.
-        services.AddSingleton<Recordum.Data.Maintenance.DatabaseUpdater>();
-        services.AddScoped<Recordum.Data.Maintenance.RetroactiveNoonBackfill>();
-        services.AddScoped<Recordum.Data.Maintenance.AttachmentFileImport>();
+        services.AddSingleton(sp => new DatabaseUpdater(
+            sp.GetRequiredService<IDbContextFactory<RecordumDbContext>>(),
+            sp.GetRequiredService<IBackupStoragePaths>(),
+            sp.GetRequiredService<IClock>(),
+            sp.GetRequiredService<ILogger<DatabaseUpdater>>()));
+        services.AddScoped<RetroactiveNoonBackfill>();
+        services.AddScoped<AttachmentFileImport>();
         services.AddScoped<IScheduleEvaluator, Data.Services.Evaluators.ScheduleEvaluator>();
         services.AddKeyedScoped<IStreakModeEvaluator, Data.Services.Evaluators.DailyStreakModeEvaluator>(StreakMode.Daily);
         services.AddKeyedScoped<IStreakModeEvaluator, Data.Services.Evaluators.WeeklyStreakModeEvaluator>(StreakMode.Weekly);

@@ -15,6 +15,7 @@ using Xunit;
 namespace Recordum.Data.Tests.Maintenance;
 
 /// <summary>L'aggiornamento lavora su una copia e tiene il database di prima. Si parte da uno vero di schema 2.19.</summary>
+[Collection(SqlCipherPoolCollection.Name)]
 public sealed class DatabaseUpdaterTests : IDisposable
 {
     private const string Latest = "2.23";
@@ -110,12 +111,55 @@ public sealed class DatabaseUpdaterTests : IDisposable
         {
             var failure = (await Updater().Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>()).Which;
 
-            failure.BytesNeeded.Should().BeNull("non è mancato lo spazio");
+            failure.NoSpace.Should().BeFalse();
             failure.InnerException.Should().BeOfType<SqliteException>().Which.Message.Should().Contain("sync_field_ms");
             Bytes(_paths.DatabasePath).Should().Equal(before, "tentativo {0}", attempt);
             WorkingFiles().Should().BeEmpty();
             Directory.GetFiles(_paths.BackupsDirectory).Should().BeEmpty();
         }
+    }
+
+    /// <summary>La copia aggiornata si riapre prima di fidarsene: un file rovinato non deve prendere il posto dei dati.</summary>
+    [Fact]
+    public async Task A_copy_that_does_not_open_again_never_replaces_the_database()
+    {
+        UseOldDatabase();
+        var before = Bytes(_paths.DatabasePath);
+
+        await Updater(opening: step =>
+        {
+            if (step == Reopening) File.WriteAllBytes(WorkingFiles().Should().ContainSingle().Subject, new byte[before.Length]);
+        }).Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>();
+
+        Bytes(_paths.DatabasePath).Should().Equal(before);
+        WorkingFiles().Should().BeEmpty();
+        Directory.GetFiles(_paths.BackupsDirectory).Should().BeEmpty();
+    }
+
+    /// <summary>Su Windows un antivirus o un programma di copie può tenere aperto il file proprio allo scambio. Chi riapre l'app più volte non
+    /// deve ritrovarsi una copia intera del database per ogni tentativo. Altrove il rinomina riesce comunque.</summary>
+    [Fact]
+    [Trait("Category", "WindowsOnly")]
+    public async Task While_another_program_holds_the_database_every_attempt_leaves_things_as_they_were()
+    {
+        UseOldDatabase();
+        var before = Bytes(_paths.DatabasePath);
+
+        using (new FileStream(_paths.DatabasePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                await Updater().Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>();
+                _clock.Set(_clock.UtcNow.AddMinutes(1));
+            }
+        }
+
+        Bytes(_paths.DatabasePath).Should().Equal(before);
+        WorkingFiles().Should().BeEmpty();
+        Directory.GetFiles(_paths.BackupsDirectory).Should().BeEmpty("l'aggiornamento non c'è stato: la copia sarebbe un doppione");
+
+        await Updater().RunAsync();   // chiuso l'altro programma, riesce
+        Directory.GetFiles(_paths.BackupsDirectory).Should().ContainSingle();
     }
 
     [Fact]
@@ -131,6 +175,54 @@ public sealed class DatabaseUpdaterTests : IDisposable
         WorkingFiles().Should().BeEmpty();
     }
 
+    /// <summary>Lo spazio bastava, e un altro programma se l'è preso. Una cifra qui sarebbe falsa: quella controllata prima c'era.</summary>
+    [Theory]
+    [InlineData("sqlite")]
+    [InlineData("windows")]
+    public async Task When_the_disk_fills_up_halfway_the_error_says_so_without_a_number(string from)
+    {
+        UseOldDatabase();
+        var before = Bytes(_paths.DatabasePath);
+        Exception full = from == "sqlite"
+            ? new SqliteException("database or disk is full", 13)
+            : new IOException("There is not enough space on the disk.", unchecked((int)0x80070070));
+
+        var failure = (await Updater(opening: step => { if (step == Migrating) throw full; })
+            .Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>()).Which;
+
+        failure.NoSpace.Should().BeTrue();
+        failure.BytesNeeded.Should().BeNull();
+        failure.InnerException.Should().BeSameAs(full);
+        Bytes(_paths.DatabasePath).Should().Equal(before);
+        WorkingFiles().Should().BeEmpty();
+    }
+
+    /// <summary>Al primo avvio non ci sono dati da rassicurare: l'errore resta quello vero, e l'avvio dopo ricomincia da capo.</summary>
+    [Fact]
+    public async Task A_first_start_that_fails_leaves_nothing_behind()
+    {
+        await Updater(opening: step => { if (step == Migrating) throw new InvalidOperationException("guasto"); })
+            .Invoking(u => u.RunAsync()).Should().ThrowAsync<InvalidOperationException>().WithMessage("guasto");
+
+        AllFiles().Should().BeEmpty();
+
+        await Updater().RunAsync();
+        Read(_paths.DatabasePath, "SELECT value FROM app_settings WHERE key = 'schema_version'").Should().Be(Latest);
+    }
+
+    /// <summary>Un file di lavoro che allora non si poteva cancellare (su Windows lo teneva un altro programma) è grande quanto i dati.</summary>
+    [Fact]
+    public async Task What_an_update_could_not_delete_goes_away_even_if_there_is_nothing_to_update()
+    {
+        UseOldDatabase();
+        await Updater().RunAsync();
+        await File.WriteAllTextAsync(Path.Combine(_root, ".update-new-dead.db"), "rimasto");
+
+        await Updater().RunAsync();
+
+        WorkingFiles().Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Without_room_nothing_is_touched_and_the_error_says_how_much_is_needed()
     {
@@ -140,6 +232,7 @@ public sealed class DatabaseUpdaterTests : IDisposable
 
         var failure = (await Updater(room: 3 * before.Length - 1).Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>()).Which;
 
+        failure.NoSpace.Should().BeTrue();
         failure.BytesNeeded.Should().Be(3 * before.Length);
         Bytes(_paths.DatabasePath).Should().Equal(before);
         AllFiles().Should().Equal(files);
@@ -190,6 +283,9 @@ public sealed class DatabaseUpdaterTests : IDisposable
         }
         var expected = mode == "delete" ? original : "CAMBIATA";
 
+        var noRoom = (await Updater(room: 0).Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>()).Which;
+        noRoom.BytesNeeded.Should().Be(3 * Bytes(_paths.DatabasePath).Length, "lo spazio si conta sul database intero, col suo -wal");
+
         await Updater().RunAsync();
 
         var kept = Directory.GetFiles(_paths.BackupsDirectory).Should().ContainSingle().Subject;
@@ -213,8 +309,9 @@ public sealed class DatabaseUpdaterTests : IDisposable
             .Should().Be("pre-update-20261224-173000-schema-....2.19.db");
     }
 
-    private DatabaseUpdater Updater(long? room = null) => new(
-        _factory, _paths, _clock, NullLogger<DatabaseUpdater>.Instance, room is { } bytes ? _ => bytes : null);
+    private DatabaseUpdater Updater(long? room = null, Action<int>? opening = null) => new(
+        opening is null ? _factory : new HookedFactory(_factory, opening), _paths, _clock, NullLogger<DatabaseUpdater>.Instance,
+        room is { } bytes ? _ => bytes : null);
 
     private void UseOldDatabase() => File.Copy(CipherFixture.Path(CipherFixture.Clean), _paths.DatabasePath);
 
@@ -258,6 +355,21 @@ public sealed class DatabaseUpdaterTests : IDisposable
         command.CommandText = sql;
 #pragma warning restore CA2100
         return Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    // I contesti che un aggiornamento apre, in ordine: il primo guarda che cosa manca.
+    private const int Migrating = 2;
+    private const int Reopening = 3;
+
+    private sealed class HookedFactory(IDbContextFactory<RecordumDbContext> inner, Action<int> opening) : IDbContextFactory<RecordumDbContext>
+    {
+        private int _created;
+
+        public RecordumDbContext CreateDbContext()
+        {
+            opening(++_created);
+            return inner.CreateDbContext();
+        }
     }
 
     private static void CopyShared(string from, string to)

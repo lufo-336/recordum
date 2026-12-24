@@ -7,9 +7,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Backup;
 using Recordum.Data;
+using Recordum.Data.Maintenance;
 using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
@@ -233,13 +236,16 @@ public class AppStartupTests
         if (database != "nuovo")
             await CreateDatabaseAsync(options, db => database == "vecchio" ? ToTheVersionBefore(db) : Task.CompletedTask);
         var host = new FakeStartupHost(options);
-        var startup = new AppStartup(new FakeAppHead { Options = options }, host);
+        var head = new FakeAppHead { Options = options };
+        var startup = new AppStartup(head, host);
         try
         {
             var sp = await startup.RunAsync();
 
             sp.Should().NotBeNull();
             host.Calls.Contains($"waiting:{Strings.Startup_Waiting_Updating}").Should().Be(asks);
+            head.Reported.Count(line => line.StartsWith("DatabaseUpdater [Information]: Updating", StringComparison.Ordinal))
+                .Should().Be(asks ? 1 : 0, "di un aggiornamento interrotto nel registro resta almeno l'inizio");
             host.Calls.Should().EndWith("main");
             Directory.GetFiles(options.BackupsDirectory, "pre-update-*.db").Should().HaveCount(asks ? 1 : 0);
         }
@@ -270,7 +276,13 @@ public class AppStartupTests
         var before = await File.ReadAllBytesAsync(options.DatabasePath, TestContext.Current.CancellationToken);
         var host = new FakeStartupHost(options);
         var startup = new AppStartup(new FakeAppHead { Options = options }, host,
-            services => { if (noRoom) services.AddSingleton<Func<string, long>>(_ => _ => 0); });
+            services =>
+            {
+                if (!noRoom) return;
+                services.AddSingleton(sp => new DatabaseUpdater(
+                    sp.GetRequiredService<IDbContextFactory<RecordumDbContext>>(), sp.GetRequiredService<IBackupStoragePaths>(),
+                    sp.GetRequiredService<IClock>(), NullLogger<DatabaseUpdater>.Instance, freeSpace: _ => 0));
+            });
         try
         {
             var sp = await startup.RunAsync();

@@ -1567,6 +1567,7 @@ public static class Strings
     public static string Startup_Waiting_Updating => Get("Startup.Waiting.Updating");
     public static string Startup_Update_NoSpace => Get("Startup.Update.NoSpace");
     public static string Startup_Update_Failed => Get("Startup.Update.Failed");
+    public static string Startup_Update_DiskFull => Get("Startup.Update.DiskFull");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

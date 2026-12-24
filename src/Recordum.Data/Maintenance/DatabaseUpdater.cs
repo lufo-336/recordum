@@ -32,49 +32,58 @@ public sealed partial class DatabaseUpdater(
     /// <summary>Se c'è un database di una versione precedente. Uno che non c'è ancora si crea, non si aggiorna.</summary>
     public async Task<bool> IsNeededAsync(CancellationToken ct = default)
     {
-        var (complete, schema) = await ReadAsync(ct).ConfigureAwait(false);
+        var (complete, schema) = await ReadAsync(paths.DatabasePath, ct).ConfigureAwait(false);
         return !complete && schema is not null;
     }
 
     /// <exception cref="DatabaseUpdateException">L'aggiornamento non è riuscito; il database è quello di prima.</exception>
     public async Task RunAsync(CancellationToken ct = default)
     {
-        // La prima lettura dell'avvio: qui si scopre una chiave sbagliata, e qui SQLite rimette a posto ciò che un processo morto ha
-        // lasciato a metà. Va fatta prima di copiare il file.
-        var (complete, schema) = await ReadAsync(ct).ConfigureAwait(false);
-        if (complete) return;
-
         var live = paths.DatabasePath;
         var folder = Path.GetDirectoryName(live)!;
         DeleteWorkingFiles(folder);   // di un aggiornamento interrotto: la cartella dati è di un processo solo
 
-        // La copia di lavoro, quella che resta, e ciò che una migrazione può riscrivere.
-        var needed = schema is null ? 0 : 3 * new FileInfo(live).Length;
-        if (needed > 0 && (freeSpace ?? RestoreService.FreeSpace)(folder) < needed)
-            throw new DatabaseUpdateException("Not enough free space to update the database.", needed);
+        // La prima lettura dell'avvio: qui si scopre una chiave sbagliata, e qui SQLite rimette a posto ciò che un processo morto ha
+        // lasciato a metà. Va fatta prima di copiare il file.
+        var (complete, schema) = await ReadAsync(live, ct).ConfigureAwait(false);
+        if (complete) return;
+        if (schema is not null) LogUpdating(schema);
 
         var working = NewWorkingPath(folder);
         string? kept = null;
+        var done = false;
         try
         {
-            if (schema is null) DatabaseFilePermissions.CreatePrivate(working);
-            else CopyWhole(live, working);
+            if (schema is null)
+            {
+                DatabaseFilePermissions.CreatePrivate(working);
+            }
+            else
+            {
+                CheckRoom(live, folder);
+                CopyWhole(live, working);
+            }
 
             await MigrateAsync(working, abandonedLock: schema is not null, ct).ConfigureAwait(false);
+            Release(working);
+            if (!(await ReadAsync(working, ct).ConfigureAwait(false)).Complete)   // riaperta da capo: è ciò che troverà l'avvio dopo
+                throw new InvalidOperationException("The updated copy is still behind this version.");
 
             if (schema is not null) kept = Keep(live, folder, schema);
             Release(live);
             Release(working);
             File.Move(working, live, overwrite: true);   // un colpo solo: non c'è un momento senza database
+            done = true;
         }
-        catch (Exception ex) when (schema is not null && ex is not OperationCanceledException)
+        catch (Exception ex) when (schema is not null && ex is not (OperationCanceledException or DatabaseUpdateException))
         {
             throw new DatabaseUpdateException(
-                "The database could not be updated and was left as it was.", RestoreService.IsDiskFull(ex) ? needed : null, ex);
+                "The database could not be updated and was left as it was.", noSpace: RestoreService.IsDiskFull(ex), inner: ex);
         }
         finally
         {
             DeleteWorkingFiles(folder);
+            if (!done && kept is not null) TryDelete(kept);   // un doppione del database che c'è: a ogni tentativo se ne aggiungerebbe uno
         }
 
         if (kept is null) return;
@@ -82,24 +91,41 @@ public sealed partial class DatabaseUpdater(
         DeleteOlderCopies(kept);
     }
 
-    private async Task<(bool Complete, string? Schema)> ReadAsync(CancellationToken ct)
+    private async Task<(bool Complete, string? Schema)> ReadAsync(string path, CancellationToken ct)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        await using var db = await OpenAsync(path, ct).ConfigureAwait(false);
         var applied = (await db.Database.GetAppliedMigrationsAsync(ct).ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
         if (db.Database.GetMigrations().All(applied.Contains)) return (true, null);
         return (false, applied.Count == 0 ? null : await DbSchemaVersion.ReadAsync(db, "0", ct).ConfigureAwait(false));
     }
 
+    /// <summary>La copia di lavoro, quella che resta, e ciò che una migrazione può riscrivere.</summary>
+    private void CheckRoom(string live, string folder)
+    {
+        Release(live);   // ciò che stava nel -wal entra nel file, e conta
+        var needed = 3 * new FileInfo(live).Length;
+        if ((freeSpace ?? RestoreService.FreeSpace)(folder) < needed)
+            throw new DatabaseUpdateException("Not enough free space to update the database.", noSpace: true, needed);
+    }
+
     private async Task MigrateAsync(string path, bool abandonedLock, CancellationToken ct)
     {
-        // Il contesto dell'app (chiave, funzioni dei trigger) su un altro file. Senza pool: chiuso il contesto, il file è libero.
-        await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-        db.Database.SetConnectionString(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+        await using var db = await OpenAsync(path, ct).ConfigureAwait(false);
         // La copia può portarsi dietro il lucchetto di un avvio interrotto. Su un file nuovo no, e toccarlo prima di EF gli toglierebbe il
         // modo di scrittura che EF dà ai database che crea.
         if (abandonedLock)
             await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS \"__EFMigrationsLock\"", ct).ConfigureAwait(false);
         await db.Database.MigrateAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Il contesto dell'app (chiave, funzioni dei trigger), che per la copia di lavoro guarda un altro file. Senza pool: chiuso il
+    /// contesto, il file è libero.</summary>
+    private async Task<RecordumDbContext> OpenAsync(string path, CancellationToken ct)
+    {
+        var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        if (path != paths.DatabasePath)
+            db.Database.SetConnectionString(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+        return db;
     }
 
     /// <summary>La data davanti: in ordine di nome sono in ordine di tempo.</summary>
@@ -156,9 +182,12 @@ public sealed partial class DatabaseUpdater(
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { LogNotDeleted(ex, Path.GetFileName(file)); }
     }
 
-    [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "Database updated from schema {Schema}")]
+    [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "Updating the database from schema {Schema}")]
+    private partial void LogUpdating(string schema);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Information, Message = "Database updated from schema {Schema}")]
     private partial void LogUpdated(string schema);
 
-    [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "Could not delete {File}")]
+    [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Could not delete {File}")]
     private partial void LogNotDeleted(Exception ex, string file);
 }
