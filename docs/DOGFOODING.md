@@ -9,7 +9,8 @@
 > uniscono attraverso una cartella.
 
 > **Rivisto il 2026-12-24**: sul telefono si riparte **da zero**, senza i dati del computer; ricreare le abitudini è la prima prova
-> dell'interfaccia. Le quattro settimane cominciano quando il backup del telefono parte da solo, e servono anche a giudicare UI e UX:
+> dell'interfaccia. Si riparte solo con una versione che contiene la correzione di TEL5-33: prima, la tastiera poteva cambiare la passphrase
+> sotto i pallini. Scelta la passphrase, si prova subito che apra (l'app chiusa e riaperta senza impronta, e un backup aperto sul PC). Le quattro settimane cominciano quando il backup del telefono parte da solo, e servono anche a giudicare UI e UX:
 > ciò che rallenta si segna subito e una volta a settimana passa nel tracker (`DF-*`). Dopo due settimane si rivede lo scope. Proposto
 > da Claude, non ancora confermato: funzioni e correzioni nelle prime due settimane, solo correzioni nelle ultime due.
 

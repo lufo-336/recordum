@@ -80,11 +80,14 @@ l'app: «Backup ora» sul telefono in un file nuovo (serve anche dopo: è di ver
 password) fuori dal PC.
 
   - [ ] scelti i due file su Drive e impostata la passphrase, riavviato il telefono, «Prova adesso» riesce ancora;
-  - [ ] «Prova adesso» due volte: su Drive due file con ore diverse (durata e dimensione: `adb logcat -s Recordum`);
-  - [ ] uno dei due, preso da Drive, si apre sul PC in una cartella di prova (`--data-dir`): stesse abitudini, note e foto;
-  - [ ] usciti dalla pagina durante «Prova adesso», l'app resta aperta e il backup compare in cronologia;
+  - [x] «Prova adesso» due volte: su Drive due file con ore diverse (2026-12-24: 330 KB, 1,4 s e 0,9 s, memoria da 357 a 436 MB);
+  - [x] uno dei due, preso da Drive, si apre sul PC in una cartella di prova (`--data-dir`): stesse abitudini, note e foto (2026-12-24: 5
+    abitudini, 15 registrazioni, 5 note, 1 foto; ripristinato col codice dell'app, poi aperto con l'app. Al primo tentativo «passphrase
+    errata»: TEL5-33);
+  - [x] usciti dalla pagina durante «Prova adesso», l'app resta aperta e il backup compare in cronologia (2026-12-24);
   - [ ] in modalità aereo, e con uno dei due file cancellato da Drive, la pagina dice la verità;
-  - [ ] col blocco immediato acceso, il secondo selettore si apre lo stesso e la scelta riesce;
+  - [x] col blocco immediato acceso, il secondo selettore si apre lo stesso e la scelta riesce (2026-12-24, ma al ritorno l'impronta non
+    veniva richiesta: TEL5-34, corretto e riprovato);
   - [ ] il giorno dopo il backup è partito da solo: **è il primo giorno delle quattro settimane**.
 
 **Aggiornamento dei dati** (DSK-157, `docs/superpowers/plans/2026-12-24-aggiornamento-sicuro.md`). Serve un database di uno schema prima: quello che

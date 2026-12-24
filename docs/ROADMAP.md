@@ -14,8 +14,9 @@
   esegue l'autore. Schema dati **2.23**.
 - **Su `telefono-backup`** (nato da `desktop-v1`): il **backup automatico del telefono**, a codice. Una volta al giorno, all'apertura, un
   backup cifrato in uno dei due file scelti su Drive, riletto prima di dirlo buono; l'ultimo file buono non si tocca mai. E il **backup a
-  blocchi** (`.recbak` v2): poca memoria qualunque sia la dimensione dei dati, e un file rovinato che dice di essere rovinato. Di tutti e
-  due manca la prova sul Galaxy, da fare con l'autore. Le scelte del secondo (B1…B8, in fondo al piano) le ha confermate il 2026-12-24.
+  blocchi** (`.recbak` v2): poca memoria qualunque sia la dimensione dei dati, e un file rovinato che dice di essere rovinato. Dal
+  2026-12-24 si provano sul Galaxy con l'autore: i file fatti dal telefono si aprono sul PC; che cosa manca è in `docs/CHECKLIST.md` §5. Le
+  scelte del secondo (B1…B8, in fondo al piano) le ha confermate il 2026-12-24.
 - **Il desktop** (piano `docs/superpowers/plans/2026-12-22-desktop-v1.md`, cronaca in `docs/MILESTONES.md`): a codice le
   Impostazioni a categorie, backup e ripristino, export, grafici del Dettaglio, Statistiche, diario a tutta finestra e
   obiettivo di un gruppo a scelta, più i difetti trovati usando l'app da utente nuovo (tracker, `DSK-*`). Nessuna schermata del
@@ -43,9 +44,10 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
    - prova sul Galaxy: Alan Wake II ricreato con "Sessioni con durata" (TEL5-1), poi TEL5-2, 3, 5, 6, 17, 18, 20, 21, 22, 25 (a, b,
      d, e, g), 27 e 29; PNG del manifesto (`phone-manifesto-*`) con l'autore;
    - **backup automatico** (TEL5-26): a codice il 2026-12-24 su `telefono-backup`, due file su Drive che si alternano, senza DriveSync.
-     **Si riprende dal Task 7** del piano `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`, sul Galaxy con l'autore:
-     prima «Backup ora» e una copia della chiave di firma fuori dal PC, poi l'APK nuovo e le prove di `docs/CHECKLIST.md` §5.
-     **È il prossimo passo**: il 2026-12-24 l'autore collega il telefono, e nello stesso giro si prova il backup a blocchi;
+     **È il passo in corso**: Task 7 del piano `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`, sul Galaxy con l'autore. Il
+     2026-12-24 installata la versione nuova, scelti i file, «Prova adesso» riuscito e i due file aperti sul PC; lì è venuto fuori che la
+     tastiera cambiava le passphrase (TEL5-33, corretto). Restano il riavvio, la modalità aereo, un file cancellato da Drive e il
+     backup che parte da solo il giorno dopo; e una copia della chiave di firma fuori dal PC;
    - **backup a blocchi** (`.recbak` v2): fatto il 2026-12-24, piano `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`. Resta la
      prova sul telefono (`docs/CHECKLIST.md` §5);
    - poi: **Task 8** (notifica del timer), TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il

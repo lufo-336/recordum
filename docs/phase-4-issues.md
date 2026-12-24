@@ -26,7 +26,7 @@ Galaxy il 2026-12-24. Aperti **DSK-158**, un ripristino interrotto su Windows ·
   riparta dopo `Clear()` · `reported`
 - **R9-M1…M8** — i minori della review di R9 · `reported`
 
-**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-9/14/15/16/28 `verified-fixed` il 2026-12-15 · TEL5-4, TEL5-17…25, TEL5-27 e TEL5-29 `reported` · TEL5-26 (backup automatico), TEL5-30 (campi bassi) e TEL5-31 (uscire durante «Prova adesso») `fixed` il 2026-12-24, da provare sul Galaxy · TEL5-32 (pagina aperta che non si aggiorna) `reported`
+**Telefono, onda 5 (sezione "Telefono, onda 5")** — TEL5-1 modello delle sessioni con durata (Alan Wake 2), TEL5-2 barra in basso alta, TEL5-3 pagina carica, TEL5-4 tastiera che schiaccia, TEL5-5 aggiunta manuale, TEL5-6 "1 di fila", TEL5-7 `#tag` sul telefono (`verified-fixed`), TEL5-8 creatore che nasconde le sessioni, TEL5-9 fascia nera sopra la tastiera, TEL5-10 scheda della pagina ereditata, TEL5-11 nome troncato col cronometro, TEL5-12 «0 min» sotto il minuto, TEL5-13 ▶/■ che sposta tutta la Home, TEL5-14…26 dalla prova di Claude del 2026-12-15 (margini di sistema, striscia morta, note, durata, accessibilità, tema chiaro, backup) · TEL5-1/2/3/5/6 `fixed` (TEL5-1 provato da Claude sul Galaxy il 2026-12-14) · TEL5-8/10/11/12/13 `verified-fixed` (provati da Claude sul Galaxy il 2026-12-15) · TEL5-9/14/15/16/28 `verified-fixed` il 2026-12-15 · TEL5-4, TEL5-17…25, TEL5-27 e TEL5-29 `reported` · TEL5-26 (backup automatico) `fixed` il 2026-12-24, sul Galaxy provato in parte (`docs/CHECKLIST.md` §5) · TEL5-30 (campi bassi) `fixed`, da provare sul Galaxy · TEL5-31 (uscire durante «Prova adesso»), **TEL5-33 (la tastiera cambiava le passphrase sotto i pallini)**, TEL5-34 (l'impronta che non tornava) e TEL5-35 (registro doppio) `verified-fixed` il 2026-12-24 · TEL5-32 (pagina aperta che non si aggiorna) e TEL5-36 (appunti per la valutazione di UI e UX) `reported`
 
 **Trovati in F1 (sezione "Onda F1")**
 - **F1-PERF1** — la Home con 300 righe: era ≈ 3,8 s a caldo contro il budget di 500 ms (E9/E20); ora ≈ 115 ms in
@@ -2962,8 +2962,9 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
   reset: etichetta «(HH:mm, vuoto = ereditato)» e un'icona d'avviso gialla senza spiegazione finché non si apre.
 - **TEL5-26 — i dati del telefono non hanno backup** · `fixed` (2026-12-24, `e1eaa6a8`, piano
   `2026-12-23-backup-automatico-telefono.md`: due file scelti una volta e riscritti a turno, riletti e confrontati prima di dirli buoni;
-  parte da solo all'apertura dopo 24 ore; in Impostazioni la riga dei backup dice se l'ultimo non è riuscito; da provare sul Galaxy,
-  Task 7 del piano) · Impostazioni › Backup sul Galaxy: «Nessun backup ancora», e sul telefono non c'era backup automatico. Rischio
+  parte da solo all'apertura dopo 24 ore; in Impostazioni la riga dei backup dice se l'ultimo non è riuscito; il 2026-12-24 sul Galaxy
+  «Prova adesso» riesce, 330 KB in 1 s circa, e i due file si aprono sul PC con le stesse abitudini, note e foto; mancano il riavvio, la
+  modalità aereo e il backup che parte da solo, Task 7 del piano) · Impostazioni › Backup sul Galaxy: «Nessun backup ancora», e sul telefono non c'era backup automatico. Rischio
   concreto per il dogfooding.
 - **TEL5-27 — orari in UTC sul telefono** · `fixed` (2026-12-15: nome proposto del backup e cronologia in ora locale da `IClock.LocalTimeZone`, test rossi provati con fuso UTC+1; la nota era già a posto con TEL5-16; l'estensione doppia era già corretta in `PhoneBackupSaveFileDialog`, il file del 30-11 è precedente; restano in UTC, voluto, i nomi interni `auto-`/`pre-restore-`/`pre-sync-join-` e la Diagnostica che dice «UTC»; da provare sul Galaxy) · alle 14:00 locali (UTC+1) il backup creato dal telefono si chiama
   `recordum-20261215-1300.recbak` e la cronologia dice «2026-12-15 13:00»; la nota creata alle 12:45 dice 11:45
@@ -2980,13 +2981,35 @@ finestra è edge-to-edge: `frame=[0,0][1080,2400]`). Regge anche il recupero del
 - **TEL5-30 — campi di testo bassi per il pollice** · `fixed` (2026-12-24, `e1eaa6a8`: 44 px come i pulsanti, prove rosse prima; da
   provare sul Galaxy) · trovato facendo TEL5-26: «Inizio della giornata» in Generali e i campi della passphrase in Backup ora e in
   Ripristina erano alti 32 px.
-- **TEL5-31 — uscire da Dati e backup durante «Prova adesso» chiudeva l'app** · `fixed` (2026-12-24, `3c344a48`: la cronologia apre un
-  contesto per chiamata invece di tenere quello della pagina; guardia `ScopedContextGuardTests`) · trovato dalla review di TEL5-26: il
+- **TEL5-31 — uscire da Dati e backup durante «Prova adesso» chiudeva l'app** · `verified-fixed` (2026-12-24, `3c344a48`: la cronologia
+  apre un contesto per chiamata invece di tenere quello della pagina; guardia `ScopedContextGuardTests`; lo stesso giorno sul Galaxy, usciti
+  dopo 0,3 s: stesso processo, backup riuscito e riga in cronologia) · trovato dalla review di TEL5-26: il
   backup riusciva ma risultava fallito, senza riga in cronologia. Lo stesso sul computer, chiudendo le Impostazioni (visto rosso con la
   finestra vera, `e5563b84`). Con `d75db257` corretti
   due minori: l'errore dei file vecchi che restava scritto dopo averne scelti altri, e il permesso tolto a un file ancora in uso.
 - **TEL5-32 — Dati e backup aperta non si accorge del backup che parte da solo** · `reported` (2026-12-24, letto nel codice) · se l'app
   riparte su quella pagina, la cronologia e l'avviso restano quelli di prima finché non si esce e si rientra.
+- **TEL5-33 — la tastiera cambiava le passphrase sotto i pallini** · `verified-fixed` (2026-12-24, `a143e010`: `SecretTextBox` si dichiara
+  un segreto con `TextInputOptions`, prova rossa prima; sul Galaxy la tastiera riceve il tipo «Password», senza correzione né
+  apprendimento, e «qundo» più uno spazio dà 6 pallini) · **sicurezza e dati** · trovato perché il PC rispondeva «passphrase errata» al
+  backup del telefono. Per la tastiera i campi coperti erano campi qualunque: «qundo» diventava «quando» (7 pallini per 6 caratteri), senza
+  che si vedesse niente, e le parole di una passphrase finivano fra quelle imparate. Reimpostata la passphrase con la versione corretta, i
+  due file si aprono sul PC; a parità di tutto il resto. Che cosa ci fosse nel file di prima non si sa: nessuna delle 15 varianti provate
+  lo apre. **Una passphrase creata sul telefono prima di questa versione, compresa quella dell'app, può non essere quella che si crede di
+  aver scritto**: si ricomincia da zero sul telefono solo dopo questa correzione.
+- **TEL5-34 — usciti mentre l'app chiede l'impronta, al ritorno non la richiedeva** · `verified-fixed` (2026-12-24, `4d85278f`, prove
+  rosse prima; sul Galaxy, uscendo due volte mentre la chiedeva: tre rientri, tre richieste) · col blocco «Subito», aprire il secondo selettore di file annulla il riquadro dell'impronta; al ritorno restava
+  la schermata del blocco col solo campo della passphrase, e l'autore ci ha scritto quella dei backup credendo di essere tornato lì. Ora
+  l'impronta si richiede da sola a ogni rientro; dove è il riquadro stesso a mettere in pausa l'app (PIN), una volta sola.
+- **TEL5-35 — ogni riga del registro due volte sul telefono** · `verified-fixed` (2026-12-24, `84a04726`, visto rosso e poi sul Galaxy) ·
+  la cornice del telefono registrava una seconda volta i servizi comuni, e con loro chi scrive il registro.
+- **TEL5-36 — appunti per la valutazione di UI e UX** · `reported` (visti da Claude sul Galaxy il 2026-12-24, durante le prove del backup;
+  si decidono coi mockup) · (a) i campi della passphrase non hanno modo di mostrare ciò che si è scritto: dodici caratteri alla cieca, e lo
+  sbaglio si scopre solo quando non apre più; (b) la schermata del blocco dice solo «Passphrase», senza dire che è quella dell'app: in mezzo
+  a un'operazione si confonde con quella dei backup; (c) un selettore di file aperto da Recordum conta come un'uscita, e col blocco «Subito»
+  scegliere i due file chiede l'impronta due volte; (d) all'apertura un'impronta interrotta si richiede con un pulsante, non da sola come
+  ora nel blocco; (e) alcuni comandi di serie hanno il nome in inglese per TalkBack («Go back», «Line up», «Page down», «Position»); (f)
+  nelle pagine interne il titolo è grigio e attaccato alla freccia.
 
 ## Desktop verso la v1.0 (`DSK-*`, 2026-12-22/23, branch `desktop-v1`)
 
