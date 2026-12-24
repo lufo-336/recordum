@@ -323,6 +323,43 @@ public sealed class DatabaseUpdaterTests : IDisposable
         Directory.GetFiles(_paths.BackupsDirectory).Should().BeEmpty();
     }
 
+    /// <summary>DSK-159. Con due versioni sulla stessa cartella, quella vecchia scriverebbe senza conoscere ciò che è cambiato. La storia delle
+    /// migrazioni di una versione futura può averne una in più, o averle rifatte da capo.</summary>
+    [Theory]
+    [InlineData("2.100", false)]
+    [InlineData("99.0", false)]
+    [InlineData("99.0", true)]
+    public async Task Data_from_a_newer_version_are_refused_and_not_touched(string schema, bool newHistory)
+    {
+        UseOldDatabase();
+        await Updater().RunAsync();
+        if (newHistory) Write(_paths.DatabasePath, "DELETE FROM \"__EFMigrationsHistory\"");
+        Write(_paths.DatabasePath, "INSERT INTO \"__EFMigrationsHistory\" VALUES ('29991231000000_Future', '99.0.0')");
+        Write(_paths.DatabasePath, $"UPDATE app_settings SET value = '{schema}' WHERE key = 'schema_version'");
+        var before = Bytes(_paths.DatabasePath);
+        var files = AllFiles();
+
+        (await Updater().Invoking(u => u.IsNeededAsync()).Should().ThrowAsync<DatabaseUpdateException>("l'avvio lo chiede per primo"))
+            .Which.IsNewer.Should().BeTrue();
+        (await Updater().Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>()).Which.IsNewer.Should().BeTrue();
+
+        Bytes(_paths.DatabasePath).Should().Equal(before);
+        AllFiles().Should().Equal(files);
+    }
+
+    /// <summary>Decide lo schema che i dati dichiarano: una migrazione che ha cambiato nome per strada non chiude fuori nessuno.</summary>
+    [Fact]
+    public async Task A_step_this_version_does_not_know_is_not_enough_to_refuse_the_data()
+    {
+        UseOldDatabase();
+        Write(_paths.DatabasePath, "INSERT INTO \"__EFMigrationsHistory\" VALUES ('20260101000000_Renamed', '10.0.0')");
+
+        await Updater().RunAsync();
+        await Updater().RunAsync();
+
+        Read(_paths.DatabasePath, "SELECT value FROM app_settings WHERE key = 'schema_version'").Should().Be(Latest);
+    }
+
     /// <summary>Un backup ripristinato può venire da chiunque, e lo schema che dichiara finisce nel nome della copia.</summary>
     [Fact]
     public async Task The_name_of_the_copy_cannot_lead_outside_the_backups_folder()

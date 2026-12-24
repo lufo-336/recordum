@@ -259,16 +259,25 @@ public class AppStartupTests
     }
 
     [AvaloniaTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task An_update_that_cannot_be_done_says_what_to_do_and_leaves_the_data_alone(bool noRoom)
+    [InlineData("manca lo spazio")]
+    [InlineData("si ferma a metà")]
+    [InlineData("dati più recenti dell'app")]
+    public async Task An_update_that_cannot_be_done_says_what_to_do_and_leaves_the_data_alone(string why)
     {
         using var _ = TestCulture.Pin();
         var dir = NewDir();
         CrashLogger.ResetForTests();
         var options = ResolveTempOptions(dir);
+        var (noRoom, newer) = (why == "manca lo spazio", why == "dati più recenti dell'app");
         await CreateDatabaseAsync(options, async db =>
         {
+            if (newer)
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "INSERT INTO \"__EFMigrationsHistory\" VALUES ('29991231000000_Future', '99.0.0'); UPDATE app_settings SET value = '99.0' WHERE key = 'schema_version'",
+                    TestContext.Current.CancellationToken);
+                return;
+            }
             await ToTheVersionBefore(db);
             // La 2.23 aggiunge questa colonna: trovandola già, si ferma.
             if (!noRoom) await db.Database.ExecuteSqlRawAsync("ALTER TABLE goals ADD COLUMN counted_habits_json TEXT", TestContext.Current.CancellationToken);
@@ -291,7 +300,7 @@ public class AppStartupTests
             host.Calls.Should().EndWith("fatal").And.NotContain("main");
             host.FatalMessage.Should().Be(noRoom
                 ? string.Format(CultureInfo.CurrentCulture, Strings.Startup_Update_NoSpace, $"{3 * before.Length / 1048576.0:F1}\u00A0MB")
-                : Strings.Startup_Update_Failed);
+                : newer ? Strings.Startup_Update_DataIsNewer : Strings.Startup_Update_Failed);
             host.FatalLogPath.Should().NotBeNullOrWhiteSpace("la causa vera sta lì");
             SqliteConnection.ClearAllPools();
             (await File.ReadAllBytesAsync(options.DatabasePath, TestContext.Current.CancellationToken)).Should().Equal(before);

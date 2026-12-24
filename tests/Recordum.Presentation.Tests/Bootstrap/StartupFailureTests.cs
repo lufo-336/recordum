@@ -18,6 +18,7 @@ public class StartupFailureTests
             .Should().Be(Strings.Startup_Update_DiskFull);
         StartupFailure.Describe(new DatabaseUpdateException("log", inner: new IOException("in use")))
             .Should().Be(Strings.Startup_Update_Failed);
+        StartupFailure.Describe(new DatabaseUpdateException("log", isNewer: true)).Should().Be(Strings.Startup_Update_DataIsNewer);
         StartupFailure.Describe(new InvalidOperationException("altro")).Should().Contain("altro");
     }
 }

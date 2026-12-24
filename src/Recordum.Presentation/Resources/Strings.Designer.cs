@@ -1573,6 +1573,7 @@ public static class Strings
     public static string Phone_Timer_Notification_Since => Get("Phone.Timer.Notification.Since");
     public static string Phone_Timer_Notification_Paused => Get("Phone.Timer.Notification.Paused");
     public static string Phone_Timer_Notification_Hidden => Get("Phone.Timer.Notification.Hidden");
+    public static string Startup_Update_DataIsNewer => Get("Startup.Update.DataIsNewer");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

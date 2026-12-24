@@ -4584,4 +4584,7 @@ Dettagli: {0}</value>
   <data name="Phone.Timer.Notification.Hidden" xml:space="preserve">
     <value>Un timer è in corso</value>
   </data>
+  <data name="Startup.Update.DataIsNewer" xml:space="preserve">
+    <value>I tuoi dati vengono da una versione più recente di Recordum, e questa non li può aprire. Aggiorna l'app: i dati sono rimasti com'erano.</value>
+  </data>
 </root>

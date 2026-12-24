@@ -30,13 +30,15 @@ public sealed partial class DatabaseUpdater(
     private const int KeptCopies = 2;
 
     /// <summary>Se c'è un database di una versione precedente. Uno che non c'è ancora si crea, non si aggiorna.</summary>
+    /// <exception cref="DatabaseUpdateException">I dati sono di una versione più recente.</exception>
     public async Task<bool> IsNeededAsync(CancellationToken ct = default)
     {
         var (complete, schema) = await ReadAsync(paths.DatabasePath, ct).ConfigureAwait(false);
         return !complete && schema is not null;
     }
 
-    /// <exception cref="DatabaseUpdateException">L'aggiornamento non è riuscito; il database è quello di prima.</exception>
+    /// <exception cref="DatabaseUpdateException">L'aggiornamento non è riuscito, o i dati sono di una versione più recente; il database è quello
+    /// di prima.</exception>
     public async Task RunAsync(CancellationToken ct = default)
     {
         var live = paths.DatabasePath;
@@ -95,9 +97,20 @@ public sealed partial class DatabaseUpdater(
     {
         await using var db = await OpenAsync(path, ct).ConfigureAwait(false);
         var applied = (await db.Database.GetAppliedMigrationsAsync(ct).ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
-        if (db.Database.GetMigrations().All(applied.Contains)) return (true, null);
+        var known = db.Database.GetMigrations().ToHashSet(StringComparer.Ordinal);
+        if (!applied.IsSubsetOf(known)) await RefuseNewerAsync(db, ct).ConfigureAwait(false);
+        if (known.IsSubsetOf(applied)) return (true, null);
         var isNew = applied.Count == 0 && !await HasTablesAsync(db, path, ct).ConfigureAwait(false);
         return (false, isNew ? null : await DbSchemaVersion.ReadAsync(db, "0", ct).ConfigureAwait(false));
+    }
+
+    /// <summary>Una versione vecchia scriverebbe nei dati di una più nuova senza conoscere ciò che è cambiato (DSK-159). Decide lo schema che
+    /// dichiarano, come per un backup: una migrazione che qui non c'è può solo aver cambiato nome.</summary>
+    private static async Task RefuseNewerAsync(RecordumDbContext db, CancellationToken ct)
+    {
+        var schema = await DbSchemaVersion.ReadAsync(db, "0", ct).ConfigureAwait(false);
+        if (SchemaVersionGuard.IsNewer(schema, DbSchemaVersion.OfThisBuild))
+            throw new DatabaseUpdateException($"The data is at schema {schema}, newer than {DbSchemaVersion.OfThisBuild}.", isNewer: true);
     }
 
     /// <summary>Un database pieno ma senza la storia di EF non è nuovo: rifatto da capo, i dati andrebbero persi senza una copia. Le sole tabelle

@@ -89,6 +89,9 @@ public class PhoneStartupHostTests
 
             host.ShowFatal(Strings.Startup_Update_Failed, log);
             Check("phone-startup-update-failed", Strings.Startup_Update_Failed);
+
+            host.ShowFatal(Strings.Startup_Update_DataIsNewer, log);
+            Check("phone-startup-data-is-newer", Strings.Startup_Update_DataIsNewer);
         }
         finally
         {
