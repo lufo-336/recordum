@@ -105,9 +105,11 @@ c'è adesso sul telefono, o il backup fatto prima di aggiornare l'app.
 **Backup a blocchi** (`.recbak` v2, `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`): provato sul PC, mai sul telefono, dove
 cifratura e spazio libero passano da altre librerie. Dopo i punti qui sopra, e con un backup fatto **prima** di aggiornare l'app:
 
-  - [ ] «Backup ora», poi il ripristino di quel file sul telefono stesso: note, foto e impostazioni ci sono;
+  - [x] «Backup ora», poi il ripristino di quel file sul telefono stesso: note, foto e impostazioni ci sono (2026-12-24: una registrazione
+    aggiunta dopo il backup è sparita, le 5 note, la foto, il blocco e i file dei backup automatici ci sono, e «Prova adesso» riesce ancora);
   - [ ] quello fatto prima di aggiornare l'app (versione 1) si apre ancora;
-  - [ ] passphrase sbagliata, e un file tagliato a metà: due messaggi diversi, e i dati restano quelli di prima;
+  - [x] passphrase sbagliata: lo dice e non cambia niente (2026-12-24);
+  - [ ] un file tagliato a metà: un messaggio diverso («la passphrase non c'entra»), e i dati restano quelli di prima;
   - [ ] uno del telefono si apre sul PC e uno del PC sul telefono.
 
 ## 6. Desktop verso la v1.0 — su Windows **e** su Linux (branch `desktop-v1`)
