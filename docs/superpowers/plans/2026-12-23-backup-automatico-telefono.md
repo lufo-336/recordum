@@ -112,6 +112,8 @@ girata in `IOException`, o la pagina dice «errore» senza dire che cosa sistema
 
 ## Task 6: controllo
 
+- [x] Fatto 2026-12-24 (Claude) — verifica: due review di agy (Hydrogen e Neon) giudicate riga per riga, suite intera senza rossi, CI verde
+
 Review di agy sull'intero branch, giudicata da Claude riga per riga; `py -3 tools/suite.py`; CI verde; ROADMAP, tracker, checklist §5.
 
 ## Task 7: sul Galaxy, con l'autore
