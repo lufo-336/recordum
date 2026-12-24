@@ -6,14 +6,14 @@
 >
 > Quando un issue raggiunge `verified-fixed`, spostalo in fondo nella sezione "Risolti" con il commit SHA del fix.
 
-## Indice — cosa resta aperto e dove si chiude (aggiornato al 2026-12-23)
+## Indice — cosa resta aperto e dove si chiude (aggiornato al 2026-12-24)
 
 > Una pagina per sapere cosa è ancora aperto e **dove si chiude**. Il dettaglio di ogni voce sta più sotto, nella sezione
 > della sua onda. I problemi trovati dalla revisione del 2026-09-25 (`RV-*`) sono nel piano del Passo 0, non qui; i
 > finding di F1 (`F1-*`) sono nella sezione "Onda F1". **Quando una voce cambia stato, si aggiorna anche questo indice.**
 
-**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centoquarantacinque difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
-su Windows e Linux con la sezione 6 della checklist. Le cose minori rimandate (M1…M41) sono in fondo a
+**Desktop verso la v1.0 (sezione in fondo, `DSK-*`)** — centocinquantacinque difetti trovati e corretti dal 2026-12-22, da rivedere a schermo
+su Windows e Linux con la sezione 6 della checklist; aperto **DSK-156**, l'icona che manca · `reported`. Le cose minori rimandate (M1…M41) sono in fondo a
 `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
 
 **Prima del dogfooding — quel che resta del lotto P-6** (F0-Y1 = A5, W2V-10…15 e F0-M5 sono `fixed`, W2V-20 dall'onda "Giornata")
@@ -1150,7 +1150,7 @@ Emerse durante Task 14 visual verification (app lanciata, schermo utente):
 - **A7 — Albero ristretto: zona destra righe tagliata in modo incoerente** · Con la sidebar stretta (tab aperta) alcune righe mostrano ancora ☐/+, altre li perdono (dipende dalla larghezza di striscia/cifra). Serve una regola di collasso coerente (es. nascondere prima la striscia, poi la cifra, mai ☐/+).
 - **A8 — Sezioni editor sbordano dalla colonna Configura** · Il contenuto delle sezioni non si adatta alla larghezza colonna: il ComboBox "Scala" è largo 600px e finisce **oltre il bordo destro della finestra** (rect UIA 1405..2005 con finestra che finiva a ~1760). Le sezioni furono disegnate per il pane editor largo; in colonna serve MaxWidth/wrap.
 - **A9 — Eventi/comandi morti (cleanup)** · `fixed` (2026-08-08) — **rimossi**, non ricablati: verificato uno per uno che nessuno rappresentasse una feature persa. `HabitScreenViewModel.ConfigureRequested` + `OpenConfigureCommand`: il lavoro vero lo fa `LoadEditorAsync()`, che A1 aveva già aggiunto accanto all'evento; il ramo "già aperta → ri-emetti" era irraggiungibile (il comando non era bindato) e comunque coperto da `Switching_node_with_Configura_open_reloads_the_editor`. `QuickAddViewModelBase.CompletionSaved` (+ `OnSaved` e i suoi 5 chiamanti): la schermata si aggiorna da sé dopo un salvataggio (fix B5), non ascoltando il quick-add. `ChartBuilderViewModel.SeriesChanged`: emesso sempre in coppia con `RaisePreviewRequested`, che è quello vivo. `CompletionRowViewModel.EditRequested`: il pulsante Modifica **funziona** — `BeginEdit` imposta `IsEditing`, che è ciò che apre l'editor inline; solo l'evento era di troppo. Rimossi anche i 3 test che provavano *soltanto* i meccanismi eliminati (il comportamento reale è coperto da `HabitScreenEditorWiringTests`). Unica eccezione, promossa a finding proprio invece di essere cancellata in silenzio: → **R8**.
-- **A10 — Accessibilità UIA** · Item del ComboBox scala espongono `ToString()` come Name (`Recordum.Core.Models.ScaleTemplate`); il bottone chiudi-tab non ha `AutomationProperties.Name`; le righe dell'albero non espongono pattern Invoke/SelectionItem. Impatta screen reader e automazione.
+- **A10 — Accessibilità UIA** · Item del ComboBox scala espongono `ToString()` come Name (`Recordum.Core.Models.ScaleTemplate`); il bottone chiudi-tab non ha `AutomationProperties.Name`; le righe dell'albero non espongono pattern Invoke/SelectionItem. Impatta screen reader e automazione. *2026-12-24, visto su Windows nell'app di oggi*: vale ancora per le righe della Home, che non hanno nome; i giorni si leggono «✓» e «·», e i pulsanti si chiamano tutti «Registrazione veloce».
 - **A11 — (da confermare con mouse reale) click sull'albero senza effetto dopo l'apertura di una tab** · Nella sessione automatizzata, dopo la prima apertura tab i click sintetici su righe/chevron dell'albero non selezionavano/aprivano più nulla, mentre i pattern UIA (toggle chip, Invoke "+", combo) e i click nella zona workspace funzionavano. Sospetto artefatto dei click sintetici contro `TreeDragDropBehavior` (down/up senza movimento), ma **l'autore verifichi col mouse**: apri una tab, chiudila con ✕, poi clicca un'altra riga — se non si apre nulla, promuovere a bug alto. *(Verifica autore 2026-07-11: navigazione usata normalmente senza lamentele → con ogni probabilità artefatto sintetico; declassato, si chiude alla prossima sessione di verifica.)*
 
 **Esiti verifica autore 2026-07-11 (screenshot, dopo i fix A1/A2):**
@@ -3208,3 +3208,24 @@ scelte (S1…S223) stanno in `docs/superpowers/plans/2026-12-22-desktop-v1-decis
 - **DSK-144** · L'obiettivo si riassumeva «negli ultimi 1 giorni», e «0 giorni» con la casella ancora vuota. (`f544196d`)
 - **DSK-145** · Parole di chi programma davanti a chi usa l'app («children», «session-mode», «figlie», «snapshot»), grafia britannica e
   americana mescolate, e un avviso che diceva fermo un backup automatico mai acceso. (`f544196d`)
+
+**Backup a blocchi e primo avvio su Windows** (2026-12-24, branch `telefono-backup`; `fixed`, il telefono e lo schermo da rivedere)
+
+- **DSK-146** · Su Windows l'app si fermava prima di mostrare la finestra: il sistema risponde alla barra del titolo mentre la finestra si
+  sta ancora costruendo. Le prove usano finestre finte, che non rispondono; ora una apre e chiude l'app vera. (`a32035ad`)
+- **DSK-147** · Un «Backup ora» fallito sopra un file esistente cancellava ancora il backup buono di prima: DSK-1 ne aveva coperto solo
+  metà. (`50bc57fb`)
+- **DSK-148** · Backup e ripristino tenevano in memoria fino a quattro volte i dati, e oltre i 2 GiB non funzionavano. (`a127ef32`, `905305fc`)
+- **DSK-149** · Un backup rovinato o copiato a metà si spiegava con «passphrase errata». (`a127ef32`)
+- **DSK-150** · «Backup ora» teneva ferma la finestra per tutta la copia del database. (`905305fc`)
+- **DSK-151** · Un ripristino senza abbastanza posto riempiva il disco prima di dirlo, dopo aver già scritto la copia di sicurezza.
+  (`905305fc`, `50bc57fb`)
+- **DSK-152** · Durante il caricamento su Drive, e mentre un ripristino aspettava il suo turno, sul disco restava una copia in chiaro dei
+  dati; quella dell'anteprima si cancellava senza distruggerla. (`905305fc`, `50bc57fb`)
+- **DSK-153** · Un ripristino chiesto mentre un backup copiava i dati poteva fallire su Windows, allo scambio dei file: ora aspetta, o dice
+  che l'app è occupata. (`50bc57fb`)
+- **DSK-154** · Un archivio fatto apposta poteva estrarre molti più dati di quelli che dichiarava. (`50bc57fb`)
+- **DSK-155** · Su Linux la pulizia nella cartella temporanea del sistema poteva seguire un collegamento messo lì da un altro utente.
+  (`50bc57fb`)
+- **DSK-156** · `reported` · L'app per computer non ha un'icona: finestra, barra delle applicazioni e collegamenti hanno quella generica del
+  sistema. Il telefono ce l'ha. Serve prima dei pacchetti.

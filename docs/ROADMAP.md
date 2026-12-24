@@ -13,15 +13,17 @@
   `telefono-onda4`, `telefono-onda5` e il **desktop verso la v1.0**. La PR da `desktop-v1` porta tutto in `main`; il merge lo
   esegue l'autore. Schema dati **2.23**.
 - **Su `telefono-backup`** (nato da `desktop-v1`): il **backup automatico del telefono**, a codice. Una volta al giorno, all'apertura, un
-  backup cifrato in uno dei due file scelti su Drive, riletto prima di dirlo buono; l'ultimo file buono non si tocca mai. Manca la
-  prova sul Galaxy, da fare con l'autore.
+  backup cifrato in uno dei due file scelti su Drive, riletto prima di dirlo buono; l'ultimo file buono non si tocca mai. E il **backup a
+  blocchi** (`.recbak` v2): poca memoria qualunque sia la dimensione dei dati, e un file rovinato che dice di essere rovinato. Di tutti e
+  due manca la prova sul Galaxy, da fare con l'autore; del secondo anche il suo sì alle scelte B1…B8, in fondo al piano.
 - **Il desktop** (piano `docs/superpowers/plans/2026-12-22-desktop-v1.md`, cronaca in `docs/MILESTONES.md`): a codice le
   Impostazioni a categorie, backup e ripristino, export, grafici del Dettaglio, Statistiche, diario a tutta finestra e
   obiettivo di un gruppo a scelta, più i difetti trovati usando l'app da utente nuovo (tracker, `DSK-*`). Nessuna schermata del
   computer dice più "in arrivo". Le scelte fatte lungo la strada, numerate, stanno in
   `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`.
-- **Provato** coi test, coi PNG e con l'app vera sul Mac; **mai a schermo su Windows e su Linux**: è la sezione 6 di
-  `docs/CHECKLIST.md`.
+- **Provato** coi test, coi PNG e con l'app vera sul Mac e, dal 2026-12-24, su **Windows**, dove fino a quel giorno non si apriva nemmeno
+  (DSK-146): avvio, schermate principali, backup, ripristino, export. **Mai a schermo su Linux**. La sezione 6 di `docs/CHECKLIST.md`
+  resta da fare sui due sistemi: quel giro lo ha fatto un programma, non una persona.
 - **Dati veri**: finché le sezioni 1 e 2 di `docs/CHECKLIST.md` non sono fatte, la voce Recordum del menu apre la
   cartella dati vera — **non avviarla**.
 
@@ -32,7 +34,8 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
 `docs/superpowers/plans/2026-12-23-verso-la-1.0.md`.
 
 1. **In `main`**: la PR da `desktop-v1`, aperta il 2026-12-23, porta anche "Unisci" e il telefono. Il merge lo fa l'autore,
-   con "Create a merge commit" (i documenti citano i singoli commit).
+   con "Create a merge commit" (i documenti citano i singoli commit). **Da sola porta un'app che su Windows non si apre** (DSK-146): la
+   correzione è su `telefono-backup`, da unire subito dopo.
 2. **Telefono, chiudere l'onda 5** (piano `docs/superpowers/plans/2026-12-04-telefono-onda-5.md`). Serve una macchina con l'Android
    SDK e con la chiave che firma l'app sul Galaxy: oggi è il PC Windows, da un'altra la chiave va copiata prima.
    - APK nuovo con `scripts/android/install-phone.ps1`, avvisando prima (`adb install -r`, mai `adb uninstall`). Porta anche lo
@@ -43,17 +46,17 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      **Si riprende dal Task 7** del piano `docs/superpowers/plans/2026-12-23-backup-automatico-telefono.md`, sul Galaxy con l'autore:
      prima «Backup ora» e una copia della chiave di firma fuori dal PC, poi l'APK nuovo e le prove di `docs/CHECKLIST.md` §5.
      Rimandato dall'autore il 2026-12-24: il backup a blocchi qui sotto non ne dipende, aspettano solo le quattro settimane;
-   - subito dopo, **backup a blocchi** (`.recbak` v2, deciso il 2026-10-21 "prima della v1.0" in
-     `docs/superpowers/specs/2026-10-21-wave-f2d-diary-design.md` §7 e mai fatto): oggi la cifratura tiene tutto in memoria, con un
-     tetto di 2 GiB. «Unisci» cifra già a blocchi (`ChunkedAesGcmEnvelope`);
+   - **backup a blocchi** (`.recbak` v2): fatto il 2026-12-24, piano `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`. Restano le
+     scelte da confermare e la prova sul telefono (`docs/CHECKLIST.md` §5);
    - poi: **Task 8** (notifica del timer), TEL5-4 (tastiera che copre), 23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il
      **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
      (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`).
 3. **Telefono, quel che una 1.0 deve avere** (discusso il 2026-11-10, ribadito dall'autore il 2026-12-23): "Cerca" fra nomi, voci e note;
    "Statistiche" con i grafici da guardare; la parte telefono di "Unisci" (piano da scrivere: file scelti dal selettore, non una
    cartella; il motore è lo stesso del computer); i promemoria. Oggi le prime tre dicono ancora "In arrivo".
-4. **Computer**: sezione 6 della checklist su Windows e su Linux; "Unisci" su due computer e col cloud vero (sul Mac, fra tre
-   dispositivi finti, funziona dal 2026-12-23). I difetti che ne escono, e le decisioni qui sotto. Per la 1.0 restano anche "Cerca"
+4. **Computer**: sezione 6 della checklist su Windows (sul PC c'è un'anteprima pronta da aprire, nella cartella `recordum-anteprima`
+   accanto al repository) e su Linux; "Unisci" su due computer e col cloud vero (sul Mac, fra tre dispositivi finti, funziona dal
+   2026-12-23). I difetti che ne escono, e le decisioni qui sotto. Per la 1.0 restano anche "Cerca"
    unico, pausa e cambio della passphrase, accettati il 2026-11-10 e da rivedere dopo due settimane d'uso.
 5. **Pulizia di ciò che è pubblico** (chiesta dall'autore il 2026-12-23): dopo il merge in `main` e prima di qualunque pacchetto. Prima
    un piano e una copia completa del repository; niente si cancella e niente si riscrive senza il suo sì.
@@ -65,6 +68,7 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      ancora WPF) e ciò che è personale.
    - *Pagina*: descrizione e argomenti, README con le immagini, come si contribuisce, come si segnala un problema di sicurezza.
 6. **Verso il pubblico**: un numero di versione solo (oggi il computer dice 1.0.0, che è il valore di serie, e il telefono 0.4);
+   un'icona per il computer (c'è solo quella del telefono: finestre e collegamenti hanno quella generica del sistema);
    pacchetti per Windows e Linux che non chiedano .NET già installato (oggi c'è solo `install-linux.sh`, che lo chiede) e APK firmato
    con la chiave della pubblicazione; primo avvio per chi non sa niente; revisione di sicurezza.
 7. **Dati protetti e dogfooding** (autore), in parallelo e il prima possibile: le quattro settimane, confermate il 2026-12-23,

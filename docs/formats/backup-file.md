@@ -77,7 +77,7 @@ Version `0x01` was written until December 2026. Writers no longer emit it; reade
 
 ## 4. Archive Contents
 
-Decrypting the envelope yields a standard ZIP archive (Deflate, ZIP64 when needed). `manifest.json` and `db/recordum.db` are always there; an archive without either is `invalid_format`:
+Decrypting the envelope yields a standard ZIP archive (Deflate, ZIP64 when needed). `manifest.json` and `db/recordum.db` are always there; an archive without either is `invalid_format`, and an entry whose data are not as long as the archive declares is `damaged`:
 
 ```text
 manifest.json
@@ -105,8 +105,9 @@ UTF-8 JSON (no BOM) serialized with `System.Text.Json` using `snake_case` proper
 
 ### `db/recordum.db`
 
-Plaintext SQLite 3 database (`"SQLite format 3\0"`), produced via `VACUUM INTO` with an empty key (`key=`). Any standard SQLite 3 tool or library (such as Python's `sqlite3`) can open and query it directly. Note two details:
+Plaintext SQLite 3 database (`"SQLite format 3\0"`), produced via `VACUUM INTO` with an empty key (`key=`). Any standard SQLite 3 tool or library (such as Python's `sqlite3`) can open and query it directly. Note three details:
 
+- Its pages are **4096 bytes**. A program that writes `.recbak` files must keep that size: Recordum does not restore a database with another one.
 - Because it originates from a SQLCipher 4 database, pages may have **80 reserved bytes per page** (declared in the SQLite header at offset `20`). Standard SQLite 3 readers handle this automatically.
 - Tables carry `trg_sync_*` (`AFTER INSERT` / `UPDATE` / `DELETE`) triggers calling application-registered SQL functions (`recordum_now_ms()`, `recordum_sync_applying()`). Reading (`SELECT`) works anywhere; modifying rows (`INSERT`, `UPDATE`, `DELETE`) fails with `no such function` unless those functions are registered or the triggers are dropped.
 

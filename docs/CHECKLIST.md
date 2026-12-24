@@ -86,11 +86,21 @@ l'app: «Backup ora» sul telefono, e una copia della chiave di firma (`.jks` e 
   - [ ] col blocco immediato acceso, il secondo selettore si apre lo stesso e la scelta riesce;
   - [ ] il giorno dopo il backup è partito da solo: **è il primo giorno delle quattro settimane**.
 
+**Backup a blocchi** (`.recbak` v2, `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`): provato sul PC, mai sul telefono, dove
+cifratura e spazio libero passano da altre librerie. Dopo i punti qui sopra, e con un backup fatto **prima** di aggiornare l'app:
+
+  - [ ] «Backup ora», poi il ripristino di quel file sul telefono stesso: note, foto e impostazioni ci sono;
+  - [ ] quello fatto prima di aggiornare l'app (versione 1) si apre ancora;
+  - [ ] passphrase sbagliata, e un file tagliato a metà: due messaggi diversi, e i dati restano quelli di prima;
+  - [ ] uno del telefono si apre sul PC e uno del PC sul telefono.
+
 ## 6. Desktop verso la v1.0 — su Windows **e** su Linux (branch `desktop-v1`)
 
-Tutto ciò che segue è provato nei test e nell'app sul Mac, mai a schermo sui due sistemi veri. Si fa in una cartella di prova
-(`--data-dir <cartella>`, con `--seed-demo` per i dati finti), **mai sui dati veri**. Le schermate di confronto sono i PNG
-headless negli artefatti della CI. Per aprirla: `git switch desktop-v1`, `git pull`, poi
+Tutto ciò che segue è provato nei test e nell'app sul Mac. Su Windows il 2026-12-24 un programma ha aperto l'app vera e fatto le strade
+principali (schermate, backup e ripristino, export): manca chi la guarda. Su Linux non l'ha ancora aperta nessuno. Si fa in una cartella
+di prova (`--data-dir <cartella>`, con `--seed-demo` per i dati finti), **mai sui dati veri**. Le schermate di confronto sono i PNG
+headless negli artefatti della CI. Sul PC Windows c'è un'anteprima già pronta, nella cartella `recordum-anteprima` accanto al
+repository: si apre dai suoi due collegamenti, senza installare niente. Altrove: `git switch telefono-backup`, `git pull`, poi
 `dotnet run --project src/Recordum.Desktop -- --data-dir <cartella> --seed-demo` (senza `--seed-demo` e con una cartella nuova per la
 prima volta da principiante). Prima di ripristinare sul telefono un backup fatto da questa versione, aggiornare l'app del
 telefono: lo schema dati è 2.23.

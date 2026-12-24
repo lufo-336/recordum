@@ -970,3 +970,29 @@ trenta non le vedeva nessuna prova; una non cambia niente, l'altra ora ha la sua
 insieme e sul PC Windows finiva la memoria: adesso conta quella libera e dice quanti ne lancia.
 
 *Non consegnato*: la prova sul Galaxy (Task 7 del piano, `docs/CHECKLIST.md` §5), che si fa con l'autore.
+
+## Backup a blocchi e primo avvio su Windows (2026-12-24, branch `telefono-backup`)
+
+Piano `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`, scritto ed eseguito nella stessa notte: l'autore deve ancora leggerlo.
+Formato, prove, correzioni e misure di Claude; la pagina del formato, la prova oltre i 2 GiB, il lettore indipendente e le review di
+Antigravity.
+
+*Cosa*: il `.recbak` passa alla versione 2, cifrata a blocchi da 1 MiB. Backup e ripristino usano la stessa poca memoria con 2 e con 4 GiB
+di dati; prima ne volevano fino a quattro volte i dati, e a 2 GiB si fermavano. Un file rovinato o copiato a metà dice di esserlo, invece
+di dare la colpa alla passphrase; se manca lo spazio lo si sa prima di cominciare. La versione 1 si apre per sempre, e
+`docs/formats/backup-file.md` spiega come leggere un backup senza Recordum.
+
+*Cosa ha insegnato*: la spec parlava solo della cifratura del file, ma a tenere tutto in memoria era anche `PRAGMA rekey`: senza misurare, il
+lavoro sarebbe finito a metà. Pubblicare l'app per darla all'autore ha scoperto che su Windows non si apriva proprio, con tutte le prove
+verdi: le finestre finte non rispondono come quelle vere. Adesso una prova apre e chiude l'app vera. E una correzione a metà (DSK-1, il
+backup fallito che cancella quello buono) sembra intera finché qualcuno non rifà la strada dall'inizio.
+
+*Review*: due giri di Antigravity con due modelli, più il controllo di sicurezza automatico sui commit. Nel primo giro il difetto grave lo ha
+visto solo Neon, come nel blocco scorso. Nel secondo, sulle correzioni, niente di grave e un difetto nato proprio lì: la pulizia
+all'avvio si fidava delle date e poteva distruggere i file di un'unione partita insieme alla finestra. Ora l'elenco dei resti si fa prima
+che l'app ne crei di suoi. Il codice rotto apposta in diciannove punti: diciotto li vedono le prove, l'ultimo non cambia niente.
+
+*Provato nell'app vera*, su Windows e su dati finti, con un programma che la guida come farebbe un lettore di schermo: backup, file
+tagliato, passphrase sbagliata, ripristino, riapertura; le schermate principali e ogni pagina delle Impostazioni; l'export nei cinque formati.
+
+*Non consegnato*: la prova sul Galaxy (`docs/CHECKLIST.md` §5), Linux a schermo, un'icona per il computer.
