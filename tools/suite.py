@@ -3,11 +3,11 @@
 
     python3 tools/suite.py                 tutto: prima le veloci, poi Data, poi l'interfaccia
     python3 tools/suite.py veloci          Core, Plugins, export, grafici e Presentation in italiano e in inglese americano (su Windows, nella lingua del sistema)
-    python3 tools/suite.py data | ui       una parte sola; "ui" gira in quattro processi, come in CI
+    python3 tools/suite.py data | ui       una parte sola; "ui" gira in quattro processi, come in CI, o in meno se la memoria e' poca
     python3 tools/suite.py ui HomeLayoutTests Settings.SettingsWindowTests     solo queste classi dell'interfaccia
 
 I registri interi restano in TestResults/suite/ (fuori da git)."""
-import collections, glob, json, os, re, subprocess, sys, time
+import collections, ctypes, glob, json, os, re, subprocess, sys, time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 OUT = os.path.join(ROOT, 'TestResults', 'suite')
 # Le categorie che anche .github/workflows/ci.yml salta su questo sistema; il portachiavi di prova c'e' solo su Linux.
@@ -47,13 +47,27 @@ def test(project, name=None, env=None):
 def ui(classes):
     exe = next(f for f in glob.glob(os.path.join(ROOT, 'tests/Recordum.UI.Tests/bin/Debug/net10.0/*/Recordum.UI.Tests*')) if f.endswith(('Tests', '.exe')))
     if classes:
-        return [start('ui', [exe] + [a for c in classes for a in ('-class', 'Recordum.UI.Tests.' + c)])]
+        return [('ui', [exe] + [a for c in classes for a in ('-class', 'Recordum.UI.Tests.' + c)])]
     listed = subprocess.run([exe, '-list', 'full/json'], capture_output=True, text=True, encoding='utf-8').stdout
     names = sorted({t.get('Class') or t.get('class') or t['TestClass'] for t in json.loads(listed[listed.index('['):listed.rindex(']') + 1])})
     parts = collections.defaultdict(list)
     for c in names:                     # gli stessi quattro pezzi di .github/workflows/ci.yml
         parts['telefono' if '.Phone.' in c else 'abitudine' if '.UI.Tests.HabitScreen.' in c else 'configura' if '.UI.Tests.HabitEditor.' in c else 'resto'].append(c)
-    return [start('ui-' + p, [exe] + [a for c in cs for a in ('-class', c)] + [a for c in SKIP for a in ('-trait-', 'Category=' + c)]) for p, cs in parts.items()]
+    return [('ui-' + p, [exe] + [a for c in cs for a in ('-class', c)] + [a for c in SKIP for a in ('-trait-', 'Category=' + c)]) for p, cs in parts.items()]
+
+
+def together(jobs, each=1.9):
+    """Quanti pezzi dell'interfaccia insieme: uno prende fino a 1,9 GB, e a memoria finita il sistema li chiude a meta'."""
+    if os.name == 'nt':
+        m = (ctypes.c_ulonglong * 8)(64)            # MEMORYSTATUSEX: la sua lunghezza, poi [2] fisica libera e [4] ancora impegnabile
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(m)
+        free = min(m[2], m[4]) / 2**30
+    elif os.path.exists('/proc/meminfo'):
+        free = int(re.search(r'MemAvailable:\s+(\d+)', open('/proc/meminfo').read())[1]) / 2**20
+    else: return len(jobs)
+    n = max(1, min(len(jobs), int((free - 1) / each)))      # 1 GB resta al sistema
+    if n < len(jobs): print(f'interfaccia: {n} per volta invece di {len(jobs)}, {free:.1f} GB liberi', flush=True)
+    return n
 
 
 want = sys.argv[1:2] or ['veloci', 'data', 'ui']
@@ -65,6 +79,9 @@ if 'veloci' in want:
     finish([test('Presentation', f'Presentation {l or ""}'.strip(), {'LC_ALL': l + '.UTF-8', 'LANG': l + '.UTF-8'} if l else None) for l in languages]
            + [test(p) for p in ('Core', 'Plugins', 'Plugins.ExportEngine', 'Plugins.ChartEngine')])
 if 'data' in want: finish([test('Data')])
-if 'ui' in want: finish(ui(sys.argv[2:]))
+if 'ui' in want:
+    jobs = ui(sys.argv[2:])
+    n = together(jobs)
+    for i in range(0, len(jobs), n): finish([start(*j) for j in jobs[i:i + n]])
 print(f'{red} rossi, {time.time() - t0:.0f} s')
 sys.exit(1 if red else 0)
