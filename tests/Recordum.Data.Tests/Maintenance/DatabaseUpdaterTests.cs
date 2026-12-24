@@ -296,6 +296,33 @@ public sealed class DatabaseUpdaterTests : IDisposable
         }
     }
 
+    /// <summary>Non dovrebbe succedere. Ma preso per un database nuovo verrebbe rifatto da capo, e i dati andrebbero persi senza una copia.</summary>
+    [Fact]
+    public async Task A_database_with_data_but_no_history_is_never_taken_for_a_new_one()
+    {
+        UseOldDatabase();
+        Write(_paths.DatabasePath, "DROP TABLE \"__EFMigrationsHistory\"");
+        var before = Bytes(_paths.DatabasePath);
+
+        await Updater().Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>();
+
+        Bytes(_paths.DatabasePath).Should().Equal(before);
+        WorkingFiles().Should().BeEmpty();
+    }
+
+    /// <summary>Le versioni di prima creavano il database sul posto: un primo avvio interrotto lasciava le sole tabelle di EF.</summary>
+    [Fact]
+    public async Task A_first_start_interrupted_in_an_older_version_starts_over()
+    {
+        Write(_paths.DatabasePath, "CREATE TABLE \"__EFMigrationsLock\" (\"Id\" INTEGER PRIMARY KEY, \"Timestamp\" TEXT NOT NULL)");
+        (await Updater().IsNeededAsync()).Should().BeFalse();
+
+        await Updater().RunAsync();
+
+        Read(_paths.DatabasePath, "SELECT value FROM app_settings WHERE key = 'schema_version'").Should().Be(Latest);
+        Directory.GetFiles(_paths.BackupsDirectory).Should().BeEmpty();
+    }
+
     /// <summary>Un backup ripristinato può venire da chiunque, e lo schema che dichiara finisce nel nome della copia.</summary>
     [Fact]
     public async Task The_name_of_the_copy_cannot_lead_outside_the_backups_folder()

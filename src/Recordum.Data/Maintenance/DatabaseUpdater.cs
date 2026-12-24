@@ -96,7 +96,18 @@ public sealed partial class DatabaseUpdater(
         await using var db = await OpenAsync(path, ct).ConfigureAwait(false);
         var applied = (await db.Database.GetAppliedMigrationsAsync(ct).ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
         if (db.Database.GetMigrations().All(applied.Contains)) return (true, null);
-        return (false, applied.Count == 0 ? null : await DbSchemaVersion.ReadAsync(db, "0", ct).ConfigureAwait(false));
+        var isNew = applied.Count == 0 && !await HasTablesAsync(db, path, ct).ConfigureAwait(false);
+        return (false, isNew ? null : await DbSchemaVersion.ReadAsync(db, "0", ct).ConfigureAwait(false));
+    }
+
+    /// <summary>Un database pieno ma senza la storia di EF non è nuovo: rifatto da capo, i dati andrebbero persi senza una copia. Le sole tabelle
+    /// di EF, invece, le lascia un primo avvio interrotto.</summary>
+    private static async Task<bool> HasTablesAsync(RecordumDbContext db, string path, CancellationToken ct)
+    {
+        if (new FileInfo(path) is not { Exists: true, Length: > 0 }) return false;   // aprirlo per guardarci dentro lo creerebbe
+        return await db.Database
+            .SqlQueryRaw<long>(@"SELECT count(*) AS ""Value"" FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 4) <> '__EF'")
+            .SingleAsync(ct).ConfigureAwait(false) > 0;
     }
 
     /// <summary>La copia di lavoro, quella che resta, e ciò che una migrazione può riscrivere.</summary>
