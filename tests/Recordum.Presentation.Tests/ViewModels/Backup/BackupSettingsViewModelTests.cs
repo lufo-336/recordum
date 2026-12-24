@@ -554,6 +554,21 @@ public class BackupSettingsViewModelTests
         s.Saved(LastError).Should().Be(answered ? string.Empty : code);
     }
 
+    [Theory]
+    [InlineData("folder", "")]
+    [InlineData("failed", "failed")]
+    public async Task A_new_choice_also_answers_a_failure_that_came_while_the_page_was_open(string code, string left)
+    {
+        // Al ritorno dal primo selettore parte un controllo sui file di prima, e può non riuscire.
+        var (s, _) = await PhoneAsync(OnDrive, passphrase: true);
+        s.Settings.Store[LastError] = code;
+
+        await s.Vm.PickFilesCommand.ExecuteAsync(null);
+        await s.Vm.PendingWrite;
+
+        s.Saved(LastError).Should().Be(left);
+    }
+
     [Fact]
     public async Task A_choice_that_could_not_be_remembered_is_said()
     {

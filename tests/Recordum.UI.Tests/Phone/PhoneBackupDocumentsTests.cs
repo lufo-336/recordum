@@ -336,6 +336,20 @@ public sealed class PhoneBackupDocumentsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_in_use_that_cannot_be_kept_again_stays_in_use()
+    {
+        var (one, two) = await ChosenAsync();
+        await BackupAsync(_documents, Bytes(1));
+        one.KeepFails = new InvalidOperationException("java.lang.SecurityException");
+        _store.Answers.Enqueue(one);
+
+        (await _documents.PickAsync(Ct)).Should().Be(AutoBackupFilesPick.NotReusable);
+
+        (one.Kept, two.Kept).Should().Be((true, true), "vale ancora la scelta di prima");
+        one.Content.Should().Equal(Bytes(1));
+    }
+
+    [Fact]
     public async Task A_new_choice_lets_the_old_files_go_without_touching_them()
     {
         var (one, two) = await ChosenAsync();

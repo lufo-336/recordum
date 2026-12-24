@@ -243,12 +243,16 @@ public sealed partial class BackupSettingsViewModel : ObservableObject
         ForgetPlaceError();
     }
 
-    /// <summary>L'errore era del posto di prima; se anche quello nuovo non va, il prossimo giro lo riscrive.</summary>
+    /// <summary>L'errore era del posto di prima; se anche quello nuovo non va, il prossimo giro lo riscrive. Conta quello salvato, non
+    /// solo quello sulla pagina: un giro può non essere riuscito mentre era aperta.</summary>
     private void ForgetPlaceError()
     {
-        if (LastError != BackupScheduler.FolderError) return;
-        LastError = null;
-        Write(LastErrorKey, string.Empty);
+        if (LastError == BackupScheduler.FolderError) LastError = null;
+        _writes.Enqueue(async () =>
+        {
+            if (await _settings.GetAsync(LastErrorKey).ConfigureAwait(false) == BackupScheduler.FolderError)
+                await _settings.SetAsync(LastErrorKey, string.Empty).ConfigureAwait(false);
+        });
     }
 
     [RelayCommand]

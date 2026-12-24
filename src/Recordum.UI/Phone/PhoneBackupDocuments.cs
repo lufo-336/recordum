@@ -365,6 +365,7 @@ public sealed class PhoneBackupDocuments : IAutoBackupDocuments, IAutoBackupDest
 #pragma warning restore CA1031
             }
 
+            if (bookmark is null) continue;   // nessun permesso preso adesso; se il file era già in uso, il suo resta
             try { await doc.ReleaseAsync().ConfigureAwait(false); }
 #pragma warning disable CA1031 // lasciare il permesso è best-effort
             catch (Exception) { }
