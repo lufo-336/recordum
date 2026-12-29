@@ -2,11 +2,14 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Backup;
 using Recordum.Data.Backup;
+using Recordum.Data.Security;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.Data.Tests.Security;
 using Xunit;
 
 namespace Recordum.Data.Tests.Backup;
 
+[Collection(SqlCipherPoolCollection.Name)]
 public class RestoreServiceRestoreTests
 {
     private const string Pass = "passphrase-1234567890";
@@ -112,6 +115,35 @@ public class RestoreServiceRestoreTests
                 (await db.HabitNodes.IgnoreQueryFilters().CountAsync()).Should().Be(remaining, "il database vivo non è stato toccato");
             Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(fixture.Options.DatabasePath)!, ".restore-new-*")
                 .Should().BeEmpty("la copia preparata si cancella");
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task A_live_wal_outside_the_gate_makes_the_restore_busy_before_swapping()
+    {
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            var bk = await fixture.CreateBackupAsync(Pass);
+            var attachFile = Path.Combine(Directory.CreateDirectory(fixture.Options.AttachmentsDirectory).FullName, "viva.jpg");
+            await File.WriteAllTextAsync(attachFile, "foto attuale");
+
+            using var key = await fixture.KeyProvider.GetKeyAsync();
+            await using (var external = SqlCipherConnectionFactory.Open(fixture.Options.DatabasePath, key))
+            {
+                await using (var cmd = external.CreateCommand())
+                {
+                    cmd.CommandText = "PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; CREATE TABLE ext_hold (x INT); INSERT INTO ext_hold VALUES (1);";
+                    await cmd.ExecuteNonQueryAsync();
+                }
+
+                var act = () => fixture.NewRestoreService()
+                    .RestoreAsync(bk.Path, Pass, new RestoreOptions(SkipSafetySnapshot: true));
+
+                (await act.Should().ThrowAsync<RestoreException>()).Which.Code.Should().Be("busy");
+                File.Exists(attachFile).Should().BeTrue("le foto attuali non vengono toccate prima di aver verificato -wal e -journal");
+            }
         }
         finally { await fixture.DisposeAsync(); }
     }

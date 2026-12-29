@@ -10,6 +10,7 @@ public sealed class FakeRestoreService : IRestoreService
     public Exception? PreviewThrows { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public BackupCounts Counts { get; set; } = new(1, 2, 0, 0);
+    public string? LastRestoredPath { get; private set; }
 
     public Task<RestorePreview> PreviewAsync(string sourcePath, string passphrase, CancellationToken ct = default)
         => PreviewThrows is { } ex ? Task.FromException<RestorePreview>(ex) : Task.FromResult(new RestorePreview(
@@ -20,5 +21,8 @@ public sealed class FakeRestoreService : IRestoreService
             InactivePlugins));
 
     public Task<RestoreResult> RestoreAsync(string sourcePath, string passphrase, RestoreOptions options, CancellationToken ct = default)
-        => RestoreThrows is { } ex ? Task.FromException<RestoreResult>(ex) : Task.FromResult(new RestoreResult(Unavailable));
+    {
+        LastRestoredPath = sourcePath;
+        return RestoreThrows is { } ex ? Task.FromException<RestoreResult>(ex) : Task.FromResult(new RestoreResult(Unavailable));
+    }
 }

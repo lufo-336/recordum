@@ -49,6 +49,7 @@ public sealed class PhoneStartupHost : IStartupHost
 
     // L'abitudine della notifica toccata, finché non si può aprire.
     private Guid? _tappedHabit;
+    private bool _openingTapped;
 
     // Da quando si esce a quando, rientrati, si è deciso se bloccare: Android consegna il tocco sulla notifica prima.
     private bool _away;
@@ -121,22 +122,36 @@ public sealed class PhoneStartupHost : IStartupHost
 
     private async Task OpenTappedHabitAsync()
     {
-        if (_tappedHabit is not { } habit || _away || !_mainReady.Task.IsCompleted || _services is null || _lock is not { IsLocked: false }) return;
-        _tappedHabit = null;   // prima di ogni attesa: un tocco apre una volta sola
+        if (_openingTapped) return;
+        _openingTapped = true;
         try
         {
-            string? name;
-            var scope = _services.CreateAsyncScope();
-            await using (scope.ConfigureAwait(true))
-                name = (await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().GetAsync(habit).ConfigureAwait(true))?.Name;
-            if (name is not null && _shell is not null)   // nel frattempo può essere finita nel cestino
-                await _shell.OpenHabitAsync(habit, name).ConfigureAwait(true);
+            while (_tappedHabit is { } habit && !_away && _mainReady.Task.IsCompleted && _services is not null && _lock is { IsLocked: false })
+            {
+                _tappedHabit = null;   // prima di ogni attesa: un tocco apre una volta sola
+                string? name;
+                var scope = _services.CreateAsyncScope();
+                await using (scope.ConfigureAwait(true))
+                    name = (await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().GetAsync(habit).ConfigureAwait(true))?.Name;
+                if (name is null) continue;   // nel frattempo può essere finita nel cestino
+                if (_away || _lock is not { IsLocked: false } || _shell is not { } shell)
+                {
+                    _tappedHabit ??= habit;
+                    return;
+                }
+                if (!await shell.OpenHabitAsync(habit, name).ConfigureAwait(true) && !ReferenceEquals(_shell, shell))
+                    _tappedHabit ??= habit;
+            }
         }
 #pragma warning disable CA1031 // nessuno aspetta l'esito: al peggio resta aperta la Home
         catch (Exception ex)
 #pragma warning restore CA1031
         {
             CrashLogger.Log("PhoneStartupHost.OpenTappedHabit", ex);
+        }
+        finally
+        {
+            _openingTapped = false;
         }
     }
 
@@ -302,6 +317,7 @@ public sealed class PhoneStartupHost : IStartupHost
         _services.GetRequiredService<PhoneNavigator>().Shell = _shell;
         // Dopo lo stacco: le pagine aperte della cornice vecchia perdono lo scope quando non sono più a schermo.
         old?.Dispose();
+        _ = OpenTappedHabitAsync();
     }
 
     private void OnLockPropertyChanged(object? sender, PropertyChangedEventArgs e)

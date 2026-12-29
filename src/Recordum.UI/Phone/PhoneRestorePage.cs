@@ -2,13 +2,13 @@ using Recordum.UI.Controls;
 using System.ComponentModel;
 using Avalonia.Controls;
 using Microsoft.Extensions.DependencyInjection;
-using Recordum.Presentation.Resources;
+using Recordum.Core.Backup;
 using Recordum.Presentation.ViewModels.Backup;
 
 namespace Recordum.UI.Phone;
 
-/// <summary>Pagina "Ripristina…" spinta su Impostazioni: possiede uno scope DI per apertura e lo
-/// libera al <see cref="Dispose"/> quando la pagina viene tolta dalla pila.</summary>
+/// <summary>Pagina "Ripristina…" (o "Torna a prima del ripristino", TEL5-38) spinta su Impostazioni: possiede uno scope DI per
+/// apertura e lo libera al <see cref="Dispose"/> quando la pagina viene tolta dalla pila.</summary>
 public sealed class PhoneRestorePage : ContentPage, IPhoneBackupPage
 {
     private readonly IServiceScope _scope;
@@ -24,15 +24,17 @@ public sealed class PhoneRestorePage : ContentPage, IPhoneBackupPage
 
     internal bool IsDisposed => _disposed;
 
-    public PhoneRestorePage(IServiceScopeFactory scopes)
+    public PhoneRestorePage(IServiceScopeFactory scopes, IReadOnlyList<PreRestoreSnapshot>? undoSnapshots = null)
     {
         ArgumentNullException.ThrowIfNull(scopes);
         this.SetResourceReference(BackgroundProperty, "Brush.Background");
-        Header = Strings.Restore_Title;
         _scope = scopes.CreateScope();
         try
         {
             _vm = _scope.ServiceProvider.GetRequiredService<RestoreDialogViewModel>();
+            if (undoSnapshots is { Count: > 0 })
+                _vm.UseUndoSnapshots(undoSnapshots);
+            Header = _vm.DialogTitle;
             _vm.PropertyChanged += OnVmPropertyChanged;
             NavigationPage.SetIsBackButtonEnabled(this, !_vm.IsRunning);
             Content = new PhoneRestoreView { DataContext = _vm };

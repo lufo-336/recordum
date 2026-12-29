@@ -820,4 +820,117 @@ public class PhoneBackupPagesTests
             app.RequestedThemeVariant = before;
         }
     }
+
+    // TEL5-38 (scelta A): dopo un ripristino sbagliato, «Torna a prima del ripristino» compare sotto «Ripristina» e permette
+    // di rimettere i dati di prima chiedendo solo la passphrase di quel ripristino (anche se i ripristini sbagliati sono due).
+    [AvaloniaFact]
+    public async Task After_restoring_wrong_backups_the_user_can_return_to_the_original_data_from_settings()
+    {
+        using var _ = TestCulture.Pin();
+        var backupsOut = Path.Combine(Path.GetTempPath(), $"phonebackup-wrong-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(backupsOut);
+        var wrong1Path = Path.Combine(backupsOut, "wrong1.recbak");
+        var wrong2Path = Path.Combine(backupsOut, "wrong2.recbak");
+
+        try
+        {
+            // Costruiamo due backup «sbagliati» da altri host.
+            foreach (var (wrongName, targetPath) in new[] { ("Sbagliata Uno", wrong1Path), ("Sbagliata Due", wrong2Path) })
+            {
+                var wrongHost = NewDb();
+                using var scope = wrongHost.Provider.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+                    { NodeType = Recordum.Core.Enums.NodeType.Habit, HabitType = Recordum.Core.Enums.HabitType.Action, Name = wrongName, Color = "#2F8FB0" });
+                await scope.ServiceProvider.GetRequiredService<IBackupService>()
+                    .CreateAsync(targetPath, Secret, new BackupOptions(BackupKind.Manual));
+            }
+
+            // 1. Dati buoni sul telefono; prima del ripristino la voce «Torna a prima del ripristino» non c'è.
+            var first = NewDb();
+            var dataDir = first.Provider.GetRequiredService<RecordumOptions>().DataDirectory;
+            first.Clock.Now = new DateTimeOffset(2026, 12, 24, 20, 5, 0, TimeSpan.Zero);
+            using (var scope = first.Provider.CreateScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
+                    { NodeType = Recordum.Core.Enums.NodeType.Habit, HabitType = Recordum.Core.Enums.HabitType.Action, Name = "Abitudine Buona", Color = "#5F9A3C" });
+            }
+            var s0 = await ShowAsync(first);
+            try
+            {
+                var page0 = await OpenBackupCategoryAsync(s0);
+                Named<SettingRow>(page0, "UndoRestoreRow").IsEffectivelyVisible.Should().BeFalse();
+            }
+            finally { s0.Shell.Dispose(); s0.Window.Close(); }
+
+            using (var scope = first.Provider.CreateScope())
+                await scope.ServiceProvider.GetRequiredService<IRestoreService>()
+                    .RestoreAsync(wrong1Path, Secret, new RestoreOptions(SkipSafetySnapshot: false));
+
+            // 2. Riavvio: l'utente vede «Sbagliata Uno», prova un secondo backup anch'esso sbagliato («Sbagliata Due»).
+            var second = new PrivateDbHost("phonebackup-2", s => s.AddRecordumPhoneShell(), dataDirectory: dataDir);
+            second.Clock.Now = new DateTimeOffset(2026, 12, 24, 20, 12, 0, TimeSpan.Zero);
+            using (var scope = second.Provider.CreateScope())
+                await scope.ServiceProvider.GetRequiredService<IRestoreService>()
+                    .RestoreAsync(wrong2Path, Secret, new RestoreOptions(SkipSafetySnapshot: false));
+
+            // 3. Riavvio con due copie pre-restore: da «Dati e backup» sceglie la prima (20:05) e torna a «Abitudine Buona».
+            var lifetime = new CountingLifetime();
+            var third = new PrivateDbHost("phonebackup-3", s =>
+            {
+                s.AddRecordumPhoneShell();
+                s.AddSingleton<IApplicationLifetime>(lifetime);
+            }, dataDirectory: dataDir);
+            third.Clock.Now = new DateTimeOffset(2026, 12, 24, 20, 15, 0, TimeSpan.Zero);
+            var s = await ShowAsync(third);
+            try
+            {
+                var checkHome = third.Provider.GetRequiredService<HomeViewModel>();
+                await checkHome.LoadCommand.ExecuteAsync(null);
+                checkHome.Rows.Select(r => r.Name).Should().Equal("Sbagliata Due");
+
+                var category = await OpenBackupCategoryAsync(s);
+                var undoRow = Named<SettingRow>(category, "UndoRestoreRow");
+                undoRow.IsEffectivelyVisible.Should().BeTrue();
+                undoRow.Hint.Should().Contain("24/12/2026").And.Contain("20:12").And.Contain("23/01/2027");
+                AssertPageLayout(s.Window, category);
+
+                Tap(s.Window, Named<Button>(category, "UndoRestoreButton"));
+                var undoPage = await WaitForRestorePageAsync(s);
+                undoPage.Header.Should().Be(Strings.Restore_Undo_Title);
+                Named<Button>(undoPage, "ChooseFileButton").IsEffectivelyVisible.Should().BeFalse();
+                var choice = Named<ChoiceBox>(undoPage, "UndoSourceChoice");
+                choice.IsEffectivelyVisible.Should().BeTrue("ci sono due copie di sicurezza fra cui scegliere");
+                AssertPageLayout(s.Window, undoPage);
+
+                var olderChoice = undoPage.ViewModel.UndoChoices.Last();
+                olderChoice.Label.Should().Contain("20:05");
+                choice.Value = olderChoice.Path;
+                PrivateDbHost.Pump();
+
+                Named<TextBox>(undoPage, "PassphraseBox").Text = Secret;
+                PrivateDbHost.Pump();
+                Tap(s.Window, Named<Button>(undoPage, "PreviewButton"));
+                await UntilAsync(() => undoPage.ViewModel.IsPreviewLoaded, () => undoPage.ViewModel.ErrorMessage);
+                AssertPageLayout(s.Window, undoPage);
+
+                Tap(s.Window, Named<Button>(undoPage, "RunButton"));
+                await UntilAsync(() => lifetime.Shutdowns == 1, () => undoPage.ViewModel.ErrorMessage);
+            }
+            finally
+            {
+                s.Shell.Dispose();
+                s.Window.Close();
+            }
+
+            // 4. Quarto avvio: i dati buoni sono tornati.
+            var fourth = new PrivateDbHost("phonebackup-4", s => s.AddRecordumPhoneShell(), dataDirectory: dataDir);
+            var home = fourth.Provider.GetRequiredService<HomeViewModel>();
+            await home.LoadCommand.ExecuteAsync(null);
+            home.Rows.Select(r => r.Name).Should().Equal("Abitudine Buona");
+        }
+        finally
+        {
+            if (Directory.Exists(backupsOut)) Directory.Delete(backupsOut, recursive: true);
+        }
+    }
 }

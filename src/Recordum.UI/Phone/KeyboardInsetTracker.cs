@@ -21,6 +21,7 @@ internal sealed class KeyboardInsetTracker : IDisposable
     private TopLevel? _top;
     private IInputPane? _inputPane;
     private IInsetsManager? _insets;
+    private double _lastInset;
     private bool _disposed;
 
     /// <param name="apply">Riceve quanto copre la tastiera (0 se chiusa) e il bordo sicuro corrente.</param>
@@ -85,8 +86,10 @@ internal sealed class KeyboardInsetTracker : IDisposable
         if (_disposed) return;
         var height = _top?.ClientSize.Height ?? _host.Bounds.Height;
         var inset = ComputeInset(height, state, occluded);
+        var rose = inset > _lastInset;
+        _lastInset = inset;
         _apply(inset, safe);
-        if (inset > 0) InSight.ShowWhereWriting(_host);
+        if (rose) InSight.ShowWhereWriting(_host);
     }
 
     private void Update()
@@ -94,6 +97,7 @@ internal sealed class KeyboardInsetTracker : IDisposable
         if (_disposed) return;
         if (_inputPane is null)
         {
+            _lastInset = 0;
             _apply(0, _insets?.SafeAreaPadding ?? default);
             return;
         }

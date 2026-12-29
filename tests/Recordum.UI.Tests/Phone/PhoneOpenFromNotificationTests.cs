@@ -225,6 +225,42 @@ public class PhoneOpenFromNotificationTests
     }
 
     [AvaloniaFact]
+    public async Task An_open_sheet_is_closed_so_the_habit_is_not_hidden_behind_it()
+    {
+        using var app = new App();
+        var habit = await HabitAsync(app.Db, "Allenamento");
+        await app.OpenAsync();
+
+        _ = app.Host.Shell!.Sheet.ShowAsync(new Border { Height = 120 });
+        PrivateDbHost.Pump();
+        app.Host.Shell.Sheet.IsOpen.Should().BeTrue();
+
+        app.Host.OpenHabitWhenReady(habit);
+        await UntilAsync(() => app.Open == habit, "si apre l'abitudine della notifica");
+        app.Host.Shell.Sheet.IsOpen.Should().BeFalse("il foglio non resta davanti all'abitudine appena aperta");
+    }
+
+    [AvaloniaFact]
+    public async Task Rebuilding_the_shell_while_waiting_for_a_moving_page_does_not_lose_the_tap()
+    {
+        using var app = new App();
+        var (habit, other) = (await HabitAsync(app.Db, "Allenamento"), await HabitAsync(app.Db, "Lettura"));
+        await app.OpenAsync();
+
+        var arrived = new TaskCompletionSource();
+        app.Host.Shell!.Today.PageTransition = new Slide(arrived.Task);
+        _ = app.Host.Shell.PushHabitAsync(other, "Lettura", null);
+        await UntilAsync(() => app.Host.Shell.Today.IsNavigating, "una pagina sta entrando nella cornice vecchia");
+
+        app.Host.OpenHabitWhenReady(habit);
+        await App.SettleAsync();
+        app.Host.RebuildShell();   // dispone la cornice vecchia mentre OpenHabitAsync aspettava WaitForTodayIdleAsync
+        arrived.TrySetResult();
+
+        await UntilAsync(() => app.Open == habit, "la cornice nuova apre comunque l'abitudine toccata");
+    }
+
+    [AvaloniaFact]
     public async Task A_habit_that_is_gone_leaves_the_Home()
     {
         using var app = new App();

@@ -13,6 +13,9 @@ namespace Recordum.Presentation.ViewModels.Backup;
 /// <summary>Una riga dell'anteprima: «Abitudini», «12».</summary>
 public sealed record RestorePreviewRow(string Label, string Value);
 
+/// <summary>Una copia di sicurezza pre-ripristino selezionabile in «Torna a prima del ripristino» (TEL5-38).</summary>
+public sealed record UndoSnapshotChoice(string Path, string Label);
+
 public sealed partial class RestoreDialogViewModel(
     IRestoreService restore, IOpenFileDialog openDialog, IClock clock, ISyncService? sync = null) : ObservableObject
 {
@@ -35,17 +38,64 @@ public sealed partial class RestoreDialogViewModel(
     [NotifyPropertyChangedFor(nameof(CanEdit), nameof(ShowsRun))]
     private bool _isCompleted;
     [ObservableProperty] private string? _errorMessage;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(
+        nameof(IsStandardMode),
+        nameof(HasSingleUndoChoice),
+        nameof(HasMultipleUndoChoices),
+        nameof(DialogTitle),
+        nameof(LeadText),
+        nameof(SourceLabel),
+        nameof(PassphraseLabel),
+        nameof(PassphraseHint))]
+    private bool _isUndoMode;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSingleUndoChoice), nameof(HasMultipleUndoChoices), nameof(SingleUndoLabel))]
+    private IReadOnlyList<UndoSnapshotChoice> _undoChoices = [];
     private int _previewVersion;
     public ObservableCollection<string> Warnings { get; } = [];
     public ObservableCollection<string> UnavailablePlugins { get; } = [];
 
     public string SourceFileName => string.IsNullOrWhiteSpace(SourcePath) ? string.Empty : Path.GetFileName(SourcePath);
 
+    public bool IsStandardMode => !IsUndoMode;
+    public bool HasSingleUndoChoice => IsUndoMode && UndoChoices.Count == 1;
+    public bool HasMultipleUndoChoices => IsUndoMode && UndoChoices.Count > 1;
+    public string SingleUndoLabel => UndoChoices.Count > 0 ? UndoChoices[0].Label : string.Empty;
+
+    public string DialogTitle => IsUndoMode ? Strings.Restore_Undo_Title : Strings.Restore_Title;
+    public string LeadText => IsUndoMode ? Strings.Restore_Undo_Lead : Strings.Restore_Lead;
+    public string SourceLabel => IsUndoMode ? Strings.Restore_Undo_Source : Strings.Restore_File;
+    public string PassphraseLabel => IsUndoMode ? Strings.Restore_Undo_Passphrase : Strings.Restore_Passphrase;
+    public string? PassphraseHint => IsUndoMode ? Strings.Restore_Undo_PassphraseHint : null;
+
     /// <summary>File e passphrase si possono ancora cambiare.</summary>
     public bool CanEdit => !IsRunning && !IsCompleted;
 
     /// <summary>«Ripristina» compare solo dopo aver visto che cosa c'è dentro, e sparisce quando è fatto.</summary>
     public bool ShowsRun => IsPreviewLoaded && !IsCompleted;
+
+    /// <summary>Prepara la schermata per «Torna a prima del ripristino» (TEL5-38): il file è già scelto (o si sceglie fra le copie
+    /// recenti se ce n'è più d'una) e si chiede solo la passphrase di quel ripristino.</summary>
+    public void UseUndoSnapshots(IReadOnlyList<PreRestoreSnapshot> snapshots)
+    {
+        ArgumentNullException.ThrowIfNull(snapshots);
+        var culture = CultureInfo.CurrentCulture;
+        var choices = new List<UndoSnapshotChoice>(snapshots.Count);
+        foreach (var s in snapshots)
+        {
+            var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(s.CreatedAtUtc, DateTimeKind.Utc), clock.LocalTimeZone);
+#pragma warning disable CA1863
+            var label = string.Format(culture, Strings.Restore_Undo_When, local.ToString("d", culture), local.ToString("t", culture));
+#pragma warning restore CA1863
+            choices.Add(new UndoSnapshotChoice(s.Path, label));
+        }
+
+        UndoChoices = choices;
+        IsUndoMode = true;
+        SourcePath = choices.Count > 0 ? choices[0].Path : string.Empty;
+        BrowseCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnSourcePathChanged(string value) { ResetPreview(); }
     partial void OnPassphraseChanged(string value) { ResetPreview(); }
@@ -67,12 +117,12 @@ public sealed partial class RestoreDialogViewModel(
     [RelayCommand(CanExecute = nameof(CanBrowse))]
     private async Task BrowseAsync()
     {
-        if (!CanEdit) return;   // ExecuteAsync non consulta CanExecute
+        if (!CanBrowse()) return;   // ExecuteAsync non consulta CanExecute
         var p = await openDialog.PromptAsync(Strings.Backup_FileFilter);
-        if (CanEdit && !string.IsNullOrWhiteSpace(p)) SourcePath = p;
+        if (CanBrowse() && !string.IsNullOrWhiteSpace(p)) SourcePath = p;
     }
 
-    private bool CanBrowse() => CanEdit;
+    private bool CanBrowse() => CanEdit && !IsUndoMode;
 
     [RelayCommand(CanExecute = nameof(CanPreview))]
     private async Task PreviewAsync()

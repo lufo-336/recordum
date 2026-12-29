@@ -318,11 +318,13 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     }
 
     /// <summary>Apre l'abitudine per chi arriva da fuori, dalla notifica di un timer: se una pagina si sta ancora muovendo aspetta, perché quel tocco non
-    /// si può ripetere.</summary>
-    public async Task OpenHabitAsync(Guid habitNodeId, string title)
+    /// si può ripetere, e chiude un eventuale foglio rimasto aperto davanti.</summary>
+    public async Task<bool> OpenHabitAsync(Guid habitNodeId, string title)
     {
         await WaitForTodayIdleAsync().ConfigureAwait(true);
-        await PushHabitAsync(habitNodeId, title, day: null).ConfigureAwait(true);
+        if (_disposed) return false;
+        if (Sheet.IsOpen) Sheet.CloseAll(null);
+        return await PushHabitAsync(habitNodeId, title, day: null).ConfigureAwait(true) is not null;
     }
 
     private bool IsAlive(PhoneHabitPage page) => !_disposed && _pushedPages.Contains(page);
@@ -765,9 +767,9 @@ public sealed partial class PhoneShell : UserControl, IDisposable
     public Task<PhoneBackupPage?> PushBackupPageAsync() =>
         PushBackupCoreAsync(scopes => new PhoneBackupPage(scopes));
 
-    /// <summary>Spinge la pagina "Ripristina…" sulla pila Impostazioni.</summary>
-    public Task<PhoneRestorePage?> PushRestorePageAsync() =>
-        PushBackupCoreAsync(scopes => new PhoneRestorePage(scopes));
+    /// <summary>Spinge la pagina "Ripristina…" (o "Torna a prima del ripristino", TEL5-38) sulla pila Impostazioni.</summary>
+    public Task<PhoneRestorePage?> PushRestorePageAsync(IReadOnlyList<Recordum.Core.Backup.PreRestoreSnapshot>? undoSnapshots = null) =>
+        PushBackupCoreAsync(scopes => new PhoneRestorePage(scopes, undoSnapshots));
 
     /// <summary>Spinge la pagina della passphrase dei backup automatici sulla pila Impostazioni.</summary>
     public Task<PhoneBackupPassphrasePage?> PushBackupPassphrasePageAsync(bool replacesOne) =>

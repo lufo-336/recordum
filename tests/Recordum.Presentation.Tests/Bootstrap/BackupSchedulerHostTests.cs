@@ -192,4 +192,62 @@ public class BackupSchedulerHostTests
 
         second.Should().NotThrow();
     }
+
+    [Fact]
+    public async Task Attachments_moved_aside_by_a_restore_killed_mid_swap_are_recovered_or_shredded()
+    {
+        var root = Directory.CreateTempSubdirectory("recordum-swap-crash-").FullName;
+        try
+        {
+            var paths = new FakeBackupStoragePaths { Root = root };
+            var attachDir = paths.AttachmentsDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var attachOld = attachDir + ".old";
+
+            // Caso A: morto prima di sostituire recordum.db (.restore-new-1.db è ancora lì) → attachments.old torna al suo posto subito.
+            await File.WriteAllTextAsync(paths.DatabasePath, "db vecchio");
+            await File.WriteAllTextAsync(Path.Combine(root, ".restore-new-1.db"), "db nuovo non ancora scambiato");
+            Directory.CreateDirectory(attachOld);
+            await File.WriteAllTextAsync(Path.Combine(attachOld, "mia.jpg"), "foto del db vecchio");
+            Directory.CreateDirectory(attachDir);
+            await File.WriteAllTextAsync(Path.Combine(attachDir, "del-backup.jpg"), "foto del backup interrotto");
+
+            await OpenTheAppAsync(paths, DateTimeOffset.UtcNow);
+
+            Directory.Exists(attachOld).Should().BeFalse();
+            File.Exists(Path.Combine(attachDir, "mia.jpg")).Should().BeTrue("il database è ancora quello di prima: ritrova le sue foto");
+            File.Exists(Path.Combine(attachDir, "del-backup.jpg")).Should().BeFalse("le foto del backup interrotto vengono distrutte");
+            Directory.EnumerateFileSystemEntries(root, ".restore-new-*").Should().BeEmpty();
+
+            // Caso B: morto dopo aver sostituito recordum.db (niente .restore-new-*.db) → attachments.old viene distrutta.
+            Directory.CreateDirectory(attachOld);
+            await File.WriteAllTextAsync(Path.Combine(attachOld, "vecchia-in-chiaro.jpg"), "da distruggere");
+
+            await OpenTheAppAsync(paths, DateTimeOffset.UtcNow);
+
+            Directory.Exists(attachOld).Should().BeFalse("dopo lo scambio riuscito non restano foto vecchie in chiaro");
+            Directory.EnumerateFileSystemEntries(root, ".restore-new-*").Should().BeEmpty();
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public async Task A_listener_that_throws_on_Ran_does_not_stop_the_periodic_loop()
+    {
+        var sched = new FakeScheduler { Answer = () => BackupRunOutcome.Created };
+        using var provider = new ServiceCollection().AddScoped<IBackupScheduler>(_ => sched).BuildServiceProvider();
+        using var host = new BackupSchedulerHost(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<BackupSchedulerHost>.Instance,
+            new BackupSchedulerOptions { InitialDelay = TimeSpan.FromMilliseconds(15), Interval = TimeSpan.FromMilliseconds(20) },
+            new FakeBackupStoragePaths(),
+            new FakeClock(DateTimeOffset.UnixEpoch));
+        host.Ran += (_, _) => throw new InvalidOperationException("listener rotto");
+
+        host.Initialize();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sched.RunDueCount < 3 && sw.Elapsed < TimeSpan.FromSeconds(5))
+            await Task.Delay(20);
+
+        sched.RunDueCount.Should().BeGreaterThanOrEqualTo(3, "un iscritto che lancia non deve spegnere i backup automatici");
+    }
 }

@@ -304,6 +304,20 @@ public sealed class DatabaseUpdaterTests : IDisposable
         Write(_paths.DatabasePath, "DROP TABLE \"__EFMigrationsHistory\"");
         var before = Bytes(_paths.DatabasePath);
 
+        (await Updater().IsNeededAsync()).Should().BeTrue();
+        await Updater().Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>();
+
+        Bytes(_paths.DatabasePath).Should().Equal(before);
+        WorkingFiles().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_database_with_tables_and_no_app_settings_is_not_taken_for_new_and_fails_cleanly()
+    {
+        Write(_paths.DatabasePath, "CREATE TABLE habit_nodes (id TEXT PRIMARY KEY)");
+        var before = Bytes(_paths.DatabasePath);
+
+        (await Updater().IsNeededAsync()).Should().BeTrue("all'avvio non deve esplodere con SqliteException prima di RunAsync");
         await Updater().Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>();
 
         Bytes(_paths.DatabasePath).Should().Equal(before);
@@ -324,17 +338,19 @@ public sealed class DatabaseUpdaterTests : IDisposable
     }
 
     /// <summary>DSK-159. Con due versioni sulla stessa cartella, quella vecchia scriverebbe senza conoscere ciò che è cambiato. La storia delle
-    /// migrazioni di una versione futura può averne una in più, o averle rifatte da capo.</summary>
+    /// migrazioni di una versione futura può averne una in più, averle rifatte da capo, o non averne più nessuna.</summary>
     [Theory]
-    [InlineData("2.100", false)]
-    [InlineData("99.0", false)]
-    [InlineData("99.0", true)]
-    public async Task Data_from_a_newer_version_are_refused_and_not_touched(string schema, bool newHistory)
+    [InlineData("2.100", false, true)]
+    [InlineData("99.0", false, true)]
+    [InlineData("99.0", true, true)]
+    [InlineData("2.100", false, false)]
+    [InlineData("99.0", true, false)]
+    public async Task Data_from_a_newer_version_are_refused_and_not_touched(string schema, bool dropHistory, bool addFutureStep)
     {
         UseOldDatabase();
         await Updater().RunAsync();
-        if (newHistory) Write(_paths.DatabasePath, "DELETE FROM \"__EFMigrationsHistory\"");
-        Write(_paths.DatabasePath, "INSERT INTO \"__EFMigrationsHistory\" VALUES ('29991231000000_Future', '99.0.0')");
+        if (dropHistory) Write(_paths.DatabasePath, "DELETE FROM \"__EFMigrationsHistory\"");
+        if (addFutureStep) Write(_paths.DatabasePath, "INSERT INTO \"__EFMigrationsHistory\" VALUES ('29991231000000_Future', '99.0.0')");
         Write(_paths.DatabasePath, $"UPDATE app_settings SET value = '{schema}' WHERE key = 'schema_version'");
         var before = Bytes(_paths.DatabasePath);
         var files = AllFiles();

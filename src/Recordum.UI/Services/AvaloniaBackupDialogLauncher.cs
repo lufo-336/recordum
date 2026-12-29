@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions;
+using Recordum.Core.Backup;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.ViewModels.Backup;
 using Recordum.UI.Views.Backup;
@@ -32,10 +33,20 @@ public sealed class AvaloniaBackupDialogLauncher(IServiceProvider services, Func
         return vm.IsSaved;
     }
 
-    public async Task<bool> ShowRestoreAsync()
+    public Task<bool> ShowRestoreAsync() => ShowRestoreCoreAsync(undoSnapshots: null);
+
+    public Task<bool> ShowUndoRestoreAsync(IReadOnlyList<PreRestoreSnapshot> snapshots)
+    {
+        ArgumentNullException.ThrowIfNull(snapshots);
+        return snapshots.Count == 0 ? Task.FromResult(false) : ShowRestoreCoreAsync(snapshots);
+    }
+
+    private async Task<bool> ShowRestoreCoreAsync(IReadOnlyList<PreRestoreSnapshot>? undoSnapshots)
     {
         await using var scope = services.CreateAsyncScope();
         var vm = scope.ServiceProvider.GetRequiredService<RestoreDialogViewModel>();
+        if (undoSnapshots is { Count: > 0 })
+            vm.UseUndoSnapshots(undoSnapshots);
         // Il database e' stato sostituito: da qui all'uscita nessun backup automatico deve toccarlo. Subito, non alla
         // chiusura della finestra: quella resta aperta a dire che e' fatto finche' l'utente non la chiude.
         vm.PropertyChanged += (_, e) =>

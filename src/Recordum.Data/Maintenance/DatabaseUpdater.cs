@@ -98,19 +98,23 @@ public sealed partial class DatabaseUpdater(
         await using var db = await OpenAsync(path, ct).ConfigureAwait(false);
         var applied = (await db.Database.GetAppliedMigrationsAsync(ct).ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
         var known = db.Database.GetMigrations().ToHashSet(StringComparer.Ordinal);
-        if (!applied.IsSubsetOf(known)) await RefuseNewerAsync(db, ct).ConfigureAwait(false);
-        if (known.IsSubsetOf(applied)) return (true, null);
-        var isNew = applied.Count == 0 && !await HasTablesAsync(db, path, ct).ConfigureAwait(false);
-        return (false, isNew ? null : await DbSchemaVersion.ReadAsync(db, "0", ct).ConfigureAwait(false));
+        if (applied.Count == 0 && !await HasTablesAsync(db, path, ct).ConfigureAwait(false))
+            return (false, null);
+
+        var schema = await ReadSchemaAsync(db, ct).ConfigureAwait(false);
+        if (SchemaVersionGuard.IsNewer(schema, DbSchemaVersion.OfThisBuild))
+            throw new DatabaseUpdateException($"The data is at schema {schema}, newer than {DbSchemaVersion.OfThisBuild}.", isNewer: true);
+
+        return known.IsSubsetOf(applied) ? (true, null) : (false, schema);
     }
 
     /// <summary>Una versione vecchia scriverebbe nei dati di una più nuova senza conoscere ciò che è cambiato (DSK-159). Decide lo schema che
-    /// dichiarano, come per un backup: una migrazione che qui non c'è può solo aver cambiato nome.</summary>
-    private static async Task RefuseNewerAsync(RecordumDbContext db, CancellationToken ct)
+    /// dichiarano, come per un backup: una migrazione che qui non c'è può solo aver cambiato nome. Se ci sono tabelle ma manca
+    /// <c>app_settings</c>, il database non è nuovo e l'aggiornamento si fermerà sulla copia lasciando intatto l'originale.</summary>
+    private static async Task<string> ReadSchemaAsync(RecordumDbContext db, CancellationToken ct)
     {
-        var schema = await DbSchemaVersion.ReadAsync(db, "0", ct).ConfigureAwait(false);
-        if (SchemaVersionGuard.IsNewer(schema, DbSchemaVersion.OfThisBuild))
-            throw new DatabaseUpdateException($"The data is at schema {schema}, newer than {DbSchemaVersion.OfThisBuild}.", isNewer: true);
+        try { return await DbSchemaVersion.ReadAsync(db, "0", ct).ConfigureAwait(false); }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 1) { return "0"; }
     }
 
     /// <summary>Un database pieno ma senza la storia di EF non è nuovo: rifatto da capo, i dati andrebbero persi senza una copia. Le sole tabelle

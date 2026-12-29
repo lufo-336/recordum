@@ -32,12 +32,33 @@ public sealed class BackupSchedulerHost(
     {
         try
         {
+            var dbFolder = Path.GetDirectoryName(paths.DatabasePath)!;
+            var attachDir = Path.TrimEndingDirectorySeparator(paths.AttachmentsDirectory);
+            var attachOld = attachDir + ".old";
+            var attachParent = Path.GetDirectoryName(attachDir)!;
+            if (Directory.Exists(attachOld))
+            {
+                if (In(dbFolder, ".restore-new-*.db").Any())
+                {
+                    // Morto in CommitSwap prima di sostituire recordum.db: il database vivo è ancora quello di prima e rivuole le sue foto.
+                    if (Directory.Exists(attachDir))
+                        Directory.Move(attachDir, Path.Combine(attachParent, $".restore-new-attach-{Guid.NewGuid():N}"));
+                    Directory.Move(attachOld, attachDir);
+                }
+                else
+                {
+                    // Morto dopo aver sostituito recordum.db e prima di cancellare le foto vecchie (in chiaro): vanno distrutte.
+                    Directory.Move(attachOld, Path.Combine(attachParent, $".restore-new-attach-{Guid.NewGuid():N}"));
+                }
+            }
+
             var anHourAgo = clock.UtcNow.UtcDateTime.AddHours(-1);
             _leftovers =
             [
                 .. In(paths.TempDirectory, "recordum-*"),
                 // Le copie che un ripristino prepara accanto ai dati, prima dello scambio (RestoreService).
-                .. In(Path.GetDirectoryName(paths.DatabasePath)!, ".restore-new-*"),
+                .. In(dbFolder, ".restore-new-*"),
+                .. (string.Equals(attachParent, dbFolder, StringComparison.Ordinal) ? [] : In(attachParent, ".restore-new-*")),
                 // Il resto non si sa di chi è (una foto appena scattata): si aspetta un'ora.
                 .. In(paths.TempDirectory, "*").Where(entry => entry.CreationTimeUtc < anHourAgo),
             ];
@@ -63,11 +84,21 @@ public sealed class BackupSchedulerHost(
         var ct = _cts.Token; // read now: a Dispose racing the pool thread would make a later _cts.Token throw
         _loop = Task.Run(() =>
         {
-            // Qui e non in chi avvia l'app: distruggere i resti di un archivio grande vuol dire riscriverli tutti.
-            foreach (var entry in _leftovers)
+            try
             {
-                if (entry is DirectoryInfo) SecureWipe.DeleteDirectory(entry.FullName);
-                else SecureWipe.DeleteFile(entry.FullName);
+                // Qui e non in chi avvia l'app: distruggere i resti di un archivio grande vuol dire riscriverli tutti.
+                foreach (var entry in _leftovers)
+                {
+                    if (entry is DirectoryInfo) SecureWipe.DeleteDirectory(entry.FullName);
+                    else SecureWipe.DeleteFile(entry.FullName);
+                }
+                _ = PreRestoreSnapshots.ListAndPrune(paths.BackupsDirectory, clock.UtcNow.UtcDateTime);
+            }
+            catch (Exception ex)
+            {
+#pragma warning disable CA1848
+                log.LogWarning(ex, "startup backup cleanup failed");
+#pragma warning restore CA1848
             }
             return LoopAsync(ct);
         });
@@ -120,7 +151,19 @@ public sealed class BackupSchedulerHost(
             log.LogWarning(ex, "auto-backup tick failed");
 #pragma warning restore CA1848
         }
-        Ran?.Invoke(this, EventArgs.Empty);
+        if (Ran is { } ran)
+        {
+            foreach (var handler in ran.GetInvocationList())
+            {
+                try { ((EventHandler)handler)(this, EventArgs.Empty); }
+                catch (Exception ex)
+                {
+#pragma warning disable CA1848
+                    log.LogWarning(ex, "auto-backup listener failed");
+#pragma warning restore CA1848
+                }
+            }
+        }
     }
 
     public void Dispose()

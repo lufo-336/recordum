@@ -1,12 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions;
+using Recordum.Core.Backup;
 using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Backup;
 
 namespace Recordum.UI.Phone;
 
-/// <summary>Apre Backup ora, Ripristina e la passphrase dei backup come pagine spinte sullo stack Impostazioni di <see cref="PhoneShell"/>.
+/// <summary>Apre Backup ora, Ripristina, Torna a prima del ripristino e la passphrase dei backup come pagine spinte sullo stack Impostazioni di <see cref="PhoneShell"/>.
 /// Dopo un ripristino riuscito ferma lo scheduler e chiude l'app, come fa la finestra sul computer.</summary>
 public sealed class PhoneBackupLauncher(IServiceProvider services, Func<PhoneShell?> shell) : IBackupDialogLauncher
 {
@@ -29,10 +30,18 @@ public sealed class PhoneBackupLauncher(IServiceProvider services, Func<PhoneShe
         return saved;
     }
 
-    public async Task<bool> ShowRestoreAsync()
+    public Task<bool> ShowRestoreAsync() => ShowRestoreCoreAsync(undoSnapshots: null);
+
+    public Task<bool> ShowUndoRestoreAsync(IReadOnlyList<PreRestoreSnapshot> snapshots)
+    {
+        ArgumentNullException.ThrowIfNull(snapshots);
+        return snapshots.Count == 0 ? Task.FromResult(false) : ShowRestoreCoreAsync(snapshots);
+    }
+
+    private async Task<bool> ShowRestoreCoreAsync(IReadOnlyList<PreRestoreSnapshot>? undoSnapshots)
     {
         if (shell() is not { } s) return false;
-        if (await s.PushRestorePageAsync().ConfigureAwait(true) is not { } page) return false;
+        if (await s.PushRestorePageAsync(undoSnapshots).ConfigureAwait(true) is not { } page) return false;
         if (!await page.Completion.ConfigureAwait(true))
         {
             await s.PopBackupPageAsync(page).ConfigureAwait(true);

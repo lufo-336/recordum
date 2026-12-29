@@ -83,8 +83,7 @@ public sealed class RestoreService(
         // 1. Safety snapshot
         if (!options.SkipSafetySnapshot)
         {
-            var snapshotPath = Path.Combine(paths.BackupsDirectory,
-                $"pre-restore-{clock.UtcNow:yyyyMMdd-HHmmss}.recbak");
+            var snapshotPath = PreRestoreSnapshots.NextPath(paths.BackupsDirectory, clock.UtcNow);
             try
             {
                 await backupService.CreateAsync(snapshotPath, passphrase, new BackupOptions(BackupKind.PreRestore), ct)
@@ -112,7 +111,7 @@ public sealed class RestoreService(
         // Stage NEXT TO the targets so the final move is an atomic same-volume rename.
         var stagedDb = Path.Combine(Path.GetDirectoryName(dbPath)!, $".restore-new-{Guid.NewGuid():N}.db");
         var stagedAttach = Path.Combine(
-            Path.GetDirectoryName(attachDir.TrimEnd(Path.DirectorySeparatorChar))!,
+            Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(attachDir))!,
             $".restore-new-attach-{Guid.NewGuid():N}");
         try
         {
@@ -138,6 +137,7 @@ public sealed class RestoreService(
             using (quiet)
             {
                 SqliteConnection.ClearAllPools();
+                EnsureNoLiveSidecars(dbPath);
 
                 // 4. Commit: swap staged → live (CR1).
                 try { CommitSwap(dbPath, stagedDb, attachDir, stagedAttach); }
@@ -361,19 +361,40 @@ public sealed class RestoreService(
         return await DbSchemaVersion.ReadAsync(db, FallbackSchemaVersion, ct).ConfigureAwait(false);
     }
 
+    private static void EnsureNoLiveSidecars(string dbPath)
+    {
+        CheckSidecar(dbPath + "-journal");
+        CheckSidecar(dbPath + "-wal");
+        DeleteEmptySidecar(dbPath + "-journal");
+        DeleteEmptySidecar(dbPath + "-wal");
+        DeleteEmptySidecar(dbPath + "-shm");
+
+        static void CheckSidecar(string side)
+        {
+            if (new FileInfo(side) is { Exists: true, Length: > 0 })
+                throw new RestoreException("busy", $"{Path.GetFileName(side)} is still in use.");
+        }
+
+        static void DeleteEmptySidecar(string side)
+        {
+            try { if (File.Exists(side)) File.Delete(side); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
     /// <summary>Mette i file preparati al posto di quelli vivi (CR1). Il database per ultimo e con una rinomina sola: non c'è un momento in cui
     /// manca, e un processo ucciso in qualunque punto lascia o i dati di prima o quelli nuovi, mai una cartella senza database (DSK-158).
     /// Se qualcosa non riesce, tutto torna dov'era.</summary>
     internal static void CommitSwap(string dbPath, string stagedDb, string attachDir, string stagedAttach)
     {
-        var attachOld = attachDir.TrimEnd(Path.DirectorySeparatorChar) + ".old";
+        var attachOld = Path.TrimEndingDirectorySeparator(attachDir) + ".old";
         var movedAside = false;
         var movedIn = false;
         try
         {
             if (Directory.Exists(attachDir))
             {
-                if (Directory.Exists(attachOld)) Directory.Delete(attachOld, recursive: true);
+                if (Directory.Exists(attachOld)) SecureWipe.DeleteDirectory(attachOld);
                 Directory.Move(attachDir, attachOld);
                 movedAside = true;
             }
@@ -392,6 +413,6 @@ public sealed class RestoreService(
             throw;
         }
 
-        try { if (movedAside) Directory.Delete(attachOld, recursive: true); } catch { }
+        if (movedAside) SecureWipe.DeleteDirectory(attachOld);
     }
 }

@@ -7,27 +7,44 @@
         xmlns:res="using:Recordum.Presentation.Resources"
         x:Class="Recordum.UI.Views.Backup.RestoreDialog"
         x:DataType="vm:RestoreDialogViewModel"
-        Title="{x:Static res:Strings.Restore_Title}"
+        Title="{CompiledBinding DialogTitle}"
         Width="520" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner">
   <!-- Ripristina: un passo alla volta (guarda che cosa c'è dentro, poi ripristina), poi si chiude Recordum. Il pulsante
        principale è sempre il passo che viene adesso. IsDefault e IsCancel guardano IsVisible del pulsante, non dei
        contenitori: per questo la visibilità sta su ogni pulsante. -->
   <StackPanel Margin="24,20">
-    <TextBlock Classes="dialogtitle" Text="{x:Static res:Strings.Restore_Title}"/>
+    <TextBlock Classes="dialogtitle" Text="{CompiledBinding DialogTitle}"/>
 
     <StackPanel x:Name="FormPanel" IsVisible="{CompiledBinding !IsCompleted}">
-      <TextBlock Classes="settingslead" Text="{x:Static res:Strings.Restore_Lead}"/>
+      <TextBlock x:Name="LeadText" Classes="settingslead" Text="{CompiledBinding LeadText}"/>
       <StackPanel IsEnabled="{CompiledBinding CanEdit}">
-        <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Restore_File}"/>
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBlock x:Name="SourceLabelText" Classes="fieldlabel" Text="{CompiledBinding SourceLabel}"/>
+        <Grid x:Name="StandardSourceGrid" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{CompiledBinding IsStandardMode, FallbackValue=True}">
           <TextBox x:Name="SourceBox" Text="{CompiledBinding SourcePath, Mode=TwoWay}"
-                   AutomationProperties.Name="{x:Static res:Strings.Restore_File}"/>
+                   AutomationProperties.Name="{CompiledBinding SourceLabel, FallbackValue={x:Static res:Strings.Restore_File}}"/>
           <Button x:Name="BrowseButton" Grid.Column="1" Content="{x:Static res:Strings.Backup_Settings_Browse}" Command="{CompiledBinding BrowseCommand}"/>
         </Grid>
-        <TextBlock Classes="fieldlabel" Text="{x:Static res:Strings.Restore_Passphrase}"/>
+        <TextBlock x:Name="UndoSourceText" TextWrapping="Wrap" Text="{CompiledBinding SingleUndoLabel}"
+                   IsVisible="{CompiledBinding HasSingleUndoChoice, FallbackValue=False}"/>
+        <sec:ChoiceBox x:Name="UndoSourceChoice" HorizontalAlignment="Stretch"
+                       IsVisible="{CompiledBinding HasMultipleUndoChoices, FallbackValue=False}"
+                       ItemsSource="{CompiledBinding UndoChoices}"
+                       SelectedValueBinding="{CompiledBinding Path}"
+                       Value="{CompiledBinding SourcePath, Mode=TwoWay}"
+                       AutomationProperties.Name="{CompiledBinding SourceLabel, FallbackValue={x:Static res:Strings.Restore_File}}">
+          <sec:ChoiceBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:UndoSnapshotChoice">
+              <TextBlock Text="{CompiledBinding Label}"/>
+            </DataTemplate>
+          </sec:ChoiceBox.ItemTemplate>
+        </sec:ChoiceBox>
+        <TextBlock x:Name="PassphraseLabelText" Classes="fieldlabel" Text="{CompiledBinding PassphraseLabel}"/>
         <sec:SecretTextBox x:Name="PassphraseBox" PasswordChar="●" Text="{CompiledBinding Passphrase, Mode=TwoWay}"
-                           AutomationProperties.Name="{x:Static res:Strings.Restore_Passphrase}"/>
+                           AutomationProperties.Name="{CompiledBinding PassphraseLabel, FallbackValue={x:Static res:Strings.Restore_Passphrase}}"/>
+        <TextBlock x:Name="PassphraseHintText" Classes="settingshint" Margin="0,4,0,0" TextWrapping="Wrap"
+                   Text="{CompiledBinding PassphraseHint}"
+                   IsVisible="{CompiledBinding PassphraseHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
       </StackPanel>
       <b:RestorePreviewView x:Name="PreviewView" Margin="0,14,0,0" IsVisible="{CompiledBinding IsPreviewLoaded}"/>
       <TextBlock x:Name="ErrorText" Classes="settingserror" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive"

@@ -1574,6 +1574,16 @@ public static class Strings
     public static string Phone_Timer_Notification_Paused => Get("Phone.Timer.Notification.Paused");
     public static string Phone_Timer_Notification_Hidden => Get("Phone.Timer.Notification.Hidden");
     public static string Startup_Update_DataIsNewer => Get("Startup.Update.DataIsNewer");
+    public static string Backup_UndoRestore => Get("Backup.UndoRestore");
+    public static string Backup_UndoRestore_Hint => Get("Backup.UndoRestore.Hint");
+    public static string Backup_UndoRestore_Hint_Phone => Get("Backup.UndoRestore.Hint.Phone");
+    public static string Backup_UndoRestore_Button => Get("Backup.UndoRestore.Button");
+    public static string Restore_Undo_Title => Get("Restore.Undo.Title");
+    public static string Restore_Undo_Lead => Get("Restore.Undo.Lead");
+    public static string Restore_Undo_Source => Get("Restore.Undo.Source");
+    public static string Restore_Undo_When => Get("Restore.Undo.When");
+    public static string Restore_Undo_Passphrase => Get("Restore.Undo.Passphrase");
+    public static string Restore_Undo_PassphraseHint => Get("Restore.Undo.PassphraseHint");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

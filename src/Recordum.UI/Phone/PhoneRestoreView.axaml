@@ -8,27 +8,48 @@
              x:DataType="vm:RestoreDialogViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="16" Spacing="8">
-      <TextBlock Classes="settingslead" Text="{x:Static res:Strings.Restore_Lead}"/>
-      <TextBlock Classes="fieldlabel" Margin="0,8,0,0" Text="{x:Static res:Strings.Restore_File}"/>
-      <TextBlock Name="SourceText" TextWrapping="Wrap"
-                 Text="{CompiledBinding SourceFileName}"
-                 IsVisible="{CompiledBinding SourceFileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-      <TextBlock Name="NoSourceText" TextWrapping="Wrap"
-                 Foreground="{DynamicResource Brush.TextMuted}"
-                 Text="{x:Static res:Strings.Phone_Restore_NoFile}"
-                 IsVisible="{CompiledBinding SourceFileName, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
-      <Button Name="ChooseFileButton"
-              Content="{x:Static res:Strings.Phone_Restore_ChooseFile}"
-              Command="{CompiledBinding BrowseCommand}"
-              HorizontalAlignment="Stretch"
-              HorizontalContentAlignment="Center"
-              VerticalContentAlignment="Center"
-              MinHeight="44"/>
+      <TextBlock Name="LeadText" Classes="settingslead" Text="{CompiledBinding LeadText}"/>
+      <TextBlock Name="SourceLabelText" Classes="fieldlabel" Margin="0,8,0,0" Text="{CompiledBinding SourceLabel}"/>
+      <StackPanel Name="StandardSourcePanel" Spacing="8" IsVisible="{CompiledBinding IsStandardMode, FallbackValue=True}">
+        <TextBlock Name="SourceText" TextWrapping="Wrap"
+                   Text="{CompiledBinding SourceFileName}"
+                   IsVisible="{CompiledBinding SourceFileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <TextBlock Name="NoSourceText" TextWrapping="Wrap"
+                   Foreground="{DynamicResource Brush.TextMuted}"
+                   Text="{x:Static res:Strings.Phone_Restore_NoFile}"
+                   IsVisible="{CompiledBinding SourceFileName, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+        <Button Name="ChooseFileButton"
+                Content="{x:Static res:Strings.Phone_Restore_ChooseFile}"
+                Command="{CompiledBinding BrowseCommand}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center"
+                VerticalContentAlignment="Center"
+                MinHeight="44"/>
+      </StackPanel>
+      <TextBlock Name="UndoSourceText" TextWrapping="Wrap"
+                 Text="{CompiledBinding SingleUndoLabel}"
+                 IsVisible="{CompiledBinding HasSingleUndoChoice, FallbackValue=False}"/>
+      <sec:ChoiceBox Name="UndoSourceChoice" HorizontalAlignment="Stretch" MinHeight="44"
+                     IsEnabled="{CompiledBinding CanEdit}"
+                     IsVisible="{CompiledBinding HasMultipleUndoChoices, FallbackValue=False}"
+                     ItemsSource="{CompiledBinding UndoChoices}"
+                     SelectedValueBinding="{CompiledBinding Path}"
+                     Value="{CompiledBinding SourcePath, Mode=TwoWay}"
+                     AutomationProperties.Name="{CompiledBinding SourceLabel, FallbackValue={x:Static res:Strings.Restore_File}}">
+        <sec:ChoiceBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:UndoSnapshotChoice">
+            <TextBlock Text="{CompiledBinding Label}"/>
+          </DataTemplate>
+        </sec:ChoiceBox.ItemTemplate>
+      </sec:ChoiceBox>
 
-      <TextBlock Classes="fieldlabel" Margin="0,8,0,0" Text="{x:Static res:Strings.Restore_Passphrase}"/>
+      <TextBlock Name="PassphraseLabelText" Classes="fieldlabel" Margin="0,8,0,0" Text="{CompiledBinding PassphraseLabel}"/>
       <sec:SecretTextBox Name="PassphraseBox" PasswordChar="●" MinHeight="44" VerticalContentAlignment="Center" IsEnabled="{CompiledBinding CanEdit}"
                Text="{CompiledBinding Passphrase, Mode=TwoWay}"
-               AutomationProperties.Name="{x:Static res:Strings.Restore_Passphrase}"/>
+               AutomationProperties.Name="{CompiledBinding PassphraseLabel, FallbackValue={x:Static res:Strings.Restore_Passphrase}}"/>
+      <TextBlock Name="PassphraseHintText" Classes="settingshint" TextWrapping="Wrap"
+                 Text="{CompiledBinding PassphraseHint}"
+                 IsVisible="{CompiledBinding PassphraseHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
       <Button Name="PreviewButton" Classes="primary" Margin="0,8,0,0" IsVisible="{CompiledBinding !IsPreviewLoaded}"
               Content="{x:Static res:Strings.Restore_Preview}"
               Command="{CompiledBinding PreviewCommand}"

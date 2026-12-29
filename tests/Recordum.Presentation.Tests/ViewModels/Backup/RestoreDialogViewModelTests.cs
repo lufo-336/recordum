@@ -375,4 +375,59 @@ public class RestoreDialogViewModelTests
 
         vm.ErrorMessage.Should().Be(Strings.Restore_Errors_InvalidPassphrase);
     }
+
+    [Fact]
+    public async Task UseUndoSnapshots_preselects_latest_hides_browse_and_allows_picking_earlier_copy()
+    {
+        var prevCulture = CultureInfo.CurrentCulture;
+        var prevUi = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("it-IT");
+        try
+        {
+            var latest = new PreRestoreSnapshot(
+                "/backups/pre-restore-20261224-201200.recbak",
+                new DateTime(2026, 12, 24, 20, 12, 0, DateTimeKind.Utc),
+                new DateTime(2027, 1, 23, 20, 12, 0, DateTimeKind.Utc));
+            var olderGood = new PreRestoreSnapshot(
+                "/backups/pre-restore-20261224-200500.recbak",
+                new DateTime(2026, 12, 24, 20, 5, 0, DateTimeKind.Utc),
+                new DateTime(2027, 1, 23, 20, 5, 0, DateTimeKind.Utc));
+
+            var open = new FakeOpenFileDialog { Result = "ignored.recbak" };
+            var restore = new FakeRestoreService();
+            var singleVm = new RestoreDialogViewModel(restore, open, new FakeClock(localTimeZone: TimeZoneInfo.Utc));
+            singleVm.UseUndoSnapshots([latest]);
+
+            singleVm.IsUndoMode.Should().BeTrue();
+            singleVm.IsStandardMode.Should().BeFalse();
+            singleVm.HasSingleUndoChoice.Should().BeTrue();
+            singleVm.HasMultipleUndoChoices.Should().BeFalse();
+            singleVm.SingleUndoLabel.Should().Be("24/12/2026, ore 20:12");
+            singleVm.DialogTitle.Should().Be(Strings.Restore_Undo_Title);
+            singleVm.PassphraseHint.Should().Be(Strings.Restore_Undo_PassphraseHint);
+            singleVm.BrowseCommand.CanExecute(null).Should().BeFalse();
+            await singleVm.BrowseCommand.ExecuteAsync(null);
+            singleVm.SourcePath.Should().Be(latest.Path);
+
+            var multiVm = new RestoreDialogViewModel(restore, open, new FakeClock(localTimeZone: TimeZoneInfo.Utc));
+            multiVm.UseUndoSnapshots([latest, olderGood]);
+            multiVm.HasSingleUndoChoice.Should().BeFalse();
+            multiVm.HasMultipleUndoChoices.Should().BeTrue();
+            multiVm.SourcePath.Should().Be(latest.Path);
+            multiVm.Passphrase = "a-passphrase-long";
+            await multiVm.PreviewCommand.ExecuteAsync(null);
+            multiVm.IsPreviewLoaded.Should().BeTrue();
+
+            multiVm.SourcePath = olderGood.Path;
+            multiVm.IsPreviewLoaded.Should().BeFalse("cambiata la copia scelta, l'anteprima si rifà su quella");
+            await multiVm.PreviewCommand.ExecuteAsync(null);
+            await multiVm.RunCommand.ExecuteAsync(null);
+            restore.LastRestoredPath.Should().Be(olderGood.Path);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = prevCulture;
+            CultureInfo.CurrentUICulture = prevUi;
+        }
+    }
 }

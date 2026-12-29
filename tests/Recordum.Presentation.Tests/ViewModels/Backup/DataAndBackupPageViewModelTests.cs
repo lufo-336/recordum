@@ -180,6 +180,20 @@ public class DataAndBackupPageViewModelTests
     }
 
     [Fact]
+    public async Task A_follow_already_queued_on_the_ui_thread_does_not_run_after_the_page_is_closed()
+    {
+        var ui = new WaitingLine();
+        var s = await LoadedAsync(ui: ui);
+
+        await s.RunsByItselfAsync(() => { s.ABackupAppears("Auto"); return BackupRunOutcome.Created; });
+        s.Page.Dispose();
+        ui.Run();
+        await s.Page.Following;
+
+        s.Page.History.Rows.Should().BeEmpty("lo scope della pagina chiusa non va più toccato");
+    }
+
+    [Fact]
     public async Task Everything_can_be_exported_from_here_where_exporting_exists()
     {
         var s = await LoadedAsync();
@@ -205,5 +219,62 @@ public class DataAndBackupPageViewModelTests
 
         s.Launcher.RestoreShown.Should().Be(1);
         s.Page.History.Rows.Should().HaveCount(rowsAfter);
+    }
+
+    [Fact]
+    public async Task UndoRestore_is_offered_only_for_copies_within_thirty_days_and_prunes_older_ones()
+    {
+        var prevCulture = CultureInfo.CurrentCulture;
+        var prevUi = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("it-IT");
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"recordum-undo-vm-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            var paths = new FakeBackupStoragePaths { Root = tempRoot };
+            Directory.CreateDirectory(paths.BackupsDirectory);
+            var clock = new FakeClock(new DateTimeOffset(2026, 12, 24, 21, 0, 0, TimeSpan.Zero), localTimeZone: TimeZoneInfo.Utc);
+            var settings = new FakeAppSettingService();
+            var launcher = new FakeBackupDialogLauncher();
+            var log = new FakeBackupLogService();
+            var scheduler = new Scheduler();
+            var host = new BackupSchedulerHost(
+                new ServiceCollection().AddScoped<IBackupScheduler>(_ => scheduler).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+                NullLogger<BackupSchedulerHost>.Instance,
+                new BackupSchedulerOptions { InitialDelay = TimeSpan.FromHours(1), Interval = TimeSpan.FromHours(1) },
+                paths, clock);
+            using var page = new DataAndBackupPageViewModel(
+                new BackupSettingsViewModel(settings, new FakeAutoBackupKeyStore { Has = true }, new FakeBackupSchedulerRunner(),
+                    new FakeFolderPicker { IsAvailable = false }, new FakeAutoBackupDocuments { IsAvailable = true }, paths, launcher),
+                new BackupHistoryViewModel(log, new FakeFolderOpener(), clock, new FakeConfirmationDialog()),
+                launcher, new FakeExportDialogLauncher(), host, paths, clock);
+
+            await page.LoadAsync();
+            page.CanUndoRestore.Should().BeFalse();
+            page.UndoRestoreHint.Should().BeNull();
+
+            var expired = Path.GetFullPath(Path.Combine(paths.BackupsDirectory, "pre-restore-20261120-100000.recbak"));
+            var goodOld = Path.GetFullPath(Path.Combine(paths.BackupsDirectory, "pre-restore-20261224-200500.recbak"));
+            var latest = Path.GetFullPath(Path.Combine(paths.BackupsDirectory, "pre-restore-20261224-201200.recbak"));
+            await File.WriteAllBytesAsync(expired, [1]);
+            await File.WriteAllBytesAsync(goodOld, [2]);
+            await File.WriteAllBytesAsync(latest, [3]);
+
+            await page.LoadAsync();
+
+            File.Exists(expired).Should().BeFalse("oltre 30 giorni viene tolta");
+            page.CanUndoRestore.Should().BeTrue();
+            page.UndoRestoreHint.Should().Be("I dati che avevi il 24/12/2026 alle 20:12 sono ancora su questo telefono, fino al 23/01/2027.");
+
+            await page.UndoRestoreCommand.ExecuteAsync(null);
+            launcher.UndoRestoreShown.Should().Be(1);
+            launcher.LastUndoSnapshots.Select(x => x.Path).Should().Equal(latest, goodOld);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = prevCulture;
+            CultureInfo.CurrentUICulture = prevUi;
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
     }
 }

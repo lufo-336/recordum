@@ -303,7 +303,7 @@ public sealed class SheetHost : Panel
         var margin = new Thickness(0, 0, 0, BottomInset(height, keyboardTop, safe));
         if (_sheet.Margin != margin) _sheet.Margin = margin;
         if (_overlaySheet.Margin != margin) _overlaySheet.Margin = margin;
-        if (open) InSight.ShowWhereWriting(this);
+        if (IsOpen && open) InSight.ShowWhereWriting(this);
     }
 
     private void UpdateScrimBrush()

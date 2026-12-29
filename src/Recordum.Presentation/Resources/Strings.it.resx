@@ -4587,4 +4587,34 @@ Dettagli: {0}</value>
   <data name="Startup.Update.DataIsNewer" xml:space="preserve">
     <value>I tuoi dati vengono da una versione più recente di Recordum, e questa non li può aprire. Aggiorna l'app: i dati sono rimasti com'erano.</value>
   </data>
+  <data name="Backup.UndoRestore" xml:space="preserve">
+    <value>Torna a prima del ripristino</value>
+  </data>
+  <data name="Backup.UndoRestore.Hint" xml:space="preserve">
+    <value>I dati che avevi il {0} alle {1} sono ancora su questo computer, fino al {2}.</value>
+  </data>
+  <data name="Backup.UndoRestore.Hint.Phone" xml:space="preserve">
+    <value>I dati che avevi il {0} alle {1} sono ancora su questo telefono, fino al {2}.</value>
+  </data>
+  <data name="Backup.UndoRestore.Button" xml:space="preserve">
+    <value>Torna indietro…</value>
+  </data>
+  <data name="Restore.Undo.Title" xml:space="preserve">
+    <value>Torna a prima del ripristino</value>
+  </data>
+  <data name="Restore.Undo.Lead" xml:space="preserve">
+    <value>Rimette i dati che avevi prima di ripristinare un backup. Quelli di adesso finiscono a loro volta in una copia di sicurezza.</value>
+  </data>
+  <data name="Restore.Undo.Source" xml:space="preserve">
+    <value>I dati di prima</value>
+  </data>
+  <data name="Restore.Undo.When" xml:space="preserve">
+    <value>{0}, ore {1}</value>
+  </data>
+  <data name="Restore.Undo.Passphrase" xml:space="preserve">
+    <value>La passphrase di quel ripristino</value>
+  </data>
+  <data name="Restore.Undo.PassphraseHint" xml:space="preserve">
+    <value>È quella che hai scritto quando hai ripristinato il backup.</value>
+  </data>
 </root>
