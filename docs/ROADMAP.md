@@ -4,7 +4,7 @@
 > Qui non entra cronaca (sta in `docs/MILESTONES.md`) e non entrano checklist (stanno in `docs/CHECKLIST.md`).
 > Il *perché* del prodotto è in `docs/PRODUCT.md`; i finding nel tracker `docs/phase-4-issues.md`.
 
-## Dove siamo — 2026-12-24
+## Dove siamo — 2026-12-29
 
 - **In `main`** (`d27df7f0`, 2026-11-19): la shell Avalonia con Home, registrazione dei cinque tipi, creare e configurare,
   dati al sicuro (portachiavi, backup, ripristino), diario con tag e foto, la direzione visiva fino all'onda 3a, l'onda
@@ -50,12 +50,13 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      le passphrase (TEL5-33, corretto). **Resta il backup che parte da solo il giorno dopo**; e una copia della chiave di firma fuori dal PC;
    - **backup a blocchi** (`.recbak` v2): fatto il 2026-12-24, piano `docs/superpowers/plans/2026-12-24-backup-a-blocchi.md`. Sul telefono
      backup a mano e ripristino riescono; restano tre file da provare lì: uno di versione 1, uno tagliato a metà, uno fatto dal PC;
-   - **prima dei dati veri, TEL5-38**: la copia di sicurezza che Recordum fa prima di un ripristino, sul telefono, non si può riaprire. Si decide
-     con l'autore su un'immagine;
-   - **notifica del timer** (Task 8): a codice il 2026-12-24. Resta da provare sul Galaxy con l'app nuova (`docs/CHECKLIST.md` §5);
+   - **prima dei dati veri, TEL5-38**: a codice il 2026-12-29 (scelta A dell'autore: «Torna a prima del ripristino» sotto «Ripristina» in
+     Dati e backup, copie conservate 30 giorni), da provare sul Galaxy con l'app nuova;
+   - **notifica del timer** (Task 8): a codice il 2026-12-24 (rivista e irrobustita il 2026-12-29). Resta da provare sul Galaxy con l'app nuova (`docs/CHECKLIST.md` §5);
    - **TEL5-4** (il campo coperto dalla tastiera) e **TEL5-32** (la pagina dei backup che non si aggiorna): a codice il 2026-12-24, da provare con
      la stessa app nuova;
-   - poi: TEL5-23 (tema chiaro), 24 (pulsanti col colore grigio), 19 (le durate), poi il **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
+   - **TEL5-24** (pulsanti principali col colore grigio) e **TEL5-19** (durate uniformi a parole): a codice il 2026-12-29 sulle scelte approvate
+     dall'autore, da vedere sul Galaxy; restano TEL5-23 (tema chiaro) e il **Task 12** (chiusura). Dell'onda 4 restano l'avvio sotto i 3 s e gli Step 3
      (`docs/superpowers/plans/2026-11-27-telefono-onda-4-passaggio.md`);
    - **valutazione di UI e UX del telefono, fatta da Claude** (chiesta dall'autore il 2026-12-24): a onda 5 chiusa, e di nuovo quando ci
      sono le funzioni del punto 3. Si rifà la giornata di `docs/DOGFOODING.md` schermata per schermata, in chiaro e in scuro, con gli
@@ -71,8 +72,8 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      DSK-157: chiudere l'app mentre preparava il database la bloccava per sempre. Provato sul Galaxy lo
      stesso giorno, fermando l'app a metà dell'aggiornamento. La sera, le due cose vicine che restavano: anche un ripristino scambia il
      database in un colpo solo (DSK-158), e una versione vecchia rifiuta i dati di una più nuova (DSK-159);
-   - **"Unisci"**, prima fra le funzioni perché è quella che può fare più danni ai dati (piano da scrivere: file scelti dal selettore,
-     non una cartella; il motore è lo stesso del computer);
+   - **"Unisci"**, prima fra le funzioni perché è quella che può fare più danni ai dati (piano pronto da approvare:
+     `docs/superpowers/plans/2026-12-29-unisci-telefono.md` — file scelti dal selettore di sistema, non una cartella; il motore è lo stesso del computer);
    - **un primo avvio meno duro**: oggi chiede subito una passphrase di 12 caratteri e nessuno propone il backup; la Home avvisa se i
      backup non riescono da giorni;
    - **"Statistiche" che funzioni senza computer**: il riepilogo settimanale, che era nella 1.1;
@@ -162,8 +163,7 @@ grafici personalizzati sul telefono. **Non più promessi**: marketplace dei plug
 - *Interfaccia*: nella Home stretta a 340 px i nomi si riducono a due lettere (quattro giorni invece di cinque, orologio
   dell'astinenza senza secondi, o elenco più largo); il cursore di una scala parte dal minimo con "Salva" già acceso; se
   svuotare le caselle dopo aver registrato; una pagina di riepilogo già pronta anche nelle Statistiche del computer; obiettivo di
-  un'azione già dal creatore; come si ritira la testa sul telefono, il menu dell'elenco e la conferma rossa (TEL5-20, 25 c/f); un formato
-  solo per le durate (TEL5-19); com'è fatto l'avviso nella Home quando i backup del telefono non riescono da giorni.
+  un'azione già dal creatore; come si ritira la testa sul telefono, il menu dell'elenco e la conferma rossa (TEL5-20, 25 c/f); com'è fatto l'avviso nella Home quando i backup del telefono non riescono da giorni.
 - *Pubblicazione*: onboarding, pacchetti, numero di versione.
 
 Ancora valide: D2 (niente promemoria prima del dogfooding), D3 (su Linux lo sblocco dal portachiavi), D4 (merge in
