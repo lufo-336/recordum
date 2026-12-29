@@ -17,6 +17,7 @@ using Recordum.Presentation.ViewModels.Quick;
 using Recordum.Presentation.ViewModels.Timer;
 using Recordum.UI.Converters;
 using Recordum.UI.Diagnostics;
+using Recordum.UI.Theming;
 using Recordum.UI.Views.HabitEditor;
 using Recordum.UI.Views.HabitScreen;
 using Recordum.UI.Views.HabitScreen.Group;
@@ -538,8 +539,8 @@ public sealed partial class PhoneHabitView : HabitCommandScope
     private void ApplyAccent()
     {
         ApplyAccent(Resources, _vm?.Node?.Color, ActualThemeVariant);
-        if (_openSheetScope is PhoneSessionSheet sessionSheet)
-            ApplyAccent(sessionSheet.Resources, _vm?.Node?.Color, ActualThemeVariant);
+        if (_openSheetScope is not null)
+            ApplyAccent(_openSheetScope.Resources, _vm?.Node?.Color, ActualThemeVariant);
     }
 
     internal static void ApplyAccent(IResourceDictionary resources, string? hex, ThemeVariant theme)
@@ -551,17 +552,23 @@ public sealed partial class PhoneHabitView : HabitCommandScope
         }
         var app = Application.Current;
         var tint = app is not null && app.TryGetResource("Opacity.RowTint", theme, out var t) && t is double d ? d : 0.09;
-        resources["Brush.Habit"] = new SolidColorBrush(c);
+        var fill = HabitColors.IsGray(c) ? InkColor(app, theme) : c;
+        resources["Brush.Habit"] = new SolidColorBrush(fill);
         resources["Brush.HabitText"] = HabitTextBrushConverter.BrushFor(hex, theme);
         resources["Brush.HabitTint"] = new SolidColorBrush(c, tint);
-        resources["Brush.OnHabit"] = new SolidColorBrush(OnHabitColor(c));
+        resources["Brush.OnHabit"] = new SolidColorBrush(OnHabitColor(fill));
         foreach (var k in FluentAccentKeys)
         {
             var opacity = app is not null && app.TryGetResource(k, theme, out var v) && v is ISolidColorBrush b
                 ? b.Opacity * b.Color.A / 255.0 : 1.0;
-            resources[k] = new SolidColorBrush(c, opacity);
+            resources[k] = new SolidColorBrush(fill, opacity);
         }
     }
+
+    private static Color InkColor(Application? app, ThemeVariant theme) =>
+        app is not null && app.TryGetResource("Brush.Ink", theme, out var v) && v is ISolidColorBrush b
+            ? b.Color
+            : theme == ThemeVariant.Dark ? Color.FromRgb(0xE6, 0xE5, 0xE1) : Color.FromRgb(0x1F, 0x1F, 0x1D);
 
     /// <summary>Il testo sul colore pieno dell'abitudine: bianco o quasi nero, quello che contrasta di più (WCAG).
     /// Brush.OnAccent non va: in scuro è quasi nero per l'accento chiaro, illeggibile su un blu (review Task 3).</summary>

@@ -289,12 +289,12 @@ public class PhoneHabitSessionsTests
             await WaitUntilAsync(() => !s.Shell.Sheet.IsOpen && vm.Sessions is { Rows.Count: >= 3 } && !vm.Sessions.Rows[2].NeedsDuration);
             await PumpAsync();
 
-            vm.Sessions!.Rows[2].DurationText.Should().Be("30:00");
+            vm.Sessions!.Rows[2].DurationText.Should().Be("30 min");
             var updatedThirdRow = rowsControl.GetVisualDescendants().OfType<Button>().ElementAt(2);
             updatedThirdRow.GetVisualDescendants().OfType<TextBlock>()
                 .Where(t => t.IsEffectivelyVisible)
                 .Select(t => t.Text)
-                .Should().Contain("30:00");
+                .Should().Contain("30 min");
         }
         finally { s.Window.Close(); s.Shell.Dispose(); }
     }
@@ -456,6 +456,80 @@ public class PhoneHabitSessionsTests
             Named<Button>(sheet, "SaveButton").IsEffectivelyVisible.Should().BeTrue();
 
             ScreenshotProbeTests.Capture(s.Window, $"phone-sheet-session-{theme}");
+        }
+        finally
+        {
+            s.Window.Close();
+            s.Shell.Dispose();
+            app.RequestedThemeVariant = before;
+        }
+    }
+
+    // TEL5-24 (scelta A): se il colore dell'abitudine è grigio, il pulsante principale (Inizia della pagina, Salva del foglio
+    // della nota veloce) usa l'inchiostro del tema invece del grigio che sembra spento; un colore vero resta pieno.
+    [AvaloniaTheory]
+    [InlineData("light", "#1F1F1D", "#FFFFFF")]
+    [InlineData("dark", "#E6E5E1", "#1B1B1A")]
+    public async Task Gray_habits_use_theme_ink_for_primary_buttons_while_colored_habits_keep_their_color(
+        string theme, string expectedInkHex, string expectedOnInkHex)
+    {
+        using var _ = TestCulture.Pin();
+        var app = Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var db = NewDb();
+        Guid graySessions, blueSessions, grayQuickNote;
+        using (var scope = db.Provider.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            await sp.GetRequiredService<IAppSettingService>().SetAsync("daily_reset_time", "00:00");
+            var nodes = sp.GetRequiredService<IHabitNodeService>();
+            var configs = sp.GetRequiredService<IHabitConfigService>();
+            graySessions = await nodes.CreateAsync(new HabitNode
+                { NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Chitarra", Color = "#808080" });
+            await configs.UpsertAsync(graySessions, cfg => { cfg.HasIntegratedTimer = true; cfg.TimerMode = TimerMode.Stopwatch; });
+            blueSessions = await nodes.CreateAsync(new HabitNode
+                { NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Alan Wake 2", Color = "#2F8FB0" });
+            await configs.UpsertAsync(blueSessions, cfg => { cfg.HasIntegratedTimer = true; cfg.TimerMode = TimerMode.Stopwatch; });
+            grayQuickNote = await nodes.CreateAsync(new HabitNode
+                { NodeType = NodeType.Habit, HabitType = HabitType.Journal, Name = "Diario Prova", Color = "#6B7280" });
+            await sp.GetRequiredService<IHabitUiPrefsService>().SetAsync(
+                grayQuickNote, new HabitUiPrefs { JournalGesture = JournalPrimaryGesture.QuickNote });
+        }
+
+        var s = await ShowAsync(db);
+        try
+        {
+            var expectedInk = Avalonia.Media.Color.Parse(expectedInkHex);
+            var expectedOnInk = Avalonia.Media.Color.Parse(expectedOnInkHex);
+            var expectedBlue = Avalonia.Media.Color.Parse("#2F8FB0");
+
+            var grayView = await OpenHabitAsync(s, graySessions);
+            var grayTimer = Named<Button>(grayView, "SessionTimerButton");
+            ((Avalonia.Media.ISolidColorBrush)grayTimer.Background!).Color.Should().Be(expectedInk);
+            ((Avalonia.Media.ISolidColorBrush)grayTimer.Foreground!).Color.Should().Be(expectedOnInk);
+            // La barretta in testa resta del grigio scelto dall'utente.
+            var topBar = grayView.GetVisualDescendants().OfType<Border>().First(b => Math.Abs(b.Height - 3) < 0.01);
+            ((Avalonia.Media.ISolidColorBrush)topBar.Background!).Color.Should().Be(Avalonia.Media.Color.Parse("#808080"));
+
+            await s.Shell.Today.PopAsync();
+            await PumpAsync();
+
+            var blueView = await OpenHabitAsync(s, blueSessions);
+            var blueTimer = Named<Button>(blueView, "SessionTimerButton");
+            ((Avalonia.Media.ISolidColorBrush)blueTimer.Background!).Color.Should().Be(expectedBlue);
+
+            await s.Shell.Today.PopAsync();
+            await PumpAsync();
+
+            var noteView = await OpenHabitAsync(s, grayQuickNote);
+            Click(Named<Button>(noteView, "RecordButton"));
+            await WaitUntilAsync(() => s.Shell.Sheet.IsOpen && s.Shell.Sheet.GetVisualDescendants().OfType<PhoneQuickNoteSheet>().Any());
+            await PumpAsync();
+            var quickSheet = s.Shell.Sheet.GetVisualDescendants().OfType<PhoneQuickNoteSheet>().Single();
+            var saveBtn = Named<Button>(quickSheet, "SaveButton");
+            ((Avalonia.Media.ISolidColorBrush)saveBtn.Background!).Color.Should().Be(expectedInk);
+            ((Avalonia.Media.ISolidColorBrush)saveBtn.Foreground!).Color.Should().Be(expectedOnInk);
         }
         finally
         {

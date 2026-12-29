@@ -215,11 +215,11 @@ public class HomeRowViewModelTests
     public void Counter_key_figure_reads_a_unitless_duration_total_as_a_duration()
     {
         // A duration (Seconds) metric with no unit stores raw seconds and has nothing to convert into:
-        // the row must read "12:00" like the records list, not the bare "720" (W23-VF2).
+        // the row must read "12 min" like the records list, not the bare "720" (W23-VF2, TEL5-19).
         var row = CounterRow(Guid.NewGuid(), 720m, null) with { TodayCounterIsDuration = true };
         var sut = new HomeRowViewModel(row, 0, new FakeHabitNodeService(), new FakePurgeService());
 
-        sut.KeyFigureText.Should().Be("12:00");
+        sut.KeyFigureText.Should().Be("12 min");
     }
 
     [Fact]
@@ -513,11 +513,19 @@ public class HomeRowViewModelTests
 
             var three = new HomeRowViewModel(baseRow with { TodaySessionCount = 3, TodaySessionSeconds = 4 * 3600 + 10 * 60 }, 0,
                 new FakeHabitNodeService(), new FakePurgeService());
-            three.KeyFigureText.Should().Be("3 · 4h10");
+            three.KeyFigureText.Should().Be("3 · 4 h 10");
+
+            var exactHour = new HomeRowViewModel(baseRow with { TodaySessionCount = 1, TodaySessionSeconds = 2 * 3600 }, 0,
+                new FakeHabitNodeService(), new FakePurgeService());
+            exactHour.KeyFigureText.Should().Be("1 · 2 h");
 
             var short40 = new HomeRowViewModel(baseRow with { TodaySessionCount = 2, TodaySessionSeconds = 40 * 60 }, 0,
                 new FakeHabitNodeService(), new FakePurgeService());
-            short40.KeyFigureText.Should().Be("2 · 40m");
+            short40.KeyFigureText.Should().Be("2 · 40 min");
+
+            var secs14 = new HomeRowViewModel(baseRow with { TodaySessionCount = 1, TodaySessionSeconds = 14 }, 0,
+                new FakeHabitNodeService(), new FakePurgeService());
+            secs14.KeyFigureText.Should().Be("1 · 14 s");
 
             var clock = new FakeClock(new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
             var startMs = clock.UtcNowMs;

@@ -26,7 +26,7 @@ public sealed record SessionRowViewModel(
     TimeOnly InitialTime,
     bool IsTimed)
 {
-    /// <summary>Quello che legge l'accessibilità per la riga (TEL5-22): «2. 12:13–12:43 · 30:00».</summary>
+    /// <summary>Quello che legge l'accessibilità per la riga (TEL5-22): «2. 12:13–12:43 · 30 min».</summary>
     public string AccessibleName => $"{Number}. {TimeRangeText} · {DurationText}";
 }
 
@@ -221,7 +221,7 @@ public sealed partial class SessionListViewModel : ObservableObject, IDisposable
             : DayText.Time(initialTime);
         var needsDuration = c.DurationSeconds is null;
         var durationText = c.DurationSeconds is { } sec
-            ? DurationFormat.Format(sec)
+            ? DurationFormat.FormatWords(sec)
             : Strings.Sessions_AddDuration;
         return new SessionRowViewModel(
             c.Id,

@@ -21,8 +21,8 @@ public class DaySummaryFormatterTests
 
     [Fact]
     public void A_duration_text_replaces_the_bare_number_for_a_unitless_duration_counter()
-        // 720 raw seconds with nothing to convert into: the strip must read "12:00", not "720" (W23-VF2).
-        => DaySummaryFormatter.Label(HabitType.Counter, 720m, null, null, "12:00").Should().Be("12:00");
+        // 720 raw seconds with nothing to convert into: the strip must read "12 min", not "720" (W23-VF2, TEL5-19).
+        => DaySummaryFormatter.Label(HabitType.Counter, 720m, null, null, "12 min").Should().Be("12 min");
 
     [Fact]
     public void A_duration_text_does_not_resurrect_an_empty_day()

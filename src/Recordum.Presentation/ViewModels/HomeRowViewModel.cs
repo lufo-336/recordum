@@ -459,7 +459,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
             : string.Create(inv, $"● {m}:{s:00}");
     }
 
-    /// <summary>Il riassunto corto della riga Home (mockup R1, Task 5): «3 · 4h10», «2 · 40m», «1», «0». A 360 px la forma
+    /// <summary>Il riassunto corto della riga Home (mockup R1, Task 5; TEL5-19): «3 · 4 h 10», «2 · 40 min», «1 · 14 s», «1», «0». A 360 px la forma
     /// lunga di <see cref="FormatSessionsSummary"/> schiacciava il nome e spingeva ▶/■ fuori dallo schermo.</summary>
     internal static string FormatSessionsCompact(int count, long totalSeconds)
     {
@@ -468,8 +468,8 @@ public sealed partial class HomeRowViewModel : ObservableObject
         if (totalSeconds <= 0) return count.ToString(inv);
         long h = totalSeconds / 3600, m = totalSeconds % 3600 / 60;
         var duration = h > 0
-            ? string.Create(inv, $"{h}h{m:00}")
-            : m > 0 ? string.Create(inv, $"{m}m") : string.Create(inv, $"{totalSeconds}s");
+            ? (m > 0 ? string.Create(inv, $"{h} h {m:00}") : string.Create(inv, $"{h} h"))
+            : m > 0 ? string.Create(inv, $"{m} min") : string.Create(inv, $"{totalSeconds} s");
         return string.Create(inv, $"{count} · {duration}");
     }
 

@@ -18,6 +18,6 @@ public static class CounterTotalDisplay
     {
         if (!isDurationMetric || SecondsDisplay.IsTimeUnit(unitCode)) return null;
         if (total < 0 || total > int.MaxValue) return null;
-        return DurationFormat.Format((int)total);
+        return DurationFormat.FormatWords((int)total);
     }
 }

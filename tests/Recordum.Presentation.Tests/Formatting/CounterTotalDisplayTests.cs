@@ -10,9 +10,9 @@ public class CounterTotalDisplayTests
     public void A_duration_total_with_no_time_unit_reads_as_a_duration_not_as_bare_seconds()
     {
         // 12 minutes stored as 720 seconds on a metric with no unit: the records list already shows
-        // "12:00", so the total must agree instead of printing the raw second count (W23-VF2).
+        // "12 min", so the total must agree instead of printing the raw second count (W23-VF2, TEL5-19).
         CounterTotalDisplay.AsRawDuration(isDurationMetric: true, unitCode: null, total: 720m)
-            .Should().Be("12:00");
+            .Should().Be("12 min");
     }
 
     [Fact]
@@ -20,7 +20,7 @@ public class CounterTotalDisplayTests
     {
         // "km" cannot convert seconds, so the stored total is still raw seconds.
         CounterTotalDisplay.AsRawDuration(isDurationMetric: true, unitCode: "km", total: 43200m)
-            .Should().Be("12:00:00");
+            .Should().Be("12 h");
     }
 
     [Fact]

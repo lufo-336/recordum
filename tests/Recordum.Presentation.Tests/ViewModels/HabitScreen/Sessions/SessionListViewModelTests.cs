@@ -62,7 +62,7 @@ public class SessionListViewModelTests
             sut.Rows[1].Number.Should().Be(2);
             sut.Rows[1].TimeRangeText.Should().Be("14:05–16:20");
             sut.Rows[1].NeedsDuration.Should().BeFalse();
-            sut.Rows[1].DurationText.Should().Be("2:15:00");
+            sut.Rows[1].DurationText.Should().Be("2 h 15 min");
 
             sut.SummaryText.Should().Be("2 sessioni · 2 h 15 min");
         }

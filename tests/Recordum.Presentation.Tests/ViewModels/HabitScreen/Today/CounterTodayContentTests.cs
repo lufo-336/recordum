@@ -75,7 +75,7 @@ public class CounterTodayContentTests
         var (sut, completions, metrics, _, _, node) = NewSut();
         var today = DateOnly.FromDateTime(Now.UtcDateTime);
         // No UnitOfMeasureId: nothing to convert into, so the stored sum stays 720 raw seconds. The
-        // records list already reads that as "12:00" — the total must agree (W23-VF2).
+        // records list already reads that as "12 min" — the total must agree (W23-VF2, TEL5-19).
         var metric = new MetricDefinition
         { Id = Guid.NewGuid(), HabitNodeId = node.Id, SortOrder = 0, Type = MetricType.Seconds, Name = "Tempo" };
         metrics.Store[metric.Id] = metric;
@@ -83,7 +83,7 @@ public class CounterTodayContentTests
 
         await sut.LoadAsync(node, DayBoundary.Utc);
 
-        sut.TodayTotalDisplay.Should().Be("12:00");
+        sut.TodayTotalDisplay.Should().Be("12 min");
     }
 
     [Fact]

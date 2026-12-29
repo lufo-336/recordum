@@ -131,4 +131,21 @@ public class HabitColorsTests
         }
         finally { window.Close(); }
     }
+
+    [Fact]
+    public void IsGray_identifies_only_the_palette_grays_neutral_defaults_and_their_shades()
+    {
+        var paletteGrays = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "#6B7280", "#4B5563", "#9A8F80" };
+        foreach (var hex in Recordum.UI.Controls.ColorSwatchPicker.Palette)
+        {
+            Assert.Equal(paletteGrays.Contains(hex), HabitColors.IsGray(Color.Parse(hex)));
+        }
+
+        foreach (var gray in paletteGrays.Concat(["#808080", "#000000", "#FFFFFF"]))
+        {
+            Assert.True(HabitColors.IsGray(Color.Parse(gray)), gray);
+            foreach (var shade in Recordum.Presentation.Services.ShadeRamp.For(gray))
+                Assert.True(HabitColors.IsGray(Color.Parse(shade)), $"{gray} -> {shade}");
+        }
+    }
 }

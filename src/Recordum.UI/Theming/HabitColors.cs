@@ -59,6 +59,13 @@ public static class HabitColors
         return 1.05 / (l + 0.05) >= (l + 0.05) / 0.0615 ? Colors.White : Color.FromRgb(0x1B, 0x1B, 0x1A);
     }
 
+    /// <summary>Un colore senza tinta (i tre grigi della palette, #808080 di serie e le loro tonalità): un pulsante pieno in questo
+    /// colore sembra spento (TEL5-24).</summary>
+    public static bool IsGray(Color habit) =>
+        Math.Max(habit.R, Math.Max(habit.G, habit.B)) - Math.Min(habit.R, Math.Min(habit.G, habit.B)) < MaxGrayChroma;
+
+    private const int MaxGrayChroma = 36;
+
     /// <summary>Luminanza relativa sRGB (WCAG 2).</summary>
     private static double Luminance(Color c) => 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
 

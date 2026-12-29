@@ -260,7 +260,7 @@ public class PhoneHomeSessionRowTests
                 .Should().BeSameAs(playIcon);
             var summaryBlock = KeyFigureOf(s.Window, id);
             summaryBlock.Classes.Should().NotContain("live").And.NotContain("zero");
-            summaryBlock.Text.Should().Be("1 · 2m");
+            summaryBlock.Text.Should().Be("1 · 2 min");
         }
         finally
         {
