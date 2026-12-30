@@ -34,21 +34,22 @@ Solo in Configura, e nell'anteprima anche creando: descrizione, tag, valore e st
 note, obiettivo del gruppo. Restano nascosti, per la decisione del 2026-12-24 (dopo la 1.0): tolleranza, timer di riposo, richiesta automatica, conto alla
 rovescia. Nel database senza effetto: secondi obiettivo, priorità, completamento rapido, abitudine bloccata, ripetizioni della sessione, condivisione con l'AI.
 
-**I pulsanti si scelgono** (autore, 2026-12-30): nella prima anteprima «Inizia», «+ a mano» e «+1» comparivano da soli quando un'abitudine aveva un solo Tempo
-fuori dai blocchi e «più volte al giorno». All'autore non piace che un comando compaia all'improvviso per condizioni nascoste. Ora sono pezzi come gli
-elementi, nella sezione «Come lo segni»:
+**Niente comandi che compaiono da soli** (autore, 2026-12-30): nella prima anteprima «Inizia», «+ a mano» e «+1» apparivano per condizioni nascoste. Il
+rimedio provato subito dopo, un catalogo di pulsanti da aggiungere a mano (è ancora dentro `prova.html`), l'autore l'ha **scartato**: divideva in due la stessa
+cosa («Tempo» e «Inizia») e gonfiava il creatore.
 
-- **Registra** (campi visibili subito, o aperti quando si preme), **+1** (col «−1» accanto, se si vuole), **Inizia** (quando si ferma chiede il resto, o
-  registra subito), **Quantità pronta** («+10 pagine»: registra subito, o si somma nel campo), **Tocca il valore** (di una scala).
-- La pagina mostra solo quelli scelti, nell'ordine scelto; il primo è quello grande. Ognuno può avere un nome suo. Sulla riga in Home ne vanno al massimo due.
-- Un pulsante che ora non si può mettere resta in elenco e dice perché. Se si toglie l'elemento che un pulsante usa, il pulsante va via e un avviso lo dice,
-  con «Annulla».
-- «Quante volte» e i blocchi non cambiano più i pulsanti. La stessa regola vale per il resto: «Ricomincia da oggi» si vede sempre, spento e spiegato quando non
-  serve, e il cronometro accanto a un campo Tempo si può togliere.
+**La regola accettata** (autore, 2026-12-30): quello che si aggiunge è quello che si vede, sempre uguale; una scelta che si può fare usando l'abitudine non sta
+nel creatore. Il passo successivo, chiesto da lui: partire da **che cosa** si segna (fatto o no, un numero, un testo) e da lì proporre il come, senza buttare
+funzioni e senza perdere i legami fra valore, unità e abitudine, che servono a grafici ed esportazioni. La mappa proposta, **da confermare**, è
+`docs/design/2026-12-30-creatore-mockups/mappa.html`. Dal codice, i punti in cui i dati di oggi non la reggono:
 
-I dati di oggi non hanno un posto per i pulsanti di un'abitudine: dove salvarli lo decide la spec.
+- «+1» crea una registrazione senza valore: niente numero né unità (`CounterQuickActionHandler`).
+- Il tempo sta in due posti: `Completion.DurationSeconds` (sessioni) e `CompletionValue.ValueSeconds` (campo Tempo).
+- Il testo sta in tre posti: `Note.BodyMd`, `CompletionValue.ValueText`, `Completion.Notes`.
+- Di un'unità inventata non si sa se i valori si sommano o si leggono (`MeasureNature.Both`): va chiesto quando la si crea.
+- I blocchi non ci sono: solo `SeriesIndex`.
 
-Proposte di Claude dentro la prova, **da confermare**: i cinque pulsanti qui sopra e il massimo di due in Home; niente blocchi dentro blocchi; un blocco salvato si riusa come copia; un blocco si può staccare e
+Proposte di Claude dentro la prova, **da confermare**: niente blocchi dentro blocchi; un blocco salvato si riusa come copia; un blocco si può staccare e
 diventa un'abitudine del gruppo; il testo può stare con gli altri elementi (oggi fa un diario a parte); «da quando ho smesso» resta da solo, e il creatore lo
 mette in un'abitudine accanto; aggiungendo una seconda abitudine nasce il gruppo; togliere un elemento non cancella i valori già registrati (oggi l'app li
 cancella); «a intervalli» = un'opzione del Tempo.

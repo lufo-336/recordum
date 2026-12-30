@@ -1,0 +1,47 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recordum — che cosa segni, e come</title><style>
+:root{--bg:#F4F3F1;--pane:#fff;--ink:#1E1E1C;--mut:#64625D;--line:#DDDAD4;--fld:#C9C5BD;--a:#2F7FC1;--b:#5F9A3C;--c:#A352A8;--ok:#3B7A2A;--no:#9A5B00}
+@media(prefers-color-scheme:dark){:root{--bg:#1A1A18;--pane:#232321;--ink:#ECEAE5;--mut:#A8A49B;--line:#3A3935;--fld:#55534D;--ok:#8CC97A;--no:#E9B45C}}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--ink);font:15px/1.45 Inter,-apple-system,"Segoe UI",sans-serif;padding:32px 24px 64px}main{max-width:1240px;margin:0 auto}
+h1{font-size:26px;letter-spacing:-.01em;margin-bottom:4px}h2{font-size:18px;margin:52px 0 4px}h3{font-size:16px}h4{font-size:14.5px}p,small{color:var(--mut)}small{font-size:13px;display:block}.lead{max-width:70ch}
+.root{width:max-content;margin:26px auto 0;padding:11px 22px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;font-size:17px}
+.stem{width:2px;height:22px;background:var(--fld);margin:0 auto}
+.tree{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,3.5fr) minmax(210px,1.15fr);gap:18px;position:relative;padding-top:22px}
+.br{position:relative;border:1.5px solid var(--k);border-radius:12px;background:var(--pane);padding:14px 16px 16px}
+.br:before{content:"";position:absolute;top:-24px;left:50%;height:22px;width:2px;background:var(--fld)}.br:after{content:"";position:absolute;top:-24px;height:2px;background:var(--fld);left:-10px;right:-10px}.br:first-child:after{left:50%}.br:last-child:after{right:50%}
+.br>h3{color:var(--k)}.sub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}.card{border:1px solid var(--line);border-radius:9px;padding:11px 12px 12px;background:var(--bg)}.card small,.br>small{margin:2px 0 10px}
+.way{border-top:1px solid var(--line);padding-top:9px;margin-top:10px}.way b{font-weight:500;font-size:13px;display:block;margin-bottom:6px}
+.m{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.m i{font-style:normal;border:1px solid var(--fld);background:var(--pane);border-radius:7px;min-width:34px;height:34px;display:inline-grid;place-items:center;padding:0 9px;font-weight:600;font-variant-numeric:tabular-nums}.m i.f{background:var(--k);color:#fff;border-color:var(--k)}.m i.wide{flex:1;justify-content:start;font-weight:400;color:var(--mut);min-width:90px}.m span{font-size:13.5px;color:var(--mut)}.m svg,.st svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ex{font-size:13px;margin-top:10px;color:var(--mut)}.ex b{font-weight:500;color:var(--ink)}
+.nest{display:grid;grid-template-columns:1fr 26px 1.3fr 26px 1.2fr 26px 1fr;align-items:center;margin-top:16px}.nest>div{border:1px solid var(--line);background:var(--pane);border-radius:10px;padding:12px 14px;height:100%}.nest>span{text-align:center;color:var(--mut)}
+.rec{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 10px}.rec div{border:1.5px solid var(--fld);border-radius:10px;background:var(--pane);padding:9px 15px;flex:1;min-width:150px}.rec b{font-size:19px;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:14px}.box{border:1px solid var(--line);border-radius:12px;background:var(--pane);padding:14px 18px}.box li{margin:8px 0}.box ul{padding-left:18px;margin-top:4px}.box li small{margin-top:1px}
+table{width:100%;border-collapse:collapse;margin-top:14px;background:var(--pane);border:1px solid var(--line);border-radius:12px;overflow:hidden}td,th{text-align:left;padding:10px 16px;border-top:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:500;border:0}td:first-child{white-space:nowrap;font-weight:500}.ok{color:var(--ok)}.no{color:var(--no)}
+@media(max-width:900px){.tree,.sub,.two,.nest{grid-template-columns:1fr}.br:before,.br:after,.nest>span{display:none}td:first-child{white-space:normal}}
+</style></head><body><main>
+<h1>Che cosa segni, e come</h1><p class="lead">Si parte da che cosa, e il come viene da sé. Le caselle qui sotto sono quelle che vedresti nella pagina dell’abitudine.</p>
+<div class="root">Che cosa vuoi segnare?</div><div class="stem"></div>
+<div class="tree">
+<section class="br" style="--k:var(--b)"><h3>Se l’ho fatto</h3><small>Sì o no. Non aggiungi niente: ogni abitudine parte da qui.</small><div class="m"><i class="f">Fatto</i></div><p class="ex"><b>Stretching</b>. Se poi aggiungi un numero o un testo, il «fatto» resta sottinteso: se c’è una registrazione, l’hai fatto.</p></section>
+<section class="br" style="--k:var(--a)"><h3>Un numero</h3><small>Ha un’unità, o una scala: dell’app o tua.</small><div class="sub">
+<div class="card"><h4>Quantità</h4><small>kg, km, pagine, flessioni, o un’unità che inventi tu.</small><div class="m"><i>23</i><span>pagine</span></div><p class="ex">La scrivi. <b>Lettura</b>, <b>Corsa</b></p><div class="way"><b>oppure la conti, una alla volta</b><div class="m"><i>−</i><i>3</i><i class="f">+1</i><span>bicchieri</span></div><p class="ex"><b>Bicchieri d’acqua</b></p></div></div>
+<div class="card"><h4>Tempo</h4><small>Secondi, minuti, ore.</small><div class="m"><i>45</i><span>min</span><i class="f"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></svg></i></div><p class="ex">Lo scrivi o premi ▶: decidi ogni volta, non quando crei. <b>Alan Wake II</b></p><div class="way"><b>oppure corre da solo, da una data</b><div class="m"><i>12 g 4 h</i></div><p class="ex"><b>Senza fumo</b></p></div></div>
+<div class="card"><h4>Voto</h4><small>Un numero con un inizio, una fine e dei nomi: umore, dolore, sonno.</small><div class="m"><i>1</i><i>2</i><i>3</i><i class="f">4</i><i>5</i></div><p class="ex">Tocchi il valore. <b>Umore</b>: 4, buono</p></div>
+</div></section>
+<section class="br" style="--k:var(--c)"><h3>Un testo</h3><small>Una casella sola, che si allarga quanto serve. Le foto si possono sempre aggiungere.</small><div class="m"><i class="wide">Capitolo 9</i><i><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></i></div><p class="ex">Nota veloce, nota con foto e diario sono la stessa cosa a tre grandezze. <b>Pasti</b>, <b>Diario</b></p></section>
+</div>
+<h2>Come si mettono insieme</h2><p>Ognuno costruisce come vuole. L’unico limite: niente blocchi dentro blocchi.</p>
+<div class="nest"><div><h4>Elemento</h4><small>una cosa da segnare</small><p class="ex"><b>Peso</b>, in kg</p></div><span>→</span><div><h4>Blocco</h4><small>più elementi che si ripetono insieme</small><p class="ex"><b>Serie</b>: peso + ripetizioni</p></div><span>→</span><div><h4>Abitudine</h4><small>elementi e blocchi, con le sue regole</small><p class="ex"><b>Panca</b>: lunedì, mercoledì, venerdì</p></div><span>→</span><div><h4>Gruppo</h4><small>più abitudini</small><p class="ex"><b>Allenamento</b></p></div></div>
+<h2>Che cosa resta scritto</h2><p>Ogni valore porta con sé i suoi legami. Finché ci sono tutti e quattro, i grafici possono incrociare qualunque cosa.</p>
+<div class="rec"><div><b>23</b><small>il valore</small></div><div><b>pagine</b><small>l’unità, la stessa per tutte le abitudini che la usano</small></div><div><b>Lettura</b><small>l’abitudine, con elemento, blocco, gruppo e tag</small></div><div><b>30 dic, 22:40</b><small>quando</small></div></div>
+<div class="two"><div class="box"><h4>Che cosa si può chiedere</h4><ul><li>Com’è l’umore quando dormo meno di 6 ore?<small>due abitudini, stesso giorno</small></li><li>Quanti minuti in tutto, fra Corsa e Alan Wake II?<small>abitudini diverse, stessa unità</small></li><li>Quanto peso sollevo in Panca, mese per mese?<small>dentro un blocco che si ripete</small></li></ul></div>
+<div class="box"><h4>Una cosa che i grafici devono sapere</h4><p style="margin-top:6px">Le pagine <b>si sommano</b>: 10 + 13 = 23. L’umore, la pressione, il peso del corpo <b>si leggono</b>: 4 + 3 non è 7, conta l’ultimo valore o la media.</p><p style="margin-top:8px">Per le unità dell’app lo decide l’app. Per una tua serve una domanda sola, quando la crei: «si somma o si legge?».</p></div></div>
+<h2>Quanto ne abbiamo già</h2><p>Controllato sul codice e sul database di oggi.</p>
+<table><tr><th>Che cosa</th><th>Oggi</th><th>Da fare</th></tr>
+<tr><td>Legame fra valore, elemento, abitudine e unità</td><td class="ok">C’è</td><td>Niente: è già la forma giusta</td></tr>
+<tr><td>Unità e scale tue, riusabili</td><td class="ok">Ci sono, condivise fra le abitudini</td><td>Aggiungere «si somma o si legge?»: oggi l’app non lo sa e propone tutti e due</td></tr>
+<tr><td>Grafico con abitudini diverse</td><td class="ok">C’è, sul computer</td><td>Gli incroci veri («umore quando dormo poco») sono previsti dopo la 1.0</td></tr>
+<tr><td>«+1»</td><td class="no">Segna «una volta», senza numero né unità</td><td>Scrivere un valore vero: 1 bicchiere</td></tr>
+<tr><td>Tempo</td><td class="no">Sta in due posti: le sessioni da una parte, il campo Tempo dall’altra</td><td>Un posto solo, scritto o cronometrato</td></tr>
+<tr><td>Testo</td><td class="no">Sta in tre posti: note, campo di testo, nota della registrazione</td><td>Decidere nella spec come ricondurlo a uno</td></tr>
+<tr><td>Blocchi</td><td class="no">Non ci sono: solo serie numerate, una per abitudine</td><td>Aggiungerli</td></tr></table>
+</main></body></html>
