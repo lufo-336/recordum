@@ -13,13 +13,18 @@
 
 Il creatore ha già tutte le funzioni che servono: il problema è come stanno insieme. Il ridisegno si decide coi mockup.
 
-**2026-12-30**: fra modulo, frase e lavagna (`docs/design/2026-12-30-creatore-mockups/mockup.html`) l'autore vuole esplorare **modulo + frase**; la frase
-è utile ma difficile da fare bene. In `modulo-e-frase.html`,
-stessa cartella, ha scelto la **2, la frase che riassume tutto**, coi doppioni: cambiare un punto sotto e vederlo cambiare nella frase fa capire che
-cosa si sta facendo. `simulazione.html` la prova dall'inizio alla fine: si crea, si apre la pagina dell'abitudine e si compila. Provandola coi
-manubri l'autore ha chiesto i **blocchi**: un insieme di elementi che si ripete (una serie = peso + ripetizioni, diversi ogni volta), riutilizzabile.
-Prova in `blocchi.html`. Limiti proposti da Claude, da confermare: un blocco solo per abitudine, mai blocchi dentro blocchi, riuso come copia. I dati
-lo reggono già: una registrazione contiene più serie (`CompletionValue.SeriesIndex`); manca dire quali elementi stanno dentro il blocco.
+**2026-12-30**, sui mockup (quello corrente è `docs/design/2026-12-30-creatore-mockups/prova.html`; i precedenti sono nella storia, commit `af32ab27`):
+
+- **Modulo + frase**: la frase riassume tutta l'abitudine anche se ripete quello che si vede sotto, e la parola che cambia si evidenzia: fa capire
+  che cosa si sta facendo. La versione senza doppioni è stata scartata.
+- **Blocchi**: un insieme di elementi che si ripete (una serie = peso + ripetizioni, diversi ogni volta), riutilizzabile.
+- **Più blocchi nella stessa abitudine**, mescolati con elementi sciolti. Il rischio che un'abitudine diventi quasi un gruppo è accettato: la scelta
+  sta all'utente.
+
+Proposte di Claude dentro la prova, **da confermare**: niente blocchi dentro blocchi; un blocco salvato si riusa come copia; un blocco si può staccare e
+diventa un'abitudine del gruppo; il testo può stare con gli altri elementi (oggi fa un diario a parte); «da quando ho smesso» resta da solo.
+
+I dati reggono già più serie per registrazione (`CompletionValue.SeriesIndex`). Mancano: a quale blocco appartiene un elemento, e l'elenco dei blocchi salvati.
 
 ## 1. Come funziona
 
