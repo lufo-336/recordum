@@ -14,7 +14,7 @@
 Il creatore ha già tutte le funzioni che servono: il problema è come stanno insieme. Il ridisegno si decide coi mockup.
 
 **2026-12-30**: fra modulo, frase e lavagna (`docs/design/2026-12-30-creatore-mockups/mockup.html`) l'autore vuole esplorare **modulo + frase**; la frase
-è utile ma difficile da fare bene. Due versioni in `modulo-e-frase.html`, nella stessa cartella: la frase dice solo le regole, o riassume tutto. Da scegliere.
+è utile ma difficile da fare bene. In `modulo-e-frase.html`, stessa cartella, l'autore preferisce la **2, la frase che riassume tutto**; la 3 è la 2 senza doppioni (proposta di Claude, da confermare).
 
 ## 1. Come funziona
 

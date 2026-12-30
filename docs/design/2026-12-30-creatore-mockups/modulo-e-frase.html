@@ -67,14 +67,15 @@ const el=(k,n,u,v,x={})=>({k,n,u,v,...x}),D0={q:['','2'],t:['min','30'],s:['','3
 const hb=(n,c,i,e,more,when,goal,home=0)=>({n,c,i,e,more,when,goal,home});
 const CASE={al:()=>({g:'Allenamento',min:1,h:[hb('Pesi','#2f7fc1','db',[el('q','Peso','kg','60',{nosum:1}),el('q','Ripetizioni','','10')],true,{k:'days',d:[0,2,4]},null,1),hb('Corsa','#4d8f3a','ac',[el('q','Distanza','km','5,2'),el('t','Durata','min','31',{ch:1})],false,{k:'free'},{n:15,m:0,p:'w'}),hb("Com'è andata",'#b8722c','s',[el('s','Fatica','','3 / 5')],false,{k:'daily'},null)]}),
 gi:()=>({g:'La mia giornata',min:2,h:[hb('Acqua','#2b8a94','q',[],true,{k:'daily'},{n:8,m:-1,p:'d'}),hb('Diario','#7a5ea8','x',[el('x','Testo','','…')],false,{k:'daily'},null),hb('Senza fumo','#b4483c','o',[el('o','Da quando ho smesso','','12 g 4 h')],false,{k:'daily'},null)]})};
-let P={v:'2',lang:'it',dark:false,used:false,cs:'al'},S,U;
-const H=location.hash;if(H.includes('1'))P.v='1';if(H.includes('en'))P.lang='en';if(H.includes('d'))P.dark=true;if(H.includes('g'))P.cs='gi';
+let P={v:'3',lang:'it',dark:false,used:false,cs:'al'},S,U;
+const H=location.hash;if(H.includes('1'))P.v='1';if(H.includes('3'))P.v='3';if(H.includes('en'))P.lang='en';if(H.includes('d'))P.dark=true;if(H.includes('g'))P.cs='gi';
 const start=()=>{S=CASE[P.cs]();U={cur:0,open:null,slot:null,msg:'',undo:null}};start();
 const L=()=>TX[P.lang],alone=k=>k=='x'||k=='o',cur=()=>S.h[U.cur];
 const whenT=w=>w.k=='daily'?L().daily:w.k=='free'?L().free:w.k=='week'?L().week(w.n):w.d.map(d=>L().days[d]).join(', ');
 const mName=(h,m)=>m<0||!h.e[m]?L().times:(h.e[m].u||h.e[m].n.toLowerCase());
 const goalT=h=>h.goal?`${h.goal.n} ${mName(h,h.goal.m)} ${L().per[h.goal.p]}`:'';
 const homeV=h=>{const e=h.e[h.home]||h.e[0];return e?e.v+(e.u?' '+e.u:''):h.more?'2':'✓'.replace('✓',P.lang=='it'?'fatto':'done')};
+const MAX=3,moreE=n=>P.lang=='it'?(n==1?'un altro':'altri '+n):(n==1?'one more':n+' more'),andW=()=>P.lang=='it'?' e ':' and ';
 const F={
 sel(i){U.cur=i;U.open=U.slot=null;U.msg='';},open(j){U.open=U.open===j?null:j;U.slot=null},slot(s){U.slot=U.slot===s?null:s;U.open=null},
 add(k){const h=cur(),b=JSON.stringify(S),e=el(k,L()[k],...D0[k]);U.msg='';U.slot=null;if(h.e.length&&(alone(k)||alone(h.e[0].k))){S.h.splice(U.cur+1,0,hb(L()[k],'#7a5ea8',k,[e],false,{k:'daily'},null));U.cur++;U.undo=b;U.msg=L().alone(alone(k)?L()[k]:h.n);U.open=null}else{h.e.push(e);U.open=h.e.length-1}},
@@ -100,7 +101,8 @@ const msg=()=>U.msg?`<div class="msg"><span style="flex:1">${esc(U.msg)}</span><
 function main(){const l=L(),h=cur();
 if(U.cur<0)return `<div class="main"><div class="nm">${esc(S.g)}</div><h3>${l.rules}</h3><p class="rule">${l.done} <button class="w" onclick="S.min=S.min%S.h.length+1;draw()">${l.ofn(S.min)}</button> ${l.day}.</p></div>`;
 if(P.v=='2')return `<div class="main">${msg()}${idn()}${mod()}<h3>${l.rules}</h3><p class="rule">${rules()}</p>${pop()}</div>`;
-const o=h.e[0]?.k=='o',full=(o?'':h.e.length?`${l.each} ${h.e.map((e,j)=>`<button class="w ${U.open===j?'on':''}" onclick="go('open',${j})">${esc(e.n.toLowerCase())}${e.u?' ('+esc(e.u)+')':''}</button>`).join(', ')}. `:(h.more?l.tap:l.chk)+' ')+rules();
+const o=h.e[0]?.k=='o',full=(o?'':h.e.length?`${l.each} ${(P.v=='3'&&h.e.length>MAX+1?h.e.slice(0,MAX):h.e).map((e,j)=>`<button class="w ${U.open===j?'on':''}" onclick="go('open',${j})">${esc(e.n.toLowerCase())}${e.u?' ('+esc(e.u)+')':''}</button>`).join(', ')}${P.v=='3'&&h.e.length>MAX+1?andW()+moreE(h.e.length-MAX):''}. `:(h.more?l.tap:l.chk)+' ')+rules();
+if(P.v=='3')return `<div class="main">${msg()}${idn()}<p class="rule" style="margin-top:12px">${full}</p>${pop()}${mod()}</div>`;
 const ln=(s,k,v)=>`<button class="line ${U.slot==s?'on':''}" onclick="go('${s=='goal'&&!h.goal?'goal':'slot'}',${s=='goal'&&!h.goal?'true':`'${s}'`})"><span>${k}</span><span>${esc(v)}</span></button>${U.slot==s?pop():''}`;
 return `<div class="main">${msg()}${idn()}<p class="rule" style="margin-top:12px">${full}</p>${mod()}${o?'':`<h3>${l.rest}</h3>${ln('more',l.hm,h.more?l.many:l.once)}${ln('when',l.wh,whenT(h.when))}${ln('goal',l.gl,goalT(h)||l.none)}`}</div>`}
 function win(p){const l=L(),list=`<button class="${U.cur<0?'on':''}" onclick="go('sel',-1)" style="font-weight:600">${esc(S.g)}</button>`+S.h.map((x,n)=>`<button class="${n==U.cur?'on':''}" style="--c:${x.c}" onclick="go('sel',${n})"><i class="dot"></i>${esc(x.n)}</button>`).join('')+`<button class="muted" onclick="go('nw')">${ic('plus')}${l.add}</button>`;
@@ -109,7 +111,7 @@ return (p?`<div class="chips">${list}</div><div class="body" style="display:bloc
 const $=i=>document.getElementById(i);
 function draw(){document.body.className=P.dark?'dark':'';const s=[['#pc .main'],['#ph .body']].map(x=>document.querySelector(x[0])?.scrollTop||0);$('pc').innerHTML=win(false);$('ph').innerHTML=win(true);document.querySelector('#pc .main').scrollTop=s[0];document.querySelector('#ph .body').scrollTop=s[1];
 $('ttl').textContent='Il creatore: modulo e frase insieme';const b=(on,f,x)=>`<button class="${on?'on':''}" onclick="${f};draw()">${x}</button>`;
-$('tabs').innerHTML=b(P.v=='2',"P.v='2'",'1 · La frase per le regole')+b(P.v=='1',"P.v='1'",'2 · La frase che riassume tutto')+'<span class="sp"></span>'+b(0,"P.cs=P.cs=='al'?'gi':'al';start()",P.cs=='al'?'Esempio: Allenamento':'Esempio: La mia giornata')+b(P.used,"P.used=!P.used",'Già in uso')+b(0,"P.lang=P.lang=='it'?'en':'it'",P.lang=='it'?'English':'Italiano')+b(0,"P.dark=!P.dark",P.dark?'Chiaro':'Scuro')+b(0,"start()",'Ricomincia');
-$('idea').textContent=P.v=='2'?'Il modulo dice che cosa compili, la frase dice le regole: quante volte, quando conta, a che cosa punti. Ogni cosa sta in un posto solo.':'In testa una frase racconta tutta l’abitudine; toccando una parola si apre il pezzo corrispondente più sotto. Ogni cosa si legge due volte: nella frase e nel suo posto.'}
-if(H.includes('x'))F.add('x');if(H.includes('o'))F.open(1);if(H.includes('w'))F.slot('when');draw();
+$('tabs').innerHTML=b(P.v=='2',"P.v='2'",'1 · La frase per le regole')+b(P.v=='1',"P.v='1'",'2 · La frase che riassume tutto')+b(P.v=='3',"P.v='3'",'3 · La 2 senza doppioni')+'<span class="sp"></span>'+b(0,"P.cs=P.cs=='al'?'gi':'al';start()",P.cs=='al'?'Esempio: Allenamento':'Esempio: La mia giornata')+b(P.used,"P.used=!P.used",'Già in uso')+b(0,"P.lang=P.lang=='it'?'en':'it'",P.lang=='it'?'English':'Italiano')+b(0,"P.dark=!P.dark",P.dark?'Chiaro':'Scuro')+b(0,"start()",'Ricomincia');
+$('idea').textContent=P.v=='3'?'La frase in testa racconta tutta l’abitudine. Quante volte, quando e obiettivo si cambiano solo lì; un elemento si apre nel modulo, appena sotto. Con molti elementi la frase si accorcia.':P.v=='2'?'Il modulo dice che cosa compili, la frase dice le regole: quante volte, quando conta, a che cosa punti. Ogni cosa sta in un posto solo.':'In testa una frase racconta tutta l’abitudine; toccando una parola si apre il pezzo corrispondente più sotto. Ogni cosa si legge due volte: nella frase e nel suo posto.'}
+if(H.includes('x'))F.add('x');if(H.includes('o'))F.open(1);if(H.includes('w'))F.slot('when');if(H.includes('m')){F.add('t');F.add('s');F.add('q');U.open=null}draw();
 </script></body></html>
