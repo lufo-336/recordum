@@ -34,10 +34,24 @@ Solo in Configura, e nell'anteprima anche creando: descrizione, tag, valore e st
 note, obiettivo del gruppo. Restano nascosti, per la decisione del 2026-12-24 (dopo la 1.0): tolleranza, timer di riposo, richiesta automatica, conto alla
 rovescia. Nel database senza effetto: secondi obiettivo, priorità, completamento rapido, abitudine bloccata, ripetizioni della sessione, condivisione con l'AI.
 
-Proposte di Claude dentro la prova, **da confermare**: niente blocchi dentro blocchi; un blocco salvato si riusa come copia; un blocco si può staccare e
+**I pulsanti si scelgono** (autore, 2026-12-30): nella prima anteprima «Inizia», «+ a mano» e «+1» comparivano da soli quando un'abitudine aveva un solo Tempo
+fuori dai blocchi e «più volte al giorno». All'autore non piace che un comando compaia all'improvviso per condizioni nascoste. Ora sono pezzi come gli
+elementi, nella sezione «Come lo segni»:
+
+- **Registra** (campi visibili subito, o aperti quando si preme), **+1** (col «−1» accanto, se si vuole), **Inizia** (quando si ferma chiede il resto, o
+  registra subito), **Quantità pronta** («+10 pagine»: registra subito, o si somma nel campo), **Tocca il valore** (di una scala).
+- La pagina mostra solo quelli scelti, nell'ordine scelto; il primo è quello grande. Ognuno può avere un nome suo. Sulla riga in Home ne vanno al massimo due.
+- Un pulsante che ora non si può mettere resta in elenco e dice perché. Se si toglie l'elemento che un pulsante usa, il pulsante va via e un avviso lo dice,
+  con «Annulla».
+- «Quante volte» e i blocchi non cambiano più i pulsanti. La stessa regola vale per il resto: «Ricomincia da oggi» si vede sempre, spento e spiegato quando non
+  serve, e il cronometro accanto a un campo Tempo si può togliere.
+
+I dati di oggi non hanno un posto per i pulsanti di un'abitudine: dove salvarli lo decide la spec.
+
+Proposte di Claude dentro la prova, **da confermare**: i cinque pulsanti qui sopra e il massimo di due in Home; niente blocchi dentro blocchi; un blocco salvato si riusa come copia; un blocco si può staccare e
 diventa un'abitudine del gruppo; il testo può stare con gli altri elementi (oggi fa un diario a parte); «da quando ho smesso» resta da solo, e il creatore lo
 mette in un'abitudine accanto; aggiungendo una seconda abitudine nasce il gruppo; togliere un elemento non cancella i valori già registrati (oggi l'app li
-cancella); «sessioni» = un Tempo che si segna più volte al giorno, «a intervalli» = un'opzione del Tempo.
+cancella); «a intervalli» = un'opzione del Tempo.
 
 I dati reggono già più serie per registrazione (`CompletionValue.SeriesIndex`). Mancano: a quale blocco appartiene un elemento, e l'elenco dei blocchi salvati.
 
