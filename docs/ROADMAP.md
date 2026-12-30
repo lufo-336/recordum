@@ -29,6 +29,12 @@
 - **Dati veri**: finché le sezioni 1 e 2 di `docs/CHECKLIST.md` non sono fatte, la voce Recordum del menu apre la
   cartella dati vera — **non avviarla**.
 
+### Il creatore, prima del resto (autore, 2026-12-29)
+
+È il cuore dell'app e oggi non si capisce come interagiscono i pezzi. Tre decisioni prese (il tipo non è un problema di chi crea, i gruppi fanno
+parte dell'esperienza, creatore e Configura in una schermata sola) e la mappa di com'è oggi stanno in `docs/manuali/creatore.md`. Prossimo
+passo: i mockup a confronto, poi la spec.
+
 ### Si riprende da qui: quel che manca alla 1.0
 
 L'autore (2026-12-23) vuole arrivare alla 1.0 sul computer **e** su Android, con attenzione e qualità. In quest'ordine,
@@ -89,9 +95,9 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
    - *Rami*: `unisci`, `unisci-spec`, `telefono-onda4` e `telefono-onda5` sono già per intero in `desktop-v1`;
      `telefono-onda5-task7-fix` e `spike/telefono-sonda` hanno commit loro, da guardare; `davide/test` è di un'altra persona.
    - *Storia*: 1733 commit. Tenerla com'è, o ripartire in pubblico da una storia nuova con quella intera in un archivio privato.
-   - *Documenti*: 239 file, 107 già in `docs/superpowers/archive/`, quasi tutti appunti di lavoro in italiano. Decidere che cosa resta
-     per chi arriva (in inglese, aggiornato) e che cosa va in archivio; togliere ciò che è superato (`docs/decisions/0001` sostiene
-     ancora WPF) e ciò che è personale.
+   - *Documenti*: riordinati il 2026-12-30 (branch `riordino-docs`): restano i piani aperti e le spec valide, il resto sta intero nel tag
+     `archivio-docs-2026-12-30` (`docs/README.md`). Resta da decidere che cosa serve a chi arriva (in inglese, aggiornato) e da togliere ciò
+     che è personale, anche dal tag.
    - *Pagina*: descrizione e argomenti, README con le immagini, come si contribuisce, come si segnala un problema di sicurezza; via le
      promesse su AI, marketplace dei plugin e server nostro (autore, 2026-12-24).
 6. **Verso il pubblico**: un numero di versione solo (oggi il computer dice 1.0.0, che è il valore di serie, e il telefono 0.4);
@@ -197,13 +203,12 @@ Si rilascia quando è vero tutto questo, verificato e non presunto:
 
 - Desktop verso la v1.0: piano `docs/superpowers/plans/2026-12-22-desktop-v1.md`, scelte numerate
   `docs/superpowers/plans/2026-12-22-desktop-v1-decisioni.md`
-- Telefono: spec `docs/superpowers/specs/2026-11-24-telefono-onde-4-5-design.md`, piani `2026-11-24-telefono-onda-4.md`,
-  `2026-12-04-telefono-onda-5.md` e `2026-12-11-sessioni-con-durata.md`; sonde `docs/design/2026-11-24-telefono-sonde.md`
-- "Unisci": spec `docs/superpowers/specs/2026-11-22-unisci-design.md`, piani `2026-11-22-unisci.md` e
-  `2026-11-24-unisci-ruling-21-24.md`; formato `docs/formats/sync-file.md`
+- Telefono: spec `docs/superpowers/specs/2026-11-24-telefono-onde-4-5-design.md`, piano `2026-12-04-telefono-onda-5.md`; sonde `docs/design/2026-11-24-telefono-sonde.md`
+- "Unisci": spec `docs/superpowers/specs/2026-11-22-unisci-design.md`, piano `2026-11-22-unisci.md`; formato `docs/formats/sync-file.md`
 - Revisione e percorso del 2026-11-10: `docs/superpowers/specs/2026-11-10-v1-ux-review-and-path-design.md`
 - Mockup: `docs/design/2026-11-10-giornata-mockups/`, `docs/design/2026-11-10-telefono-mockups/`
 - Direzione visiva: `docs/superpowers/specs/2026-10-28-ux-direction-design.md`
 - Revisione del 2026-09-25 (D1–D11, E1–E21): `docs/superpowers/specs/2026-09-25-avalonia-v1-plan-review.md`
-- Spec Avalonia: `docs/superpowers/specs/2026-09-10-avalonia-as-the-platform-design.md`
+- Com'è fatto oggi il creatore, e che cosa ha deciso l'autore: `docs/manuali/creatore.md`
+- Documenti archiviati (piani chiusi, spec superate): tag `archivio-docs-2026-12-30`, istruzioni in `docs/README.md`
 - Checklist: `docs/CHECKLIST.md` · Tracker: `docs/phase-4-issues.md` · Cronaca: `docs/MILESTONES.md`

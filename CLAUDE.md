@@ -1,7 +1,9 @@
 # Recordum — contesto per Claude Code
 
 > **Perché** esiste: `docs/PRODUCT.md`. **Dove siamo**: `docs/ROADMAP.md`. Questo file dice **come si lavora** qui: le
-> regole e le trappole già pagate. La cronaca delle sessioni sta in `docs/MILESTONES.md`, non qui.
+> regole e le trappole già pagate. La cronaca delle sessioni sta in `docs/MILESTONES.md`, non qui. **Com'è fatta oggi** una parte dell'app:
+> `docs/manuali/` (il creatore: `creatore.md`); chi la cambia aggiorna il manuale. Un documento citato che non c'è sta nel tag
+> `archivio-docs-2026-12-30` (`docs/README.md`).
 
 ## 1. Cos'è
 

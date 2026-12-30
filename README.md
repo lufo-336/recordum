@@ -125,8 +125,8 @@ Most of it is in Italian, the author's language; `ARCHITECTURE.md` is in English
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — how the pieces fit together (start here to read the code).
 - [`docs/GLOSSARY.md`](docs/GLOSSARY.md) — the words of the interface, in both languages.
 - [`CLAUDE.md`](CLAUDE.md) — invariants, conventions and the traps already paid for.
-- [`docs/`](docs) — specs and plans (`docs/superpowers/`), decisions ([`docs/decisions/`](docs/decisions)), the plugin API
-  (`docs/plugin-api.md`), design mockups (`docs/design/`).
+- [`docs/`](docs/README.md) — index of everything else: how each part works today (`docs/manuali/`), open plans and specs
+  (`docs/superpowers/`), the plugin API (`docs/plugin-api.md`), design mockups (`docs/design/`), and where the archive is.
 
 ---
 

@@ -1,0 +1,124 @@
+# Il creatore di abitudini — com'è oggi
+
+> Come funziona, dove si ingarbuglia e che cosa ha deciso l'autore. Ricostruito dal codice di `telefono-backup` (`6d7332ca`) da
+> Antigravity il 2026-12-29; regole e condizioni ricontrollate sul codice il 2026-12-30. Le parole tra «» sono quelle a schermo.
+> **Chi cambia il creatore aggiorna questa pagina.**
+
+## Decisioni dell'autore (2026-12-29)
+
+1. **Il tipo non deve essere un problema di chi crea.** «Non ho capito perché il codice deve scegliere un "tipo" per l'abitudine.»
+   Il ridisegno parte da qui: a schermo si compongono pezzi, non si ottiene un tipo che cambia da solo.
+2. **I gruppi fanno parte dell'esperienza**: suddividere e raggruppare è una possibilità in più per chi usa l'app.
+3. **Creatore e Configura diventano una schermata sola.** Sì (era già la decisione 3 della spec dell'onda 2.5, mai fatta).
+
+Il creatore ha già tutte le funzioni che servono: il problema è come stanno insieme. Il ridisegno non è cominciato; si decide coi mockup.
+
+## 1. Come funziona
+
+### L'idea
+
+Non si sceglie il tipo: si aggiungono pezzi e il tipo ne viene fuori. Lo dice una riga sola sotto il nome: «Si comporta come
+**contatore** · cambia da solo con quello che registri».
+
+| Blocco | Che cosa contiene |
+|---|---|
+| Chi è | icona, nome, colore, la riga «Si comporta come…» |
+| Cosa registri | le quattro tessere, i campi aggiunti e, sotto «Registrazione»: «Come conti?», gesto del diario, «Si può registrare più volte al giorno», «Astinenza», «A intervalli» |
+| Quando conta | programma, giorni di fila, recupero, «Obiettivo» |
+| Anteprima | riga in Home, fascia Oggi, modulo di registrazione |
+| Barra in fondo | Annulla · perché è spento · «Salva come modello» · «Crea abitudine» |
+
+### I pezzi
+
+Le tessere aggiungono un campo, cioè una cosa da compilare a ogni registrazione. Quantità, Tempo e Scala si possono ripetere; i campi si
+tolgono ma **non si riordinano**.
+
+| Tessera | Registra | Chiede |
+|---|---|---|
+| «Quantità» | un numero | unità facoltativa, o «decimali» se non c'è unità |
+| «Tempo» | una durata | un'unità di tempo, obbligatoria |
+| «Scala» | un valore con un nome | una scala, obbligatoria |
+| «Testo libero» | una voce di diario | niente; sta da solo |
+
+| Interruttore | Che cosa fa |
+|---|---|
+| «Volte» | un tocco aggiunge 1; niente campi |
+| «Sessioni con durata» | cronometro avvia/ferma, ogni sessione tiene la sua durata; toglie i campi Tempo e Testo già messi |
+| «Valori» | da solo non fa niente: conta coi campi Quantità o Tempo che si aggiungono |
+| «Astinenza» | conta il tempo dall'ultima ricaduta |
+| «A intervalli» | cronometro a segmenti (lavoro, riposo) |
+| «Più volte al giorno» | più registrazioni nello stesso giorno, con nomi facoltativi |
+
+### La grammatica: come nasce il tipo
+
+`HabitCompositionRules.ResolveType`: si legge dall'alto e vince la prima risposta.
+
+| # | Se c'è… | il tipo è |
+|---|---|---|
+| 1 | un campo Testo | diario |
+| 2 | «Astinenza» | astinenza |
+| 3 | una Scala, e niente Quantità, Tempo, «Volte» o «Sessioni» | stato |
+| 4 | «Volte», «Sessioni», una Quantità o un Tempo | contatore |
+| 5 | niente di tutto questo | azione |
+
+Per esempio: Scala «Umore» → stato; poi + Quantità «Ore» → **contatore**, e la scala diventa un campo qualunque. Quantità e poi «Astinenza» →
+**astinenza**, con la quantità attaccata.
+
+### Che cosa si accende e che cosa si spegne
+
+| Pezzo | Quando |
+|---|---|
+| Quantità, Scala | niente Testo, niente «Volte» |
+| Tempo | come sopra, e niente «Sessioni» |
+| Testo | nessun altro campo, niente «Volte», «Astinenza» o «Sessioni» |
+| «Come conti?» | azione o contatore, astinenza spenta |
+| «Volte» | nessun campo, niente astinenza |
+| «Astinenza» | niente Testo, «Volte» o «Sessioni» |
+| «A intervalli» | contatore che non è né «Volte» né «Sessioni» |
+| «Più volte al giorno» | contatore |
+| Blocco «Quando conta» | tutto tranne l'astinenza |
+| Giorni di fila, recupero | programma non libero |
+| «Obiettivo» | contatore (o lo porta il modello), programma non libero |
+
+Un obiettivo o dei segmenti che non sono più ammessi si spengono da soli, senza chiedere.
+
+### Obiettivo, Home, anteprima, modelli, gruppi
+
+- L'obiettivo conta il primo campo sommabile, altrimenti le volte. Il creatore non lo chiede: si capisce solo dall'unità accanto al numero.
+- La cifra della riga in Home usa il primo campo che non è testo. L'anteprima usa dati finti e fissi (5 giorni di fila, valore 2).
+- «Salva come modello» scrive la stessa composizione in JSON. `BuilderTemplateParityTests` garantisce che ogni modello ufficiale si possa rifare a
+  mano. Un modello può portare impostazioni che il creatore non mostra: «Dal modello arrivano anche: …».
+- Dopo la creazione si cambia tutto in Configura, un'altra schermata, dove il tipo è fisso.
+- I gruppi non passano dal creatore: nascono vuoti («Nuovo gruppo»), si riempiono un'abitudine alla volta e l'obiettivo si mette in Configura.
+
+## 2. Dove si ingarbuglia
+
+1. **Il tipo cambia di nascosto.** A schermo i pezzi sembrano sommarsi, in realtà si sostituiscono. Cambiano anche la riga in Home, i giorni
+   di fila e i blocchi visibili, e lo dice solo la riga sotto il nome. È il punto centrale.
+2. **«Registrazione» mescola livelli diversi**: un cambio di tipo («Astinenza»), un modo di contare, un'opzione, un cronometro, un dettaglio
+   del diario.
+3. **«Come conti?» sono tre interruttori travestiti da uno.** «Valori» su una schermata vuota non si accende: mostra solo un avviso.
+   «Sessioni» toglie campi senza chiedere. Nel codice, tre stati tenuti in riga da `_syncingCountingMode`.
+4. **Due «sessioni» diverse**: «Sessioni con durata» (avvia/ferma) e «A intervalli» (`timer_mode='session'`), in punti lontani.
+5. **Con più campi decide l'ordine di inserimento**: quale campo conta per l'obiettivo e quale va in Home. E l'ordine non si cambia.
+6. **Pezzi fantasma**: tolleranza, timer di riposo e richiesta automatica si salvano ma nessun calcolo li usa (GIO-21, rimandati a dopo la 1.0).
+7. **Due schermate per la stessa cosa**: ogni regola esiste due volte (`CanAddField` nel creatore, `IsApplicable` in Configura).
+8. **La composizione non passa dal compositore**: il principio 4 dice "gruppi di abitudini semplici", il creatore spinge a mettere tutto in
+   una sola abitudine con più campi.
+
+## 3. Dove sta nel codice
+
+| File | Righe | Ruolo |
+|---|---|---|
+| `Presentation/ViewModels/HabitBuilder/HabitBuilderViewModel.cs` | 1417 | tutto: bozza, visibilità, «Come conti?», JSON dei modelli, anteprima, «Crea» |
+| `Core/Composition/HabitCompositionRules.cs` | 53 | la grammatica |
+| `Presentation/ViewModels/HabitBuilder/*Brick*`, `FieldBlock*` | 53–153 | programma, obiettivo, intervalli, campo |
+| `Presentation/ViewModels/HabitBuilder/Preview/SamplePreviewFactory.cs` | 195 | l'anteprima |
+| `UI/Views/HabitBuilder/HabitBuilderView.axaml` | 531 | la schermata |
+| `Presentation/ViewModels/HabitEditor/Sections/*` | ~1975 | Configura |
+| `Data/Services/HabitTemplateService*.cs` | 620 | il lettore dei modelli; il ViewModel ne tiene una copia a specchio |
+
+**Da fare insieme al ridisegno**, perché la schermata unica cambia proprio questi pezzi: un solo lettore e scrittore del JSON dei modelli; la
+bozza e le sue regole in `Core`, fuori dal ViewModel.
+
+Spec di partenza: `git show archivio-docs-2026-12-30:docs/superpowers/archive/specs/2026-08-11-wave-2-5-builder-design.md`.
