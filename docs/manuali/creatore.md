@@ -11,7 +11,10 @@
 2. **I gruppi fanno parte dell'esperienza**: suddividere e raggruppare è una possibilità in più per chi usa l'app.
 3. **Creatore e Configura diventano una schermata sola.** Sì (era già la decisione 3 della spec dell'onda 2.5, mai fatta).
 
-Il creatore ha già tutte le funzioni che servono: il problema è come stanno insieme. Il ridisegno non è cominciato; si decide coi mockup.
+Il creatore ha già tutte le funzioni che servono: il problema è come stanno insieme. Il ridisegno si decide coi mockup.
+
+**2026-12-30**: fra modulo, frase e lavagna (`docs/design/2026-12-30-creatore-mockups/mockup.html`) l'autore vuole esplorare **modulo + frase**; la frase
+è utile ma difficile da fare bene. Due versioni in `modulo-e-frase.html`, nella stessa cartella: la frase dice solo le regole, o riassume tutto. Da scegliere.
 
 ## 1. Come funziona
 
