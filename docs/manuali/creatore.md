@@ -21,8 +21,23 @@ Il creatore ha già tutte le funzioni che servono: il problema è come stanno in
 - **Più blocchi nella stessa abitudine**, mescolati con elementi sciolti. Il rischio che un'abitudine diventi quasi un gruppo è accettato: la scelta
   sta all'utente.
 
+Poi l'autore ha chiesto l'**anteprima completa**, con tutte le funzioni che il programma ha già: è lo stesso file, con dentro Home, scelta dei modelli,
+creatore, pagina dell'abitudine e un «Elenco delle funzioni» dove ogni voce si apre su un esempio.
+
+**Funzioni che erano nel codice senza una schermata** (inventario del 2026-12-30):
+
+- **Pausa** (malattia, vacanza): `IStreakPauseService` c'è e il calcolo dei giorni di fila lo legge, ma nessuna schermata lo chiama.
+- **Ricomincia da oggi**, per chi sceglie «non si riparte mai»: `IStreakService.MarkBroken` / `ClearBroken` non li chiama nessuno.
+- **Promemoria**: si salvano (`NotificationsSectionViewModel`, senza vista), ma niente li fa suonare. Non basta una schermata.
+
+Solo in Configura, e nell'anteprima anche creando: descrizione, tag, valore e striscia della riga in Home, inizio della giornata, colore del segno delle
+note, obiettivo del gruppo. Restano nascosti, per la decisione del 2026-12-24 (dopo la 1.0): tolleranza, timer di riposo, richiesta automatica, conto alla
+rovescia. Nel database senza effetto: secondi obiettivo, priorità, completamento rapido, abitudine bloccata, ripetizioni della sessione, condivisione con l'AI.
+
 Proposte di Claude dentro la prova, **da confermare**: niente blocchi dentro blocchi; un blocco salvato si riusa come copia; un blocco si può staccare e
-diventa un'abitudine del gruppo; il testo può stare con gli altri elementi (oggi fa un diario a parte); «da quando ho smesso» resta da solo.
+diventa un'abitudine del gruppo; il testo può stare con gli altri elementi (oggi fa un diario a parte); «da quando ho smesso» resta da solo, e il creatore lo
+mette in un'abitudine accanto; aggiungendo una seconda abitudine nasce il gruppo; togliere un elemento non cancella i valori già registrati (oggi l'app li
+cancella); «sessioni» = un Tempo che si segna più volte al giorno, «a intervalli» = un'opzione del Tempo.
 
 I dati reggono già più serie per registrazione (`CompletionValue.SeriesIndex`). Mancano: a quale blocco appartiene un elemento, e l'elenco dei blocchi salvati.
 

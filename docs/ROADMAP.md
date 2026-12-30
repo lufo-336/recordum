@@ -32,8 +32,8 @@
 ### Il creatore, prima del resto (autore, 2026-12-29)
 
 È il cuore dell'app e oggi non si capisce come interagiscono i pezzi. Tre decisioni prese (il tipo non è un problema di chi crea, i gruppi fanno
-parte dell'esperienza, creatore e Configura in una schermata sola) e la mappa di com'è oggi stanno in `docs/manuali/creatore.md`. Prossimo
-passo: i mockup a confronto, poi la spec.
+parte dell'esperienza, creatore e Configura in una schermata sola) e la mappa di com'è oggi stanno in `docs/manuali/creatore.md`. I mockup
+sono fatti: l'anteprima completa è `docs/design/2026-12-30-creatore-mockups/prova.html`. Prossimo passo: il parere dell'autore, poi la spec.
 
 ### Si riprende da qui: quel che manca alla 1.0
 
