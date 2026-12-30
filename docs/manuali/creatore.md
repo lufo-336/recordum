@@ -40,8 +40,8 @@ cosa («Tempo» e «Inizia») e gonfiava il creatore.
 
 **La regola accettata** (autore, 2026-12-30): quello che si aggiunge è quello che si vede, sempre uguale; una scelta che si può fare usando l'abitudine non sta
 nel creatore. Il passo successivo, chiesto da lui: partire da **che cosa** si segna (fatto o no, un numero, un testo) e da lì proporre il come, senza buttare
-funzioni e senza perdere i legami fra valore, unità e abitudine, che servono a grafici ed esportazioni. La mappa proposta, **da confermare**, è
-`docs/design/2026-12-30-creatore-mockups/mappa.html`. Dal codice, i punti in cui i dati di oggi non la reggono:
+funzioni e senza perdere i legami fra valore, unità e abitudine, che servono a grafici ed esportazioni. La mappa è
+`docs/design/2026-12-30-creatore-mockups/mappa.html` (l'autore ci si ritrova). Dal codice, i punti in cui i dati di oggi non la reggono:
 
 - «+1» crea una registrazione senza valore: niente numero né unità (`CounterQuickActionHandler`).
 - Il tempo sta in due posti: `Completion.DurationSeconds` (sessioni) e `CompletionValue.ValueSeconds` (campo Tempo).
@@ -49,10 +49,20 @@ funzioni e senza perdere i legami fra valore, unità e abitudine, che servono a 
 - Di un'unità inventata non si sa se i valori si sommano o si leggono (`MeasureNature.Both`): va chiesto quando la si crea.
 - I blocchi non ci sono: solo `SeriesIndex`.
 
-Proposte di Claude dentro la prova, **da confermare**: niente blocchi dentro blocchi; un blocco salvato si riusa come copia; un blocco si può staccare e
+**Tutti i modi di segnare** (chiesto dall'autore, 2026-12-30): `docs/design/2026-12-30-creatore-mockups/modi.html`, coi comandi che funzionano, mostra per ogni
+cosa che cosa si sceglie nel creatore, che cosa si trova nell'abitudine e che cosa si salva. Lui chiede: la pausa del cronometro, ogni sessione che vale +1, un
+blocco usato in più abitudini con i totali di fine anno, la scelta fra le scale e lo slider. Proposte di Claude, **da confermare**:
+
+- Tempo: ▶ e ⏸ sullo stesso pulsante, e «Registra» ferma e salva. Niente ■: uno stop che non salva è una pausa.
+- Un pulsante solo che salva: «Registra», oppure il «+1» se l'abitudine si conta, che salva anche quello che è compilato accanto. Un tocco può valere altro (250 ml).
+- Voto: gradini, cursore o elenco coi nomi li sceglie chi crea (oggi decide l'app: gradini fino a 10 valori). Oltre 12 valori resta il cursore, che parte vuoto.
+- Un blocco riusato è **lo stesso blocco**, non una copia: cambiarlo lo cambia ovunque, e dove serve diverso si stacca. Senza, i totali fra abitudini non tornano.
+- I giri di lavoro e pausa («a intervalli») sono un blocco con due tempi: avviare l'uno mette in pausa l'altro.
+
+Proposte di Claude dentro la prova, **da confermare** (niente blocchi dentro blocchi è già deciso): un blocco si può staccare e
 diventa un'abitudine del gruppo; il testo può stare con gli altri elementi (oggi fa un diario a parte); «da quando ho smesso» resta da solo, e il creatore lo
 mette in un'abitudine accanto; aggiungendo una seconda abitudine nasce il gruppo; togliere un elemento non cancella i valori già registrati (oggi l'app li
-cancella); «a intervalli» = un'opzione del Tempo.
+cancella).
 
 I dati reggono già più serie per registrazione (`CompletionValue.SeriesIndex`). Mancano: a quale blocco appartiene un elemento, e l'elenco dei blocchi salvati.
 
