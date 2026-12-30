@@ -16,8 +16,10 @@ Il creatore ha già tutte le funzioni che servono: il problema è come stanno in
 **2026-12-30**: fra modulo, frase e lavagna (`docs/design/2026-12-30-creatore-mockups/mockup.html`) l'autore vuole esplorare **modulo + frase**; la frase
 è utile ma difficile da fare bene. In `modulo-e-frase.html`,
 stessa cartella, ha scelto la **2, la frase che riassume tutto**, coi doppioni: cambiare un punto sotto e vederlo cambiare nella frase fa capire che
-cosa si sta facendo. `simulazione.html` la prova dall'inizio alla fine: si crea, si apre la pagina dell'abitudine e si compila. Da confermare
-dall'autore prima della spec.
+cosa si sta facendo. `simulazione.html` la prova dall'inizio alla fine: si crea, si apre la pagina dell'abitudine e si compila. Provandola coi
+manubri l'autore ha chiesto i **blocchi**: un insieme di elementi che si ripete (una serie = peso + ripetizioni, diversi ogni volta), riutilizzabile.
+Prova in `blocchi.html`. Limiti proposti da Claude, da confermare: un blocco solo per abitudine, mai blocchi dentro blocchi, riuso come copia. I dati
+lo reggono già: una registrazione contiene più serie (`CompletionValue.SeriesIndex`); manca dire quali elementi stanno dentro il blocco.
 
 ## 1. Come funziona
 
