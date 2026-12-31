@@ -31,7 +31,8 @@ esplicito > implicito (soprattutto cascade e mapping EF).
 
 v1.0 in arrivo **su Avalonia** (`Recordum.Desktop` per Windows/Linux e `Recordum.Android` per l'APK Android); la WPF è
 spenta (2026-11-24, rimossa dal repo). Checklist a schermo dell'autore: `docs/CHECKLIST.md`. Stato e prossimo
-passo: `docs/ROADMAP.md` — **a fine sessione si aggiorna quella pagina**, non si aggiunge cronaca qui. Findings: tracker
+passo: `docs/ROADMAP.md` — **a fine sessione si aggiorna quella pagina**, non si aggiunge cronaca qui. Il tipo delle abitudini sta per sparire: prima
+di toccare dati, creatore, Configura o pagina dell'abitudine si legge `docs/superpowers/specs/2026-12-31-abitudini-a-elementi-design.md`. Findings: tracker
 `docs/phase-4-issues.md` (stati `reported / verified / triaged / in-progress / fixed / verified-fixed`).
 
 ## 4. Architettura

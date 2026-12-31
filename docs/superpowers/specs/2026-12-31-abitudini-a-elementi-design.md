@@ -1,6 +1,6 @@
 # Abitudini a elementi: dati nuovi, creatore unico, guida — design
 
-> Stato: **bozza da approvare** (2026-12-31). Strada scelta dall'autore: dati nuovi senza tipo, fatti a pezzi (la «B»).
+> Stato: **approvata dall'autore** (2026-12-31). Prossimo: il piano del passo 1 (§10), poi un piano per passo. Strada scelta dall'autore: dati nuovi senza tipo, fatti a pezzi (la «B»).
 > Che cosa si vede e come si comporta lo dice l'anteprima approvata: `docs/design/2026-12-30-creatore-mockups/prova.html`; i modi di segnare sono in
 > `modi.html`, lo schema in `mappa.html`. Dove l'anteprima e questo testo si contraddicono vale questo testo (i casi noti sono in §12).
 > Com'è fatto oggi: `docs/manuali/creatore.md`.
@@ -255,7 +255,7 @@ Lungo la strada si aggiornano `docs/manuali/creatore.md`, `GLOSSARY.md` (con la 
 
 ## 12. Scelte di Claude, da controllare
 
-Queste non le hai decise tu. Se una non torna, si cambia qui.
+Mostrate all'autore con la spec, che ha approvato senza obiezioni (2026-12-31). Se una non torna, si cambia qui.
 
 1. Una registrazione vuota di un'abitudine fatta **solo di un blocco** conta come una volta di quel blocco (nell'anteprima non succede). Con più pezzi, un blocco
    lasciato vuoto non conta.

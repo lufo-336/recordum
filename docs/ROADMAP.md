@@ -4,7 +4,7 @@
 > Qui non entra cronaca (sta in `docs/MILESTONES.md`) e non entrano checklist (stanno in `docs/CHECKLIST.md`).
 > Il *perché* del prodotto è in `docs/PRODUCT.md`; i finding nel tracker `docs/phase-4-issues.md`.
 
-## Dove siamo — 2026-12-29
+## Dove siamo — 2026-12-31
 
 - **In `main`** (`d27df7f0`, 2026-11-19): la shell Avalonia con Home, registrazione dei cinque tipi, creare e configurare,
   dati al sicuro (portachiavi, backup, ripristino), diario con tag e foto, la direzione visiva fino all'onda 3a, l'onda
@@ -35,8 +35,11 @@
 parte dell'esperienza, creatore e Configura in una schermata sola) e la mappa di com'è oggi stanno in `docs/manuali/creatore.md`. I mockup
 sono fatti: l'anteprima completa è `docs/design/2026-12-30-creatore-mockups/prova.html`. I modi di segnare
 (`modi.html`, lì accanto) sono confermati e l'anteprima rifatta così è approvata (2026-12-31). La strada scelta: dati nuovi, senza tipo, in
-sei passi, con una guida dentro l'app. La spec è `docs/superpowers/specs/2026-12-31-abitudini-a-elementi-design.md`: prossimo passo, l'ok dell'autore, poi il
-piano del passo 1. Il dogfooding coi dati veri e «Unisci» sul telefono vengono dopo il passo 1, che cambia archivio e formato.
+sei passi, con una guida dentro l'app. La spec è `docs/superpowers/specs/2026-12-31-abitudini-a-elementi-design.md`, **approvata il 2026-12-31**.
+
+**Prossimo passo: scrivere il piano del passo 1 («I dati», §10 della spec)**, poi eseguirlo su un branch nato da `riordino-docs`. Il passo 1 cambia archivio e
+formato di «Unisci»: vengono dopo il dogfooding coi dati veri (punto 7) e «Unisci» sul telefono (punto 3), e le prove sul Galaxy del punto 2 che riguardano la
+registrazione si rifanno sulla pagina nuova (passo 2).
 
 ### Si riprende da qui: quel che manca alla 1.0
 
@@ -81,8 +84,8 @@ col 7 che corre accanto agli altri. Il prompt con cui si riprende, dal PC Window
      DSK-157: chiudere l'app mentre preparava il database la bloccava per sempre. Provato sul Galaxy lo
      stesso giorno, fermando l'app a metà dell'aggiornamento. La sera, le due cose vicine che restavano: anche un ripristino scambia il
      database in un colpo solo (DSK-158), e una versione vecchia rifiuta i dati di una più nuova (DSK-159);
-   - **"Unisci"**, prima fra le funzioni perché è quella che può fare più danni ai dati (piano pronto da approvare:
-     `docs/superpowers/plans/2026-12-29-unisci-telefono.md` — file scelti dal selettore di sistema, non una cartella; il motore è lo stesso del computer);
+   - **"Unisci"**, prima fra le funzioni perché è quella che può fare più danni ai dati (piano pronto, da rivedere e approvare
+     dopo il passo 1 del creatore: `docs/superpowers/plans/2026-12-29-unisci-telefono.md` — file scelti dal selettore di sistema, non una cartella; il motore è lo stesso del computer);
    - **un primo avvio meno duro**: oggi chiede subito una passphrase di 12 caratteri e nessuno propone il backup; la Home avvisa se i
      backup non riescono da giorni;
    - **"Statistiche" che funzioni senza computer**: il riepilogo settimanale, che era nella 1.1;
