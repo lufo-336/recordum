@@ -11,7 +11,8 @@
 2. **I gruppi fanno parte dell'esperienza**: suddividere e raggruppare è una possibilità in più per chi usa l'app.
 3. **Creatore e Configura diventano una schermata sola.** Sì (era già la decisione 3 della spec dell'onda 2.5, mai fatta).
 
-Il creatore ha già tutte le funzioni che servono: il problema è come stanno insieme. Il ridisegno si decide coi mockup.
+Il creatore ha già tutte le funzioni che servono: il problema è come stanno insieme. Il ridisegno si è deciso coi mockup; la strada (dati nuovi senza tipo, a
+pezzi) e il resto stanno nella spec `docs/superpowers/specs/2026-12-31-abitudini-a-elementi-design.md`, da approvare.
 
 **2026-12-30**, sui mockup (quello corrente è `docs/design/2026-12-30-creatore-mockups/prova.html`; i precedenti sono nella storia, commit `af32ab27`):
 

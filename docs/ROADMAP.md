@@ -34,7 +34,9 @@
 È il cuore dell'app e oggi non si capisce come interagiscono i pezzi. Tre decisioni prese (il tipo non è un problema di chi crea, i gruppi fanno
 parte dell'esperienza, creatore e Configura in una schermata sola) e la mappa di com'è oggi stanno in `docs/manuali/creatore.md`. I mockup
 sono fatti: l'anteprima completa è `docs/design/2026-12-30-creatore-mockups/prova.html`. I modi di segnare
-(`modi.html`, lì accanto) sono confermati e l'anteprima rifatta così è approvata (2026-12-31). Prossimo passo: la strada per costruirlo, poi la spec.
+(`modi.html`, lì accanto) sono confermati e l'anteprima rifatta così è approvata (2026-12-31). La strada scelta: dati nuovi, senza tipo, in
+sei passi, con una guida dentro l'app. La spec è `docs/superpowers/specs/2026-12-31-abitudini-a-elementi-design.md`: prossimo passo, l'ok dell'autore, poi il
+piano del passo 1. Il dogfooding coi dati veri e «Unisci» sul telefono vengono dopo il passo 1, che cambia archivio e formato.
 
 ### Si riprende da qui: quel che manca alla 1.0
 
