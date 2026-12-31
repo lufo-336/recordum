@@ -37,9 +37,10 @@ sono fatti: l'anteprima completa è `docs/design/2026-12-30-creatore-mockups/pro
 (`modi.html`, lì accanto) sono confermati e l'anteprima rifatta così è approvata (2026-12-31). La strada scelta: dati nuovi, senza tipo, in
 sei passi, con una guida dentro l'app. La spec è `docs/superpowers/specs/2026-12-31-abitudini-a-elementi-design.md`, **approvata il 2026-12-31**.
 
-**Prossimo passo: scrivere il piano del passo 1 («I dati», §10 della spec)**, poi eseguirlo su un branch nato da `riordino-docs`. Il passo 1 cambia archivio e
-formato di «Unisci»: vengono dopo il dogfooding coi dati veri (punto 7) e «Unisci» sul telefono (punto 3), e le prove sul Galaxy del punto 2 che riguardano la
-registrazione si rifanno sulla pagina nuova (passo 2).
+**Prossimo passo: l'ok dell'autore sul piano del passo 1 («I dati»)**, `docs/superpowers/plans/2026-12-31-abitudini-a-elementi-1-dati.md`: 19 task, con le
+scelte da controllare in fondo (§10) e quello che l'app perde per strada (§7). Poi si esegue su `elementi-1-dati`, un branch nato da `riordino-docs`. Il
+passo 1 cambia archivio e formato di «Unisci»: vengono dopo il dogfooding coi dati veri (punto 7) e «Unisci» sul telefono (punto 3), e le prove sul Galaxy
+del punto 2 che riguardano la registrazione si rifanno sulla pagina nuova (passo 2).
 
 ### Si riprende da qui: quel che manca alla 1.0
 
@@ -215,6 +216,8 @@ Si rilascia quando è vero tutto questo, verificato e non presunto:
 - Mockup: `docs/design/2026-11-10-giornata-mockups/`, `docs/design/2026-11-10-telefono-mockups/`
 - Direzione visiva: `docs/superpowers/specs/2026-10-28-ux-direction-design.md`
 - Revisione del 2026-09-25 (D1–D11, E1–E21): `docs/superpowers/specs/2026-09-25-avalonia-v1-plan-review.md`
+- Abitudini a elementi: spec `docs/superpowers/specs/2026-12-31-abitudini-a-elementi-design.md`, piano del passo 1
+  `docs/superpowers/plans/2026-12-31-abitudini-a-elementi-1-dati.md`
 - Com'è fatto oggi il creatore, e che cosa ha deciso l'autore: `docs/manuali/creatore.md`
 - Documenti archiviati (piani chiusi, spec superate): tag `archivio-docs-2026-12-30`, istruzioni in `docs/README.md`
 - Checklist: `docs/CHECKLIST.md` · Tracker: `docs/phase-4-issues.md` · Cronaca: `docs/MILESTONES.md`
