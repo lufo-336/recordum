@@ -61,9 +61,11 @@ blocco usato in più abitudini con i totali di fine anno, la scelta fra le scale
 
 Proposte di Claude dentro la prova, **da confermare** (niente blocchi dentro blocchi è già deciso): un blocco può diventare
 un'abitudine del gruppo; il testo può stare con gli altri elementi (oggi fa un diario a parte); «da quanto va avanti» resta da solo, e il creatore lo
-mette in un'abitudine accanto; il pulsante della riga in Home avvia il tempo, aggiunge uno o apre l'abitudine, e si sceglie in «In Home»; cambiando un blocco
-durante la creazione, le altre abitudini cambiano solo quando si preme «Crea»; aggiungendo una seconda abitudine nasce il gruppo; togliere un elemento non cancella i valori già registrati (oggi l'app li
+mette in un'abitudine accanto; aggiungendo una seconda abitudine nasce il gruppo; togliere un elemento non cancella i valori già registrati (oggi l'app li
 cancella).
+
+**Anteprima approvata** dall'autore il 2026-12-31. Confermato anche: il pulsante della riga in Home avvia il tempo, aggiunge uno o apre
+l'abitudine, e si sceglie in «In Home»; cambiando un blocco mentre si crea un'abitudine, le altre cambiano solo quando si preme «Crea».
 
 I dati reggono già più serie per registrazione (`CompletionValue.SeriesIndex`). Mancano: a quale blocco appartiene un elemento, e l'elenco dei blocchi salvati.
 
