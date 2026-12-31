@@ -33,8 +33,8 @@
 
 È il cuore dell'app e oggi non si capisce come interagiscono i pezzi. Tre decisioni prese (il tipo non è un problema di chi crea, i gruppi fanno
 parte dell'esperienza, creatore e Configura in una schermata sola) e la mappa di com'è oggi stanno in `docs/manuali/creatore.md`. I mockup
-sono fatti: l'anteprima completa è `docs/design/2026-12-30-creatore-mockups/prova.html`. I modi di segnare,
-da confermare, sono in `modi.html`, lì accanto. Prossimo passo: il parere dell'autore, l'anteprima rifatta, poi la spec.
+sono fatti: l'anteprima completa è `docs/design/2026-12-30-creatore-mockups/prova.html`. I modi di segnare
+(`modi.html`, lì accanto) sono confermati e l'anteprima è rifatta così (2026-12-31). Prossimo passo: il parere dell'autore, poi la spec.
 
 ### Si riprende da qui: quel che manca alla 1.0
 

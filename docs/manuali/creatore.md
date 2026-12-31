@@ -35,7 +35,7 @@ note, obiettivo del gruppo. Restano nascosti, per la decisione del 2026-12-24 (d
 rovescia. Nel database senza effetto: secondi obiettivo, priorità, completamento rapido, abitudine bloccata, ripetizioni della sessione, condivisione con l'AI.
 
 **Niente comandi che compaiono da soli** (autore, 2026-12-30): nella prima anteprima «Inizia», «+ a mano» e «+1» apparivano per condizioni nascoste. Il
-rimedio provato subito dopo, un catalogo di pulsanti da aggiungere a mano (è ancora dentro `prova.html`), l'autore l'ha **scartato**: divideva in due la stessa
+rimedio provato subito dopo, un catalogo di pulsanti da aggiungere a mano (commit `a586edb2`), l'autore l'ha **scartato**: divideva in due la stessa
 cosa («Tempo» e «Inizia») e gonfiava il creatore.
 
 **La regola accettata** (autore, 2026-12-30): quello che si aggiunge è quello che si vede, sempre uguale; una scelta che si può fare usando l'abitudine non sta
@@ -51,7 +51,7 @@ funzioni e senza perdere i legami fra valore, unità e abitudine, che servono a 
 
 **Tutti i modi di segnare** (chiesto dall'autore, 2026-12-30): `docs/design/2026-12-30-creatore-mockups/modi.html`, coi comandi che funzionano, mostra per ogni
 cosa che cosa si sceglie nel creatore, che cosa si trova nell'abitudine e che cosa si salva. Lui chiede: la pausa del cronometro, ogni sessione che vale +1, un
-blocco usato in più abitudini con i totali di fine anno, la scelta fra le scale e lo slider. Proposte di Claude, **da confermare**:
+blocco usato in più abitudini con i totali di fine anno, la scelta fra le scale e lo slider. **Confermato** dall'autore il 2026-12-31, e `prova.html` è rifatta così:
 
 - Tempo: ▶ e ⏸ sullo stesso pulsante, e «Registra» ferma e salva. Niente ■: uno stop che non salva è una pausa.
 - Un pulsante solo che salva: «Registra», oppure il «+1» se l'abitudine si conta, che salva anche quello che è compilato accanto. Un tocco può valere altro (250 ml).
@@ -59,9 +59,10 @@ blocco usato in più abitudini con i totali di fine anno, la scelta fra le scale
 - Un blocco riusato è **lo stesso blocco**, non una copia: cambiarlo lo cambia ovunque, e dove serve diverso si stacca. Senza, i totali fra abitudini non tornano.
 - I giri di lavoro e pausa («a intervalli») sono un blocco con due tempi: avviare l'uno mette in pausa l'altro.
 
-Proposte di Claude dentro la prova, **da confermare** (niente blocchi dentro blocchi è già deciso): un blocco si può staccare e
-diventa un'abitudine del gruppo; il testo può stare con gli altri elementi (oggi fa un diario a parte); «da quando ho smesso» resta da solo, e il creatore lo
-mette in un'abitudine accanto; aggiungendo una seconda abitudine nasce il gruppo; togliere un elemento non cancella i valori già registrati (oggi l'app li
+Proposte di Claude dentro la prova, **da confermare** (niente blocchi dentro blocchi è già deciso): un blocco può diventare
+un'abitudine del gruppo; il testo può stare con gli altri elementi (oggi fa un diario a parte); «da quanto va avanti» resta da solo, e il creatore lo
+mette in un'abitudine accanto; il pulsante della riga in Home avvia il tempo, aggiunge uno o apre l'abitudine, e si sceglie in «In Home»; cambiando un blocco
+durante la creazione, le altre abitudini cambiano solo quando si preme «Crea»; aggiungendo una seconda abitudine nasce il gruppo; togliere un elemento non cancella i valori già registrati (oggi l'app li
 cancella).
 
 I dati reggono già più serie per registrazione (`CompletionValue.SeriesIndex`). Mancano: a quale blocco appartiene un elemento, e l'elenco dei blocchi salvati.
