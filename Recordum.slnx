@@ -18,5 +18,6 @@
     <Project Path="tests/Recordum.Plugins.ExportEngine.Tests/Recordum.Plugins.ExportEngine.Tests.csproj" />
     <Project Path="tests/Recordum.Plugins.Tests/Recordum.Plugins.Tests.csproj" />
     <Project Path="tests/Recordum.Presentation.Tests/Recordum.Presentation.Tests.csproj" />
+    <Project Path="tests/Recordum.TestKit/Recordum.TestKit.csproj" />
   </Folder>
 </Solution>

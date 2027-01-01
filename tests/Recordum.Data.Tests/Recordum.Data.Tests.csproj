@@ -24,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Recordum.Data\Recordum.Data.csproj" />
     <ProjectReference Include="..\..\src\Recordum.Core\Recordum.Core.csproj" />
+    <ProjectReference Include="..\Recordum.TestKit\Recordum.TestKit.csproj" />
   </ItemGroup>
 
   <ItemGroup>

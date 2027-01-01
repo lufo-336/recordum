@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Il costruttore di prova unico: lo usano progetti xunit v2 e v3, quindi qui non c'è nessun riferimento a xunit. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Recordum.Core\Recordum.Core.csproj" />
+    <ProjectReference Include="..\..\src\Recordum.Data\Recordum.Data.csproj" />
+  </ItemGroup>
+
+</Project>

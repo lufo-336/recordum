@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Recordum.UI/Recordum.UI.csproj" />
+    <ProjectReference Include="../Recordum.TestKit/Recordum.TestKit.csproj" />
     <!-- La testa del computer: DesktopHeadTests la monta com'è, perché un servizio che manca compila e muore all'avvio. -->
     <ProjectReference Include="../../src/Recordum.Desktop/Recordum.Desktop.csproj" />
     <!-- Caricati da PlatformNeutralityTests per verificare l'assenza di TargetPlatformAttribute. -->
