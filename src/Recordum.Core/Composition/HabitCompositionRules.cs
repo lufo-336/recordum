@@ -21,12 +21,13 @@ public static class HabitCompositionRules
     public static bool CanAddField(HabitComposition c, FieldNature nature)
     {
         ArgumentNullException.ThrowIfNull(c);
+        if (c.Abstinence) return false; // «da quanto va avanti» sta da solo: una ricaduta non registra campi
         if (c.CountsOccurrences && !c.Sessions) return false; // il contatore nudo non ha campi (spec §3.3 nota 2)
         bool hasText = c.Fields.Contains(FieldNature.Text);
         switch (nature)
         {
             case FieldNature.Text: // il testo sta da solo: il diario non sa registrare altro
-                return !c.Abstinence && !c.Sessions && c.Fields.Count == 0;
+                return !c.Sessions && c.Fields.Count == 0;
             case FieldNature.Quantity:
             case FieldNature.Scale:
                 return !hasText;
@@ -48,6 +49,6 @@ public static class HabitCompositionRules
     public static bool CanEnableAbstinence(HabitComposition c)
     {
         ArgumentNullException.ThrowIfNull(c);
-        return !c.Fields.Contains(FieldNature.Text) && !c.CountsOccurrences && !c.Sessions;
+        return c.Fields.Count == 0 && !c.CountsOccurrences && !c.Sessions;
     }
 }

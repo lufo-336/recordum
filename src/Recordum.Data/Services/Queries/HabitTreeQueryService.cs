@@ -8,6 +8,7 @@ using Recordum.Core.Composition;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Time;
+using Recordum.Data.Bridge;
 
 namespace Recordum.Data.Services.Queries;
 
@@ -103,28 +104,9 @@ public sealed class HabitTreeQueryService(
             .ToDictionary(g => g.Key, g => ImmutableArray.CreateRange(g.Select(x => x.TagId)));
 
         // Primary metric per node (lowest SortOrder) — drives counter total/unit and state value/label.
-        var metricRows = await db.MetricDefinitions
-            .AsNoTracking()
-            .Select(m => new
-            {
-                m.Id,
-                m.HabitNodeId,
-                m.SortOrder,
-                m.Type,
-                m.ScaleTemplateId,
-                UnitCode = m.UnitOfMeasure != null ? m.UnitOfMeasure.Code : null,
-                UnitSymbol = m.UnitOfMeasure != null ? m.UnitOfMeasure.Symbol : null,
-                UnitName = m.UnitOfMeasure != null ? m.UnitOfMeasure.Name : null,
-                UnitIsOfficial = m.UnitOfMeasure != null && m.UnitOfMeasure.IsOfficial,
-            })
-            .ToListAsync(ct);
-        var primaryMetricByHabit = metricRows
-            .GroupBy(m => m.HabitNodeId)
-            .ToDictionary(g => g.Key, g => g.OrderBy(m => m.SortOrder).First());
-        var habitsWithTimeMetric = metricRows
-            .Where(m => m.Type == MetricType.Seconds)
-            .Select(m => m.HabitNodeId)
-            .ToHashSet();
+        var fieldsByHabit = await OldFields.LoadAsync(db, ids: null, includeRemoved: false, ct);
+        var primaryMetricByHabit = fieldsByHabit.ToDictionary(f => f.Key, f => f.Value[0]);
+        var habitsWithTimeMetric = fieldsByHabit.Where(f => f.Value.Any(m => m.Type == MetricType.Seconds)).Select(f => f.Key).ToHashSet();
         var primaryMetricIds = primaryMetricByHabit.Values.Select(m => m.Id).ToHashSet();
         // Le scale degli Stati (con gli scaglioni): la lettura del nome la fa Presentation (GIO-23).
         var stateScaleIds = primaryMetricByHabit.Values.Where(m => m.ScaleTemplateId != null)
@@ -159,7 +141,7 @@ public sealed class HabitTreeQueryService(
         var windowValueRows = await db.CompletionValues
             .AsNoTracking()
             .Where(cv => cv.Completion.CompletedAtMs >= startMs && cv.Completion.CompletedAtMs < endMs
-                         && primaryMetricIds.Contains(cv.MetricDefinitionId))
+                         && primaryMetricIds.Contains(cv.ElementId))
             .Select(cv => new
             {
                 cv.Completion.HabitNodeId,
@@ -314,17 +296,17 @@ public sealed class HabitTreeQueryService(
                         if (counterDailySumsByHabit.TryGetValue(r.Id, out var sums)) values14 = sums;
                         if (primaryMetricByHabit.TryGetValue(r.Id, out var counterMetric))
                         {
-                            todayCounterUnitCode = counterMetric.UnitCode;
-                            todayCounterUnitSymbol = counterMetric.UnitSymbol;
-                            todayCounterUnitName = counterMetric.UnitName;
-                            todayCounterUnitIsOfficial = counterMetric.UnitIsOfficial;
+                            todayCounterUnitCode = counterMetric.UnitOfMeasure?.Code;
+                            todayCounterUnitSymbol = counterMetric.UnitOfMeasure?.Symbol;
+                            todayCounterUnitName = counterMetric.UnitOfMeasure?.Name;
+                            todayCounterUnitIsOfficial = counterMetric.UnitOfMeasure is { IsOfficial: true };
                             // A duration (Seconds) metric stores value_seconds; the total must be shown
                             // in the metric's own unit (90s on a "minutes" metric = 1.5), not the raw
                             // second count with a "minutes" label (which read "90 minutes" for 90s).
                             todayCounterIsDuration = counterMetric.Type == MetricType.Seconds;
                             if (todayCounterTotal is { } secs)
                                 todayCounterTotal = Recordum.Core.Formatting.SecondsDisplay.ConvertTotal(
-                                    secs, todayCounterIsDuration, counterMetric.UnitCode);
+                                    secs, todayCounterIsDuration, counterMetric.UnitOfMeasure?.Code);
                         }
                         else
                         {

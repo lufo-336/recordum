@@ -138,7 +138,7 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
     public async Task LoadMetricsAsync(CancellationToken ct = default)
     {
         if (Node is null) return;
-        var list = await _metrics.ListByHabitAsync(Node.Id, ct).ConfigureAwait(true);
+        var list = await _metrics.ListByHabitAsync(Node.Id, ct: ct).ConfigureAwait(true);
         _orderedMetrics = list.OrderBy(m => m.SortOrder).ToList();
         var units = await _refData.ListUnitsAsync(ct).ConfigureAwait(true);
         var scales = await _refData.ListScalesAsync(ct).ConfigureAwait(true);

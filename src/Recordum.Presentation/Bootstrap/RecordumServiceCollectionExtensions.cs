@@ -107,6 +107,7 @@ public static class RecordumServiceCollectionExtensions
         services.AddScoped<IDiaryService, Data.Bridge.DiaryService>();
         services.AddScoped<IGoalService, GoalService>();
         services.AddScoped<IMetricDefinitionService, MetricDefinitionService>();
+        services.AddScoped<IHabitContentService, HabitContentService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IChartService, ChartService>();
         services.AddScoped<IExportTemplateService, ExportTemplateService>();

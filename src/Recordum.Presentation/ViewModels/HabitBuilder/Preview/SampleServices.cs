@@ -50,7 +50,7 @@ internal static class SampleServices
         public ValueTask UpdateAsync(Guid id, Action<MetricDefinition> mutate, CancellationToken ct = default) => default;
         public ValueTask<MetricUsage> GetUsageAsync(Guid id, CancellationToken ct = default) => new(new MetricUsage(0, false, 0));
         public ValueTask DeleteAsync(Guid id, CancellationToken ct = default) => default;
-        public ValueTask<IReadOnlyList<MetricDefinition>> ListByHabitAsync(Guid habitNodeId, CancellationToken ct = default) => new([]);
+        public ValueTask<IReadOnlyList<MetricDefinition>> ListByHabitAsync(Guid habitNodeId, bool includeRemoved = false, CancellationToken ct = default) => new([]);
     }
 
     internal sealed class NoGoals : IGoalService

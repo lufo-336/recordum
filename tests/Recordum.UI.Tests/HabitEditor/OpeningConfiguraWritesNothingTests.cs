@@ -5,6 +5,7 @@ using Avalonia.VisualTree;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data;
@@ -13,7 +14,6 @@ using Recordum.UI.Tests.Fixtures;
 using Recordum.UI.Views.HabitEditor;
 using Xunit;
 using static Recordum.UI.Tests.HabitEditor.EditorPaneTests;
-using Row = Recordum.Core.Models;
 
 namespace Recordum.UI.Tests.HabitEditor;
 
@@ -23,7 +23,7 @@ namespace Recordum.UI.Tests.HabitEditor;
 public class OpeningConfiguraWritesNothingTests
 {
     private static readonly string[] Tables =
-        ["habit_nodes", "habit_configs", "habit_config_histories", "metric_definitions", "goals", "segment_definitions", "habit_node_tags"];
+        ["habit_nodes", "habit_configs", "habit_config_histories", "elements", "goals", "segment_definitions", "habit_node_tags"];
 
     [AvaloniaTheory]
     [InlineData("Counter")] [InlineData("Session")] [InlineData("Action")] [InlineData("State")]
@@ -109,14 +109,15 @@ public class OpeningConfiguraWritesNothingTests
         var scale = (await db.ScaleTemplates.FirstAsync(s => s.Code == "mood-5")).Id;
         var config = await db.HabitConfigs.SingleOrDefaultAsync(c => c.HabitNodeId == id);
         if (config is null) db.HabitConfigs.Add(config = new() { Id = Guid.NewGuid(), HabitNodeId = id });
-        Row.MetricDefinition Field(string name, MetricType t, int order, Guid? unit = null, Guid? scaleId = null)
+        db.Elements.RemoveRange(await db.Elements.Where(e => e.HabitNodeId == id && e.IsCounted).ToListAsync());
+        Element Field(string name, ElementKind kind, int order, Guid? unit = null, Guid? scaleId = null, bool decimals = false)
         {
-            var m = new Row.MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = id, Name = name, Type = t, SortOrder = order, UnitOfMeasureId = unit, ScaleTemplateId = scaleId };
-            db.MetricDefinitions.Add(m);
-            return m;
+            var e = new Element { Id = Guid.NewGuid(), HabitNodeId = id, Name = name, Kind = kind, SortOrder = order, UnitOfMeasureId = unit, ScaleTemplateId = scaleId, HasDecimals = decimals };
+            db.Elements.Add(e);
+            return e;
         }
         void Goal(GoalPeriodType period, Guid? metric, decimal target = 2.5m, int? days = null, DateOnly? from = null, DateOnly? to = null) =>
-            db.Goals.Add(new Goal { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Obiettivo mio", MetricDefinitionId = metric, TargetValue = target,
+            db.Goals.Add(new Goal { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Obiettivo mio", ElementId = metric, TargetValue = target,
                 PeriodType = period, RollingDays = days, PeriodStart = from, PeriodEnd = to, CreatedAt = DateTime.UnixEpoch });
 
         // Valori che nessuna schermata fa più scegliere, ma che un database di oggi può avere.
@@ -125,11 +126,11 @@ public class OpeningConfiguraWritesNothingTests
         switch (kind)
         {
             case "Counter":
-                Field("Litri", MetricType.Decimal, 0, units["l"]);
-                Field("Durata coi chili", MetricType.Seconds, 1, units["kg"]);
-                Field("Durata senza unità", MetricType.Seconds, 2);
-                var counted = Field("Pagine", MetricType.Integer, 3);
-                Field("Fatica", MetricType.Integer, 4, scaleId: scale);
+                Field("Litri", ElementKind.Quantity, 0, units["l"], decimals: true);
+                Field("Durata coi chili", ElementKind.Time, 1, units["kg"]);
+                Field("Durata", ElementKind.Time, 2, units["minutes"]);
+                var counted = Field("Pagine", ElementKind.Quantity, 3);
+                Field("Fatica", ElementKind.Rating, 4, scaleId: scale);
                 Goal(GoalPeriodType.Fixed, counted.Id, from: new DateOnly(2026, 1, 1), to: new DateOnly(2026, 6, 30));
                 (config.ScheduleType, config.ScheduleMonthlyDaysJson) = (ScheduleType.Monthly, "[1,15]");
                 (config.StreakMode, config.StreakRecovery) = (StreakMode.Both, StreakRecovery.Retroactive);
@@ -137,7 +138,7 @@ public class OpeningConfiguraWritesNothingTests
                 (config.Repeatable, config.SeriesLabelsJson) = (true, "[\"Notte\",\"Pisolino\"]");
                 break;
             case "Session":
-                Field("Ripetizioni", MetricType.Integer, 0);
+                Field("Ripetizioni", ElementKind.Quantity, 0);
                 Goal(GoalPeriodType.Rolling, null, days: 30);
                 (config.HasIntegratedTimer, config.TimerMode, config.SessionBaseTimer, config.SessionRepeatCount) = (true, TimerMode.Session, true, 3);
                 db.SegmentDefinitions.Add(new() { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Scatto", Color = "#ff0000", DurationSeconds = 40, SortOrder = 5 });
@@ -149,17 +150,15 @@ public class OpeningConfiguraWritesNothingTests
                 Goal(GoalPeriodType.Open, null, target: 100);
                 break;
             case "State":
-                Field("Umore", MetricType.Integer, 0, scaleId: scale);
+                Field("Umore", ElementKind.Rating, 0, scaleId: scale);
                 (config.ScheduleType, config.ScheduleEveryXDays, config.StreakRecovery) = (ScheduleType.EveryXDays, 3, StreakRecovery.GraceDay);
                 break;
             case "Journal":
-                Field("Voce", MetricType.Text, 0);
                 (config.ScheduleType, config.ScheduleDaysJson) = (ScheduleType.SpecificDays, "[\"Mon\",\"Thu\"]");
                 (await db.HabitNodes.SingleAsync(n => n.Id == id)).UiPrefsJson =
                     "{\"keyFigure\":\"sessions\",\"journalGesture\":\"Diary\"}";
                 break;
             case "Resistance":
-                Field("Sigarette", MetricType.Integer, 0);
                 Goal(GoalPeriodType.Rolling, null, days: 7);
                 (config.ScheduleType, config.ScheduleWeeklyTarget) = (ScheduleType.WeeklyX, 4);
                 break;

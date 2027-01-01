@@ -8,5 +8,4 @@ global using CompletionValue = Recordum.Core.Bridge.CompletionValue;
 global using HabitConfig = Recordum.Core.Bridge.HabitConfig;
 global using HabitConfigHistory = Recordum.Core.Bridge.HabitConfigHistory;
 global using HabitNode = Recordum.Core.Bridge.HabitNode;
-global using MetricDefinition = Recordum.Core.Bridge.MetricDefinition;
 global using SegmentDefinition = Recordum.Core.Bridge.SegmentDefinition;

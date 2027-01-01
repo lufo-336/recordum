@@ -45,6 +45,8 @@ public sealed class ChartComposerTests : IDisposable
         return node;
     }
 
+    private HabitNode Measured(string name) => Habit(name, HabitType.Counter);
+
     private MetricDefinition Field(HabitNode habit, string name, string? unit = null, ScaleTemplate? scale = null)
     {
         var field = new MetricDefinition
@@ -57,7 +59,7 @@ public sealed class ChartComposerTests : IDisposable
     }
 
     private static ChartSeries Line(HabitNode habit, MetricDefinition? field = null, string? label = null, string? color = null)
-        => new() { Id = Guid.NewGuid(), HabitNodeId = habit.Id, MetricDefinitionId = field?.Id, Label = label, Color = color };
+        => new() { Id = Guid.NewGuid(), HabitNodeId = habit.Id, ElementId = field?.Id, Label = label, Color = color };
 
     private Task<ChartPicture> ComposeAsync(ChartKind kind, ChartConfig config, params ChartSeries[] lines)
         => Composer().ComposeAsync(new Chart { Name = "g", ChartType = ChartKindParser.ToToken(kind), ConfigJson = config.ToJson() }, [.. lines.Select((l, i) => { l.SortOrder = i; return l; })]);
@@ -73,7 +75,7 @@ public sealed class ChartComposerTests : IDisposable
         var plus2 = TimeZoneInfo.CreateCustomTimeZone("Test+2", TimeSpan.FromHours(2), "Test+2", "Test+2");
         _days.Boundary = new DayBoundary(plus2, TimeOnly.MinValue);
         var chart = new Chart { ChartType = "line", ConfigJson = new ChartConfig(Range: "30d").ToJson() };
-        var picture = await Composer(new FakeClock(new DateTimeOffset(2026, 8, 18, 22, 30, 0, TimeSpan.Zero), plus2)).ComposeAsync(chart, [Line(Habit("Acqua", HabitType.Counter))]);
+        var picture = await Composer(new FakeClock(new DateTimeOffset(2026, 8, 18, 22, 30, 0, TimeSpan.Zero), plus2)).ComposeAsync(chart, [Line(Measured("Acqua"))]);
         var axis = picture.Panels.Single().XAxis;
         axis.Should().Match<ChartAxisModel>(a => a.Scale == ChartScale.Time && a.From == new DateOnly(2026, 7, 21).DayNumber && a.To == new DateOnly(2026, 8, 19).DayNumber);
         _series.Asked.Single().Last.Should().Be(new DateOnly(2026, 8, 19));
@@ -87,7 +89,7 @@ public sealed class ChartComposerTests : IDisposable
     [InlineData("boh", "boh", "2026-09-24", "2026-12-22", 1)]     // un periodo che questa versione non conosce: 90 giorni
     public async Task Weeks_and_months_are_whole(string range, string bucket, string first, string last, int step)
     {
-        var picture = await ComposeAsync(ChartKind.Bar, new ChartConfig(range, Bucket: bucket), Line(Habit("Acqua", HabitType.Counter)));
+        var picture = await ComposeAsync(ChartKind.Bar, new ChartConfig(range, Bucket: bucket), Line(Measured("Acqua")));
         static int Day(string iso) => DateOnly.Parse(iso, System.Globalization.CultureInfo.InvariantCulture).DayNumber;
         var axis = picture.Panels.Single().XAxis;
         (axis.From, axis.To, axis.Step).Should().Be((Day(first), Day(last), step));
@@ -97,7 +99,7 @@ public sealed class ChartComposerTests : IDisposable
     [Fact]
     public async Task Everything_starts_with_the_oldest_and_dates_written_backwards_still_work()
     {
-        var (young, old) = (Habit("a", HabitType.Counter), Habit("b", HabitType.Counter));
+        var (young, old) = (Measured("a"), Measured("b"));
         _starts.PerHabit[old.Id] = new DateOnly(2024, 5, 3);
         (await ComposeAsync(ChartKind.Line, new ChartConfig("all"), Line(young), Line(old))).Panels.Single().XAxis.From.Should().Be(new DateOnly(2024, 5, 3).DayNumber);
         (await ComposeAsync(ChartKind.Line, new ChartConfig("custom", "2026-08-31", "2026-06-01"), Line(young))).Panels.Single()
@@ -110,12 +112,12 @@ public sealed class ChartComposerTests : IDisposable
     [InlineData(ChartKind.Area, "1y", "monthly", "23 dic 2025 – 22 dic 2026, mese per mese")]
     [InlineData(ChartKind.Pie, "90d", "weekly", "24 set – 22 dic 2026")]
     public async Task The_period_is_written_out(ChartKind kind, string range, string bucket, string caption)
-        => (await ComposeAsync(kind, new ChartConfig(range, Bucket: bucket), Line(Habit("Acqua", HabitType.Counter)))).Caption.Should().Be(caption);
+        => (await ComposeAsync(kind, new ChartConfig(range, Bucket: bucket), Line(Measured("Acqua")))).Caption.Should().Be(caption);
 
     [Fact]
     public async Task A_picture_with_nothing_to_draw_says_why()
     {
-        (await ComposeAsync(ChartKind.Bar, Weekly, Line(Habit("Acqua", HabitType.Counter)))).Problem.Should().BeNull("un periodo vuoto è comunque un grafico");
+        (await ComposeAsync(ChartKind.Bar, Weekly, Line(Measured("Acqua")))).Problem.Should().BeNull("un periodo vuoto è comunque un grafico");
 
         var mood = Habit("Umore", HabitType.State);
         var level = Field(mood, "Umore", scale: _mood);
@@ -131,7 +133,7 @@ public sealed class ChartComposerTests : IDisposable
     [Fact]
     public async Task What_has_a_different_unit_has_its_own_panel_and_the_same_days()
     {
-        var (run, sleep, bike) = (Habit("Corsa", HabitType.Counter), Habit("Umore", HabitType.State), Habit("Bici", HabitType.Counter));
+        var (run, sleep, bike) = (Measured("Corsa"), Habit("Umore", HabitType.State), Measured("Bici"));
         var (km, mood, km2) = (Field(run, "Distanza", "km"), Field(sleep, "Umore", scale: _mood), Field(bike, "Distanza", "km"));
         _series.Add(run.Id, SeriesWhat.Measure, km.Id, Today, 5m);
         _series.Add(sleep.Id, SeriesWhat.Measure, mood.Id, Today, 4m);
@@ -153,7 +155,7 @@ public sealed class ChartComposerTests : IDisposable
     {
         var euro = new UnitOfMeasure { Id = Guid.NewGuid(), Code = "euro", Name = "Euro", Symbol = "€" };
         _refData.Units.Add(euro);
-        var shop = Habit("Spesa", HabitType.Counter);
+        var shop = Measured("Spesa");
         var field = Field(shop, "Importo");
         field.UnitOfMeasureId = euro.Id;
         _series.Add(shop.Id, SeriesWhat.Measure, field.Id, Today, 10m, 20m);
@@ -188,7 +190,7 @@ public sealed class ChartComposerTests : IDisposable
     [Fact]
     public async Task A_pie_compares_the_totals_and_leaves_out_what_does_not_add_up()
     {
-        var (a, b, mood) = (Habit("Lettura", HabitType.Counter), Habit("Corsa", HabitType.Counter), Habit("Umore", HabitType.State));
+        var (a, b, mood) = (Measured("Lettura"), Measured("Corsa"), Habit("Umore", HabitType.State));
         var level = Field(mood, "Umore", scale: _mood);
         _series.Add(a.Id, SeriesWhat.Times, Today, 1, 1);
         _series.Add(a.Id, SeriesWhat.Times, Today.AddDays(-40), 1);
@@ -208,7 +210,7 @@ public sealed class ChartComposerTests : IDisposable
     [Fact]
     public async Task Under_the_chart_each_line_has_its_numbers()
     {
-        var run = Habit("Corsa", HabitType.Counter);
+        var run = Measured("Corsa");
         var (km, weight) = (Field(run, "Distanza", "km"), Field(run, "Peso", "kg"));
         _series.Add(run.Id, SeriesWhat.Measure, km.Id, Today, 30m);
         _series.Add(run.Id, SeriesWhat.Measure, km.Id, Today.AddDays(-9), 60m);
@@ -224,7 +226,7 @@ public sealed class ChartComposerTests : IDisposable
     public async Task Of_a_habit_born_yesterday_there_is_the_total_and_no_made_up_average()
     {
         _starts.Start = Today.AddDays(-1);
-        var habit = Habit("Acqua", HabitType.Counter);
+        var habit = Measured("Acqua");
         _series.Add(habit.Id, SeriesWhat.Times, Today, 1, 1, 1);
         (await ComposeAsync(ChartKind.Bar, Weekly, Line(habit))).Lines.Single().Text.Should().Be("in tutto 3 volte");
     }
@@ -232,7 +234,7 @@ public sealed class ChartComposerTests : IDisposable
     [Fact]
     public async Task What_has_nothing_in_the_period_says_it_and_takes_no_room()
     {
-        var (a, b) = (Habit("a", HabitType.Counter), Habit("b"));
+        var (a, b) = (Measured("a"), Habit("b"));
         _series.Add(a.Id, SeriesWhat.Times, Today, 1);
         _series.Add(b.Id, SeriesWhat.Days, Today.AddDays(-200), 1);
         var picture = await ComposeAsync(ChartKind.Line, Weekly, Line(a), Line(b));
@@ -244,7 +246,7 @@ public sealed class ChartComposerTests : IDisposable
     [Fact]
     public async Task What_was_recorded_just_before_the_period_is_not_drawn_as_if_it_were_in_it()
     {
-        var habit = Habit("Corsa", HabitType.Counter);
+        var habit = Measured("Corsa");
         _series.Add(habit.Id, SeriesWhat.Times, Today.AddDays(-91), 1);   // il periodo comincia due giorni dopo, nella stessa settimana
         var picture = await ComposeAsync(ChartKind.Bar, Weekly, Line(habit));
         picture.Lines.Single().Should().Match<ChartLine>(l => l.Text == "niente in questo periodo" && !l.IsDrawn);
@@ -254,7 +256,7 @@ public sealed class ChartComposerTests : IDisposable
     [Fact]
     public async Task With_nothing_at_all_one_panel_says_it()
     {
-        var picture = await ComposeAsync(ChartKind.Line, Weekly, Line(Habit("a", HabitType.Counter)), Line(Habit("b")));
+        var picture = await ComposeAsync(ChartKind.Line, Weekly, Line(Measured("a")), Line(Habit("b")));
         picture.Panels.Should().ContainSingle().Which.EmptyText.Should().Be("Niente registrato in questo periodo.");
         picture.Lines.Should().HaveCount(2);
         (await ComposeAsync(ChartKind.Line, Weekly)).Panels.Should().BeEmpty("senza niente da mostrare non c'è un grafico");
@@ -263,7 +265,7 @@ public sealed class ChartComposerTests : IDisposable
     [Fact]
     public async Task A_habit_in_the_trash_is_named_and_not_drawn()
     {
-        var habit = Habit("Corsa", HabitType.Counter);
+        var habit = Measured("Corsa");
         var line = Line(habit, label: "La mia corsa");
         _nodes.Store.Remove(habit.Id);
         var picture = await ComposeAsync(ChartKind.Line, Weekly, line, new ChartSeries { HabitNodeId = Guid.NewGuid() });
@@ -303,7 +305,7 @@ public sealed class ChartComposerTests : IDisposable
     [Fact]
     public async Task Without_a_choice_it_is_the_first_thing_worth_showing()
     {
-        var session = Habit("Studio", HabitType.Counter);
+        var session = Measured("Studio");
         _configs.Store[session.Id] = new HabitConfig { HabitNodeId = session.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch };
         await ComposeAsync(ChartKind.Bar, Weekly, Line(session));
         await ComposeAsync(ChartKind.Bar, Weekly with { Measures = ["times"] }, Line(session));
@@ -315,7 +317,7 @@ public sealed class ChartComposerTests : IDisposable
     [Fact]
     public async Task When_a_line_is_gone_for_good_the_others_keep_what_they_showed()
     {
-        var study = Habit("Studio", HabitType.Counter);
+        var study = Measured("Studio");
         _configs.Store[study.Id] = new HabitConfig { HabitNodeId = study.Id, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch };
         var second = Line(study);
         second.SortOrder = 1;
@@ -334,9 +336,26 @@ public sealed class ChartComposerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_line_on_a_field_taken_away_still_shows_it()
+    {
+        var run = Measured("Corsa");
+        Field(run, "Battiti");
+        var km = Field(run, "Distanza", "km");
+        _metrics.Store.Remove(km.Id);
+        _metrics.Removed.Add(km);
+        _series.Add(run.Id, SeriesWhat.Measure, km.Id, Today, 5m);
+
+        var picture = await ComposeAsync(ChartKind.Bar, Weekly, Line(run, km));
+
+        picture.Lines.Single().Should().Match<ChartLine>(l => l.IsDrawn && l.Name == "Corsa · Distanza");
+        (await Composer().MeasuresAsync(run.Id, km.Id)).Select(m => m.Name).Should().Equal("Battiti", "Volte", "Distanza");
+        (await Composer().MeasuresAsync(run.Id)).Select(m => m.Name).Should().Equal(["Battiti", "Volte"], "per una linea nuova non si offre");
+    }
+
+    [Fact]
     public async Task What_a_habit_can_show()
     {
-        var run = Habit("Corsa", HabitType.Counter);
+        var run = Measured("Corsa");
         Field(run, "Distanza", "km");
         (await Composer().MeasuresAsync(run.Id)).Select(m => m.Name).Should().Equal("Distanza", "Volte");
         (await Composer().MeasuresAsync(Guid.NewGuid())).Should().BeEmpty("l'abitudine non c'è più");
@@ -345,7 +364,7 @@ public sealed class ChartComposerTests : IDisposable
     [Fact]
     public async Task Someone_who_does_not_see_it_hears_the_numbers()
     {
-        var habit = Habit("Acqua", HabitType.Counter);
+        var habit = Measured("Acqua");
         _series.Add(habit.Id, SeriesWhat.Times, Today, [.. Enumerable.Repeat(1m, 90)]);
         (await ComposeAsync(ChartKind.Bar, new ChartConfig("90d"), Line(habit))).Panels.Single().Summary.Should().Be("Acqua: in media 1 volta al giorno · in tutto 90 volte.");
     }

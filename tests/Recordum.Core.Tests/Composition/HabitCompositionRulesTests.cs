@@ -25,10 +25,12 @@ public class HabitCompositionRulesTests
     [Fact] public void Fields_blocked_when_counting() => Assert.All(
         new[] { FieldNature.Quantity, FieldNature.Time, FieldNature.Scale, FieldNature.Text },
         n => Assert.False(HabitCompositionRules.CanAddField(C(counts: true), n)));
-    [Fact] public void Abstinence_allows_measured_and_scale() => Assert.All(
-        new[] { FieldNature.Quantity, FieldNature.Time, FieldNature.Scale },
-        n => Assert.True(HabitCompositionRules.CanAddField(C(abst: true), n)));
-    [Fact] public void Abstinence_blocks_text() => Assert.False(HabitCompositionRules.CanAddField(C(abst: true), FieldNature.Text));
+    // Il contenuto nuovo lo vieta (ContentProblem.ElapsedNotAlone): una ricaduta non ha mai registrato campi.
+    [Fact] public void Abstinence_stands_alone() => Assert.All(Enum.GetValues<FieldNature>(), n =>
+    {
+        Assert.False(HabitCompositionRules.CanAddField(C(abst: true), n));
+        Assert.False(HabitCompositionRules.CanEnableAbstinence(C(fields: [n])));
+    });
     // Il «rilassamento» journal+tempo (spec del builder, §4.3) offriva un campo che nessuna schermata del diario sa registrare (W2V-15).
     [Fact] public void A_journal_holds_only_its_text() =>
         Assert.All(Enum.GetValues<FieldNature>(), nature => Assert.False(HabitCompositionRules.CanAddField(C(fields: [FieldNature.Text]), nature)));
@@ -37,7 +39,7 @@ public class HabitCompositionRulesTests
         Assert.False(HabitCompositionRules.CanAddField(C(fields: [FieldNature.Time]), FieldNature.Text));
 
     [Fact] public void Counter_block_requires_empty_canvas() { Assert.True(HabitCompositionRules.CanEnableCounter(C())); Assert.False(HabitCompositionRules.CanEnableCounter(C(fields: [FieldNature.Quantity]))); Assert.False(HabitCompositionRules.CanEnableCounter(C(abst: true))); }
-    [Fact] public void Abstinence_blocked_by_text_and_counter() { Assert.True(HabitCompositionRules.CanEnableAbstinence(C(fields: [FieldNature.Scale]))); Assert.False(HabitCompositionRules.CanEnableAbstinence(C(fields: [FieldNature.Text]))); Assert.False(HabitCompositionRules.CanEnableAbstinence(C(counts: true))); }
+    [Fact] public void Abstinence_blocked_by_the_counter() { Assert.True(HabitCompositionRules.CanEnableAbstinence(C())); Assert.False(HabitCompositionRules.CanEnableAbstinence(C(counts: true))); }
 
     [Fact]
     public void Composition_has_no_recording_mode()

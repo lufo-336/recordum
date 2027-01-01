@@ -10,7 +10,7 @@ namespace Recordum.Presentation.ViewModels.Charts;
 /// Finché non li cambia sono quelli dell'abitudine, e la seguono anche dopo una rinomina.</summary>
 public sealed partial class ChartSeriesRowViewModel : ObservableObject
 {
-    private readonly Func<Guid, CancellationToken, Task<IReadOnlyList<ChartMeasure>>> _loadMeasures;
+    private readonly Func<Guid, Guid?, CancellationToken, Task<IReadOnlyList<ChartMeasure>>> _loadMeasures;
     private readonly ChartSeries? _saved;
     private string? _color;
     private int _generation;
@@ -30,7 +30,7 @@ public sealed partial class ChartSeriesRowViewModel : ObservableObject
     [ObservableProperty] private string? _label;
 
     public ChartSeriesRowViewModel(
-        IReadOnlyList<HomeTreeRow> availableHabits, Func<Guid, CancellationToken, Task<IReadOnlyList<ChartMeasure>>> loadMeasures, ChartSeries? saved = null)
+        IReadOnlyList<HomeTreeRow> availableHabits, Func<Guid, Guid?, CancellationToken, Task<IReadOnlyList<ChartMeasure>>> loadMeasures, ChartSeries? saved = null)
     {
         ArgumentNullException.ThrowIfNull(availableHabits);
         ArgumentNullException.ThrowIfNull(loadMeasures);
@@ -100,14 +100,14 @@ public sealed partial class ChartSeriesRowViewModel : ObservableObject
         _selectedHabit = habit;
 #pragma warning restore MVVMTK0034
         foreach (var name in new[] { nameof(SelectedHabit), nameof(ColorHex), nameof(HasHabit), nameof(IsGone) }) OnPropertyChanged(name);
-        return WhenMeasuresLoaded = LoadAsync(habit, _saved.MetricDefinitionId, key ?? "");
+        return WhenMeasuresLoaded = LoadAsync(habit, _saved.ElementId, key ?? "");
     }
 
     private async Task LoadAsync(HomeTreeRow? habit, Guid? field, string? key)
     {
         var generation = ++_generation;
         IReadOnlyList<ChartMeasure> measures;
-        try { measures = habit is null ? [] : await _loadMeasures(habit.HabitNodeId, default).ConfigureAwait(true); }
+        try { measures = habit is null ? [] : await _loadMeasures(habit.HabitNodeId, field, default).ConfigureAwait(true); }
         catch (Exception ex) { FailureLog.Write("Measures failed", ex); measures = []; }
         if (generation != _generation) return;
         Measures = measures;
@@ -122,12 +122,12 @@ public sealed partial class ChartSeriesRowViewModel : ObservableObject
     public ChartSeries? ToChartSeries(int sortOrder) => SelectedHabit is { } habit
         ? new ChartSeries
         {
-            Id = Guid.NewGuid(), HabitNodeId = habit.HabitNodeId, MetricDefinitionId = SelectedMeasure?.FieldId,
+            Id = Guid.NewGuid(), HabitNodeId = habit.HabitNodeId, ElementId = SelectedMeasure?.FieldId,
             Label = string.IsNullOrWhiteSpace(Label) ? null : Label.Trim(), Color = _color, SortOrder = sortOrder,
         }
         : _saved is null ? null : new ChartSeries
         {
-            Id = Guid.NewGuid(), HabitNodeId = _saved.HabitNodeId, MetricDefinitionId = _saved.MetricDefinitionId,
+            Id = Guid.NewGuid(), HabitNodeId = _saved.HabitNodeId, ElementId = _saved.ElementId,
             Label = string.IsNullOrWhiteSpace(Label) ? null : Label.Trim(), Color = _color, SortOrder = sortOrder,
         };
 }

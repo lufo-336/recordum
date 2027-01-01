@@ -3,7 +3,6 @@ global using Recordum.Core.Bridge;
 global using HabitNode = Recordum.Core.Models.HabitNode;
 global using HabitConfig = Recordum.Core.Models.HabitConfig;
 global using HabitConfigHistory = Recordum.Core.Models.HabitConfigHistory;
-global using MetricDefinition = Recordum.Core.Models.MetricDefinition;
 global using SegmentDefinition = Recordum.Core.Models.SegmentDefinition;
 global using Completion = Recordum.Core.Models.Completion;
 global using CompletionValue = Recordum.Core.Models.CompletionValue;

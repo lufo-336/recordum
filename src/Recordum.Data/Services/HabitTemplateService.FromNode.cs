@@ -6,6 +6,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Core.Services;
+using Recordum.Data.Bridge;
 
 namespace Recordum.Data.Services;
 
@@ -67,19 +68,20 @@ public sealed partial class HabitTemplateService
                 },
         };
 
-        var metrics = await db.MetricDefinitions.AsNoTracking()
-            .Include(m => m.UnitOfMeasure).Include(m => m.ScaleTemplate!).ThenInclude(s => s.Anchors)
-            .Where(m => m.HabitNodeId == node.Id).OrderBy(m => m.SortOrder).ThenBy(m => m.Name).ToListAsync(ct);
+        var metrics = (await OldFields.LoadAsync(db, [node.Id], includeRemoved: false, ct)).GetValueOrDefault(node.Id) ?? [];
         if (metrics.Count > 0)
         {
+            var scaleIds = metrics.Select(m => m.ScaleTemplateId).OfType<Guid>().ToList();
+            var scales = await db.ScaleTemplates.AsNoTracking().Include(s => s.Anchors).Where(s => scaleIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
+            ScaleTemplate? ScaleOf(Guid? id) => id is { } found ? scales.GetValueOrDefault(found) : null;
             payload.Metrics = [.. metrics.Select(m => new MetricPayload
             {
-                Name = m.Name, Type = m.Type.ToString(), Unit = m.UnitOfMeasure?.Code, ScaleCode = m.ScaleTemplate?.Code,
+                Name = m.Name, Type = m.Type.ToString(), Unit = m.UnitOfMeasure?.Code, ScaleCode = ScaleOf(m.ScaleTemplateId)?.Code,
             })];
             // Unità e scale di Recordum ci sono in ogni archivio; quelle dell'utente viaggiano col modello.
             payload.Units = [.. metrics.Select(m => m.UnitOfMeasure).OfType<UnitOfMeasure>().Where(u => !u.IsOfficial).DistinctBy(u => u.Id)
                 .Select(u => new UnitDefPayload { Code = u.Code, Name = u.Name, Symbol = u.Symbol })];
-            payload.Scales = [.. metrics.Select(m => m.ScaleTemplate).OfType<ScaleTemplate>().Where(s => !s.IsOfficial).DistinctBy(s => s.Id)
+            payload.Scales = [.. metrics.Select(m => ScaleOf(m.ScaleTemplateId)).OfType<ScaleTemplate>().Where(s => !s.IsOfficial).DistinctBy(s => s.Id)
                 .Select(s => new ScaleDefPayload
                 {
                     Code = s.Code, Name = s.Name, MinValue = s.MinValue, MaxValue = s.MaxValue, Precision = s.Precision.ToString(),
@@ -104,7 +106,7 @@ public sealed partial class HabitTemplateService
                 Target = goal.TargetValue,
                 PeriodType = goal.PeriodType.ToString(),
                 RollingDays = goal.RollingDays,
-                Metric = goal.MetricDefinitionId is { } id ? metrics.FindIndex(m => m.Id == id) : GoalPayload.NoMetric,
+                Metric = goal.ElementId is { } id ? metrics.FindIndex(m => m.Id == id) : GoalPayload.NoMetric,
                 Required = goal.RequiredCount,
                 Habits = GroupGoalRule.ReadHabits(goal.CountedHabitsJson) is { } chosen
                     ? [.. HabitsUnder(node.Id, childrenOf).Select((habit, place) => (habit, place)).Where(x => chosen.Contains(x.habit)).Select(x => x.place)]

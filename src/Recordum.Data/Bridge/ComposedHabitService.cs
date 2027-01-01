@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Models;
 using Recordum.Core.Scales;
@@ -9,7 +10,7 @@ using Old = Recordum.Core.Bridge;
 
 namespace Recordum.Data.Bridge;
 
-public sealed class ComposedHabitService(IDbContextFactory<RecordumDbContext> dbFactory, IEventBus eventBus) : IComposedHabitService
+public sealed class ComposedHabitService(IDbContextFactory<RecordumDbContext> dbFactory, IClock clock, IEventBus eventBus) : IComposedHabitService
 {
     public async ValueTask<Guid> CreateComposedHabitAsync(ComposedHabitRequest request, CancellationToken ct = default)
     {
@@ -37,13 +38,10 @@ public sealed class ComposedHabitService(IDbContextFactory<RecordumDbContext> db
         if (request.UiPrefs is { } prefs) request.Node.UiPrefsJson = HabitUiPrefsJson.Serialize(prefs);
         db.HabitNodes.Add(request.Node.ToRow());
         if (request.Config is not null) db.HabitConfigs.Add(request.Config.ToRow());
-        foreach (var m in request.Metrics)
-        {
-            MetricDefinitionService.CoerceScaleType(m);
-            db.MetricDefinitions.Add(m.ToRow());
-        }
+        foreach (var field in request.Metrics) db.Elements.Add(OldComposition.ToElement(field).ToRow(request.Node.Id));
         foreach (var seg in request.Segments ?? []) db.SegmentDefinitions.Add(seg.ToRow());
         if (request.Goal is not null) db.Goals.Add(request.Goal);
+        await (await ContentSettler.OpenAsync(db, clock, request.Node.Id, ct)).SettleAsync(ct);
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

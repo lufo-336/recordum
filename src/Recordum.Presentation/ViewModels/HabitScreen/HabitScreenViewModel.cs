@@ -1021,7 +1021,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         ShareWithLists(config);
         var metricsList = node.NodeType == NodeType.Group
             ? (IReadOnlyList<MetricDefinition>)Array.Empty<MetricDefinition>()
-            : await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true);
+            : await _metrics.ListByHabitAsync(node.Id, ct: ct).ConfigureAwait(true);
         if (generation != _loadGeneration) return;
         Case = node.NodeType == NodeType.Group ? null
             : HabitCases.Resolve(node.HabitType ?? HabitType.Action, config, metricsList.Count);
@@ -1130,7 +1130,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     private async Task BuildQuickAddAsync(HabitNode node, CancellationToken ct)
     {
         _quickAddShape = await QuickAddShapeAsync(await _configs.GetAsync(node.Id, ct).ConfigureAwait(true),
-            await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true), ct).ConfigureAwait(true);
+            await _metrics.ListByHabitAsync(node.Id, ct: ct).ConfigureAwait(true), ct).ConfigureAwait(true);
         _isQuickNoteJournal = false;
         JournalQuickEntry = null;
         if (node.HabitType == HabitType.Journal)
@@ -1182,7 +1182,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         // metrics it records valid series rows (spec multivalue §4.1).
         async Task<QuickAddViewModelBase> BuildCounterQuickAddAsync(CancellationToken c)
         {
-            var defs = await _metrics.ListByHabitAsync(node.Id, c).ConfigureAwait(true);
+            var defs = await _metrics.ListByHabitAsync(node.Id, ct: c).ConfigureAwait(true);
             if (defs.Count == 0)
                 return new CounterTapQuickAddViewModel(_completions, _clock);
             var cfg = await _configs.GetAsync(node.Id, c).ConfigureAwait(true);
@@ -1527,7 +1527,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         if (type is not (HabitType.Counter or HabitType.State)) return (_, n) => n > 1 ? Times(n) : null;
 
         var measure = Presentation.Charts.ChartMeasures.Of(type, _config,
-            await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true),
+            await _metrics.ListByHabitAsync(node.Id, ct: ct).ConfigureAwait(true),
             await _refData.ListUnitsAsync(ct).ConfigureAwait(true),
             await _refData.ListScalesAsync(ct).ConfigureAwait(true))[0];
         if (measure.What == SeriesWhat.Days) return (_, _) => null;
@@ -1820,7 +1820,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         var type = node.HabitType ?? HabitType.Action;
         if (type is not (HabitType.Counter or HabitType.State)) return (null, null, null, null);
 
-        var metrics = await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true);
+        var metrics = await _metrics.ListByHabitAsync(node.Id, ct: ct).ConfigureAwait(true);
         var primary = metrics.OrderBy(m => m.SortOrder).FirstOrDefault();
         if (primary is null) return (null, null, null, null);
 

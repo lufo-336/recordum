@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data;
@@ -113,14 +114,14 @@ public sealed class CascadeRulesTests : IDisposable
         ctx.HabitNodes.Add(node);
         ctx.SaveChanges();
 
-        var metric = new MetricDefinition
+        var metric = new Element
         {
             Id = Guid.NewGuid(),
             HabitNodeId = node.Id,
             Name = "reps",
-            Type = MetricType.Integer,
+            Kind = ElementKind.Quantity,
         };
-        ctx.MetricDefinitions.Add(metric);
+        ctx.Elements.Add(metric);
         ctx.SaveChanges();
 
         var completion = new Completion
@@ -137,7 +138,7 @@ public sealed class CascadeRulesTests : IDisposable
         {
             Id = Guid.NewGuid(),
             CompletionId = completion.Id,
-            MetricDefinitionId = metric.Id,
+            ElementId = metric.Id,
             SeriesIndex = 0,
             ValueInteger = 10,
         };

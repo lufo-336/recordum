@@ -87,7 +87,7 @@ public sealed partial class GoalBrickViewModel : ObservableObject
             Id = Guid.NewGuid(),
             HabitNodeId = nodeId,
             Name = string.IsNullOrWhiteSpace(Name) ? habitName : Name.Trim(),
-            MetricDefinitionId = Measure.MetricId,
+            ElementId = Measure.MetricId,
             TargetValue = Target.Value,
             // Un periodo senza i campi che lo reggono viola ck_goal_period_consistency e fa fallire l'insert: per questo
             // IsComplete li pretende.

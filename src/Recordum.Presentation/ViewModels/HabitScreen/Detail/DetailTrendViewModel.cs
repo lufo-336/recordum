@@ -146,7 +146,7 @@ public sealed partial class DetailTrendViewModel(IHabitSeriesQueryService series
         if (measure.Rule == SeriesRule.Days && span == SeriesSpan.Week && s.Node.HabitType != HabitType.Resistance
             && ScheduleText.PerWeek(s.Config) is > 0 and < 7 and var times)
             lines.Add(new ChartReference(times, ScheduleText.TimesAWeek(times, CultureInfo.CurrentCulture)));
-        if (s.Goal is { PeriodType: GoalPeriodType.Rolling } goal && measure.AddsUp && goal.MetricDefinitionId == measure.FieldId && measure.What is SeriesWhat.Times or SeriesWhat.Measure
+        if (s.Goal is { PeriodType: GoalPeriodType.Rolling } goal && measure.AddsUp && goal.ElementId == measure.FieldId && measure.What is SeriesWhat.Times or SeriesWhat.Measure
             && (goal.RollingDays ?? 1, span) is (1, SeriesSpan.Day) or (7, SeriesSpan.Week))
         {
             var target = measure.FromTyped(s.Goal.TargetValue);

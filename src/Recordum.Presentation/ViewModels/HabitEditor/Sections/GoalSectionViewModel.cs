@@ -116,7 +116,7 @@ public sealed partial class GoalSectionViewModel : SectionViewModelBase
         var isGroup = node.NodeType == NodeType.Group;
         var active = await _goals.GetActiveAsync(node.Id);
         var habits = await ListHabitsAsync(node);
-        var measures = await ListMeasuresAsync(node, active?.MetricDefinitionId);
+        var measures = await ListMeasuresAsync(node, active?.ElementId);
         Quietly(() =>
         {
             _node = node;
@@ -132,7 +132,7 @@ public sealed partial class GoalSectionViewModel : SectionViewModelBase
             (PeriodStart, PeriodEnd) = (active?.PeriodStart, active?.PeriodEnd);
             Measures = measures;
             // Un obiettivo scritto conta ciò che contava; uno nuovo parte da ciò che l'abitudine misura, come nel creatore.
-            Measure = active is null ? measures[0] : measures.FirstOrDefault(m => m.MetricId == active.MetricDefinitionId) ?? measures[^1];
+            Measure = active is null ? measures[0] : measures.FirstOrDefault(m => m.MetricId == active.ElementId) ?? measures[^1];
         });
         NotifySummary();
     }
@@ -221,7 +221,7 @@ public sealed partial class GoalSectionViewModel : SectionViewModelBase
         var (counted, required) = IsGroup ? (Habits.CountedJson, Habits.Required) : (null, null);
         _ = WriteAsync(hasGoal: true, id => _goals.UpsertActiveAsync(id, g =>
         {
-            (g.Name, g.TargetValue, g.MetricDefinitionId) = (name, target, metric);
+            (g.Name, g.TargetValue, g.ElementId) = (name, target, metric);
             (g.PeriodType, g.PeriodStart, g.PeriodEnd, g.RollingDays) = (type, start, end, days);
             (g.CountedHabitsJson, g.RequiredCount) = (counted, required);
         }));

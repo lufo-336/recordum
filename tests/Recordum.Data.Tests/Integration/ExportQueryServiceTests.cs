@@ -388,9 +388,9 @@ public sealed class ExportQueryServiceTests
     [Fact]
     public async Task Export_rows_label_an_unconverted_duration_as_seconds()
     {
-        // No unit on the metric: the value stays a raw second count, so that IS its unit. Without
+        // Not a time unit: the value stays a raw second count, so that IS its unit. Without
         // saying so the file reads "27000" for a 7.5-hour night (W23-VF2, export branch).
-        var row = await ExportOneValueRowAsync(Field.Duration("M"), 27000);
+        var row = await ExportOneValueRowAsync(Field.Duration("M", LitreUnitId), 27000);
         Assert.Equal(27000m, row.Value);
         Assert.Equal("seconds", row.Unit);
     }
@@ -429,7 +429,7 @@ public sealed class ExportQueryServiceTests
                 Id = Guid.NewGuid(),
                 HabitNodeId = habitId,
                 Name = "Sleep enough",
-                MetricDefinitionId = metricId,
+                ElementId = metricId,
                 TargetValue = 10m,
                 PeriodType = GoalPeriodType.Open,
                 IsClosed = false,
@@ -466,7 +466,7 @@ public sealed class ExportQueryServiceTests
                 Id = Guid.NewGuid(),
                 HabitNodeId = habitId,
                 Name = "Study enough",
-                MetricDefinitionId = metricId,
+                ElementId = metricId,
                 TargetValue = 10m,
                 PeriodType = GoalPeriodType.Open,
                 IsClosed = false,
@@ -498,7 +498,7 @@ public sealed class ExportQueryServiceTests
                 Id = Guid.NewGuid(),
                 HabitNodeId = habitId,
                 Name = "Run often",
-                MetricDefinitionId = null,
+                ElementId = null,
                 TargetValue = 20m,
                 PeriodType = GoalPeriodType.Open,
                 IsClosed = false,

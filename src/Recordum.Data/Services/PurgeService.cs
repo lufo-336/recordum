@@ -32,36 +32,7 @@ public sealed partial class PurgeService(
         subtree.Add(id);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        // Defer FK checks to end-of-transaction so self-referential habit_nodes tree
-        // can be deleted in a single bulk statement without ordering by depth.
-        await db.Database.ExecuteSqlRawAsync("PRAGMA defer_foreign_keys = ON;", ct);
-
-        await db.Attachments
-            .Where(a => db.Notes.Any(n => n.Id == a.NoteId && subtree.Contains(n.HabitNodeId)))
-            .ExecuteDeleteAsync(ct);
-        await db.Notes.Where(n => subtree.Contains(n.HabitNodeId)).ExecuteDeleteAsync(ct);
-        await db.CompletionValues
-            .Where(v => db.Completions.Any(c => c.Id == v.CompletionId && subtree.Contains(c.HabitNodeId)))
-            .ExecuteDeleteAsync(ct);
-        await db.CompletionSegments
-            .Where(s => db.Completions.Any(c => c.Id == s.CompletionId && subtree.Contains(c.HabitNodeId)))
-            .ExecuteDeleteAsync(ct);
-        await db.Completions.Where(c => subtree.Contains(c.HabitNodeId)).ExecuteDeleteAsync(ct);
-        await db.Goals.Where(g => subtree.Contains(g.HabitNodeId)).ExecuteDeleteAsync(ct);
-        await db.MetricDefinitions.Where(m => subtree.Contains(m.HabitNodeId)).ExecuteDeleteAsync(ct);
-        await db.Notifications.Where(n => subtree.Contains(n.HabitNodeId)).ExecuteDeleteAsync(ct);
-        await db.StreakPauses.Where(p => subtree.Contains(p.HabitNodeId)).ExecuteDeleteAsync(ct);
-        await db.HabitNodeTags.Where(t => subtree.Contains(t.HabitNodeId)).ExecuteDeleteAsync(ct);
-        await db.HabitConfigHistories.Where(h => subtree.Contains(h.HabitNodeId)).ExecuteDeleteAsync(ct);
-        await db.HabitConfigs.Where(c => subtree.Contains(c.HabitNodeId)).ExecuteDeleteAsync(ct);
-        await db.SegmentDefinitions.Where(s => subtree.Contains(s.HabitNodeId)).ExecuteDeleteAsync(ct);
-        await db.ChartSeries.IgnoreQueryFilters()
-            .Where(s => subtree.Contains(s.HabitNodeId))
-            .ExecuteDeleteAsync(ct);
-        await db.HabitNodes.IgnoreQueryFilters()
-            .Where(n => subtree.Contains(n.Id))
-            .ExecuteDeleteAsync(ct);
-
+        await DeleteSubtreeAsync(db, subtree, ct);
         await tx.CommitAsync(ct);
         LogPurgedSubtree(id, subtree.Count);
     }
@@ -86,29 +57,7 @@ public sealed partial class PurgeService(
                 var subtree = await HabitNodeService.DescendantIdsAsync(db, root, ct);
                 subtree.Add(root);
 
-                await db.Attachments
-                    .Where(a => db.Notes.Any(n => n.Id == a.NoteId && subtree.Contains(n.HabitNodeId)))
-                    .ExecuteDeleteAsync(ct);
-                await db.Notes.Where(n => subtree.Contains(n.HabitNodeId)).ExecuteDeleteAsync(ct);
-                await db.CompletionValues
-                    .Where(v => db.Completions.Any(c => c.Id == v.CompletionId && subtree.Contains(c.HabitNodeId)))
-                    .ExecuteDeleteAsync(ct);
-                await db.CompletionSegments
-                    .Where(s => db.Completions.Any(c => c.Id == s.CompletionId && subtree.Contains(c.HabitNodeId)))
-                    .ExecuteDeleteAsync(ct);
-                await db.Completions.Where(c => subtree.Contains(c.HabitNodeId)).ExecuteDeleteAsync(ct);
-                await db.Goals.Where(g => subtree.Contains(g.HabitNodeId)).ExecuteDeleteAsync(ct);
-                await db.MetricDefinitions.Where(m => subtree.Contains(m.HabitNodeId)).ExecuteDeleteAsync(ct);
-                await db.Notifications.Where(n => subtree.Contains(n.HabitNodeId)).ExecuteDeleteAsync(ct);
-                await db.StreakPauses.Where(p => subtree.Contains(p.HabitNodeId)).ExecuteDeleteAsync(ct);
-                await db.HabitNodeTags.Where(t => subtree.Contains(t.HabitNodeId)).ExecuteDeleteAsync(ct);
-                await db.HabitConfigHistories.Where(h => subtree.Contains(h.HabitNodeId)).ExecuteDeleteAsync(ct);
-                await db.HabitConfigs.Where(c => subtree.Contains(c.HabitNodeId)).ExecuteDeleteAsync(ct);
-                await db.SegmentDefinitions.Where(s => subtree.Contains(s.HabitNodeId)).ExecuteDeleteAsync(ct);
-                await db.HabitNodes.IgnoreQueryFilters()
-                    .Where(n => subtree.Contains(n.Id))
-                    .ExecuteDeleteAsync(ct);
-
+                await DeleteSubtreeAsync(db, subtree, ct);
                 await tx.CommitAsync(ct);
                 purged++;
                 LogPurged(root, subtree.Count);
@@ -123,5 +72,39 @@ public sealed partial class PurgeService(
             }
         }
         return new PurgeReport(purged, skipped, errors);
+    }
+
+    /// <summary>Tutto ciò che è di queste abitudini, in un posto solo. Chi chiama tiene aperta la transazione.</summary>
+    private static async Task DeleteSubtreeAsync(RecordumDbContext db, HashSet<Guid> subtree, CancellationToken ct)
+    {
+        // Defer FK checks to end-of-transaction so self-referential habit_nodes tree
+        // can be deleted in a single bulk statement without ordering by depth.
+        await db.Database.ExecuteSqlRawAsync("PRAGMA defer_foreign_keys = ON;", ct);
+
+        await db.Attachments
+            .Where(a => db.Notes.Any(n => n.Id == a.NoteId && subtree.Contains(n.HabitNodeId)))
+            .ExecuteDeleteAsync(ct);
+        await db.Notes.Where(n => subtree.Contains(n.HabitNodeId)).ExecuteDeleteAsync(ct);
+        await db.CompletionValues
+            .Where(v => db.Completions.Any(c => c.Id == v.CompletionId && subtree.Contains(c.HabitNodeId)))
+            .ExecuteDeleteAsync(ct);
+        await db.CompletionSegments
+            .Where(s => db.Completions.Any(c => c.Id == s.CompletionId && subtree.Contains(c.HabitNodeId)))
+            .ExecuteDeleteAsync(ct);
+        await db.Completions.Where(c => subtree.Contains(c.HabitNodeId)).ExecuteDeleteAsync(ct);
+        await db.ChartSeries.IgnoreQueryFilters()
+            .Where(s => subtree.Contains(s.HabitNodeId))
+            .ExecuteDeleteAsync(ct);
+        await db.Goals.Where(g => subtree.Contains(g.HabitNodeId)).ExecuteDeleteAsync(ct);
+        await db.Elements.Where(e => e.HabitNodeId != null && subtree.Contains(e.HabitNodeId.Value)).ExecuteDeleteAsync(ct);
+        await db.Notifications.Where(n => subtree.Contains(n.HabitNodeId)).ExecuteDeleteAsync(ct);
+        await db.StreakPauses.Where(p => subtree.Contains(p.HabitNodeId)).ExecuteDeleteAsync(ct);
+        await db.HabitNodeTags.Where(t => subtree.Contains(t.HabitNodeId)).ExecuteDeleteAsync(ct);
+        await db.HabitConfigHistories.Where(h => subtree.Contains(h.HabitNodeId)).ExecuteDeleteAsync(ct);
+        await db.HabitConfigs.Where(c => subtree.Contains(c.HabitNodeId)).ExecuteDeleteAsync(ct);
+        await db.SegmentDefinitions.Where(s => subtree.Contains(s.HabitNodeId)).ExecuteDeleteAsync(ct);
+        await db.HabitNodes.IgnoreQueryFilters()
+            .Where(n => subtree.Contains(n.Id))
+            .ExecuteDeleteAsync(ct);
     }
 }

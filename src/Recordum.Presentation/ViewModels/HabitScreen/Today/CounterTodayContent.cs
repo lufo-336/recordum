@@ -60,7 +60,7 @@ public sealed partial class CounterTodayContent : ObservableObject, ITodayConten
         ArgumentNullException.ThrowIfNull(day);
         var today = day.Today(_clock);
 
-        var metrics = await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true);
+        var metrics = await _metrics.ListByHabitAsync(node.Id, ct: ct).ConfigureAwait(true);
         var primary = metrics.OrderBy(m => m.SortOrder).FirstOrDefault();
 
         var isDuration = false;

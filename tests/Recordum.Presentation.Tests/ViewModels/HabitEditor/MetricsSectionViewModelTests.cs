@@ -48,7 +48,7 @@ public class MetricsSectionViewModelTests
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]
-    public async Task A_field_with_recorded_values_asks_first_and_says_what_goes_away(bool confirmed, bool gone)
+    public async Task A_field_with_recorded_values_asks_first_and_says_what_stays(bool confirmed, bool gone)
     {
         using var it = new CultureScope("it-IT");
         var confirm = new FakeConfirmationDialog { Result = confirmed };
@@ -63,7 +63,7 @@ public class MetricsSectionViewModelTests
 
         confirm.LastTitle.Should().Be("Eliminare «Peso»?");
         confirm.LastMessage.Should().Be(
-            "I 42 valori registrati spariscono per sempre. Le registrazioni restano. Va via anche l'obiettivo che lo conta. Sparisce anche dai tuoi grafici.");
+            "I 42 valori registrati restano nella cronologia e nell'export. L'obiettivo che lo conta si chiude. Nei tuoi grafici la sua linea resta.");
         confirm.LastConfirmLabel.Should().Be("Elimina");
         sut.Metrics.Count.Should().Be(gone ? 0 : 1);
         _metrics.Store.ContainsKey(row.Id).Should().Be(!gone);

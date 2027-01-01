@@ -6,6 +6,9 @@ namespace Recordum.Presentation.Tests.Fixtures;
 public sealed class FakeMetricDefinitionService : IMetricDefinitionService
 {
     public Dictionary<Guid, MetricDefinition> Store { get; } = new();
+
+    /// <summary>I campi tolti che hanno ancora dei valori: li vede solo chi li chiede.</summary>
+    public List<MetricDefinition> Removed { get; } = [];
     public Exception? NextException { get; set; }
     public int UpdateCallCount { get; private set; }
 
@@ -38,10 +41,10 @@ public sealed class FakeMetricDefinitionService : IMetricDefinitionService
     public ValueTask<MetricUsage> GetUsageAsync(Guid id, CancellationToken ct = default) =>
         new(Usage.GetValueOrDefault(id) ?? new MetricUsage(0, false, 0));
 
-    public ValueTask<IReadOnlyList<MetricDefinition>> ListByHabitAsync(Guid habitNodeId, CancellationToken ct = default)
+    public ValueTask<IReadOnlyList<MetricDefinition>> ListByHabitAsync(Guid habitNodeId, bool includeRemoved = false, CancellationToken ct = default)
     {
         Throw();
-        return new(Store.Values.Where(m => m.HabitNodeId == habitNodeId).ToList());
+        return new(Store.Values.Concat(includeRemoved ? Removed : []).Where(m => m.HabitNodeId == habitNodeId).ToList());
     }
 
     private void Throw()

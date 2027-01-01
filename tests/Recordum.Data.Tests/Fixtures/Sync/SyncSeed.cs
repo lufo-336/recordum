@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Models;
@@ -20,7 +21,8 @@ public static class SyncSeed
     public static readonly Guid HabitNodeId = new("ABCDEF01-0000-0000-0000-000000000005");
     public static readonly Guid HabitConfigId = new("ABCDEF01-0000-0000-0000-000000000006");
     public static readonly Guid HabitConfigHistoryId = new("ABCDEF01-0000-0000-0000-000000000007");
-    public static readonly Guid MetricDefinitionId = new("ABCDEF01-0000-0000-0000-000000000008");
+    public static readonly Guid ElementId = new("ABCDEF01-0000-0000-0000-000000000008");
+    public static readonly Guid QuantityElementId = new("ABCDEF01-0000-0000-0000-000000000108");
     public static readonly Guid SegmentDefinitionId = new("ABCDEF01-0000-0000-0000-000000000009");
     public static readonly Guid GoalId = new("ABCDEF01-0000-0000-0000-000000000010");
     public static readonly Guid NotificationId = new("ABCDEF01-0000-0000-0000-000000000011");
@@ -231,16 +233,31 @@ public static class SyncSeed
             UpdatedAtMs = t1Ms,
         });
 
-        // 9. metric_definition
-        db.MetricDefinitions.Add(new MetricDefinition
+        // 9. element: due righe, perché ogni specie riempie le sue colonne
+        db.Elements.Add(new Element
         {
-            Id = MetricDefinitionId,
+            Id = QuantityElementId,
             HabitNodeId = HabitNodeId,
             Name = "Distance",
-            Type = MetricType.Decimal,
+            Kind = ElementKind.Quantity,
             UnitOfMeasureId = UnitOfMeasureId,
+            IsCounted = true,
+            Step = 0.25m,
+            HasDecimals = true,
+            SortOrder = 1,
+            UpdatedAtMs = t1Ms,
+        });
+        db.Elements.Add(new Element
+        {
+            Id = ElementId,
+            HabitNodeId = HabitNodeId,
+            Name = "Mood",
+            Kind = ElementKind.Rating,
             ScaleTemplateId = ScaleTemplateId,
+            Look = ElementLook.Slider,
             SortOrder = 2,
+            OriginElementId = QuantityElementId,
+            RemovedAt = t1,
             UpdatedAtMs = t1Ms,
         });
 
@@ -262,7 +279,7 @@ public static class SyncSeed
         {
             Id = GoalId,
             HabitNodeId = HabitNodeId,
-            MetricDefinitionId = MetricDefinitionId,
+            ElementId = ElementId,
             Name = "February Rowing Target",
             TargetValue = 125.75m,
             PeriodType = GoalPeriodType.Fixed,
@@ -362,7 +379,7 @@ public static class SyncSeed
         {
             Id = CompletionValueId,
             CompletionId = CompletionId,
-            MetricDefinitionId = MetricDefinitionId,
+            ElementId = ElementId,
             CompletionSegmentId = CompletionSegmentId,
             SeriesIndex = 1,
             ValueInteger = 500L,
@@ -474,7 +491,7 @@ public static class SyncSeed
             Id = ChartSeriesId,
             ChartId = ChartId,
             HabitNodeId = HabitNodeId,
-            MetricDefinitionId = MetricDefinitionId,
+            ElementId = ElementId,
             Label = "Split 500m",
             Color = "#2a9d8f",
             SortOrder = 2,

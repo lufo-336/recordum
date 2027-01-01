@@ -24,7 +24,7 @@ public sealed class CounterQuickActionHandler(
 
     public async ValueTask<QuickActionResult> ExecuteAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
     {
-        var list = await metrics.ListByHabitAsync(habitNodeId, ct).ConfigureAwait(false);
+        var list = await metrics.ListByHabitAsync(habitNodeId, ct: ct).ConfigureAwait(false);
         var cfg = await configs.GetAsync(habitNodeId, ct).ConfigureAwait(false);
         var isSession = SessionCounterRules.IsSessionCounter(HabitType.Counter, cfg, list);
         if (!isSession && list.Count > 0) return QuickActionResult.OpenSheetOrScreen; // con campi (non a sessioni) il +1 cieco non ha senso
@@ -56,7 +56,7 @@ public sealed class CounterQuickActionHandler(
     public async ValueTask<QuickActionResult> ToggleSessionTimerAsync(Guid habitNodeId, DateOnly? day, CancellationToken ct = default)
     {
         _ = options; // mantenuto per compatibilità DI (telefono/desktop); ormai ▶/■ e +1 sono separati su entrambe le teste.
-        var list = await metrics.ListByHabitAsync(habitNodeId, ct).ConfigureAwait(false);
+        var list = await metrics.ListByHabitAsync(habitNodeId, ct: ct).ConfigureAwait(false);
         var cfg = await configs.GetAsync(habitNodeId, ct).ConfigureAwait(false);
         if (!SessionCounterRules.IsSessionCounter(HabitType.Counter, cfg, list) || cfg?.TimerMode is not { } mode)
             return QuickActionResult.OpenSheetOrScreen;

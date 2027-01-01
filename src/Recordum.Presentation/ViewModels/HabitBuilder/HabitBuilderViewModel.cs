@@ -582,13 +582,13 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
                 FieldNature.Scale => Strings.HabitBuilder_Tile_Scale_Hint,
                 _ => Strings.HabitBuilder_Tile_Text_Hint,
             };
+        if (c.Abstinence) return Strings.HabitBuilder_Tile_Disabled_Abstinence;
         if (c.Sessions && nature == FieldNature.Time) return Strings.HabitBuilder_Field_TimeInSessions_Hint;
         if (c.CountsOccurrences && !c.Sessions) return Strings.HabitBuilder_Tile_Disabled_Counter;
         var hasText = c.Fields.Contains(FieldNature.Text);
         return nature switch
         {
             FieldNature.Text when hasText => Strings.HabitBuilder_Tile_Disabled_TextOnce,
-            FieldNature.Text when c.Abstinence => Strings.HabitBuilder_Tile_Disabled_Abstinence,
             FieldNature.Text when c.Sessions => Strings.HabitBuilder_Tile_Disabled_TextInSessions,
             FieldNature.Text => Strings.HabitBuilder_Tile_Disabled_TextWithMeasures,
             _ => Strings.HabitBuilder_Tile_Disabled_Journal,   // un altro campo accanto al testo
@@ -670,7 +670,7 @@ public sealed partial class HabitBuilderViewModel : ObservableObject
             Recompute();
     }
 
-    /// <summary>True when the current composition allows the Abstinence block (no text field, no counter).</summary>
+    /// <summary>True when the current composition allows the Abstinence block (no field, no counter).</summary>
     public bool CanEnableAbstinence => HabitCompositionRules.CanEnableAbstinence(Snapshot());
 
     /// <summary>False when the bare "Counter (+1)" block is on — a tap counter has no fields, so the

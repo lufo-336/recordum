@@ -33,13 +33,19 @@ public sealed class ChartComposer(
     private sealed record Drawn(int Line, ChartMeasure Measure, IReadOnlyList<ChartPoint> Points);
 
     /// <summary>Che cosa di un'abitudine si può mostrare; niente se non c'è più.</summary>
-    public async Task<IReadOnlyList<ChartMeasure>> MeasuresAsync(Guid habitNodeId, CancellationToken ct = default)
-        => await nodes.GetAsync(habitNodeId, ct).ConfigureAwait(false) is { } node ? await MeasuresOfAsync(node, ct).ConfigureAwait(false) : [];
+    /// <param name="saved">Il campo di una linea già salvata: se intanto è stato tolto c'è lo stesso, in fondo, perché i suoi valori restano.</param>
+    public async Task<IReadOnlyList<ChartMeasure>> MeasuresAsync(Guid habitNodeId, Guid? saved = null, CancellationToken ct = default)
+        => await nodes.GetAsync(habitNodeId, ct).ConfigureAwait(false) is { } node ? await MeasuresOfAsync(node, saved, ct).ConfigureAwait(false) : [];
 
-    private async Task<IReadOnlyList<ChartMeasure>> MeasuresOfAsync(HabitNode node, CancellationToken ct)
-        => ChartMeasures.Of(node.HabitType ?? HabitType.Action,
-            await configs.GetAsync(node.Id, ct).ConfigureAwait(false), await metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(false),
-            await refData.ListUnitsAsync(ct).ConfigureAwait(false), await refData.ListScalesAsync(ct).ConfigureAwait(false));
+    private async Task<IReadOnlyList<ChartMeasure>> MeasuresOfAsync(HabitNode node, Guid? saved, CancellationToken ct)
+    {
+        var config = await configs.GetAsync(node.Id, ct).ConfigureAwait(false);
+        var fields = await metrics.ListByHabitAsync(node.Id, ct: ct).ConfigureAwait(false);
+        var gone = saved is null || fields.Any(f => f.Id == saved) ? null
+            : (await metrics.ListByHabitAsync(node.Id, includeRemoved: true, ct).ConfigureAwait(false)).FirstOrDefault(f => f.Id == saved);
+        return ChartMeasures.Of(node.HabitType ?? HabitType.Action, config, fields,
+            await refData.ListUnitsAsync(ct).ConfigureAwait(false), await refData.ListScalesAsync(ct).ConfigureAwait(false), gone);
+    }
 
     /// <summary>La misura che una serie salvata indica. Un campo cancellato o una lettura che non esiste più lasciano la prima.</summary>
     public static ChartMeasure Pick(IReadOnlyList<ChartMeasure> measures, Guid? fieldId, string? key)
@@ -95,8 +101,8 @@ public sealed class ChartComposer(
         for (var i = 0; i < rows.Count; i++)
         {
             if (alive[i] is not { } node) { lines[i] = new ChartLine(rows[i].Label ?? "—", null, Strings.Chart_Line_Gone, false); continue; }
-            var measures = await MeasuresOfAsync(node, ct).ConfigureAwait(false);
-            var measure = Pick(measures, rows[i].MetricDefinitionId, MeasureKey(config, rows[i]));
+            var measures = await MeasuresOfAsync(node, rows[i].ElementId, ct).ConfigureAwait(false);
+            var measure = Pick(measures, rows[i].ElementId, MeasureKey(config, rows[i]));
             var line = new ChartLine(string.IsNullOrWhiteSpace(rows[i].Label) ? NameOf(node.Name, measure, measures.Count) : rows[i].Label!, rows[i].Color ?? node.Color, "", false);
             if (!measure.AddsUp && kind is ChartKind.Pie or ChartKind.StackedBar) { lines[i] = line with { Text = Strings.Chart_Line_NoSum }; continue; }
 

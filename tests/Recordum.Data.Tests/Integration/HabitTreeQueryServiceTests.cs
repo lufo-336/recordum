@@ -382,7 +382,7 @@ public class HabitTreeQueryServiceTests
     }
 
     [Fact]
-    public async Task GetHomeTreeAsync_flags_a_duration_counter_whose_total_stayed_in_raw_seconds()
+    public async Task GetHomeTreeAsync_reads_a_duration_without_a_unit_in_minutes()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
         await using var fx = new DbFixture(clock);
@@ -390,9 +390,8 @@ public class HabitTreeQueryServiceTests
         var today = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            // A duration with NO unit — the default for a "+ Tempo" field from the
-            // builder. There is nothing to convert into, so the total stays raw seconds; the row must
-            // say so, otherwise the Home row prints "720" where the records list reads "12:00".
+            // The default for a "+ Tempo" field from the builder: a time without a unit is the one of a
+            // session, so a field takes minutes and the Home row says "12 min", never a bare "720".
             var time = Field.Duration("Tempo");
             HabitRecipe.Measures("t", time).WithId(habitId).AddTo(db);
             db.AddRecord(habitId, today, (time.Id, 720));
@@ -401,8 +400,8 @@ public class HabitTreeQueryServiceTests
 
         var q = new HabitTreeQueryService(fx.Factory, clock, fx.ResetTimes);
         var row = (await q.GetHomeTreeAsync()).Single(r => r.HabitNodeId == habitId);
-        row.TodayCounterTotal.Should().Be(720m);
-        row.TodayCounterUnitCode.Should().BeNull();
+        row.TodayCounterTotal.Should().Be(12m);
+        row.TodayCounterUnitCode.Should().Be("minutes");
         row.TodayCounterIsDuration.Should().BeTrue();
     }
 

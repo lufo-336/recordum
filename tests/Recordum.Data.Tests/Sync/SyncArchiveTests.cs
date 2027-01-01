@@ -58,11 +58,7 @@ public sealed class SyncArchiveTests
             var originalRows = await ReadRawTableRowsAsync(conn, entity);
             originalRows.Should().NotBeEmpty($"'{entity.PublicName}' must have at least one seeded row");
 
-            // Verifica che in ogni entità ci sia almeno una riga con tutte le colonne non-null e non-default
-            originalRows.Should().Contain(row => row.Values.All(v => v != null),
-                $"'{entity.PublicName}' must have a seeded row where every column has a non-null value");
-
-            // Ogni colonna ha, in almeno una riga, un valore non di default: un campo perso dal codec si vede.
+            // Una riga sola con tutte le colonne piene non si può avere dove una colonna vale solo per una specie (elementi). Ogni colonna ha, in almeno una riga, un valore non di default: un campo perso dal codec si vede.
             foreach (var col in originalRows[0].Keys)
             {
                 originalRows.Any(row => !IsDefault(row[col])).Should().BeTrue(
@@ -455,7 +451,7 @@ public sealed class SyncArchiveTests
         {
             Id = valueId,
             CompletionId = SyncSeed.CompletionId,
-            MetricDefinitionId = SyncSeed.MetricDefinitionId,
+            ElementId = SyncSeed.ElementId,
             SeriesIndex = 2,
             ValueDecimal = exactDecimal,
             UpdatedAtMs = fx.Clock.UtcNowMs,

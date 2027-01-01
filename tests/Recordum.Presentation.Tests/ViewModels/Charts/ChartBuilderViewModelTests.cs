@@ -258,6 +258,25 @@ public sealed class ChartBuilderViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_line_on_a_field_taken_away_opens_and_is_saved_as_it_was()
+    {
+        var run = _rig.Habit("Corsa", HabitType.Counter);
+        var km = _rig.Field(run, "Distanza", "km");
+        await NewAsync(run);
+        await Vm.SaveCommand.ExecuteAsync(null);
+        var id = _rig.Charts.Store.Single().Key;
+        _rig.Metrics.Store.Remove(km.Id);
+        _rig.Metrics.Removed.Add(km);
+
+        await Vm.LoadNewAsync();
+        await Vm.LoadAsync(id);
+        Vm.Series.Single().SelectedMeasure!.FieldId.Should().Be(km.Id);
+        await Vm.SaveCommand.ExecuteAsync(null);
+
+        _rig.Charts.Store[id].Series.Should().ContainSingle().Which.ElementId.Should().Be(km.Id);
+    }
+
+    [Fact]
     public async Task Saving_an_existing_chart_changes_that_one()
     {
         var run = _rig.Habit("Corsa");

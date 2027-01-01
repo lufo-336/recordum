@@ -481,7 +481,7 @@ public sealed class HabitFiguresTests : IDisposable
         _completions.DailySumByKey[(_id, pages.Id)] = [new DailyValue(Today.AddDays(-1), 60), new DailyValue(Today, 36)];
         _goals.Store[Guid.NewGuid()] = new Goal
         {
-            HabitNodeId = _id, TargetValue = 150, MetricDefinitionId = pages.Id, PeriodType = GoalPeriodType.Rolling, RollingDays = 7,
+            HabitNodeId = _id, TargetValue = 150, ElementId = pages.Id, PeriodType = GoalPeriodType.Rolling, RollingDays = 7,
         };
 
         var vm = Vm();
@@ -507,7 +507,7 @@ public sealed class HabitFiguresTests : IDisposable
         _completions.DailySumByKey[(_id, time.Id)] = [new DailyValue(Today, 5400)];
         _goals.Store[Guid.NewGuid()] = new Goal
         {
-            HabitNodeId = _id, TargetValue = 3, MetricDefinitionId = time.Id, PeriodType = GoalPeriodType.Rolling, RollingDays = 7,
+            HabitNodeId = _id, TargetValue = 3, ElementId = time.Id, PeriodType = GoalPeriodType.Rolling, RollingDays = 7,
         };
 
         var vm = Vm();
@@ -525,7 +525,7 @@ public sealed class HabitFiguresTests : IDisposable
         Record(new DateTimeOffset(2024, 12, 20, 12, 0, 0, TimeSpan.Zero), null, (pages, 60));
         Record(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), null, (pages, 36));
         _completions.DailySumByKey[(_id, pages.Id)] = [new DailyValue(new DateOnly(2024, 12, 20), 60), new DailyValue(Today, 36)];
-        _goals.Store[Guid.NewGuid()] = new Goal { HabitNodeId = _id, TargetValue = 192, MetricDefinitionId = pages.Id, PeriodType = GoalPeriodType.Open };
+        _goals.Store[Guid.NewGuid()] = new Goal { HabitNodeId = _id, TargetValue = 192, ElementId = pages.Id, PeriodType = GoalPeriodType.Open };
 
         var vm = Vm();
         await vm.LoadAsync(Node(HabitType.Counter), Daily(), HabitCase.Measured, Boundary, start: new DateOnly(2024, 12, 20));

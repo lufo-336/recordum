@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Tests.Fixtures.Sync;
@@ -196,9 +197,9 @@ public sealed class NaturalKeyTests
         {
             db.HabitNodes.Add(Habit(H1, "Drink"));
             db.UnitsOfMeasure.Add(new UnitOfMeasure { Id = UnitMax, Code = "cup_custom", Name = "Cup", Symbol = "cp" });
-            db.MetricDefinitions.Add(new MetricDefinition
+            db.Elements.Add(new Element
             {
-                Id = metricA, HabitNodeId = H1, Name = "Amount A", Type = MetricType.Integer, UnitOfMeasureId = UnitMax,
+                Id = metricA, HabitNodeId = H1, Name = "Amount A", Kind = ElementKind.Quantity, UnitOfMeasureId = UnitMax,
             });
         });
 
@@ -206,9 +207,9 @@ public sealed class NaturalKeyTests
         {
             db.HabitNodes.Add(Habit(H2, "Tea"));
             db.UnitsOfMeasure.Add(new UnitOfMeasure { Id = UnitMin, Code = "cup_custom", Name = "Teacup", Symbol = "tc" });
-            db.MetricDefinitions.Add(new MetricDefinition
+            db.Elements.Add(new Element
             {
-                Id = metricB, HabitNodeId = H2, Name = "Amount B", Type = MetricType.Integer, UnitOfMeasureId = UnitMin,
+                Id = metricB, HabitNodeId = H2, Name = "Amount B", Kind = ElementKind.Quantity, UnitOfMeasureId = UnitMin,
             });
         });
 
@@ -226,7 +227,7 @@ public sealed class NaturalKeyTests
                 .Where(u => u.Code == "cup_custom").ToListAsync());
             units.Should().ContainSingle().Which.Id.Should().Be(UnitMin);
 
-            var metrics = await d.QueryAsync(db => db.MetricDefinitions.AsNoTracking().ToListAsync());
+            var metrics = await d.QueryAsync(db => db.Elements.AsNoTracking().ToListAsync());
             metrics.Should().HaveCount(2).And.OnlyContain(m => m.UnitOfMeasureId == UnitMin);
 
             var tombs = await d.QueryAsync(db => db.SyncTombstones.AsNoTracking()

@@ -116,7 +116,7 @@ public class SectionSummaryTests : IDisposable
         var metricId = Guid.NewGuid();
         await metrics.CreateAsync(new MetricDefinition { Id = metricId, HabitNodeId = node.Id, Name = "Acqua", UnitOfMeasureId = unit.Id });
         var goals = new FakeGoalService();
-        await goals.UpsertActiveAsync(node.Id, g => { g.Name = "Bere"; g.TargetValue = 2m; g.PeriodType = GoalPeriodType.Open; g.MetricDefinitionId = metricId; });
+        await goals.UpsertActiveAsync(node.Id, g => { g.Name = "Bere"; g.TargetValue = 2m; g.PeriodType = GoalPeriodType.Open; g.ElementId = metricId; });
         var sut = new GoalSectionViewModel(goals, metrics, refData);
         await sut.LoadAsync(node);
         sut.Summary.Should().Be("Bere · 2 l · da sempre");

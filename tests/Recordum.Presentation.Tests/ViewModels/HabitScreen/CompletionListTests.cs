@@ -139,6 +139,25 @@ public class CompletionListViewModelTests
     }
 
     [Fact]
+    public async Task The_values_of_a_field_taken_away_keep_their_name()
+    {
+        var (cs, ms) = (new FakeCompletionService(), new FakeMetricDefinitionService());
+        var (habit, km) = (Guid.NewGuid(), Guid.NewGuid());
+        ms.Removed.Add(new MetricDefinition { Id = km, HabitNodeId = habit, Name = "Km", Type = MetricType.Integer });
+        var at = new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero);
+        cs.Store[Guid.NewGuid()] = new Completion
+        {
+            Id = Guid.NewGuid(), HabitNodeId = habit, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(),
+            Values = [new() { MetricDefinitionId = km, ValueInteger = 5 }],
+        };
+
+        var sut = new CompletionListViewModel(cs, ms, new FakeReferenceData(), new FakeDiaryService());
+        await sut.LoadAsync(habit);
+
+        sut.Rows.Should().ContainSingle().Which.FieldDisplays.Should().Equal("Km: 5");
+    }
+
+    [Fact]
     public async Task LoadDayAsync_lists_only_that_day_with_readable_field_values()
     {
         var cs = new FakeCompletionService();

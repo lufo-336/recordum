@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Services;
@@ -51,9 +52,9 @@ public sealed class ExportContentTests
         Id = Guid.NewGuid(), HabitNodeId = habit.Id, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(), Values = [.. values],
     };
 
-    private static MetricDefinition Metric(HabitNode habit, string name, MetricType type, int order = 0, Guid? unit = null) => new()
+    private static Element Metric(HabitNode habit, string name, ElementKind kind, int order = 0, Guid? unit = null, bool decimals = false) => new()
     {
-        Id = Guid.NewGuid(), HabitNodeId = habit.Id, Name = name, Type = type, SortOrder = order, UnitOfMeasureId = unit,
+        Id = Guid.NewGuid(), HabitNodeId = habit.Id, Name = name, Kind = kind, SortOrder = order, UnitOfMeasureId = unit, HasDecimals = decimals,
     };
 
     private static DateTimeOffset At(int month, int day, int hour = 9, int minute = 0) => new(2026, month, day, hour, minute, 0, TimeSpan.Zero);
@@ -76,15 +77,15 @@ public sealed class ExportContentTests
         // Prima usciva solo il primo valore: delle serie restavano le ripetizioni, i chili sparivano.
         await using var fx = NewDb();
         var bench = Habit("Panca", HabitType.Counter);
-        var kg = Metric(bench, "Carico", MetricType.Decimal, 1, Kg);
-        var reps = Metric(bench, "Ripetizioni", MetricType.Integer, 0);
+        var kg = Metric(bench, "Carico", ElementKind.Quantity, 1, Kg, decimals: true);
+        var reps = Metric(bench, "Ripetizioni", ElementKind.Quantity);
         await AddAsync(fx, At(12, 1), bench, reps, kg,
             new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Repeatable = true, SeriesLabelsJson = "[\"Riscaldamento\",\"\"]" });
         await AddAsync(fx, At(12, 20), Record(bench, At(12, 20),
-            new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = kg.Id, SeriesIndex = 1, ValueDecimal = 62.5m },
-            new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = reps.Id, SeriesIndex = 1, ValueInteger = 8 },
-            new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = kg.Id, SeriesIndex = 0, ValueDecimal = 40m },
-            new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = reps.Id, SeriesIndex = 0, ValueInteger = 12 }));
+            new CompletionValue { Id = Guid.NewGuid(), ElementId = kg.Id, SeriesIndex = 1, ValueDecimal = 62.5m },
+            new CompletionValue { Id = Guid.NewGuid(), ElementId = reps.Id, SeriesIndex = 1, ValueInteger = 8 },
+            new CompletionValue { Id = Guid.NewGuid(), ElementId = kg.Id, SeriesIndex = 0, ValueDecimal = 40m },
+            new CompletionValue { Id = Guid.NewGuid(), ElementId = reps.Id, SeriesIndex = 0, ValueInteger = 12 }));
 
         var row = (await ExportOneAsync(fx, bench)).Completions.Should().ContainSingle().Subject;
 
@@ -96,13 +97,32 @@ public sealed class ExportContentTests
     }
 
     [Fact]
+    public async Task The_values_of_a_field_taken_away_are_exported_and_one_without_values_is_not()
+    {
+        await using var fx = NewDb();
+        var run = Habit("Corsa", HabitType.Counter);
+        var km = Metric(run, "Distanza", ElementKind.Quantity);
+        var (beats, never) = (Metric(run, "Battiti", ElementKind.Quantity, 1), Metric(run, "Mai", ElementKind.Quantity, 2));
+        (beats.RemovedAt, never.RemovedAt) = (At(12, 21).UtcDateTime, At(12, 21).UtcDateTime);
+        await AddAsync(fx, At(12, 1), run, km, beats, never);
+        await AddAsync(fx, At(12, 20), Record(run, At(12, 20),
+            new CompletionValue { Id = Guid.NewGuid(), ElementId = beats.Id, ValueInteger = 150 },
+            new CompletionValue { Id = Guid.NewGuid(), ElementId = km.Id, ValueInteger = 5 }));
+
+        var model = await ExportOneAsync(fx, run);
+
+        model.Completions.Single().Values.Select(v => (v.Measure, v.Value)).Should().Equal(("Distanza", 5m), ("Battiti", 150m));
+        model.Measures.Select(m => (m.Name, m.Count)).Should().Equal(("Distanza", 1), ("Battiti", 1));
+    }
+
+    [Fact]
     public async Task A_text_value_is_exported()
     {
         await using var fx = NewDb();
         var meal = Habit("Pranzo", HabitType.Counter);
-        var what = Metric(meal, "Che cosa", MetricType.Text);
+        var what = Metric(meal, "Che cosa", ElementKind.Text);
         await AddAsync(fx, At(12, 1), meal, what);
-        await AddAsync(fx, At(12, 20), Record(meal, At(12, 20), new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = what.Id, ValueText = "riso" }));
+        await AddAsync(fx, At(12, 20), Record(meal, At(12, 20), new CompletionValue { Id = Guid.NewGuid(), ElementId = what.Id, ValueText = "riso" }));
 
         var value = (await ExportOneAsync(fx, meal)).Completions.Single().Values.Should().ContainSingle().Subject;
 
@@ -190,11 +210,11 @@ public sealed class ExportContentTests
     {
         await using var fx = NewDb();
         var sleep = Habit("Sonno", HabitType.Counter);
-        var hours = Metric(sleep, "Ore dormite", MetricType.Seconds, 0, Hours);
+        var hours = Metric(sleep, "Ore dormite", ElementKind.Time, 0, Hours);
         await AddAsync(fx, At(12, 1), sleep, hours);
         await AddAsync(fx, At(12, 20),
-            Record(sleep, At(12, 19), new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = hours.Id, ValueSeconds = 6 * 3600 }),
-            Record(sleep, At(12, 20), new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = hours.Id, ValueSeconds = 9 * 3600 }));
+            Record(sleep, At(12, 19), new CompletionValue { Id = Guid.NewGuid(), ElementId = hours.Id, ValueSeconds = 6 * 3600 }),
+            Record(sleep, At(12, 20), new CompletionValue { Id = Guid.NewGuid(), ElementId = hours.Id, ValueSeconds = 9 * 3600 }));
 
         var habit = await ExportOneAsync(fx, sleep);
 
@@ -343,15 +363,15 @@ public sealed class ExportContentTests
         // Un obiettivo di 7 giorni in un export di un anno: conta gli ultimi 7, non l'anno.
         await using var fx = NewDb();
         var read = Habit("Lettura", HabitType.Counter);
-        var pages = Metric(read, "Pagine", MetricType.Integer);
+        var pages = Metric(read, "Pagine", ElementKind.Quantity);
         await AddAsync(fx, At(1, 1), read, pages, new Goal
         {
-            Id = Guid.NewGuid(), HabitNodeId = read.Id, Name = "Settimana di lettura", MetricDefinitionId = pages.Id,
+            Id = Guid.NewGuid(), HabitNodeId = read.Id, Name = "Settimana di lettura", ElementId = pages.Id,
             TargetValue = 100, PeriodType = GoalPeriodType.Rolling, RollingDays = 7,
         });
         await AddAsync(fx, At(12, 20),
-            Record(read, At(6, 1), new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = pages.Id, ValueInteger = 500 }),
-            Record(read, At(12, 20), new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = pages.Id, ValueInteger = 40 }));
+            Record(read, At(6, 1), new CompletionValue { Id = Guid.NewGuid(), ElementId = pages.Id, ValueInteger = 500 }),
+            Record(read, At(12, 20), new CompletionValue { Id = Guid.NewGuid(), ElementId = pages.Id, ValueInteger = 40 }));
 
         var s = (await ExportOneAsync(fx, read)).Summary;
 
@@ -416,13 +436,13 @@ public sealed class ExportContentTests
         await using var fx = NewDb();
         var pain = Habit("Dolore", HabitType.State);
         var scale = Recordum.Data.SeedData.ScaleTemplateSeed.All.Single(s => s.Code == "nrs-pain");
-        var level = Metric(pain, "Livello", MetricType.Decimal);
+        var level = Metric(pain, "Livello", ElementKind.Rating);
         level.ScaleTemplateId = scale.Id;
         await AddAsync(fx, At(12, 14), pain, level);
         await AddAsync(fx, At(12, 20),
-            Record(pain, At(12, 14), new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = level.Id, ValueDecimal = 0 }),
-            Record(pain, At(12, 15, 8), new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = level.Id, ValueDecimal = 10 }),
-            Record(pain, At(12, 15, 18), new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = level.Id, ValueDecimal = 5 }));
+            Record(pain, At(12, 14), new CompletionValue { Id = Guid.NewGuid(), ElementId = level.Id, ValueDecimal = 0 }),
+            Record(pain, At(12, 15, 8), new CompletionValue { Id = Guid.NewGuid(), ElementId = level.Id, ValueDecimal = 10 }),
+            Record(pain, At(12, 15, 18), new CompletionValue { Id = Guid.NewGuid(), ElementId = level.Id, ValueDecimal = 5 }));
 
         // Il 15 vale la sua ultima lettura (5 su 10), non la somma.
         (await ExportOneAsync(fx, pain)).Heatmap!.Cells.Should().Equal(new ExportHeatmapCell(0, 0, 1), new ExportHeatmapCell(0, 1, 2));

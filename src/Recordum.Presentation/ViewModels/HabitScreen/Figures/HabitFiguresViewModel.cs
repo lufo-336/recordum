@@ -241,7 +241,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
 
     private async Task<ImmutableArray<HabitFigure>> MeasuredAsync(Ctx c, CancellationToken ct)
     {
-        var metric = (await _metrics.ListByHabitAsync(c.Node.Id, ct).ConfigureAwait(true)).OrderBy(m => m.SortOrder).FirstOrDefault();
+        var metric = (await _metrics.ListByHabitAsync(c.Node.Id, ct: ct).ConfigureAwait(true)).OrderBy(m => m.SortOrder).FirstOrDefault();
         var sums = await SumsAsync(c, metric, ct).ConfigureAwait(true);
         var isTime = metric?.Type == MetricType.Seconds;
         var start = c.WindowStart(30);
@@ -284,7 +284,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
         var sets = c.Config?.Repeatable == true;
         var counts = (await _series.GetAsync(c.Node.Id, SeriesWhat.Times, null, c.Created, c.Today, ct).ConfigureAwait(true)).ToDictionary(d => d.Day, d => (int)d.Sum);
         // "Volume" = il primo campo quantità (intero o decimale, non una scala), mai un prodotto fra campi.
-        var quantity = (await _metrics.ListByHabitAsync(c.Node.Id, ct).ConfigureAwait(true))
+        var quantity = (await _metrics.ListByHabitAsync(c.Node.Id, ct: ct).ConfigureAwait(true))
             .Where(m => m.Type is MetricType.Integer or MetricType.Decimal && m.ScaleTemplateId is null)
             .OrderBy(m => m.SortOrder).FirstOrDefault();
         HabitFigure second;
@@ -313,7 +313,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
     {
         // Per un contatore a sessioni nuovo legge solo Completion.DurationSeconds; il fallback sulla prima metrica
         // Seconds resta solo per le vecchie abitudini fuori regola.
-        var metricsList = await _metrics.ListByHabitAsync(c.Node.Id, ct).ConfigureAwait(true);
+        var metricsList = await _metrics.ListByHabitAsync(c.Node.Id, ct: ct).ConfigureAwait(true);
         var time = SessionCounterRules.IsSessionCounter(c.Node.HabitType, c.Config, metricsList)
             ? null
             : metricsList.Where(m => m.Type == MetricType.Seconds).OrderBy(m => m.SortOrder).FirstOrDefault();
@@ -417,7 +417,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
 
     private async Task<(MetricDefinition? Metric, ScaleTemplate? Scale)> ScaleAsync(Guid habitId, CancellationToken ct)
     {
-        var metrics = await _metrics.ListByHabitAsync(habitId, ct).ConfigureAwait(true);
+        var metrics = await _metrics.ListByHabitAsync(habitId, ct: ct).ConfigureAwait(true);
         var primary = metrics.Where(m => m.ScaleTemplateId is not null).OrderBy(m => m.SortOrder).FirstOrDefault()
                       ?? metrics.OrderBy(m => m.SortOrder).FirstOrDefault();
         if (primary?.ScaleTemplateId is not { } sid) return (primary, null);

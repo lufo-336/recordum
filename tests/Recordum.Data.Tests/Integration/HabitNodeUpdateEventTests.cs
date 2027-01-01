@@ -77,7 +77,7 @@ public class HabitNodeUpdateEventTests
         await using var fx = new DbFixture();
         var bus = new RecordingEventBus();
 
-        var id = await new ComposedHabitService(fx.Factory, bus).CreateComposedHabitAsync(new(Node("A"), null, []));
+        var id = await new ComposedHabitService(fx.Factory, fx.Clock, bus).CreateComposedHabitAsync(new(Node("A"), null, []));
 
         Assert.Equal(id, Assert.Single(bus.Published.OfType<HabitCreatedPayload>()).HabitNodeId);
     }

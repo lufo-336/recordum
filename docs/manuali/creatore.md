@@ -118,19 +118,19 @@ tolgono ma **non si riordinano**.
 | 4 | «Volte», «Sessioni», una Quantità o un Tempo | contatore |
 | 5 | niente di tutto questo | azione |
 
-Per esempio: Scala «Umore» → stato; poi + Quantità «Ore» → **contatore**, e la scala diventa un campo qualunque. Quantità e poi «Astinenza» →
-**astinenza**, con la quantità attaccata.
+Per esempio: Scala «Umore» → stato; poi + Quantità «Ore» → **contatore**, e la scala diventa un campo qualunque. «Astinenza» sta da
+sola: dopo una ricaduta non c'è niente da compilare.
 
 ### Che cosa si accende e che cosa si spegne
 
 | Pezzo | Quando |
 |---|---|
-| Quantità, Scala | niente Testo, niente «Volte» |
+| Quantità, Scala | niente Testo, niente «Volte», niente «Astinenza» |
 | Tempo | come sopra, e niente «Sessioni» |
 | Testo | nessun altro campo, niente «Volte», «Astinenza» o «Sessioni» |
 | «Come conti?» | azione o contatore, astinenza spenta |
 | «Volte» | nessun campo, niente astinenza |
-| «Astinenza» | niente Testo, «Volte» o «Sessioni» |
+| «Astinenza» | nessun campo, niente «Volte» o «Sessioni» |
 | «A intervalli» | contatore che non è né «Volte» né «Sessioni» |
 | «Più volte al giorno» | contatore |
 | Blocco «Quando conta» | tutto tranne l'astinenza |

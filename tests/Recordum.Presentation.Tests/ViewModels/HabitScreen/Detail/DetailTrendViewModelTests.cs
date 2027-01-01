@@ -164,13 +164,13 @@ public sealed class DetailTrendViewModelTests : IDisposable
     public async Task A_goal_is_a_line_when_its_days_are_those_of_a_bar()
     {
         var km = Field("Distanza", "km");
-        var weekly = new Goal { TargetValue = 20, PeriodType = GoalPeriodType.Rolling, RollingDays = 7, MetricDefinitionId = km.Id };
+        var weekly = new Goal { TargetValue = 20, PeriodType = GoalPeriodType.Rolling, RollingDays = 7, ElementId = km.Id };
         await _vm.LoadAsync(Subject(HabitType.Counter, goal: weekly, fields: km));
         _vm.Chart!.References.Should().BeEmpty("un obiettivo a settimana non si confronta con un giorno");
         await _vm.SetRangeAsync(TrendRange.Year);
         _vm.Chart!.References.Should().Equal(new ChartReference(20, "Obiettivo: 20 km"));
 
-        var daily = new Goal { TargetValue = 5, PeriodType = GoalPeriodType.Rolling, RollingDays = 1, MetricDefinitionId = km.Id };
+        var daily = new Goal { TargetValue = 5, PeriodType = GoalPeriodType.Rolling, RollingDays = 1, ElementId = km.Id };
         await _vm.LoadAsync(Subject(HabitType.Counter, goal: daily, fields: km));
         await _vm.SetRangeAsync(TrendRange.Days30);
         _vm.Chart!.References.Should().Equal(new ChartReference(5, "Obiettivo: 5 km"));
@@ -180,7 +180,7 @@ public sealed class DetailTrendViewModelTests : IDisposable
     public async Task A_goal_typed_in_hours_meets_values_kept_in_seconds()
     {
         var study = Field("Studio", "hours", MetricType.Seconds);
-        var goal = new Goal { TargetValue = 1.5m, PeriodType = GoalPeriodType.Rolling, RollingDays = 1, MetricDefinitionId = study.Id };
+        var goal = new Goal { TargetValue = 1.5m, PeriodType = GoalPeriodType.Rolling, RollingDays = 1, ElementId = study.Id };
         await _vm.LoadAsync(Subject(HabitType.Counter, goal: goal, fields: study));
         _vm.Chart!.References.Should().Equal(new ChartReference(5400, "Obiettivo: 1 h 30 min"));
     }

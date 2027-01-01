@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Services;
@@ -30,8 +31,8 @@ public sealed class HabitSeriesQueryService(
         var records = db.Completions.AsNoTracking().Where(c => c.HabitNodeId == habitNodeId && c.CompletedAtMs >= startMs && c.CompletedAtMs < endMs);
         var values = what switch
         {
-            SeriesWhat.Measure => (await records.SelectMany(c => c.Values, (c, v) => new { c.CompletedAtMs, v.MetricDefinitionId, v.SeriesIndex, v.ValueDecimal, v.ValueInteger, v.ValueSeconds })
-                    .Where(v => v.MetricDefinitionId == measureId).ToListAsync(ct).ConfigureAwait(false))
+            SeriesWhat.Measure => (await records.SelectMany(c => c.Values, (c, v) => new { c.CompletedAtMs, v.ElementId, v.SeriesIndex, v.ValueDecimal, v.ValueInteger, v.ValueSeconds })
+                    .Where(v => v.ElementId == measureId).ToListAsync(ct).ConfigureAwait(false))
                 .OrderBy(v => v.CompletedAtMs).ThenBy(v => v.SeriesIndex)
                 .Select(v => (At: v.CompletedAtMs, Value: v.ValueDecimal ?? v.ValueInteger ?? (decimal?)v.ValueSeconds))
                 .Where(v => v.Value is not null).Select(v => (v.At, Value: v.Value!.Value)),
@@ -52,9 +53,9 @@ public sealed class HabitSeriesQueryService(
     /// quando la registrazione non ha una durata sua, come nella testa dell'abitudine.</summary>
     private static async Task<List<(long At, decimal Value)>> DurationsAsync(RecordumDbContext db, Guid habitNodeId, IQueryable<Completion> records, CancellationToken ct)
     {
-        var field = await db.MetricDefinitions.AsNoTracking().Where(m => m.HabitNodeId == habitNodeId && m.Type == MetricType.Seconds)
+        var field = await db.Elements.AsNoTracking().Where(m => m.HabitNodeId == habitNodeId && m.Kind == ElementKind.Time && m.UnitOfMeasureId != null && m.RemovedAt == null)
             .OrderBy(m => m.SortOrder).Select(m => (Guid?)m.Id).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-        var rows = await records.Select(c => new { c.CompletedAtMs, c.DurationSeconds, Written = c.Values.Where(v => v.MetricDefinitionId == field).Sum(v => v.ValueSeconds) })
+        var rows = await records.Select(c => new { c.CompletedAtMs, c.DurationSeconds, Written = c.Values.Where(v => v.ElementId == field).Sum(v => v.ValueSeconds) })
             .ToListAsync(ct).ConfigureAwait(false);
         return [.. rows.Select(r => (At: r.CompletedAtMs, Seconds: r.DurationSeconds ?? (r.Written > 0 ? r.Written : null)))
             .Where(r => r.Seconds is not null).Select(r => (r.At, (decimal)r.Seconds!.Value))];

@@ -1,3 +1,4 @@
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 
@@ -20,7 +21,20 @@ public static class MeasureRules
     public static MeasureNature Of(MetricType type, bool hasScale, UnitOfMeasure? unit)
     {
         if (hasScale) return MeasureNature.Reads;
-        if (type == MetricType.Seconds || unit is null) return MeasureNature.Adds;
+        return type == MetricType.Seconds ? MeasureNature.Adds : OfUnit(unit);
+    }
+
+    /// <summary>La stessa regola per un elemento.</summary>
+    public static MeasureNature Of(ElementKind kind, UnitOfMeasure? unit) => kind switch
+    {
+        ElementKind.Rating => MeasureNature.Reads,
+        ElementKind.Time => MeasureNature.Adds,
+        _ => OfUnit(unit),
+    };
+
+    private static MeasureNature OfUnit(UnitOfMeasure? unit)
+    {
+        if (unit is null) return MeasureNature.Adds;
         if (!unit.IsOfficial) return MeasureNature.Both;
         return unit.Code == "kg" ? MeasureNature.Reads : MeasureNature.Adds;
     }

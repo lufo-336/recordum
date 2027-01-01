@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Services;
@@ -15,7 +16,7 @@ public class ComposedHabitServiceTests
     public async Task CreateComposedHabit_persists_node_config_and_metrics_atomically()
     {
         await using var fx = new DbFixture();
-        var svc = new ComposedHabitService(fx.Factory, new RecordingEventBus());
+        var svc = new ComposedHabitService(fx.Factory, fx.Clock, new RecordingEventBus());
         var nodeId = Guid.NewGuid();
         var node = new Old.HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.Resistance, Name = "Flessioni", Color = "#5fb37a" };
         var metric = new Old.MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Ripetizioni", Type = MetricType.Integer, SortOrder = 0 };
@@ -26,14 +27,14 @@ public class ComposedHabitServiceTests
         returned.Should().Be(nodeId);
         await using var db = await fx.Factory.CreateDbContextAsync();
         (await db.HabitNodes.FindAsync(nodeId)).Should().NotBeNull();
-        (await db.MetricDefinitions.CountAsync(m => m.HabitNodeId == nodeId)).Should().Be(1);
+        (await db.Elements.CountAsync(m => m.HabitNodeId == nodeId)).Should().Be(1);
     }
 
     [Fact]
     public async Task CreateComposedHabit_rolls_back_on_failure()
     {
         await using var fx = new DbFixture();
-        var svc = new ComposedHabitService(fx.Factory, new RecordingEventBus());
+        var svc = new ComposedHabitService(fx.Factory, fx.Clock, new RecordingEventBus());
         var nodeId = Guid.NewGuid();
         var node = new Old.HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "X", Color = "#808080" };
         // Trigger a guaranteed failure mid-save: two metrics sharing the SAME primary key
@@ -55,7 +56,7 @@ public class ComposedHabitServiceTests
     public async Task CreateComposedHabitAsync_materializes_everything_in_one_transaction()
     {
         await using var fx = new DbFixture();
-        var svc = new ComposedHabitService(fx.Factory, new RecordingEventBus());
+        var svc = new ComposedHabitService(fx.Factory, fx.Clock, new RecordingEventBus());
         var nodeId = Guid.NewGuid();
         var unit = new UnitOfMeasure { Id = Guid.NewGuid(), Code = "tazze", Name = "Tazze", IsOfficial = false };
         var scale = new ScaleTemplate { Id = Guid.NewGuid(), Code = "energia-3", Name = "Energia",
@@ -72,7 +73,7 @@ public class ComposedHabitServiceTests
             Metrics: [metric],
             Segments: [new Old.SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Work", IsRest = false, SortOrder = 0 }],
             Goal: new Goal { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Tè",
-                MetricDefinitionId = metric.Id, TargetValue = 3, PeriodType = GoalPeriodType.Open },
+                ElementId = metric.Id, TargetValue = 3, PeriodType = GoalPeriodType.Open },
             NewUnits: [unit],
             NewScales: [scale],
             UiPrefs: new HabitUiPrefs { JournalGesture = JournalPrimaryGesture.QuickNote });
@@ -93,7 +94,7 @@ public class ComposedHabitServiceTests
     {
         // Compat: i 3 argomenti storici bastano (default null sui nuovi) — il call site legacy compila e crea solo nodo+config+metriche.
         await using var fx = new DbFixture();
-        var svc = new ComposedHabitService(fx.Factory, new RecordingEventBus());
+        var svc = new ComposedHabitService(fx.Factory, fx.Clock, new RecordingEventBus());
         var nodeId = Guid.NewGuid();
         var id = await svc.CreateComposedHabitAsync(new ComposedHabitRequest(
             new Old.HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "A", Color = "#000000" },
@@ -114,7 +115,7 @@ public class ComposedHabitServiceTests
             Node: new Old.HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.State, Name = "S", Color = "#123456" },
             Config: null, Metrics: [], NewScales: [Sc("a"), Sc("b")]);
 
-        await new ComposedHabitService(fx.Factory, new RecordingEventBus()).CreateComposedHabitAsync(request);
+        await new ComposedHabitService(fx.Factory, fx.Clock, new RecordingEventBus()).CreateComposedHabitAsync(request);
 
         await using var db = await fx.Factory.CreateDbContextAsync();
         (await db.Tags.CountAsync(t => t.Name == "bene")).Should().Be(1);
@@ -141,7 +142,7 @@ public class ComposedHabitServiceTests
         await using var fx = new DbFixture();
         var (node, metric, scale) = ScaleRequest(-5, 5, ScalePrecision.Decimal, (-5, "Giu"), (0, "Meh"), (5, "Su"));
 
-        await new ComposedHabitService(fx.Factory, new RecordingEventBus()).CreateComposedHabitAsync(
+        await new ComposedHabitService(fx.Factory, fx.Clock, new RecordingEventBus()).CreateComposedHabitAsync(
             new ComposedHabitRequest(node, null, new[] { metric }, NewScales: new[] { scale }));
 
         await using var db = await fx.Factory.CreateDbContextAsync();
@@ -149,7 +150,7 @@ public class ComposedHabitServiceTests
         saved.Precision.Should().Be(ScalePrecision.Decimal);
         saved.Anchors.OrderBy(a => a.Value).Select(a => (a.Value, a.Label)).Should().Equal((-5, "Giu"), (0, "Meh"), (5, "Su"));
         saved.Anchors.Should().OnlyContain(a => a.TagId != null);
-        (await db.MetricDefinitions.SingleAsync(m => m.Id == metric.Id)).Type.Should().Be(MetricType.Decimal);
+        (await db.Elements.SingleAsync(m => m.Id == metric.Id)).Kind.Should().Be(ElementKind.Rating);
     }
 
     [Fact]
@@ -158,7 +159,7 @@ public class ComposedHabitServiceTests
         await using var fx = new DbFixture();
         var (node, metric, scale) = ScaleRequest(1, 5, ScalePrecision.Integer, (1, "a"), (9, "b"));
 
-        var act = async () => await new ComposedHabitService(fx.Factory, new RecordingEventBus()).CreateComposedHabitAsync(
+        var act = async () => await new ComposedHabitService(fx.Factory, fx.Clock, new RecordingEventBus()).CreateComposedHabitAsync(
             new ComposedHabitRequest(node, null, new[] { metric }, NewScales: new[] { scale }));
 
         (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage("anchor-outside*");

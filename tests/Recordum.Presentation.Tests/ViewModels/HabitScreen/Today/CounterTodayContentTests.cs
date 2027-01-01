@@ -135,7 +135,7 @@ public class CounterTodayContentTests
         {
             Id = Guid.NewGuid(), HabitNodeId = node.Id, IsClosed = false,
             TargetValue = 10m, PeriodType = GoalPeriodType.Rolling, RollingDays = 30,
-            MetricDefinitionId = null, Name = "G",
+            ElementId = null, Name = "G",
         };
         goals.Store[goal.Id] = goal;
         // 4 completions inside the 30-day window → count-based goal → 4/10.

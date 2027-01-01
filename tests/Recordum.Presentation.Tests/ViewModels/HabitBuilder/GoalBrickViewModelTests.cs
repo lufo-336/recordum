@@ -45,8 +45,8 @@ public class GoalBrickViewModelTests
         var vm = new GoalBrickViewModel { HasGoal = true, Target = 2m, Measure = new GoalMeasure(field, "Quanta", "l", "l") };
         var goal = vm.Build(Node, "Acqua")!;
         goal.Name.Should().Be("Acqua");           // CR9: mai literal hardcoded
-        (goal.HabitNodeId, goal.MetricDefinitionId, goal.TargetValue).Should().Be((Node, field, 2m));
-        new GoalBrickViewModel { HasGoal = true, Target = 5m }.Build(Node, "Flessioni")!.MetricDefinitionId.Should().BeNull("conta le volte");
+        (goal.HabitNodeId, goal.ElementId, goal.TargetValue).Should().Be((Node, field, 2m));
+        new GoalBrickViewModel { HasGoal = true, Target = 5m }.Build(Node, "Flessioni")!.ElementId.Should().BeNull("conta le volte");
     }
 
     [Theory]

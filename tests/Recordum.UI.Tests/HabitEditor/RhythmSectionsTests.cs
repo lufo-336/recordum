@@ -223,9 +223,9 @@ public class RhythmSectionsTests
             measure.SelectedItem.Should().Be(s.Measures[0], "un obiettivo nuovo conta ciò che l'abitudine misura");
 
             TypeInto(o, Named<TextBox>(v, "TargetBox"), "2,5");
-            await UntilAsync(() => GoalAsync(o.Id).GetAwaiter().GetResult() is { TargetValue: 2.5m } g && g.MetricDefinitionId == editor.Metrics.Metrics[0].Id);
+            await UntilAsync(() => GoalAsync(o.Id).GetAwaiter().GetResult() is { TargetValue: 2.5m } g && g.ElementId == editor.Metrics.Metrics[0].Id);
             measure.SelectedItem = s.Measures[1];
-            await UntilAsync(() => GoalAsync(o.Id).GetAwaiter().GetResult() is { MetricDefinitionId: null });
+            await UntilAsync(() => GoalAsync(o.Id).GetAwaiter().GetResult() is { ElementId: null });
             Shown(v, "TargetUnit").Should().Be("volte");
         }
         finally { o.Window.Close(); }

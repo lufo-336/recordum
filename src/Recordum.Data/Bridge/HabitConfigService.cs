@@ -40,6 +40,7 @@ public sealed partial class HabitConfigService(
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var content = await ContentSettler.OpenAsync(db, clock, habitNodeId, ct);
         var cfg = await db.HabitConfigs.FirstOrDefaultAsync(c => c.HabitNodeId == habitNodeId, ct);
         if (cfg is null)
         {
@@ -50,12 +51,12 @@ public sealed partial class HabitConfigService(
         mutate(old);
         ValidateCrossFields(old);
         old.CopyTo(cfg);
+        await content.SettleAsync(ct);
         await db.SaveChangesAsync(ct);
         LogUpserted(habitNodeId);
         // Il cronometro e il quick-add di una schermata aperta dipendono dalla config (modalita', ripetibile):
         // chi la scrive lo dice, come HabitNodeService per nome/colore. Non lo fa la view.
         eventBus.Publish(new HabitUpdatedPayload(habitNodeId));
-        _ = clock;
     }
 
     public async ValueTask AddSegmentAsync(Guid habitNodeId, Old.SegmentDefinition segment, CancellationToken ct = default)
@@ -64,8 +65,10 @@ public sealed partial class HabitConfigService(
         if (segment.Id == Guid.Empty) segment.Id = Guid.NewGuid();
         segment.HabitNodeId = habitNodeId;
         await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var content = await ContentSettler.OpenAsync(db, clock, habitNodeId, ct);
         var row = segment.ToRow();
         db.SegmentDefinitions.Add(row);
+        await content.SettleAsync(ct);
         await db.SaveChangesAsync(ct);
         row.CopyTo(segment);
         eventBus.Publish(new HabitUpdatedPayload(habitNodeId));   // i segmenti sono del cronometro della schermata aperta
@@ -76,7 +79,9 @@ public sealed partial class HabitConfigService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var seg = await db.SegmentDefinitions.FirstOrDefaultAsync(s => s.Id == segmentId, ct);
         if (seg is null) return;
+        var content = await ContentSettler.OpenAsync(db, clock, seg.HabitNodeId, ct);
         db.SegmentDefinitions.Remove(seg);
+        await content.SettleAsync(ct);
         await db.SaveChangesAsync(ct);
         eventBus.Publish(new HabitUpdatedPayload(seg.HabitNodeId));
     }

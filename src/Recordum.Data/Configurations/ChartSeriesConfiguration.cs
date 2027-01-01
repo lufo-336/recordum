@@ -22,9 +22,9 @@ public sealed class ChartSeriesConfiguration : IEntityTypeConfiguration<ChartSer
             .HasForeignKey(s => s.HabitNodeId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(s => s.MetricDefinition)
+        builder.HasOne(s => s.Element)
             .WithMany()
-            .HasForeignKey(s => s.MetricDefinitionId)
+            .HasForeignKey(s => s.ElementId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(s => new { s.ChartId, s.SortOrder });

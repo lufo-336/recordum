@@ -5,6 +5,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Services;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
@@ -33,6 +34,35 @@ public class PurgeServiceTests
         await using var db2 = await fx.Factory.CreateDbContextAsync();
         Assert.Empty(await db2.HabitNodes.IgnoreQueryFilters().ToListAsync());
         Assert.Empty(await db2.Notes.ToListAsync());
+    }
+
+    /// <summary>Una linea di un grafico trattiene l'abitudine: col cestino scaduto non se ne andava mai.</summary>
+    [Fact]
+    public async Task An_expired_habit_drawn_in_a_chart_goes_away_with_everything_it_had()
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        await using var fx = new DbFixture(clock);
+        var chart = new Chart { Id = Guid.NewGuid(), Name = "g", ChartType = "line", ConfigJson = "{}" };
+        SeededHabit run, other;
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            (run, other) = (HabitRecipe.Measures("Corsa", Field.Number("Km")).AddTo(db), HabitRecipe.Tally("Acqua").AddTo(db));
+            db.Charts.Add(chart);
+            db.AddChartLine(chart.Id, run.Id, run.Fields[0]);
+            db.AddChartLine(chart.Id, other.Id);
+            db.AddRecord(run.Id, clock.UtcNow, (run.Fields[0], 5m));
+            db.AddGoal(run.Id, 20m, run.Fields[0]);
+            await db.SaveChangesAsync();
+        }
+        await new HabitNodeService(fx.Factory, clock, fx.PluginContext, NullLogger<HabitNodeService>.Instance, new RecordingEventBus()).SoftDeleteAsync(run.Id);
+        clock.Advance(TimeSpan.FromDays(31));
+
+        (await new PurgeService(fx.Factory, clock, NullLogger<PurgeService>.Instance).PurgeExpiredAsync(TimeSpan.FromDays(30))).Purged.Should().Be(1);
+
+        await using var after = await fx.Factory.CreateDbContextAsync();
+        (await after.HabitNodes.IgnoreQueryFilters().Select(n => n.Id).ToListAsync()).Should().Equal(other.Id);
+        (await after.ChartSeries.IgnoreQueryFilters().Select(s => s.HabitNodeId).ToListAsync()).Should().Equal(other.Id);
+        (await after.Elements.Select(e => e.HabitNodeId).ToListAsync()).Should().Equal(other.Id);
     }
 
     [Fact]

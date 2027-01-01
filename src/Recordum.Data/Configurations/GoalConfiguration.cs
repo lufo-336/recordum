@@ -18,9 +18,9 @@ public sealed class GoalConfiguration : IEntityTypeConfiguration<Goal>
             .HasForeignKey(g => g.HabitNodeId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(g => g.MetricDefinition)
+        builder.HasOne(g => g.Element)
             .WithMany()
-            .HasForeignKey(g => g.MetricDefinitionId)
+            .HasForeignKey(g => g.ElementId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(g => g.HabitNodeId);

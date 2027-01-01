@@ -52,7 +52,7 @@ data/scale_anchor.jsonl
 data/habit_node.jsonl
 data/habit_config.jsonl
 data/habit_config_history.jsonl
-data/metric_definition.jsonl
+data/element.jsonl
 data/segment_definition.jsonl
 data/goal.jsonl
 data/notification.jsonl
@@ -310,19 +310,27 @@ Table: `habit_config_histories` · Key: `id` · History entity (append-only set)
 | `valid_until` | `string?` | Plain | UTC end of validity interval, or `null` if current. |
 | `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of snapshot record. |
 
-### metric_definition
+### element
 
-Table: `metric_definitions` · Key: `id`.
+Table: `elements` · Key: `id`.
+
+One thing a habit records. Which columns a row may fill depends on its `kind`.
 
 | Public Field | JSON Type | Kind | Meaning |
 |---|---|---|---|
 | `id` | `string` | Plain | GUID primary key. |
-| `habit_node_id` | `string` | Plain | Foreign key to `habit_node.id`. |
-| `name` | `string` | Plain | Metric display name. |
-| `type` | `string` | Plain | Metric value type enum (`"Integer"`, `"Decimal"`, `"Seconds"`, `"Text"`). |
-| `unit_of_measure_id` | `string?` | Plain | Optional foreign key to `unit_of_measure.id`. |
-| `scale_template_id` | `string?` | Plain | Optional foreign key to `scale_template.id`. |
-| `sort_order` | `integer` | Plain | Display order among the habit's metrics. |
+| `habit_node_id` | `string?` | Plain | Foreign key to `habit_node.id`. |
+| `name` | `string?` | Plain | Display name; `null` for the time of a session, the count of a "+1" habit and the clock of an abstinence. |
+| `kind` | `string` | Plain | `"Time"`, `"Quantity"`, `"Rating"`, `"Text"` or `"Elapsed"` (how long it has been going on). |
+| `unit_of_measure_id` | `string?` | Plain | Optional foreign key to `unit_of_measure.id`; only for `Time` and `Quantity`. A `Time` without a unit is the time of a session. |
+| `scale_template_id` | `string?` | Plain | Foreign key to `scale_template.id`; always set for `Rating`, never for the others. |
+| `look` | `string?` | Plain | How a `Rating` is given: `"Steps"`, `"Slider"` or `"List"`; `null` = not chosen. |
+| `is_counted` | `boolean` | Plain | A `Quantity` that grows by `step` at every tap instead of being typed. |
+| `step` | `string?` | Plain | What one tap adds to a counted `Quantity`: an exact decimal written as a string. |
+| `has_decimals` | `boolean` | Plain | Whether a `Quantity` takes decimals. |
+| `sort_order` | `integer` | Plain | Order among the elements of the habit. |
+| `origin_element_id` | `string?` | Plain | The `element` this one was split from: in the habit the two read as one measure. |
+| `removed_at` | `string?` | Plain | UTC time it was taken away. Its recorded values stay. |
 | `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update. |
 
 ### segment_definition
@@ -348,7 +356,7 @@ Table: `goals` · Key: `id`.
 |---|---|---|---|
 | `id` | `string` | Plain | GUID primary key. |
 | `habit_node_id` | `string` | Plain | Foreign key to `habit_node.id`. |
-| `metric_definition_id` | `string?` | Plain | Optional foreign key to `metric_definition.id`. |
+| `element_id` | `string?` | Plain | Optional foreign key to `element.id`. |
 | `name` | `string` | Plain | Goal title. |
 | `target_value` | `string` | Plain | Exact decimal target value serialized as string. |
 | `period_type` | `string` | Plain | Period enum (`"Fixed"`, `"Rolling"`, `"Open"`). |
@@ -462,7 +470,7 @@ Table: `completion_values` · Key: `id`.
 |---|---|---|---|
 | `id` | `string` | Plain | GUID primary key. |
 | `completion_id` | `string` | Plain | Foreign key to `completion.id`. |
-| `metric_definition_id` | `string` | Plain | Foreign key to `metric_definition.id`. |
+| `element_id` | `string` | Plain | Foreign key to `element.id`. |
 | `completion_segment_id` | `string?` | Plain | Optional foreign key to `completion_segment.id`. |
 | `series_index` | `integer` | Plain | Zero-based series index for repeatable completions. |
 | `value_integer` | `integer?` | Plain | Integer metric value. |
@@ -588,7 +596,7 @@ Table: `chart_series` · Key: `id`.
 | `id` | `string` | Plain | GUID primary key. |
 | `chart_id` | `string` | Plain | Foreign key to `chart.id`. |
 | `habit_node_id` | `string` | Plain | Foreign key to `habit_node.id`. |
-| `metric_definition_id` | `string?` | Plain | Optional foreign key to `metric_definition.id`. |
+| `element_id` | `string?` | Plain | Optional foreign key to `element.id`. |
 | `label` | `string?` | Plain | Optional series legend label. |
 | `color` | `string?` | Plain | Optional series hex color (`#RRGGBB`). |
 | `sort_order` | `integer` | Plain | Display order within the chart. |

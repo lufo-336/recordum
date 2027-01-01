@@ -31,7 +31,7 @@ public sealed partial class SyncCatalogGuardTests
         "unit_of_measure",
         "scale_template",
         "scale_anchor",
-        "metric_definition",
+        "element",
         "segment_definition",
         "completion",
         "completion_value",

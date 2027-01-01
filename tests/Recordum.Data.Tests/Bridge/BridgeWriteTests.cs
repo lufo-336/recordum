@@ -50,14 +50,14 @@ public sealed class BridgeWriteTests
     {
         await using var fx = new DbFixture();
         var habit = await SeedAsync(fx, HabitRecipe.Measures("Corsa", Field.Number("Distanza")));
-        var metrics = new MetricDefinitionService(fx.Factory, fx.Clock, NullLogger<MetricDefinitionService>.Instance, new RecordingEventBus());
+        var metrics = new MetricDefinitionService(fx.Factory, fx.Clock, new RecordingEventBus());
         var configs = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new RecordingEventBus());
         var interval = new Old.SegmentDefinition { Name = "Lavoro" };
         await configs.AddSegmentAsync(habit.Id, interval);
 
         await metrics.UpdateAsync(habit.Fields[0], m =>
         {
-            Elsewhere(fx, db => db.MetricDefinitions.ExecuteUpdate(s => s.SetProperty(x => x.SortOrder, 4)));
+            Elsewhere(fx, db => db.Elements.ExecuteUpdate(s => s.SetProperty(x => x.SortOrder, 4)));
             m.Name = "Strada";
         });
         await configs.UpdateSegmentAsync(interval.Id, i =>

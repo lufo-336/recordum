@@ -56,7 +56,7 @@ public sealed class HabitRecipeTests
         var node = await new HabitNodeService(fx.Factory, fx.Clock, fx.PluginContext, NullLogger<HabitNodeService>.Instance, new RecordingEventBus()).GetAsync(habit.Id);
         var configs = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new RecordingEventBus());
         var config = await configs.GetAsync(habit.Id);
-        var metrics = await new MetricDefinitionService(fx.Factory, fx.Clock, NullLogger<MetricDefinitionService>.Instance, new RecordingEventBus()).ListByHabitAsync(habit.Id);
+        var metrics = await new MetricDefinitionService(fx.Factory, fx.Clock, new RecordingEventBus()).ListByHabitAsync(habit.Id);
 
         node.Should().NotBeNull(what);
         node!.HabitType.Should().Be(type, what);
@@ -163,7 +163,7 @@ public sealed class HabitRecipeTests
         period.Should().NotBeEmpty();
         (running!.Id, running.StartedAtMs, running.PausedAtMs, running.AccumulatedPausedMs).Should().Be(
             (timer, Noon.AddMinutes(-30).ToUnixTimeMilliseconds(), Noon.AddMinutes(-10).ToUnixTimeMilliseconds(), 300_000L));
-        (target!.Id, target.TargetValue, target.MetricDefinitionId).Should().Be((goal, 42m, km.Id));
+        (target!.Id, target.TargetValue, target.ElementId).Should().Be((goal, 42m, km.Id));
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public sealed class HabitRecipeTests
         var chart = new Chart { Id = Guid.NewGuid(), Name = "c" };
         await SeedAsync(fx, db => { db.Charts.Add(chart); return db.AddChartLine(chart.Id, habit.Id, km.Id); });
 
-        var usage = await new MetricDefinitionService(fx.Factory, fx.Clock, NullLogger<MetricDefinitionService>.Instance, new RecordingEventBus()).GetUsageAsync(km.Id);
+        var usage = await new MetricDefinitionService(fx.Factory, fx.Clock, new RecordingEventBus()).GetUsageAsync(km.Id);
 
         usage.ChartLines.Should().Be(1);
     }

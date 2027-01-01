@@ -448,6 +448,10 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("color");
 
+                    b.Property<Guid?>("ElementId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("element_id");
+
                     b.Property<Guid>("HabitNodeId")
                         .HasColumnType("TEXT")
                         .HasColumnName("habit_node_id");
@@ -456,10 +460,6 @@ namespace Recordum.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT")
                         .HasColumnName("label");
-
-                    b.Property<Guid?>("MetricDefinitionId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("metric_definition_id");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER")
@@ -472,11 +472,11 @@ namespace Recordum.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_chart_series");
 
+                    b.HasIndex("ElementId")
+                        .HasDatabaseName("ix_chart_series_element_id");
+
                     b.HasIndex("HabitNodeId")
                         .HasDatabaseName("ix_chart_series_habit_node_id");
-
-                    b.HasIndex("MetricDefinitionId")
-                        .HasDatabaseName("ix_chart_series_metric_definition_id");
 
                     b.HasIndex("ChartId", "SortOrder")
                         .HasDatabaseName("ix_chart_series_chart_id_sort_order");
@@ -632,9 +632,9 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("completion_segment_id");
 
-                    b.Property<Guid>("MetricDefinitionId")
+                    b.Property<Guid>("ElementId")
                         .HasColumnType("TEXT")
-                        .HasColumnName("metric_definition_id");
+                        .HasColumnName("element_id");
 
                     b.Property<int>("SeriesIndex")
                         .HasColumnType("INTEGER")
@@ -671,10 +671,97 @@ namespace Recordum.Data.Migrations
                     b.HasIndex("CompletionSegmentId")
                         .HasDatabaseName("ix_completion_values_completion_segment_id");
 
-                    b.HasIndex("MetricDefinitionId")
-                        .HasDatabaseName("ix_completion_values_metric_definition_id");
+                    b.HasIndex("ElementId")
+                        .HasDatabaseName("ix_completion_values_element_id");
 
                     b.ToTable("completion_values", (string)null);
+                });
+
+            modelBuilder.Entity("Recordum.Core.Models.Element", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("HabitNodeId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("habit_node_id");
+
+                    b.Property<bool>("HasDecimals")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("has_decimals");
+
+                    b.Property<bool>("IsCounted")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_counted");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Look")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("look");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("OriginElementId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("origin_element_id");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("removed_at");
+
+                    b.Property<Guid?>("ScaleTemplateId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("scale_template_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sort_order");
+
+                    b.Property<decimal?>("Step")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("step");
+
+                    b.Property<Guid?>("UnitOfMeasureId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("unit_of_measure_id");
+
+                    b.Property<long>("UpdatedAtMs")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("updated_at_ms");
+
+                    b.HasKey("Id")
+                        .HasName("pk_elements");
+
+                    b.HasIndex("OriginElementId")
+                        .HasDatabaseName("ix_elements_origin_element_id");
+
+                    b.HasIndex("ScaleTemplateId")
+                        .HasDatabaseName("ix_elements_scale_template_id");
+
+                    b.HasIndex("UnitOfMeasureId")
+                        .HasDatabaseName("ix_elements_unit_of_measure_id");
+
+                    b.HasIndex("HabitNodeId", "SortOrder")
+                        .HasDatabaseName("ix_elements_habit_node_id_sort_order");
+
+                    b.ToTable("elements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_element_kind", "kind IN ('Time','Quantity','Rating','Text','Elapsed')");
+
+                            t.HasCheckConstraint("ck_element_kind_fields", "(kind = 'Rating') = (scale_template_id IS NOT NULL) AND (kind = 'Rating' OR look IS NULL) AND (look IS NULL OR look IN ('Steps','Slider','List')) AND (kind IN ('Time','Quantity') OR unit_of_measure_id IS NULL) AND (kind = 'Quantity' OR (is_counted = 0 AND step IS NULL AND has_decimals = 0))");
+                        });
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.ExportJob", b =>
@@ -842,6 +929,10 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("ElementId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("element_id");
+
                     b.Property<Guid>("HabitNodeId")
                         .HasColumnType("TEXT")
                         .HasColumnName("habit_node_id");
@@ -849,10 +940,6 @@ namespace Recordum.Data.Migrations
                     b.Property<bool>("IsClosed")
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_closed");
-
-                    b.Property<Guid?>("MetricDefinitionId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("metric_definition_id");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -894,11 +981,11 @@ namespace Recordum.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_goals");
 
+                    b.HasIndex("ElementId")
+                        .HasDatabaseName("ix_goals_element_id");
+
                     b.HasIndex("HabitNodeId")
                         .HasDatabaseName("ix_goals_habit_node_id");
-
-                    b.HasIndex("MetricDefinitionId")
-                        .HasDatabaseName("ix_goals_metric_definition_id");
 
                     b.ToTable("goals", null, t =>
                         {
@@ -1474,60 +1561,6 @@ namespace Recordum.Data.Migrations
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             UpdatedAtMs = 1778716800000L
                         });
-                });
-
-            modelBuilder.Entity("Recordum.Core.Models.MetricDefinition", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("id");
-
-                    b.Property<Guid>("HabitNodeId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("habit_node_id");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("name");
-
-                    b.Property<Guid?>("ScaleTemplateId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("scale_template_id");
-
-                    b.Property<int>("SortOrder")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("sort_order");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("type");
-
-                    b.Property<Guid?>("UnitOfMeasureId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("unit_of_measure_id");
-
-                    b.Property<long>("UpdatedAtMs")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("updated_at_ms");
-
-                    b.HasKey("Id")
-                        .HasName("pk_metric_definitions");
-
-                    b.HasIndex("HabitNodeId")
-                        .HasDatabaseName("ix_metric_definitions_habit_node_id");
-
-                    b.HasIndex("ScaleTemplateId")
-                        .HasDatabaseName("ix_metric_definitions_scale_template_id");
-
-                    b.HasIndex("UnitOfMeasureId")
-                        .HasDatabaseName("ix_metric_definitions_unit_of_measure_id");
-
-                    b.ToTable("metric_definitions", (string)null);
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.Note", b =>
@@ -2861,6 +2894,12 @@ namespace Recordum.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_chart_series_charts_chart_id");
 
+                    b.HasOne("Recordum.Core.Models.Element", "Element")
+                        .WithMany()
+                        .HasForeignKey("ElementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_chart_series_elements_element_id");
+
                     b.HasOne("Recordum.Core.Models.HabitNode", "HabitNode")
                         .WithMany()
                         .HasForeignKey("HabitNodeId")
@@ -2868,17 +2907,11 @@ namespace Recordum.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_chart_series_habit_nodes_habit_node_id");
 
-                    b.HasOne("Recordum.Core.Models.MetricDefinition", "MetricDefinition")
-                        .WithMany()
-                        .HasForeignKey("MetricDefinitionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_chart_series_metric_definitions_metric_definition_id");
-
                     b.Navigation("Chart");
 
-                    b.Navigation("HabitNode");
+                    b.Navigation("Element");
 
-                    b.Navigation("MetricDefinition");
+                    b.Navigation("HabitNode");
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.Completion", b =>
@@ -2929,18 +2962,51 @@ namespace Recordum.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_completion_values_completion_segments_completion_segment_id");
 
-                    b.HasOne("Recordum.Core.Models.MetricDefinition", "MetricDefinition")
+                    b.HasOne("Recordum.Core.Models.Element", "Element")
                         .WithMany()
-                        .HasForeignKey("MetricDefinitionId")
+                        .HasForeignKey("ElementId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_completion_values_metric_definitions_metric_definition_id");
+                        .HasConstraintName("fk_completion_values_elements_element_id");
 
                     b.Navigation("Completion");
 
                     b.Navigation("CompletionSegment");
 
-                    b.Navigation("MetricDefinition");
+                    b.Navigation("Element");
+                });
+
+            modelBuilder.Entity("Recordum.Core.Models.Element", b =>
+                {
+                    b.HasOne("Recordum.Core.Models.HabitNode", "HabitNode")
+                        .WithMany("Elements")
+                        .HasForeignKey("HabitNodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_elements_habit_nodes_habit_node_id");
+
+                    b.HasOne("Recordum.Core.Models.Element", null)
+                        .WithMany()
+                        .HasForeignKey("OriginElementId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_elements_elements_origin_element_id");
+
+                    b.HasOne("Recordum.Core.Models.ScaleTemplate", "ScaleTemplate")
+                        .WithMany("Elements")
+                        .HasForeignKey("ScaleTemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_elements_scale_templates_scale_template_id");
+
+                    b.HasOne("Recordum.Core.Models.UnitOfMeasure", "UnitOfMeasure")
+                        .WithMany()
+                        .HasForeignKey("UnitOfMeasureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_elements_units_of_measure_unit_of_measure_id");
+
+                    b.Navigation("HabitNode");
+
+                    b.Navigation("ScaleTemplate");
+
+                    b.Navigation("UnitOfMeasure");
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.ExportJob", b =>
@@ -2956,6 +3022,12 @@ namespace Recordum.Data.Migrations
 
             modelBuilder.Entity("Recordum.Core.Models.Goal", b =>
                 {
+                    b.HasOne("Recordum.Core.Models.Element", "Element")
+                        .WithMany()
+                        .HasForeignKey("ElementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_goals_elements_element_id");
+
                     b.HasOne("Recordum.Core.Models.HabitNode", "HabitNode")
                         .WithMany("Goals")
                         .HasForeignKey("HabitNodeId")
@@ -2963,15 +3035,9 @@ namespace Recordum.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_goals_habit_nodes_habit_node_id");
 
-                    b.HasOne("Recordum.Core.Models.MetricDefinition", "MetricDefinition")
-                        .WithMany()
-                        .HasForeignKey("MetricDefinitionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_goals_metric_definitions_metric_definition_id");
+                    b.Navigation("Element");
 
                     b.Navigation("HabitNode");
-
-                    b.Navigation("MetricDefinition");
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.HabitConfig", b =>
@@ -3028,34 +3094,6 @@ namespace Recordum.Data.Migrations
                     b.Navigation("HabitNode");
 
                     b.Navigation("Tag");
-                });
-
-            modelBuilder.Entity("Recordum.Core.Models.MetricDefinition", b =>
-                {
-                    b.HasOne("Recordum.Core.Models.HabitNode", "HabitNode")
-                        .WithMany("Metrics")
-                        .HasForeignKey("HabitNodeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_metric_definitions_habit_nodes_habit_node_id");
-
-                    b.HasOne("Recordum.Core.Models.ScaleTemplate", "ScaleTemplate")
-                        .WithMany("Metrics")
-                        .HasForeignKey("ScaleTemplateId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_metric_definitions_scale_templates_scale_template_id");
-
-                    b.HasOne("Recordum.Core.Models.UnitOfMeasure", "UnitOfMeasure")
-                        .WithMany()
-                        .HasForeignKey("UnitOfMeasureId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_metric_definitions_units_of_measure_unit_of_measure_id");
-
-                    b.Navigation("HabitNode");
-
-                    b.Navigation("ScaleTemplate");
-
-                    b.Navigation("UnitOfMeasure");
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.Note", b =>
@@ -3199,9 +3237,9 @@ namespace Recordum.Data.Migrations
 
                     b.Navigation("ConfigHistory");
 
-                    b.Navigation("Goals");
+                    b.Navigation("Elements");
 
-                    b.Navigation("Metrics");
+                    b.Navigation("Goals");
 
                     b.Navigation("Notes");
 
@@ -3223,7 +3261,7 @@ namespace Recordum.Data.Migrations
                 {
                     b.Navigation("Anchors");
 
-                    b.Navigation("Metrics");
+                    b.Navigation("Elements");
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.Tag", b =>

@@ -1,3 +1,4 @@
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data;
@@ -16,9 +17,12 @@ public static class RecordSeed
     /// <summary>Un campo in più per un'abitudine che c'è già.</summary>
     public static Guid AddField(this RecordumDbContext db, Guid habitId, Field field, int order = 0)
     {
-        db.MetricDefinitions.Add(new MetricDefinition
+        // «+1» e i campi non stanno insieme: il primo campo prende il suo posto.
+        db.Elements.RemoveRange([.. db.Elements.Where(e => e.HabitNodeId == habitId && e.IsCounted && e.Name == null), .. db.Elements.Local.Where(e => e.HabitNodeId == habitId && e.IsCounted && e.Name == null)]);
+        db.Elements.Add(new Element
         {
-            Id = field.Id, HabitNodeId = habitId, Name = field.Name, Type = field.Type, UnitOfMeasureId = field.UnitId, ScaleTemplateId = field.ScaleId, SortOrder = order,
+            Id = field.Id, HabitNodeId = habitId, Name = field.Name, Kind = field.Kind, UnitOfMeasureId = field.UnitId, ScaleTemplateId = field.ScaleId,
+            HasDecimals = field.HasDecimals, SortOrder = order,
         });
         return field.Id;
     }
@@ -98,7 +102,7 @@ public static class RecordSeed
     /// <summary>Un obiettivo aperto; senza campo conta le volte.</summary>
     public static Guid AddGoal(this RecordumDbContext db, Guid habitId, decimal target, Guid? fieldId = null, Action<Goal>? change = null)
     {
-        var goal = new Goal { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "Obiettivo", TargetValue = target, MetricDefinitionId = fieldId, PeriodType = GoalPeriodType.Open };
+        var goal = new Goal { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "Obiettivo", TargetValue = target, ElementId = fieldId, PeriodType = GoalPeriodType.Open };
         change?.Invoke(goal);
         db.Goals.Add(goal);
         return goal.Id;
@@ -107,7 +111,7 @@ public static class RecordSeed
     /// <summary>Una linea di un grafico; senza campo conta le volte.</summary>
     public static Guid AddChartLine(this RecordumDbContext db, Guid chartId, Guid habitId, Guid? fieldId = null)
     {
-        var line = new ChartSeries { Id = Guid.NewGuid(), ChartId = chartId, HabitNodeId = habitId, MetricDefinitionId = fieldId };
+        var line = new ChartSeries { Id = Guid.NewGuid(), ChartId = chartId, HabitNodeId = habitId, ElementId = fieldId };
         db.ChartSeries.Add(line);
         return line.Id;
     }
@@ -130,10 +134,10 @@ public static class RecordSeed
     /// <summary>Ogni valore nella colonna che il suo campo vuole, come fanno i moduli dell'app.</summary>
     private static CompletionValue Value(RecordumDbContext db, Guid recordId, int set, Guid fieldId, decimal value)
     {
-        var field = db.MetricDefinitions.Find(fieldId) ?? throw new InvalidOperationException($"Il campo {fieldId} non c'è: prima si aggiunge l'abitudine.");
-        var row = new CompletionValue { Id = Guid.NewGuid(), CompletionId = recordId, MetricDefinitionId = fieldId, SeriesIndex = set };
-        if (field.Type == MetricType.Seconds) row.ValueSeconds = (int)value;
-        else if (field.Type == MetricType.Integer) row.ValueInteger = (long)value;
+        var field = db.Elements.Find(fieldId) ?? throw new InvalidOperationException($"Il campo {fieldId} non c'è: prima si aggiunge l'abitudine.");
+        var row = new CompletionValue { Id = Guid.NewGuid(), CompletionId = recordId, ElementId = fieldId, SeriesIndex = set };
+        if (field.Kind == ElementKind.Time) row.ValueSeconds = (int)value;
+        else if (field is { Kind: ElementKind.Quantity, HasDecimals: false }) row.ValueInteger = (long)value;
         else row.ValueDecimal = value;
         return row;
     }

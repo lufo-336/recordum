@@ -66,7 +66,7 @@ public sealed class GoalProgressCardViewModelTests
             TargetValue = 10m,
             PeriodType = GoalPeriodType.Rolling,
             RollingDays = 30,
-            MetricDefinitionId = null,
+            ElementId = null,
             Name = "G",
         });
         var completions = new FakeCompletionService();
@@ -145,7 +145,7 @@ public sealed class GoalProgressCardViewModelTests
         {
             TargetValue = target,
             PeriodType = GoalPeriodType.Open,
-            MetricDefinitionId = metric.Id,
+            ElementId = metric.Id,
             Name = "G",
         });
 
@@ -219,7 +219,7 @@ public sealed class GoalProgressCardViewModelTests
         {
             TargetValue = 200m,
             PeriodType = GoalPeriodType.Open,
-            MetricDefinitionId = metric.Id,
+            ElementId = metric.Id,
             Name = "G",
         });
         var completions = new FakeCompletionService();
@@ -267,7 +267,7 @@ public sealed class GoalProgressCardViewModelTests
         {
             var metric = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = habit.Id, Name = "m", Type = type, UnitOfMeasureId = refData.Units.Single(u => u.Code == unit).Id };
             metrics.Store[metric.Id] = metric;
-            goal.MetricDefinitionId = metric.Id;
+            goal.ElementId = metric.Id;
             foreach (var v in values) v.MetricDefinitionId = metric.Id;
         }
         SeedActiveGoal(goals, habit.Id, goal);

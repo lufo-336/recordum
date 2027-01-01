@@ -190,41 +190,6 @@ internal static class BridgeMaps
         return to;
     }
 
-    public static Old.MetricDefinition ToOld(this MetricDefinition row)
-    {
-        var old = CopyTo(row, new Old.MetricDefinition());
-        old.UnitOfMeasure = row.UnitOfMeasure;
-        return old;
-    }
-
-    public static MetricDefinition ToRow(this Old.MetricDefinition old) => CopyTo(old, new MetricDefinition());
-
-    public static Old.MetricDefinition CopyTo(this MetricDefinition from, Old.MetricDefinition to)
-    {
-        to.Id = from.Id;
-        to.HabitNodeId = from.HabitNodeId;
-        to.Name = from.Name;
-        to.Type = from.Type;
-        to.UnitOfMeasureId = from.UnitOfMeasureId;
-        to.ScaleTemplateId = from.ScaleTemplateId;
-        to.SortOrder = from.SortOrder;
-        to.UpdatedAtMs = from.UpdatedAtMs;
-        return to;
-    }
-
-    public static MetricDefinition CopyTo(this Old.MetricDefinition from, MetricDefinition to)
-    {
-        to.Id = from.Id;
-        to.HabitNodeId = from.HabitNodeId;
-        to.Name = from.Name;
-        to.Type = from.Type;
-        to.UnitOfMeasureId = from.UnitOfMeasureId;
-        to.ScaleTemplateId = from.ScaleTemplateId;
-        to.SortOrder = from.SortOrder;
-        to.UpdatedAtMs = from.UpdatedAtMs;
-        return to;
-    }
-
     public static Old.SegmentDefinition ToOld(this SegmentDefinition row) => CopyTo(row, new Old.SegmentDefinition());
 
     public static SegmentDefinition ToRow(this Old.SegmentDefinition old) => CopyTo(old, new SegmentDefinition());
@@ -310,7 +275,7 @@ internal static class BridgeMaps
     {
         to.Id = from.Id;
         to.CompletionId = from.CompletionId;
-        to.MetricDefinitionId = from.MetricDefinitionId;
+        to.MetricDefinitionId = from.ElementId;
         to.CompletionSegmentId = from.CompletionSegmentId;
         to.SeriesIndex = from.SeriesIndex;
         to.ValueInteger = from.ValueInteger;
@@ -325,7 +290,7 @@ internal static class BridgeMaps
     {
         to.Id = from.Id;
         to.CompletionId = from.CompletionId;
-        to.MetricDefinitionId = from.MetricDefinitionId;
+        to.ElementId = from.MetricDefinitionId;
         to.CompletionSegmentId = from.CompletionSegmentId;
         to.SeriesIndex = from.SeriesIndex;
         to.ValueInteger = from.ValueInteger;

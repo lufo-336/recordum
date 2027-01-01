@@ -84,14 +84,14 @@ public sealed partial class GoalProgressCardViewModel(
         var list = await completions.ListByHabitAsync(node.Id, fromUtc, toUtc, take: null, ct).ConfigureAwait(true);
 
         string done, target;
-        if (goal.MetricDefinitionId is { } metricId)
+        if (goal.ElementId is { } metricId)
         {
             var raw = list.SelectMany(c => c.Values)
                           .Where(v => v.MetricDefinitionId == metricId)
                           .Sum(v => v.ValueDecimal ?? (decimal?)v.ValueInteger ?? (decimal?)v.ValueSeconds ?? 0m);
             // A duration metric stores value_seconds, but the target was typed in the metric's unit —
             // compare like with like, or a 2-minute actual reads as 120 against a target of 4.
-            var metric = (await metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true)).FirstOrDefault(m => m.Id == metricId);
+            var metric = (await metrics.ListByHabitAsync(node.Id, ct: ct).ConfigureAwait(true)).FirstOrDefault(m => m.Id == metricId);
             var unit = metric?.UnitOfMeasureId is { } uid ? (await refData.ListUnitsAsync(ct).ConfigureAwait(true)).FirstOrDefault(u => u.Id == uid) : null;
             var isTime = metric?.Type == MetricType.Seconds;
             (Raw, IsTime) = (raw, isTime);

@@ -20,7 +20,7 @@ public sealed class BridgeUsageGuardTests
     [Fact]
     public void The_names_are_read_from_the_bridge()
     {
-        Doubles.Should().HaveCount(9);
+        Doubles.Should().HaveCount(8);
         Names.Should().Contain(["HabitType", "ICompletionService", "OldView", "HabitNode"]);
     }
 

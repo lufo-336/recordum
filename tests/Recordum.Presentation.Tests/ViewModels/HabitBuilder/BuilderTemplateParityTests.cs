@@ -359,7 +359,7 @@ public class BuilderTemplateParityTests : IDisposable
 
         // Gli Id sono nuovi a ogni richiesta; unita' e scale hanno gli Id del catalogo, uguali, e si confrontano.
         actual.Should().BeEquivalentTo(expected, o => o.Excluding(m => m.Name == "Id" || m.Name == "HabitNodeId"
-            || m.Name == "MetricDefinitionId" || m.Name == "Description"));
+            || m.Name == "ElementId" || m.Name == "Description"));
         actual.Node.Description.Should().Be(Recordum.Presentation.Templates.OfficialTexts.TemplateDescription(seed));
     }
 
@@ -462,7 +462,7 @@ public class BuilderTemplateParityTests : IDisposable
         second.Description.Should().Be("Con la mia descrizione");
         var (a, b) = (first.BuildRequestForTest(), second.BuildRequestForTest());
         b.Should().BeEquivalentTo(a, o => o.Excluding(m => m.Name == "Id" || m.Name == "HabitNodeId"
-            || m.Name == "MetricDefinitionId" || m.Name == "UnitOfMeasureId" || m.Name == "ScaleTemplateId"));
+            || m.Name == "ElementId" || m.Name == "UnitOfMeasureId" || m.Name == "ScaleTemplateId"));
         b.NewUnits!.Single().Code.Should().Be("tazze");
         b.NewScales!.Single().Code.Should().Be("energia");
         b.Metrics[0].UnitOfMeasureId.Should().Be(b.NewUnits!.Single().Id);
@@ -655,7 +655,7 @@ public class BuilderTemplateParityTests : IDisposable
         r.Node.ResetTime.Should().Be(new TimeOnly(4, 30));
         (r.Config!.HasIntegratedTimer, r.Config.TimerMode, r.Config.NoteMarkerColor).Should().Be((true, TimerMode.Stopwatch, "#00aa55"));
         (r.UiPrefs!.KeyFigure, r.UiPrefs.Strip, r.UiPrefs.JournalGesture).Should().Be(("counterTotal", HomeStrip.None, null));
-        r.Goal!.MetricDefinitionId.Should().Be(r.Metrics[1].Id, "l'obiettivo era sui chilometri");
+        r.Goal!.ElementId.Should().Be(r.Metrics[1].Id, "l'obiettivo era sui chilometri");
         vm.GoalBrick.TargetUnit.Should().Be("km");
         vm.Preview!.HomeRow.Counts.Should().BeEmpty("la riga di quel modello non ha la striscia: l'anteprima dice ciò che si crea");
         vm.BroughtByTemplate.Should().Be("Dal modello arrivano anche: Inizio della giornata, Timer, Riga Home, Note. Si cambiano in Configura.");
@@ -734,7 +734,7 @@ public class BuilderTemplateParityTests : IDisposable
 
         (vm.GoalBrick.IsAvailable, vm.GoalBrick.HasGoal, vm.GoalBrick.Target).Should().Be((true, true, 3m));
         var goal = vm.BuildRequestForTest().Goal!;
-        (goal.TargetValue, goal.RollingDays, goal.MetricDefinitionId).Should().Be((3m, 7, null));
+        (goal.TargetValue, goal.RollingDays, goal.ElementId).Should().Be((3m, 7, null));
 
         vm.GoalBrick.HasGoal = false;
         vm.GoalBrick.IsAvailable.Should().BeTrue("un ripensamento si può disfare");
@@ -749,13 +749,13 @@ public class BuilderTemplateParityTests : IDisposable
              "metrics":[{"name":"Tazze","type":"Integer"}],"goal":{"target":8,"period_type":"Rolling","rolling_days":1,"metric":-1}}
             """);
 
-        vm.BuildRequestForTest().Goal!.MetricDefinitionId.Should().BeNull();
+        vm.BuildRequestForTest().Goal!.ElementId.Should().BeNull();
 
         // Tolto e rimesso è un obiettivo nuovo: parte da ciò che l'abitudine misura, come sempre.
         vm.GoalBrick.HasGoal = false;
         vm.GoalBrick.HasGoal = true;
         vm.GoalBrick.Target = 8m;
-        vm.BuildRequestForTest().Goal!.MetricDefinitionId.Should().Be(vm.Fields[0].Id);
+        vm.BuildRequestForTest().Goal!.ElementId.Should().Be(vm.Fields[0].Id);
     }
 
     private static HabitTemplate UserTemplate(string payload) =>

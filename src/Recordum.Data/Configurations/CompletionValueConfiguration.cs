@@ -17,9 +17,9 @@ public sealed class CompletionValueConfiguration : IEntityTypeConfiguration<Comp
             .HasForeignKey(v => v.CompletionId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(v => v.MetricDefinition)
+        builder.HasOne(v => v.Element)
             .WithMany()
-            .HasForeignKey(v => v.MetricDefinitionId)
+            .HasForeignKey(v => v.ElementId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(v => v.CompletionSegment)
@@ -28,6 +28,6 @@ public sealed class CompletionValueConfiguration : IEntityTypeConfiguration<Comp
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(v => v.CompletionId);
-        builder.HasIndex(v => v.MetricDefinitionId);
+        builder.HasIndex(v => v.ElementId);
     }
 }

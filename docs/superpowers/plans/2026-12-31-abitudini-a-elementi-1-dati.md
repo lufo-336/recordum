@@ -306,6 +306,7 @@ compilatore dice chi le usava. Un `new(...)` senza tipo sfugge a `grep`.
 **Finito quando** nessuna schermata vede più un'entità che sta per cambiare e il numero del ponte è fissato.
 
 ### Task 9. `elements` al posto di `metric_definitions` (Claude)
+- [x] Fatto 2027-01-02 (Claude): `elements`, `IHabitContentService`, `ContentSettler` (il doppio binario), `ElementRemoval` — verifica: suite intera (restano i 5 rossi che il Mac aveva già), PNG guardati: cambia solo «Astinenza», spenta quando c'è un campo.
 
 **File.** `Core/Models/Element.cs`, `ElementConfiguration.cs`, `Services/HabitContentService.cs` (nuovi); `Bridge/MetricDefinitionBridge.cs`,
 `HabitConfigBridge.cs`, `ComposedHabitBridge.cs`; query che leggono `MetricDefinitions`; `CompletionListViewModel.cs:176`; `goals`, `chart_series`,
@@ -315,15 +316,15 @@ compilatore dice chi le usava. Un `new(...)` senza tipo sfugge a `grep`.
 `UpdateElementAsync(id, Action<Element>)`, `RemoveElementAsync(id)`, `GetUsageAsync(id)`, `ReorderAsync(habitId, ids)`.
 `IMetricDefinitionService.ListByHabitAsync` prende `bool includeRemoved = false`.
 
-- [ ] Prove rosse: ogni ricetta scrive il contenuto della tabella D1; **doppio binario**: in `DbFixture`, a ogni scrittura, il tipo salvato è uguale a
+- [x] Prove rosse: ogni ricetta scrive il contenuto della tabella D1; **doppio binario**: in `DbFixture`, a ogni scrittura, il tipo salvato è uguale a
   quello ricavato dal contenuto (resta fino al Task 14).
-- [ ] Prove rosse: togliere un campo con valori mette `removed_at` e i valori restano, **anche a schermo** nella cronologia e nell'export; senza
+- [x] Prove rosse: togliere un campo con valori mette `removed_at` e i valori restano, **anche a schermo** nella cronologia e nell'export; senza
   valori la riga sparisce; con «Unisci» collegato non sparisce mai (C2); l'obiettivo che lo contava si chiude (C6).
-- [ ] Prove rosse: accendere il timer su un'abitudine che ha già un Tempo usa quello; spegnerlo mette `removed_at`, riaccenderlo riprende lo stesso
+- [x] Prove rosse: accendere il timer su un'abitudine che ha già un Tempo usa quello; spegnerlo mette `removed_at`, riaccenderlo riprende lo stesso
   elemento; il primo campo su un contatore nudo toglie la quantità contata.
-- [ ] Implementa, con il giro della fetta. Le frasi «spariscono per sempre» di `Editor.Metrics.Delete.*` diventano: «I valori registrati restano nella
+- [x] Implementa, con il giro della fetta. Le frasi «spariscono per sempre» di `Editor.Metrics.Delete.*` diventano: «I valori registrati restano nella
   cronologia e nell'export.» e «L'obiettivo che lo conta si chiude.»
-- [ ] `suite.py`, confronto dei PNG, commit.
+- [x] `suite.py`, confronto dei PNG, commit.
 
 **Trappole.** «Usato» vuol dire con valori, obiettivi o serie di un grafico: solo un elemento mai usato si cancella davvero. `EnsureRecordedFitAsync` deve guardare anche gli elementi tolti. `CompletionListViewModel` salta in silenzio un valore di cui non trova
 il campo: è lì che la storia sparirebbe.
@@ -509,6 +510,8 @@ Le tabelle sono già classificate fetta per fetta; qui si prova che **unendo** i
 - [ ] Prove rosse: uno toglie un elemento, l'altro ci registra sopra: il valore c'è; valore tolto e rimesso con lo stesso id: dopo l'unione c'è;
   registrazione cancellata da uno mentre l'altro ne cambia il testo: il testo resta come nota libera; «Da quanto va avanti» e una quantità aggiunti
   insieme (C7).
+- [ ] Prova rossa: uno cambia la specie di un elemento (Tempo → Testo), l'altro ne cambia l'unità dopo: la riga fusa viola `ck_element_kind_fields` e
+  l'unione si ferma a metà. Si ripara prima di scrivere: ciò che non vale per la specie torna vuoto. Stesso giro per `ck_goal_period_consistency`.
 - [ ] Prova con tre dispositivi e ordine di arrivo diverso: stesso archivio finale.
 - [ ] Implementa, documento del formato completo per la 2.0 (tabelle, id calcolati, versioni), `suite.py data`, commit.
 
@@ -542,6 +545,7 @@ della sua registrazione non è un orfano.
 | La casella «pausa» sugli intervalli si nasconde: era solo un'etichetta | 10 | passo 2 |
 | Più serie scritte insieme sul computer diventano più righe in cronologia, una per serie (come già fa il telefono). Volte e totali non cambiano | 11 | passo 2, coi giri |
 | I campi aggiunti a un'astinenza: oggi il creatore li accetta, ma nessuna schermata li mostra né li registra. Non si possono più aggiungere | 9 | mai: «Da quanto va avanti» sta da solo |
+| Un campo Tempo lasciato senza unità si legge in minuti («12 min» invece di «12:00») | 9 | non serve: un tempo senza unità è quello della sessione |
 | Un contatore a cui restano solo voti si comporta da Stato, e uno a cui resta solo un testo da Diario; uno Stato a cui togli la scala diventa «Fatto»; un contatore con solo un tempo senza unità è una sessione | 14 | non serve più col passo 3 |
 | Nei grafici, la media di un'unità inventata da te | 15 | passo 4 |
 | «Registro allenamento» e gli altri modelli a blocchi: nelle schermate di oggi si vede e si registra solo una parte; «Acqua» aggiunge 0,25 l ma il pulsante dice ancora «+1» | 17 | passo 2 |

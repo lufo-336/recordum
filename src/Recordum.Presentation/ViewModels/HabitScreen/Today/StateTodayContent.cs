@@ -65,7 +65,7 @@ public sealed partial class StateTodayContent : ScaleCursorBase, ITodayContent
 
     private async Task ResolveScaleAsync(CancellationToken ct)
     {
-        var metrics = (await _metrics.ListByHabitAsync(_habitId, ct).ConfigureAwait(true)).ToList();
+        var metrics = (await _metrics.ListByHabitAsync(_habitId, ct: ct).ConfigureAwait(true)).ToList();
         var primary = metrics.Where(m => m.ScaleTemplateId is not null).OrderBy(m => m.SortOrder).FirstOrDefault()
                       ?? metrics.OrderBy(m => m.SortOrder).FirstOrDefault();
         _metricId = primary?.Id;

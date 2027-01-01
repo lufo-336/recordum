@@ -50,6 +50,7 @@ public sealed partial class HabitNodeService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = draft.ToRow();
         db.HabitNodes.Add(row);
+        await (await ContentSettler.OpenAsync(db, clock, row.Id, ct)).SettleAsync(ct);
         await db.SaveChangesAsync(ct);
         row.CopyTo(draft);
         LogCreated(draft.Id, pluginContext.PluginId);
@@ -68,7 +69,14 @@ public sealed partial class HabitNodeService(
         // La riga è appena letta e la segue EF: di ciò che si ricopia, scrive solo quello che è cambiato.
         var old = node.ToOld();
         mutate(old);
-        old.CopyTo(node);
+        var typeBefore = node.HabitType;
+        if (old.HabitType != typeBefore)
+        {
+            var content = await ContentSettler.OpenAsync(db, clock, id, ct);
+            old.CopyTo(node);
+            await content.SettleAsync(ct);
+        }
+        else old.CopyTo(node);
         // Un obiettivo senza nome proprio porta quello dell'abitudine (CR9): cambiato lui, cambia anche il suo.
         if (node.Name != nameBefore)
             foreach (var goal in await db.Goals.Where(g => g.HabitNodeId == id && g.Name == nameBefore).ToListAsync(ct)) goal.Name = node.Name;

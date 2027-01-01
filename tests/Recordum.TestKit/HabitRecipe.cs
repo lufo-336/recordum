@@ -1,3 +1,4 @@
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data;
@@ -11,18 +12,21 @@ public sealed record Field
 
     public required string Name { get; init; }
 
-    internal MetricType Type { get; init; }
+    internal ElementKind Kind { get; init; }
+
+    internal bool HasDecimals { get; init; }
 
     internal Guid? UnitId { get; init; }
 
     internal Guid? ScaleId { get; init; }
 
     public static Field Number(string name, Guid? unitId = null, bool decimals = false) =>
-        new() { Name = name, Type = decimals ? MetricType.Decimal : MetricType.Integer, UnitId = unitId };
+        new() { Name = name, Kind = ElementKind.Quantity, HasDecimals = decimals, UnitId = unitId };
 
-    public static Field Duration(string name, Guid? unitId = null) => new() { Name = name, Type = MetricType.Seconds, UnitId = unitId };
+    /// <summary>Senza unità si scrive in minuti: un tempo senza unità è quello della sessione.</summary>
+    public static Field Duration(string name, Guid? unitId = null) => new() { Name = name, Kind = ElementKind.Time, UnitId = unitId ?? OldComposition.MinutesId };
 
-    public static Field Rating(string name, Guid scaleId) => new() { Name = name, Type = MetricType.Decimal, ScaleId = scaleId };
+    public static Field Rating(string name, Guid scaleId) => new() { Name = name, Kind = ElementKind.Rating, ScaleId = scaleId };
 }
 
 /// <summary>Quello che una prova deve sapere di un'abitudine messa nel database: il suo id e quelli dei campi, nell'ordine in cui sono scritti.</summary>
@@ -96,6 +100,20 @@ public sealed class HabitRecipe
         return this;
     }
 
+    /// <summary>L'elemento che non è un campo: l'orologio, il testo, il tempo della sessione, «+1».</summary>
+    private Element? Unnamed() => _node.HabitType switch
+    {
+        HabitType.Resistance => Unnamed(ElementKind.Elapsed),
+        HabitType.Journal => Unnamed(ElementKind.Text),
+        HabitType.Counter when _intervals.Count > 0 => null,
+        HabitType.Counter when _config is { HasIntegratedTimer: true, TimerMode: not null } => Unnamed(ElementKind.Time, order: -1),
+        HabitType.Counter when _fields.Count == 0 => Unnamed(ElementKind.Quantity, counted: true),
+        _ => null,
+    };
+
+    private Element Unnamed(ElementKind kind, int order = 0, bool counted = false) =>
+        new() { Id = Guid.NewGuid(), HabitNodeId = _node.Id, Kind = kind, SortOrder = order, IsCounted = counted, Step = counted ? 1 : null };
+
     /// <summary>Aggiunge tutto al contesto. Non salva: lo fa la prova.</summary>
     public SeededHabit AddTo(RecordumDbContext db)
     {
@@ -107,6 +125,7 @@ public sealed class HabitRecipe
             db.HabitConfigs.Add(_config);
         }
 
+        if (Unnamed() is { } element) db.Elements.Add(element);
         for (var i = 0; i < _fields.Count; i++) db.AddField(_node.Id, _fields[i], i);
         db.SegmentDefinitions.AddRange(_intervals.Select((name, i) => new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = _node.Id, Name = name, SortOrder = i }));
         return new SeededHabit(_node.Id, [.. _fields.Select(f => f.Id)]);

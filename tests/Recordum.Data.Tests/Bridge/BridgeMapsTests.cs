@@ -13,19 +13,22 @@ public sealed class BridgeMapsTests
         [.. typeof(Old.HabitNode).Assembly.GetTypes().Where(t => t.Namespace == "Recordum.Core.Bridge" && RowOf(t) is not null)];
 
     /// <summary>Le sole che viaggiano in un verso: le riempie chi legge, e per salvare non contano.</summary>
-    private static readonly string[] OnlyRead = ["Completion.Values", "Completion.Segments", "MetricDefinition.UnitOfMeasure"];
+    private static readonly string[] OnlyRead = ["Completion.Values", "Completion.Segments"];
+
+    /// <summary>Le sole che nella riga hanno un nome nuovo.</summary>
+    private static string Renamed(string property) => property switch { "MetricDefinitionId" => "ElementId", "ElementId" => "MetricDefinitionId", _ => property };
 
     public static TheoryData<string> Names() => new(Shapes.Select(t => t.Name).Order(StringComparer.Ordinal));
 
     [Fact]
-    public void There_are_nine_shapes() => Shapes.Should().HaveCount(9);
+    public void There_are_eight_shapes() => Shapes.Should().HaveCount(8);
 
     [Theory]
     [MemberData(nameof(Names))]
     public void A_row_and_its_old_shape_have_the_same_values(string name)
     {
         var (old, row) = Pair(name);
-        Values(old).Select(p => $"{p.PropertyType} {p.Name}").Should().BeEquivalentTo(Values(row).Select(p => $"{p.PropertyType} {p.Name}"));
+        Values(old).Select(p => $"{p.PropertyType} {(p.Name == "MetricDefinitionId" ? Renamed(p.Name) : p.Name)}").Should().BeEquivalentTo(Values(row).Select(p => $"{p.PropertyType} {p.Name}"));
         old.GetProperties().Where(p => !IsValue(p)).Select(p => $"{name}.{p.Name}").Should().BeSubsetOf(OnlyRead);
     }
 
@@ -49,18 +52,6 @@ public sealed class BridgeMapsTests
         old.Segments.Should().ContainSingle().Which.SegmentIndex.Should().Be(2);
     }
 
-    [Fact]
-    public void A_field_brings_its_unit_but_does_not_save_it()
-    {
-        var unit = new UnitOfMeasure { Id = Guid.NewGuid(), Code = "km" };
-
-        var old = new MetricDefinition { UnitOfMeasureId = unit.Id, UnitOfMeasure = unit }.ToOld();
-
-        old.UnitOfMeasure.Should().BeSameAs(unit);
-        old.ToRow().UnitOfMeasure.Should().BeNull("EF la prenderebbe per un'unità da aggiungere");
-        old.ToRow().UnitOfMeasureId.Should().Be(unit.Id);
-    }
-
     /// <summary>Una proprietà alla volta: arriva lei e nient'altro cambia, così si vede anche una copia scambiata fra due dello stesso tipo.</summary>
     private static void AssertCopied(Type from, Type to)
     {
@@ -76,7 +67,7 @@ public sealed class BridgeMapsTests
             var target = copy!.Invoke(null, [source, Activator.CreateInstance(to)])!;
 
             foreach (var q in Values(from))
-                to.GetProperty(q.Name)!.GetValue(target).Should().Be(q.GetValue(source), $"{from.FullName}.{q.Name}, avendo cambiato solo {p.Name}");
+                (to.GetProperty(q.Name) ?? to.GetProperty(Renamed(q.Name)))!.GetValue(target).Should().Be(q.GetValue(source), $"{from.FullName}.{q.Name}, avendo cambiato solo {p.Name}");
         }
     }
 

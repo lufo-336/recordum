@@ -49,8 +49,10 @@ public static class OldComposition
             : new([new ElementSpec(newId(), ElementKind.Quantity, 0) { IsCounted = true, Step = 1 }], []);
     }
 
-    private static ElementSpec ToElement(MetricDefinition field)
+    /// <summary>Un campo di oggi come elemento. Una scala fa un Voto; un tempo senza unità prende «minuti».</summary>
+    public static ElementSpec ToElement(MetricDefinition field)
     {
+        ArgumentNullException.ThrowIfNull(field);
         var element = new ElementSpec(field.Id, KindOf(field), field.SortOrder) { Name = field.Name };
         return element.Kind switch
         {
@@ -79,26 +81,32 @@ public static class OldComposition
     public static OldView ToOld(Guid habitNodeId, HabitContent content, bool repeatable)
     {
         ArgumentNullException.ThrowIfNull(content);
-        var loose = content.Loose.OrderBy(e => e.SortOrder).ToList();
         var type = TypeOf(content);
         var plain = new OldView(type, HasTimer: false, Mode: null, repeatable, [], [], null, null);
         if (type is not (HabitType.Counter or HabitType.State)) return plain;
 
-        var session = type == HabitType.Counter ? loose.Find(e => e is { Kind: ElementKind.Time, UnitId: null }) : null;
-        var fields = loose.Where(e => e != session).ToList();
-        if (session is not null)
-            return plain with { HasTimer = true, Mode = TimerMode.Stopwatch, SessionElementId = session.Id, Metrics = ToFields(habitNodeId, fields) };
-
-        // Il blocco che ha solo tempi: gli altri, nelle schermate di oggi, non si vedono.
-        var rounds = content.Blocks.OrderBy(b => b.SortOrder)
-            .FirstOrDefault(b => b.Elements.Count > 0 && b.Elements.All(e => e.Kind == ElementKind.Time));
-        if (rounds is not null)
-            return plain with { HasTimer = true, Mode = TimerMode.Session, Metrics = ToFields(habitNodeId, fields), Segments = ToSegments(habitNodeId, rounds) };
-
-        return fields is [{ Kind: ElementKind.Quantity, IsCounted: true } counted]
-            ? plain with { CountedElementId = counted.Id }
-            : plain with { Metrics = ToFields(habitNodeId, fields) };
+        var seen = plain with { Metrics = [.. FieldsOf(type, content).Select(e => ToField(habitNodeId, e))] };
+        if (SessionOf(type, content) is { } session) return seen with { HasTimer = true, Mode = TimerMode.Stopwatch, SessionElementId = session.Id };
+        if (RoundsOf(content) is { } rounds) return seen with { HasTimer = true, Mode = TimerMode.Session, Segments = ToSegments(habitNodeId, rounds) };
+        return seen.Metrics.Count == 0 && content.Loose is [{ IsCounted: true } counted] ? seen with { CountedElementId = counted.Id } : seen;
     }
+
+    /// <summary>Gli elementi sciolti che le schermate di oggi mostrano come campi, in ordine. Non lo sono il tempo della sessione e la quantità di «+1».</summary>
+    public static IReadOnlyList<ElementSpec> FieldsOf(HabitType type, HabitContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (type is not (HabitType.Counter or HabitType.State)) return [];
+        var session = SessionOf(type, content);
+        var fields = content.Loose.Where(e => e != session && e.Kind != ElementKind.Elapsed).OrderBy(e => e.SortOrder).ToList();
+        return session is null && RoundsOf(content) is null && fields is [{ IsCounted: true }] ? [] : fields;
+    }
+
+    private static ElementSpec? SessionOf(HabitType type, HabitContent content) => type != HabitType.Counter ? null
+        : content.Loose.OrderBy(e => e.SortOrder).FirstOrDefault(e => e is { Kind: ElementKind.Time, UnitId: null });
+
+    /// <summary>Il blocco che ha solo tempi: gli altri, nelle schermate di oggi, non si vedono.</summary>
+    private static BlockSpec? RoundsOf(HabitContent content) => content.Blocks.OrderBy(b => b.SortOrder)
+        .FirstOrDefault(b => b.Elements.Count > 0 && b.Elements.All(e => e.Kind == ElementKind.Time));
 
     private static HabitType TypeOf(HabitContent content)
     {
@@ -109,25 +117,27 @@ public static class OldComposition
         return content.Loose.All(e => e.Kind == ElementKind.Rating) ? HabitType.State : HabitType.Counter;
     }
 
-    private static List<MetricDefinition> ToFields(Guid habitNodeId, List<ElementSpec> elements) =>
-    [
-        .. elements.Select(e => new MetricDefinition
+    /// <summary>Un elemento come campo di oggi. L'id è lo stesso.</summary>
+    public static MetricDefinition ToField(Guid habitNodeId, ElementSpec element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return new MetricDefinition
         {
-            Id = e.Id,
+            Id = element.Id,
             HabitNodeId = habitNodeId,
-            Name = e.Name ?? string.Empty,
-            Type = e.Kind switch
+            Name = element.Name ?? string.Empty,
+            Type = element.Kind switch
             {
                 ElementKind.Time => MetricType.Seconds,
                 ElementKind.Text => MetricType.Text,
                 ElementKind.Rating => MetricType.Decimal,
-                _ => e.HasDecimals ? MetricType.Decimal : MetricType.Integer,
+                _ => element.HasDecimals ? MetricType.Decimal : MetricType.Integer,
             },
-            UnitOfMeasureId = e.UnitId,
-            ScaleTemplateId = e.ScaleId,
-            SortOrder = e.SortOrder,
-        }),
-    ];
+            UnitOfMeasureId = element.UnitId,
+            ScaleTemplateId = element.ScaleId,
+            SortOrder = element.SortOrder,
+        };
+    }
 
     private static List<SegmentDefinition> ToSegments(Guid habitNodeId, BlockSpec rounds) =>
     [

@@ -4,7 +4,7 @@ public sealed class CompletionValue
 {
     public Guid Id { get; set; }
     public Guid CompletionId { get; set; }
-    public Guid MetricDefinitionId { get; set; }
+    public Guid ElementId { get; set; }
     public Guid? CompletionSegmentId { get; set; }
     public int SeriesIndex { get; set; }
     public long? ValueInteger { get; set; }
@@ -14,6 +14,6 @@ public sealed class CompletionValue
     public long UpdatedAtMs { get; set; }
 
     public Completion Completion { get; set; } = null!;
-    public MetricDefinition MetricDefinition { get; set; } = null!;
+    public Element Element { get; set; } = null!;
     public CompletionSegment? CompletionSegment { get; set; }
 }

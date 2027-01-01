@@ -137,7 +137,7 @@ public sealed class DemoDataSeeder(
         await goals.CreateAsync(new Goal
         {
             HabitNodeId = allenamento,
-            MetricDefinitionId = mMinuti,
+            ElementId = mMinuti,
             Name = "150 minuti a settimana",
             TargetValue = 150,
             PeriodType = GoalPeriodType.Rolling,
@@ -225,7 +225,7 @@ public sealed class DemoDataSeeder(
             string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase) && r.HabitType is not null)
             ?? throw new InvalidOperationException($"Nessuna habit attiva chiamata '{name}'.");
         var type = row.HabitType!.Value;
-        var defs = (await metrics.ListByHabitAsync(row.HabitNodeId, ct).ConfigureAwait(false))
+        var defs = (await metrics.ListByHabitAsync(row.HabitNodeId, ct: ct).ConfigureAwait(false))
             .OrderBy(m => m.SortOrder).ToList();
 
         _day = await resetTimes.GetAppDayBoundaryAsync(ct).ConfigureAwait(false);

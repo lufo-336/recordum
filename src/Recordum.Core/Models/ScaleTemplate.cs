@@ -14,6 +14,6 @@ public sealed class ScaleTemplate
     public DateTime CreatedAt { get; set; }
     public long UpdatedAtMs { get; set; }
 
-    public List<MetricDefinition> Metrics { get; set; } = [];
+    public List<Element> Elements { get; set; } = [];
     public List<ScaleAnchor> Anchors { get; set; } = [];
 }

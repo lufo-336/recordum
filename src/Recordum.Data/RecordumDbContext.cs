@@ -13,7 +13,7 @@ public sealed class RecordumDbContext : DbContext
     public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
     public DbSet<ScaleTemplate> ScaleTemplates => Set<ScaleTemplate>();
     public DbSet<ScaleAnchor> ScaleAnchors => Set<ScaleAnchor>();
-    public DbSet<MetricDefinition> MetricDefinitions => Set<MetricDefinition>();
+    public DbSet<Element> Elements => Set<Element>();
     public DbSet<SegmentDefinition> SegmentDefinitions => Set<SegmentDefinition>();
     public DbSet<Completion> Completions => Set<Completion>();
     public DbSet<CompletionValue> CompletionValues => Set<CompletionValue>();

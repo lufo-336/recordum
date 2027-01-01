@@ -62,7 +62,7 @@ public sealed partial class MeasuredQuickAddViewModel(
     public async Task LoadMetricsAsync(CancellationToken ct = default)
     {
         if (Node is null) return;
-        var ordered = (await _metrics.ListByHabitAsync(Node.Id, ct).ConfigureAwait(true))
+        var ordered = (await _metrics.ListByHabitAsync(Node.Id, ct: ct).ConfigureAwait(true))
             .OrderBy(m => m.SortOrder).ToList();
         var units = await _refData.ListUnitsAsync(ct).ConfigureAwait(true);
         var scales = await _refData.ListScalesAsync(ct).ConfigureAwait(true);

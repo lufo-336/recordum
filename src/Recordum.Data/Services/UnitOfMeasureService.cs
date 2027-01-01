@@ -33,7 +33,7 @@ public sealed class UnitOfMeasureService(IDbContextFactory<RecordumDbContext> db
         unit.Symbol = Blank(symbol);
         await db.SaveChangesAsync(ct);
         // Come per le scale: l'elenco e le schede aperte la scrivono accanto ai valori, e si rileggono.
-        foreach (var habitId in await db.MetricDefinitions.Where(m => m.UnitOfMeasureId == id).Select(m => m.HabitNodeId).Distinct().ToListAsync(ct))
+        foreach (var habitId in await db.Elements.Where(e => e.UnitOfMeasureId == id && e.HabitNodeId != null).Select(e => e.HabitNodeId!.Value).Distinct().ToListAsync(ct))
             eventBus.Publish(new HabitUpdatedPayload(habitId));
     }
 

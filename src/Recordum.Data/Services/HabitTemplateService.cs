@@ -238,6 +238,7 @@ public sealed partial class HabitTemplateService(
             scalesByCode[scale.Code] = scale.Id;
         }
 
+        var content = await ContentSettler.OpenAsync(db, clock, habitId, ct);
         var metricIds = new Dictionary<int, Guid>();   // per posto nel payload: un obiettivo dice di quale campo è
         if (payload.Metrics is { Count: > 0 })
         {
@@ -249,18 +250,9 @@ public sealed partial class HabitTemplateService(
                 Guid? scaleId = m.ScaleCode is { } sc && scalesByCode.TryGetValue(sc, out var scaleFound) ? scaleFound : null;
                 Guid? unitId = m.Unit is { } uc && unitsByCode.TryGetValue(uc, out var u) ? u : null;
 
-                var metric = new MetricDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = habitId,
-                    Name = m.Name!,
-                    Type = scaleId is null ? ParseEnum(m.Type, MetricType.Integer) : MetricType.Decimal,   // GIO-23: con una scala è sempre Decimal
-                    SortOrder = i,
-                    UnitOfMeasureId = unitId,
-                    ScaleTemplateId = scaleId,
-                };
-                db.MetricDefinitions.Add(metric);
-                metricIds[i] = metric.Id;
+                var element = OldFields.NewElement(habitId, m.Name!, m.Type, unitId, scaleId, sortOrder: i);
+                db.Elements.Add(element);
+                metricIds[i] = element.Id;
             }
         }
 
@@ -282,6 +274,8 @@ public sealed partial class HabitTemplateService(
             }
         }
 
+        await content.SettleAsync(ct);
+
         if (payload.Goal is { } g)
         {
             db.Goals.Add(new Goal
@@ -291,7 +285,7 @@ public sealed partial class HabitTemplateService(
                 // Il nome proprio dell'obiettivo se il modello lo dichiara; altrimenti quello dell'abitudine
                 // (CR9: mai un literal hardcoded).
                 Name = string.IsNullOrWhiteSpace(g.Name) ? habitName : g.Name,
-                MetricDefinitionId = g.Metric is { } place
+                ElementId = g.Metric is { } place
                     ? metricIds.TryGetValue(place, out var own) ? own : null
                     : metricIds.Count > 0 ? metricIds[metricIds.Keys.Min()] : null,
                 TargetValue = g.Target,

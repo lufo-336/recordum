@@ -32,7 +32,7 @@ public sealed class HabitNode
     public List<HabitNode> Children { get; set; } = [];
     public HabitConfig? Config { get; set; }
     public List<HabitConfigHistory> ConfigHistory { get; set; } = [];
-    public List<MetricDefinition> Metrics { get; set; } = [];
+    public List<Element> Elements { get; set; } = [];
     public List<SegmentDefinition> Segments { get; set; } = [];
     public List<Completion> Completions { get; set; } = [];
     public List<StreakPause> StreakPauses { get; set; } = [];

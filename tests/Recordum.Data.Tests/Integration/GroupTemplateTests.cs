@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
@@ -45,12 +46,12 @@ public class GroupTemplateTests
         bench.Description = "Bilanciere";
         bench.UiPrefsJson = HabitUiPrefsJson.Serialize(new HabitUiPrefs { KeyFigure = "total", Strip = HomeStrip.Days14, OpenColumns = ["Cronologia"] });
         var plates = new UnitOfMeasure { Id = Guid.NewGuid(), Code = "dischi", Name = "dischi", Symbol = "ds" };
-        var reps = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Name = "Ripetizioni", Type = MetricType.Integer, SortOrder = 0 };
-        var load = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Name = "Carico", Type = MetricType.Decimal, SortOrder = 1, UnitOfMeasureId = plates.Id };
+        var reps = new Element { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Name = "Ripetizioni", Kind = ElementKind.Quantity, SortOrder = 0 };
+        var load = new Element { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Name = "Carico", Kind = ElementKind.Quantity, HasDecimals = true, SortOrder = 1, UnitOfMeasureId = plates.Id };
 
         var pain = Habit(gym.Id, "Dolore", HabitType.State, 1);
         var scale = new ScaleTemplate { Id = Guid.NewGuid(), Code = "dolore-mio", Name = "Dolore mio", MinValue = 0, MaxValue = 4 };
-        var level = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = pain.Id, Name = "Livello", Type = MetricType.Decimal, ScaleTemplateId = scale.Id };
+        var level = new Element { Id = Guid.NewGuid(), HabitNodeId = pain.Id, Name = "Livello", Kind = ElementKind.Rating, ScaleTemplateId = scale.Id };
 
         var warm = Group(gym.Id, "Riscaldamento", 2);
         var rope = Habit(warm.Id, "Corda", HabitType.Action, 0);
@@ -71,7 +72,7 @@ public class GroupTemplateTests
             },
             new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = rope.Id, ScheduleType = ScheduleType.Monthly, ScheduleMonthlyDaysJson = "[1,15]" },
             new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Name = "Recupero", IsRest = true, SortOrder = 0, Color = "#DC2626", DurationSeconds = 90 },
-            new Goal { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Name = "Un quintale", MetricDefinitionId = load.Id, TargetValue = 100, PeriodType = GoalPeriodType.Rolling, RollingDays = 30 },
+            new Goal { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Name = "Un quintale", ElementId = load.Id, TargetValue = 100, PeriodType = GoalPeriodType.Rolling, RollingDays = 30 },
             new Completion { Id = Guid.NewGuid(), HabitNodeId = bench.Id, CompletedAtMs = fx.Clock.UtcNowMs });
         await db.SaveChangesAsync();
         return gym;
@@ -106,16 +107,17 @@ public class GroupTemplateTests
             .Should().Be((ScheduleType.SpecificDays, """["Mon","Thu"]""", StreakRecovery.GraceDay, true, """["Riscaldamento","Pesante"]"""));
         (cfg.HasIntegratedTimer, cfg.TimerMode, cfg.SessionBaseTimer, cfg.TimerTargetSeconds, cfg.NoteMarkerColor)
             .Should().Be((true, TimerMode.Session, true, 1500, "#DC2626"));
-        var metrics = await db.MetricDefinitions.AsNoTracking().Include(m => m.UnitOfMeasure).Where(m => m.HabitNodeId == bench.Id).OrderBy(m => m.SortOrder).ToListAsync();
-        metrics.Select(m => (m.Name, m.Type, m.UnitOfMeasure?.Code)).Should().Equal(("Ripetizioni", MetricType.Integer, null), ("Carico", MetricType.Decimal, "dischi"));
+        var metrics = await db.Elements.AsNoTracking().Include(m => m.UnitOfMeasure).Where(m => m.HabitNodeId == bench.Id).OrderBy(m => m.SortOrder).ToListAsync();
+        metrics.Select(m => (m.Name, m.Kind, m.HasDecimals, m.UnitOfMeasure?.Code)).Should()
+            .Equal(("Ripetizioni", ElementKind.Quantity, false, null), ("Carico", ElementKind.Quantity, true, "dischi"));
         var segment = await db.SegmentDefinitions.AsNoTracking().SingleAsync(s => s.HabitNodeId == bench.Id);
         (segment.Name, segment.IsRest, segment.Color, segment.DurationSeconds).Should().Be(("Recupero", true, "#DC2626", 90));
         var goal = await db.Goals.AsNoTracking().SingleAsync(g => g.HabitNodeId == bench.Id);
-        (goal.Name, goal.TargetValue, goal.PeriodType, goal.RollingDays, goal.MetricDefinitionId)
+        (goal.Name, goal.TargetValue, goal.PeriodType, goal.RollingDays, goal.ElementId)
             .Should().Be(("Un quintale", 100m, GoalPeriodType.Rolling, 30, metrics[1].Id));   // la metrica sua, non la prima
         (await db.Completions.CountAsync(c => c.HabitNodeId == bench.Id)).Should().Be(0);
 
-        var level = await db.MetricDefinitions.AsNoTracking().Include(m => m.ScaleTemplate).SingleAsync(m => m.HabitNodeId == children[1].Id);
+        var level = await db.Elements.AsNoTracking().Include(m => m.ScaleTemplate).SingleAsync(m => m.HabitNodeId == children[1].Id);
         level.ScaleTemplate!.Code.Should().Be("dolore-mio");
         var rope = await db.HabitNodes.AsNoTracking().SingleAsync(n => n.ParentId == children[2].Id);
         rope.Name.Should().Be("Corda");
@@ -153,7 +155,7 @@ public class GroupTemplateTests
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
             db.AddRange(group, book,
-                new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = book.Id, Name = "Pagine", Type = MetricType.Integer },
+                new Element { Id = Guid.NewGuid(), HabitNodeId = book.Id, Name = "Pagine", Kind = ElementKind.Quantity },
                 new Goal
                 {
                     Id = Guid.NewGuid(), HabitNodeId = book.Id, Name = "Libro", TargetValue = 12, PeriodType = period,
@@ -170,7 +172,7 @@ public class GroupTemplateTests
         var child = await after.HabitNodes.AsNoTracking().SingleAsync(n => n.ParentId == copy);
         var goals = await after.Goals.AsNoTracking().Where(g => g.HabitNodeId == child.Id).ToListAsync();
         if (period == GoalPeriodType.Fixed) goals.Should().BeEmpty();
-        else goals.Should().ContainSingle().Which.MetricDefinitionId.Should().BeNull();
+        else goals.Should().ContainSingle().Which.ElementId.Should().BeNull();
     }
 
     private static async Task SetGoalAsync(DbFixture fx, Guid group, int? required, params string[]? counted)

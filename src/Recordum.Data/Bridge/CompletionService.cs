@@ -264,7 +264,7 @@ public sealed partial class CompletionService(
         var toMs = toExclusive.ToUnixTimeMilliseconds();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.CompletionValues.AsNoTracking()
-            .Where(v => v.MetricDefinitionId == metricDefinitionId
+            .Where(v => v.ElementId == metricDefinitionId
                 && v.Completion.HabitNodeId == habitNodeId
                 && v.Completion.CompletedAtMs >= fromMs
                 && v.Completion.CompletedAtMs < toMs)
@@ -301,11 +301,7 @@ public sealed partial class CompletionService(
             .FirstOrDefaultAsync(ct);
         if (node is null) return [];
 
-        Guid? primaryMetricId = await db.MetricDefinitions.AsNoTracking()
-            .Where(m => m.HabitNodeId == habitNodeId)
-            .OrderBy(m => m.SortOrder)
-            .Select(m => (Guid?)m.Id)
-            .FirstOrDefaultAsync(ct);
+        var primaryMetricId = (await OldFields.LoadAsync(db, [habitNodeId], includeRemoved: false, ct)).GetValueOrDefault(habitNodeId)?[0].Id;
 
         var comps = await db.Completions.AsNoTracking()
             .Where(c => c.HabitNodeId == habitNodeId && c.CompletedAtMs >= fromMs && c.CompletedAtMs < toMs)
@@ -316,7 +312,7 @@ public sealed partial class CompletionService(
                 Values = c.Values.Select(v => new
                 {
                     v.SeriesIndex,
-                    v.MetricDefinitionId,
+                    v.ElementId,
                     Numeric = (decimal?)v.ValueDecimal ?? (decimal?)v.ValueInteger ?? (decimal?)v.ValueSeconds ?? 0m,
                 }).ToList(),
             })
@@ -333,7 +329,7 @@ public sealed partial class CompletionService(
                     g.Sum(c => Math.Max(1, c.Values.Select(v => v.SeriesIndex).Distinct().Count())),
                 HabitType.State => g.OrderByDescending(c => c.CompletedAtMs)
                     .SelectMany(c => c.Values)
-                    .Where(v => primaryMetricId == null || v.MetricDefinitionId == primaryMetricId.Value)
+                    .Where(v => primaryMetricId == null || v.ElementId == primaryMetricId.Value)
                     .Select(v => v.Numeric)
                     .DefaultIfEmpty(0m)
                     .First(),

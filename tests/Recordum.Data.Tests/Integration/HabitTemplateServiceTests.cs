@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
@@ -131,9 +132,9 @@ public class HabitTemplateServiceTests
         var newId = await svc.InstantiateAsync(tmplId, parentId: null);
 
         await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var metric = await db2.MetricDefinitions.SingleAsync(m => m.HabitNodeId == newId);
+        var metric = await db2.Elements.SingleAsync(m => m.HabitNodeId == newId);
         metric.Name.Should().Be("Mood");
-        metric.Type.Should().Be(MetricType.Decimal);   // GIO-23: a scale metric is always Decimal, whatever the payload says
+        metric.Kind.Should().Be(ElementKind.Rating);   // GIO-23: a scale wins over the type the payload says
         metric.ScaleTemplateId.Should().Be(scaleId);
         (await db2.ScaleAnchors.CountAsync(a => a.ScaleTemplateId == scaleId)).Should().BeGreaterThan(0);
     }
@@ -160,7 +161,7 @@ public class HabitTemplateServiceTests
         var newId = await svc.InstantiateAsync(tmplId, parentId: null);
 
         await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var metric = await db2.MetricDefinitions.SingleAsync(m => m.HabitNodeId == newId);
+        var metric = await db2.Elements.SingleAsync(m => m.HabitNodeId == newId);
         metric.UnitOfMeasureId.Should().Be(unitId);
 
         var goal = await db2.Goals.SingleAsync(g => g.HabitNodeId == newId);
@@ -355,8 +356,8 @@ public class HabitTemplateServiceTests
         var newId = await svc.InstantiateAsync(workoutLogId, parentId: null);
 
         await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var duration = await db2.MetricDefinitions
-            .SingleAsync(m => m.HabitNodeId == newId && m.Type == MetricType.Seconds);
+        var duration = await db2.Elements
+            .SingleAsync(m => m.HabitNodeId == newId && m.Kind == ElementKind.Time && m.Name != null);
         duration.Name.Should().Be("Duration");
         duration.UnitOfMeasureId.Should().Be(minutesId);
     }
@@ -543,9 +544,9 @@ public class HabitTemplateServiceTests
         scale.Precision.Should().Be(ScalePrecision.Integer);
         scale.IsOfficial.Should().BeFalse();
 
-        var metric = await db2.MetricDefinitions.SingleAsync(m => m.HabitNodeId == newId && m.Name == "Tazze");
+        var metric = await db2.Elements.SingleAsync(m => m.HabitNodeId == newId && m.Name == "Tazze");
         metric.UnitOfMeasureId.Should().Be(unit.Id);
-        var scaleMetric = await db2.MetricDefinitions.SingleAsync(m => m.HabitNodeId == newId && m.Name == "Energia");
+        var scaleMetric = await db2.Elements.SingleAsync(m => m.HabitNodeId == newId && m.Name == "Energia");
         scaleMetric.ScaleTemplateId.Should().Be(scale.Id);
     }
 
@@ -610,7 +611,7 @@ public class HabitTemplateServiceTests
         await using var db2 = await fx.Factory.CreateDbContextAsync();
         (await db2.UnitsOfMeasure.CountAsync(u => u.Code == "l")).Should().Be(1);
         (await db2.UnitsOfMeasure.SingleAsync(u => u.Code == "l")).Name.Should().NotBe("Duplicato");
-        (await db2.MetricDefinitions.SingleAsync(m => m.HabitNodeId == newId)).UnitOfMeasureId.Should().Be(seedUnitId);
+        (await db2.Elements.SingleAsync(m => m.HabitNodeId == newId)).UnitOfMeasureId.Should().Be(seedUnitId);
     }
 
     [Fact]
@@ -641,8 +642,8 @@ public class HabitTemplateServiceTests
         await using var db2 = await fx.Factory.CreateDbContextAsync();
         (await db2.UnitsOfMeasure.CountAsync(u => u.Code == "tazze")).Should().Be(1);
         var unitId = (await db2.UnitsOfMeasure.SingleAsync(u => u.Code == "tazze")).Id;
-        (await db2.MetricDefinitions.SingleAsync(m => m.HabitNodeId == first)).UnitOfMeasureId.Should().Be(unitId);
-        (await db2.MetricDefinitions.SingleAsync(m => m.HabitNodeId == second)).UnitOfMeasureId.Should().Be(unitId);
+        (await db2.Elements.SingleAsync(m => m.HabitNodeId == first)).UnitOfMeasureId.Should().Be(unitId);
+        (await db2.Elements.SingleAsync(m => m.HabitNodeId == second)).UnitOfMeasureId.Should().Be(unitId);
     }
 
     private static HabitTemplateService CreateSut(DbFixture fx) => new(

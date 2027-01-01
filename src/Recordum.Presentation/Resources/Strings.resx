@@ -4104,16 +4104,16 @@ Details: {0}</value>
     <value>Delete “{0}”?</value>
   </data>
   <data name="Editor.Metrics.Delete.Values.One" xml:space="preserve">
-    <value>The value recorded in it goes away for good. The record stays.</value>
+    <value>The value recorded in it stays in the history and in exports.</value>
   </data>
   <data name="Editor.Metrics.Delete.Values.Many" xml:space="preserve">
-    <value>The {0} values recorded in it go away for good. The records stay.</value>
+    <value>The {0} values recorded in it stay in the history and in exports.</value>
   </data>
   <data name="Editor.Metrics.Delete.Goal" xml:space="preserve">
-    <value>The goal that counts it goes away too.</value>
+    <value>The goal that counts it is closed.</value>
   </data>
   <data name="Editor.Metrics.Delete.Charts" xml:space="preserve">
-    <value>Your charts lose it too.</value>
+    <value>Its line stays in your charts.</value>
   </data>
   <data name="Editor.Error.TagName" xml:space="preserve">
     <value>A tag is one word: letters, numbers, “-” and “_”.</value>

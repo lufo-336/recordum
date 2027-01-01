@@ -145,7 +145,8 @@ public sealed partial class CompletionListViewModel : ObservableObject
 
     private async Task<Dictionary<Guid, MetricDisplay>> BuildLookupAsync(Guid habitNodeId, CancellationToken ct)
     {
-        var metrics = await _metrics.ListByHabitAsync(habitNodeId, ct).ConfigureAwait(true);
+        // Anche i campi tolti: i loro valori sono ancora nelle registrazioni, e senza il nome qui sparirebbero.
+        var metrics = await _metrics.ListByHabitAsync(habitNodeId, includeRemoved: true, ct).ConfigureAwait(true);
         var units = (await _refData.ListUnitsAsync(ct).ConfigureAwait(true)).ToDictionary(u => u.Id, UnitLabel.For);
         var scales = (await _refData.ListScalesAsync(ct).ConfigureAwait(true)).ToDictionary(s => s.Id, s => s);
         var map = new Dictionary<Guid, MetricDisplay>();

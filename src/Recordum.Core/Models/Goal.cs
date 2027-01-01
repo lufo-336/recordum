@@ -7,7 +7,7 @@ public sealed class Goal
     public Guid Id { get; set; }
     public Guid HabitNodeId { get; set; }
     public string Name { get; set; } = string.Empty;
-    public Guid? MetricDefinitionId { get; set; }
+    public Guid? ElementId { get; set; }
     public decimal TargetValue { get; set; }
     public GoalPeriodType PeriodType { get; set; }
     public DateOnly? PeriodStart { get; set; }
@@ -27,5 +27,5 @@ public sealed class Goal
     public long UpdatedAtMs { get; set; }
 
     public HabitNode HabitNode { get; set; } = null!;
-    public MetricDefinition? MetricDefinition { get; set; }
+    public Element? Element { get; set; }
 }

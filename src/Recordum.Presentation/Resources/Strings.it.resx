@@ -4090,16 +4090,16 @@ Dettagli: {0}</value>
     <value>Eliminare «{0}»?</value>
   </data>
   <data name="Editor.Metrics.Delete.Values.One" xml:space="preserve">
-    <value>Il valore registrato sparisce per sempre. La registrazione resta.</value>
+    <value>Il valore registrato resta nella cronologia e nell'export.</value>
   </data>
   <data name="Editor.Metrics.Delete.Values.Many" xml:space="preserve">
-    <value>I {0} valori registrati spariscono per sempre. Le registrazioni restano.</value>
+    <value>I {0} valori registrati restano nella cronologia e nell'export.</value>
   </data>
   <data name="Editor.Metrics.Delete.Goal" xml:space="preserve">
-    <value>Va via anche l'obiettivo che lo conta.</value>
+    <value>L'obiettivo che lo conta si chiude.</value>
   </data>
   <data name="Editor.Metrics.Delete.Charts" xml:space="preserve">
-    <value>Sparisce anche dai tuoi grafici.</value>
+    <value>Nei tuoi grafici la sua linea resta.</value>
   </data>
   <data name="Editor.Error.TagName" xml:space="preserve">
     <value>Un tag è una parola sola: lettere, numeri, «-» e «_».</value>

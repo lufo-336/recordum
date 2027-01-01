@@ -189,8 +189,13 @@ public class HabitBuilderViewModelTests : IDisposable
     {
         var vm = CreateVm();
         vm.Abstinence = true;
-        vm.AddFieldCommand.Execute(FieldNature.Quantity);
         vm.DerivedType.Should().Be(HabitType.Resistance);
+
+        vm.AddFieldCommand.Execute(FieldNature.Quantity);
+        vm.Fields.Should().BeEmpty("da quanto va avanti sta da solo");
+        vm.Abstinence = false;
+        vm.AddFieldCommand.Execute(FieldNature.Quantity);
+        vm.CanEnableAbstinence.Should().BeFalse();
     }
 
     [Fact]
@@ -766,7 +771,7 @@ public class HabitBuilderViewModelTests : IDisposable
         fake.LastRequest!.Goal.Should().NotBeNull();
         fake.LastRequest.Goal!.Name.Should().Be("Bevi acqua");
         fake.LastRequest.Goal.HabitNodeId.Should().Be(fake.LastRequest.Node.Id);
-        fake.LastRequest.Goal.MetricDefinitionId.Should().Be(fake.LastRequest.Metrics.Single().Id);
+        fake.LastRequest.Goal.ElementId.Should().Be(fake.LastRequest.Metrics.Single().Id);
         fake.LastRequest.Goal.TargetValue.Should().Be(2m);
     }
 
@@ -787,7 +792,7 @@ public class HabitBuilderViewModelTests : IDisposable
         sut.GoalBrick.TargetUnit.Should().Be("Ripetizioni");
 
         await sut.LaunchCommand.ExecuteAsync(null);
-        fake.LastRequest!.Goal!.MetricDefinitionId.Should().Be(fake.LastRequest.Metrics[1].Id);
+        fake.LastRequest!.Goal!.ElementId.Should().Be(fake.LastRequest.Metrics[1].Id);
     }
 
     [Fact]
@@ -799,7 +804,7 @@ public class HabitBuilderViewModelTests : IDisposable
         sut.GoalBrick.HasGoal = true;
         sut.GoalBrick.Target = 8m;
         sut.GoalBrick.TargetUnit.Should().Be(Recordum.Presentation.Resources.Strings.Editor_Goal_Time_Many);
-        sut.BuildRequestForTest().Goal!.MetricDefinitionId.Should().BeNull();
+        sut.BuildRequestForTest().Goal!.ElementId.Should().BeNull();
     }
 
     /// <summary>Come in Configura: «a intervalli» senza un segmento non ha niente da scorrere.</summary>

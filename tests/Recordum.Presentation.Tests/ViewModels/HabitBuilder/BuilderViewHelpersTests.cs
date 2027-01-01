@@ -226,6 +226,15 @@ public class BuilderViewHelpersTests
         }
     }
 
+    [Fact]
+    public void With_an_abstinence_every_tile_says_it_records_relapses()
+    {
+        using var _ = Culture("it-IT");
+        var sut = NewSut();
+        sut.Abstinence = true;
+        foreach (var n in Natures) sut.FieldTileHint(n).Should().Be("Non con l'astinenza: registra le ricadute");
+    }
+
     /// <summary>Ogni composizione raggiungibile (fino a tre campi, contatore, astinenza): dove la grammatica vieta una tessera
     /// la riga ne dice il perche' (mai quella d'uso), dove la permette dice a cosa serve.</summary>
     [Fact]

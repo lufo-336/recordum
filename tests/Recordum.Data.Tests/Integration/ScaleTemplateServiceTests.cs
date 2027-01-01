@@ -123,8 +123,8 @@ public class ScaleTemplateServiceTests
         var copyId = await svc.DuplicateAsync(officialId, "Il mio umore", [new(1, "Pessimo"), new(5, "Ottimo")], first);
 
         await using var db2 = await fx.Factory.CreateDbContextAsync();
-        (await db2.MetricDefinitions.SingleAsync(m => m.Id == first)).ScaleTemplateId.Should().Be(copyId);
-        (await db2.MetricDefinitions.SingleAsync(m => m.Id == second)).ScaleTemplateId.Should().Be(officialId);
+        (await db2.Elements.SingleAsync(m => m.Id == first)).ScaleTemplateId.Should().Be(copyId);
+        (await db2.Elements.SingleAsync(m => m.Id == second)).ScaleTemplateId.Should().Be(officialId);
         var copy = await db2.ScaleTemplates.Include(s => s.Anchors).SingleAsync(s => s.Id == copyId);
         copy.IsOfficial.Should().BeFalse();
         copy.Anchors.Should().HaveCount(2);
@@ -154,12 +154,26 @@ public class ScaleTemplateServiceTests
         var m1 = await HabitWithMetricAsync(fx, id);
         var m2 = await HabitWithMetricAsync(fx, id);
         await using var db = await fx.Factory.CreateDbContextAsync();
-        var habits = await db.MetricDefinitions.Where(m => m.Id == m1 || m.Id == m2).Select(m => m.HabitNodeId).ToListAsync();
+        var habits = await db.Elements.Where(m => m.Id == m1 || m.Id == m2).Select(m => m.HabitNodeId!.Value).ToListAsync();
 
         await svc.UpdateAsync(id, Mood("Meh"));
 
         bus.Published.OfType<Recordum.Plugins.Contracts.Events.HabitUpdatedPayload>().Select(p => p.HabitNodeId)
             .Should().BeEquivalentTo(habits);
+    }
+
+    /// <summary>Un campo tolto non conta più fra chi usa la scala, ma i suoi valori restano in cronologia: stringerla li lascerebbe fuori.</summary>
+    [Fact]
+    public async Task A_scale_still_holds_the_values_of_a_field_taken_away()
+    {
+        await using var fx = new DbFixture();
+        var svc = new ScaleTemplateService(fx.Factory, new RecordingEventBus());
+        var id = await svc.CreateAsync(new("Voto", 0, 10, ScalePrecision.Integer, []));
+        var field = await HabitWithMetricAsync(fx, id, 9m);
+        await new HabitContentService(fx.Factory, fx.Clock, new RecordingEventBus()).RemoveElementAsync(field);
+
+        (await svc.GetUsageAsync(id)).Should().Be(new ScaleUsage(0, 9m, 9m, false));
+        await svc.Invoking(s => s.UpdateAsync(id, new("Voto", 0, 5, ScalePrecision.Integer, [])).AsTask()).Should().ThrowAsync<Exception>();
     }
 
     // GIO-23 review finale: "Usata da N abitudini" non conta quelle nel cestino.
@@ -173,7 +187,7 @@ public class ScaleTemplateServiceTests
         var trashed = await HabitWithMetricAsync(fx, id);
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            var habitId = await db.MetricDefinitions.Where(m => m.Id == trashed).Select(m => m.HabitNodeId).SingleAsync();
+            var habitId = await db.Elements.Where(m => m.Id == trashed).Select(m => m.HabitNodeId!.Value).SingleAsync();
             (await db.HabitNodes.SingleAsync(h => h.Id == habitId)).DeletedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
         }

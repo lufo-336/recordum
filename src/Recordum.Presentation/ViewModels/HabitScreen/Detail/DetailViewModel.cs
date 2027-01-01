@@ -94,7 +94,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         try
         {
             var config = await _configs.GetAsync(node.Id, ct).ConfigureAwait(true);
-            var fields = await _metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(true);
+            var fields = await _metrics.ListByHabitAsync(node.Id, ct: ct).ConfigureAwait(true);
             var units = await _refData.ListUnitsAsync(ct).ConfigureAwait(true);
             var scales = await _refData.ListScalesAsync(ct).ConfigureAwait(true);
             var goal = await _goals.GetActiveAsync(node.Id, ct).ConfigureAwait(true);

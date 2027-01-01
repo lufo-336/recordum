@@ -622,35 +622,49 @@ namespace Recordum.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "metric_definitions",
+                name: "elements",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
-                    type = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    habit_node_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    kind = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
                     unit_of_measure_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     scale_template_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    look = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    is_counted = table.Column<bool>(type: "INTEGER", nullable: false),
+                    step = table.Column<decimal>(type: "TEXT", precision: 18, scale: 6, nullable: true),
+                    has_decimals = table.Column<bool>(type: "INTEGER", nullable: false),
                     sort_order = table.Column<int>(type: "INTEGER", nullable: false),
+                    origin_element_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    removed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
                     updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("pk_metric_definitions", x => x.id);
+                    table.PrimaryKey("pk_elements", x => x.id);
+                    table.CheckConstraint("ck_element_kind", "kind IN ('Time','Quantity','Rating','Text','Elapsed')");
+                    table.CheckConstraint("ck_element_kind_fields", "(kind = 'Rating') = (scale_template_id IS NOT NULL) AND (kind = 'Rating' OR look IS NULL) AND (look IS NULL OR look IN ('Steps','Slider','List')) AND (kind IN ('Time','Quantity') OR unit_of_measure_id IS NULL) AND (kind = 'Quantity' OR (is_counted = 0 AND step IS NULL AND has_decimals = 0))");
                     table.ForeignKey(
-                        name: "fk_metric_definitions_habit_nodes_habit_node_id",
+                        name: "fk_elements_elements_origin_element_id",
+                        column: x => x.origin_element_id,
+                        principalTable: "elements",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.SetNull);
+                    table.ForeignKey(
+                        name: "fk_elements_habit_nodes_habit_node_id",
                         column: x => x.habit_node_id,
                         principalTable: "habit_nodes",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_metric_definitions_scale_templates_scale_template_id",
+                        name: "fk_elements_scale_templates_scale_template_id",
                         column: x => x.scale_template_id,
                         principalTable: "scale_templates",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_metric_definitions_units_of_measure_unit_of_measure_id",
+                        name: "fk_elements_units_of_measure_unit_of_measure_id",
                         column: x => x.unit_of_measure_id,
                         principalTable: "units_of_measure",
                         principalColumn: "id",
@@ -775,7 +789,7 @@ namespace Recordum.Data.Migrations
                     id = table.Column<Guid>(type: "TEXT", nullable: false),
                     chart_id = table.Column<Guid>(type: "TEXT", nullable: false),
                     habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    metric_definition_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    element_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     label = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
                     color = table.Column<string>(type: "TEXT", maxLength: 7, nullable: true),
                     sort_order = table.Column<int>(type: "INTEGER", nullable: false),
@@ -791,15 +805,15 @@ namespace Recordum.Data.Migrations
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "fk_chart_series_habit_nodes_habit_node_id",
-                        column: x => x.habit_node_id,
-                        principalTable: "habit_nodes",
+                        name: "fk_chart_series_elements_element_id",
+                        column: x => x.element_id,
+                        principalTable: "elements",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_chart_series_metric_definitions_metric_definition_id",
-                        column: x => x.metric_definition_id,
-                        principalTable: "metric_definitions",
+                        name: "fk_chart_series_habit_nodes_habit_node_id",
+                        column: x => x.habit_node_id,
+                        principalTable: "habit_nodes",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -811,7 +825,7 @@ namespace Recordum.Data.Migrations
                     id = table.Column<Guid>(type: "TEXT", nullable: false),
                     habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
                     name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
-                    metric_definition_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    element_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     target_value = table.Column<decimal>(type: "TEXT", precision: 18, scale: 6, nullable: false),
                     period_type = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
                     period_start = table.Column<DateOnly>(type: "TEXT", nullable: true),
@@ -830,15 +844,15 @@ namespace Recordum.Data.Migrations
                     table.CheckConstraint("ck_goal_period_consistency", "(period_type = 'Fixed' AND period_start IS NOT NULL AND period_end IS NOT NULL) OR (period_type = 'Rolling' AND rolling_days IS NOT NULL) OR (period_type = 'Open')");
                     table.CheckConstraint("ck_goal_period_type", "period_type IN ('Fixed','Rolling','Open')");
                     table.ForeignKey(
-                        name: "fk_goals_habit_nodes_habit_node_id",
-                        column: x => x.habit_node_id,
-                        principalTable: "habit_nodes",
+                        name: "fk_goals_elements_element_id",
+                        column: x => x.element_id,
+                        principalTable: "elements",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_goals_metric_definitions_metric_definition_id",
-                        column: x => x.metric_definition_id,
-                        principalTable: "metric_definitions",
+                        name: "fk_goals_habit_nodes_habit_node_id",
+                        column: x => x.habit_node_id,
+                        principalTable: "habit_nodes",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -849,7 +863,7 @@ namespace Recordum.Data.Migrations
                 {
                     id = table.Column<Guid>(type: "TEXT", nullable: false),
                     completion_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    metric_definition_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    element_id = table.Column<Guid>(type: "TEXT", nullable: false),
                     completion_segment_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     series_index = table.Column<int>(type: "INTEGER", nullable: false),
                     value_integer = table.Column<long>(type: "INTEGER", nullable: true),
@@ -874,9 +888,9 @@ namespace Recordum.Data.Migrations
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "fk_completion_values_metric_definitions_metric_definition_id",
-                        column: x => x.metric_definition_id,
-                        principalTable: "metric_definitions",
+                        name: "fk_completion_values_elements_element_id",
+                        column: x => x.element_id,
+                        principalTable: "elements",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -1054,14 +1068,14 @@ namespace Recordum.Data.Migrations
                 columns: new[] { "chart_id", "sort_order" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_chart_series_element_id",
+                table: "chart_series",
+                column: "element_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_chart_series_habit_node_id",
                 table: "chart_series",
                 column: "habit_node_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_chart_series_metric_definition_id",
-                table: "chart_series",
-                column: "metric_definition_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_charts_created_by_plugin_id",
@@ -1089,9 +1103,9 @@ namespace Recordum.Data.Migrations
                 column: "completion_segment_id");
 
             migrationBuilder.CreateIndex(
-                name: "ix_completion_values_metric_definition_id",
+                name: "ix_completion_values_element_id",
                 table: "completion_values",
-                column: "metric_definition_id");
+                column: "element_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_completions_habit_node_id_completed_at",
@@ -1102,6 +1116,26 @@ namespace Recordum.Data.Migrations
                 name: "ix_completions_habit_node_id_completed_at_ms",
                 table: "completions",
                 columns: new[] { "habit_node_id", "completed_at_ms" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_elements_habit_node_id_sort_order",
+                table: "elements",
+                columns: new[] { "habit_node_id", "sort_order" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_elements_origin_element_id",
+                table: "elements",
+                column: "origin_element_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_elements_scale_template_id",
+                table: "elements",
+                column: "scale_template_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_elements_unit_of_measure_id",
+                table: "elements",
+                column: "unit_of_measure_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_export_jobs_created_at",
@@ -1120,14 +1154,14 @@ namespace Recordum.Data.Migrations
                 column: "created_by_plugin_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_goals_element_id",
+                table: "goals",
+                column: "element_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_goals_habit_node_id",
                 table: "goals",
                 column: "habit_node_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_goals_metric_definition_id",
-                table: "goals",
-                column: "metric_definition_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_habit_config_histories_habit_node_id_valid_from",
@@ -1174,21 +1208,6 @@ namespace Recordum.Data.Migrations
                 name: "ix_habit_templates_created_by_plugin_id",
                 table: "habit_templates",
                 column: "created_by_plugin_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_metric_definitions_habit_node_id",
-                table: "metric_definitions",
-                column: "habit_node_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_metric_definitions_scale_template_id",
-                table: "metric_definitions",
-                column: "scale_template_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_metric_definitions_unit_of_measure_id",
-                table: "metric_definitions",
-                column: "unit_of_measure_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_note_histories_note_id_created_at",
@@ -1348,7 +1367,7 @@ namespace Recordum.Data.Migrations
                 name: "export_templates");
 
             migrationBuilder.DropTable(
-                name: "metric_definitions");
+                name: "elements");
 
             migrationBuilder.DropTable(
                 name: "notes");

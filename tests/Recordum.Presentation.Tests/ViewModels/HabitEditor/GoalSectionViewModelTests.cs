@@ -54,7 +54,7 @@ public class GoalSectionViewModelTests
         sut.TargetValue = 8m;
 
         var saved = (await SavedAsync())!;
-        (saved.TargetValue, saved.PeriodType, saved.RollingDays, saved.MetricDefinitionId).Should().Be((8m, GoalPeriodType.Rolling, 1, null));
+        (saved.TargetValue, saved.PeriodType, saved.RollingDays, saved.ElementId).Should().Be((8m, GoalPeriodType.Rolling, 1, null));
         saved.Name.Should().Be("Acqua", "senza un nome suo prende quello dell'abitudine");
         sut.Status.Should().Be(EditorStatus.Saved);
         sut.Period.Should().Be(GoalPeriodChoice.EachDay);
@@ -211,10 +211,10 @@ public class GoalSectionViewModelTests
         sut.TargetUnit.Should().Be("l");
 
         sut.TargetValue = 2m;
-        (await SavedAsync())!.MetricDefinitionId.Should().Be(litres.Id);
+        (await SavedAsync())!.ElementId.Should().Be(litres.Id);
 
         sut.Measure = sut.Measures[^1];
-        (await SavedAsync())!.MetricDefinitionId.Should().BeNull();
+        (await SavedAsync())!.ElementId.Should().BeNull();
     }
 
     [Fact]
@@ -246,12 +246,12 @@ public class GoalSectionViewModelTests
     public async Task A_saved_goal_keeps_the_measure_it_was_made_with_even_when_it_would_not_be_offered()
     {
         var kilos = await FieldAsync("Peso", MetricType.Decimal, Unit("kg", "kg", "Kilograms"));
-        await _goals.CreateAsync(new Goal { HabitNodeId = _node.Id, Name = "Sollevare", TargetValue = 1000, PeriodType = GoalPeriodType.Open, MetricDefinitionId = kilos.Id });
+        await _goals.CreateAsync(new Goal { HabitNodeId = _node.Id, Name = "Sollevare", TargetValue = 1000, PeriodType = GoalPeriodType.Open, ElementId = kilos.Id });
         var sut = CreateSut();
         sut.Measure!.MetricId.Should().Be(kilos.Id);
 
         sut.TargetValue = 2000m;
-        (await SavedAsync())!.MetricDefinitionId.Should().Be(kilos.Id);
+        (await SavedAsync())!.ElementId.Should().Be(kilos.Id);
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public class GoalSectionViewModelTests
         sut.Measures.Select(m => m.MetricId).Should().Equal(km.Id, null);
         sut.Measure!.MetricId.Should().BeNull("un obiettivo già scritto non cambia da solo");
         saves.Should().BeEmpty("rileggere i campi non salva");
-        (await SavedAsync())!.MetricDefinitionId.Should().BeNull();
+        (await SavedAsync())!.ElementId.Should().BeNull();
     }
 
     [Fact]

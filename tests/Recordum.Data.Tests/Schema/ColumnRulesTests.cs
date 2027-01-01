@@ -54,6 +54,13 @@ public sealed class ColumnRulesTests : IAsyncLifetime
     [Theory]
     [InlineData("notes", "UPDATE notes SET category = 'Bogus'")]
     [InlineData("habit_configs", "UPDATE habit_configs SET repeatable = 2")]
+    [InlineData("elements", "UPDATE elements SET kind = 'Bogus'")]
+    [InlineData("elements", "UPDATE elements SET kind = 'Rating', is_counted = 0, step = NULL")]                                // un voto senza scala
+    [InlineData("elements", "UPDATE elements SET scale_template_id = (SELECT id FROM scale_templates LIMIT 1)")]               // una scala su una quantità
+    [InlineData("elements", "UPDATE elements SET look = 'Steps'")]
+    [InlineData("elements", "UPDATE elements SET kind = 'Time'")]                                                               // un tempo non si conta a tocchi
+    [InlineData("elements", "UPDATE elements SET kind = 'Time', is_counted = 0, step = NULL, has_decimals = 1")]
+    [InlineData("elements", "UPDATE elements SET kind = 'Text', is_counted = 0, step = NULL, unit_of_measure_id = (SELECT id FROM units_of_measure LIMIT 1)")]
     public async Task A_value_outside_the_rule_does_not_enter(string table, string sql)
     {
         var habit = HabitRecipe.Tally("x").Configure(_ => { }).AddTo(_db);

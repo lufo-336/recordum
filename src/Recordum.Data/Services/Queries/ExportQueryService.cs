@@ -111,9 +111,11 @@ public sealed class ExportQueryService(
         var config = await configs.GetAsync(node.Id, ct).ConfigureAwait(false);
         var isAbstinence = node.HabitType == HabitType.Resistance;
 
-        var fields = (await metrics.ListByHabitAsync(node.Id, ct).ConfigureAwait(false)).OrderBy(m => m.SortOrder).ToList();
+        var fields = (await metrics.ListByHabitAsync(node.Id, includeRemoved: false, ct).ConfigureAwait(false)).ToList();
+        // Un campo tolto resta nelle registrazioni che aveva: il file lo dice, la scheda dell'abitudine no.
+        var everField = (await metrics.ListByHabitAsync(node.Id, includeRemoved: true, ct).ConfigureAwait(false)).ToList();
         var records = isAbstinence ? [] : await RecordsAsync(node.Id, day, from, request.To, ct).ConfigureAwait(false);
-        var rows = Rows(records, fields, SeriesNames(config), shared.Units, day, request.Layout.Notes);
+        var rows = Rows(records, everField, SeriesNames(config), shared.Units, day, request.Layout.Notes);
         var periods = isAbstinence ? await PeriodsAsync(node.Id, request, ct).ConfigureAwait(false) : [];
         var done = isAbstinence ? FreeDays.Between(periods, day, from, Min(request.To, today)) : rows.Select(r => r.Day).ToHashSet();
 
@@ -133,7 +135,8 @@ public sealed class ExportQueryService(
             Groups = subject.Groups,
             Archived = subject.Archived,
             Description = string.IsNullOrWhiteSpace(node.Description) ? null : node.Description,
-            Measures = fields.Select(f => Measure(f, rows, shared.Units)).ToList(),
+            Measures = everField.Where(f => fields.Exists(x => x.Id == f.Id) || rows.Exists(r => r.Values.Any(v => v.MeasureId == f.Id)))
+                .Select(f => Measure(f, rows, shared.Units)).ToList(),
             Periods = periods.Select(Row).ToList(),
         };
     }
@@ -297,7 +300,7 @@ public sealed class ExportQueryService(
         var (goalFrom, goalTo) = GoalWindow.Of(goal, start, today);
         decimal actual;
         string? unit = null;
-        if (goal.MetricDefinitionId is { } metricId)
+        if (goal.ElementId is { } metricId)
         {
             var sum = (await completions.GetDailySumAsync(node.Id, metricId, goalFrom, goalTo, ct).ConfigureAwait(false)).Sum(r => r.Sum);
             // A duration metric sums value_seconds, but the target was typed in the metric's unit —
@@ -318,7 +321,7 @@ public sealed class ExportQueryService(
             GoalActual = actual,
             GoalTarget = goal.TargetValue,
             GoalUnit = unit,
-            GoalMeasureId = goal.MetricDefinitionId,
+            GoalMeasureId = goal.ElementId,
             GoalName = string.IsNullOrWhiteSpace(goal.Name) ? null : goal.Name,
         };
     }

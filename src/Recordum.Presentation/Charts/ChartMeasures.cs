@@ -16,8 +16,9 @@ namespace Recordum.Presentation.Charts;
 /// le Statistiche.</summary>
 public static class ChartMeasures
 {
+    /// <param name="gone">Un campo tolto che una linea salvata mostra ancora: sta in fondo, e si legge come quando c'era.</param>
     public static IReadOnlyList<ChartMeasure> Of(
-        HabitType type, HabitConfig? config, IReadOnlyList<MetricDefinition> fields, IReadOnlyList<UnitOfMeasure> units, IReadOnlyList<ScaleTemplate> scales)
+        HabitType type, HabitConfig? config, IReadOnlyList<MetricDefinition> fields, IReadOnlyList<UnitOfMeasure> units, IReadOnlyList<ScaleTemplate> scales, MetricDefinition? gone = null)
     {
         ArgumentNullException.ThrowIfNull(fields);
         ArgumentNullException.ThrowIfNull(units);
@@ -26,25 +27,32 @@ public static class ChartMeasures
         var measured = fields.Where(f => f.Type != MetricType.Text).OrderBy(f => f.SortOrder).ToList();
         // Col timer, il primo campo di tempo è già il tempo delle sessioni.
         var clocked = measured.FirstOrDefault(f => f.Type == MetricType.Seconds);
-        IEnumerable<ChartMeasure> Fields(Func<MeasureNature, bool, SeriesRule> reading, MetricDefinition? but = null)
-            => measured.Where(f => f != but).SelectMany(f => Field(f, reading, units, scales));
-        var list = HabitCases.Resolve(type, config, fields.Count) switch
+        var which = HabitCases.Resolve(type, config, fields.Count);
+        Func<MeasureNature, bool, SeriesRule> reading = which switch
+        {
+            // Uno Stato vale l'ultima lettura del giorno, come nella testa dell'abitudine.
+            HabitCase.State => (_, _) => SeriesRule.Last,
+            // In un allenamento del carico conta il massimo: la media delle serie di riscaldamento non dice se si migliora. Di un
+            // livello (la qualità di ogni sonno) no: lì il più alto non è un primato.
+            HabitCase.Series when config?.Repeatable == true => (n, scaled) => n == MeasureNature.Reads && !scaled ? SeriesRule.Highest : MeanOrSum(n, scaled),
+            _ => MeanOrSum,
+        };
+        IEnumerable<ChartMeasure> Fields(IEnumerable<MetricDefinition> some) => some.SelectMany(f => Field(f, reading, units, scales));
+        var list = which switch
         {
             HabitCase.Abstinence => [FreeDays()],
             HabitCase.Action or HabitCase.Journal => [Days()],
-            // Uno Stato vale l'ultima lettura del giorno, come nella testa dell'abitudine.
-            HabitCase.State => [.. Fields((_, _) => SeriesRule.Last)],
-            HabitCase.Session => [Time(), .. Fields(MeanOrSum, clocked), Sessions()],
-            // In un allenamento del carico conta il massimo: la media delle serie di riscaldamento non dice se si migliora. Di un
-            // livello (la qualità di ogni sonno) no: lì il più alto non è un primato.
-            HabitCase.Series when config?.Repeatable == true => [.. Fields((n, scaled) => n == MeasureNature.Reads && !scaled ? SeriesRule.Highest : MeanOrSum(n, scaled)), Sets()],
+            HabitCase.State => [.. Fields(measured)],
+            HabitCase.Session => [Time(), .. Fields(measured.Where(f => f != clocked)), Sessions()],
+            HabitCase.Series when config?.Repeatable == true => [.. Fields(measured), Sets()],
             // Quante volte si va a correre interessa quanto i chilometri; quante volte ci si pesa, no.
-            HabitCase.Measured or HabitCase.Series => [.. Fields(MeanOrSum),
+            HabitCase.Measured or HabitCase.Series => [.. Fields(measured),
                 .. measured.Any(f => NatureOf(f, units, scales) != MeasureNature.Reads) ? [Times()] : Array.Empty<ChartMeasure>()],
             _ => (List<ChartMeasure>)[Times()],
         };
         // Soli campi di testo (o nessuno): resta quante volte, o quali giorni.
-        return list.Count > 0 ? list : [type == HabitType.State ? Days() : Times()];
+        if (list.Count == 0) list = [type == HabitType.State ? Days() : Times()];
+        return gone is null ? list : [.. list, .. Fields([gone])];
     }
 
     private static SeriesRule MeanOrSum(MeasureNature nature, bool scaled) => nature == MeasureNature.Reads ? SeriesRule.Mean : SeriesRule.Sum;
