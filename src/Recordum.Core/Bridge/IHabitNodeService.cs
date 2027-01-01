@@ -1,7 +1,7 @@
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 
-namespace Recordum.Core.Abstractions.Services;
+namespace Recordum.Core.Bridge;
 
 public interface IHabitNodeService
 {

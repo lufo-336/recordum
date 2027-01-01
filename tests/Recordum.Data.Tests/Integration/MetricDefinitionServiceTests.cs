@@ -6,6 +6,7 @@ using Recordum.Core.Models;
 using Recordum.Data.Services;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Plugins.Contracts.Events;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
@@ -24,7 +25,7 @@ public class MetricDefinitionServiceTests
         }
         var bus = new RecordingEventBus();
         var svc = new MetricDefinitionService(fx.Factory, fx.Clock, NullLogger<MetricDefinitionService>.Instance, bus);
-        var id = await svc.CreateAsync(new MetricDefinition { HabitNodeId = hid, Name = "m", Type = MetricType.Integer });
+        var id = await svc.CreateAsync(new Old.MetricDefinition { HabitNodeId = hid, Name = "m", Type = MetricType.Integer });
         await svc.UpdateAsync(id, m => m.Type = MetricType.Decimal);
         await svc.DeleteAsync(id);
         Assert.Equal([hid, hid, hid], bus.Published.OfType<HabitUpdatedPayload>().Select(p => p.HabitNodeId).ToArray());
@@ -43,8 +44,8 @@ public class MetricDefinitionServiceTests
             await db.SaveChangesAsync();
         }
         var svc = new MetricDefinitionService(fx.Factory, fx.Clock, NullLogger<MetricDefinitionService>.Instance, new RecordingEventBus());
-        var withScale = await svc.CreateAsync(new MetricDefinition { HabitNodeId = hid, Name = "a", Type = MetricType.Integer, ScaleTemplateId = scaleId });
-        var plain = await svc.CreateAsync(new MetricDefinition { HabitNodeId = hid, Name = "b", Type = MetricType.Integer });
+        var withScale = await svc.CreateAsync(new Old.MetricDefinition { HabitNodeId = hid, Name = "a", Type = MetricType.Integer, ScaleTemplateId = scaleId });
+        var plain = await svc.CreateAsync(new Old.MetricDefinition { HabitNodeId = hid, Name = "b", Type = MetricType.Integer });
         await svc.UpdateAsync(plain, m => m.ScaleTemplateId = scaleId);
 
         await using var db2 = await fx.Factory.CreateDbContextAsync();
@@ -99,22 +100,14 @@ public class MetricDefinitionServiceTests
         var (habit, field, other) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habit, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Corsa" });
-            db.MetricDefinitions.Add(new MetricDefinition { Id = field, HabitNodeId = habit, Name = "Km", Type = MetricType.Decimal });
-            db.MetricDefinitions.Add(new MetricDefinition { Id = other, HabitNodeId = habit, Name = "Minuti", Type = MetricType.Integer });
-            foreach (var ms in new[] { 1L, 2L })
-            {
-                var record = new Completion { Id = Guid.NewGuid(), HabitNodeId = habit, CompletedAt = DateTime.UtcNow, CompletedAtMs = ms };
-                db.Completions.Add(record);
-                db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = record.Id, MetricDefinitionId = field, ValueDecimal = 5 });
-                db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = record.Id, MetricDefinitionId = other, ValueInteger = 30 });
-            }
-            db.Goals.Add(new Goal { Id = Guid.NewGuid(), HabitNodeId = habit, Name = "vecchio", TargetValue = 1, PeriodType = GoalPeriodType.Open, MetricDefinitionId = field, IsClosed = true });
-            db.Goals.Add(new Goal { Id = Guid.NewGuid(), HabitNodeId = habit, Name = "g", TargetValue = 10, PeriodType = GoalPeriodType.Open, MetricDefinitionId = field });
+            HabitRecipe.Measures("Corsa", Field.Number("Km", decimals: true) with { Id = field }, Field.Number("Minuti") with { Id = other }).WithId(habit).AddTo(db);
+            foreach (var ms in new[] { 1L, 2L }) db.AddRecord(habit, DateTimeOffset.FromUnixTimeMilliseconds(ms), (field, 5), (other, 30));
+            db.AddGoal(habit, 1, field, g => (g.Name, g.IsClosed) = ("vecchio", true));
+            db.AddGoal(habit, 10, field);
             var chart = new Chart { Id = Guid.NewGuid(), Name = "c" };
             db.Charts.Add(chart);
-            db.ChartSeries.Add(new ChartSeries { Id = Guid.NewGuid(), ChartId = chart.Id, HabitNodeId = habit, MetricDefinitionId = field });
-            db.ChartSeries.Add(new ChartSeries { Id = Guid.NewGuid(), ChartId = chart.Id, HabitNodeId = habit, MetricDefinitionId = other });
+            db.AddChartLine(chart.Id, habit, field);
+            db.AddChartLine(chart.Id, habit, other);
             await db.SaveChangesAsync();
         }
         var bus = new RecordingEventBus();
@@ -137,14 +130,10 @@ public class MetricDefinitionServiceTests
     private static async Task<Guid> StateMetricWithValueAsync(DbFixture fx, Guid scaleId, decimal value)
     {
         await using var db = await fx.Factory.CreateDbContextAsync();
-        var habit = new HabitNode { Id = Guid.NewGuid(), NodeType = NodeType.Habit, HabitType = HabitType.State, Name = "s" };
-        var metric = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = habit.Id, Name = "M", Type = MetricType.Decimal, ScaleTemplateId = scaleId };
-        var c = new Completion { Id = Guid.NewGuid(), HabitNodeId = habit.Id, CompletedAt = DateTime.UtcNow, CompletedAtMs = 1 };
-        db.HabitNodes.Add(habit);
-        db.MetricDefinitions.Add(metric);
-        db.Completions.Add(c);
-        db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = c.Id, MetricDefinitionId = metric.Id, ValueDecimal = value });
+        var rating = Field.Rating("M", scaleId);
+        var habit = HabitRecipe.Rated("s", rating).AddTo(db);
+        db.AddRecord(habit.Id, DateTimeOffset.FromUnixTimeMilliseconds(1), (rating.Id, value));
         await db.SaveChangesAsync();
-        return metric.Id;
+        return rating.Id;
     }
 }

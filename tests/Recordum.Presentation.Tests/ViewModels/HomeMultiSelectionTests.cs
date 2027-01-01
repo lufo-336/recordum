@@ -137,8 +137,8 @@ public class HomeMultiSelectionTests
         _query.HomeRows.Add(SampleRow("G", g, type: null));
         _query.HomeRows.Add(SampleRow("a", a));
         _query.HomeRows.Add(SampleRow("b", b));
-        _nodes.Store[a] = new Recordum.Core.Models.HabitNode { Id = a, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "a", Color = "#000000" };
-        _nodes.Store[b] = new Recordum.Core.Models.HabitNode { Id = b, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "b", Color = "#000000" };
+        _nodes.Store[a] = new HabitNode { Id = a, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "a", Color = "#000000" };
+        _nodes.Store[b] = new HabitNode { Id = b, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "b", Color = "#000000" };
         var sut = CreateSut();
         await sut.LoadCommand.ExecuteAsync(null);
         var rowA = sut.Rows.Single(r => r.HabitNodeId == a);

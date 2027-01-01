@@ -261,7 +261,7 @@ public class TimerControlViewModelTests
         sut.IsActive.Should().BeFalse("B non ha un timer: lo stato di A non deve finirci sopra");
     }
 
-    private sealed class GatedTimers : Recordum.Core.Abstractions.Services.IActiveTimerService
+    private sealed class GatedTimers : Recordum.Core.Bridge.IActiveTimerService
     {
         public Guid? GateFor { get; set; }
         public TaskCompletionSource<ActiveTimer?> Release { get; } = new();
@@ -271,14 +271,14 @@ public class TimerControlViewModelTests
         public ValueTask PauseAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask ResumeAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<Completion> StopAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask<Recordum.Core.Abstractions.Services.TimerStopResult> StopWithSnapshotAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask<ActiveTimer> RestoreAsync(Recordum.Core.Abstractions.Services.ActiveTimerSnapshot s, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<Recordum.Core.Bridge.TimerStopResult> StopWithSnapshotAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<ActiveTimer> RestoreAsync(Recordum.Core.Bridge.ActiveTimerSnapshot s, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<int> StopWithoutRecordingAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask NextSegmentAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();
     }
 
-    private sealed class ThrowingTimers : Recordum.Core.Abstractions.Services.IActiveTimerService
+    private sealed class ThrowingTimers : Recordum.Core.Bridge.IActiveTimerService
     {
         public const string Message = "db down";
         public bool Throw { get; set; }
@@ -293,8 +293,8 @@ public class TimerControlViewModelTests
         public ValueTask PauseAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask ResumeAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<Completion> StopAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask<Recordum.Core.Abstractions.Services.TimerStopResult> StopWithSnapshotAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask<ActiveTimer> RestoreAsync(Recordum.Core.Abstractions.Services.ActiveTimerSnapshot s, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<Recordum.Core.Bridge.TimerStopResult> StopWithSnapshotAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<ActiveTimer> RestoreAsync(Recordum.Core.Bridge.ActiveTimerSnapshot s, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<int> StopWithoutRecordingAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask NextSegmentAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();

@@ -9,6 +9,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Core.Services;
+using Recordum.Data.Bridge;
 
 namespace Recordum.Data.Services;
 
@@ -96,7 +97,7 @@ public sealed partial class HabitTemplateService(
             Icon = payload.Node?.Icon,
             ResetTime = TimeOnly.TryParseExact(payload.Node?.ResetTime, ResetTimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var reset) ? reset : null,
         };
-        var newId = await nodes.CreateAsync(node, ct);
+        var newId = await nodes.CreateAsync(node.ToOld(), ct);
         try
         {
             await FillAsync(newId, node, payload, ct);
@@ -159,7 +160,7 @@ public sealed partial class HabitTemplateService(
                 c.RestTimerSeconds = payload.Config.RestTimerSeconds;
                 c.TimerAutoPrompt = payload.Config.TimerAutoPrompt ?? false;
                 c.SessionBaseTimer = payload.Config.SessionBaseTimer ?? false;
-                if (c.TimerMode == Recordum.Core.Enums.TimerMode.Session) c.SessionBaseTimer = true;
+                if (c.TimerMode == Recordum.Core.Bridge.TimerMode.Session) c.SessionBaseTimer = true;
                 c.SessionCountdownSeconds = payload.Config.SessionCountdownSeconds;
                 c.SessionRepeatCount = payload.Config.SessionRepeatCount;
                 c.NoteMarkerColor = payload.Config.NoteMarkerColor;
@@ -253,12 +254,11 @@ public sealed partial class HabitTemplateService(
                     Id = Guid.NewGuid(),
                     HabitNodeId = habitId,
                     Name = m.Name!,
-                    Type = ParseEnum(m.Type, MetricType.Integer),
+                    Type = scaleId is null ? ParseEnum(m.Type, MetricType.Integer) : MetricType.Decimal,   // GIO-23: con una scala è sempre Decimal
                     SortOrder = i,
                     UnitOfMeasureId = unitId,
                     ScaleTemplateId = scaleId,
                 };
-                MetricDefinitionService.CoerceScaleType(metric);
                 db.MetricDefinitions.Add(metric);
                 metricIds[i] = metric.Id;
             }

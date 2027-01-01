@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Recordum.Core.Bridge;
 using Recordum.Core.Enums;
 
 namespace Recordum.Plugins.Contracts.Export;

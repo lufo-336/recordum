@@ -26,7 +26,7 @@ public sealed class HourlyDistributionQueryServiceTests
     private static async Task RecordAt(DbFixture fx, Guid habitId, DateTime utcWhen, bool isRetroactive = false)
     {
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
-        await svc.RecordAsync(new Completion
+        await svc.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId,
             CompletedAt = utcWhen,
@@ -115,7 +115,7 @@ public sealed class HourlyDistributionQueryServiceTests
         static long Ms(DateTime t) => new DateTimeOffset(t, TimeSpan.Zero).ToUnixTimeMilliseconds();
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         foreach (var later in new[] { false, true })
-            await svc.RecordAsync(new Completion
+            await svc.RecordAsync(new Old.Completion
             {
                 HabitNodeId = habit.Id, CompletedAt = end, CompletedAtMs = Ms(end), StartedAt = start, StartedAtMs = Ms(start), EndedAt = end, EndedAtMs = Ms(end),
                 DurationSeconds = 7200, IsRetroactive = later,

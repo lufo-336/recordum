@@ -810,9 +810,9 @@ public class PhoneDiaryPageTests
         var db = NewDb(withCamera: true, out _, s =>
         {
             s.AddSingleton(saveGate);
-            s.AddScoped<Recordum.Data.Services.DiaryService>();
+            s.AddScoped<Recordum.Data.Bridge.DiaryService>();
             s.AddScoped<IDiaryService>(sp => new GatedDiaryService(
-                sp.GetRequiredService<Recordum.Data.Services.DiaryService>(),
+                sp.GetRequiredService<Recordum.Data.Bridge.DiaryService>(),
                 sp.GetRequiredService<DiarySaveGate>()));
         });
         var factory = new TrackingFactory(db.Provider.GetRequiredService<ISubjectScreenFactory>());

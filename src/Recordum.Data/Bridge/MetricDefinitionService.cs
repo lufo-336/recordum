@@ -5,10 +5,12 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Data.Services;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
+using Old = Recordum.Core.Bridge;
 
-namespace Recordum.Data.Services;
+namespace Recordum.Data.Bridge;
 
 public sealed class MetricDefinitionService(
     IDbContextFactory<RecordumDbContext> dbFactory,
@@ -16,30 +18,34 @@ public sealed class MetricDefinitionService(
     ILogger<MetricDefinitionService> logger,
     IEventBus eventBus) : IMetricDefinitionService
 {
-    public async ValueTask<Guid> CreateAsync(MetricDefinition draft, CancellationToken ct = default)
+    public async ValueTask<Guid> CreateAsync(Old.MetricDefinition draft, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
         if (draft.Id == Guid.Empty) draft.Id = Guid.NewGuid();
         CoerceScaleType(draft);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        db.MetricDefinitions.Add(draft);
+        var row = draft.ToRow();
+        db.MetricDefinitions.Add(row);
         await db.SaveChangesAsync(ct);
+        row.CopyTo(draft);
         _ = clock; _ = logger;
         Announce(draft.HabitNodeId);
         return draft.Id;
     }
 
-    public async ValueTask UpdateAsync(Guid id, Action<MetricDefinition> mutate, CancellationToken ct = default)
+    public async ValueTask UpdateAsync(Guid id, Action<Old.MetricDefinition> mutate, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var m = await db.MetricDefinitions.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (m is null) return;
         var scaleBefore = m.ScaleTemplateId;
-        mutate(m);
+        var old = m.ToOld();
+        mutate(old);
+        CoerceScaleType(old);
+        old.CopyTo(m);
         // Cambiare scala e' come stringere la propria (GIO-23, spec §6): i valori gia' registrati devono starci.
         if (m.ScaleTemplateId is { } target && target != scaleBefore) await EnsureRecordedFitAsync(db, id, target, ct);
-        CoerceScaleType(m);
         await db.SaveChangesAsync(ct);
         Announce(m.HabitNodeId);
     }
@@ -70,13 +76,14 @@ public sealed class MetricDefinitionService(
             await db.ChartSeries.CountAsync(s => s.MetricDefinitionId == id, ct));
     }
 
-    public async ValueTask<IReadOnlyList<MetricDefinition>> ListByHabitAsync(Guid habitNodeId, CancellationToken ct = default)
+    public async ValueTask<IReadOnlyList<Old.MetricDefinition>> ListByHabitAsync(Guid habitNodeId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.MetricDefinitions.AsNoTracking()
+        var rows = await db.MetricDefinitions.AsNoTracking()
             .Where(m => m.HabitNodeId == habitNodeId)
             .OrderBy(m => m.SortOrder)
             .ToListAsync(ct);
+        return rows.ConvertAll(BridgeMaps.ToOld);
     }
 
     private static async Task EnsureRecordedFitAsync(RecordumDbContext db, Guid metricId, Guid scaleId, CancellationToken ct)
@@ -91,7 +98,7 @@ public sealed class MetricDefinitionService(
     }
 
     // GIO-23: una scala si legge in decimale (una scala a decimali non sta in un intero): la metrica con scala e' sempre Decimal.
-    internal static void CoerceScaleType(MetricDefinition m)
+    internal static void CoerceScaleType(Old.MetricDefinition m)
     {
         if (m.ScaleTemplateId is not null) m.Type = MetricType.Decimal;
     }

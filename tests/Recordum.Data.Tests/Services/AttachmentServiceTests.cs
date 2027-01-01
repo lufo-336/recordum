@@ -44,7 +44,7 @@ public class AttachmentServiceTests : IAsyncLifetime
             {
                 Id = Guid.NewGuid(),
                 NodeType = Core.Enums.NodeType.Habit,
-                HabitType = Core.Enums.HabitType.Journal,
+                HabitType = Core.Bridge.HabitType.Journal,
                 Name = "h",
             };
             db.HabitNodes.Add(habit);

@@ -6,6 +6,7 @@ using Recordum.Data.Services;
 using Recordum.Data.Services.Queries;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Plugins.Contracts.Events;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
@@ -16,13 +17,7 @@ public class UnitOfMeasureServiceTests
     private static async Task<Guid> HabitCountingAsync(DbFixture fx, params Guid?[] units)
     {
         await using var db = await fx.Factory.CreateDbContextAsync();
-        var habit = new HabitNode { Id = Guid.NewGuid(), Name = "u" + Guid.NewGuid(), NodeType = NodeType.Habit, HabitType = HabitType.Counter };
-        db.HabitNodes.Add(habit);
-        for (var i = 0; i < units.Length; i++)
-            db.MetricDefinitions.Add(new MetricDefinition
-            {
-                Id = Guid.NewGuid(), HabitNodeId = habit.Id, Name = "M" + i, Type = MetricType.Integer, SortOrder = i, UnitOfMeasureId = units[i],
-            });
+        var habit = HabitRecipe.Measures("u" + Guid.NewGuid(), [.. units.Select((unit, i) => Field.Number("M" + i, unit))]).AddTo(db);
         await db.SaveChangesAsync();
         return habit.Id;
     }

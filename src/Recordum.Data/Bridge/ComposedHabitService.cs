@@ -2,10 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Models;
 using Recordum.Core.Scales;
+using Recordum.Data.Services;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
+using Old = Recordum.Core.Bridge;
 
-namespace Recordum.Data.Services;
+namespace Recordum.Data.Bridge;
 
 public sealed class ComposedHabitService(IDbContextFactory<RecordumDbContext> dbFactory, IEventBus eventBus) : IComposedHabitService
 {
@@ -33,14 +35,14 @@ public sealed class ComposedHabitService(IDbContextFactory<RecordumDbContext> db
         // ui_prefs is serialized onto the node before Add, inside this transaction — no post-hoc
         // write (closes W24-R1).
         if (request.UiPrefs is { } prefs) request.Node.UiPrefsJson = HabitUiPrefsJson.Serialize(prefs);
-        db.HabitNodes.Add(request.Node);
-        if (request.Config is not null) db.HabitConfigs.Add(request.Config);
+        db.HabitNodes.Add(request.Node.ToRow());
+        if (request.Config is not null) db.HabitConfigs.Add(request.Config.ToRow());
         foreach (var m in request.Metrics)
         {
             MetricDefinitionService.CoerceScaleType(m);
-            db.MetricDefinitions.Add(m);
+            db.MetricDefinitions.Add(m.ToRow());
         }
-        foreach (var seg in request.Segments ?? []) db.SegmentDefinitions.Add(seg);
+        foreach (var seg in request.Segments ?? []) db.SegmentDefinitions.Add(seg.ToRow());
         if (request.Goal is not null) db.Goals.Add(request.Goal);
 
         await db.SaveChangesAsync(ct);

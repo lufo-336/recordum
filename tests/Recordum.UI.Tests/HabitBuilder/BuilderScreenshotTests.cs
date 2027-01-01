@@ -83,7 +83,7 @@ public class BuilderScreenshotTests(ITestOutputHelper output)
             view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AddQuantityButton")
                 .Command!.Execute(Recordum.Core.Enums.FieldNature.Quantity);
             PrivateDbHost.Pump();
-            vm.DerivedType.Should().Be(Recordum.Core.Enums.HabitType.Counter);
+            vm.DerivedType.Should().Be(Recordum.Core.Bridge.HabitType.Counter);
             output.WriteLine(ScreenshotProbeTests.Capture(w, $"builder-{variant.ToLowerInvariant()}"));
 
             w.ActualThemeVariant.Should().Be(Theme(variant));

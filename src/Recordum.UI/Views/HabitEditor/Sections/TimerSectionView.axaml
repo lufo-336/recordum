@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:vm="using:Recordum.Presentation.ViewModels.HabitEditor.Sections"
-             xmlns:core="using:Recordum.Core.Enums"
+             xmlns:bridge="using:Recordum.Core.Bridge"
              xmlns:s="using:Recordum.UI.Views.HabitEditor.Sections"
              xmlns:ctl="using:Recordum.UI.Controls"
              x:Class="Recordum.UI.Views.HabitEditor.Sections.TimerSectionView"
@@ -16,7 +16,7 @@
                 SelectedItem="{CompiledBinding TimerMode, Mode=TwoWay}"
                 TextSearch.TextBinding="{CompiledBinding Converter={x:Static s:TimerSectionView.ModeLabel}}">
         <ctl:ChoiceBox.ItemTemplate>
-          <DataTemplate x:DataType="core:TimerMode">
+          <DataTemplate x:DataType="bridge:TimerMode">
             <TextBlock Text="{CompiledBinding, Converter={x:Static s:TimerSectionView.ModeLabel}}" TextWrapping="Wrap"/>
           </DataTemplate>
         </ctl:ChoiceBox.ItemTemplate>

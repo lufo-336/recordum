@@ -9,8 +9,9 @@ using Recordum.Core.Models;
 using Recordum.Core.Time;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
+using Old = Recordum.Core.Bridge;
 
-namespace Recordum.Data.Services;
+namespace Recordum.Data.Bridge;
 
 public sealed partial class CompletionService(
     IDbContextFactory<RecordumDbContext> dbFactory,
@@ -23,9 +24,9 @@ public sealed partial class CompletionService(
     private partial void LogRecorded(Guid id, Guid habitId);
 
     public async ValueTask<Guid> RecordAsync(
-        Completion draft,
-        IReadOnlyList<CompletionValue>? values = null,
-        IReadOnlyList<CompletionSegment>? segments = null,
+        Old.Completion draft,
+        IReadOnlyList<Old.CompletionValue>? values = null,
+        IReadOnlyList<Old.CompletionSegment>? segments = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -36,14 +37,15 @@ public sealed partial class CompletionService(
         if (habit.HabitType is null)
             throw new InvalidCompletionForHabitTypeException(draft.HabitNodeId, default, "node is a group, not a habit");
         ValidatePerType(habit.HabitType.Value, draft, values, segments);
-        db.Completions.Add(draft);
+        var row = draft.ToRow();
+        db.Completions.Add(row);
         if (values is not null)
         {
             foreach (var v in values)
             {
                 v.CompletionId = draft.Id;
                 if (v.Id == Guid.Empty) v.Id = Guid.NewGuid();
-                db.CompletionValues.Add(v);
+                db.CompletionValues.Add(v.ToRow());
             }
         }
         if (segments is not null)
@@ -52,23 +54,26 @@ public sealed partial class CompletionService(
             {
                 s.CompletionId = draft.Id;
                 if (s.Id == Guid.Empty) s.Id = Guid.NewGuid();
-                db.CompletionSegments.Add(s);
+                db.CompletionSegments.Add(s.ToRow());
             }
         }
         await db.SaveChangesAsync(ct);
+        row.CopyTo(draft);
         LogRecorded(draft.Id, draft.HabitNodeId);
         eventBus.Publish(new CompletionRecordedPayload(draft.Id, draft.HabitNodeId, draft.CompletedAt));
         _ = clock;
         return draft.Id;
     }
 
-    public async ValueTask UpdateAsync(Guid id, Action<Completion> mutate, CancellationToken ct = default)
+    public async ValueTask UpdateAsync(Guid id, Action<Old.Completion> mutate, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var c = await db.Completions.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return;
-        mutate(c);
+        var old = c.ToOld();
+        mutate(old);
+        old.CopyTo(c);
         await db.SaveChangesAsync(ct);
         eventBus.Publish(new CompletionUpdatedPayload(c.Id, c.HabitNodeId, c.CompletedAt));
     }
@@ -188,17 +193,18 @@ public sealed partial class CompletionService(
         eventBus.Publish(new CompletionDeletedPayload(c.Id, c.HabitNodeId, c.CompletedAt));
     }
 
-    public async ValueTask<Completion?> GetAsync(Guid id, CancellationToken ct = default)
+    public async ValueTask<Old.Completion?> GetAsync(Guid id, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.Completions
+        var row = await db.Completions
             .Include(c => c.Values)
             .Include(c => c.Segments)
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == id, ct);
+        return row?.ToOld();
     }
 
-    public async ValueTask<IReadOnlyList<Completion>> ListByHabitAsync(
+    public async ValueTask<IReadOnlyList<Old.Completion>> ListByHabitAsync(
         Guid habitNodeId,
         DateTimeOffset? fromUtc = null,
         DateTimeOffset? toUtc = null,
@@ -221,9 +227,10 @@ public sealed partial class CompletionService(
             q = q.Where(c => c.CompletedAtMs <= tMs);
         }
         var ordered = q.OrderByDescending(c => c.CompletedAtMs);
-        return take is { } n
+        var rows = take is { } n
             ? await ordered.Take(n).ToListAsync(ct)
             : await ordered.ToListAsync(ct);
+        return rows.ConvertAll(BridgeMaps.ToOld);
     }
 
     public async ValueTask<IReadOnlyList<HeatmapCell>> GetHeatmapAsync(
@@ -344,9 +351,9 @@ public sealed partial class CompletionService(
     }
 
     private static void ValidatePerType(
-        HabitType type, Completion c,
-        IReadOnlyList<CompletionValue>? values,
-        IReadOnlyList<CompletionSegment>? segments)
+        HabitType type, Old.Completion c,
+        IReadOnlyList<Old.CompletionValue>? values,
+        IReadOnlyList<Old.CompletionSegment>? segments)
     {
         _ = segments;
         switch (type)

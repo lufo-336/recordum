@@ -60,7 +60,7 @@ public sealed class CorrectSessionEdgeTests
         var completions = new CompletionService(
             fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, bus, fx.ResetTimes);
 
-        var id = await completions.RecordAsync(new Completion
+        var id = await completions.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId,
             CompletedAt = t0.UtcDateTime,
@@ -107,7 +107,7 @@ public sealed class CorrectSessionEdgeTests
         var completions = new CompletionService(
             fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
 
-        var fallId = await completions.RecordAsync(new Completion
+        var fallId = await completions.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId,
             CompletedAt = clock.UtcNow.UtcDateTime,
@@ -125,7 +125,7 @@ public sealed class CorrectSessionEdgeTests
         // Giorno prima del salto primaverile (2026-03-28, reset 02:30): le 02:15 del 29 vengono saltate dal cambio d'ora
         // (il 28 finisce alle 02:00 -> 03:00 del 29): l'istante risultante cade nel giorno 29 e va rifiutato.
         var march28 = new DateTimeOffset(2026, 3, 28, 12, 0, 0, TimeSpan.Zero);
-        var springId = await completions.RecordAsync(new Completion
+        var springId = await completions.RecordAsync(new Old.Completion
         {
             HabitNodeId = resetGapHabitId,
             CompletedAt = march28.UtcDateTime,

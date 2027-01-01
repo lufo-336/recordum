@@ -1,6 +1,6 @@
 using Recordum.Core.Models;
 
-namespace Recordum.Core.Abstractions.Services;
+namespace Recordum.Core.Bridge;
 
 /// <summary>What only makes sense with a field, and goes away with it.</summary>
 public sealed record MetricUsage(int Values, bool HasGoal, int ChartLines);

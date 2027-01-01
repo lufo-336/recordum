@@ -205,7 +205,7 @@ public class ShellIntegrationTests(ITestOutputHelper output)
         var window = await OpenSeededAsync();
         var vm = (MainWindowViewModel)window.DataContext!;
         // Non un diario: lì la colonna Note non c'è (onda "Giornata", Task 13).
-        vm.Home.SelectedRow = vm.Home.Rows.First(r => !r.IsGroup && r.HabitType != Recordum.Core.Enums.HabitType.Journal);
+        vm.Home.SelectedRow = vm.Home.Rows.First(r => !r.IsGroup && r.HabitType != Recordum.Core.Bridge.HabitType.Journal);
         for (var i = 0; i < 100 && vm.Workspace.ActiveSubjectTab?.Screen is null; i++)
         {
             await Task.Delay(20);

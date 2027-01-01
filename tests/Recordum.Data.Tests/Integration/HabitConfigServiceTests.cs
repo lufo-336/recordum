@@ -84,7 +84,7 @@ public class HabitConfigServiceTests
     {
         var (fx, habitId) = await SeedHabitAsync();
         var svc = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var seg = new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "work", SortOrder = 0 };
+        var seg = new Old.SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "work", SortOrder = 0 };
         await svc.AddSegmentAsync(habitId, seg);
         await using (var db = await fx.Factory.CreateDbContextAsync())
             Assert.Single(db.SegmentDefinitions);
@@ -99,8 +99,8 @@ public class HabitConfigServiceTests
     {
         var (fx, habitId) = await SeedHabitAsync();
         var svc = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        await svc.AddSegmentAsync(habitId, new SegmentDefinition { Name = "Rest", SortOrder = 1, IsRest = true });
-        await svc.AddSegmentAsync(habitId, new SegmentDefinition { Name = "Work", SortOrder = 0, IsRest = false });
+        await svc.AddSegmentAsync(habitId, new Old.SegmentDefinition { Name = "Rest", SortOrder = 1, IsRest = true });
+        await svc.AddSegmentAsync(habitId, new Old.SegmentDefinition { Name = "Work", SortOrder = 0, IsRest = false });
 
         var segments = await svc.ListSegmentsAsync(habitId);
 
@@ -113,7 +113,7 @@ public class HabitConfigServiceTests
     {
         var (fx, habitId) = await SeedHabitAsync();
         var svc = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var seg = new SegmentDefinition { Id = Guid.NewGuid(), Name = "Work", SortOrder = 0 };
+        var seg = new Old.SegmentDefinition { Id = Guid.NewGuid(), Name = "Work", SortOrder = 0 };
         await svc.AddSegmentAsync(habitId, seg);
 
         await svc.UpdateSegmentAsync(seg.Id, s => { s.Name = "Focus"; s.Color = "#abc123"; });

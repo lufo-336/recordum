@@ -9,6 +9,7 @@ using Recordum.Core.Models;
 using Recordum.Core.Services;
 using Recordum.Core.Time;
 using Recordum.Plugins.Contracts.Export;
+using Old = Recordum.Core.Bridge;
 
 namespace Recordum.Data.Services.Queries;
 
@@ -137,7 +138,7 @@ public sealed class ExportQueryService(
         };
     }
 
-    private async Task<List<Completion>> RecordsAsync(Guid habitId, DayBoundary day, DateOnly from, DateOnly to, CancellationToken ct)
+    private async Task<List<Old.Completion>> RecordsAsync(Guid habitId, DayBoundary day, DateOnly from, DateOnly to, CancellationToken ct)
     {
         if (from > to) return [];
         // ListByHabitAsync ha il limite superiore inclusivo: l'ultimo istante che appartiene ancora
@@ -149,7 +150,7 @@ public sealed class ExportQueryService(
 
     /// <param name="withNotes">Falso: neanche le note delle registrazioni, non solo quelle dell'abitudine. Chi le toglie
     /// prima di dare il file a qualcuno intende tutto ciò che ha scritto.</param>
-    private List<ExportCompletionRow> Rows(List<Completion> records, List<MetricDefinition> fields, string[] seriesNames,
+    private List<ExportCompletionRow> Rows(List<Old.Completion> records, List<Old.MetricDefinition> fields, string[] seriesNames,
         Dictionary<Guid, UnitOfMeasure> units, DayBoundary day, bool withNotes)
     {
         var order = fields.Select((f, i) => (f.Id, i)).ToDictionary(x => x.Id, x => x.i);
@@ -165,7 +166,7 @@ public sealed class ExportQueryService(
         }).ToList();
     }
 
-    private static ExportValueRow Value(CompletionValue v, MetricDefinition field, string[] seriesNames, Dictionary<Guid, UnitOfMeasure> units)
+    private static ExportValueRow Value(Old.CompletionValue v, Old.MetricDefinition field, string[] seriesNames, Dictionary<Guid, UnitOfMeasure> units)
     {
         var declared = UnitCode(field, units);
         var name = v.SeriesIndex < seriesNames.Length && !string.IsNullOrWhiteSpace(seriesNames[v.SeriesIndex]) ? seriesNames[v.SeriesIndex] : null;
@@ -186,7 +187,7 @@ public sealed class ExportQueryService(
         };
     }
 
-    private static ExportMeasure Measure(MetricDefinition field, List<ExportCompletionRow> rows, Dictionary<Guid, UnitOfMeasure> units)
+    private static ExportMeasure Measure(Old.MetricDefinition field, List<ExportCompletionRow> rows, Dictionary<Guid, UnitOfMeasure> units)
     {
         var values = rows.SelectMany(r => r.Values).Where(v => v.MeasureId == field.Id && v.Value is not null).ToList();
         var declared = UnitCode(field, units);
@@ -206,12 +207,12 @@ public sealed class ExportQueryService(
         };
     }
 
-    private static string? UnitCode(MetricDefinition field, Dictionary<Guid, UnitOfMeasure> units)
+    private static string? UnitCode(Old.MetricDefinition field, Dictionary<Guid, UnitOfMeasure> units)
         => field.UnitOfMeasureId is { } id && units.TryGetValue(id, out var unit) ? unit.Code : null;
 
     private static string DurationUnit(string? declared) => SecondsDisplay.IsTimeUnit(declared) ? declared! : "seconds";
 
-    private static string[] SeriesNames(HabitConfig? config)
+    private static string[] SeriesNames(Old.HabitConfig? config)
     {
         if (string.IsNullOrWhiteSpace(config?.SeriesLabelsJson)) return [];
         try { return JsonSerializer.Deserialize<string[]>(config.SeriesLabelsJson) ?? []; }
@@ -234,7 +235,7 @@ public sealed class ExportQueryService(
 
     // ---- note ----
 
-    private async Task<List<ExportNoteRow>> NotesAsync(Guid habitId, DayBoundary day, List<Completion> records, Shared shared, CancellationToken ct)
+    private async Task<List<ExportNoteRow>> NotesAsync(Guid habitId, DayBoundary day, List<Old.Completion> records, Shared shared, CancellationToken ct)
     {
         var request = shared.Request;
         var list = (await notes.ListByHabitAsync(habitId, ct).ConfigureAwait(false))
@@ -274,7 +275,7 @@ public sealed class ExportQueryService(
 
     // ---- cifre ----
 
-    private async Task<ExportSummary> SummaryAsync(HabitNode node, HabitConfig? config, List<MetricDefinition> fields, Shared shared,
+    private async Task<ExportSummary> SummaryAsync(HabitNode node, Old.HabitConfig? config, List<Old.MetricDefinition> fields, Shared shared,
         DayBoundary day, DateOnly start, DateOnly from, DateOnly today, HashSet<DateOnly> done, int records, CancellationToken ct)
     {
         // I giorni di fila sono quelli dell'abitudine, non quelli della finestra: esportare gli ultimi 30 giorni
@@ -326,7 +327,7 @@ public sealed class ExportQueryService(
 
     /// <summary>Le settimane fino alla fine del periodo, al massimo un anno; un periodo più corto dà meno colonne, così un
     /// export di 30 giorni non mostra niente degli altri undici mesi.</summary>
-    private static ExportHeatmap? Map(HabitNode node, List<MetricDefinition> fields, Shared shared, List<ExportCompletionRow> rows,
+    private static ExportHeatmap? Map(HabitNode node, List<Old.MetricDefinition> fields, Shared shared, List<ExportCompletionRow> rows,
         HashSet<DateOnly> done, DateOnly from, DateOnly to)
     {
         if (from > to) return null;
@@ -352,7 +353,7 @@ public sealed class ExportQueryService(
 
     /// <summary>Quanto vale un giorno: uno Stato la sua ultima lettura, una misura la somma, una sessione il tempo,
     /// il resto quante volte.</summary>
-    private static decimal DayValue(HabitType type, List<MetricDefinition> fields, List<ExportCompletionRow> rows)
+    private static decimal DayValue(HabitType type, List<Old.MetricDefinition> fields, List<ExportCompletionRow> rows)
     {
         if (type is HabitType.Counter or HabitType.State && fields.FirstOrDefault() is { Type: not MetricType.Text } first)
         {

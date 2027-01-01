@@ -1,6 +1,6 @@
 using Recordum.Core.Models;
 
-namespace Recordum.Core.Abstractions.Services;
+namespace Recordum.Core.Bridge;
 
 /// <summary>Composizione pronta per il Lancia: il nodo, la sua config, le metriche
 /// (con Id già assegnati lato client) e, opzionalmente, i mattoni restanti del builder —

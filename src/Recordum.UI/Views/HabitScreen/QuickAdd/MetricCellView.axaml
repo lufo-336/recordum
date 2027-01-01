@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:qa="using:Recordum.Presentation.ViewModels.HabitScreen.QuickAdd"
-             xmlns:core="using:Recordum.Core.Enums"
+             xmlns:bridge="using:Recordum.Core.Bridge"
              xmlns:ctl="using:Recordum.UI.Controls"
              xmlns:conv="using:Recordum.UI.Converters"
              x:Name="Root"
@@ -47,9 +47,9 @@
       <StackPanel x:Name="MeasuredPanel" Orientation="Horizontal"
                   IsVisible="{CompiledBinding Kind, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static qa:MetricInputKind.Measured}}">
         <TextBox x:Name="IntegerBox" AutomationProperties.Name="{CompiledBinding Name}" Width="90" Text="{CompiledBinding IntegerValue, Mode=TwoWay, Converter={x:Static conv:SheetNumberConverter.Whole}}"
-                 IsVisible="{CompiledBinding Type, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:MetricType.Integer}}"/>
+                 IsVisible="{CompiledBinding Type, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static bridge:MetricType.Integer}}"/>
         <TextBox x:Name="DecimalBox" AutomationProperties.Name="{CompiledBinding Name}" Width="90" Text="{CompiledBinding DecimalValue, Mode=TwoWay, Converter={x:Static conv:SheetNumberConverter.Fractional}}"
-                 IsVisible="{CompiledBinding Type, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:MetricType.Decimal}}"/>
+                 IsVisible="{CompiledBinding Type, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static bridge:MetricType.Decimal}}"/>
         <StackPanel x:Name="DurationPanel" Orientation="Horizontal" IsVisible="{CompiledBinding IsDuration}">
           <TextBox x:Name="DurationBox" AutomationProperties.Name="{CompiledBinding Name}" Width="70" Text="{CompiledBinding DurationValue, Mode=TwoWay}"/>
           <ctl:ChoiceBox x:Name="DurationUnitBox" AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Field_Unit}" Width="96" Margin="4,0,0,0"

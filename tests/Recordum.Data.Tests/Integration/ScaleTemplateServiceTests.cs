@@ -5,6 +5,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Services;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
@@ -17,18 +18,11 @@ public class ScaleTemplateServiceTests
     private static async Task<Guid> HabitWithMetricAsync(DbFixture fx, Guid scaleId, decimal? recorded = null)
     {
         await using var db = await fx.Factory.CreateDbContextAsync();
-        var habit = new HabitNode { Id = Guid.NewGuid(), Name = "s" + Guid.NewGuid(), NodeType = NodeType.Habit, HabitType = HabitType.State };
-        var metric = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = habit.Id, Name = "M", Type = MetricType.Decimal, ScaleTemplateId = scaleId };
-        db.HabitNodes.Add(habit);
-        db.MetricDefinitions.Add(metric);
-        if (recorded is { } v)
-        {
-            var c = new Completion { Id = Guid.NewGuid(), HabitNodeId = habit.Id, CompletedAt = DateTime.UtcNow, CompletedAtMs = 1 };
-            db.Completions.Add(c);
-            db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = c.Id, MetricDefinitionId = metric.Id, ValueDecimal = v });
-        }
+        var rating = Field.Rating("M", scaleId);
+        var habit = HabitRecipe.Rated("s" + Guid.NewGuid(), rating).AddTo(db);
+        if (recorded is { } v) db.AddRecord(habit.Id, DateTimeOffset.FromUnixTimeMilliseconds(1), (rating.Id, v));
         await db.SaveChangesAsync();
-        return metric.Id;
+        return rating.Id;
     }
 
     [Fact]

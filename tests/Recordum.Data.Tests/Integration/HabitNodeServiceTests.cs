@@ -19,7 +19,7 @@ public class HabitNodeServiceTests
     public async Task Create_returns_id_and_persists_with_user_provenance()
     {
         await using var fx = new DbFixture();
-        var id = await Svc(fx).CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "Root" });
+        var id = await Svc(fx).CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "Root" });
         await using var db = await fx.Factory.CreateDbContextAsync();
         var saved = await db.HabitNodes.SingleAsync();
         Assert.Equal(id, saved.Id);
@@ -31,7 +31,7 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         using (fx.PluginContext.BeginScope("com.example.foo"))
-            await Svc(fx).CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "g" });
+            await Svc(fx).CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "g" });
         await using var db = await fx.Factory.CreateDbContextAsync();
         var saved = await db.HabitNodes.SingleAsync();
         Assert.Equal("com.example.foo", saved.CreatedByPluginId);
@@ -44,7 +44,7 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var id = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Acqua" });
+        var id = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Acqua" });
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
             db.Goals.Add(new Goal { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Acqua", TargetValue = 8, PeriodType = GoalPeriodType.Open });
@@ -71,8 +71,8 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var root = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "root" });
-        var child = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "child", ParentId = root });
+        var root = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "root" });
+        var child = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "child", ParentId = root });
         await Assert.ThrowsAsync<CyclicHabitNodeMoveException>(() =>
             svc.MoveAsync(root, child).AsTask());
     }
@@ -82,9 +82,9 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var a = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "a" });
-        var b = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "b" });
-        var leaf = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "leaf", ParentId = a });
+        var a = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "a" });
+        var b = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "b" });
+        var leaf = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "leaf", ParentId = a });
         await svc.MoveAsync(leaf, b);
         await using var db = await fx.Factory.CreateDbContextAsync();
         Assert.Equal(b, (await db.HabitNodes.FindAsync(leaf))!.ParentId);
@@ -98,7 +98,7 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var id = await svc.CreateAsync(new HabitNode { Name = "x", NodeType = NodeType.Habit, HabitType = HabitType.Action });
+        var id = await svc.CreateAsync(new Old.HabitNode { Name = "x", NodeType = NodeType.Habit, HabitType = HabitType.Action });
 
         await svc.SetPinScopeAsync(id, target);
 
@@ -119,7 +119,7 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var id = await svc.CreateAsync(new HabitNode { Name = "x", NodeType = NodeType.Habit, HabitType = HabitType.Action });
+        var id = await svc.CreateAsync(new Old.HabitNode { Name = "x", NodeType = NodeType.Habit, HabitType = HabitType.Action });
         await svc.SoftDeleteAsync(id);
 
         var act = async () => await svc.SetPinScopeAsync(id, PinScope.Local);
@@ -133,7 +133,7 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var id = await svc.CreateAsync(new HabitNode { Name = "x", NodeType = NodeType.Habit, HabitType = HabitType.Action, IsArchived = !target });
+        var id = await svc.CreateAsync(new Old.HabitNode { Name = "x", NodeType = NodeType.Habit, HabitType = HabitType.Action, IsArchived = !target });
 
         await svc.SetArchivedAsync(id, target);
 
@@ -154,7 +154,7 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var id = await svc.CreateAsync(new HabitNode { Name = "x", NodeType = NodeType.Habit, HabitType = HabitType.Action });
+        var id = await svc.CreateAsync(new Old.HabitNode { Name = "x", NodeType = NodeType.Habit, HabitType = HabitType.Action });
         await svc.SoftDeleteAsync(id);
 
         var act = async () => await svc.SetArchivedAsync(id, archived: true);
@@ -166,10 +166,10 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var g = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "g" });
-        var a = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "a", ParentId = g, SortOrder = 0 });
-        var b = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "b", ParentId = g, SortOrder = 1 });
-        var c = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "c", ParentId = g, SortOrder = 2 });
+        var g = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "g" });
+        var a = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "a", ParentId = g, SortOrder = 0 });
+        var b = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "b", ParentId = g, SortOrder = 1 });
+        var c = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "c", ParentId = g, SortOrder = 2 });
 
         // Move c to sit right after a → order should become a, c, b.
         await svc.MoveAndReorderAsync(c, g, anchorSiblingId: a, placeAfter: true);
@@ -187,10 +187,10 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var g = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "g" });
-        var a = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "a", ParentId = g, SortOrder = 0 });
-        var b = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "b", ParentId = g, SortOrder = 1 });
-        var c = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "c", ParentId = g, SortOrder = 2 });
+        var g = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "g" });
+        var a = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "a", ParentId = g, SortOrder = 0 });
+        var b = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "b", ParentId = g, SortOrder = 1 });
+        var c = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "c", ParentId = g, SortOrder = 2 });
 
         // Move c to sit right before b → order should become a, c, b.
         await svc.MoveAndReorderAsync(c, g, anchorSiblingId: b, placeAfter: false);
@@ -206,10 +206,10 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var g1 = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "g1" });
-        var g2 = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "g2" });
-        var x = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "x", ParentId = g2, SortOrder = 0 });
-        var leaf = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "leaf", ParentId = g1, SortOrder = 0 });
+        var g1 = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "g1" });
+        var g2 = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "g2" });
+        var x = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "x", ParentId = g2, SortOrder = 0 });
+        var leaf = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "leaf", ParentId = g1, SortOrder = 0 });
 
         await svc.MoveAndReorderAsync(leaf, g2, anchorSiblingId: null, placeAfter: false);
 
@@ -224,8 +224,8 @@ public class HabitNodeServiceTests
     {
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var root = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "root" });
-        var child = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Group, Name = "child", ParentId = root });
+        var root = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "root" });
+        var child = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Group, Name = "child", ParentId = root });
         await Assert.ThrowsAsync<CyclicHabitNodeMoveException>(() =>
             svc.MoveAndReorderAsync(root, child, anchorSiblingId: null, placeAfter: false).AsTask());
     }
@@ -237,7 +237,7 @@ public class HabitNodeServiceTests
         // identically to MoveAsync.
         await using var fx = new DbFixture();
         var svc = Svc(fx);
-        var leaf = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "leaf" });
+        var leaf = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "leaf" });
         await Assert.ThrowsAsync<HabitNodeNotFoundException>(() =>
             svc.MoveAndReorderAsync(leaf, Guid.NewGuid(), anchorSiblingId: null, placeAfter: false).AsTask());
     }

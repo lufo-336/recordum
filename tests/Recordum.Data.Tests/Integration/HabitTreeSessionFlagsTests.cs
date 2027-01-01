@@ -3,6 +3,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Services.Queries;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
@@ -21,12 +22,11 @@ public class HabitTreeSessionFlagsTests
         var plain = Guid.NewGuid();
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            foreach (var (id, name) in new[] { (running, "Meditazione"), (idle, "Corsa"), (withSeries, "Allenamento"), (plain, "Caffè") })
-                db.HabitNodes.Add(new HabitNode { Id = id, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = name });
-            db.HabitConfigs.Add(new HabitConfig { HabitNodeId = running, HasIntegratedTimer = true, TimerMode = TimerMode.Session });
-            db.HabitConfigs.Add(new HabitConfig { HabitNodeId = idle, HasIntegratedTimer = true, TimerMode = TimerMode.Stopwatch });
-            db.HabitConfigs.Add(new HabitConfig { HabitNodeId = withSeries, HasIntegratedTimer = true, TimerMode = TimerMode.Session });
-            db.MetricDefinitions.Add(new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = withSeries, Name = "reps", Type = MetricType.Integer, SortOrder = 0 });
+            HabitRecipe.Tally("Meditazione").WithId(running).Configure(c => (c.HasIntegratedTimer, c.TimerMode) = (true, TimerMode.Session)).AddTo(db);
+            HabitRecipe.Sessions("Corsa").WithId(idle).AddTo(db);
+            HabitRecipe.Measures("Allenamento", Field.Number("reps")).WithId(withSeries)
+                .Configure(c => (c.HasIntegratedTimer, c.TimerMode) = (true, TimerMode.Session)).AddTo(db);
+            HabitRecipe.Tally("Caffè").WithId(plain).AddTo(db);
             db.ActiveTimers.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = running, StartedAtMs = fx.Clock.UtcNowMs, TimerMode = TimerMode.Session });
             await db.SaveChangesAsync();
         }

@@ -1,7 +1,7 @@
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 
-namespace Recordum.Core.Abstractions.Services;
+namespace Recordum.Core.Bridge;
 
 /// <summary>I dati per rimettere <c>active_timer</c> com'era prima di uno stop ("Annulla" dopo ■, onda 5).</summary>
 public sealed record ActiveTimerSnapshot(

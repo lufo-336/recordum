@@ -13,6 +13,7 @@ using Recordum.UI.Tests.Fixtures;
 using Recordum.UI.Views.HabitEditor;
 using Xunit;
 using static Recordum.UI.Tests.HabitEditor.EditorPaneTests;
+using Row = Recordum.Core.Models;
 
 namespace Recordum.UI.Tests.HabitEditor;
 
@@ -107,10 +108,10 @@ public class OpeningConfiguraWritesNothingTests
         var units = await db.UnitsOfMeasure.ToDictionaryAsync(u => u.Code, u => u.Id);
         var scale = (await db.ScaleTemplates.FirstAsync(s => s.Code == "mood-5")).Id;
         var config = await db.HabitConfigs.SingleOrDefaultAsync(c => c.HabitNodeId == id);
-        if (config is null) db.HabitConfigs.Add(config = new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = id });
-        MetricDefinition Field(string name, MetricType t, int order, Guid? unit = null, Guid? scaleId = null)
+        if (config is null) db.HabitConfigs.Add(config = new() { Id = Guid.NewGuid(), HabitNodeId = id });
+        Row.MetricDefinition Field(string name, MetricType t, int order, Guid? unit = null, Guid? scaleId = null)
         {
-            var m = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = id, Name = name, Type = t, SortOrder = order, UnitOfMeasureId = unit, ScaleTemplateId = scaleId };
+            var m = new Row.MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = id, Name = name, Type = t, SortOrder = order, UnitOfMeasureId = unit, ScaleTemplateId = scaleId };
             db.MetricDefinitions.Add(m);
             return m;
         }
@@ -139,8 +140,8 @@ public class OpeningConfiguraWritesNothingTests
                 Field("Ripetizioni", MetricType.Integer, 0);
                 Goal(GoalPeriodType.Rolling, null, days: 30);
                 (config.HasIntegratedTimer, config.TimerMode, config.SessionBaseTimer, config.SessionRepeatCount) = (true, TimerMode.Session, true, 3);
-                db.SegmentDefinitions.Add(new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Scatto", Color = "#ff0000", DurationSeconds = 40, SortOrder = 5 });
-                db.SegmentDefinitions.Add(new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Pausa", IsRest = true, SortOrder = 9 });
+                db.SegmentDefinitions.Add(new() { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Scatto", Color = "#ff0000", DurationSeconds = 40, SortOrder = 5 });
+                db.SegmentDefinitions.Add(new() { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Pausa", IsRest = true, SortOrder = 9 });
                 break;
             case "Action":
                 (config.ScheduleType, config.StreakMode, config.StreakRecovery) = (ScheduleType.Custom, StreakMode.Occurrences, StreakRecovery.Manual);

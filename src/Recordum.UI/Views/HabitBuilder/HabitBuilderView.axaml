@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Recordum.Presentation.ViewModels.HabitBuilder"
              xmlns:core="using:Recordum.Core.Enums"
+             xmlns:bridge="using:Recordum.Core.Bridge"
              xmlns:m="using:Recordum.Core.Models"
              xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:conv="using:Recordum.UI.Converters"
@@ -322,7 +323,7 @@
             </StackPanel>
 
             <StackPanel x:Name="RepeatablePanel"
-                        IsVisible="{CompiledBinding DerivedType, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static core:HabitType.Counter}}">
+                        IsVisible="{CompiledBinding DerivedType, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter={x:Static bridge:HabitType.Counter}}">
               <CheckBox x:Name="RepeatableCheck" Content="{x:Static res:Strings.Editor_Registration_Repeatable}" IsChecked="{CompiledBinding Repeatable, Mode=TwoWay}"/>
               <TextBlock Classes="caption" Margin="28,0,0,0" Text="{x:Static res:Strings.Editor_Help_Registration_Repeatable}"/>
               <StackPanel Margin="28,8,0,0" IsVisible="{CompiledBinding Repeatable}">

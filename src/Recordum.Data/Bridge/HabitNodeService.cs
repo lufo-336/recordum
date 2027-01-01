@@ -8,8 +8,9 @@ using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
+using Old = Recordum.Core.Bridge;
 
-namespace Recordum.Data.Services;
+namespace Recordum.Data.Bridge;
 
 public sealed partial class HabitNodeService(
     IDbContextFactory<RecordumDbContext> dbFactory,
@@ -42,19 +43,21 @@ public sealed partial class HabitNodeService(
     [LoggerMessage(EventId = 7, Level = LogLevel.Information, Message = "HabitNode {Id} archived={Archived}")]
     private partial void LogArchivedChanged(Guid id, bool archived);
 
-    public async ValueTask<Guid> CreateAsync(HabitNode draft, CancellationToken ct = default)
+    public async ValueTask<Guid> CreateAsync(Old.HabitNode draft, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
         if (draft.Id == Guid.Empty) draft.Id = Guid.NewGuid();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        db.HabitNodes.Add(draft);
+        var row = draft.ToRow();
+        db.HabitNodes.Add(row);
         await db.SaveChangesAsync(ct);
+        row.CopyTo(draft);
         LogCreated(draft.Id, pluginContext.PluginId);
         eventBus.Publish(new HabitCreatedPayload(draft.Id));
         return draft.Id;
     }
 
-    public async ValueTask UpdateAsync(Guid id, Action<HabitNode> mutate, CancellationToken ct = default)
+    public async ValueTask UpdateAsync(Guid id, Action<Old.HabitNode> mutate, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -62,7 +65,10 @@ public sealed partial class HabitNodeService(
             ?? throw new HabitNodeNotFoundException(id);
         if (node.DeletedAt is not null) throw new HabitNodeAlreadySoftDeletedException(id);
         var nameBefore = node.Name;
-        mutate(node);
+        // La riga è appena letta e la segue EF: di ciò che si ricopia, scrive solo quello che è cambiato.
+        var old = node.ToOld();
+        mutate(old);
+        old.CopyTo(node);
         // Un obiettivo senza nome proprio porta quello dell'abitudine (CR9): cambiato lui, cambia anche il suo.
         if (node.Name != nameBefore)
             foreach (var goal in await db.Goals.Where(g => g.HabitNodeId == id && g.Name == nameBefore).ToListAsync(ct)) goal.Name = node.Name;
@@ -131,10 +137,10 @@ public sealed partial class HabitNodeService(
         eventBus.Publish(new HabitMovedPayload(id));
     }
 
-    public async ValueTask<HabitNode?> GetAsync(Guid id, CancellationToken ct = default)
+    public async ValueTask<Old.HabitNode?> GetAsync(Guid id, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.HabitNodes.AsNoTracking().FirstOrDefaultAsync(n => n.Id == id, ct);
+        return (await db.HabitNodes.AsNoTracking().FirstOrDefaultAsync(n => n.Id == id, ct))?.ToOld();
     }
 
     public async ValueTask SetPinScopeAsync(Guid id, PinScope scope, CancellationToken ct = default)

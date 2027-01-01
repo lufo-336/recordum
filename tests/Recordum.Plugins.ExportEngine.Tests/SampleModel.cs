@@ -1,3 +1,4 @@
+using Recordum.Core.Bridge;
 using Recordum.Core.Enums;
 using Recordum.Core.Text;
 using Recordum.Plugins.Contracts.Export;

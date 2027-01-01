@@ -9,7 +9,7 @@ public sealed class FakeSubjectScreenFactory : ISubjectScreenFactory
     public List<TrackingDisposable> Scopes { get; } = [];
 
     /// <summary>I nodi che ogni schermata creata qui trova quando si carica.</summary>
-    public List<Core.Models.HabitNode> Known { get; } = [];
+    public List<HabitNode> Known { get; } = [];
 
     public SubjectScreen Create()
     {

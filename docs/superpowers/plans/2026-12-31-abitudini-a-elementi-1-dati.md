@@ -149,7 +149,8 @@ I nomi dicono che cosa si segna, mai il tipo. Oggi dentro scrive lo schema 2.23;
 **Finito quando** le ricette passano e i tre numeri sono scritti.
 
 ### Task 2. Le prove dei dati passano dal costruttore (Antigravity, in quattro lotti)
-> 2027-01-01: agy è senza quota fino al 2027-01-03 (Gemini). Istruzioni e dieci lotti sono pronti; si fa appena torna, comunque prima del Task 9.
+> 2027-01-01: agy è senza quota fino al 2027-01-03 (Gemini). Istruzioni e dieci lotti sono pronti. Prima del Task 9 si convertono a mano solo i file di Data che scrivono
+> campi, intervalli o valori (li romperebbe lui); gli altri ad agy appena torna, entro il Task 14: fino ad allora il tipo resta in `habit_nodes`.
 
 **File.** Gli 80 di `Recordum.Data.Tests` e i 4 di Presentation e UI che scrivono nel database. Lotti: `Integration` (39 file); `Services` e
 `Interceptors`; il resto; i 4 fuori da Data. **Esclusi**: `Migrations/` (muore nel Task 3), `Schema/`, `Mapping/`, `Fixtures/Sync/SyncSeed.cs`, che
@@ -282,6 +283,7 @@ Repeatable, Metrics, Segments, Guid? SessionElementId, Guid? CountedElementId)`.
 **Finito quando** il giro completo torna uguale per tutte le composizioni di oggi.
 
 ### Task 8. Il confine del ponte (Claude; un task solo, non divisibile)
+- [x] Fatto 2027-01-02 (Claude): forme e interfacce in `Core/Bridge`, sette servizi e `BridgeMaps` in `Data/Bridge`, `BridgeAliases.cs` nei progetti — verifica: 11 rotture su 11 viste dalle prove, suite intera, PNG uguali; il ponte parte da 837 righe (contano anche Core e Data, per questo più delle 724 misurate).
 
 Qui le firme condivise cambiano tutte insieme: a metà non compila. È lungo ma meccanico, e a schermo **non cambia niente**: gli adattatori copiano uno
 a uno le tabelle di oggi.

@@ -1,5 +1,6 @@
 using Recordum.Core.Enums;
-using Recordum.Core.Models;
+using HabitConfig = Recordum.Core.Bridge.HabitConfig;
+using MetricDefinition = Recordum.Core.Bridge.MetricDefinition;
 
 namespace Recordum.Core.Composition;
 

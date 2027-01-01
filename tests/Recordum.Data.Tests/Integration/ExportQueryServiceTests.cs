@@ -6,6 +6,7 @@ using Recordum.Data.Services;
 using Recordum.Data.Services.Queries;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Plugins.Contracts.Export;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
@@ -50,7 +51,7 @@ public sealed class ExportQueryServiceTests
     private static async Task RecordAtAsync(DbFixture fx, Guid habitId, DateTimeOffset at)
     {
         await new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes)
-            .RecordAsync(new Completion
+            .RecordAsync(new Old.Completion
             {
                 HabitNodeId = habitId,
                 CompletedAt = at.UtcDateTime,
@@ -315,15 +316,11 @@ public sealed class ExportQueryServiceTests
         var fx = new DbFixture(new FakeClock(new DateTimeOffset(2026, 5, 25, 12, 0, 0, TimeSpan.Zero)));
         var habitId = Guid.NewGuid();
         var metricId = Guid.NewGuid();
-        long Ms(int d) => new DateTimeOffset(2026, 5, d, 9, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
 
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Read" });
-            db.MetricDefinitions.Add(new MetricDefinition { Id = metricId, HabitNodeId = habitId, Name = "Pagine", SortOrder = 0 });
-            var completionId = Guid.NewGuid();
-            db.Completions.Add(new Completion { Id = completionId, HabitNodeId = habitId, CompletedAt = new DateTime(2026, 5, 20, 9, 0, 0, DateTimeKind.Utc), CompletedAtMs = Ms(20) });
-            db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = completionId, MetricDefinitionId = metricId, ValueInteger = 22 });
+            HabitRecipe.Measures("Read", Field.Number("Pagine") with { Id = metricId }).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, new DateTimeOffset(2026, 5, 20, 9, 0, 0, TimeSpan.Zero), (metricId, 22));
             await db.SaveChangesAsync();
         }
 
@@ -342,15 +339,11 @@ public sealed class ExportQueryServiceTests
         var habitId = Guid.NewGuid();
         var metricId = Guid.NewGuid();
         var hoursUnitId = Guid.Parse("00000001-0000-0000-0000-000000000009"); // seeded "hours" unit
-        long Ms(int d) => new DateTimeOffset(2026, 5, d, 9, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
 
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Sleep" });
-            db.MetricDefinitions.Add(new MetricDefinition { Id = metricId, HabitNodeId = habitId, Name = "Hours slept", SortOrder = 0, UnitOfMeasureId = hoursUnitId });
-            var completionId = Guid.NewGuid();
-            db.Completions.Add(new Completion { Id = completionId, HabitNodeId = habitId, CompletedAt = new DateTime(2026, 5, 20, 9, 0, 0, DateTimeKind.Utc), CompletedAtMs = Ms(20) });
-            db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = completionId, MetricDefinitionId = metricId, ValueSeconds = 27000 });
+            HabitRecipe.Measures("Sleep", Field.Duration("Hours slept", hoursUnitId) with { Id = metricId }).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, new DateTimeOffset(2026, 5, 20, 9, 0, 0, TimeSpan.Zero), (metricId, 27000));
             await db.SaveChangesAsync();
         }
 
@@ -365,32 +358,14 @@ public sealed class ExportQueryServiceTests
 
     /// <summary>Seeds one Counter habit with one metric and one completion value, and returns the
     /// exported completion row — the shared shape for the unit-labelling tests below.</summary>
-    private static async Task<ExportValueRow> ExportOneValueRowAsync(
-        MetricType type, Guid? unitId, int? valueSeconds = null, decimal? valueDecimal = null)
+    private static async Task<ExportValueRow> ExportOneValueRowAsync(Field field, decimal value)
     {
         var fx = new DbFixture(new FakeClock(new DateTimeOffset(2026, 5, 25, 12, 0, 0, TimeSpan.Zero)));
         var habitId = Guid.NewGuid();
-        var metricId = Guid.NewGuid();
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "H" });
-            db.MetricDefinitions.Add(new MetricDefinition { Id = metricId, HabitNodeId = habitId, Name = "M", Type = type, SortOrder = 0, UnitOfMeasureId = unitId });
-            var completionId = Guid.NewGuid();
-            db.Completions.Add(new Completion
-            {
-                Id = completionId,
-                HabitNodeId = habitId,
-                CompletedAt = new DateTime(2026, 5, 20, 9, 0, 0, DateTimeKind.Utc),
-                CompletedAtMs = new DateTimeOffset(2026, 5, 20, 9, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
-            });
-            db.CompletionValues.Add(new CompletionValue
-            {
-                Id = Guid.NewGuid(),
-                CompletionId = completionId,
-                MetricDefinitionId = metricId,
-                ValueSeconds = valueSeconds,
-                ValueDecimal = valueDecimal,
-            });
+            HabitRecipe.Measures("H", field).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, new DateTimeOffset(2026, 5, 20, 9, 0, 0, TimeSpan.Zero), (field.Id, value));
             await db.SaveChangesAsync();
         }
 
@@ -405,7 +380,7 @@ public sealed class ExportQueryServiceTests
     public async Task Export_rows_name_the_unit_a_converted_duration_is_expressed_in()
     {
         // 27000s on an "hours" metric exports as 7.5 — useless unless the file says "hours".
-        var row = await ExportOneValueRowAsync(MetricType.Seconds, HoursUnitId, valueSeconds: 27000);
+        var row = await ExportOneValueRowAsync(Field.Duration("M", HoursUnitId), 27000);
         Assert.Equal(7.5m, row.Value);
         Assert.Equal("hours", row.Unit);
     }
@@ -415,7 +390,7 @@ public sealed class ExportQueryServiceTests
     {
         // No unit on the metric: the value stays a raw second count, so that IS its unit. Without
         // saying so the file reads "27000" for a 7.5-hour night (W23-VF2, export branch).
-        var row = await ExportOneValueRowAsync(MetricType.Seconds, unitId: null, valueSeconds: 27000);
+        var row = await ExportOneValueRowAsync(Field.Duration("M"), 27000);
         Assert.Equal(27000m, row.Value);
         Assert.Equal("seconds", row.Unit);
     }
@@ -423,7 +398,7 @@ public sealed class ExportQueryServiceTests
     [Fact]
     public async Task Export_rows_carry_the_unit_of_a_non_duration_metric()
     {
-        var row = await ExportOneValueRowAsync(MetricType.Decimal, LitreUnitId, valueDecimal: 1.5m);
+        var row = await ExportOneValueRowAsync(Field.Number("M", LitreUnitId, decimals: true), 1.5m);
         Assert.Equal(1.5m, row.Value);
         Assert.Equal("l", row.Unit);
     }
@@ -431,7 +406,7 @@ public sealed class ExportQueryServiceTests
     [Fact]
     public async Task Export_rows_leave_the_unit_empty_when_the_metric_has_none()
     {
-        var row = await ExportOneValueRowAsync(MetricType.Decimal, unitId: null, valueDecimal: 3m);
+        var row = await ExportOneValueRowAsync(Field.Number("M", decimals: true), 3m);
         Assert.Null(row.Unit);
     }
 
@@ -444,23 +419,11 @@ public sealed class ExportQueryServiceTests
         var habitId = Guid.NewGuid();
         var metricId = Guid.NewGuid();
         var hoursUnitId = Guid.Parse("00000001-0000-0000-0000-000000000009"); // seeded "hours" unit
-        long Ms(int d) => new DateTimeOffset(2026, 5, d, 9, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
 
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Sleep" });
-            db.MetricDefinitions.Add(new MetricDefinition
-            {
-                Id = metricId,
-                HabitNodeId = habitId,
-                Name = "Hours slept",
-                Type = MetricType.Seconds,
-                SortOrder = 0,
-                UnitOfMeasureId = hoursUnitId,
-            });
-            var completionId = Guid.NewGuid();
-            db.Completions.Add(new Completion { Id = completionId, HabitNodeId = habitId, CompletedAt = new DateTime(2026, 5, 20, 9, 0, 0, DateTimeKind.Utc), CompletedAtMs = Ms(20) });
-            db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = completionId, MetricDefinitionId = metricId, ValueSeconds = 27000 });
+            HabitRecipe.Measures("Sleep", Field.Duration("Hours slept", hoursUnitId) with { Id = metricId }).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, new DateTimeOffset(2026, 5, 20, 9, 0, 0, TimeSpan.Zero), (metricId, 27000));
             db.Goals.Add(new Goal
             {
                 Id = Guid.NewGuid(),
@@ -493,23 +456,11 @@ public sealed class ExportQueryServiceTests
         var habitId = Guid.NewGuid();
         var metricId = Guid.NewGuid();
         var hoursUnitId = Guid.Parse("00000001-0000-0000-0000-000000000009");
-        long Ms(int d) => new DateTimeOffset(2026, 5, d, 9, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
 
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Study" });
-            db.MetricDefinitions.Add(new MetricDefinition
-            {
-                Id = metricId,
-                HabitNodeId = habitId,
-                Name = "Ore",
-                Type = MetricType.Decimal,
-                SortOrder = 0,
-                UnitOfMeasureId = hoursUnitId,
-            });
-            var completionId = Guid.NewGuid();
-            db.Completions.Add(new Completion { Id = completionId, HabitNodeId = habitId, CompletedAt = new DateTime(2026, 5, 20, 9, 0, 0, DateTimeKind.Utc), CompletedAtMs = Ms(20) });
-            db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = completionId, MetricDefinitionId = metricId, ValueDecimal = 7.5m });
+            HabitRecipe.Measures("Study", Field.Number("Ore", hoursUnitId, decimals: true) with { Id = metricId }).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, new DateTimeOffset(2026, 5, 20, 9, 0, 0, TimeSpan.Zero), (metricId, 7.5m));
             db.Goals.Add(new Goal
             {
                 Id = Guid.NewGuid(),

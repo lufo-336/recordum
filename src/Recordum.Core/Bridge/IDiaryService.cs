@@ -1,6 +1,6 @@
 using Recordum.Core.Models;
 
-namespace Recordum.Core.Abstractions.Services;
+namespace Recordum.Core.Bridge;
 
 /// <summary>Single write path for journal diary entries. Each entry is a Note(Diario) paired 1:1
 /// with a Completion, created and deleted together transactionally — no other code may write or

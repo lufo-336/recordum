@@ -37,6 +37,10 @@ knowing immediately:
   this keeps behavior deterministic and testable (tests inject a `FakeClock`).
 - **Service interfaces** (`IHabitNodeService`, `ICompletionService`, `IAbstinenceService`, …) —
   implemented in `Recordum.Data`, consumed by ViewModels.
+- **The bridge** (`Recordum.Core.Bridge`, `Recordum.Data/Bridge`) — temporary. Habits are moving from a fixed *type* to the
+  elements they are made of (`Recordum.Core.Content`); until every screen is rewritten, today's screens see habits in their old shape,
+  as copies that the bridge services translate to and from the real rows. Presentation and UI reach it through `BridgeAliases.cs`;
+  new code never uses it, and `BridgeUsageGuardTests` only lets the number of lines that do go down.
 
 ### Recordum.Data — persistence
 EF Core over SQLite, **encrypted in SQLCipher 4 format via SQLite3 Multiple Ciphers** (the format is declared

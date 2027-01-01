@@ -17,8 +17,8 @@ public class ComposedHabitServiceTests
         await using var fx = new DbFixture();
         var svc = new ComposedHabitService(fx.Factory, new RecordingEventBus());
         var nodeId = Guid.NewGuid();
-        var node = new HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.Resistance, Name = "Flessioni", Color = "#5fb37a" };
-        var metric = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Ripetizioni", Type = MetricType.Integer, SortOrder = 0 };
+        var node = new Old.HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.Resistance, Name = "Flessioni", Color = "#5fb37a" };
+        var metric = new Old.MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Ripetizioni", Type = MetricType.Integer, SortOrder = 0 };
         var req = new ComposedHabitRequest(node, Config: null, Metrics: new[] { metric });
 
         var returned = await svc.CreateComposedHabitAsync(req);
@@ -35,13 +35,13 @@ public class ComposedHabitServiceTests
         await using var fx = new DbFixture();
         var svc = new ComposedHabitService(fx.Factory, new RecordingEventBus());
         var nodeId = Guid.NewGuid();
-        var node = new HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "X", Color = "#808080" };
+        var node = new Old.HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "X", Color = "#808080" };
         // Trigger a guaranteed failure mid-save: two metrics sharing the SAME primary key
         // makes SaveChanges throw on the duplicate insert. The transaction must roll back,
         // leaving no orphan node persisted.
         var dupId = Guid.NewGuid();
-        var m1 = new MetricDefinition { Id = dupId, HabitNodeId = nodeId, Name = "A", Type = MetricType.Integer, SortOrder = 0 };
-        var m2 = new MetricDefinition { Id = dupId, HabitNodeId = nodeId, Name = "B", Type = MetricType.Integer, SortOrder = 1 };
+        var m1 = new Old.MetricDefinition { Id = dupId, HabitNodeId = nodeId, Name = "A", Type = MetricType.Integer, SortOrder = 0 };
+        var m2 = new Old.MetricDefinition { Id = dupId, HabitNodeId = nodeId, Name = "B", Type = MetricType.Integer, SortOrder = 1 };
         var req = new ComposedHabitRequest(node, null, new[] { m1, m2 });
 
         var act = async () => await svc.CreateComposedHabitAsync(req);
@@ -61,16 +61,16 @@ public class ComposedHabitServiceTests
         var scale = new ScaleTemplate { Id = Guid.NewGuid(), Code = "energia-3", Name = "Energia",
             MinValue = 1, MaxValue = 3, IsOfficial = false,
             Anchors = [new ScaleAnchor { Value = 1, Label = "Bassa" }, new ScaleAnchor { Value = 3, Label = "Alta" }] };
-        var metric = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Tazze",
+        var metric = new Old.MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Tazze",
             Type = MetricType.Decimal, UnitOfMeasureId = unit.Id, SortOrder = 0 };
         var request = new ComposedHabitRequest(
-            Node: new HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Tè", Color = "#123456" },
-            Config: new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = nodeId, Repeatable = true,
+            Node: new Old.HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Tè", Color = "#123456" },
+            Config: new Old.HabitConfig { Id = Guid.NewGuid(), HabitNodeId = nodeId, Repeatable = true,
                 ScheduleType = ScheduleType.SpecificDays, ScheduleDaysJson = """["Mon","Fri"]""",
                 StreakMode = StreakMode.Weekly, StreakRecovery = StreakRecovery.None,
                 SeriesLabelsJson = """["Mattina","Sera"]""" },
             Metrics: [metric],
-            Segments: [new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Work", IsRest = false, SortOrder = 0 }],
+            Segments: [new Old.SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Work", IsRest = false, SortOrder = 0 }],
             Goal: new Goal { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Tè",
                 MetricDefinitionId = metric.Id, TargetValue = 3, PeriodType = GoalPeriodType.Open },
             NewUnits: [unit],
@@ -96,8 +96,8 @@ public class ComposedHabitServiceTests
         var svc = new ComposedHabitService(fx.Factory, new RecordingEventBus());
         var nodeId = Guid.NewGuid();
         var id = await svc.CreateComposedHabitAsync(new ComposedHabitRequest(
-            new HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "A", Color = "#000000" },
-            new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = nodeId }, []));
+            new Old.HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "A", Color = "#000000" },
+            new Old.HabitConfig { Id = Guid.NewGuid(), HabitNodeId = nodeId }, []));
         await using var db = await fx.Factory.CreateDbContextAsync();
         (await db.HabitNodes.AnyAsync(n => n.Id == id)).Should().BeTrue();
         (await db.Goals.AnyAsync(g => g.HabitNodeId == id)).Should().BeFalse();
@@ -111,7 +111,7 @@ public class ComposedHabitServiceTests
         ScaleTemplate Sc(string code) => new() { Id = Guid.NewGuid(), Code = code, Name = code, MinValue = 1, MaxValue = 3,
             Anchors = [new ScaleAnchor { Value = 1, Label = "Bene" }] };
         var request = new ComposedHabitRequest(
-            Node: new HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.State, Name = "S", Color = "#123456" },
+            Node: new Old.HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.State, Name = "S", Color = "#123456" },
             Config: null, Metrics: [], NewScales: [Sc("a"), Sc("b")]);
 
         await new ComposedHabitService(fx.Factory, new RecordingEventBus()).CreateComposedHabitAsync(request);
@@ -121,7 +121,7 @@ public class ComposedHabitServiceTests
         (await db.ScaleAnchors.Where(a => a.Label == "Bene").Select(a => a.TagId).Distinct().CountAsync()).Should().Be(1);
     }
 
-    private static (HabitNode Node, MetricDefinition Metric, ScaleTemplate Scale) ScaleRequest(
+    private static (Old.HabitNode Node, Old.MetricDefinition Metric, ScaleTemplate Scale) ScaleRequest(
         int min, int max, ScalePrecision precision, params (int Value, string? Label)[] anchors)
     {
         var nodeId = Guid.NewGuid();
@@ -130,8 +130,8 @@ public class ComposedHabitServiceTests
             Id = Guid.NewGuid(), Code = "sparsa", Name = "Sparsa", MinValue = min, MaxValue = max, Precision = precision,
             Anchors = anchors.Select(a => new ScaleAnchor { Id = Guid.NewGuid(), Value = a.Value, Label = a.Label }).ToList(),
         };
-        var node = new HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.State, Name = "Umore", Color = "#808080" };
-        var metric = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Umore", Type = MetricType.Integer, ScaleTemplateId = scale.Id };
+        var node = new Old.HabitNode { Id = nodeId, NodeType = NodeType.Habit, HabitType = HabitType.State, Name = "Umore", Color = "#808080" };
+        var metric = new Old.MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = nodeId, Name = "Umore", Type = MetricType.Integer, ScaleTemplateId = scale.Id };
         return (node, metric, scale);
     }
 

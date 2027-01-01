@@ -13,6 +13,16 @@ public readonly record struct SeededEntry(Guid NoteId, Guid RecordId);
 /// <summary>Registrazioni, note, periodi, cronometri e obiettivi di prova. Aggiungono al contesto e non salvano.</summary>
 public static class RecordSeed
 {
+    /// <summary>Un campo in più per un'abitudine che c'è già.</summary>
+    public static Guid AddField(this RecordumDbContext db, Guid habitId, Field field, int order = 0)
+    {
+        db.MetricDefinitions.Add(new MetricDefinition
+        {
+            Id = field.Id, HabitNodeId = habitId, Name = field.Name, Type = field.Type, UnitOfMeasureId = field.UnitId, ScaleTemplateId = field.ScaleId, SortOrder = order,
+        });
+        return field.Id;
+    }
+
     /// <summary>Una registrazione coi suoi valori; un tempo si scrive in secondi.</summary>
     public static Guid AddRecord(this RecordumDbContext db, Guid habitId, DateTimeOffset at, params (Guid Field, decimal Value)[] values)
         => AddRecord(db, habitId, at, new RecordOptions(), values);

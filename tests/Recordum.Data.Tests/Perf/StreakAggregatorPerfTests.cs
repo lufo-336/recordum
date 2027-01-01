@@ -51,7 +51,7 @@ public sealed class StreakAggregatorPerfTests
         for (var i = 0; i < 365; i++)
         {
             var when = start.AddDays(i).ToDateTime(new TimeOnly(10, 0));
-            await completions.RecordAsync(new Completion
+            await completions.RecordAsync(new Old.Completion
             {
                 Id = Guid.NewGuid(),
                 HabitNodeId = habitId,

@@ -5,6 +5,8 @@ using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Core.Services;
 using Recordum.Core.Time;
+using Recordum.Data.Bridge;
+using Old = Recordum.Core.Bridge;
 
 namespace Recordum.Data.Services.Aggregators;
 
@@ -61,11 +63,11 @@ public sealed class SchedulingAwareStreakAggregator(
             return await ComputeAbstinenceAsync(habitNode, fromDate, toDate, dayBoundary, ct).ConfigureAwait(false);
 
         // F0-2a: a habit with no config row behaves as a default daily habit instead of having no streaks.
-        var cfg = await configs.GetAsync(habitNodeId, ct).ConfigureAwait(false)
+        var cfg = (await configs.GetAsync(habitNodeId, ct).ConfigureAwait(false))?.ToRow()
                   ?? new HabitConfig { HabitNodeId = habitNodeId };
 
         var history = await configs.ListHistoryAsync(habitNodeId, ct).ConfigureAwait(false);
-        var timeline = new HabitConfigTimeline(cfg, history, dayBoundary);
+        var timeline = new HabitConfigTimeline(cfg, [.. history.Select(BridgeMaps.ToRow)], dayBoundary);
         var habitCreatedDate = dayBoundary.DayOf(habitNode.CreatedAt);
         // Il primo giorno delle altre cifre: può venire prima della creazione, con una registrazione aggiunta dopo.
         var firstDay = await starts.GetStartDayAsync(habitNodeId, ct).ConfigureAwait(false);
@@ -205,7 +207,7 @@ public sealed class SchedulingAwareStreakAggregator(
     // "relapsed, not resumed" and is not counted. Pauses freeze a run (neither clean nor break). The
     // open period is the current run. Schedule/mode/recovery do not apply. See spec 2026-06-28.
     private async ValueTask<IReadOnlyList<StreakRun>> ComputeAbstinenceAsync(
-        HabitNode habitNode, DateOnly fromDate, DateOnly toDate, DayBoundary day, CancellationToken ct)
+        Old.HabitNode habitNode, DateOnly fromDate, DateOnly toDate, DayBoundary day, CancellationToken ct)
     {
         var createdDate = day.DayOf(habitNode.CreatedAt);
         var lifeStart = createdDate < fromDate ? createdDate : fromDate; // full life for true lengths (CR11)

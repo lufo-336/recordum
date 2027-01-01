@@ -14,6 +14,7 @@ using Recordum.Data.Backup;
 using Recordum.Data.Interceptors;
 using Recordum.Data.Maintenance;
 using Recordum.Data.Security;
+using Recordum.Data.Bridge;
 using Recordum.Data.Services;
 using Recordum.Data.Services.Queries;
 using Recordum.Data.Sync;
@@ -103,7 +104,7 @@ public static class RecordumServiceCollectionExtensions
             sp.GetRequiredService<IClock>(),
             sp.GetRequiredService<IPluginContext>(),
             sp.GetRequiredService<IDeviceIdentity>()));
-        services.AddScoped<IDiaryService, Data.Services.DiaryService>();
+        services.AddScoped<IDiaryService, Data.Bridge.DiaryService>();
         services.AddScoped<IGoalService, GoalService>();
         services.AddScoped<IMetricDefinitionService, MetricDefinitionService>();
         services.AddScoped<INotificationService, NotificationService>();
@@ -191,8 +192,8 @@ public static class RecordumServiceCollectionExtensions
         services.AddScoped<IQuickActionHandler, ActionQuickActionHandler>();
         services.AddScoped<IQuickActionHandler, CounterQuickActionHandler>();
         services.AddScoped<IQuickActionHandler, AbstinenceQuickActionHandler>();
-        services.AddScoped<IQuickActionHandler>(_ => new OpenScreenQuickActionHandler(Core.Enums.HabitType.Journal));
-        services.AddScoped<IQuickActionHandler>(_ => new OpenScreenQuickActionHandler(Core.Enums.HabitType.State));
+        services.AddScoped<IQuickActionHandler>(_ => new OpenScreenQuickActionHandler(Core.Bridge.HabitType.Journal));
+        services.AddScoped<IQuickActionHandler>(_ => new OpenScreenQuickActionHandler(Core.Bridge.HabitType.State));
         services.AddScoped<QuickActionHandlerSelector>();
 
         services.AddTransient<Recordum.Presentation.Charts.ChartComposer>();

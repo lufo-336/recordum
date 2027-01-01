@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bridge="using:Recordum.Core.Bridge"
              xmlns:vm="using:Recordum.Presentation.ViewModels.HabitScreen"
-             xmlns:m="using:Recordum.Core.Models"
              xmlns:res="using:Recordum.Presentation.Resources"
              xmlns:head="using:Recordum.UI.Views.HabitScreen.Head"
              x:Class="Recordum.UI.Views.HabitScreen.TimerControlView"
@@ -60,7 +60,7 @@
           <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="m:SegmentDefinition">
+          <DataTemplate x:DataType="bridge:SegmentDefinition">
             <Border Padding="6,2" Margin="0,0,6,0" BorderThickness="1" CornerRadius="3"
                     BorderBrush="{DynamicResource Brush.Border}">
               <TextBlock Text="{CompiledBinding Name}" Foreground="{DynamicResource Brush.TextMuted}"/>

@@ -6,8 +6,9 @@ using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
+using Old = Recordum.Core.Bridge;
 
-namespace Recordum.Data.Services;
+namespace Recordum.Data.Bridge;
 
 public sealed class ActiveTimerService(
     IDbContextFactory<RecordumDbContext> dbFactory,
@@ -15,7 +16,7 @@ public sealed class ActiveTimerService(
     ICompletionService completions,
     IEventBus eventBus) : IActiveTimerService
 {
-    public async ValueTask<ActiveTimer> StartAsync(Guid habitNodeId, TimerMode mode, CancellationToken ct = default)
+    public async ValueTask<Old.ActiveTimer> StartAsync(Guid habitNodeId, TimerMode mode, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var nowMs = clock.UtcNowMs;
@@ -30,7 +31,7 @@ public sealed class ActiveTimerService(
         db.ActiveTimers.Add(t);
         await InsertTimerAsync(db, habitNodeId, ct);
         Publish(habitNodeId, WellKnownEvents.TimerStarted);
-        return t;
+        return t.ToOld();
     }
 
     public async ValueTask PauseAsync(Guid habitNodeId, CancellationToken ct = default)
@@ -55,7 +56,7 @@ public sealed class ActiveTimerService(
         Publish(habitNodeId, WellKnownEvents.TimerResumed);
     }
 
-    public async ValueTask<Completion> StopAsync(Guid habitNodeId, CancellationToken ct = default) =>
+    public async ValueTask<Old.Completion> StopAsync(Guid habitNodeId, CancellationToken ct = default) =>
         (await StopWithSnapshotAsync(habitNodeId, ct)).Completion;
 
     public async ValueTask<TimerStopResult> StopWithSnapshotAsync(Guid habitNodeId, CancellationToken ct = default)
@@ -69,7 +70,7 @@ public sealed class ActiveTimerService(
             t.HabitNodeId, t.TimerMode, t.StartedAtMs, t.SegmentIndex, t.PausedAtMs, t.AccumulatedPausedMs);
         var duration = ElapsedSeconds(t, endMs);
 
-        var draft = new Completion
+        var draft = new Old.Completion
         {
             HabitNodeId = habitNodeId,
             CompletedAt = DateTimeOffset.FromUnixTimeMilliseconds(endMs).UtcDateTime,
@@ -92,7 +93,7 @@ public sealed class ActiveTimerService(
         return new TimerStopResult(draft, snapshot, duration);
     }
 
-    public async ValueTask<ActiveTimer> RestoreAsync(ActiveTimerSnapshot snapshot, CancellationToken ct = default)
+    public async ValueTask<Old.ActiveTimer> RestoreAsync(ActiveTimerSnapshot snapshot, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -109,7 +110,7 @@ public sealed class ActiveTimerService(
         db.ActiveTimers.Add(t);
         await InsertTimerAsync(db, snapshot.HabitNodeId, ct);
         Publish(snapshot.HabitNodeId, WellKnownEvents.TimerStarted);
-        return t;
+        return t.ToOld();
     }
 
     // Un solo timer per abitudine lo garantisce l'indice unico ux_active_timer_habit_node_id, non una lettura prima:
@@ -166,15 +167,15 @@ public sealed class ActiveTimerService(
         await db.SaveChangesAsync(ct);
     }
 
-    public async ValueTask<ActiveTimer?> GetActiveAsync(Guid habitNodeId, CancellationToken ct = default)
+    public async ValueTask<Old.ActiveTimer?> GetActiveAsync(Guid habitNodeId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.ActiveTimers.AsNoTracking().FirstOrDefaultAsync(x => x.HabitNodeId == habitNodeId, ct);
+        return (await db.ActiveTimers.AsNoTracking().FirstOrDefaultAsync(x => x.HabitNodeId == habitNodeId, ct))?.ToOld();
     }
 
-    public async ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default)
+    public async ValueTask<IReadOnlyList<Old.ActiveTimer>> ListActiveAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.ActiveTimers.AsNoTracking().ToListAsync(ct);
+        return (await db.ActiveTimers.AsNoTracking().ToListAsync(ct)).ConvertAll(BridgeMaps.ToOld);
     }
 }

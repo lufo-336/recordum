@@ -16,7 +16,7 @@ public class HabitNodeUpdateEventTests
         await using var fx = new DbFixture();
         var bus = new RecordingEventBus();
         var svc = new HabitNodeService(fx.Factory, fx.Clock, fx.PluginContext, NullLogger<HabitNodeService>.Instance, bus);
-        var id = await svc.CreateAsync(new HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "A" });
+        var id = await svc.CreateAsync(new Old.HabitNode { NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "A" });
 
         await svc.UpdateAsync(id, n => n.Name = "B");
 
@@ -25,7 +25,7 @@ public class HabitNodeUpdateEventTests
         Assert.Equal(id, published[0].HabitNodeId);
     }
 
-    private static HabitNode Node(string name, Guid? parent = null, NodeType type = NodeType.Habit) =>
+    private static Old.HabitNode Node(string name, Guid? parent = null, NodeType type = NodeType.Habit) =>
         new() { NodeType = type, HabitType = type == NodeType.Habit ? HabitType.Action : null, Name = name, ParentId = parent };
 
     [Fact]

@@ -4,7 +4,7 @@ using Recordum.Core.Time;
 namespace Recordum.Presentation.ViewModels.HabitScreen.Today;
 
 /// <summary>A per-type "Oggi" strip content ViewModel (one implementation per
-/// <see cref="Recordum.Core.Enums.HabitType"/>). Built by <see cref="TodayStripViewModel"/> from the
+/// <see cref="Recordum.Core.Bridge.HabitType"/>). Built by <see cref="TodayStripViewModel"/> from the
 /// subject's type and rendered by the matching DataTemplate in <c>TodayContentTemplates.xaml</c>.</summary>
 public interface ITodayContent
 {

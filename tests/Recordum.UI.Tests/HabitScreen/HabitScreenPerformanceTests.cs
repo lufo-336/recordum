@@ -203,7 +203,7 @@ public class HabitScreenPerformanceTests(ITestOutputHelper output)
                 {
                     if ((d + c) % 4 == 0) continue;   // giorni vuoti diversi per figlia: la mappa ha gradini
                     var at = now.AddDays(-d).AddHours(-1);
-                    db.Completions.Add(new Completion
+                    db.Completions.Add(new()
                     {
                         Id = Guid.NewGuid(), HabitNodeId = child, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(),
                     });

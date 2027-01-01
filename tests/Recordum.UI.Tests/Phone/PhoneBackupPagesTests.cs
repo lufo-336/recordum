@@ -840,7 +840,7 @@ public class PhoneBackupPagesTests
                 var wrongHost = NewDb();
                 using var scope = wrongHost.Provider.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
-                    { NodeType = Recordum.Core.Enums.NodeType.Habit, HabitType = Recordum.Core.Enums.HabitType.Action, Name = wrongName, Color = "#2F8FB0" });
+                    { NodeType = Recordum.Core.Enums.NodeType.Habit, HabitType = Recordum.Core.Bridge.HabitType.Action, Name = wrongName, Color = "#2F8FB0" });
                 await scope.ServiceProvider.GetRequiredService<IBackupService>()
                     .CreateAsync(targetPath, Secret, new BackupOptions(BackupKind.Manual));
             }
@@ -852,7 +852,7 @@ public class PhoneBackupPagesTests
             using (var scope = first.Provider.CreateScope())
             {
                 await scope.ServiceProvider.GetRequiredService<IHabitNodeService>().CreateAsync(new HabitNode
-                    { NodeType = Recordum.Core.Enums.NodeType.Habit, HabitType = Recordum.Core.Enums.HabitType.Action, Name = "Abitudine Buona", Color = "#5F9A3C" });
+                    { NodeType = Recordum.Core.Enums.NodeType.Habit, HabitType = Recordum.Core.Bridge.HabitType.Action, Name = "Abitudine Buona", Color = "#5F9A3C" });
             }
             var s0 = await ShowAsync(first);
             try

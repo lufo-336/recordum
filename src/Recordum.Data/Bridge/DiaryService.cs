@@ -6,10 +6,11 @@ using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Core.Time;
+using Recordum.Data.Services;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
 
-namespace Recordum.Data.Services;
+namespace Recordum.Data.Bridge;
 
 public sealed partial class DiaryService(
     IDbContextFactory<RecordumDbContext> dbFactory,

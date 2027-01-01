@@ -114,7 +114,7 @@ public sealed class CorrectSessionTests
         var (fx, clock, completions, _, habitId) = await SeedAsync(resetTime: new TimeOnly(4, 0));
         await using var _fx = fx;
         clock.Set(new DateTimeOffset(2026, 8, 18, 20, 10, 0, TimeSpan.Zero)); // 22:10 locali del 18
-        var id = await completions.RecordAsync(new Completion
+        var id = await completions.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId,
             CompletedAt = clock.UtcNow.UtcDateTime,

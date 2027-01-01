@@ -8,6 +8,7 @@ using Recordum.Core.Models;
 using Recordum.Data.Services;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Plugins.Contracts.Events;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
@@ -44,7 +45,7 @@ public class CompletionServiceTests
         var (fx, svc, habitId) = await SeedLocalAsync(new DateTimeOffset(2026, 8, 19, 10, 0, 0, TimeSpan.Zero));
         await using var _ = fx;
         var at = new DateTimeOffset(2026, 8, 18, 22, 30, 0, TimeSpan.Zero);
-        await svc.RecordAsync(new Completion
+        await svc.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(),
         });
@@ -62,7 +63,7 @@ public class CompletionServiceTests
         var (fx, svc, habitId) = await SeedLocalAsync(new DateTimeOffset(2026, 8, 20, 10, 0, 0, TimeSpan.Zero));
         await using var _ = fx;
         var at = new DateTimeOffset(2026, 8, 16, 22, 10, 0, TimeSpan.Zero);
-        await svc.RecordAsync(new Completion
+        await svc.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(),
         });
@@ -80,7 +81,7 @@ public class CompletionServiceTests
             new DateTimeOffset(2026, 8, 19, 10, 0, 0, TimeSpan.Zero), new TimeOnly(4, 0));
         await using var _ = fx;
         var at = new DateTimeOffset(2026, 8, 19, 0, 30, 0, TimeSpan.Zero);
-        await svc.RecordAsync(new Completion
+        await svc.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(),
         });
@@ -96,7 +97,7 @@ public class CompletionServiceTests
         var (fx, svc, habitId) = await SeedLocalAsync(new DateTimeOffset(2026, 8, 19, 10, 0, 0, TimeSpan.Zero));
         await using var _ = fx;
         var at = new DateTimeOffset(2026, 8, 18, 22, 30, 0, TimeSpan.Zero);
-        await svc.RecordAsync(new Completion
+        await svc.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(),
         });
@@ -121,7 +122,7 @@ public class CompletionServiceTests
     {
         var (fx, habitId) = await SeedActionAsync();
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
-        var id = await svc.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = DateTime.UtcNow, CompletedAtMs = 1 });
+        var id = await svc.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = DateTime.UtcNow, CompletedAtMs = 1 });
         Assert.NotEqual(Guid.Empty, id);
         await fx.DisposeAsync();
     }
@@ -132,7 +133,7 @@ public class CompletionServiceTests
         // Spec multivalue §4.1: a bare counter tap (+1, no values) is a valid occurrence.
         var (fx, habitId) = await SeedActionAsync(HabitType.Counter);
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
-        var id = await svc.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = DateTime.UtcNow, CompletedAtMs = 1 });
+        var id = await svc.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = DateTime.UtcNow, CompletedAtMs = 1 });
         Assert.NotEqual(Guid.Empty, id);
         await fx.DisposeAsync();
     }
@@ -144,15 +145,13 @@ public class CompletionServiceTests
         Guid metricId;
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            var metric = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "reps", Type = MetricType.Integer };
-            db.MetricDefinitions.Add(metric);
+            metricId = db.AddField(habitId, Field.Number("reps"));
             await db.SaveChangesAsync();
-            metricId = metric.Id;
         }
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         var id = await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = DateTime.UtcNow, CompletedAtMs = 1 },
-            new[] { new CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = metricId, SeriesIndex = 0, ValueInteger = 10 } });
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = DateTime.UtcNow, CompletedAtMs = 1 },
+            new[] { new Old.CompletionValue { Id = Guid.NewGuid(), MetricDefinitionId = metricId, SeriesIndex = 0, ValueInteger = 10 } });
         await using var read = await fx.Factory.CreateDbContextAsync();
         var c = await read.Completions.Include(x => x.Values).SingleAsync(x => x.Id == id);
         Assert.Single(c.Values);
@@ -165,7 +164,7 @@ public class CompletionServiceTests
     {
         var (fx, habitId) = await SeedActionAsync();
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
-        var id = await svc.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = DateTime.UtcNow, CompletedAtMs = 1 });
+        var id = await svc.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = DateTime.UtcNow, CompletedAtMs = 1 });
         await svc.UpdateAsync(id, c => c.IsRetroactive = true);
         await using var db = await fx.Factory.CreateDbContextAsync();
         Assert.True((await db.Completions.FindAsync(id))!.IsRetroactive);
@@ -179,7 +178,7 @@ public class CompletionServiceTests
         var bus = new RecordingEventBus();
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, bus, fx.ResetTimes);
 
-        var newId = await svc.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = fx.Clock.UtcNow.UtcDateTime, CompletedAtMs = fx.Clock.UtcNow.ToUnixTimeMilliseconds() });
+        var newId = await svc.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = fx.Clock.UtcNow.UtcDateTime, CompletedAtMs = fx.Clock.UtcNow.ToUnixTimeMilliseconds() });
 
         bus.Published.Should().ContainSingle()
             .Which.Should().BeOfType<CompletionRecordedPayload>()
@@ -193,7 +192,7 @@ public class CompletionServiceTests
         var (fx, habitId) = await SeedActionAsync();
         var bus = new RecordingEventBus();
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, bus, fx.ResetTimes);
-        var id = await svc.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = fx.Clock.UtcNow.UtcDateTime, CompletedAtMs = 1 });
+        var id = await svc.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = fx.Clock.UtcNow.UtcDateTime, CompletedAtMs = 1 });
         bus.Published.Clear();
 
         await svc.UpdateAsync(id, c => c.IsRetroactive = true);
@@ -223,7 +222,7 @@ public class CompletionServiceTests
         var (fx, habitId) = await SeedActionAsync();
         var bus = new RecordingEventBus();
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, bus, fx.ResetTimes);
-        var id = await svc.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = fx.Clock.UtcNow.UtcDateTime, CompletedAtMs = 1 });
+        var id = await svc.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = fx.Clock.UtcNow.UtcDateTime, CompletedAtMs = 1 });
         bus.Published.Clear();
 
         await svc.DeleteAsync(id);
@@ -343,23 +342,21 @@ public class CompletionServiceTests
         Guid metricId;
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            var metric = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "reps", Type = MetricType.Integer };
-            db.MetricDefinitions.Add(metric);
+            metricId = db.AddField(habitId, Field.Number("reps"));
             await db.SaveChangesAsync();
-            metricId = metric.Id;
         }
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         var day1 = new DateOnly(2026, 1, 5);
         var day2 = new DateOnly(2026, 1, 6);
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day1, 9), CompletedAtMs = MsAt(day1, 9) },
-            new[] { new CompletionValue { MetricDefinitionId = metricId, ValueInteger = 10 } });
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day1, 9), CompletedAtMs = MsAt(day1, 9) },
+            new[] { new Old.CompletionValue { MetricDefinitionId = metricId, ValueInteger = 10 } });
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day1, 12), CompletedAtMs = MsAt(day1, 12) },
-            new[] { new CompletionValue { MetricDefinitionId = metricId, ValueInteger = 15 } });
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day1, 12), CompletedAtMs = MsAt(day1, 12) },
+            new[] { new Old.CompletionValue { MetricDefinitionId = metricId, ValueInteger = 15 } });
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day2, 9), CompletedAtMs = MsAt(day2, 9) },
-            new[] { new CompletionValue { MetricDefinitionId = metricId, ValueInteger = 7 } });
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day2, 9), CompletedAtMs = MsAt(day2, 9) },
+            new[] { new Old.CompletionValue { MetricDefinitionId = metricId, ValueInteger = 7 } });
 
         var rows = await svc.GetDailySumAsync(habitId, metricId, day1, day2);
 
@@ -412,21 +409,18 @@ public class CompletionServiceTests
         Guid primaryMetricId, secondaryMetricId;
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            var primary = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "reps", Type = MetricType.Integer, SortOrder = 0 };
-            var secondary = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "weight", Type = MetricType.Decimal, SortOrder = 1 };
-            db.MetricDefinitions.AddRange(primary, secondary);
+            primaryMetricId = db.AddField(habitId, Field.Number("reps"));
+            secondaryMetricId = db.AddField(habitId, Field.Number("weight", decimals: true), order: 1);
             await db.SaveChangesAsync();
-            primaryMetricId = primary.Id;
-            secondaryMetricId = secondary.Id;
         }
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         var day = new DateOnly(2026, 1, 5);
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 9), CompletedAtMs = MsAt(day, 9) },
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 9), CompletedAtMs = MsAt(day, 9) },
             new[]
             {
-                new CompletionValue { MetricDefinitionId = primaryMetricId, ValueInteger = 10 },
-                new CompletionValue { MetricDefinitionId = secondaryMetricId, ValueDecimal = 100m, SeriesIndex = 0 },
+                new Old.CompletionValue { MetricDefinitionId = primaryMetricId, ValueInteger = 10 },
+                new Old.CompletionValue { MetricDefinitionId = secondaryMetricId, ValueDecimal = 100m, SeriesIndex = 0 },
             });
 
         var rows = await svc.GetDailySumAsync(habitId, primaryMetricId, day, day);
@@ -445,19 +439,17 @@ public class CompletionServiceTests
         Guid metricId;
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            var metric = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "vol", Type = MetricType.Decimal, SortOrder = 0 };
-            db.MetricDefinitions.Add(metric);
+            metricId = db.AddField(habitId, Field.Number("vol", decimals: true));
             await db.SaveChangesAsync();
-            metricId = metric.Id;
         }
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         var day = new DateOnly(2026, 2, 1);
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 8), CompletedAtMs = MsAt(day, 8) },
-            new[] { new CompletionValue { MetricDefinitionId = metricId, ValueDecimal = 1.5m } });
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 8), CompletedAtMs = MsAt(day, 8) },
+            new[] { new Old.CompletionValue { MetricDefinitionId = metricId, ValueDecimal = 1.5m } });
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 20), CompletedAtMs = MsAt(day, 20) },
-            new[] { new CompletionValue { MetricDefinitionId = metricId, ValueDecimal = 3.25m } });
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 20), CompletedAtMs = MsAt(day, 20) },
+            new[] { new Old.CompletionValue { MetricDefinitionId = metricId, ValueDecimal = 3.25m } });
 
         var rows = await svc.GetDailySumAsync(habitId, metricId, day, day);
 
@@ -478,9 +470,7 @@ public class CompletionServiceTests
         Guid? metricId = null;
         if (type is HabitType.Counter or HabitType.Resistance or HabitType.State)
         {
-            var metric = new MetricDefinition { Id = Guid.NewGuid(), HabitNodeId = h.Id, Name = "primary", Type = MetricType.Integer, SortOrder = 0 };
-            db.MetricDefinitions.Add(metric);
-            metricId = metric.Id;
+            metricId = db.AddField(h.Id, Field.Number("primary"));
         }
         await db.SaveChangesAsync();
         return (fx, h.Id, metricId);
@@ -494,12 +484,12 @@ public class CompletionServiceTests
         var day = new DateOnly(2026, 6, 2);
         // One completion with 3 series (SeriesIndex 0, 1, 2)
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 10), CompletedAtMs = MsAt(day, 10) },
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 10), CompletedAtMs = MsAt(day, 10) },
             new[]
             {
-                new CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 10 },
-                new CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 1, ValueInteger = 10 },
-                new CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 2, ValueInteger = 10 },
+                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 10 },
+                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 1, ValueInteger = 10 },
+                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 2, ValueInteger = 10 },
             });
 
         var mags = await svc.GetDailyMagnitudeAsync(habitId, 2026, 6);
@@ -516,11 +506,11 @@ public class CompletionServiceTests
         var day = new DateOnly(2026, 6, 3);
         // Two single-series completions same day (values 60 and 40) → 2 occurrences, not 100.
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 9), CompletedAtMs = MsAt(day, 9) },
-            new[] { new CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 60 } });
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 9), CompletedAtMs = MsAt(day, 9) },
+            new[] { new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 60 } });
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 12), CompletedAtMs = MsAt(day, 12) },
-            new[] { new CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 40 } });
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 12), CompletedAtMs = MsAt(day, 12) },
+            new[] { new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 40 } });
 
         var mags = await svc.GetDailyMagnitudeAsync(habitId, 2026, 6);
 
@@ -535,14 +525,14 @@ public class CompletionServiceTests
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         var day = new DateOnly(2026, 6, 7);
         // 1 bare completion (floor 1) + 1 completion with 3 distinct series → 1 + 3 = 4.
-        await svc.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 9), CompletedAtMs = MsAt(day, 9) });
+        await svc.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 9), CompletedAtMs = MsAt(day, 9) });
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 12), CompletedAtMs = MsAt(day, 12) },
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 12), CompletedAtMs = MsAt(day, 12) },
             new[]
             {
-                new CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 10 },
-                new CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 1, ValueInteger = 11 },
-                new CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 2, ValueInteger = 12 },
+                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 10 },
+                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 1, ValueInteger = 11 },
+                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 2, ValueInteger = 12 },
             });
 
         var mags = await svc.GetDailyMagnitudeAsync(habitId, 2026, 6);
@@ -558,8 +548,8 @@ public class CompletionServiceTests
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         var day = new DateOnly(2026, 6, 4);
         // Two completions same day
-        await svc.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 8), CompletedAtMs = MsAt(day, 8) });
-        await svc.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 9), CompletedAtMs = MsAt(day, 9) });
+        await svc.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 8), CompletedAtMs = MsAt(day, 8) });
+        await svc.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 9), CompletedAtMs = MsAt(day, 9) });
 
         var mags = await svc.GetDailyMagnitudeAsync(habitId, 2026, 6);
 
@@ -575,11 +565,11 @@ public class CompletionServiceTests
         var day = new DateOnly(2026, 6, 5);
         // Two completions same day: value 2 (hour 8) and value 4 (hour 21, larger CompletedAtMs)
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 8), CompletedAtMs = MsAt(day, 8) },
-            new[] { new CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 2 } });
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 8), CompletedAtMs = MsAt(day, 8) },
+            new[] { new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 2 } });
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 21), CompletedAtMs = MsAt(day, 21) },
-            new[] { new CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 4 } });
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 21), CompletedAtMs = MsAt(day, 21) },
+            new[] { new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 4 } });
 
         var mags = await svc.GetDailyMagnitudeAsync(habitId, 2026, 6);
 
@@ -597,8 +587,8 @@ public class CompletionServiceTests
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         var day = new DateOnly(2026, 6, 6);
         await svc.RecordAsync(
-            new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 8), CompletedAtMs = MsAt(day, 8) },
-            new[] { new CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 0 } });
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 8), CompletedAtMs = MsAt(day, 8) },
+            new[] { new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 0 } });
 
         var mags = await svc.GetDailyMagnitudeAsync(habitId, 2026, 6);
 
@@ -613,7 +603,7 @@ public class CompletionServiceTests
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         var dayJuly = new DateOnly(2026, 7, 1);
         // Completion in July, query for June → empty
-        await svc.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = UtcAt(dayJuly, 9), CompletedAtMs = MsAt(dayJuly, 9) });
+        await svc.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(dayJuly, 9), CompletedAtMs = MsAt(dayJuly, 9) });
 
         var mags = await svc.GetDailyMagnitudeAsync(habitId, 2026, 6);
 

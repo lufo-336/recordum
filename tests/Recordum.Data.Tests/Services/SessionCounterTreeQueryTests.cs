@@ -3,6 +3,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Services.Queries;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Services;
@@ -21,99 +22,23 @@ public sealed class SessionCounterTreeQueryTests
 
         var sessionHabitId = Guid.NewGuid();
         var secondSessionHabitId = Guid.NewGuid();
-        var chapterMetricId = Guid.NewGuid();
-        var timerStartMs = new DateTimeOffset(2026, 8, 18, 22, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
-        var pausedAtMs = new DateTimeOffset(2026, 8, 18, 23, 10, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var chapter = Field.Number("Capitolo");
+        var timerStart = new DateTimeOffset(2026, 8, 18, 22, 0, 0, TimeSpan.Zero);
+        var pausedAt = new DateTimeOffset(2026, 8, 18, 23, 10, 0, TimeSpan.Zero);
 
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.AddRange(
-                new HabitNode
-                {
-                    Id = sessionHabitId,
-                    NodeType = NodeType.Habit,
-                    HabitType = HabitType.Counter,
-                    Name = "Lettura",
-                    ResetTime = new TimeOnly(4, 0),
-                },
-                new HabitNode
-                {
-                    Id = secondSessionHabitId,
-                    NodeType = NodeType.Habit,
-                    HabitType = HabitType.Counter,
-                    Name = "Meditazione",
-                });
-            db.HabitConfigs.AddRange(
-                new HabitConfig
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = sessionHabitId,
-                    HasIntegratedTimer = true,
-                    TimerMode = TimerMode.Stopwatch,
-                },
-                new HabitConfig
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = secondSessionHabitId,
-                    HasIntegratedTimer = true,
-                    TimerMode = TimerMode.Countdown,
-                    TimerTargetSeconds = 600,
-                });
-            db.MetricDefinitions.Add(new MetricDefinition
-            {
-                Id = chapterMetricId,
-                HabitNodeId = sessionHabitId,
-                Name = "Capitolo",
-                Type = MetricType.Integer,
-                SortOrder = 0,
-            });
+            HabitRecipe.Sessions("Lettura", chapter).WithId(sessionHabitId).With(n => n.ResetTime = new TimeOnly(4, 0)).AddTo(db);
+            HabitRecipe.Sessions("Meditazione").WithId(secondSessionHabitId)
+                .Configure(c => (c.TimerMode, c.TimerTargetSeconds) = (TimerMode.Countdown, 600)).AddTo(db);
 
             // Due sessioni di oggi (18/08 secondo reset 04:00): una cronometrata (1800s) e un +1 senza durata.
-            var c1Id = Guid.NewGuid();
-            db.Completions.AddRange(
-                new Completion
-                {
-                    Id = c1Id,
-                    HabitNodeId = sessionHabitId,
-                    CompletedAt = new DateTime(2026, 8, 18, 12, 0, 0, DateTimeKind.Utc),
-                    CompletedAtMs = new DateTimeOffset(2026, 8, 18, 12, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
-                    DurationSeconds = 1800,
-                },
-                new Completion
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = sessionHabitId,
-                    CompletedAt = new DateTime(2026, 8, 18, 23, 0, 0, DateTimeKind.Utc),
-                    CompletedAtMs = new DateTimeOffset(2026, 8, 18, 23, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
-                    DurationSeconds = null,
-                },
-                // Ieri (prima delle 04:00 locali del 18): non entra nei totali di oggi.
-                new Completion
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = sessionHabitId,
-                    CompletedAt = new DateTime(2026, 8, 18, 1, 0, 0, DateTimeKind.Utc),
-                    CompletedAtMs = new DateTimeOffset(2026, 8, 18, 1, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
-                    DurationSeconds = 9999,
-                });
-            db.CompletionValues.Add(new CompletionValue
-            {
-                Id = Guid.NewGuid(),
-                CompletionId = c1Id,
-                MetricDefinitionId = chapterMetricId,
-                SeriesIndex = 0,
-                ValueInteger = 5,
-            });
-
-            db.ActiveTimers.Add(new ActiveTimer
-            {
-                Id = Guid.NewGuid(),
-                HabitNodeId = sessionHabitId,
-                StartedAtMs = timerStartMs,
-                TimerMode = TimerMode.Stopwatch,
-                AccumulatedPausedMs = 120_000,
-                PausedAtMs = pausedAtMs,
-            });
+            var timed = db.AddRecord(sessionHabitId, new DateTimeOffset(2026, 8, 18, 12, 0, 0, TimeSpan.Zero), (chapter.Id, 5));
+            db.Completions.Local.Single(c => c.Id == timed).DurationSeconds = 1800;
+            db.AddRecord(sessionHabitId, new DateTimeOffset(2026, 8, 18, 23, 0, 0, TimeSpan.Zero));
+            // Ieri (prima delle 04:00 locali del 18): non entra nei totali di oggi.
+            db.AddDuration(sessionHabitId, new DateTimeOffset(2026, 8, 18, 1, 0, 0, TimeSpan.Zero), 9999);
+            db.AddRunningTimer(sessionHabitId, timerStart, pausedAt, TimeSpan.FromMinutes(2));
             await db.SaveChangesAsync();
         }
 
@@ -129,9 +54,9 @@ public sealed class SessionCounterTreeQueryTests
         row.IsSessionTimerRunning.Should().BeTrue();
         row.TodaySessionCount.Should().Be(2);
         row.TodaySessionSeconds.Should().Be(1800L);
-        row.SessionTimerStartedAtMs.Should().Be(timerStartMs);
+        row.SessionTimerStartedAtMs.Should().Be(timerStart.ToUnixTimeMilliseconds());
         row.SessionTimerAccumulatedPausedMs.Should().Be(120_000L);
-        row.SessionTimerPausedAtMs.Should().Be(pausedAtMs);
+        row.SessionTimerPausedAtMs.Should().Be(pausedAt.ToUnixTimeMilliseconds());
 
         var secondRow = rows.Single(r => r.HabitNodeId == secondSessionHabitId);
         secondRow.HasSessionTimer.Should().BeTrue();
@@ -152,68 +77,12 @@ public sealed class SessionCounterTreeQueryTests
 
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.AddRange(
-                new HabitNode { Id = workoutId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Workout log" },
-                new HabitNode { Id = oldTimeHabitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Vecchio tempo" });
-            db.HabitConfigs.AddRange(
-                new HabitConfig
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = workoutId,
-                    HasIntegratedTimer = true,
-                    TimerMode = TimerMode.Session,
-                    SessionBaseTimer = true,
-                },
-                new HabitConfig
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = oldTimeHabitId,
-                    HasIntegratedTimer = true,
-                    TimerMode = TimerMode.Stopwatch,
-                });
-            db.MetricDefinitions.AddRange(
-                new MetricDefinition
-                {
-                    // Workout log ha i suoi campi (serie, carico): è questo che lo tiene fuori dalle sessioni.
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = workoutId,
-                    Name = "Ripetizioni",
-                    Type = MetricType.Integer,
-                    SortOrder = 0,
-                },
-                new MetricDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = oldTimeHabitId,
-                    Name = "Pagine",
-                    Type = MetricType.Integer,
-                    SortOrder = 0,
-                },
-                new MetricDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = oldTimeHabitId,
-                    Name = "Tempo",
-                    Type = MetricType.Seconds,
-                    SortOrder = 1,
-                });
-            db.Completions.AddRange(
-                new Completion
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = workoutId,
-                    CompletedAt = clock.UtcNow.UtcDateTime,
-                    CompletedAtMs = clock.UtcNowMs,
-                    DurationSeconds = 1200,
-                },
-                new Completion
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = oldTimeHabitId,
-                    CompletedAt = clock.UtcNow.UtcDateTime,
-                    CompletedAtMs = clock.UtcNowMs,
-                    DurationSeconds = 900,
-                });
+            // Workout log ha i suoi campi (serie, carico): è questo che lo tiene fuori dalle sessioni.
+            HabitRecipe.Measures("Workout log", Field.Number("Ripetizioni")).WithId(workoutId)
+                .Configure(c => (c.HasIntegratedTimer, c.TimerMode, c.SessionBaseTimer) = (true, TimerMode.Session, true)).AddTo(db);
+            HabitRecipe.Sessions("Vecchio tempo", Field.Number("Pagine"), Field.Duration("Tempo")).WithId(oldTimeHabitId).AddTo(db);
+            db.AddDuration(workoutId, clock.UtcNow, 1200);
+            db.AddDuration(oldTimeHabitId, clock.UtcNow, 900);
             db.ActiveTimers.Add(new ActiveTimer
             {
                 Id = Guid.NewGuid(),

@@ -201,7 +201,7 @@ public class ScaleEditorViewTests
 
     private static (Views.HabitScreen.QuickAdd.MetricCellView View, Presentation.ViewModels.HabitScreen.QuickAdd.SeriesCellViewModel Cell, Window Window) OpenCell(Core.Models.ScaleTemplate scale)
     {
-        var metric = new Core.Models.MetricDefinition { Id = Guid.NewGuid(), Name = "Umore", Type = MetricType.Decimal, ScaleTemplateId = scale.Id };
+        var metric = new MetricDefinition { Id = Guid.NewGuid(), Name = "Umore", Type = MetricType.Decimal, ScaleTemplateId = scale.Id };
         var cell = new Presentation.ViewModels.HabitScreen.QuickAdd.SeriesCellViewModel(metric, null, new Presentation.ViewModels.HabitScreen.QuickAdd.ScaleInfo(scale));
         var view = new Views.HabitScreen.QuickAdd.MetricCellView { DataContext = cell };
         return (view, cell, Show(view, width: 360, height: 200));

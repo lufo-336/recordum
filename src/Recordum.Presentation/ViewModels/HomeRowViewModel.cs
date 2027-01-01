@@ -44,7 +44,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
 
     /// <summary>Vero quando il contatore a sessioni espone il gesto separato ▶/■ sulla riga (solo su oggi).</summary>
     public bool ShowSessionToggle => CurrentTab == HomeTab.Active && !IsGroup
-        && HabitType == Core.Enums.HabitType.Counter && HasSessionTimer && RecordDay is null;
+        && HabitType == Core.Bridge.HabitType.Counter && HasSessionTimer && RecordDay is null;
 
     /// <summary>Vero quando il pulsante singolo a destra fa il log rapido (tutto tranne le righe a sessioni su oggi,
     /// dove quel posto lo prende ▶/■ e il +1 sta sulla cella di oggi).</summary>
@@ -110,11 +110,11 @@ public sealed partial class HomeRowViewModel : ObservableObject
     /// <summary>L'icona del log rapido (+1 per tutti i contatori, compresi quelli a sessioni che hanno ▶/■ separato).</summary>
     public QuickLogGlyph QuickLogGlyph => HabitType switch
     {
-        Core.Enums.HabitType.Action => QuickLogGlyph.Check,
-        Core.Enums.HabitType.Counter => QuickLogGlyph.Plus,
-        Core.Enums.HabitType.State => QuickLogGlyph.Sliders,
-        Core.Enums.HabitType.Journal => QuickLogGlyph.Pen,
-        Core.Enums.HabitType.Resistance => QuickLogGlyph.RotateCcw,
+        Core.Bridge.HabitType.Action => QuickLogGlyph.Check,
+        Core.Bridge.HabitType.Counter => QuickLogGlyph.Plus,
+        Core.Bridge.HabitType.State => QuickLogGlyph.Sliders,
+        Core.Bridge.HabitType.Journal => QuickLogGlyph.Pen,
+        Core.Bridge.HabitType.Resistance => QuickLogGlyph.RotateCcw,
         _ => QuickLogGlyph.None,
     };
     public int ChildCount { get; }
@@ -193,7 +193,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
 
     /// <summary>Il log rapido di un'azione fatta nel giorno scelto si distingue da quello di una da fare (GIO-4). Gli
     /// altri tipi hanno un comando uguale ogni giorno (ricaduta, +, stato, matita).</summary>
-    public bool IsQuickLogDone => HabitType == Core.Enums.HabitType.Action && IsDoneOnDay;
+    public bool IsQuickLogDone => HabitType == Core.Bridge.HabitType.Action && IsDoneOnDay;
 
     /// <summary>Il giorno che il log rapido passa all'handler: null = oggi, altrimenti il giorno scelto nella Home.</summary>
     public DateOnly? RecordDay { get; init; }
@@ -704,7 +704,7 @@ public sealed partial class HomeRowViewModel : ObservableObject
     private async Task SessionToggleAsync(CancellationToken ct)
     {
         if (!CanSessionToggle) return;
-        if (_quickActionSelector!.For(Core.Enums.HabitType.Counter) is not CounterQuickActionHandler handler) return;
+        if (_quickActionSelector!.For(Core.Bridge.HabitType.Counter) is not CounterQuickActionHandler handler) return;
         var result = await handler.ToggleSessionTimerAsync(HabitNodeId, RecordDay, ct).ConfigureAwait(true);
         QuickActionExecuted?.Invoke(this, new QuickActionExecutedEventArgs(HabitNodeId, result));
     }

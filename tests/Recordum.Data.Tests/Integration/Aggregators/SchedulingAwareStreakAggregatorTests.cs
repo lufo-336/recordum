@@ -117,7 +117,7 @@ public sealed class SchedulingAwareStreakAggregatorTests
     {
         var svc = new CompletionService(
             fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
-        await svc.RecordAsync(new Completion
+        await svc.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId,
             CompletedAt = at.UtcDateTime,
@@ -135,7 +135,7 @@ public sealed class SchedulingAwareStreakAggregatorTests
         {
             if (pattern[i] is not ('X' or 'L')) continue;
             var d = start.AddDays(i).ToDateTime(new TimeOnly(10, 0));
-            await svc.RecordAsync(new Completion
+            await svc.RecordAsync(new Old.Completion
             {
                 HabitNodeId = habitId,
                 CompletedAt = d,
@@ -425,10 +425,10 @@ public sealed class SchedulingAwareStreakAggregatorTests
                 fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
             DateTime At(int i) => new DateOnly(2026, 4, 1).AddDays(i).ToDateTime(new TimeOnly(10, 0));
             long Ms(DateTime t) => new DateTimeOffset(t, TimeSpan.Zero).ToUnixTimeMilliseconds();
-            await completions.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = At(0), CompletedAtMs = Ms(At(0)), IsRetroactive = false });
-            await completions.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = At(1), CompletedAtMs = Ms(At(1)), IsRetroactive = false });
-            await completions.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = At(2), CompletedAtMs = Ms(At(2)), IsRetroactive = true });
-            await completions.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = At(3), CompletedAtMs = Ms(At(3)), IsRetroactive = false });
+            await completions.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = At(0), CompletedAtMs = Ms(At(0)), IsRetroactive = false });
+            await completions.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = At(1), CompletedAtMs = Ms(At(1)), IsRetroactive = false });
+            await completions.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = At(2), CompletedAtMs = Ms(At(2)), IsRetroactive = true });
+            await completions.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = At(3), CompletedAtMs = Ms(At(3)), IsRetroactive = false });
 
             var runs = await aggr.GetHistoryAsync(habitId, new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 30));
             var r = Assert.Single(runs);
@@ -448,10 +448,10 @@ public sealed class SchedulingAwareStreakAggregatorTests
                 fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
             DateTime At(int i) => new DateOnly(2026, 4, 1).AddDays(i).ToDateTime(new TimeOnly(10, 0));
             long Ms(DateTime t) => new DateTimeOffset(t, TimeSpan.Zero).ToUnixTimeMilliseconds();
-            await completions.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = At(0), CompletedAtMs = Ms(At(0)), IsRetroactive = false });
-            await completions.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = At(1), CompletedAtMs = Ms(At(1)), IsRetroactive = false });
-            await completions.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = At(2), CompletedAtMs = Ms(At(2)), IsRetroactive = true }); // ignored
-            await completions.RecordAsync(new Completion { HabitNodeId = habitId, CompletedAt = At(3), CompletedAtMs = Ms(At(3)), IsRetroactive = false });
+            await completions.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = At(0), CompletedAtMs = Ms(At(0)), IsRetroactive = false });
+            await completions.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = At(1), CompletedAtMs = Ms(At(1)), IsRetroactive = false });
+            await completions.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = At(2), CompletedAtMs = Ms(At(2)), IsRetroactive = true }); // ignored
+            await completions.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = At(3), CompletedAtMs = Ms(At(3)), IsRetroactive = false });
 
             var runs = await aggr.GetHistoryAsync(habitId, new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 30));
             Assert.Equal(2, runs.Count); // broke at day 3, restarted day 4

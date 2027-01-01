@@ -1,4 +1,4 @@
-namespace Recordum.Core.Abstractions.Services;
+namespace Recordum.Core.Bridge;
 
 public interface IComposedHabitService
 {

@@ -6,6 +6,7 @@ using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Services.Queries;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
@@ -294,27 +295,14 @@ public class HabitTreeQueryServiceTests
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
         await using var fx = new DbFixture(clock);
         var habitId = Guid.NewGuid();
-        var metricId = Guid.NewGuid();
-        var todayMs = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var today = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, Name = "c", NodeType = NodeType.Habit, HabitType = HabitType.Counter });
             var unitId = await db.UnitsOfMeasure.Where(u => u.Code == "reps").Select(u => u.Id).SingleAsync();
-            db.MetricDefinitions.Add(new MetricDefinition
-            {
-                Id = metricId,
-                HabitNodeId = habitId,
-                Name = "Reps",
-                Type = MetricType.Integer,
-                UnitOfMeasureId = unitId,
-                SortOrder = 0,
-            });
-            var c1 = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs };
-            var c2 = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs + 1 };
-            db.Completions.AddRange(c1, c2);
-            db.CompletionValues.AddRange(
-                new CompletionValue { Id = Guid.NewGuid(), CompletionId = c1.Id, MetricDefinitionId = metricId, ValueInteger = 10 },
-                new CompletionValue { Id = Guid.NewGuid(), CompletionId = c2.Id, MetricDefinitionId = metricId, ValueInteger = 12 });
+            var reps = Field.Number("Reps", unitId);
+            HabitRecipe.Measures("c", reps).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, today, (reps.Id, 10));
+            db.AddRecord(habitId, today.AddMilliseconds(1), (reps.Id, 12));
             await db.SaveChangesAsync();
         }
 
@@ -330,28 +318,15 @@ public class HabitTreeQueryServiceTests
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
         await using var fx = new DbFixture(clock);
         var habitId = Guid.NewGuid();
-        var metricId = Guid.NewGuid();
-        var todayMs = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var today = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, Name = "t", NodeType = NodeType.Habit, HabitType = HabitType.Counter });
+            // A duration measured in "minutes": stored values are SECONDS.
             var unitId = await db.UnitsOfMeasure.Where(u => u.Code == "minutes").Select(u => u.Id).SingleAsync();
-            // A duration (Seconds) metric measured in "minutes": stored values are SECONDS.
-            db.MetricDefinitions.Add(new MetricDefinition
-            {
-                Id = metricId,
-                HabitNodeId = habitId,
-                Name = "Tempo",
-                Type = MetricType.Seconds,
-                UnitOfMeasureId = unitId,
-                SortOrder = 0,
-            });
-            var c1 = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs };
-            var c2 = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs + 1 };
-            db.Completions.AddRange(c1, c2);
-            db.CompletionValues.AddRange(
-                new CompletionValue { Id = Guid.NewGuid(), CompletionId = c1.Id, MetricDefinitionId = metricId, ValueSeconds = 60 },
-                new CompletionValue { Id = Guid.NewGuid(), CompletionId = c2.Id, MetricDefinitionId = metricId, ValueSeconds = 30 });
+            var time = Field.Duration("Tempo", unitId);
+            HabitRecipe.Measures("t", time).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, today, (time.Id, 60));
+            db.AddRecord(habitId, today.AddMilliseconds(1), (time.Id, 30));
             await db.SaveChangesAsync();
         }
 
@@ -371,18 +346,11 @@ public class HabitTreeQueryServiceTests
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
         await using var fx = new DbFixture(clock);
         var habitId = Guid.NewGuid();
-        var todayMs = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var today = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, Name = "tap", NodeType = NodeType.Habit, HabitType = HabitType.Counter });
-            for (var i = 0; i < 3; i++)
-            {
-                db.Completions.Add(new Completion
-                {
-                    Id = Guid.NewGuid(), HabitNodeId = habitId,
-                    CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs + i,
-                });
-            }
+            HabitRecipe.Tally("tap").WithId(habitId).AddTo(db);
+            for (var i = 0; i < 3; i++) db.AddRecord(habitId, today.AddMilliseconds(i));
             await db.SaveChangesAsync();
         }
 
@@ -399,24 +367,12 @@ public class HabitTreeQueryServiceTests
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
         await using var fx = new DbFixture(clock);
         var habitId = Guid.NewGuid();
-        var metricId = Guid.NewGuid();
-        var todayMs = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var today = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, Name = "m", NodeType = NodeType.Habit, HabitType = HabitType.Counter });
-            db.MetricDefinitions.Add(new MetricDefinition
-            { Id = metricId, HabitNodeId = habitId, Name = "Pagine", Type = MetricType.Integer, SortOrder = 0 });
-            for (var i = 0; i < 2; i++)
-            {
-                var c = new Completion
-                {
-                    Id = Guid.NewGuid(), HabitNodeId = habitId,
-                    CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs + i,
-                };
-                db.Completions.Add(c);
-                db.CompletionValues.Add(new CompletionValue
-                { Id = Guid.NewGuid(), CompletionId = c.Id, MetricDefinitionId = metricId, ValueInteger = 0 });
-            }
+            var pages = Field.Number("Pagine");
+            HabitRecipe.Measures("m", pages).WithId(habitId).AddTo(db);
+            for (var i = 0; i < 2; i++) db.AddRecord(habitId, today.AddMilliseconds(i), (pages.Id, 0));
             await db.SaveChangesAsync();
         }
 
@@ -431,25 +387,15 @@ public class HabitTreeQueryServiceTests
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
         await using var fx = new DbFixture(clock);
         var habitId = Guid.NewGuid();
-        var metricId = Guid.NewGuid();
-        var todayMs = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var today = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, Name = "t", NodeType = NodeType.Habit, HabitType = HabitType.Counter });
-            // A duration (Seconds) metric with NO unit — the default for a "+ Tempo" field from the
+            // A duration with NO unit — the default for a "+ Tempo" field from the
             // builder. There is nothing to convert into, so the total stays raw seconds; the row must
             // say so, otherwise the Home row prints "720" where the records list reads "12:00".
-            db.MetricDefinitions.Add(new MetricDefinition
-            {
-                Id = metricId,
-                HabitNodeId = habitId,
-                Name = "Tempo",
-                Type = MetricType.Seconds,
-                SortOrder = 0,
-            });
-            var c = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs };
-            db.Completions.Add(c);
-            db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = c.Id, MetricDefinitionId = metricId, ValueSeconds = 720 });
+            var time = Field.Duration("Tempo");
+            HabitRecipe.Measures("t", time).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, today, (time.Id, 720));
             await db.SaveChangesAsync();
         }
 
@@ -466,16 +412,12 @@ public class HabitTreeQueryServiceTests
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
         await using var fx = new DbFixture(clock);
         var habitId = Guid.NewGuid();
-        var metricId = Guid.NewGuid();
-        var todayMs = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var today = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, Name = "t", NodeType = NodeType.Habit, HabitType = HabitType.Counter });
-            db.MetricDefinitions.Add(new MetricDefinition
-            { Id = metricId, HabitNodeId = habitId, Name = "Pagine", Type = MetricType.Integer, SortOrder = 0 });
-            var c = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs };
-            db.Completions.Add(c);
-            db.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = c.Id, MetricDefinitionId = metricId, ValueInteger = 720 });
+            var pages = Field.Number("Pagine");
+            HabitRecipe.Measures("t", pages).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, today, (pages.Id, 720));
             await db.SaveChangesAsync();
         }
 
@@ -493,24 +435,14 @@ public class HabitTreeQueryServiceTests
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
         await using var fx = new DbFixture(clock);
         var habitId = Guid.NewGuid();
-        var metricId = Guid.NewGuid();
-        var todayMs = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeMilliseconds();
-        var threeDaysAgoMs = todayMs - 3 * 86_400_000L;
+        var today = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, Name = "c", NodeType = NodeType.Habit, HabitType = HabitType.Counter });
-            db.MetricDefinitions.Add(new MetricDefinition
-            {
-                Id = metricId, HabitNodeId = habitId, Name = "Reps", Type = MetricType.Integer, SortOrder = 0,
-            });
-            var c1 = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs };
-            var c2 = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs + 1 };
-            var c3 = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime.AddDays(-3), CompletedAtMs = threeDaysAgoMs };
-            db.Completions.AddRange(c1, c2, c3);
-            db.CompletionValues.AddRange(
-                new CompletionValue { Id = Guid.NewGuid(), CompletionId = c1.Id, MetricDefinitionId = metricId, ValueInteger = 10 },
-                new CompletionValue { Id = Guid.NewGuid(), CompletionId = c2.Id, MetricDefinitionId = metricId, ValueInteger = 12 },
-                new CompletionValue { Id = Guid.NewGuid(), CompletionId = c3.Id, MetricDefinitionId = metricId, ValueInteger = 5 });
+            var reps = Field.Number("Reps");
+            HabitRecipe.Measures("c", reps).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, today, (reps.Id, 10));
+            db.AddRecord(habitId, today.AddMilliseconds(1), (reps.Id, 12));
+            db.AddRecord(habitId, today.AddDays(-3), (reps.Id, 5));
             await db.SaveChangesAsync();
         }
 
@@ -531,22 +463,13 @@ public class HabitTreeQueryServiceTests
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
         await using var fx = new DbFixture(clock);
         var habitId = Guid.NewGuid();
-        var metricId = Guid.NewGuid();
-        var todayMs = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeMilliseconds();
-        var yesterdayMs = todayMs - 86_400_000L;
+        var yesterday = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero).AddDays(-1);
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, Name = "s", NodeType = NodeType.Habit, HabitType = HabitType.State });
-            db.MetricDefinitions.Add(new MetricDefinition
-            {
-                Id = metricId, HabitNodeId = habitId, Name = "Mood", Type = MetricType.Integer, SortOrder = 0,
-            });
-            var early = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime.AddDays(-1), CompletedAtMs = yesterdayMs };
-            var late = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime.AddDays(-1), CompletedAtMs = yesterdayMs + 100 };
-            db.Completions.AddRange(early, late);
-            db.CompletionValues.AddRange(
-                new CompletionValue { Id = Guid.NewGuid(), CompletionId = early.Id, MetricDefinitionId = metricId, ValueInteger = 1 },
-                new CompletionValue { Id = Guid.NewGuid(), CompletionId = late.Id, MetricDefinitionId = metricId, ValueInteger = 3 });
+            var mood = Field.Number("Mood");
+            HabitRecipe.Rated("s", mood).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, yesterday, (mood.Id, 1));
+            db.AddRecord(habitId, yesterday.AddMilliseconds(100), (mood.Id, 3));
             await db.SaveChangesAsync();
         }
 
@@ -577,23 +500,16 @@ public class HabitTreeQueryServiceTests
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
         await using var fx = new DbFixture(clock);
         var habitId = Guid.NewGuid();
-        var metricId = Guid.NewGuid();
-        var todayMs = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var today = new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
             var scale = await db.ScaleTemplates.SingleAsync(s => s.Code == scaleCode);
-            db.HabitNodes.Add(new HabitNode { Id = habitId, Name = "s", NodeType = NodeType.Habit, HabitType = HabitType.State });
-            db.MetricDefinitions.Add(new MetricDefinition
-            {
-                Id = metricId, HabitNodeId = habitId, Name = "S", Type = MetricType.Decimal,
-                ScaleTemplateId = scale.Id, SortOrder = 0,
-            });
-            var earlier = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs };
-            var latest = new Completion { Id = Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = clock.UtcNow.UtcDateTime, CompletedAtMs = todayMs + 100 };
-            db.Completions.AddRange(earlier, latest);
-            db.CompletionValues.AddRange(
-                new CompletionValue { Id = Guid.NewGuid(), CompletionId = earlier.Id, MetricDefinitionId = metricId, ValueDecimal = 9 },
-                new CompletionValue { Id = Guid.NewGuid(), CompletionId = latest.Id, MetricDefinitionId = metricId, ValueDecimal = decimalValue, ValueInteger = intValue });
+            var rating = Field.Rating("S", scale.Id);
+            HabitRecipe.Rated("s", rating).WithId(habitId).AddTo(db);
+            db.AddRecord(habitId, today, (rating.Id, 9));
+            var latest = db.AddRecord(habitId, today.AddMilliseconds(100), (rating.Id, 0));
+            var value = db.CompletionValues.Local.Single(v => v.CompletionId == latest);
+            (value.ValueDecimal, value.ValueInteger) = (decimalValue, intValue);
             await db.SaveChangesAsync();
         }
         var q = new HabitTreeQueryService(fx.Factory, clock, fx.ResetTimes);
@@ -778,16 +694,7 @@ public class HabitTreeQueryServiceTests
         var hoursId = hours.Id;
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, Name = "Sonno", NodeType = NodeType.Habit, HabitType = HabitType.Counter });
-            db.MetricDefinitions.Add(new MetricDefinition
-            {
-                Id = Guid.NewGuid(),
-                HabitNodeId = habitId,
-                Name = "Durata",
-                Type = MetricType.Seconds,
-                UnitOfMeasureId = hoursId,
-                SortOrder = 0,
-            });
+            HabitRecipe.Measures("Sonno", Field.Duration("Durata", hoursId)).WithId(habitId).AddTo(db);
             await db.SaveChangesAsync();
         }
 

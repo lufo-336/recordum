@@ -107,10 +107,7 @@ public sealed class HabitRecipe
             db.HabitConfigs.Add(_config);
         }
 
-        db.MetricDefinitions.AddRange(_fields.Select((f, i) => new MetricDefinition
-        {
-            Id = f.Id, HabitNodeId = _node.Id, Name = f.Name, Type = f.Type, UnitOfMeasureId = f.UnitId, ScaleTemplateId = f.ScaleId, SortOrder = i,
-        }));
+        for (var i = 0; i < _fields.Count; i++) db.AddField(_node.Id, _fields[i], i);
         db.SegmentDefinitions.AddRange(_intervals.Select((name, i) => new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = _node.Id, Name = name, SortOrder = i }));
         return new SeededHabit(_node.Id, [.. _fields.Select(f => f.Id)]);
     }

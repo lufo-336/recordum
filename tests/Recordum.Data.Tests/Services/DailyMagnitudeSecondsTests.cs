@@ -36,21 +36,21 @@ public sealed class DailyMagnitudeSecondsTests
 
         // Giorno 18 (reset 04:00): due sessioni cronometrate (20 min + 10 min) e un +1 senza durata;
         // la terza sessione è alle 01:30 locali del 19 (= 23:30Z del 18), quindi appartiene ancora al giorno 18.
-        await completions.RecordAsync(new Completion
+        await completions.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId,
             CompletedAt = new DateTime(2026, 8, 18, 10, 0, 0, DateTimeKind.Utc),
             CompletedAtMs = new DateTimeOffset(2026, 8, 18, 10, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
             DurationSeconds = 1200,
         });
-        await completions.RecordAsync(new Completion
+        await completions.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId,
             CompletedAt = new DateTime(2026, 8, 18, 14, 0, 0, DateTimeKind.Utc),
             CompletedAtMs = new DateTimeOffset(2026, 8, 18, 14, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
             DurationSeconds = null,
         });
-        await completions.RecordAsync(new Completion
+        await completions.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId,
             CompletedAt = new DateTime(2026, 8, 18, 23, 30, 0, DateTimeKind.Utc),
@@ -59,14 +59,14 @@ public sealed class DailyMagnitudeSecondsTests
         });
 
         // Giorno 19: solo +1 senza durata -> Seconds = 0, Magnitude = 2.
-        await completions.RecordAsync(new Completion
+        await completions.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId,
             CompletedAt = new DateTime(2026, 8, 19, 10, 0, 0, DateTimeKind.Utc),
             CompletedAtMs = new DateTimeOffset(2026, 8, 19, 10, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
             DurationSeconds = null,
         });
-        await completions.RecordAsync(new Completion
+        await completions.RecordAsync(new Old.Completion
         {
             HabitNodeId = habitId,
             CompletedAt = new DateTime(2026, 8, 19, 11, 0, 0, DateTimeKind.Utc),

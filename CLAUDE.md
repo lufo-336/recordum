@@ -78,6 +78,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
   reinterpreta lo storico.
 - **Mai `DateTime.UtcNow/Now`**: il tempo passa da `IClock`.
 - `TimestampInterceptor` compila `CreatedAt`, `UpdatedAt`, `UpdatedAtMs` e `CreatedByPluginId`: i servizi non li scrivono.
+- **Il ponte** (`Recordum.Core.Bridge`, `Recordum.Data/Bridge`): le schermate di oggi ricevono copie delle righe, mai le righe. In Presentation e UI un nome
+  doppio (`Completion`, `HabitNode`…) è la forma vecchia (`BridgeAliases.cs`); il codice nuovo non passa di lì (`BridgeUsageGuardTests` può solo scendere).
 - Scale: gli scaglioni (`scale_anchors`) sono l'unica fonte dei nomi; il valore salvato è il valore vero in `value_decimal`.
 - `active_timer`: un solo timer per abitudine (UNIQUE), ed è il perno del recupero dopo un crash.
 - `HabitConfigHistory` fotografa ogni modifica della config (tranne id, timestamp, `quick_complete`, `ai_data_sharing`,

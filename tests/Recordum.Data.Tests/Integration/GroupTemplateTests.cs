@@ -273,14 +273,14 @@ public class GroupTemplateTests
     private sealed class FailsAt(IHabitNodeService inner, int nth) : IHabitNodeService
     {
         private int _calls;
-        public ValueTask<Guid> CreateAsync(HabitNode draft, CancellationToken ct = default) =>
+        public ValueTask<Guid> CreateAsync(Old.HabitNode draft, CancellationToken ct = default) =>
             ++_calls == nth ? throw new IOException("disco pieno") : inner.CreateAsync(draft, ct);
         public ValueTask SoftDeleteAsync(Guid id, CancellationToken ct = default) => inner.SoftDeleteAsync(id, ct);
-        public ValueTask UpdateAsync(Guid id, Action<HabitNode> mutate, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask UpdateAsync(Guid id, Action<Old.HabitNode> mutate, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask MoveAsync(Guid id, Guid? newParentId, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask MoveAndReorderAsync(Guid id, Guid? newParentId, Guid? anchorSiblingId, bool placeAfter, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask RestoreAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask<HabitNode?> GetAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask<Old.HabitNode?> GetAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask SetPinScopeAsync(Guid id, PinScope scope, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask SetArchivedAsync(Guid id, bool archived, CancellationToken ct = default) => throw new NotSupportedException();
     }

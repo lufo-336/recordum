@@ -230,7 +230,7 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
         var habitId = Guid.NewGuid();
         var completionId = Guid.NewGuid();
         await using var db = await provider.GetRequiredService<IDbContextFactory<Recordum.Data.RecordumDbContext>>().CreateDbContextAsync();
-        db.HabitNodes.Add(new Recordum.Core.Models.HabitNode { Id = habitId, NodeType = Recordum.Core.Enums.NodeType.Habit, HabitType = Recordum.Core.Enums.HabitType.Journal, Name = "j" });
+        db.HabitNodes.Add(new Recordum.Core.Models.HabitNode { Id = habitId, NodeType = Recordum.Core.Enums.NodeType.Habit, HabitType = Recordum.Core.Bridge.HabitType.Journal, Name = "j" });
         db.Completions.Add(new Recordum.Core.Models.Completion { Id = completionId, HabitNodeId = habitId, CompletedAt = DateTime.UnixEpoch, CompletedAtMs = 0, Notes = "testo" });
         await db.SaveChangesAsync();
 

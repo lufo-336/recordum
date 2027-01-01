@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Services.Dtos;
+using Recordum.Data.Bridge;
 
 namespace Recordum.Data.Services;
 

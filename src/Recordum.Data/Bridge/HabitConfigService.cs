@@ -7,8 +7,9 @@ using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
+using Old = Recordum.Core.Bridge;
 
-namespace Recordum.Data.Services;
+namespace Recordum.Data.Bridge;
 
 public sealed partial class HabitConfigService(
     IDbContextFactory<RecordumDbContext> dbFactory,
@@ -19,22 +20,23 @@ public sealed partial class HabitConfigService(
     [LoggerMessage(EventId = 1, Level = LogLevel.Debug, Message = "HabitConfig for {HabitNodeId} upserted")]
     private partial void LogUpserted(Guid habitNodeId);
 
-    public async ValueTask<HabitConfig?> GetAsync(Guid habitNodeId, CancellationToken ct = default)
+    public async ValueTask<Old.HabitConfig?> GetAsync(Guid habitNodeId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.HabitConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.HabitNodeId == habitNodeId, ct);
+        return (await db.HabitConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.HabitNodeId == habitNodeId, ct))?.ToOld();
     }
 
-    public async ValueTask<IReadOnlyList<HabitConfigHistory>> ListHistoryAsync(Guid habitNodeId, CancellationToken ct = default)
+    public async ValueTask<IReadOnlyList<Old.HabitConfigHistory>> ListHistoryAsync(Guid habitNodeId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.Set<HabitConfigHistory>().AsNoTracking()
+        var rows = await db.Set<HabitConfigHistory>().AsNoTracking()
             .Where(h => h.HabitNodeId == habitNodeId)
             .OrderBy(h => h.ValidFrom)
             .ToListAsync(ct);
+        return rows.ConvertAll(BridgeMaps.ToOld);
     }
 
-    public async ValueTask UpsertAsync(Guid habitNodeId, Action<HabitConfig> mutate, CancellationToken ct = default)
+    public async ValueTask UpsertAsync(Guid habitNodeId, Action<Old.HabitConfig> mutate, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -44,8 +46,10 @@ public sealed partial class HabitConfigService(
             cfg = new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = habitNodeId };
             db.HabitConfigs.Add(cfg);
         }
-        mutate(cfg);
-        ValidateCrossFields(cfg);
+        var old = cfg.ToOld();
+        mutate(old);
+        ValidateCrossFields(old);
+        old.CopyTo(cfg);
         await db.SaveChangesAsync(ct);
         LogUpserted(habitNodeId);
         // Il cronometro e il quick-add di una schermata aperta dipendono dalla config (modalita', ripetibile):
@@ -54,14 +58,16 @@ public sealed partial class HabitConfigService(
         _ = clock;
     }
 
-    public async ValueTask AddSegmentAsync(Guid habitNodeId, SegmentDefinition segment, CancellationToken ct = default)
+    public async ValueTask AddSegmentAsync(Guid habitNodeId, Old.SegmentDefinition segment, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(segment);
         if (segment.Id == Guid.Empty) segment.Id = Guid.NewGuid();
         segment.HabitNodeId = habitNodeId;
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        db.SegmentDefinitions.Add(segment);
+        var row = segment.ToRow();
+        db.SegmentDefinitions.Add(row);
         await db.SaveChangesAsync(ct);
+        row.CopyTo(segment);
         eventBus.Publish(new HabitUpdatedPayload(habitNodeId));   // i segmenti sono del cronometro della schermata aperta
     }
 
@@ -75,27 +81,30 @@ public sealed partial class HabitConfigService(
         eventBus.Publish(new HabitUpdatedPayload(seg.HabitNodeId));
     }
 
-    public async ValueTask<IReadOnlyList<SegmentDefinition>> ListSegmentsAsync(Guid habitNodeId, CancellationToken ct = default)
+    public async ValueTask<IReadOnlyList<Old.SegmentDefinition>> ListSegmentsAsync(Guid habitNodeId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.SegmentDefinitions.AsNoTracking()
+        var rows = await db.SegmentDefinitions.AsNoTracking()
             .Where(s => s.HabitNodeId == habitNodeId)
             .OrderBy(s => s.SortOrder)
             .ToListAsync(ct);
+        return rows.ConvertAll(BridgeMaps.ToOld);
     }
 
-    public async ValueTask UpdateSegmentAsync(Guid segmentId, Action<SegmentDefinition> mutate, CancellationToken ct = default)
+    public async ValueTask UpdateSegmentAsync(Guid segmentId, Action<Old.SegmentDefinition> mutate, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var seg = await db.SegmentDefinitions.FirstOrDefaultAsync(s => s.Id == segmentId, ct)
             ?? throw new SegmentDefinitionNotFoundException(segmentId);
-        mutate(seg);
+        var old = seg.ToOld();
+        mutate(old);
+        old.CopyTo(seg);
         await db.SaveChangesAsync(ct);
         eventBus.Publish(new HabitUpdatedPayload(seg.HabitNodeId));
     }
 
-    private static void ValidateCrossFields(HabitConfig c)
+    private static void ValidateCrossFields(Old.HabitConfig c)
     {
         if (c.ScheduleType == ScheduleType.Free)
         {
@@ -109,7 +118,7 @@ public sealed partial class HabitConfigService(
             throw new InvalidOperationException("ScheduleWeeklyTarget must be > 0 when ScheduleType is WeeklyX.");
         if (c.ScheduleType == ScheduleType.EveryXDays && (c.ScheduleEveryXDays is null or <= 0))
             throw new InvalidOperationException("ScheduleEveryXDays must be > 0 when ScheduleType is EveryXDays.");
-        if (c.TimerMode == Recordum.Core.Enums.TimerMode.Session && !c.SessionBaseTimer)
+        if (c.TimerMode == Old.TimerMode.Session && !c.SessionBaseTimer)
             throw new InvalidOperationException("SessionBaseTimer must be true when TimerMode is Session.");
     }
 }
