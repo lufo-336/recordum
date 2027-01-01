@@ -38,7 +38,7 @@ public sealed class SyncArchiveTests
         using var snapshot = SyncArchiveReader.Open(zipStream);
 
         snapshot.Manifest.Format.Should().Be("recordum-sync");
-        snapshot.Manifest.FormatVersion.Should().Be("1.1");
+        snapshot.Manifest.FormatVersion.Should().Be("2.0");
         snapshot.Manifest.DeviceId.Should().Be("device-fedora-01");
         snapshot.Manifest.DeviceName.Should().Be("Fedora Studio");
         snapshot.Manifest.AppVersion.Should().Be("1.0.0");
@@ -274,11 +274,11 @@ public sealed class SyncArchiveTests
         using var zipStream = new MemoryStream();
         await SyncArchiveWriter.WriteAsync(db, zipStream, DefaultOptions());
 
-        await ReplaceManifestVersionAsync(zipStream, "1.9");
+        await ReplaceManifestVersionAsync(zipStream, "2.9");
 
         zipStream.Position = 0;
         using var snapshot = SyncArchiveReader.Open(zipStream);
-        snapshot.Manifest.FormatVersion.Should().Be("1.9");
+        snapshot.Manifest.FormatVersion.Should().Be("2.9");
         snapshot.Rows["habit_node"].Should().ContainSingle();
     }
 
@@ -319,11 +319,12 @@ public sealed class SyncArchiveTests
         using var zipStream = new MemoryStream();
         await SyncArchiveWriter.WriteAsync(db, zipStream, DefaultOptions());
 
-        await ReplaceManifestVersionAsync(zipStream, "2.0");
+        await ReplaceManifestVersionAsync(zipStream, "3.0");
 
         zipStream.Position = 0;
         var act = () => SyncArchiveReader.Open(zipStream);
-        act.Should().Throw<SyncFormatException>();
+        var refused = act.Should().Throw<SyncFormatException>().Which;
+        (refused.IsNewerMajorVersion, refused.IsOlderMajorVersion).Should().Be((true, false));
     }
 
     [Theory]
@@ -354,18 +355,19 @@ public sealed class SyncArchiveTests
                 Encoding.UTF8.GetString(bytes), pattern, replacement)));
 
     [Fact]
-    public async Task OlderMajorVersionIsNotNewerFormat()
+    public async Task OlderMajorVersionSaysSo()
     {
         await using var fx = new DbFixture();
         await SyncSeed.SeedAsync(fx);
         await using var db = await fx.Factory.CreateDbContextAsync();
         using var zip = new MemoryStream();
         await SyncArchiveWriter.WriteAsync(db, zip, DefaultOptions());
-        await ReplaceManifestVersionAsync(zip, "0.9");
+        await ReplaceManifestVersionAsync(zip, "1.1");
 
         zip.Position = 0;
         var act = () => SyncArchiveReader.Open(zip);
-        act.Should().Throw<SyncFormatException>().Which.IsNewerMajorVersion.Should().BeFalse();
+        var refused = act.Should().Throw<SyncFormatException>().Which;
+        (refused.IsNewerMajorVersion, refused.IsOlderMajorVersion).Should().Be((false, true));
     }
 
     [Fact]

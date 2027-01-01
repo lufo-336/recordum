@@ -196,22 +196,23 @@ public sealed class DbUnlockServiceStoredKeyTests : IDisposable
     [Fact]
     public async Task The_remembered_key_still_opens_the_database_after_a_restore_from_another_machine()
     {
+        var origin = await EncryptedDbFixture.SeedAsync();   // un'altra macchina, con la sua chiave
         var fixture = await EncryptedDbFixture.SeedAsync();
         try
         {
             File.WriteAllBytes(fixture.Options.SaltFilePath, new byte[16]);   // l'installazione e' a passphrase
             using (var key = await fixture.KeyProvider.GetKeyAsync())
                 _store.Items[SecretKind.DbKey] = Convert.ToBase64String(key.RawKey);
-            var source = Path.Combine(AppContext.BaseDirectory, "Fixtures", "CrossMachine", "made-on-linux-v2.18.recbak");
+            var source = await origin.CreateBackupAsync("cross-machine-passphrase");
 
-            await fixture.NewRestoreService().RestoreAsync(source, "cross-machine-passphrase",
+            await fixture.NewRestoreService().RestoreAsync(source.Path, "cross-machine-passphrase",
                 new Recordum.Core.Backup.RestoreOptions(SkipSafetySnapshot: true));
 
             var result = await new DbUnlockService(fixture.Options, platformKeyFactory: null, _store).TryUnlockWithStoredKeyAsync();
             result.Outcome.Should().Be(StoredKeyOutcome.Unlocked);
             result.Provider.Should().NotBeNull();
         }
-        finally { await fixture.DisposeAsync(); }
+        finally { await fixture.DisposeAsync(); await origin.DisposeAsync(); }
     }
 
     private static readonly TimeSpan ShortCap = TimeSpan.FromMilliseconds(300);

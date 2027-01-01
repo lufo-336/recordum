@@ -223,6 +223,7 @@ telefono si dice di fidarsi del backup su Drive, perché lì quella cartella non
 prima di spostare, o su Windows il file è occupato. **Finito quando** da un archivio 2.x si arriva a uno vuoto senza perdere niente.
 
 ### Task 5. I backup 2.x si rifiutano, «Unisci» passa a 2.0 (Claude)
+- [x] Fatto 2027-01-01 (Claude): `trial_schema` su manifest e database, `OlderFormat`, `recordum-sync` 2.0 — verifica: `suite.py`, i 5 rossi noti del Mac più uno corretto e rilanciato verde.
 
 **File.** `Backup/RestoreService.cs`, `Presentation` `RestoreDialogViewModel.cs:240`, `Sync/SyncArchiveReader.cs`, `SyncArchiveWriter.cs`,
 `SyncService.cs:380`, `SyncPeerProblem`, `SyncSettingsViewModel.cs:551`, `docs/formats/backup-file.md`, `docs/formats/sync-file.md` §7, `Strings`.

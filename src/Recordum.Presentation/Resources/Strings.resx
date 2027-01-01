@@ -2574,7 +2574,7 @@ Details: {0}</value>
     <value>{0}'s file won't open: the passphrase changed or the file hasn't fully arrived yet.</value>
   </data>
   <data name="Sync.Status.Problem.NewerFormat" xml:space="preserve">
-    <value>Update Recordum on {0}.</value>
+    <value>Update Recordum on this device: {0} has a newer version.</value>
   </data>
   <data name="Sync.Status.Problem.BrokenFile" xml:space="preserve">
     <value>{0}'s file is damaged: was it edited by hand?</value>
@@ -4651,5 +4651,11 @@ Details: {0}</value>
   </data>
   <data name="Startup.Trial.Failed" xml:space="preserve">
     <value>The data could not be set aside. Nothing was lost: reopen Recordum to try again.</value>
+  </data>
+  <data name="Restore.Errors.TrialSchema" xml:space="preserve">
+    <value>This backup comes from a trial version of Recordum and can't be restored here. The file is left as it is, and your data hasn't changed.</value>
+  </data>
+  <data name="Sync.Status.Problem.OlderFormat" xml:space="preserve">
+    <value>{0}'s file comes from a trial version: update Recordum on that device.</value>
   </data>
 </root>

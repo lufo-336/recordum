@@ -27,10 +27,6 @@ public sealed class RestoreService(
     /// <summary>Quanto il restore aspetta che gli altri utenti del database chiudano le connessioni (F2c-2).</summary>
     public static readonly TimeSpan DefaultQuiesceTimeout = TimeSpan.FromSeconds(10);
 
-    // CR2: fallback only if the live DB somehow has no schema_version row; the real current
-    // version is read from the DB at runtime (see GetCurrentSchemaVersionAsync). Keep aligned
-    // with AppSettingSeed's schema_version so it never drifts stale (same class of issue as CR8).
-    private const string FallbackSchemaVersion = "2.15";
     private const string SchemaVersionKey = "schema_version";
     private static readonly string[] SyncTablesToClear = ["sync_meta", "sync_base"];
 
@@ -54,10 +50,7 @@ public sealed class RestoreService(
 
             var manifest = await reader.ReadManifestAsync(tempZip, ct).ConfigureAwait(false);
 
-            var currentSchema = await GetCurrentSchemaVersionAsync(ct).ConfigureAwait(false);
-            if (SchemaVersionGuard.IsNewer(manifest.SchemaVersion, currentSchema))
-                throw new RestoreException("incompatible_schema",
-                    $"Backup was created by Recordum {manifest.AppVersion} (schema {manifest.SchemaVersion}). Update Recordum to restore it.");
+            EnsureRestorable(manifest.SchemaVersion, manifest.AppVersion);
 
             var activated = plugins.ListActivatedManifests().Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
             var inactive = manifest.Plugins
@@ -121,6 +114,8 @@ public sealed class RestoreService(
 
             EnsureSpaceToExtract(tempZip);
             await reader.ExtractDbAsync(tempZip, tempPlainDb, ct).ConfigureAwait(false);
+            // Il manifest può dire una cosa e il database un'altra, e al posto dei dati di adesso va il database.
+            EnsureRestorable(await ReadSchemaAsync(tempPlainDb, ct).ConfigureAwait(false), preview.Manifest.AppVersion);
             await reader.ExtractAttachmentsAsync(tempZip, stagedAttach, ct).ConfigureAwait(false);
             SecureWipe.DeleteFile(tempZip);   // subito: fra poco serve lo spazio per la copia cifrata
 
@@ -171,6 +166,26 @@ public sealed class RestoreService(
             .Select(p => p.PluginId)
             .ToArray();
         return new RestoreResult(unavailable);
+    }
+
+    /// <summary>Solo i dati che questa versione sa aprire. Chi non dice il suo schema è di una versione di prova: le prime non lo scrivevano.</summary>
+    private static void EnsureRestorable(string? schema, string appVersion)
+    {
+        if (SchemaVersionGuard.IsNewer(schema, DbSchemaVersion.OfThisBuild))
+            throw new RestoreException("incompatible_schema",
+                $"Backup was created by Recordum {appVersion} (schema {schema}). Update Recordum to restore it.");
+        if (SchemaVersionGuard.IsNewer(SchemaVersionGuard.FirstSupported, schema))
+            throw new RestoreException("trial_schema", $"Backup was created by a trial version, Recordum {appVersion} (schema {schema}).");
+    }
+
+    private static async Task<string?> ReadSchemaAsync(string plainDatabase, CancellationToken ct)
+    {
+        await using var connection = new SqliteConnection($"Data Source={plainDatabase};Mode=ReadOnly;Pooling=False");
+        await connection.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT \"value\" FROM \"app_settings\" WHERE \"key\" = 'schema_version'";
+        try { return await command.ExecuteScalarAsync(ct).ConfigureAwait(false) as string; }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 1) { return null; }   // la tabella non c'è
     }
 
     private static async Task EncryptDbAsync(
@@ -352,13 +367,6 @@ public sealed class RestoreService(
             await del.ExecuteNonQueryAsync();
 #pragma warning restore CA2100
         }
-    }
-
-    // CR2: the real schema version this build supports = the value the live (migrated) DB carries.
-    private async Task<string> GetCurrentSchemaVersionAsync(CancellationToken ct)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-        return await DbSchemaVersion.ReadAsync(db, FallbackSchemaVersion, ct).ConfigureAwait(false);
     }
 
     private static void EnsureNoLiveSidecars(string dbPath)

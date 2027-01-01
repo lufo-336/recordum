@@ -94,7 +94,7 @@ UTF-8 JSON (no BOM) serialized with `System.Text.Json` using `snake_case` proper
 
 | Field | JSON Type | Meaning |
 |---|---|---|
-| `schema_version` | `string` | Database schema version from `app_settings` (e.g. `"3.0"`), as `major.minor` numbers. Recordum restores its own version and older ones, and refuses a newer one (`incompatible_schema`). A program that only reads the data can ignore it. |
+| `schema_version` | `string` | Database schema version from `app_settings` (e.g. `"3.0"`), as `major.minor` numbers. Recordum restores `3.0` up to its own version. It refuses a newer one (`incompatible_schema`), and a missing one or anything before `3.0` (`trial_schema`): those come from the trial versions, whose habits had another shape. The same check is made on the `schema_version` inside the database, which counts more than this one. A program that only reads the data can ignore it. |
 | `app_version` | `string` | Recordum version that created the backup. |
 | `created_at_utc` | `string` | UTC creation timestamp in ISO 8601 format. |
 | `kind` | `integer` | Backup kind: `0` (`Manual`), `1` (`Auto`), or `2` (`PreRestore`). |
@@ -126,7 +126,7 @@ Usually absent: photos live in the database (table `attachment`, columns `conten
 
 ## 6. Compatibility
 
-- Envelope versions `1` and `2` are read permanently.
+- Envelope versions `1` and `2` are read permanently. This is about the container: what is inside is restored only from schema `3.0` on (see `schema_version` in §4).
 - Argon2id cost parameters (`memory_mib`, `iterations`, `parallelism`) can be increased by future writers without changing the envelope version because they are stored in the header (within the reader limits in §2).
 - The chunk size (`1 MiB`) is fixed by envelope version `0x02` and cannot change without a new envelope version.
 
@@ -134,4 +134,4 @@ Usually absent: photos live in the database (table `attachment`, columns `conten
 
 ## 7. Try It
 
-`tests/Recordum.Data.Tests/Fixtures/recbak/windows-v2.recbak` is a version 2 reference archive that decrypts with the passphrase `cross-platform-reference`.
+`tests/Recordum.Data.Tests/Fixtures/recbak/windows-v2.recbak` is a version 2 reference archive, with data of a trial version (schema 2.x), that decrypts with the passphrase `cross-platform-reference`.

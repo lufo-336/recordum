@@ -63,4 +63,23 @@ public class RestoreServicePreviewTests
         }
         finally { await fixture.DisposeAsync(); }
     }
+
+    /// <summary>Un backup di una versione di prova si riconosce già nell'anteprima: chi lo sceglie lo sa prima di confermare.</summary>
+    [Theory]
+    [InlineData("1.0")]
+    [InlineData("2.23")]
+    [InlineData(null)]   // le prime versioni non lo scrivevano
+    public async Task Preview_of_a_trial_version_says_so(string? schema)
+    {
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            var bkPath = await fixture.CreateBackupWithSchemaAsync(Pass, schema);
+
+            var ex = await Assert.ThrowsAsync<RestoreException>(() => fixture.NewRestoreService().PreviewAsync(bkPath, Pass));
+
+            ex.Code.Should().Be("trial_schema");
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
 }

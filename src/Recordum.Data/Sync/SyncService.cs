@@ -380,6 +380,7 @@ public sealed partial class SyncService(
         SyncFileException { Error: SyncFileError.CannotOpen } => SyncPeerProblem.CannotOpen,
         SyncFileException => SyncPeerProblem.BrokenFile,
         SyncFormatException { IsNewerMajorVersion: true } => SyncPeerProblem.NewerFormat,
+        SyncFormatException { IsOlderMajorVersion: true } => SyncPeerProblem.OlderFormat,
         SyncFormatException => SyncPeerProblem.BrokenFile,
         // Un file che il client del cloud sta ancora scrivendo o tiene bloccato: si riprova al giro dopo.
         IOException or UnauthorizedAccessException => SyncPeerProblem.CannotOpen,

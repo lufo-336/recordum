@@ -109,18 +109,6 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         return new EncryptedDbFixture(rootDir, options, dbFactory, keyProvider, logService, clock, deviceIdentity, pluginManager) { Gate = gate };
     }
 
-    /// <summary>L'avvio dell'app, su questo database: è di una versione di prova, e lo dice.</summary>
-    public async Task ShouldRefuseItsDatabaseAsTrialAsync()
-    {
-        SqliteConnection.ClearAllPools();
-        // Un cancello nuovo: dopo un ripristino quello della fixture resta chiuso apposta.
-        var factory = new EncryptedDbContextFactory(Options.DatabasePath, KeyProvider,
-            new TimestampInterceptor(Clock, new FakePluginContext(), DeviceIdentity),
-            new HabitConfigHistoryInterceptor(Clock, NullLogger<HabitConfigHistoryInterceptor>.Instance), new DatabaseGate(), new SyncConnectionInterceptor(Clock));
-        var updater = new DatabaseUpdater(factory, Options, Clock, NullLogger<DatabaseUpdater>.Instance);
-        (await updater.Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>()).Which.IsTrial.Should().BeTrue();
-    }
-
     // ── Backup/Restore helpers ──────────────────────────────────────────────
 
     public async Task<BackupResult> CreateBackupAsync(string passphrase)
@@ -130,9 +118,18 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         return await svc.CreateAsync(dest, passphrase, new BackupOptions(BackupKind.Manual));
     }
 
-    /// <summary>Creates a .recbak with the manifest schema_version patched for version mismatch tests.</summary>
-    public async Task<string> CreateBackupWithSchemaAsync(string passphrase, string overrideSchemaVersion)
+    /// <summary>Un .recbak che dichiara un'altra versione dello schema.</summary>
+    /// <param name="inManifest">Null = il manifest non la dice.</param>
+    /// <param name="inDatabase">Quella scritta nel database, se non è la stessa di oggi; "" = la riga non c'è.</param>
+    public async Task<string> CreateBackupWithSchemaAsync(string passphrase, string? inManifest, string? inDatabase = null)
     {
+        if (inDatabase is not null)
+        {
+            await SetSchemaAsync(inDatabase);
+            try { return await CreateBackupWithSchemaAsync(passphrase, inManifest); }
+            finally { await SetSchemaAsync(DbSchemaVersion.OfThisBuild); }
+        }
+
         var tempDir = Path.Combine(Path.GetTempPath(), $"recordum-schema-bk-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDir);
         try
@@ -146,7 +143,7 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
             await using (var dst = File.Create(tempZip))
                 await cipher.DecryptAsync(src, dst, passphrase);
 
-            PatchManifestSchemaVersion(tempZip, patchedZip, overrideSchemaVersion);
+            PatchManifestSchemaVersion(tempZip, patchedZip, inManifest);
 
             var destPath = Path.Combine(Options.BackupsDirectory, $"schema-override-{Guid.NewGuid():N}.recbak");
             await using (var src = File.OpenRead(patchedZip))
@@ -159,6 +156,15 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         {
             try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
+    }
+
+    private async Task SetSchemaAsync(string schema)
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        await db.AppSettings.Where(s => s.Key == "schema_version").ExecuteDeleteAsync();
+        if (schema.Length == 0) return;
+        db.AppSettings.Add(new AppSetting { Key = "schema_version", Value = schema });
+        await db.SaveChangesAsync();
     }
 
     public BackupService NewBackupService(IBackupCipher? cipher = null, IDbKeyProvider? keys = null) => new(
@@ -204,6 +210,13 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         ClearPool(Options.DatabasePath);
         await Task.Delay(50);   // let pooled connections close
         try { Directory.Delete(RootDir, recursive: true); } catch { }
+    }
+
+    /// <summary>I byte del database di adesso, chiuse le sue connessioni.</summary>
+    public async Task<byte[]> DatabaseBytesAsync()
+    {
+        ClearPool(Options.DatabasePath);
+        return await File.ReadAllBytesAsync(Options.DatabasePath);
     }
 
     // Only this database's pool: ClearAllPools() can close a connection that a test running in parallel is opening.
@@ -281,7 +294,7 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         public IReadOnlyList<PluginManifest> ListActivatedManifests() => _manifests.AsReadOnly();
     }
 
-    private static void PatchManifestSchemaVersion(string srcZip, string dstZip, string newSchemaVersion)
+    private static void PatchManifestSchemaVersion(string srcZip, string dstZip, string? newSchemaVersion)
     {
         using var srcArchive = System.IO.Compression.ZipFile.OpenRead(srcZip);
         using var dstFs = File.Create(dstZip);
@@ -298,8 +311,8 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
                 using var sr = new StreamReader(srcStream);
                 var json = sr.ReadToEnd();
                 json = System.Text.RegularExpressions.Regex.Replace(
-                    json, @"""schema_version""\s*:\s*""[^""]*""",
-                    $@"""schema_version"": ""{newSchemaVersion}""");
+                    json, @"""schema_version""\s*:\s*""[^""]*"",",
+                    newSchemaVersion is null ? "" : $@"""schema_version"": ""{newSchemaVersion}"",");
                 var bytes = Encoding.UTF8.GetBytes(json);
                 dstStream.Write(bytes, 0, bytes.Length);
             }

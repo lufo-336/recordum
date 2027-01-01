@@ -50,6 +50,30 @@ public class RestoreServiceRestoreTests
         finally { await fixture.DisposeAsync(); }
     }
 
+    /// <summary>Il manifest può dire una cosa e il database un'altra: senza questo controllo i dati di adesso se ne andrebbero, e al loro posto ce ne
+    /// sarebbero che l'app non apre.</summary>
+    [Theory]
+    [InlineData("2.23", "trial_schema")]
+    [InlineData("", "trial_schema")]
+    [InlineData("4.0", "incompatible_schema")]
+    public async Task What_the_database_inside_says_counts_more_than_the_manifest(string inDatabase, string code)
+    {
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            var source = await fixture.CreateBackupWithSchemaAsync(Pass, "3.0", inDatabase);
+            var before = await fixture.DatabaseBytesAsync();
+
+            var ex = await Assert.ThrowsAsync<RestoreException>(
+                () => fixture.NewRestoreService().RestoreAsync(source, Pass, new RestoreOptions(SkipSafetySnapshot: true)));
+
+            ex.Code.Should().Be(code);
+            (await fixture.DatabaseBytesAsync()).Should().Equal(before);
+            Directory.EnumerateFileSystemEntries(fixture.Options.TempDirectory).Should().BeEmpty("il database in chiaro non resta in giro");
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
+
     [Fact]
     public async Task Encrypting_the_plaintext_dump_writes_no_journal_to_disk()
     {

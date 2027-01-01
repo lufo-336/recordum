@@ -30,6 +30,15 @@ public sealed class SyncFormatDocTests
         }
     }
 
+    [Fact]
+    public void DocNamesTheVersionThatIsWritten()
+    {
+        var doc = File.ReadAllText(DocPath(), Encoding.UTF8);
+
+        doc.Should().Contain($"(`recordum-sync` {SyncArchiveWriter.CurrentFormatVersion})").And.Contain($"\"format_version\": \"{SyncArchiveWriter.CurrentFormatVersion}\"")
+            .And.Contain($"- **{SyncArchiveWriter.CurrentFormatVersion}** ");
+    }
+
     private static string DocPath()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

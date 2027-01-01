@@ -38,7 +38,7 @@ public enum SyncJoinChoice { StartFromOthers, KeepThisDeviceToo }
 /// da chi partire. <see cref="NeedsChoice"/>: ha dati suoi, e altri ci hanno già scritto (o la cartella non si legge).</summary>
 public enum SyncJoinState { NotConfigured, FirstDevice, NeedsChoice, Joined }
 
-public enum SyncPeerProblem { CannotOpen, NewerFormat, BrokenFile, SameIdentity }
+public enum SyncPeerProblem { CannotOpen, NewerFormat, OlderFormat, BrokenFile, SameIdentity }
 
 public enum SyncItemKind { Note, DiaryEntry, RecordNote, RepairedPeriod }
 

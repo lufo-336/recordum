@@ -1,4 +1,4 @@
-# Recordum Sync Exchange File Format (`recordum-sync` 1.1)
+# Recordum Sync Exchange File Format (`recordum-sync` 2.0)
 
 This document defines the public contract for Recordum device synchronization files (`.rcsync`). The format is designed for long-term stability, independence from internal SQLite migrations, inspectability by users, and interoperability with external tools.
 
@@ -82,7 +82,7 @@ UTF-8 JSON object without BOM at the root of the ZIP:
 ```json
 {
   "format": "recordum-sync",
-  "format_version": "1.1",
+  "format_version": "2.0",
   "device_id": "2c8b06d9-4a8e-4c4e-9d8a-3e6b9f1c2a3b",
   "device_name": "Fedora Studio",
   "app_version": "1.0.0",
@@ -102,7 +102,7 @@ UTF-8 JSON object without BOM at the root of the ZIP:
 | Field | JSON Type | Meaning |
 |---|---|---|
 | `format` | `string` | Always `"recordum-sync"`. |
-| `format_version` | `string` | `"<major>.<minor>"` (currently `"1.1"`; see [Versions](#7-versions)). |
+| `format_version` | `string` | `"<major>.<minor>"` (currently `"2.0"`; see [Versions](#7-versions)). |
 | `device_id` | `string` | Unique identifier of the writing device (from `sync_meta`). |
 | `device_name` | `string` | Human-readable name of the writing device. |
 | `app_version` | `string` | Recordum version that wrote the archive. |
@@ -598,8 +598,8 @@ Table: `chart_series` · Key: `id`.
 
 ## 4. Compatibility Rules (§6.4)
 
-1. **Major Version Check**: Readers MUST check the `<major>` component of `manifest.format_version`. If `<major> != 1`, the reader MUST reject the archive (`SyncFormatException`) and report that Recordum needs to be updated on the peer device.
-2. **Minor Version Forward Compatibility**: A newer `<minor>` version (e.g. `"1.9"`) indicates additive changes (new optional fields or new entity files). Readers MUST accept any minor version within major `1` and silently ignore unknown `data/<unknown>.jsonl` files and unknown JSON properties inside known entities.
+1. **Major Version Check**: Readers MUST check the `<major>` component of `manifest.format_version`. If `<major> != 2`, the reader MUST reject the archive (`SyncFormatException`), leave the file as it is, and say which device needs a newer Recordum: this one if `<major>` is greater, the peer if it is smaller.
+2. **Minor Version Forward Compatibility**: A newer `<minor>` version (e.g. `"2.9"`) indicates additive changes (new optional fields or new entity files). Readers MUST accept any minor version within major `2` and silently ignore unknown `data/<unknown>.jsonl` files and unknown JSON properties inside known entities.
 3. **Absent Fields Are Not Null**: If a field defined in the catalog is absent from a JSON object (for example, written by an older minor version), it MUST NOT be treated as `null` or cleared. Field-level merge only compares and updates fields present in the incoming row.
 4. **Atomic Validation**: All JSON Lines in `data/*.jsonl` and `tombstones.jsonl` are validated when opening the archive. A single truncated or malformed JSON line rejects the entire archive (`SyncFormatException`) so no partial state is ever applied.
 
@@ -681,5 +681,6 @@ Merging is **idempotent** and **convergent**:
 
 ## 7. Versions
 
-- **1.1** (Recordum 1.0, schema 2.23): `goal` gains `counted_habits_json` and `required_count`, for the goals of a group.
+- **2.0** (Recordum 1.0, schema 3.0): habits are made of elements. Files of version 1, from the trial versions, are not merged.
+- **1.1** (trial versions, schema 2.23): `goal` gains `counted_habits_json` and `required_count`, for the goals of a group.
 - **1.0**: first version.

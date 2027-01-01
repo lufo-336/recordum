@@ -427,6 +427,7 @@ public sealed class SyncSettingsViewModelTests : IDisposable
                         new SyncPeerStatus("Fisso", new DateTimeOffset(2026, 3, 12, 8, 5, 0, TimeSpan.Zero), null),
                         new SyncPeerStatus("Portatile", null, SyncPeerProblem.CannotOpen),
                         new SyncPeerStatus("Tablet", null, SyncPeerProblem.NewerFormat),
+                        new SyncPeerStatus("Prova", null, SyncPeerProblem.OlderFormat),
                         new SyncPeerStatus("Vecchio", null, SyncPeerProblem.BrokenFile),
                         new SyncPeerStatus("Clone", null, SyncPeerProblem.SameIdentity),
                     ],
@@ -442,7 +443,8 @@ public sealed class SyncSettingsViewModelTests : IDisposable
                 "Fedora — file delle 13:35",
                 "Fisso — file del 12/03/2026 08:05",
                 "Il file di Portatile non si apre: la frase è cambiata o il file non è ancora arrivato del tutto.",
-                "Aggiorna Recordum su Tablet.",
+                "Aggiorna Recordum su questo dispositivo: su Tablet c'è una versione più recente.",
+                "Il file di Prova è di una versione di prova: aggiorna Recordum su quel dispositivo.",
                 "Il file di Vecchio è rovinato: è stato modificato a mano?",
                 "Due dispositivi hanno la stessa identità: su uno dei due ripristina un backup o scollegalo.",
                 $"Il tuo file: {2.0:F1} KB");

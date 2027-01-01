@@ -7,21 +7,24 @@ namespace Recordum.Data.Backup;
 /// </summary>
 internal static class SchemaVersionGuard
 {
-    /// <summary>True if <paramref name="candidate"/> is a strictly newer schema than <paramref name="current"/>.</summary>
-    public static bool IsNewer(string candidate, string current) => Compare(candidate, current) > 0;
+    /// <summary>Il primo schema con le abitudini fatte di elementi: quelli prima sono delle versioni di prova.</summary>
+    public const string FirstSupported = "3.0";
+
+    /// <summary>True if <paramref name="candidate"/> is a strictly newer schema than <paramref name="current"/>. One that is missing or unreadable is older than all.</summary>
+    public static bool IsNewer(string? candidate, string? current) => Compare(candidate, current) > 0;
 
     /// <summary>Lo schema di una versione di prova, di prima che le abitudini fossero fatte di elementi (3.0): non si aggiorna e non si ripristina. Uno che non si
     /// legge non è di prova, è guasto.</summary>
     public static bool IsTrial(string schema) => Parse(schema).Major is 1 or 2;
 
-    internal static int Compare(string a, string b)
+    internal static int Compare(string? a, string? b)
     {
         var (aMaj, aMin) = Parse(a);
         var (bMaj, bMin) = Parse(b);
         return aMaj != bMaj ? aMaj.CompareTo(bMaj) : aMin.CompareTo(bMin);
     }
 
-    private static (int Major, int Minor) Parse(string version)
+    private static (int Major, int Minor) Parse(string? version)
     {
         var parts = (version ?? string.Empty).Split('.');
         _ = int.TryParse(parts.ElementAtOrDefault(0), out var major);

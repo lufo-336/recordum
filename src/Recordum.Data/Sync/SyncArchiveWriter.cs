@@ -18,13 +18,13 @@ public sealed record SyncWriteOptions(
     string? DataSignature = null);
 
 /// <summary>
-/// Scrive lo stato completo del database in un archivio ZIP <c>recordum-sync</c> versione <c>1.0</c>.
+/// Scrive lo stato completo del database in un archivio ZIP <c>recordum-sync</c> versione <see cref="CurrentFormatVersion"/>.
 /// Legge i valori salvati in SQLite e riversa le foto una alla volta con <see cref="SqliteDataReader.GetStream"/>.
 /// </summary>
 public static class SyncArchiveWriter
 {
     public const string FormatName = "recordum-sync";
-    public const string CurrentFormatVersion = "1.1";
+    public const string CurrentFormatVersion = "2.0";
 
     private static readonly byte[] NewLine = [(byte)'\n'];
 

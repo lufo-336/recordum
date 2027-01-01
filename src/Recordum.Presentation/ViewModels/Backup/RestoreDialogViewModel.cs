@@ -238,6 +238,7 @@ public sealed partial class RestoreDialogViewModel(
         "damaged" => Strings.Restore_Errors_Damaged,
         "no_space" => Strings.Restore_Errors_NoSpace,
         "incompatible_schema" => Strings.Restore_Errors_IncompatibleSchema,
+        "trial_schema" => Strings.Restore_Errors_TrialSchema,
         "safety_snapshot_failed" => Strings.Restore_Errors_SafetySnapshotFailed,
         "busy" => Strings.Restore_Errors_Busy,
         "swap_failed" => Strings.Restore_Errors_SwapFailed,

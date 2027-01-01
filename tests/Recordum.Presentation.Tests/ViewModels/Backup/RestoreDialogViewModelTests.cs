@@ -158,6 +158,7 @@ public class RestoreDialogViewModelTests
     [InlineData("damaged")]
     [InlineData("no_space")]
     [InlineData("invalid_passphrase")]
+    [InlineData("trial_schema")]
     public async Task What_went_wrong_is_said_with_its_own_words(string code)
     {
         // Un file tagliato a metà non è una passphrase sbagliata: chi se lo sente dire crede di aver perso la sua.
@@ -170,6 +171,7 @@ public class RestoreDialogViewModelTests
         {
             "damaged" => Strings.Restore_Errors_Damaged,
             "no_space" => Strings.Restore_Errors_NoSpace,
+            "trial_schema" => Strings.Restore_Errors_TrialSchema,
             _ => Strings.Restore_Errors_InvalidPassphrase,
         });
         vm.IsPreviewLoaded.Should().BeFalse();

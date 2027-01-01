@@ -1591,6 +1591,8 @@ public static class Strings
     public static string Startup_Trial_SetAside => Get("Startup.Trial.SetAside");
     public static string Startup_Trial_Waiting => Get("Startup.Trial.Waiting");
     public static string Startup_Trial_Failed => Get("Startup.Trial.Failed");
+    public static string Restore_Errors_TrialSchema => Get("Restore.Errors.TrialSchema");
+    public static string Sync_Status_Problem_OlderFormat => Get("Sync.Status.Problem.OlderFormat");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

@@ -20,7 +20,7 @@ public static class SyncArchiveReader
     internal const long MaxManifestBytes = 1L * 1024 * 1024;
     internal const long MaxExtractBytes = 4L * 1024 * 1024 * 1024;
 
-    private const int SupportedMajorVersion = 1;
+    private const int SupportedMajorVersion = 2;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     public static SyncSnapshot Open(Stream zipIn) => Open(zipIn, MaxExtractBytes);
@@ -122,7 +122,8 @@ public static class SyncArchiveReader
         if (major != SupportedMajorVersion)
             throw new SyncFormatException(
                 $"Unsupported major format_version '{formatVersion}'.",
-                isNewerMajorVersion: major > SupportedMajorVersion);
+                isNewerMajorVersion: major > SupportedMajorVersion,
+                isOlderMajorVersion: major < SupportedMajorVersion);
     }
 
     private static Dictionary<string, IReadOnlyList<SyncRow>> ReadAllEntityRows(ZipArchive archive, ref long remaining)

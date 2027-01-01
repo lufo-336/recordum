@@ -2560,7 +2560,7 @@ Dettagli: {0}</value>
     <value>Il file di {0} non si apre: la frase è cambiata o il file non è ancora arrivato del tutto.</value>
   </data>
   <data name="Sync.Status.Problem.NewerFormat" xml:space="preserve">
-    <value>Aggiorna Recordum su {0}.</value>
+    <value>Aggiorna Recordum su questo dispositivo: su {0} c'è una versione più recente.</value>
   </data>
   <data name="Sync.Status.Problem.BrokenFile" xml:space="preserve">
     <value>Il file di {0} è rovinato: è stato modificato a mano?</value>
@@ -4637,5 +4637,11 @@ Dettagli: {0}</value>
   </data>
   <data name="Startup.Trial.Failed" xml:space="preserve">
     <value>Non sono riuscito a mettere da parte i dati. Non si è perso niente: riapri Recordum per riprovare.</value>
+  </data>
+  <data name="Restore.Errors.TrialSchema" xml:space="preserve">
+    <value>Questo backup è di una versione di prova di Recordum e qui non si può ripristinare. Il file resta com'è, e i tuoi dati non sono cambiati.</value>
+  </data>
+  <data name="Sync.Status.Problem.OlderFormat" xml:space="preserve">
+    <value>Il file di {0} è di una versione di prova: aggiorna Recordum su quel dispositivo.</value>
   </data>
 </root>

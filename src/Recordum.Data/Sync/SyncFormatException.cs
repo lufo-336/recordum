@@ -7,10 +7,13 @@ namespace Recordum.Data.Sync;
 public sealed class SyncFormatException(
     string reason,
     Exception? innerException = null,
-    bool isNewerMajorVersion = false)
+    bool isNewerMajorVersion = false,
+    bool isOlderMajorVersion = false)
     : Exception(reason, innerException)
 {
     public string Reason { get; } = reason;
 
     public bool IsNewerMajorVersion { get; } = isNewerMajorVersion;
+
+    public bool IsOlderMajorVersion { get; } = isOlderMajorVersion;
 }

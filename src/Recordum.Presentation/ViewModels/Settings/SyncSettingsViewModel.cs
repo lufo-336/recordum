@@ -550,6 +550,7 @@ public sealed partial class SyncSettingsViewModel(
             {
                 SyncPeerProblem.CannotOpen => string.Format(culture, Strings.Sync_Status_Problem_CannotOpen, peer.DeviceName),
                 SyncPeerProblem.NewerFormat => string.Format(culture, Strings.Sync_Status_Problem_NewerFormat, peer.DeviceName),
+                SyncPeerProblem.OlderFormat => string.Format(culture, Strings.Sync_Status_Problem_OlderFormat, peer.DeviceName),
                 SyncPeerProblem.BrokenFile => string.Format(culture, Strings.Sync_Status_Problem_BrokenFile, peer.DeviceName),
                 SyncPeerProblem.SameIdentity => Strings.Sync_Status_Problem_SameIdentity,
                 _ => string.Format(culture, Strings.Sync_Status_Problem_BrokenFile, peer.DeviceName),

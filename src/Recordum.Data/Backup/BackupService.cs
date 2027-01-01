@@ -24,11 +24,6 @@ public sealed class BackupService(
     DatabaseGate gate,
     string appVersion) : IBackupService
 {
-    // Fallback only; the real value is read from AppSettings at manifest-build time (see
-    // DbSchemaVersion). Keep this aligned with AppSettingSeed's schema_version so it never drifts
-    // stale relative to the actual current schema (same class of issue as CR8).
-    private const string FallbackSchemaVersion = "2.15";
-
     public async Task<BackupResult> CreateAsync(string destinationPath, string passphrase, BackupOptions options, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -178,7 +173,7 @@ public sealed class BackupService(
             .Select(m => new PluginManifestSnapshot(m.Id, m.Version, true, false))
             .ToArray();
 
-        var schemaVersion = await DbSchemaVersion.ReadAsync(db, FallbackSchemaVersion, ct).ConfigureAwait(false);
+        var schemaVersion = await DbSchemaVersion.ReadAsync(db, DbSchemaVersion.OfThisBuild, ct).ConfigureAwait(false);
         return new BackupManifest(
             SchemaVersion: schemaVersion,
             AppVersion: appVersion,

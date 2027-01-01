@@ -187,8 +187,11 @@ public sealed class SyncServiceTests : IDisposable
         (await b.QueryAsync(db => db.HabitNodes.CountAsync())).Should().Be(0);
     }
 
-    [Fact]
-    public async Task NewerMajorFormatReportedAsNewerFormat()
+    /// <summary>Un dispositivo con un'altra versione dell'app nella stessa cartella: si dice quale va aggiornato, e il suo file non si tocca.</summary>
+    [Theory]
+    [InlineData("3.0", SyncPeerProblem.NewerFormat)]
+    [InlineData("1.1", SyncPeerProblem.OlderFormat)]
+    public async Task AnotherMajorFormatIsReportedAndItsFileIsLeftAlone(string version, SyncPeerProblem problem)
     {
         await using var a = await CreateNodeAsync("Fedora", _sharedFolder, joined: true, startMs: 1_000);
         await using var b = await CreateNodeAsync("Laptop", _sharedFolder, joined: true, startMs: 2_000);
@@ -208,17 +211,22 @@ public sealed class SyncServiceTests : IDisposable
                 manifest = await reader.ReadToEndAsync();
             entry.Delete();
             await using var writer = new StreamWriter(archive.CreateEntry("manifest.json").Open(), new UTF8Encoding(false));
-            await writer.WriteAsync(manifest.Replace($"\"format_version\":\"{SyncArchiveWriter.CurrentFormatVersion}\"", "\"format_version\":\"2.0\"", StringComparison.Ordinal));
+            await writer.WriteAsync(manifest.Replace($"\"format_version\":\"{SyncArchiveWriter.CurrentFormatVersion}\"", $"\"format_version\":\"{version}\"", StringComparison.Ordinal));
         }
 
         plainZip.Position = 0;
         await using (var encOut = File.Create(aFile))
             await a.Service.ReencryptAsync(plainZip, encOut, SharedPassphrase, CancellationToken.None);
 
+        var theirs = await File.ReadAllBytesAsync(aFile);
+        await b.EditAsync(2_100, db => db.Tags.Add(new Tag { Id = Guid.NewGuid(), Name = "mine" }));
+
         var result = await b.Service.RunAsync(CancellationToken.None);
 
-        result.Peers.Should().ContainSingle().Which.Problem.Should().Be(SyncPeerProblem.NewerFormat);
+        result.Peers.Should().ContainSingle().Which.Problem.Should().Be(problem);
+        result.OwnFileWritten.Should().BeTrue("il proprio file si scrive lo stesso");
         (await b.QueryAsync(db => db.HabitNodes.CountAsync())).Should().Be(0);
+        (await File.ReadAllBytesAsync(aFile)).Should().Equal(theirs);
     }
 
     [Fact]
