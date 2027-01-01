@@ -165,4 +165,18 @@ public sealed class HabitRecipeTests
             (timer, Noon.AddMinutes(-30).ToUnixTimeMilliseconds(), Noon.AddMinutes(-10).ToUnixTimeMilliseconds(), 300_000L));
         (target!.Id, target.TargetValue, target.MetricDefinitionId).Should().Be((goal, 42m, km.Id));
     }
+
+    [Fact]
+    public async Task A_chart_line_follows_its_field()
+    {
+        await using var fx = Fixture();
+        var km = Field.Number("Km");
+        var habit = await SeedAsync(fx, HabitRecipe.Measures("Corsa", km).AddTo);
+        var chart = new Chart { Id = Guid.NewGuid(), Name = "c" };
+        await SeedAsync(fx, db => { db.Charts.Add(chart); return db.AddChartLine(chart.Id, habit.Id, km.Id); });
+
+        var usage = await new MetricDefinitionService(fx.Factory, fx.Clock, NullLogger<MetricDefinitionService>.Instance, new RecordingEventBus()).GetUsageAsync(km.Id);
+
+        usage.ChartLines.Should().Be(1);
+    }
 }

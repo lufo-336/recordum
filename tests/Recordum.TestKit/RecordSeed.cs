@@ -58,9 +58,9 @@ public static class RecordSeed
     }
 
     /// <summary>Una nota libera.</summary>
-    public static Guid AddNote(this RecordumDbContext db, Guid habitId, DateTimeOffset at, string text, DateOnly? day = null)
+    public static Guid AddNote(this RecordumDbContext db, Guid habitId, DateTimeOffset at, string text, DateOnly? day = null, Guid? id = null)
     {
-        var note = new Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = text, TargetDate = day, CreatedAt = at.UtcDateTime };
+        var note = new Note { Id = id ?? Guid.NewGuid(), HabitNodeId = habitId, BodyMd = text, TargetDate = day, CreatedAt = at.UtcDateTime };
         db.Notes.Add(note);
         return note.Id;
     }
@@ -92,6 +92,14 @@ public static class RecordSeed
         change?.Invoke(goal);
         db.Goals.Add(goal);
         return goal.Id;
+    }
+
+    /// <summary>Una linea di un grafico; senza campo conta le volte.</summary>
+    public static Guid AddChartLine(this RecordumDbContext db, Guid chartId, Guid habitId, Guid? fieldId = null)
+    {
+        var line = new ChartSeries { Id = Guid.NewGuid(), ChartId = chartId, HabitNodeId = habitId, MetricDefinitionId = fieldId };
+        db.ChartSeries.Add(line);
+        return line.Id;
     }
 
     private static Completion Record(Guid habitId, DateTimeOffset at, RecordOptions options) => new()

@@ -12,7 +12,15 @@ public sealed partial class OldShapeGuardTests
 {
     private const int LinesNamingTheTypeInSource = 348;
     private const int LinesNamingTheTypeInTests = 1429;
-    private const int DirectWritesInDataTests = 495;
+    private const int DirectWritesInDataTests = 461;   // fuori dalle eccezioni qui sotto
+
+    /// <summary>I file in cui una riga si scrive a mano perché è <b>la riga</b> che si prova, non l'abitudine. Aggiungerne uno è una decisione.</summary>
+    private static readonly Dictionary<string, string> WritesItsOwnRows = new(StringComparer.Ordinal)
+    {
+        ["Schema/"] = "provano vincoli e cascate, riga per riga",
+        ["Mapping/"] = "provano come un'entità si scrive nelle colonne",
+        ["Fixtures/Sync/SyncSeed.cs"] = "una riga per ogni tabella che viaggia con «Unisci»",
+    };
 
     [GeneratedRegex(@"\bHabitType\b")]
     private static partial Regex NamesTheType();
@@ -33,7 +41,9 @@ public sealed partial class OldShapeGuardTests
 
     [Fact]
     public void Data_tests_write_less_and_less_by_hand() =>
-        Check(Count(Path.Combine("tests", "Recordum.Data.Tests"), WritesATable(), ".cs"), DirectWritesInDataTests, "una prova scrive nel database con HabitRecipe e RecordSeed");
+        Check([.. Count(Path.Combine("tests", "Recordum.Data.Tests"), WritesATable(), ".cs")
+                .Where(line => !WritesItsOwnRows.Keys.Any(k => line.StartsWith("tests/Recordum.Data.Tests/" + k, StringComparison.Ordinal)))],
+            DirectWritesInDataTests, "una prova scrive nel database con HabitRecipe e RecordSeed");
 
     private static void Check(IReadOnlyList<string> found, int allowed, string instead)
     {
