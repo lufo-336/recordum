@@ -1,13 +1,9 @@
 using System.Globalization;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Abstractions.Security;
-using Recordum.Data.Backup;
-using Recordum.Data.Interceptors;
 using Recordum.Data.Security;
 using Recordum.Data.Tests.Backup;
-using Recordum.Data.Tests.Fixtures;
 using Xunit;
 
 namespace Recordum.Data.Tests.Security;
@@ -44,24 +40,16 @@ public sealed class LegacyCipherDatabaseTests : IDisposable
         return (T)Convert.ChangeType(cmd.ExecuteScalar()!, typeof(T), CultureInfo.InvariantCulture);
     }
 
-    private static RecordumDbContext Context(string db) => new(new DbContextOptionsBuilder<RecordumDbContext>()
-        .UseSqlite($"Data Source={db}")
-        .UseSnakeCaseNamingConvention()
-        .AddInterceptors(new SqlCipherKeyConnectionInterceptor(new EncryptedDbFixture.FixedKeyProvider(CipherFixture.Key)))
-        .Options);
-
     [Fact]
-    public async Task A_database_made_by_the_sqlcipher_4_5_2_bundle_opens_with_the_same_content()
+    public void A_database_made_by_the_sqlcipher_4_5_2_bundle_opens_with_the_same_content()
     {
         var db = CopyFixture(CipherFixture.Clean);
-        using (var key = new KeyMaterial(CipherFixture.Key))
-        using (var conn = SqlCipherConnectionFactory.Open(db, key))
-            Scalar<string>(conn, "PRAGMA integrity_check").Should().Be("ok");
-        SqliteConnection.ClearAllPools();
+        using var key = new KeyMaterial(CipherFixture.Key);
+        using var conn = SqlCipherConnectionFactory.Open(db, key);
 
-        await using var ctx = Context(db);
-        (await DbSchemaVersion.ReadAsync(ctx, "", default)).Should().Be("2.19");
-        await RecbakReferenceSeed.AssertKnownValuesAsync(ctx);
+        Scalar<string>(conn, "PRAGMA integrity_check").Should().Be("ok");
+        Scalar<string>(conn, "SELECT value FROM app_settings WHERE key = 'schema_version'").Should().Be("2.19");
+        RecbakReferenceSeed.AssertKnownValuesOf2x(conn);
     }
 
     [Fact]

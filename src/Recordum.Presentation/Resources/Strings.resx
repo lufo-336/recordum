@@ -4631,4 +4631,7 @@ Details: {0}</value>
   <data name="Restore.Undo.PassphraseHint" xml:space="preserve">
     <value>The one you entered when you restored the backup.</value>
   </data>
+  <data name="Startup.Update.DataIsTrial" xml:space="preserve">
+    <value>The data on this device comes from a trial version. Recordum has changed and can't open it. Nothing was touched.</value>
+  </data>
 </root>

@@ -1,7 +1,5 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
@@ -18,6 +16,7 @@ using Recordum.Presentation.ViewModels.Export;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Recordum.Presentation.ViewModels.HabitEditor;
 using Recordum.Presentation.ViewModels.HabitScreen;
+using Recordum.TestKit;
 using Xunit.Abstractions;
 
 namespace Recordum.Presentation.Tests.Bootstrap;
@@ -292,7 +291,7 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
 
         await using var scope = provider.CreateAsyncScope();
         var settings = scope.ServiceProvider.GetRequiredService<IAppSettingService>();
-        Assert.Equal("2.23", await settings.GetAsync("schema_version"));       // MigrateAsync ha girato
+        Assert.Equal("3.0", await settings.GetAsync("schema_version"));       // MigrateAsync ha girato
         Assert.Equal("true", await settings.GetAsync("maintenance.retro_noon_backfill_done")); // il backfill R9 ha girato
         Assert.Equal(1, steps.Calls);                                          // gli step opzionali, una volta
 
@@ -306,33 +305,35 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
         }
     }
 
-    /// <summary>Un database usato con la versione prima ha già i trigger di «Unisci», e la 2.22 è la prima migrazione che
-    /// riscrive una riga che viaggia: l'aggiornamento deve partire lo stesso.</summary>
+    /// <summary>Un database già usato ha i trigger di «Unisci», e una migrazione può riscrivere una riga che viaggia: l'aggiornamento deve
+    /// partire lo stesso.</summary>
     [Fact]
     public async Task CoreInitializer_updates_a_database_of_the_previous_version_that_already_has_the_sync_triggers()
     {
         var options = Options();
         var key = new byte[KeyMaterial.LengthBytes];
         for (var i = 0; i < key.Length; i++) key[i] = (byte)(i + 1);
-        var services = new ServiceCollection();
-        services.AddRecordumCore(options);
-        services.AddShellDoubles(new FixedKeyProvider(key));
-        await using var provider = services.BuildServiceProvider();
-        var factory = provider.GetRequiredService<IDbContextFactory<Recordum.Data.RecordumDbContext>>();
-        await using (var db = await factory.CreateDbContextAsync())
+        ServiceProvider Provider(bool ahead)
         {
-            await db.GetService<IMigrator>().MigrateAsync("AttachmentOriginV221");
+            var services = new ServiceCollection();
+            services.AddRecordumCore(options);
+            services.AddShellDoubles(new FixedKeyProvider((byte[])key.Clone()));
+            if (ahead) services.ConfigureDbContext<Recordum.Data.RecordumDbContext>(b => b.UseMigrationsAhead());
+            return services.BuildServiceProvider();
+        }
+        await using (var today = Provider(ahead: false))
+        await using (var db = await today.GetRequiredService<IDbContextFactory<Recordum.Data.RecordumDbContext>>().CreateDbContextAsync())
+        {
+            await db.Database.MigrateAsync();
             await SyncTriggerInstaller.EnsureAsync(db, default);
-            Assert.Equal("2.21", await db.AppSettings.Where(s => s.Key == "schema_version").Select(s => s.Value).SingleAsync());
+            Assert.False(await db.HabitTemplates.AnyAsync(t => t.Name == MigrationAhead.RenamedTemplate));
         }
 
+        await using var provider = Provider(ahead: true);
         await provider.GetRequiredService<CoreInitializer>().InitializeAsync();
 
-        await using (var db = await factory.CreateDbContextAsync())
-        {
-            Assert.Equal("2.23", await db.AppSettings.Where(s => s.Key == "schema_version").Select(s => s.Value).SingleAsync());
-            Assert.Contains("\"rolling_days\":1", (await db.HabitTemplates.SingleAsync(t => t.Name == "Water intake")).PayloadJson, StringComparison.Ordinal);
-        }
+        await using (var db = await provider.GetRequiredService<IDbContextFactory<Recordum.Data.RecordumDbContext>>().CreateDbContextAsync())
+            Assert.True(await db.HabitTemplates.AnyAsync(t => t.Name == MigrationAhead.RenamedTemplate));
     }
 
     [Fact]

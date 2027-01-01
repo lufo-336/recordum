@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Models;
 
@@ -6,11 +5,7 @@ namespace Recordum.Data;
 
 public sealed class RecordumDbContext : DbContext
 {
-    public RecordumDbContext(DbContextOptions<RecordumDbContext> options) : base(options)
-    {
-        // Le migrazioni in SQL puro chiamano funzioni C# (SqliteFunctions): si registrano su ogni connessione.
-        if (Database.GetDbConnection() is SqliteConnection connection) SqliteFunctions.Register(connection);
-    }
+    public RecordumDbContext(DbContextOptions<RecordumDbContext> options) : base(options) { }
 
     public DbSet<HabitNode> HabitNodes => Set<HabitNode>();
     public DbSet<HabitConfig> HabitConfigs => Set<HabitConfig>();

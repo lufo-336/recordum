@@ -280,6 +280,7 @@ public sealed class SyncTriggerTests
     [Fact]
     public async Task NonTravellingSettingChangeLeavesNoTombstone()
     {
+        const long now = 1_800_000_000_000;   // dopo la data delle righe di partenza: un istante non torna mai indietro
         var clock = ClockAt(1_000);
         await using var fx = new DbFixture(clock);
         await using (var db = await fx.Factory.CreateDbContextAsync())
@@ -291,13 +292,13 @@ public sealed class SyncTriggerTests
             await db.Database.ExecuteSqlRawAsync("UPDATE app_settings SET updated_at_ms = 5;");
         }
 
-        clock.Set(DateTimeOffset.FromUnixTimeMilliseconds(2_000));
+        clock.Set(DateTimeOffset.FromUnixTimeMilliseconds(now));
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
             await db.Database.ExecuteSqlRawAsync("UPDATE app_settings SET value = value || '';");
             var ms = await db.AppSettings.AsNoTracking().ToDictionaryAsync(s => s.Key, s => s.UpdatedAtMs);
             ms["home.rows"].Should().Be(5, "una chiave locale non prende l'ora della sync");
-            ms["daily_reset_time"].Should().Be(2_000);
+            ms["daily_reset_time"].Should().Be(now);
 
             await db.AppSettings.Where(s => s.Key == "home.rows").ExecuteDeleteAsync();
             (await TombstonesAsync(fx.Factory)).Should().BeEmpty();
@@ -307,7 +308,7 @@ public sealed class SyncTriggerTests
 
         var stones = await TombstonesAsync(fx.Factory);
         stones.Should().ContainSingle();
-        (stones[0].Entity, stones[0].EntityId, stones[0].DeletedAtMs).Should().Be(("app_setting", "daily_reset_time", 2_000L));
+        (stones[0].Entity, stones[0].EntityId, stones[0].DeletedAtMs).Should().Be(("app_setting", "daily_reset_time", now));
     }
 
     [Fact]

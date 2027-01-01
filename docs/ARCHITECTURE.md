@@ -44,7 +44,7 @@ with every key in `Security/CipherPragmas`). Highlights:
 
 - **`RecordumDbContext`** with Fluent configurations. All cascade rules and indexes are declared
   **explicitly** — never left to EF defaults.
-- **Migrations** are the source of truth for the schema (currently **v2.23**). Add one with
+- **Migrations** are the source of truth for the schema (currently **v3.0**, a single `InitialSchema`; data of 1.x and 2.x, from the trial versions, is refused and never touched). Add one with
   `dotnet ef migrations add <Name> --project src/Recordum.Data --startup-project src/Recordum.Data`,
   and verify the generated SQL against the schema docs before applying. The generated
   `*.Designer.cs` / `*ModelSnapshot.cs` files are **never** hand-edited (a repo hook enforces this).

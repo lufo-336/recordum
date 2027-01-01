@@ -1,6 +1,5 @@
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Backup;
 using Recordum.Data.Security;
 using Recordum.Data.Tests.Fixtures;
@@ -19,7 +18,7 @@ public class CrossPlatformRestoreTests
     [InlineData("linux.recbak")]
     [InlineData("windows.recbak")]
     [InlineData("windows-v2.recbak")]
-    public async Task Reference_backup_restores_with_known_values(string file)
+    public async Task Reference_backup_restores_with_known_values_and_the_app_refuses_its_schema(string file)
     {
         var source = Path.Combine(AppContext.BaseDirectory, "Fixtures", "recbak", file);
         File.Exists(source).Should().BeTrue(
@@ -31,8 +30,10 @@ public class CrossPlatformRestoreTests
         {
             await fixture.NewRestoreService().RestoreAsync(source, S.Passphrase, new RestoreOptions(SkipSafetySnapshot: true));
 
-            await using var db = await fixture.DbFactory.CreateDbContextAsync();
-            await S.AssertKnownValuesAsync(db);
+            using (var key = await fixture.KeyProvider.GetKeyAsync())
+            using (var conn = SqlCipherConnectionFactory.Open(fixture.Options.DatabasePath, key))
+                S.AssertKnownValuesOf2x(conn);
+            await fixture.ShouldRefuseItsDatabaseAsTrialAsync();
         }
         finally { await fixture.DisposeAsync(); }
     }

@@ -1,0 +1,96 @@
+using FluentAssertions;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Recordum.Core.Enums;
+using Recordum.Core.Models;
+using Recordum.Data.Tests.Fixtures;
+using Recordum.TestKit;
+using Xunit;
+
+namespace Recordum.Data.Tests.Schema;
+
+/// <summary>Le regole che tiene il database, e non un servizio: un valore sbagliato non entra nemmeno da SQL.</summary>
+public sealed class ColumnRulesTests : IAsyncLifetime
+{
+    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private RecordumDbContext _db = null!;
+
+    public async Task InitializeAsync()
+    {
+        await _connection.OpenAsync();
+        _db = TestDbHelper.CreateFull(_connection);
+        await _db.Database.MigrateAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _db.DisposeAsync();
+        await _connection.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_habit_has_one_timer_at_a_time()
+    {
+        var habit = HabitRecipe.Tally("x").AddTo(_db);
+        _db.AddRunningTimer(habit.Id, DateTimeOffset.UnixEpoch);
+        await _db.SaveChangesAsync();
+        _db.AddRunningTimer(habit.Id, DateTimeOffset.UnixEpoch.AddHours(1));
+
+        await _db.Invoking(d => d.SaveChangesAsync()).Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Fact]
+    public async Task A_note_is_a_quick_one_unless_it_says_otherwise()
+    {
+        var habit = HabitRecipe.Written("j").AddTo(_db);
+        var note = new Note { Id = Guid.NewGuid(), HabitNodeId = habit.Id, BodyMd = "y" };
+        _db.Notes.Add(note);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        (await _db.Notes.SingleAsync(n => n.Id == note.Id)).Category.Should().Be(NoteCategory.Veloce);
+    }
+
+    [Theory]
+    [InlineData("notes", "UPDATE notes SET category = 'Bogus'")]
+    [InlineData("habit_configs", "UPDATE habit_configs SET repeatable = 2")]
+    public async Task A_value_outside_the_rule_does_not_enter(string table, string sql)
+    {
+        var habit = HabitRecipe.Tally("x").Configure(_ => { }).AddTo(_db);
+        _db.AddNote(habit.Id, DateTimeOffset.UnixEpoch, "y");
+        await _db.SaveChangesAsync();
+
+        await using var command = _connection.CreateCommand();
+#pragma warning disable CA2100 // SQL delle prove, tutto scritto qui
+        command.CommandText = sql;
+#pragma warning restore CA2100
+
+        (await command.Invoking(c => c.ExecuteNonQueryAsync()).Should().ThrowAsync<SqliteException>(table)).Which.Message.Should().Contain("CHECK");
+    }
+
+    [Fact]
+    public async Task A_new_habit_is_not_pinned_and_a_new_goal_of_a_group_counts_all_its_habits()
+    {
+        var group = HabitRecipe.Group("g").AddTo(_db);
+        _db.AddGoal(group.Id, 20m);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        (await _db.HabitNodes.SingleAsync()).PinScope.Should().Be(PinScope.None);
+        var goal = await _db.Goals.SingleAsync();
+        (goal.CountedHabitsJson, goal.RequiredCount).Should().Be((null, null), "vuol dire «tutte»");
+    }
+
+    /// <summary>«Unisci» trova queste righe con la chiave, non cercandole.</summary>
+    [Theory]
+    [InlineData("sync_tombstone", "entity,entity_id")]
+    [InlineData("sync_base", "peer_device_id,entity,entity_id")]
+    public async Task The_tables_of_the_merge_have_their_key(string table, string key)
+    {
+        await using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT group_concat(name) FROM (SELECT name FROM pragma_table_info($table) WHERE pk > 0 ORDER BY pk)";
+        command.Parameters.AddWithValue("$table", table);
+
+        (await command.ExecuteScalarAsync()).Should().Be(key);
+    }
+}

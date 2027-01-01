@@ -10,6 +10,10 @@ internal static class SchemaVersionGuard
     /// <summary>True if <paramref name="candidate"/> is a strictly newer schema than <paramref name="current"/>.</summary>
     public static bool IsNewer(string candidate, string current) => Compare(candidate, current) > 0;
 
+    /// <summary>Lo schema di una versione di prova, di prima che le abitudini fossero fatte di elementi (3.0): non si aggiorna e non si ripristina. Uno che non si
+    /// legge non è di prova, è guasto.</summary>
+    public static bool IsTrial(string schema) => Parse(schema).Major is 1 or 2;
+
     internal static int Compare(string a, string b)
     {
         var (aMaj, aMin) = Parse(a);

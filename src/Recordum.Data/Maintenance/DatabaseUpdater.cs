@@ -30,15 +30,15 @@ public sealed partial class DatabaseUpdater(
     private const int KeptCopies = 2;
 
     /// <summary>Se c'è un database di una versione precedente. Uno che non c'è ancora si crea, non si aggiorna.</summary>
-    /// <exception cref="DatabaseUpdateException">I dati sono di una versione più recente.</exception>
+    /// <exception cref="DatabaseUpdateException">I dati sono di una versione più recente, o di una di prova.</exception>
     public async Task<bool> IsNeededAsync(CancellationToken ct = default)
     {
         var (complete, schema) = await ReadAsync(paths.DatabasePath, ct).ConfigureAwait(false);
         return !complete && schema is not null;
     }
 
-    /// <exception cref="DatabaseUpdateException">L'aggiornamento non è riuscito, o i dati sono di una versione più recente; il database è quello
-    /// di prima.</exception>
+    /// <exception cref="DatabaseUpdateException">L'aggiornamento non è riuscito, o i dati sono di una versione più recente o di una di prova; il database
+    /// è quello di prima.</exception>
     public async Task RunAsync(CancellationToken ct = default)
     {
         var live = paths.DatabasePath;
@@ -104,6 +104,8 @@ public sealed partial class DatabaseUpdater(
         var schema = await ReadSchemaAsync(db, ct).ConfigureAwait(false);
         if (SchemaVersionGuard.IsNewer(schema, DbSchemaVersion.OfThisBuild))
             throw new DatabaseUpdateException($"The data is at schema {schema}, newer than {DbSchemaVersion.OfThisBuild}.", isNewer: true);
+        if (SchemaVersionGuard.IsTrial(schema))
+            throw new DatabaseUpdateException($"The data is at schema {schema}, from a trial version.", isTrial: true);
 
         return known.IsSubsetOf(applied) ? (true, null) : (false, schema);
     }

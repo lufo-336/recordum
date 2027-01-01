@@ -2,10 +2,9 @@
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
+#pragma warning disable CA1825, CA1861
 
 #pragma warning disable CA1814 // Prefer jagged arrays over multidimensional
-#pragma warning disable CA1861 // Prefer static readonly fields
-#pragma warning disable CA1825 // Avoid zero-length array allocations
 
 namespace Recordum.Data.Migrations
 {
@@ -21,11 +20,31 @@ namespace Recordum.Data.Migrations
                 {
                     key = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
                     value = table.Column<string>(type: "TEXT", nullable: false),
-                    updated_at = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_app_settings", x => x.key);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "backup_log",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    kind = table.Column<string>(type: "TEXT", nullable: false),
+                    path = table.Column<string>(type: "TEXT", nullable: false),
+                    size_bytes = table.Column<long>(type: "INTEGER", nullable: false),
+                    schema_version = table.Column<string>(type: "TEXT", nullable: false),
+                    app_version = table.Column<string>(type: "TEXT", nullable: false),
+                    notes = table.Column<string>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_backup_log", x => x.id);
+                    table.CheckConstraint("ck_backup_log_kind", "kind IN ('Manual','Auto','PreRestore')");
                 });
 
             migrationBuilder.CreateTable(
@@ -80,12 +99,13 @@ namespace Recordum.Data.Migrations
                     icon = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
                     sort_order = table.Column<int>(type: "INTEGER", nullable: false),
                     is_archived = table.Column<bool>(type: "INTEGER", nullable: false),
-                    is_pinned = table.Column<bool>(type: "INTEGER", nullable: false),
+                    pin_scope = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false, defaultValue: "None"),
                     priority = table.Column<int>(type: "INTEGER", nullable: false),
                     is_locked = table.Column<bool>(type: "INTEGER", nullable: false),
                     ai_data_sharing = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
                     reset_time = table.Column<TimeOnly>(type: "TEXT", nullable: true),
                     created_by_plugin_id = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    ui_prefs_json = table.Column<string>(type: "TEXT", nullable: true),
                     created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                     updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                     updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false),
@@ -98,6 +118,7 @@ namespace Recordum.Data.Migrations
                     table.CheckConstraint("ck_habit_node_group_has_no_habit_type", "(node_type = 'Habit' AND habit_type IS NOT NULL) OR (node_type = 'Group' AND habit_type IS NULL)");
                     table.CheckConstraint("ck_habit_node_habit_type", "habit_type IS NULL OR habit_type IN ('Action','Counter','Resistance','Journal','State')");
                     table.CheckConstraint("ck_habit_node_node_type", "node_type IN ('Habit','Group')");
+                    table.CheckConstraint("ck_habit_node_pin_scope", "pin_scope IN ('None','Local','Global')");
                     table.ForeignKey(
                         name: "fk_habit_nodes_habit_nodes_parent_id",
                         column: x => x.parent_id,
@@ -135,13 +156,43 @@ namespace Recordum.Data.Migrations
                     name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
                     min_value = table.Column<int>(type: "INTEGER", nullable: false),
                     max_value = table.Column<int>(type: "INTEGER", nullable: false),
-                    labels_json = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: false),
+                    precision = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false, defaultValue: "Integer"),
                     is_official = table.Column<bool>(type: "INTEGER", nullable: false),
-                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_scale_templates", x => x.id);
+                    table.CheckConstraint("ck_scale_templates_precision", "precision IN ('Integer','Decimal')");
+                });
+
+            migrationBuilder.CreateTable(
+                name: "sync_base",
+                columns: table => new
+                {
+                    peer_device_id = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    entity = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
+                    entity_id = table.Column<string>(type: "TEXT", nullable: false),
+                    row_json = table.Column<string>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_sync_base", x => new { x.peer_device_id, x.entity, x.entity_id });
+                });
+
+            migrationBuilder.CreateTable(
+                name: "sync_field_ms",
+                columns: table => new
+                {
+                    entity = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
+                    entity_id = table.Column<string>(type: "TEXT", nullable: false),
+                    field = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
+                    ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_sync_field_ms", x => new { x.entity, x.entity_id, x.field });
                 });
 
             migrationBuilder.CreateTable(
@@ -160,13 +211,29 @@ namespace Recordum.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "sync_tombstone",
+                columns: table => new
+                {
+                    entity = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
+                    entity_id = table.Column<string>(type: "TEXT", nullable: false),
+                    deleted_at_ms = table.Column<long>(type: "INTEGER", nullable: false),
+                    device_id = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    alias_of = table.Column<string>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_sync_tombstone", x => new { x.entity, x.entity_id });
+                });
+
+            migrationBuilder.CreateTable(
                 name: "tags",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "TEXT", nullable: false),
                     name = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false, collation: "NOCASE"),
                     color = table.Column<string>(type: "TEXT", maxLength: 7, nullable: true),
-                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -182,7 +249,8 @@ namespace Recordum.Data.Migrations
                     name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
                     symbol = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
                     is_official = table.Column<bool>(type: "INTEGER", nullable: false),
-                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -210,6 +278,56 @@ namespace Recordum.Data.Migrations
                         principalTable: "export_templates",
                         principalColumn: "id",
                         onDelete: ReferentialAction.SetNull);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "abstinence_period",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    started_at_ms = table.Column<long>(type: "INTEGER", nullable: false),
+                    ended_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_abstinence_period", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_abstinence_period_habit_nodes_habit_node_id",
+                        column: x => x.habit_node_id,
+                        principalTable: "habit_nodes",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "active_timer",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    started_at_ms = table.Column<long>(type: "INTEGER", nullable: false),
+                    timer_mode = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    segment_index = table.Column<int>(type: "INTEGER", nullable: true),
+                    paused_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
+                    accumulated_paused_ms = table.Column<long>(type: "INTEGER", nullable: false, defaultValue: 0L),
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_active_timer", x => x.id);
+                    table.CheckConstraint("ck_active_timer_mode", "timer_mode IN ('Stopwatch','Countdown','Primary','Session')");
+                    table.ForeignKey(
+                        name: "fk_active_timer_habit_nodes_habit_node_id",
+                        column: x => x.habit_node_id,
+                        principalTable: "habit_nodes",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -252,7 +370,9 @@ namespace Recordum.Data.Migrations
                     ended_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
                     duration_seconds = table.Column<int>(type: "INTEGER", nullable: true),
                     notes = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: true),
-                    is_retroactive = table.Column<bool>(type: "INTEGER", nullable: false)
+                    last_edited_device_name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    is_retroactive = table.Column<bool>(type: "INTEGER", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -287,7 +407,11 @@ namespace Recordum.Data.Migrations
                     timer_auto_prompt = table.Column<bool>(type: "INTEGER", nullable: false),
                     rest_timer_seconds = table.Column<int>(type: "INTEGER", nullable: true),
                     session_base_timer = table.Column<bool>(type: "INTEGER", nullable: false),
-                    session_countdown_seconds = table.Column<int>(type: "INTEGER", nullable: true)
+                    session_countdown_seconds = table.Column<int>(type: "INTEGER", nullable: true),
+                    session_repeat_count = table.Column<int>(type: "INTEGER", nullable: true),
+                    repeatable = table.Column<bool>(type: "INTEGER", nullable: false),
+                    series_labels_json = table.Column<string>(type: "TEXT", nullable: true),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -321,8 +445,13 @@ namespace Recordum.Data.Migrations
                     rest_timer_seconds = table.Column<int>(type: "INTEGER", nullable: true),
                     session_base_timer = table.Column<bool>(type: "INTEGER", nullable: false),
                     session_countdown_seconds = table.Column<int>(type: "INTEGER", nullable: true),
+                    session_repeat_count = table.Column<int>(type: "INTEGER", nullable: true),
+                    note_marker_color = table.Column<string>(type: "TEXT", maxLength: 7, nullable: true),
                     quick_complete = table.Column<bool>(type: "INTEGER", nullable: false),
                     ai_data_sharing = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    streak_broken_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    repeatable = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: false),
+                    series_labels_json = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true),
                     created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                     updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                     updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
@@ -330,6 +459,7 @@ namespace Recordum.Data.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_habit_configs", x => x.id);
+                    table.CheckConstraint("ck_habit_config_repeatable", "repeatable IN (0,1)");
                     table.ForeignKey(
                         name: "fk_habit_configs_habit_nodes_habit_node_id",
                         column: x => x.habit_node_id,
@@ -344,14 +474,19 @@ namespace Recordum.Data.Migrations
                 {
                     id = table.Column<Guid>(type: "TEXT", nullable: false),
                     habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    category = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false, defaultValue: "Veloce"),
+                    completion_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     body_md = table.Column<string>(type: "TEXT", nullable: false),
+                    last_edited_device_name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
                     is_sensitive = table.Column<bool>(type: "INTEGER", nullable: false),
+                    target_date = table.Column<DateOnly>(type: "TEXT", nullable: true),
                     created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                     updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_notes", x => x.id);
+                    table.CheckConstraint("ck_note_category", "category IN ('Diario','Veloce')");
                     table.ForeignKey(
                         name: "fk_notes_habit_nodes_habit_node_id",
                         column: x => x.habit_node_id,
@@ -369,7 +504,8 @@ namespace Recordum.Data.Migrations
                     notify_type = table.Column<string>(type: "TEXT", maxLength: 32, nullable: false),
                     notify_time = table.Column<TimeOnly>(type: "TEXT", nullable: true),
                     is_enabled = table.Column<bool>(type: "INTEGER", nullable: false),
-                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -391,7 +527,9 @@ namespace Recordum.Data.Migrations
                     name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
                     color = table.Column<string>(type: "TEXT", maxLength: 7, nullable: true),
                     sort_order = table.Column<int>(type: "INTEGER", nullable: false),
-                    is_rest = table.Column<bool>(type: "INTEGER", nullable: false)
+                    is_rest = table.Column<bool>(type: "INTEGER", nullable: false),
+                    duration_seconds = table.Column<int>(type: "INTEGER", nullable: true),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -413,7 +551,8 @@ namespace Recordum.Data.Migrations
                     pause_from = table.Column<DateOnly>(type: "TEXT", nullable: false),
                     pause_to = table.Column<DateOnly>(type: "TEXT", nullable: false),
                     reason = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
-                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -433,7 +572,8 @@ namespace Recordum.Data.Migrations
                 {
                     habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
                     tag_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -453,6 +593,35 @@ namespace Recordum.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "scale_anchors",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    scale_template_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    value = table.Column<int>(type: "INTEGER", nullable: false),
+                    label = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    tag_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_scale_anchors", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_scale_anchors_scale_templates_scale_template_id",
+                        column: x => x.scale_template_id,
+                        principalTable: "scale_templates",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "fk_scale_anchors_tags_tag_id",
+                        column: x => x.tag_id,
+                        principalTable: "tags",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.SetNull);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "metric_definitions",
                 columns: table => new
                 {
@@ -462,8 +631,8 @@ namespace Recordum.Data.Migrations
                     type = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
                     unit_of_measure_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     scale_template_id = table.Column<Guid>(type: "TEXT", nullable: true),
-                    labels_json = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
-                    sort_order = table.Column<int>(type: "INTEGER", nullable: false)
+                    sort_order = table.Column<int>(type: "INTEGER", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -489,33 +658,80 @@ namespace Recordum.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "attachments",
+                name: "attachment",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    completion_id = table.Column<Guid>(type: "TEXT", nullable: true),
-                    note_id = table.Column<Guid>(type: "TEXT", nullable: true),
-                    file_path = table.Column<string>(type: "TEXT", maxLength: 500, nullable: false),
-                    mime_type = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
-                    caption = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
-                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    note_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    filename = table.Column<string>(type: "TEXT", nullable: false),
+                    mime_type = table.Column<string>(type: "TEXT", nullable: false),
+                    file_size_bytes = table.Column<long>(type: "INTEGER", nullable: false),
+                    content = table.Column<byte[]>(type: "BLOB", nullable: true),
+                    thumbnail = table.Column<byte[]>(type: "BLOB", nullable: true),
+                    is_missing = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: false),
+                    origin_device_name = table.Column<string>(type: "TEXT", nullable: true),
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("pk_attachments", x => x.id);
-                    table.CheckConstraint("ck_attachment_exactly_one_parent", "(completion_id IS NOT NULL OR note_id IS NOT NULL) AND NOT (completion_id IS NOT NULL AND note_id IS NOT NULL)");
+                    table.PrimaryKey("pk_attachment", x => x.id);
+                    table.CheckConstraint("ck_attachment_size", "file_size_bytes >= 0");
                     table.ForeignKey(
-                        name: "fk_attachments_completions_completion_id",
-                        column: x => x.completion_id,
-                        principalTable: "completions",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "fk_attachments_notes_note_id",
+                        name: "fk_attachment_note_id",
                         column: x => x.note_id,
                         principalTable: "notes",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "note_histories",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    note_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    body_md = table.Column<string>(type: "TEXT", nullable: false),
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_note_histories", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_note_histories_notes_note_id",
+                        column: x => x.note_id,
+                        principalTable: "notes",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "note_tag",
+                columns: table => new
+                {
+                    note_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    tag_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    source = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_note_tag", x => new { x.note_id, x.tag_id, x.source });
+                    table.CheckConstraint("ck_note_tag_source", "source IN ('Inline','Property')");
+                    table.ForeignKey(
+                        name: "fk_note_tag_note_id",
+                        column: x => x.note_id,
+                        principalTable: "notes",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "fk_note_tag_tag_id",
+                        column: x => x.tag_id,
+                        principalTable: "tags",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -532,7 +748,8 @@ namespace Recordum.Data.Migrations
                     ended_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
                     duration_seconds = table.Column<int>(type: "INTEGER", nullable: true),
                     is_manual_edit = table.Column<bool>(type: "INTEGER", nullable: false),
-                    note = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true)
+                    note = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -561,7 +778,8 @@ namespace Recordum.Data.Migrations
                     metric_definition_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     label = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
                     color = table.Column<string>(type: "TEXT", maxLength: 7, nullable: true),
-                    sort_order = table.Column<int>(type: "INTEGER", nullable: false)
+                    sort_order = table.Column<int>(type: "INTEGER", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -599,9 +817,12 @@ namespace Recordum.Data.Migrations
                     period_start = table.Column<DateOnly>(type: "TEXT", nullable: true),
                     period_end = table.Column<DateOnly>(type: "TEXT", nullable: true),
                     rolling_days = table.Column<int>(type: "INTEGER", nullable: true),
+                    counted_habits_json = table.Column<string>(type: "TEXT", nullable: true),
+                    required_count = table.Column<int>(type: "INTEGER", nullable: true),
                     is_closed = table.Column<bool>(type: "INTEGER", nullable: false),
                     created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    closed_at = table.Column<DateTime>(type: "TEXT", nullable: true)
+                    closed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -634,7 +855,8 @@ namespace Recordum.Data.Migrations
                     value_integer = table.Column<long>(type: "INTEGER", nullable: true),
                     value_decimal = table.Column<decimal>(type: "TEXT", precision: 18, scale: 6, nullable: true),
                     value_seconds = table.Column<int>(type: "INTEGER", nullable: true),
-                    value_text = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true)
+                    value_text = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -661,22 +883,27 @@ namespace Recordum.Data.Migrations
 
             migrationBuilder.InsertData(
                 table: "app_settings",
-                columns: new[] { "key", "updated_at", "value" },
+                columns: new[] { "key", "updated_at", "updated_at_ms", "value" },
                 values: new object[,]
                 {
-                    { "ai_default_sharing", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "none" },
-                    { "ai_mode", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "disabled" },
-                    { "app_lock_enabled", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "false" },
-                    { "app_lock_type", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "pin" },
-                    { "daily_reset_time", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "00:00" },
-                    { "inactivity_timeout_minutes", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "5" },
-                    { "language", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "en" },
-                    { "monthly_summary_day", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "1" },
-                    { "monthly_summary_time", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "09:00" },
-                    { "notifications_enabled", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "true" },
-                    { "onboarding_complete", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "false" },
-                    { "schema_version", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "2.3" },
-                    { "theme", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "system" }
+                    { "ai_default_sharing", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "none" },
+                    { "ai_mode", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "disabled" },
+                    { "app_lock_enabled", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "false" },
+                    { "app_lock_type", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "pin" },
+                    { "backup.auto.enabled", new DateTime(2026, 5, 28, 0, 0, 0, 0, DateTimeKind.Utc), 1779926400000L, "true" },
+                    { "backup.auto.frequency_days", new DateTime(2026, 5, 28, 0, 0, 0, 0, DateTimeKind.Utc), 1779926400000L, "7" },
+                    { "backup.auto.last_run_utc", new DateTime(2026, 5, 28, 0, 0, 0, 0, DateTimeKind.Utc), 1779926400000L, "" },
+                    { "backup.auto.path", new DateTime(2026, 5, 28, 0, 0, 0, 0, DateTimeKind.Utc), 1779926400000L, "" },
+                    { "backup.auto.retention_count", new DateTime(2026, 5, 28, 0, 0, 0, 0, DateTimeKind.Utc), 1779926400000L, "8" },
+                    { "daily_reset_time", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "00:00" },
+                    { "inactivity_timeout_minutes", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "5" },
+                    { "language", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "en" },
+                    { "monthly_summary_day", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "1" },
+                    { "monthly_summary_time", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "09:00" },
+                    { "notifications_enabled", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "true" },
+                    { "onboarding_complete", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "false" },
+                    { "schema_version", new DateTime(2027, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), 1798761600000L, "3.0" },
+                    { "theme", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L, "system" }
                 });
 
             migrationBuilder.InsertData(
@@ -696,49 +923,114 @@ namespace Recordum.Data.Migrations
                 values: new object[,]
                 {
                     { new Guid("00000003-0000-0000-0000-000000000001"), "Daily routines", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "A daily action habit to anchor your morning routine.", true, "Morning routine", "{\"node\":{\"name\":\"Morning routine\",\"node_type\":\"Habit\",\"habit_type\":\"Action\",\"color\":\"#f5a623\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[],\"segments\":[]}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L },
-                    { new Guid("00000003-0000-0000-0000-000000000002"), "Fitness", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "Session-mode habit for logging gym workouts with Work/Rest segments.", true, "Workout log", "{\"node\":{\"name\":\"Workout log\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#e85d4a\"},\"config\":{\"schedule_type\":\"SpecificDays\",\"streak_mode\":\"Weekly\",\"streak_recovery\":\"None\",\"has_integrated_timer\":true,\"timer_mode\":\"Session\"},\"metrics\":[{\"name\":\"Duration\",\"type\":\"Seconds\"},{\"name\":\"Reps\",\"type\":\"Integer\"},{\"name\":\"Weight\",\"type\":\"Decimal\"}],\"segments\":[{\"name\":\"Work\",\"is_rest\":false,\"sort_order\":0},{\"name\":\"Rest\",\"is_rest\":true,\"sort_order\":1}]}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L },
-                    { new Guid("00000003-0000-0000-0000-000000000003"), "Daily routines", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "A free-form Markdown journal entry, one per day.", true, "Daily journal", "{\"node\":{\"name\":\"Daily journal\",\"node_type\":\"Habit\",\"habit_type\":\"Journal\",\"color\":\"#4a90e2\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[],\"segments\":[]}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L },
-                    { new Guid("00000003-0000-0000-0000-000000000004"), "Health", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "Track daily water consumption in litres with a 2L goal.", true, "Water intake", "{\"node\":{\"name\":\"Water intake\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#5bc8f5\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Amount\",\"type\":\"Decimal\",\"unit\":\"l\"}],\"segments\":[],\"goal\":{\"target\":2,\"unit\":\"l\",\"period_type\":\"Open\"}}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L },
-                    { new Guid("00000003-0000-0000-0000-000000000005"), "Health", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "Log hours slept and subjective sleep quality each morning.", true, "Sleep tracker", "{\"node\":{\"name\":\"Sleep tracker\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#7b68ee\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Hours slept\",\"type\":\"Decimal\",\"unit\":\"hours\"},{\"name\":\"Sleep quality\",\"type\":\"Integer\",\"scale_code\":\"sleep-quality\"}],\"segments\":[]}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L },
+                    { new Guid("00000003-0000-0000-0000-000000000002"), "Fitness", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "Session-mode habit for logging gym workouts with Work/Rest segments.", true, "Workout log", "{\"node\":{\"name\":\"Workout log\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#e85d4a\"},\"config\":{\"schedule_type\":\"WeeklyX\",\"schedule_weekly_target\":3,\"streak_mode\":\"Weekly\",\"streak_recovery\":\"None\",\"has_integrated_timer\":true,\"timer_mode\":\"Session\"},\"metrics\":[{\"name\":\"Duration\",\"type\":\"Seconds\",\"unit\":\"minutes\"},{\"name\":\"Reps\",\"type\":\"Integer\"},{\"name\":\"Weight\",\"type\":\"Decimal\"}],\"segments\":[{\"name\":\"Work\",\"is_rest\":false,\"sort_order\":0},{\"name\":\"Rest\",\"is_rest\":true,\"sort_order\":1}]}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L },
+                    { new Guid("00000003-0000-0000-0000-000000000003"), "Daily routines", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "A free-form Markdown journal entry, one per day.", true, "Daily journal", "{\"node\":{\"name\":\"Daily journal\",\"node_type\":\"Habit\",\"habit_type\":\"Journal\",\"color\":\"#4a90e2\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"ui_prefs\":{\"journal_gesture\":\"Diary\"},\"metrics\":[],\"segments\":[]}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L },
+                    { new Guid("00000003-0000-0000-0000-000000000004"), "Health", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "Track daily water consumption in litres with a 2L goal.", true, "Water intake", "{\"node\":{\"name\":\"Water intake\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#5bc8f5\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Amount\",\"type\":\"Decimal\",\"unit\":\"l\"}],\"segments\":[],\"goal\":{\"target\":2,\"unit\":\"l\",\"period_type\":\"Rolling\",\"rolling_days\":1}}", new DateTime(2026, 12, 22, 0, 0, 0, 0, DateTimeKind.Utc), 1797897600000L },
+                    { new Guid("00000003-0000-0000-0000-000000000005"), "Health", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "Log hours slept and subjective sleep quality each morning.", true, "Sleep tracker", "{\"node\":{\"name\":\"Sleep tracker\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#7b68ee\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\",\"repeatable\":true,\"series_labels\":[\"Night\",\"Nap\"]},\"metrics\":[{\"name\":\"Hours slept\",\"type\":\"Decimal\",\"unit\":\"hours\"},{\"name\":\"Sleep quality\",\"type\":\"Integer\",\"scale_code\":\"sleep-quality\"}],\"segments\":[]}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L },
                     { new Guid("00000003-0000-0000-0000-000000000006"), "Health", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "Resistance habit that tracks abstinence time since last cigarette.", true, "Stop smoking", "{\"node\":{\"name\":\"Stop smoking\",\"node_type\":\"Habit\",\"habit_type\":\"Resistance\",\"color\":\"#27ae60\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"None\"},\"metrics\":[],\"segments\":[]}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L },
                     { new Guid("00000003-0000-0000-0000-000000000007"), "Wellbeing", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "Daily mood state on a 1–5 labelled scale.", true, "Mood tracker", "{\"node\":{\"name\":\"Mood tracker\",\"node_type\":\"Habit\",\"habit_type\":\"State\",\"color\":\"#f39c12\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Mood\",\"type\":\"Integer\",\"scale_code\":\"mood-5\"}],\"segments\":[]}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L },
-                    { new Guid("00000003-0000-0000-0000-000000000008"), "Health", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "Log meals with multi-series entries (food name, grams, calories).", true, "Food diary", "{\"node\":{\"name\":\"Food diary\",\"node_type\":\"Habit\",\"habit_type\":\"Journal\",\"color\":\"#e67e22\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Food name\",\"type\":\"Text\"},{\"name\":\"Grams\",\"type\":\"Decimal\",\"unit\":\"g\"},{\"name\":\"Calories\",\"type\":\"Decimal\",\"unit\":\"kcal\"}],\"segments\":[]}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L }
+                    { new Guid("00000003-0000-0000-0000-000000000008"), "Health", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), null, "Log each meal in seconds: a short note and a photo, as many times a day as you eat.", true, "Food diary", "{\"node\":{\"name\":\"Food diary\",\"node_type\":\"Habit\",\"habit_type\":\"Journal\",\"color\":\"#e67e22\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"ui_prefs\":{\"journal_gesture\":\"QuickNote\"},\"metrics\":[],\"segments\":[]}", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), 1778716800000L }
                 });
 
             migrationBuilder.InsertData(
                 table: "scale_templates",
-                columns: new[] { "id", "code", "created_at", "is_official", "labels_json", "max_value", "min_value", "name" },
+                columns: new[] { "id", "code", "created_at", "is_official", "max_value", "min_value", "name", "updated_at_ms" },
                 values: new object[,]
                 {
-                    { new Guid("00000002-0000-0000-0000-000000000001"), "bristol", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "[\"Hard pellets\",\"Lumpy sausage\",\"Cracked sausage\",\"Smooth sausage\",\"Soft blobs\",\"Mushy\",\"Liquid\"]", 7, 1, "Bristol Stool Scale" },
-                    { new Guid("00000002-0000-0000-0000-000000000002"), "mayo-rectal-bleeding", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "[\"No bleeding\",\"Streaks on tissue\",\"Visible blood with stool\",\"Bleeding without stool\"]", 3, 0, "Mayo Rectal Bleeding Score" },
-                    { new Guid("00000002-0000-0000-0000-000000000003"), "nrs-pain", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "[\"No pain\",\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"Worst pain\"]", 10, 0, "NRS Pain Scale" },
-                    { new Guid("00000002-0000-0000-0000-000000000004"), "likert-5", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "[\"Strongly disagree\",\"Disagree\",\"Neutral\",\"Agree\",\"Strongly agree\"]", 5, 1, "Likert Scale (1–5)" },
-                    { new Guid("00000002-0000-0000-0000-000000000005"), "sleep-quality", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "[\"Very poor\",\"Poor\",\"Fair\",\"Good\",\"Excellent\"]", 5, 1, "Sleep Quality (1–5)" },
-                    { new Guid("00000002-0000-0000-0000-000000000006"), "stress-10", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "[\"Calm\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"Overwhelmed\"]", 10, 1, "Stress Level (1–10)" },
-                    { new Guid("00000002-0000-0000-0000-000000000007"), "mood-5", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "[\"Very low\",\"Low\",\"Neutral\",\"Good\",\"Very good\"]", 5, 1, "Mood Scale (1–5)" }
+                    { new Guid("00000002-0000-0000-0000-000000000001"), "bristol", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, 7, 1, "Bristol Stool Scale", 1778716800000L },
+                    { new Guid("00000002-0000-0000-0000-000000000002"), "mayo-rectal-bleeding", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, 3, 0, "Mayo Rectal Bleeding Score", 1778716800000L },
+                    { new Guid("00000002-0000-0000-0000-000000000003"), "nrs-pain", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, 10, 0, "NRS Pain Scale", 1778716800000L },
+                    { new Guid("00000002-0000-0000-0000-000000000004"), "likert-5", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, 5, 1, "Likert Scale (1–5)", 1778716800000L },
+                    { new Guid("00000002-0000-0000-0000-000000000005"), "sleep-quality", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, 5, 1, "Sleep Quality (1–5)", 1778716800000L },
+                    { new Guid("00000002-0000-0000-0000-000000000006"), "stress-10", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, 10, 1, "Stress Level (1–10)", 1778716800000L },
+                    { new Guid("00000002-0000-0000-0000-000000000007"), "mood-5", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, 5, 1, "Mood Scale (1–5)", 1778716800000L }
                 });
 
             migrationBuilder.InsertData(
                 table: "units_of_measure",
-                columns: new[] { "id", "code", "created_at", "is_official", "name", "symbol" },
+                columns: new[] { "id", "code", "created_at", "is_official", "name", "symbol", "updated_at_ms" },
                 values: new object[,]
                 {
-                    { new Guid("00000001-0000-0000-0000-000000000001"), "km", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilometre", "km" },
-                    { new Guid("00000001-0000-0000-0000-000000000002"), "m", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Metre", "m" },
-                    { new Guid("00000001-0000-0000-0000-000000000003"), "kg", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilogram", "kg" },
-                    { new Guid("00000001-0000-0000-0000-000000000004"), "g", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Gram", "g" },
-                    { new Guid("00000001-0000-0000-0000-000000000005"), "ml", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Millilitre", "ml" },
-                    { new Guid("00000001-0000-0000-0000-000000000006"), "l", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Litre", "l" },
-                    { new Guid("00000001-0000-0000-0000-000000000007"), "kcal", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilocalorie", "kcal" },
-                    { new Guid("00000001-0000-0000-0000-000000000008"), "steps", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Steps", null },
-                    { new Guid("00000001-0000-0000-0000-000000000009"), "hours", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Hours", "h" },
-                    { new Guid("00000001-0000-0000-0000-000000000010"), "minutes", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Minutes", "min" },
-                    { new Guid("00000001-0000-0000-0000-000000000011"), "seconds", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Seconds", "s" },
-                    { new Guid("00000001-0000-0000-0000-000000000012"), "pages", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Pages", null },
-                    { new Guid("00000001-0000-0000-0000-000000000013"), "reps", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Repetitions", null },
-                    { new Guid("00000001-0000-0000-0000-000000000014"), "sets", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Sets", null }
+                    { new Guid("00000001-0000-0000-0000-000000000001"), "km", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilometre", "km", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000002"), "m", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Metre", "m", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000003"), "kg", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilogram", "kg", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000004"), "g", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Gram", "g", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000005"), "ml", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Millilitre", "ml", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000006"), "l", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Litre", "l", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000007"), "kcal", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilocalorie", "kcal", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000008"), "steps", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Steps", null, 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000009"), "hours", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Hours", "h", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000010"), "minutes", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Minutes", "min", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000011"), "seconds", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Seconds", "s", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000012"), "pages", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Pages", null, 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000013"), "reps", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Repetitions", null, 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000014"), "sets", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Sets", null, 1778716800000L }
                 });
+
+            migrationBuilder.InsertData(
+                table: "scale_anchors",
+                columns: new[] { "id", "created_at", "label", "scale_template_id", "tag_id", "updated_at_ms", "value" },
+                values: new object[,]
+                {
+                    { new Guid("00000003-0001-0000-0000-000000000001"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Hard pellets", new Guid("00000002-0000-0000-0000-000000000001"), null, 1778716800000L, 1 },
+                    { new Guid("00000003-0001-0000-0000-000000000002"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Lumpy sausage", new Guid("00000002-0000-0000-0000-000000000001"), null, 1778716800000L, 2 },
+                    { new Guid("00000003-0001-0000-0000-000000000003"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Cracked sausage", new Guid("00000002-0000-0000-0000-000000000001"), null, 1778716800000L, 3 },
+                    { new Guid("00000003-0001-0000-0000-000000000004"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Smooth sausage", new Guid("00000002-0000-0000-0000-000000000001"), null, 1778716800000L, 4 },
+                    { new Guid("00000003-0001-0000-0000-000000000005"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Soft blobs", new Guid("00000002-0000-0000-0000-000000000001"), null, 1778716800000L, 5 },
+                    { new Guid("00000003-0001-0000-0000-000000000006"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Mushy", new Guid("00000002-0000-0000-0000-000000000001"), null, 1778716800000L, 6 },
+                    { new Guid("00000003-0001-0000-0000-000000000007"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Liquid", new Guid("00000002-0000-0000-0000-000000000001"), null, 1778716800000L, 7 },
+                    { new Guid("00000003-0002-0000-0000-000000000000"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "No bleeding", new Guid("00000002-0000-0000-0000-000000000002"), null, 1778716800000L, 0 },
+                    { new Guid("00000003-0002-0000-0000-000000000001"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Streaks on tissue", new Guid("00000002-0000-0000-0000-000000000002"), null, 1778716800000L, 1 },
+                    { new Guid("00000003-0002-0000-0000-000000000002"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Visible blood with stool", new Guid("00000002-0000-0000-0000-000000000002"), null, 1778716800000L, 2 },
+                    { new Guid("00000003-0002-0000-0000-000000000003"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Bleeding without stool", new Guid("00000002-0000-0000-0000-000000000002"), null, 1778716800000L, 3 },
+                    { new Guid("00000003-0003-0000-0000-000000000000"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "No pain", new Guid("00000002-0000-0000-0000-000000000003"), null, 1778716800000L, 0 },
+                    { new Guid("00000003-0003-0000-0000-000000000001"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "1", new Guid("00000002-0000-0000-0000-000000000003"), null, 1778716800000L, 1 },
+                    { new Guid("00000003-0003-0000-0000-000000000002"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "2", new Guid("00000002-0000-0000-0000-000000000003"), null, 1778716800000L, 2 },
+                    { new Guid("00000003-0003-0000-0000-000000000003"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "3", new Guid("00000002-0000-0000-0000-000000000003"), null, 1778716800000L, 3 },
+                    { new Guid("00000003-0003-0000-0000-000000000004"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "4", new Guid("00000002-0000-0000-0000-000000000003"), null, 1778716800000L, 4 },
+                    { new Guid("00000003-0003-0000-0000-000000000005"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "5", new Guid("00000002-0000-0000-0000-000000000003"), null, 1778716800000L, 5 },
+                    { new Guid("00000003-0003-0000-0000-000000000006"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "6", new Guid("00000002-0000-0000-0000-000000000003"), null, 1778716800000L, 6 },
+                    { new Guid("00000003-0003-0000-0000-000000000007"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "7", new Guid("00000002-0000-0000-0000-000000000003"), null, 1778716800000L, 7 },
+                    { new Guid("00000003-0003-0000-0000-000000000008"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "8", new Guid("00000002-0000-0000-0000-000000000003"), null, 1778716800000L, 8 },
+                    { new Guid("00000003-0003-0000-0000-000000000009"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "9", new Guid("00000002-0000-0000-0000-000000000003"), null, 1778716800000L, 9 },
+                    { new Guid("00000003-0003-0000-0000-000000000010"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Worst pain", new Guid("00000002-0000-0000-0000-000000000003"), null, 1778716800000L, 10 },
+                    { new Guid("00000003-0004-0000-0000-000000000001"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Strongly disagree", new Guid("00000002-0000-0000-0000-000000000004"), null, 1778716800000L, 1 },
+                    { new Guid("00000003-0004-0000-0000-000000000002"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Disagree", new Guid("00000002-0000-0000-0000-000000000004"), null, 1778716800000L, 2 },
+                    { new Guid("00000003-0004-0000-0000-000000000003"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Neutral", new Guid("00000002-0000-0000-0000-000000000004"), null, 1778716800000L, 3 },
+                    { new Guid("00000003-0004-0000-0000-000000000004"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Agree", new Guid("00000002-0000-0000-0000-000000000004"), null, 1778716800000L, 4 },
+                    { new Guid("00000003-0004-0000-0000-000000000005"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Strongly agree", new Guid("00000002-0000-0000-0000-000000000004"), null, 1778716800000L, 5 },
+                    { new Guid("00000003-0005-0000-0000-000000000001"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Very poor", new Guid("00000002-0000-0000-0000-000000000005"), null, 1778716800000L, 1 },
+                    { new Guid("00000003-0005-0000-0000-000000000002"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Poor", new Guid("00000002-0000-0000-0000-000000000005"), null, 1778716800000L, 2 },
+                    { new Guid("00000003-0005-0000-0000-000000000003"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Fair", new Guid("00000002-0000-0000-0000-000000000005"), null, 1778716800000L, 3 },
+                    { new Guid("00000003-0005-0000-0000-000000000004"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Good", new Guid("00000002-0000-0000-0000-000000000005"), null, 1778716800000L, 4 },
+                    { new Guid("00000003-0005-0000-0000-000000000005"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Excellent", new Guid("00000002-0000-0000-0000-000000000005"), null, 1778716800000L, 5 },
+                    { new Guid("00000003-0006-0000-0000-000000000001"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Calm", new Guid("00000002-0000-0000-0000-000000000006"), null, 1778716800000L, 1 },
+                    { new Guid("00000003-0006-0000-0000-000000000002"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "2", new Guid("00000002-0000-0000-0000-000000000006"), null, 1778716800000L, 2 },
+                    { new Guid("00000003-0006-0000-0000-000000000003"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "3", new Guid("00000002-0000-0000-0000-000000000006"), null, 1778716800000L, 3 },
+                    { new Guid("00000003-0006-0000-0000-000000000004"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "4", new Guid("00000002-0000-0000-0000-000000000006"), null, 1778716800000L, 4 },
+                    { new Guid("00000003-0006-0000-0000-000000000005"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "5", new Guid("00000002-0000-0000-0000-000000000006"), null, 1778716800000L, 5 },
+                    { new Guid("00000003-0006-0000-0000-000000000006"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "6", new Guid("00000002-0000-0000-0000-000000000006"), null, 1778716800000L, 6 },
+                    { new Guid("00000003-0006-0000-0000-000000000007"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "7", new Guid("00000002-0000-0000-0000-000000000006"), null, 1778716800000L, 7 },
+                    { new Guid("00000003-0006-0000-0000-000000000008"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "8", new Guid("00000002-0000-0000-0000-000000000006"), null, 1778716800000L, 8 },
+                    { new Guid("00000003-0006-0000-0000-000000000009"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "9", new Guid("00000002-0000-0000-0000-000000000006"), null, 1778716800000L, 9 },
+                    { new Guid("00000003-0006-0000-0000-000000000010"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Overwhelmed", new Guid("00000002-0000-0000-0000-000000000006"), null, 1778716800000L, 10 },
+                    { new Guid("00000003-0007-0000-0000-000000000001"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Very low", new Guid("00000002-0000-0000-0000-000000000007"), null, 1778716800000L, 1 },
+                    { new Guid("00000003-0007-0000-0000-000000000002"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Low", new Guid("00000002-0000-0000-0000-000000000007"), null, 1778716800000L, 2 },
+                    { new Guid("00000003-0007-0000-0000-000000000003"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Neutral", new Guid("00000002-0000-0000-0000-000000000007"), null, 1778716800000L, 3 },
+                    { new Guid("00000003-0007-0000-0000-000000000004"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Good", new Guid("00000002-0000-0000-0000-000000000007"), null, 1778716800000L, 4 },
+                    { new Guid("00000003-0007-0000-0000-000000000005"), new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), "Very good", new Guid("00000002-0000-0000-0000-000000000007"), null, 1778716800000L, 5 }
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_abstinence_period_habit_started",
+                table: "abstinence_period",
+                columns: new[] { "habit_node_id", "started_at_ms" });
+
+            migrationBuilder.CreateIndex(
+                name: "ux_active_timer_habit_node_id",
+                table: "active_timer",
+                column: "habit_node_id",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_ai_insights_habit_node_id_valid_until",
@@ -746,14 +1038,15 @@ namespace Recordum.Data.Migrations
                 columns: new[] { "habit_node_id", "valid_until" });
 
             migrationBuilder.CreateIndex(
-                name: "ix_attachments_completion_id",
-                table: "attachments",
-                column: "completion_id");
+                name: "ix_attachment_note_id",
+                table: "attachment",
+                column: "note_id");
 
             migrationBuilder.CreateIndex(
-                name: "ix_attachments_note_id",
-                table: "attachments",
-                column: "note_id");
+                name: "ix_backup_log_created_at",
+                table: "backup_log",
+                column: "created_at",
+                descending: new bool[0]);
 
             migrationBuilder.CreateIndex(
                 name: "ix_chart_series_chart_id_sort_order",
@@ -804,6 +1097,11 @@ namespace Recordum.Data.Migrations
                 name: "ix_completions_habit_node_id_completed_at",
                 table: "completions",
                 columns: new[] { "habit_node_id", "completed_at" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_completions_habit_node_id_completed_at_ms",
+                table: "completions",
+                columns: new[] { "habit_node_id", "completed_at_ms" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_export_jobs_created_at",
@@ -868,6 +1166,11 @@ namespace Recordum.Data.Migrations
                 column: "parent_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_habit_nodes_pin_scope",
+                table: "habit_nodes",
+                column: "pin_scope");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_habit_templates_created_by_plugin_id",
                 table: "habit_templates",
                 column: "created_by_plugin_id");
@@ -888,14 +1191,45 @@ namespace Recordum.Data.Migrations
                 column: "unit_of_measure_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_note_histories_note_id_created_at",
+                table: "note_histories",
+                columns: new[] { "note_id", "created_at" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_note_tag_tag_id",
+                table: "note_tag",
+                column: "tag_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_notes_completion_id",
+                table: "notes",
+                column: "completion_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_notes_habit_node_id_created_at",
                 table: "notes",
                 columns: new[] { "habit_node_id", "created_at" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_notes_habit_node_id_target_date",
+                table: "notes",
+                columns: new[] { "habit_node_id", "target_date" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_notifications_habit_node_id",
                 table: "notifications",
                 column: "habit_node_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_scale_anchors_scale_value",
+                table: "scale_anchors",
+                columns: new[] { "scale_template_id", "value" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_scale_anchors_tag_id",
+                table: "scale_anchors",
+                column: "tag_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_scale_templates_code",
@@ -936,13 +1270,22 @@ namespace Recordum.Data.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
+                name: "abstinence_period");
+
+            migrationBuilder.DropTable(
+                name: "active_timer");
+
+            migrationBuilder.DropTable(
                 name: "ai_insights");
 
             migrationBuilder.DropTable(
                 name: "app_settings");
 
             migrationBuilder.DropTable(
-                name: "attachments");
+                name: "attachment");
+
+            migrationBuilder.DropTable(
+                name: "backup_log");
 
             migrationBuilder.DropTable(
                 name: "chart_series");
@@ -969,16 +1312,31 @@ namespace Recordum.Data.Migrations
                 name: "habit_templates");
 
             migrationBuilder.DropTable(
+                name: "note_histories");
+
+            migrationBuilder.DropTable(
+                name: "note_tag");
+
+            migrationBuilder.DropTable(
                 name: "notifications");
+
+            migrationBuilder.DropTable(
+                name: "scale_anchors");
 
             migrationBuilder.DropTable(
                 name: "streak_pauses");
 
             migrationBuilder.DropTable(
+                name: "sync_base");
+
+            migrationBuilder.DropTable(
+                name: "sync_field_ms");
+
+            migrationBuilder.DropTable(
                 name: "sync_meta");
 
             migrationBuilder.DropTable(
-                name: "notes");
+                name: "sync_tombstone");
 
             migrationBuilder.DropTable(
                 name: "charts");
@@ -991,6 +1349,9 @@ namespace Recordum.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "metric_definitions");
+
+            migrationBuilder.DropTable(
+                name: "notes");
 
             migrationBuilder.DropTable(
                 name: "tags");

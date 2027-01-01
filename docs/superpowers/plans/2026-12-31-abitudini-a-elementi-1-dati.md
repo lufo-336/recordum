@@ -120,6 +120,7 @@ Cinque casi che la spec non nomina e che farebbero male a chi usa l'app. Ognuno 
 ## 6. I task
 
 ### Task 1. Il costruttore di prova e i contatori (Claude)
+- [x] Fatto 2027-01-01 (Claude): `tests/Recordum.TestKit`, `OldShapeGuardTests` — verifica: `suite.py data`, 1254 verdi e i 2 rossi che il Mac aveva già.
 
 **File.** Nuovi: `tests/Recordum.TestKit/` (`Recordum.TestKit.csproj`, `HabitRecipe.cs`, `RecordSeed.cs`),
 `tests/Recordum.Data.Tests/TestKit/HabitRecipeTests.cs`, `tests/Recordum.Data.Tests/Architecture/OldShapeGuardTests.cs`. Modificati: `Recordum.slnx`,
@@ -148,6 +149,7 @@ I nomi dicono che cosa si segna, mai il tipo. Oggi dentro scrive lo schema 2.23;
 **Finito quando** le ricette passano e i tre numeri sono scritti.
 
 ### Task 2. Le prove dei dati passano dal costruttore (Antigravity, in quattro lotti)
+> 2027-01-01: agy è senza quota fino al 2027-01-03 (Gemini). Istruzioni e dieci lotti sono pronti; si fa appena torna, comunque prima del Task 9.
 
 **File.** Gli 80 di `Recordum.Data.Tests` e i 4 di Presentation e UI che scrivono nel database. Lotti: `Integration` (39 file); `Services` e
 `Interceptors`; il resto; i 4 fuori da Data. **Esclusi**: `Migrations/` (muore nel Task 3), `Schema/`, `Mapping/`, `Fixtures/Sync/SyncSeed.cs`, che
@@ -163,6 +165,7 @@ provano le righe stesse: sono un elenco di eccezioni nella guardia.
 entra fra le eccezioni, col perché. **Finito quando** fuori dalle eccezioni non resta una scrittura diretta.
 
 ### Task 3. Schema 3.0 con una migrazione sola; un archivio 2.x si riconosce (Claude)
+- [x] Fatto 2027-01-01 (Claude): una migrazione, 2.x rifiutato, `MigrationAhead` — verifica: suite intera, schema uguale a quello delle 24 (507 righe, cambiano solo la versione e 18 valori di partenza mai usati).
 
 **File.** `src/Recordum.Data/Migrations/` (via le 24, dentro `InitialSchema`), `Maintenance/DatabaseUpdater.cs`, `Backup/SchemaVersionGuard.cs`,
 `Core/Errors/DatabaseUpdateException.cs`, `SeedData/AppSettingSeed.cs:42`, `Presentation` `StartupFailure.cs`. Prove: `Data.Tests/Migrations/*`,

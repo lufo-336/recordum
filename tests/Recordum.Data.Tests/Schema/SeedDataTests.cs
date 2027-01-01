@@ -108,7 +108,7 @@ public sealed class SeedDataTests : IClassFixture<SchemaFixture>
     }
 
     [Fact]
-    public void AppSetting_schema_version_is_2_23()
+    public void AppSetting_schema_version_is_3_0()
     {
         using var ctx = _fixture.CreateContext();
         var schemaVersion = ctx.AppSettings
@@ -116,7 +116,45 @@ public sealed class SeedDataTests : IClassFixture<SchemaFixture>
             .Select(s => s.Value)
             .Single();
 
-        Assert.Equal("2.23", schemaVersion);
+        Assert.Equal("3.0", schemaVersion);
+    }
+
+    /// <summary>Le righe di partenza viaggiano con «Unisci», che fra due sceglie la più recente: una data a zero perderebbe contro qualunque cosa, e prima della 3.0
+    /// la metteva un passo scritto a mano, non il modello.</summary>
+    [Fact]
+    public void Every_seeded_row_says_when_it_was_written()
+    {
+        using var ctx = _fixture.CreateContext();
+        static long Ms(DateTime utc) => new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+
+        Assert.All(ctx.UnitsOfMeasure, u => Assert.Equal(Ms(u.CreatedAt), u.UpdatedAtMs));
+        Assert.All(ctx.ScaleTemplates, s => Assert.Equal(Ms(s.CreatedAt), s.UpdatedAtMs));
+        Assert.All(ctx.AppSettings, s => Assert.Equal(Ms(s.UpdatedAt), s.UpdatedAtMs));
+        Assert.All(ctx.HabitTemplates, t => Assert.Equal(Ms(t.UpdatedAt), t.UpdatedAtMs));
+    }
+
+    [Fact]
+    public void The_pain_scale_names_its_ends_and_every_step_in_between()
+    {
+        using var ctx = _fixture.CreateContext();
+        var scale = ctx.ScaleTemplates.Single(s => s.Code == "nrs-pain");
+        var anchors = ctx.ScaleAnchors.Where(a => a.ScaleTemplateId == scale.Id).ToList().OrderBy(a => a.Value).ToList();
+
+        Assert.Equal(Enumerable.Range(0, 11), anchors.Select(a => (int)a.Value));
+        Assert.Equal(("No pain", "Worst pain"), (anchors[0].Label, anchors[^1].Label));
+        Assert.All(anchors, a => Assert.Null(a.TagId));
+        Assert.Equal(7, ctx.ScaleAnchors.Select(a => a.ScaleTemplateId).Distinct().Count());
+    }
+
+    /// <summary>«2 litri» senza un periodo: raggiunto il primo giorno e poi per sempre.</summary>
+    [Fact]
+    public void The_water_template_asks_for_two_litres_a_day()
+    {
+        using var ctx = _fixture.CreateContext();
+        using var payload = System.Text.Json.JsonDocument.Parse(ctx.HabitTemplates.Single(t => t.Name == "Water intake").PayloadJson!);
+        var goal = payload.RootElement.GetProperty("goal");
+
+        Assert.Equal(("Rolling", 1, 2m), (goal.GetProperty("period_type").GetString(), goal.GetProperty("rolling_days").GetInt32(), goal.GetProperty("target").GetDecimal()));
     }
 
     [Fact]

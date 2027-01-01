@@ -440,6 +440,7 @@ public sealed class SyncMergerTests
         await using var a = new SyncDevice("a");
         await using var b = new SyncDevice("b");
         var before = await SettingsAsync(b);
+        var later = await b.QueryAsync(db => db.AppSettings.MaxAsync(s => s.UpdatedAtMs)) + 1;   // più recente di tutto: se non vince è per la chiave
         var forged = Rewrite(await a.WriteZipAsync(), "data/app_setting.jsonl", lines =>
         {
             var template = JsonNode.Parse(lines.First(l => l.Contains("\"daily_reset_time\"", StringComparison.Ordinal)))!;
@@ -449,14 +450,14 @@ public sealed class SyncMergerTests
                 o["id"] = key;
                 o["key"] = key;
                 o["value"] = value;
-                o["updated_at_ms"] = 9_999_999L;
+                o["updated_at_ms"] = later;
                 return o.ToJsonString();
             }
             return [Row("ai_default_sharing", "cloud"), Row("ai_mode", "cloud"), Row("daily_reset_time", "05:00"),
                 Row("home.rows", "[]"), Row("sync.passphrase", "stolen")];
         });
         forged = Rewrite(forged, "tombstones.jsonl", _ =>
-            ["{\"entity\":\"app_setting\",\"entity_id\":\"language\",\"deleted_at_ms\":9999999,\"device_id\":null,\"alias_of\":null}"]);
+            [$"{{\"entity\":\"app_setting\",\"entity_id\":\"language\",\"deleted_at_ms\":{later},\"device_id\":null,\"alias_of\":null}}"]);
 
         await b.MergeAsync(await SyncDevice.SealAsync(forged));
 

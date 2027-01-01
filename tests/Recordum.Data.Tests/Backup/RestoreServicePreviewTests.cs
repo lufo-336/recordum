@@ -22,7 +22,7 @@ public class RestoreServicePreviewTests
 
             var preview = await restore.PreviewAsync(bk.Path, Pass);
 
-            preview.Manifest.SchemaVersion.Should().Be("2.23");
+            preview.Manifest.SchemaVersion.Should().Be("3.0");
             preview.InactivePlugins.Should().BeEmpty();
         }
         finally { await fixture.DisposeAsync(); }
@@ -53,7 +53,7 @@ public class RestoreServicePreviewTests
         var fixture = await EncryptedDbFixture.SeedAsync();
         try
         {
-            var bkPath = await fixture.CreateBackupWithSchemaAsync(Pass, "3.0");
+            var bkPath = await fixture.CreateBackupWithSchemaAsync(Pass, "4.0");
 
             var restore = fixture.NewRestoreService();
 

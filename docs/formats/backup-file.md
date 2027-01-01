@@ -94,7 +94,7 @@ UTF-8 JSON (no BOM) serialized with `System.Text.Json` using `snake_case` proper
 
 | Field | JSON Type | Meaning |
 |---|---|---|
-| `schema_version` | `string` | Database schema version from `app_settings` (e.g. `"2.23"`), as `major.minor` numbers. Recordum restores its own version and older ones, and refuses a newer one (`incompatible_schema`). A program that only reads the data can ignore it. |
+| `schema_version` | `string` | Database schema version from `app_settings` (e.g. `"3.0"`), as `major.minor` numbers. Recordum restores its own version and older ones, and refuses a newer one (`incompatible_schema`). A program that only reads the data can ignore it. |
 | `app_version` | `string` | Recordum version that created the backup. |
 | `created_at_utc` | `string` | UTC creation timestamp in ISO 8601 format. |
 | `kind` | `integer` | Backup kind: `0` (`Manual`), `1` (`Auto`), or `2` (`PreRestore`). |

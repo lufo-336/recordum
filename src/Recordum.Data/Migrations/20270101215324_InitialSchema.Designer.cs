@@ -11,8 +11,8 @@ using Recordum.Data;
 namespace Recordum.Data.Migrations
 {
     [DbContext(typeof(RecordumDbContext))]
-    [Migration("20261222201614_GroupGoalV223")]
-    partial class GroupGoalV223
+    [Migration("20270101215324_InitialSchema")]
+    partial class InitialSchema
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -204,127 +204,127 @@ namespace Recordum.Data.Migrations
                         {
                             Key = "language",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "en"
                         },
                         new
                         {
                             Key = "daily_reset_time",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "00:00"
                         },
                         new
                         {
                             Key = "theme",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "system"
                         },
                         new
                         {
                             Key = "onboarding_complete",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "false"
                         },
                         new
                         {
                             Key = "ai_mode",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "disabled"
                         },
                         new
                         {
                             Key = "ai_default_sharing",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "none"
                         },
                         new
                         {
                             Key = "notifications_enabled",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "true"
                         },
                         new
                         {
                             Key = "app_lock_enabled",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "false"
                         },
                         new
                         {
                             Key = "app_lock_type",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "pin"
                         },
                         new
                         {
                             Key = "inactivity_timeout_minutes",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "5"
                         },
                         new
                         {
                             Key = "monthly_summary_day",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "1"
                         },
                         new
                         {
                             Key = "monthly_summary_time",
                             UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1778716800000L,
                             Value = "09:00"
                         },
                         new
                         {
                             Key = "backup.auto.enabled",
                             UpdatedAt = new DateTime(2026, 5, 28, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1779926400000L,
                             Value = "true"
                         },
                         new
                         {
                             Key = "backup.auto.frequency_days",
                             UpdatedAt = new DateTime(2026, 5, 28, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1779926400000L,
                             Value = "7"
                         },
                         new
                         {
                             Key = "backup.auto.retention_count",
                             UpdatedAt = new DateTime(2026, 5, 28, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1779926400000L,
                             Value = "8"
                         },
                         new
                         {
                             Key = "backup.auto.last_run_utc",
                             UpdatedAt = new DateTime(2026, 5, 28, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1779926400000L,
                             Value = ""
                         },
                         new
                         {
                             Key = "backup.auto.path",
                             UpdatedAt = new DateTime(2026, 5, 28, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
+                            UpdatedAtMs = 1779926400000L,
                             Value = ""
                         },
                         new
                         {
                             Key = "schema_version",
-                            UpdatedAt = new DateTime(2026, 12, 22, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 0L,
-                            Value = "2.23"
+                            UpdatedAt = new DateTime(2027, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedAtMs = 1798761600000L,
+                            Value = "3.0"
                         });
                 });
 
@@ -2246,7 +2246,7 @@ namespace Recordum.Data.Migrations
                             MinValue = 1,
                             Name = "Bristol Stool Scale",
                             Precision = "Integer",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2258,7 +2258,7 @@ namespace Recordum.Data.Migrations
                             MinValue = 0,
                             Name = "Mayo Rectal Bleeding Score",
                             Precision = "Integer",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2270,7 +2270,7 @@ namespace Recordum.Data.Migrations
                             MinValue = 0,
                             Name = "NRS Pain Scale",
                             Precision = "Integer",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2282,7 +2282,7 @@ namespace Recordum.Data.Migrations
                             MinValue = 1,
                             Name = "Likert Scale (1–5)",
                             Precision = "Integer",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2294,7 +2294,7 @@ namespace Recordum.Data.Migrations
                             MinValue = 1,
                             Name = "Sleep Quality (1–5)",
                             Precision = "Integer",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2306,7 +2306,7 @@ namespace Recordum.Data.Migrations
                             MinValue = 1,
                             Name = "Stress Level (1–10)",
                             Precision = "Integer",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2318,7 +2318,7 @@ namespace Recordum.Data.Migrations
                             MinValue = 1,
                             Name = "Mood Scale (1–5)",
                             Precision = "Integer",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         });
                 });
 
@@ -2540,7 +2540,7 @@ namespace Recordum.Data.Migrations
                             IsOfficial = true,
                             Name = "Kilometre",
                             Symbol = "km",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2550,7 +2550,7 @@ namespace Recordum.Data.Migrations
                             IsOfficial = true,
                             Name = "Metre",
                             Symbol = "m",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2560,7 +2560,7 @@ namespace Recordum.Data.Migrations
                             IsOfficial = true,
                             Name = "Kilogram",
                             Symbol = "kg",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2570,7 +2570,7 @@ namespace Recordum.Data.Migrations
                             IsOfficial = true,
                             Name = "Gram",
                             Symbol = "g",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2580,7 +2580,7 @@ namespace Recordum.Data.Migrations
                             IsOfficial = true,
                             Name = "Millilitre",
                             Symbol = "ml",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2590,7 +2590,7 @@ namespace Recordum.Data.Migrations
                             IsOfficial = true,
                             Name = "Litre",
                             Symbol = "l",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2600,7 +2600,7 @@ namespace Recordum.Data.Migrations
                             IsOfficial = true,
                             Name = "Kilocalorie",
                             Symbol = "kcal",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2609,7 +2609,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Steps",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2619,7 +2619,7 @@ namespace Recordum.Data.Migrations
                             IsOfficial = true,
                             Name = "Hours",
                             Symbol = "h",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2629,7 +2629,7 @@ namespace Recordum.Data.Migrations
                             IsOfficial = true,
                             Name = "Minutes",
                             Symbol = "min",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2639,7 +2639,7 @@ namespace Recordum.Data.Migrations
                             IsOfficial = true,
                             Name = "Seconds",
                             Symbol = "s",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2648,7 +2648,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Pages",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2657,7 +2657,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Repetitions",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         },
                         new
                         {
@@ -2666,7 +2666,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Sets",
-                            UpdatedAtMs = 0L
+                            UpdatedAtMs = 1778716800000L
                         });
                 });
 

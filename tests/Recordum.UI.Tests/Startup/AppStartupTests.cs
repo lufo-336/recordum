@@ -4,8 +4,6 @@ using Avalonia.Threading;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Recordum.Core.Abstractions;
@@ -18,6 +16,7 @@ using Recordum.Presentation.Bootstrap;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.Startup;
+using Recordum.TestKit;
 using Recordum.UI.Bootstrap;
 using Recordum.UI.Diagnostics;
 using Recordum.UI.Tests.Fixtures;
@@ -234,10 +233,10 @@ public class AppStartupTests
         CrashLogger.ResetForTests();
         var options = ResolveTempOptions(dir);
         if (database != "nuovo")
-            await CreateDatabaseAsync(options, db => database == "vecchio" ? ToTheVersionBefore(db) : Task.CompletedTask);
+            await CreateDatabaseAsync(options, _ => Task.CompletedTask);
         var host = new FakeStartupHost(options);
         var head = new FakeAppHead { Options = options };
-        var startup = new AppStartup(head, host);
+        var startup = new AppStartup(head, host, services => { if (database == "vecchio") TheVersionAfter(services); });
         try
         {
             var sp = await startup.RunAsync();
@@ -262,13 +261,14 @@ public class AppStartupTests
     [InlineData("manca lo spazio")]
     [InlineData("si ferma a metà")]
     [InlineData("dati più recenti dell'app")]
+    [InlineData("dati di una versione di prova")]
     public async Task An_update_that_cannot_be_done_says_what_to_do_and_leaves_the_data_alone(string why)
     {
         using var _ = TestCulture.Pin();
         var dir = NewDir();
         CrashLogger.ResetForTests();
         var options = ResolveTempOptions(dir);
-        var (noRoom, newer) = (why == "manca lo spazio", why == "dati più recenti dell'app");
+        var (noRoom, newer, trial) = (why == "manca lo spazio", why == "dati più recenti dell'app", why == "dati di una versione di prova");
         await CreateDatabaseAsync(options, async db =>
         {
             if (newer)
@@ -278,15 +278,18 @@ public class AppStartupTests
                     TestContext.Current.CancellationToken);
                 return;
             }
-            await ToTheVersionBefore(db);
-            // La 2.23 aggiunge questa colonna: trovandola già, si ferma.
-            if (!noRoom) await db.Database.ExecuteSqlRawAsync("ALTER TABLE goals ADD COLUMN counted_habits_json TEXT", TestContext.Current.CancellationToken);
+            if (trial)
+                await db.Database.ExecuteSqlRawAsync("UPDATE app_settings SET value = '2.23' WHERE key = 'schema_version'", TestContext.Current.CancellationToken);
+            // Il secondo passo della versione dopo crea questa tabella: trovandola già, si ferma.
+            else if (!noRoom)
+                await db.Database.ExecuteSqlAsync($"CREATE TABLE step_ahead_two (x INTEGER)", TestContext.Current.CancellationToken);
         });
         var before = await File.ReadAllBytesAsync(options.DatabasePath, TestContext.Current.CancellationToken);
         var host = new FakeStartupHost(options);
         var startup = new AppStartup(new FakeAppHead { Options = options }, host,
             services =>
             {
+                TheVersionAfter(services);
                 if (!noRoom) return;
                 services.AddSingleton(sp => new DatabaseUpdater(
                     sp.GetRequiredService<IDbContextFactory<RecordumDbContext>>(), sp.GetRequiredService<IBackupStoragePaths>(),
@@ -300,7 +303,7 @@ public class AppStartupTests
             host.Calls.Should().EndWith("fatal").And.NotContain("main");
             host.FatalMessage.Should().Be(noRoom
                 ? string.Format(CultureInfo.CurrentCulture, Strings.Startup_Update_NoSpace, $"{3 * before.Length / 1048576.0:F1}\u00A0MB")
-                : newer ? Strings.Startup_Update_DataIsNewer : Strings.Startup_Update_Failed);
+                : newer ? Strings.Startup_Update_DataIsNewer : trial ? Strings.Startup_Update_DataIsTrial : Strings.Startup_Update_Failed);
             host.FatalLogPath.Should().NotBeNullOrWhiteSpace("la causa vera sta lì");
             SqliteConnection.ClearAllPools();
             (await File.ReadAllBytesAsync(options.DatabasePath, TestContext.Current.CancellationToken)).Should().Equal(before);
@@ -314,7 +317,8 @@ public class AppStartupTests
         }
     }
 
-    private static Task ToTheVersionBefore(RecordumDbContext db) => db.GetService<IMigrator>().MigrateAsync("WaterGoalV222");
+    /// <summary>L'app di domani: il database di oggi, per lei, è da aggiornare.</summary>
+    private static void TheVersionAfter(IServiceCollection services) => services.ConfigureDbContext<RecordumDbContext>(b => b.UseMigrationsAhead());
 
     /// <summary>Un database già usato, con la passphrase che <see cref="FakeStartupHost"/> scrive da sé.</summary>
     private static async Task CreateDatabaseAsync(RecordumOptions options, Func<RecordumDbContext, Task> then)

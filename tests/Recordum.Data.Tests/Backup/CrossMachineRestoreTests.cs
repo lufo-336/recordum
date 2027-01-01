@@ -1,7 +1,6 @@
 using FluentAssertions;
-using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Backup;
-using Recordum.Data.Services;
+using Recordum.Data.Security;
 using Recordum.Data.Tests.Fixtures;
 using Xunit;
 
@@ -11,8 +10,7 @@ namespace Recordum.Data.Tests.Backup;
 /// Il ponte fra le due macchine del dogfooding (decisione D1, 2026-09-25): un <c>.recbak</c> fatto su un sistema deve
 /// ripristinarsi sull'altro. I file in <c>Fixtures/CrossMachine/</c> sono stati creati una volta e committati; la CI li
 /// ripristina sia nel job Linux sia in quello Windows, quindi un file fatto su Linux viene aperto davvero su Windows.
-/// <para>Quando lo schema sale oltre 2.18 questo test deve continuare a passare: è la promessa di E17 ("un backup
-/// della versione precedente si ripristina").</para>
+/// <para>È un backup 2.x: si apre e si decifra, ma l'app che è venuta dopo non lo usa.</para>
 /// </summary>
 public class CrossMachineRestoreTests
 {
@@ -30,20 +28,17 @@ public class CrossMachineRestoreTests
 
             await fixture.NewRestoreService().RestoreAsync(source, Pass, new RestoreOptions(SkipSafetySnapshot: true));
 
-            // The restore leaves the old schema in place; the next start migrates it (CoreInitializer).
-            await using (var db = await fixture.DbFactory.CreateDbContextAsync())
-                await db.Database.MigrateAsync();
-
-            await using (var db = await fixture.DbFactory.CreateDbContextAsync())
-                (await db.Notes.SingleAsync(n => n.Id == NoteId)).BodyMd.Should().Be(noteBody);
-
-            var attachments = new AttachmentService(fixture.DbFactory, fixture.Clock, new FakePluginContext());
-            var rows = await attachments.ListByNoteAsync(NoteId, default);
-            rows.Should().ContainSingle();
-            // Un backup 2.18 porta ancora il file su disco (lo importerà il passo d'avvio, Task 5): la riga
-            // migrata non ha contenuto, il file è dove lo scrisse la versione vecchia.
-            (await File.ReadAllBytesAsync(Path.Combine(fixture.RootDir, attachments.ResolveRelativePath(rows[0]))))
+            using (var key = await fixture.KeyProvider.GetKeyAsync())
+            using (var conn = SqlCipherConnectionFactory.Open(fixture.Options.DatabasePath, key))
+            using (var read = conn.CreateCommand())
+            {
+                read.CommandText = $"SELECT body_md FROM notes WHERE id = '{NoteId.ToString("D").ToUpperInvariant()}'";
+                read.ExecuteScalar().Should().Be(noteBody);
+            }
+            // Un backup 2.18 portava la foto come file accanto al database.
+            (await File.ReadAllBytesAsync(Directory.GetFiles(fixture.Options.AttachmentsDirectory, "*", SearchOption.AllDirectories).Should().ContainSingle().Subject))
                 .Should().Equal("CROSS-MACHINE-PHOTO"u8.ToArray());
+            await fixture.ShouldRefuseItsDatabaseAsTrialAsync();
         }
         finally { await fixture.DisposeAsync(); }
     }

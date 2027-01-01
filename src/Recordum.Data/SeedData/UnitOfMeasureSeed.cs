@@ -9,6 +9,7 @@ namespace Recordum.Data.SeedData;
 public static class UnitOfMeasureSeed
 {
     private static readonly DateTime SeedDate = new(2026, 5, 14, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly long SeedDateMs = new DateTimeOffset(2026, 5, 14, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
 
     public static IReadOnlyList<UnitOfMeasure> All { get; } =
     [
@@ -20,6 +21,7 @@ public static class UnitOfMeasureSeed
             Symbol = "km",
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -29,6 +31,7 @@ public static class UnitOfMeasureSeed
             Symbol = "m",
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -38,6 +41,7 @@ public static class UnitOfMeasureSeed
             Symbol = "kg",
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -47,6 +51,7 @@ public static class UnitOfMeasureSeed
             Symbol = "g",
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -56,6 +61,7 @@ public static class UnitOfMeasureSeed
             Symbol = "ml",
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -65,6 +71,7 @@ public static class UnitOfMeasureSeed
             Symbol = "l",
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -74,6 +81,7 @@ public static class UnitOfMeasureSeed
             Symbol = "kcal",
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -83,6 +91,7 @@ public static class UnitOfMeasureSeed
             Symbol = null,
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -92,6 +101,7 @@ public static class UnitOfMeasureSeed
             Symbol = "h",
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -101,6 +111,7 @@ public static class UnitOfMeasureSeed
             Symbol = "min",
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -110,6 +121,7 @@ public static class UnitOfMeasureSeed
             Symbol = "s",
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -119,6 +131,7 @@ public static class UnitOfMeasureSeed
             Symbol = null,
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -128,6 +141,7 @@ public static class UnitOfMeasureSeed
             Symbol = null,
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new UnitOfMeasure
         {
@@ -137,6 +151,7 @@ public static class UnitOfMeasureSeed
             Symbol = null,
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
     ];
 }

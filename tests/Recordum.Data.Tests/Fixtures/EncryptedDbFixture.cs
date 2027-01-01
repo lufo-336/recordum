@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -8,9 +9,11 @@ using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Backup;
+using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Data.Backup;
 using Recordum.Data.Interceptors;
+using Recordum.Data.Maintenance;
 using Recordum.Data.Security;
 using Recordum.Data.Services;
 using Recordum.Data.Sync;
@@ -104,6 +107,18 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         var pluginManager = new StubPluginManager();
 
         return new EncryptedDbFixture(rootDir, options, dbFactory, keyProvider, logService, clock, deviceIdentity, pluginManager) { Gate = gate };
+    }
+
+    /// <summary>L'avvio dell'app, su questo database: è di una versione di prova, e lo dice.</summary>
+    public async Task ShouldRefuseItsDatabaseAsTrialAsync()
+    {
+        SqliteConnection.ClearAllPools();
+        // Un cancello nuovo: dopo un ripristino quello della fixture resta chiuso apposta.
+        var factory = new EncryptedDbContextFactory(Options.DatabasePath, KeyProvider,
+            new TimestampInterceptor(Clock, new FakePluginContext(), DeviceIdentity),
+            new HabitConfigHistoryInterceptor(Clock, NullLogger<HabitConfigHistoryInterceptor>.Instance), new DatabaseGate(), new SyncConnectionInterceptor(Clock));
+        var updater = new DatabaseUpdater(factory, Options, Clock, NullLogger<DatabaseUpdater>.Instance);
+        (await updater.Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>()).Which.IsTrial.Should().BeTrue();
     }
 
     // ── Backup/Restore helpers ──────────────────────────────────────────────
@@ -224,7 +239,8 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
         TimestampInterceptor timestamp,
         HabitConfigHistoryInterceptor history,
         DatabaseGate gate,
-        SyncConnectionInterceptor sync) : IDbContextFactory<RecordumDbContext>
+        SyncConnectionInterceptor sync,
+        Action<DbContextOptionsBuilder>? configure = null) : IDbContextFactory<RecordumDbContext>
     {
         // Use connection-string based access so EF Core owns the connection pool.
         // The key is applied via SqlCipherKeyConnectionInterceptor whenever the connection opens.
@@ -233,9 +249,9 @@ public sealed class EncryptedDbFixture : IAsyncDisposable
             var opts = new DbContextOptionsBuilder<RecordumDbContext>()
                 .UseSqlite($"Data Source={dbPath}")
                 .UseSnakeCaseNamingConvention()
-                .AddInterceptors(history, timestamp, gate, new SqlCipherKeyConnectionInterceptor(keyProvider), sync)
-                .Options;
-            return new RecordumDbContext(opts);
+                .AddInterceptors(history, timestamp, gate, new SqlCipherKeyConnectionInterceptor(keyProvider), sync);
+            configure?.Invoke(opts);
+            return new RecordumDbContext(opts.Options);
         }
 
         public RecordumDbContext CreateDbContext() => BuildContext();

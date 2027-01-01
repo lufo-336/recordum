@@ -4617,4 +4617,7 @@ Dettagli: {0}</value>
   <data name="Restore.Undo.PassphraseHint" xml:space="preserve">
     <value>È quella che hai scritto quando hai ripristinato il backup.</value>
   </data>
+  <data name="Startup.Update.DataIsTrial" xml:space="preserve">
+    <value>I dati di questo dispositivo sono di una versione di prova. Recordum è cambiato e non può aprirli. Non è stato toccato niente.</value>
+  </data>
 </root>

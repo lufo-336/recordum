@@ -9,6 +9,7 @@ namespace Recordum.Data.SeedData;
 public static class ScaleTemplateSeed
 {
     private static readonly DateTime SeedDate = new(2026, 5, 14, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly long SeedDateMs = new DateTimeOffset(2026, 5, 14, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
 
     // Pre-computed JSON label arrays — must be string literals for HasData determinism.
     private const string BristolLabels =
@@ -46,6 +47,7 @@ public static class ScaleTemplateSeed
             MaxValue = 7,
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new ScaleTemplate
         {
@@ -56,6 +58,7 @@ public static class ScaleTemplateSeed
             MaxValue = 3,
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new ScaleTemplate
         {
@@ -66,6 +69,7 @@ public static class ScaleTemplateSeed
             MaxValue = 10,
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new ScaleTemplate
         {
@@ -76,6 +80,7 @@ public static class ScaleTemplateSeed
             MaxValue = 5,
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new ScaleTemplate
         {
@@ -86,6 +91,7 @@ public static class ScaleTemplateSeed
             MaxValue = 5,
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new ScaleTemplate
         {
@@ -96,6 +102,7 @@ public static class ScaleTemplateSeed
             MaxValue = 10,
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
         new ScaleTemplate
         {
@@ -106,6 +113,7 @@ public static class ScaleTemplateSeed
             MaxValue = 5,
             IsOfficial = true,
             CreatedAt = SeedDate,
+            UpdatedAtMs = SeedDateMs,
         },
     ];
 
@@ -122,7 +130,7 @@ public static class ScaleTemplateSeed
                 Value = scale.MinValue + p,
                 Label = label,
                 CreatedAt = SeedDate,
-                UpdatedAtMs = new DateTimeOffset(SeedDate).ToUnixTimeMilliseconds(),
+                UpdatedAtMs = SeedDateMs,
             }))
         .ToList();
 }

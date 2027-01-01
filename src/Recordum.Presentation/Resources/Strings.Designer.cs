@@ -1584,6 +1584,7 @@ public static class Strings
     public static string Restore_Undo_When => Get("Restore.Undo.When");
     public static string Restore_Undo_Passphrase => Get("Restore.Undo.Passphrase");
     public static string Restore_Undo_PassphraseHint => Get("Restore.Undo.PassphraseHint");
+    public static string Startup_Update_DataIsTrial => Get("Startup.Update.DataIsTrial");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

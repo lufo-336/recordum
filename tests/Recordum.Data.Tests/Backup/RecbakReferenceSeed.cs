@@ -1,5 +1,6 @@
+using System.Globalization;
 using FluentAssertions;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Tests.Fixtures;
@@ -45,22 +46,30 @@ public static class RecbakReferenceSeed
         await db.SaveChangesAsync();
     }
 
-    /// <summary>The known values <see cref="WriteAsync"/> leaves in a database, read back through <paramref name="db"/>.</summary>
-    public static async Task AssertKnownValuesAsync(RecordumDbContext db)
+    /// <summary>The known values of the reference files of 2.x, read in SQL: those files keep the shape they were born with, and today's model no longer knows it.</summary>
+    public static void AssertKnownValuesOf2x(SqliteConnection connection)
     {
-        (await db.HabitNodes.OrderBy(h => h.Name).Select(h => new { h.Name, h.HabitType }).ToListAsync())
-            .Select(h => (h.Name, h.HabitType)).Should().Equal(
-                ("Diary", HabitType.Journal), ("Morning run", HabitType.Action),
-                ("No smoking", HabitType.Resistance), ("Water", HabitType.Counter));
-        // Proiezioni: il file di riferimento è di uno schema vecchio e le colonne nuove (2.21) non ci sono.
-        var run = await db.Completions.OrderBy(c => c.CompletedAtMs).Where(c => c.HabitNodeId == RunId)
-            .Select(c => new { c.Id, c.Notes, c.CompletedAt }).ToListAsync();
-        run.Select(c => c.Id).Should().Equal(RunDone1, RunDone2);
-        run[0].Notes.Should().Be(RunNotes);
-        run[0].CompletedAt.Should().Be(Noon1);
-        (await db.Completions.Where(c => c.Id == WaterDone).Select(c => c.DurationSeconds).SingleAsync()).Should().Be(90);
-        (await db.Notes.Where(n => n.Id == NoteId).Select(n => n.BodyMd).SingleAsync()).Should().Be(NoteBody);
-        var period = await db.AbstinencePeriods.SingleAsync();
-        (period.StartedAtMs, period.EndedAtMs).Should().Be((PeriodStartMs, (long?)null));
+        Rows(connection, "SELECT name, habit_type FROM habit_nodes ORDER BY name").Should().Equal(
+            "Diary | Journal", "Morning run | Action", "No smoking | Resistance", "Water | Counter");
+        Rows(connection, $"SELECT id, notes, completed_at FROM completions WHERE habit_node_id = '{Text(RunId)}' ORDER BY completed_at_ms").Should().Equal(
+            $"{Text(RunDone1)} | {RunNotes} | 2026-03-01 12:00:00", $"{Text(RunDone2)} |  | 2026-03-02 12:00:00");
+        Rows(connection, $"SELECT duration_seconds FROM completions WHERE id = '{Text(WaterDone)}'").Should().Equal("90");
+        Rows(connection, $"SELECT body_md FROM notes WHERE id = '{Text(NoteId)}'").Should().Equal(NoteBody);
+        Rows(connection, "SELECT started_at_ms, ended_at_ms FROM abstinence_period").Should().Equal($"{PeriodStartMs} | ");
+    }
+
+    private static string Text(Guid id) => id.ToString("D").ToUpperInvariant();   // come EF scrive un Guid
+
+    private static List<string> Rows(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // SQL delle prove, tutto scritto qui
+        command.CommandText = sql;
+#pragma warning restore CA2100
+        using var reader = command.ExecuteReader();
+        var rows = new List<string>();
+        while (reader.Read())
+            rows.Add(string.Join(" | ", Enumerable.Range(0, reader.FieldCount).Select(i => Convert.ToString(reader.GetValue(i), CultureInfo.InvariantCulture))));
+        return rows;
     }
 }
