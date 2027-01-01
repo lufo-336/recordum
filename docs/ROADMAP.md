@@ -37,8 +37,9 @@ sono fatti: l'anteprima completa è `docs/design/2026-12-30-creatore-mockups/pro
 (`modi.html`, lì accanto) sono confermati e l'anteprima rifatta così è approvata (2026-12-31). La strada scelta: dati nuovi, senza tipo, in
 sei passi, con una guida dentro l'app. La spec è `docs/superpowers/specs/2026-12-31-abitudini-a-elementi-design.md`, **approvata il 2026-12-31**.
 
-**Prossimo passo: l'ok dell'autore sul piano del passo 1 («I dati»)**, `docs/superpowers/plans/2026-12-31-abitudini-a-elementi-1-dati.md`: 19 task, con le
-scelte da controllare in fondo (§10) e quello che l'app perde per strada (§7). Poi si esegue su `elementi-1-dati`, un branch nato da `riordino-docs`. Il
+**In corso: il passo 1 («I dati»)**, approvato il 2027-01-01, sul branch `elementi-1-dati` (nato da `riordino-docs`). Il piano è
+`docs/superpowers/plans/2026-12-31-abitudini-a-elementi-1-dati.md`: 19 task, e quelli fatti hanno `- [x] Fatto` sotto il titolo; quello che l'app perde per
+strada è nel §7. Da quel branch l'app non apre più i dati delle versioni di prova: chiede se metterli da parte, e non va installata su PC o Galaxy. Il
 passo 1 cambia archivio e formato di «Unisci»: vengono dopo il dogfooding coi dati veri (punto 7) e «Unisci» sul telefono (punto 3), e le prove sul Galaxy
 del punto 2 che riguardano la registrazione si rifanno sulla pagina nuova (passo 2).
 
