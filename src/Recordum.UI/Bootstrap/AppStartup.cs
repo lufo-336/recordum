@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Recordum.Core.Abstractions.Security;
 using Recordum.Core.Abstractions.Theming;
+using Recordum.Core.Errors;
 using Recordum.Data.Maintenance;
 using Recordum.Data.Security;
 using Recordum.Presentation.Bootstrap;
@@ -175,6 +176,8 @@ public sealed class AppStartup : IAsyncDisposable
             _services = services;
             Timeline.Mark("container");
 
+            if (!await Task.Run(() => SettleTrialArchiveAsync(services, options)).ConfigureAwait(false)) return null;
+
             await Task.Run(async () =>
             {
                 services.GetRequiredService<BackupSchedulerHost>().FindLeftovers();
@@ -234,6 +237,36 @@ public sealed class AppStartup : IAsyncDisposable
             await ShowFatalAsync(StartupFailure.Describe(ex), CrashLogger.LogPath).ConfigureAwait(false);
             return null;
         }
+    }
+
+    /// <summary>I dati di una versione di prova non si aprono: si chiede, e si mettono da parte solo con un sì. Falso = l'ospite ha già chiuso l'app.</summary>
+    private async Task<bool> SettleTrialArchiveAsync(IServiceProvider services, RecordumOptions options)
+    {
+        string schema;
+        try
+        {
+            await services.GetRequiredService<DatabaseUpdater>().IsNeededAsync().ConfigureAwait(false);
+            return true;
+        }
+        catch (DatabaseUpdateException ex) when (ex is { IsTrial: true, Schema: not null })
+        {
+            schema = ex.Schema;
+        }
+
+        var question = new TrialArchiveViewModel(options.BackupsDirectory);
+        if (!await Dispatcher.UIThread.InvokeAsync(() => _host.AskAboutTrialArchiveAsync(question)).ConfigureAwait(false)) return false;
+
+        await ShowWaitingAsync(Strings.Startup_Trial_Waiting).ConfigureAwait(false);
+        try
+        {
+            await services.GetRequiredService<ArchiveSetAside>().RunAsync(schema).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new DatabaseUpdateException("The trial archive could not be set aside.", isTrial: true, inner: ex);
+        }
+
+        return true;
     }
 
     private Task ShowWaitingAsync(string status) =>

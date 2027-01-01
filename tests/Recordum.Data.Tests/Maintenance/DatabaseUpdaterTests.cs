@@ -385,7 +385,7 @@ public sealed class DatabaseUpdaterTests : IDisposable
     public async Task An_archive_of_a_trial_version_is_refused_and_not_touched()
     {
         File.Copy(CipherFixture.Path(CipherFixture.Clean), _paths.DatabasePath);
-        await RefusedAsTrialAsync();
+        await RefusedAsTrialAsync("2.19");
     }
 
     /// <summary>Conta quello che i dati dicono di essere, non i passi che ci sono: con la storia completa si passava oltre.</summary>
@@ -398,10 +398,10 @@ public sealed class DatabaseUpdaterTests : IDisposable
         await Updater().RunAsync();
         Directory.Delete(_paths.BackupsDirectory, recursive: true);
         Write(_paths.DatabasePath, $"UPDATE app_settings SET value = '{schema}' WHERE key = 'schema_version'");
-        await RefusedAsTrialAsync();
+        await RefusedAsTrialAsync(schema);
     }
 
-    private async Task RefusedAsTrialAsync()
+    private async Task RefusedAsTrialAsync(string schema)
     {
         var before = Bytes(_paths.DatabasePath);
         var files = AllFiles();
@@ -410,6 +410,7 @@ public sealed class DatabaseUpdaterTests : IDisposable
         var run = (await Updater().Invoking(u => u.RunAsync()).Should().ThrowAsync<DatabaseUpdateException>()).Which;
 
         (asked.IsTrial, asked.IsNewer, run.IsTrial, run.IsNewer).Should().Be((true, false, true, false));
+        asked.Schema.Should().Be(schema, "finisce nel nome della cartella in cui si mette da parte");
         Bytes(_paths.DatabasePath).Should().Equal(before);
         AllFiles().Should().Equal(files);
     }

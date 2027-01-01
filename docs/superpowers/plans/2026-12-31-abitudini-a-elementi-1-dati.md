@@ -194,6 +194,7 @@ schema». `MigrationAhead` sostituisce un servizio interno di EF (`IMigrationsAs
 **Finito quando** c'è una migrazione sola, e un 2.x si rifiuta senza essere toccato (la scelta arriva col Task 4).
 
 ### Task 4. «Mettilo da parte e ricomincia» (Claude; la vista del telefono ad Antigravity)
+- [x] Fatto 2027-01-01 (Claude): `ArchiveSetAside`, domanda all'avvio su computer e telefono — verifica: `suite.py`, solo i 5 rossi che il Mac aveva già; Android lo compila la CI.
 
 **File.** Nuovi: `src/Recordum.Data/Maintenance/ArchiveSetAside.cs`, `src/Recordum.Presentation/ViewModels/Startup/TrialArchiveViewModel.cs`,
 `src/Recordum.UI/Views/Startup/TrialArchiveView.axaml`. Modificati: `AppStartup.cs`, `IStartupHost.cs`, `DesktopStartupHost`, `PhoneStartupHost`,

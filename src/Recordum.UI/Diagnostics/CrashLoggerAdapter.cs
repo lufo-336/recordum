@@ -20,7 +20,8 @@ public class CrashLoggerAdapter(string category, Action<string>? report = null) 
     // Di Entity Framework solo gli errori: i suoi avvisi sono consigli a chi scrive il modello, gli stessi a ogni avvio.
     private readonly LogLevel _from =
         category.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) ? LogLevel.Error
-        : category == typeof(BackupScheduler).FullName || category == typeof(DatabaseUpdater).FullName ? LogLevel.Information
+        : category == typeof(BackupScheduler).FullName || category == typeof(DatabaseUpdater).FullName
+            || category == typeof(ArchiveSetAside).FullName ? LogLevel.Information
         : LogLevel.Warning;
 
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;

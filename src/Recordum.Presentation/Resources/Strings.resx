@@ -4631,7 +4631,25 @@ Details: {0}</value>
   <data name="Restore.Undo.PassphraseHint" xml:space="preserve">
     <value>The one you entered when you restored the backup.</value>
   </data>
-  <data name="Startup.Update.DataIsTrial" xml:space="preserve">
-    <value>The data on this device comes from a trial version. Recordum has changed and can't open it. Nothing was touched.</value>
+  <data name="Startup.Trial.Title" xml:space="preserve">
+    <value>Data from a trial version</value>
+  </data>
+  <data name="Startup.Trial.Message" xml:space="preserve">
+    <value>The data on this device comes from a trial version. Recordum has changed and can't open it. You can set it aside and start over with an empty archive: nothing is deleted.</value>
+  </data>
+  <data name="Startup.Trial.Where" xml:space="preserve">
+    <value>You will find it in the backups folder:</value>
+  </data>
+  <data name="Startup.Trial.WherePhone" xml:space="preserve">
+    <value>On the phone it stays inside the app, where it can't be opened. If you need it, keep the backup you saved outside the app, for example on Drive.</value>
+  </data>
+  <data name="Startup.Trial.SetAside" xml:space="preserve">
+    <value>Set it aside and start over</value>
+  </data>
+  <data name="Startup.Trial.Waiting" xml:space="preserve">
+    <value>Setting your data aside…</value>
+  </data>
+  <data name="Startup.Trial.Failed" xml:space="preserve">
+    <value>The data could not be set aside. Nothing was lost: reopen Recordum to try again.</value>
   </data>
 </root>

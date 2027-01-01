@@ -132,6 +132,10 @@ public static class RecordumServiceCollectionExtensions
             sp.GetRequiredService<IBackupStoragePaths>(),
             sp.GetRequiredService<IClock>(),
             sp.GetRequiredService<ILogger<DatabaseUpdater>>()));
+        services.AddSingleton(sp => new ArchiveSetAside(
+            sp.GetRequiredService<IBackupStoragePaths>(),
+            sp.GetRequiredService<IClock>(),
+            sp.GetRequiredService<ILogger<ArchiveSetAside>>()));
         services.AddScoped<RetroactiveNoonBackfill>();
         services.AddScoped<AttachmentFileImport>();
         services.AddScoped<IScheduleEvaluator, Data.Services.Evaluators.ScheduleEvaluator>();

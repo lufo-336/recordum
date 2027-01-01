@@ -82,6 +82,9 @@ public sealed class PhoneStartupHost : IStartupHost
     /// anche dopo aver rimediato: chi ospita la vista chiude il processo quando la si lascia, e «riapri Recordum» riparte davvero.</summary>
     public bool StartupFailed { get; private set; }
 
+    /// <summary>Chi ha risposto «Chiudi» prima che ci fosse una schermata principale: l'activity va lasciata, e <see cref="StartupFailed"/> fa il resto.</summary>
+    public event EventHandler? CloseRequested;
+
     public bool HideInRecents { get; private set; } = true;
 
     public event EventHandler? HideInRecentsChanged;
@@ -180,6 +183,23 @@ public sealed class PhoneStartupHost : IStartupHost
         SetRootContent(host, KeyboardInsetTracker.TrackPageHostMargin(host));
         // Sul telefono non c'e' il pulsante chiudi sulla vista di sblocco: Result non si annulla.
         return await viewModel.Result.ConfigureAwait(true);
+    }
+
+    public async Task<bool> AskAboutTrialArchiveAsync(TrialArchiveViewModel viewModel)
+    {
+        ArgumentNullException.ThrowIfNull(viewModel);
+        viewModel.FolderIsReachable = false;
+        ClearReminderTracker();
+        var view = new TrialArchiveView { DataContext = viewModel };
+        SetRootContent(view, KeyboardInsetTracker.TrackContentPadding(view));
+
+        var setAside = await viewModel.Answer.ConfigureAwait(true);
+        if (!setAside)
+        {
+            StartupFailed = true;
+            CloseRequested?.Invoke(this, EventArgs.Empty);
+        }
+        return setAside;
     }
 
     public void ShowFatal(string message, string? logPath)

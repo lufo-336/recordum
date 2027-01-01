@@ -12,6 +12,9 @@ public interface IStartupHost
     /// <summary>Mostra lo sblocco con passphrase; restituisce <c>null</c> se l'utente ha chiuso senza sbloccare.</summary>
     Task<IDbKeyProvider?> UnlockAsync(UnlockViewModel viewModel);
 
+    /// <summary>Chiede che cosa fare dei dati di una versione di prova: vero = metterli da parte, falso = chiudere, e allora l'ospite ha già chiuso l'app.</summary>
+    Task<bool> AskAboutTrialArchiveAsync(TrialArchiveViewModel viewModel);
+
     /// <summary>Mostra un errore fatale d'avvio insieme all'eventuale percorso del log.</summary>
     void ShowFatal(string message, string? logPath);
 

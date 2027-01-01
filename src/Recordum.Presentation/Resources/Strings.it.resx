@@ -4617,7 +4617,25 @@ Dettagli: {0}</value>
   <data name="Restore.Undo.PassphraseHint" xml:space="preserve">
     <value>È quella che hai scritto quando hai ripristinato il backup.</value>
   </data>
-  <data name="Startup.Update.DataIsTrial" xml:space="preserve">
-    <value>I dati di questo dispositivo sono di una versione di prova. Recordum è cambiato e non può aprirli. Non è stato toccato niente.</value>
+  <data name="Startup.Trial.Title" xml:space="preserve">
+    <value>Dati di una versione di prova</value>
+  </data>
+  <data name="Startup.Trial.Message" xml:space="preserve">
+    <value>I dati di questo dispositivo sono di una versione di prova. Recordum è cambiato e non può aprirli. Puoi metterli da parte e ricominciare con un archivio vuoto: non si cancella niente.</value>
+  </data>
+  <data name="Startup.Trial.Where" xml:space="preserve">
+    <value>Li ritrovi nella cartella dei backup:</value>
+  </data>
+  <data name="Startup.Trial.WherePhone" xml:space="preserve">
+    <value>Sul telefono restano dentro l'app, dove non si possono aprire. Se ti servono, tieni il backup che hai salvato fuori dall'app, per esempio su Drive.</value>
+  </data>
+  <data name="Startup.Trial.SetAside" xml:space="preserve">
+    <value>Mettilo da parte e ricomincia</value>
+  </data>
+  <data name="Startup.Trial.Waiting" xml:space="preserve">
+    <value>Metto da parte i tuoi dati…</value>
+  </data>
+  <data name="Startup.Trial.Failed" xml:space="preserve">
+    <value>Non sono riuscito a mettere da parte i dati. Non si è perso niente: riapri Recordum per riprovare.</value>
   </data>
 </root>

@@ -120,6 +120,8 @@ public class MainActivity : AvaloniaMainActivity
                     activity.SetRecentsScreenshotEnabled(!host.HideInRecents);
             });
         };
+        // Finish qui manda dietro l'activity; OnStop poi chiude il processo, e riaprendo l'app si rifà la domanda.
+        host.CloseRequested += (_, _) => Current?.RunOnUiThread(() => Current?.Finish());
     }
 
     private void ApplyRecents()

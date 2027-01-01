@@ -105,7 +105,7 @@ public sealed partial class DatabaseUpdater(
         if (SchemaVersionGuard.IsNewer(schema, DbSchemaVersion.OfThisBuild))
             throw new DatabaseUpdateException($"The data is at schema {schema}, newer than {DbSchemaVersion.OfThisBuild}.", isNewer: true);
         if (SchemaVersionGuard.IsTrial(schema))
-            throw new DatabaseUpdateException($"The data is at schema {schema}, from a trial version.", isTrial: true);
+            throw new DatabaseUpdateException($"The data is at schema {schema}, from a trial version.", isTrial: true, schema: schema);
 
         return known.IsSubsetOf(applied) ? (true, null) : (false, schema);
     }
@@ -175,14 +175,20 @@ public sealed partial class DatabaseUpdater(
     private static void CopyWhole(string from, string to)
     {
         Release(from);
-        File.Copy(from, to);
+        CopyToDisk(from, to);
+    }
+
+    /// <summary>Quando torna, la copia è sul disco e non solo nella memoria del sistema.</summary>
+    internal static void CopyToDisk(string from, string to, bool overwrite = false)
+    {
+        File.Copy(from, to, overwrite);
         using var file = new FileStream(to, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
         file.Flush(flushToDisk: true);
     }
 
     /// <summary>Un <c>-journal</c> o un <c>-wal</c> con qualcosa dentro è un pezzo del database: copiare o spostare il file da solo lo
     /// romperebbe. Chiuse le connessioni SQLite lo toglie; se resta, qualcun altro tiene aperto il database.</summary>
-    private static void Release(string path)
+    internal static void Release(string path)
     {
         SqliteConnection.ClearAllPools();
         foreach (var side in new[] { path + "-journal", path + "-wal" })

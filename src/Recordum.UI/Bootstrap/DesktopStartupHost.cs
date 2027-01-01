@@ -72,6 +72,30 @@ public sealed class DesktopStartupHost(IClassicDesktopStyleApplicationLifetime d
         return provider;
     }
 
+    public async Task<bool> AskAboutTrialArchiveAsync(TrialArchiveViewModel viewModel)
+    {
+        ArgumentNullException.ThrowIfNull(viewModel);
+        var window = NewTrialArchiveWindow(viewModel);
+        window.Closed += (_, _) => viewModel.CloseCommand.Execute(null);   // la croce vuol dire «Chiudi»; dopo una risposta non cambia niente
+        window.Show();
+        CloseWaiting();
+
+        var setAside = await viewModel.Answer.ConfigureAwait(true);
+        if (!setAside) _desktop.Shutdown();
+        else window.Close();
+        return setAside;
+    }
+
+    internal static Window NewTrialArchiveWindow(TrialArchiveViewModel viewModel) => new RecordumWindow
+    {
+        Title = Strings.Startup_Trial_Title,
+        Width = 480,
+        SizeToContent = SizeToContent.Height,
+        CanResize = false,
+        WindowStartupLocation = WindowStartupLocation.CenterScreen,
+        Content = new TrialArchiveView { DataContext = viewModel },
+    };
+
     public void ShowFatal(string message, string? logPath)
     {
         CloseWaiting();

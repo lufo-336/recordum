@@ -5,6 +5,7 @@ using Avalonia.Controls.Platform;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
@@ -107,6 +108,40 @@ public class PhoneStartupHostTests
             bounds.Width.Should().BeGreaterThan(0);
             new Rect(0, 0, 360, 780).Contains(bounds).Should().BeTrue("{0} esce dallo schermo: {1}", name, bounds);
             block.TextLayout.TextLines.Should().OnlyContain(line => !line.HasCollapsed && line.Width <= bounds.Width + 1);
+        }
+    }
+
+    /// <summary>Sul telefono la cartella dei backup non si apre: si dice di tenere il backup salvato fuori. «Chiudi» lascia l'app, e riaprendola si rifà la domanda.</summary>
+    [AvaloniaTheory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public async Task The_question_about_trial_data_is_read_whole_and_both_answers_arrive(string theme)
+    {
+        using var _ = TestCulture.Pin();
+        foreach (var setAside in new[] { true, false })
+        {
+            var fake = new FakeSingleView();
+            var host = new PhoneStartupHost(root => fake.MainView = root);
+            var closed = 0;
+            host.CloseRequested += (_, _) => closed++;
+            var window = new Window { Width = 360, Height = 780, Content = fake.MainView, RequestedThemeVariant = theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light };
+            window.Show();
+            try
+            {
+                var answer = host.AskAboutTrialArchiveAsync(new TrialArchiveViewModel("/data/user/0/io.github.lufo336.recordum/files/backups"));
+                PrivateDbHost.Pump();
+                if (setAside) ScreenshotProbeTests.Capture(window, $"phone-startup-trial-{theme.ToLowerInvariant()}");
+                window.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Should()
+                    .Contain([Strings.Startup_Trial_Message, Strings.Startup_Trial_WherePhone]);
+                var buttons = window.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "SetAsideButton" or "CloseButton").ToList();
+                buttons.Should().HaveCount(2).And.OnlyContain(b => new Rect(0, 0, 360, 780).Contains(new Rect(b.TranslatePoint(default, window)!.Value, b.Bounds.Size)));
+
+                buttons.Single(b => b.Name == (setAside ? "SetAsideButton" : "CloseButton")).Command!.Execute(null);
+
+                (await answer.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Should().Be(setAside);
+                (closed, host.StartupFailed).Should().Be(setAside ? (0, false) : (1, true));
+            }
+            finally { window.Close(); }
         }
     }
 

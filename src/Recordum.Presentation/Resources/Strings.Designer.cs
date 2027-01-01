@@ -1584,7 +1584,13 @@ public static class Strings
     public static string Restore_Undo_When => Get("Restore.Undo.When");
     public static string Restore_Undo_Passphrase => Get("Restore.Undo.Passphrase");
     public static string Restore_Undo_PassphraseHint => Get("Restore.Undo.PassphraseHint");
-    public static string Startup_Update_DataIsTrial => Get("Startup.Update.DataIsTrial");
+    public static string Startup_Trial_Title => Get("Startup.Trial.Title");
+    public static string Startup_Trial_Message => Get("Startup.Trial.Message");
+    public static string Startup_Trial_Where => Get("Startup.Trial.Where");
+    public static string Startup_Trial_WherePhone => Get("Startup.Trial.WherePhone");
+    public static string Startup_Trial_SetAside => Get("Startup.Trial.SetAside");
+    public static string Startup_Trial_Waiting => Get("Startup.Trial.Waiting");
+    public static string Startup_Trial_Failed => Get("Startup.Trial.Failed");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

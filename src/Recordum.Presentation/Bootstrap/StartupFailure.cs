@@ -12,7 +12,7 @@ public static class StartupFailure
     public static string Describe(Exception ex) => ex switch
     {
         DatabaseUpdateException { IsNewer: true } => Strings.Startup_Update_DataIsNewer,
-        DatabaseUpdateException { IsTrial: true } => Strings.Startup_Update_DataIsTrial,
+        DatabaseUpdateException { IsTrial: true } => Strings.Startup_Trial_Failed,
         DatabaseUpdateException { BytesNeeded: { } bytes } =>
             string.Format(CultureInfo.CurrentCulture, Strings.Startup_Update_NoSpace, FileSize.Display(bytes)),
         DatabaseUpdateException { NoSpace: true } => Strings.Startup_Update_DiskFull,

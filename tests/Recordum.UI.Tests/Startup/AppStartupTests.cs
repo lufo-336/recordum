@@ -246,6 +246,7 @@ public class AppStartupTests
             head.Reported.Count(line => line.StartsWith("DatabaseUpdater [Information]: Updating", StringComparison.Ordinal))
                 .Should().Be(asks ? 1 : 0, "di un aggiornamento interrotto nel registro resta almeno l'inizio");
             host.Calls.Should().EndWith("main");
+            host.TrialArchive.Should().BeNull("è di questa versione");
             Directory.GetFiles(options.BackupsDirectory, "pre-update-*.db").Should().HaveCount(asks ? 1 : 0);
         }
         finally
@@ -261,14 +262,14 @@ public class AppStartupTests
     [InlineData("manca lo spazio")]
     [InlineData("si ferma a metà")]
     [InlineData("dati più recenti dell'app")]
-    [InlineData("dati di una versione di prova")]
+    [InlineData("non si riescono a mettere da parte")]
     public async Task An_update_that_cannot_be_done_says_what_to_do_and_leaves_the_data_alone(string why)
     {
         using var _ = TestCulture.Pin();
         var dir = NewDir();
         CrashLogger.ResetForTests();
         var options = ResolveTempOptions(dir);
-        var (noRoom, newer, trial) = (why == "manca lo spazio", why == "dati più recenti dell'app", why == "dati di una versione di prova");
+        var (noRoom, newer, trial) = (why == "manca lo spazio", why == "dati più recenti dell'app", why == "non si riescono a mettere da parte");
         await CreateDatabaseAsync(options, async db =>
         {
             if (newer)
@@ -285,11 +286,15 @@ public class AppStartupTests
                 await db.Database.ExecuteSqlAsync($"CREATE TABLE step_ahead_two (x INTEGER)", TestContext.Current.CancellationToken);
         });
         var before = await File.ReadAllBytesAsync(options.DatabasePath, TestContext.Current.CancellationToken);
-        var host = new FakeStartupHost(options);
+        var host = new FakeStartupHost(options) { SetsTheTrialArchiveAside = true };
         var startup = new AppStartup(new FakeAppHead { Options = options }, host,
             services =>
             {
                 TheVersionAfter(services);
+                if (trial)
+                    services.AddSingleton(sp => new ArchiveSetAside(
+                        sp.GetRequiredService<IBackupStoragePaths>(), sp.GetRequiredService<IClock>(), NullLogger<ArchiveSetAside>.Instance,
+                        after: _ => throw new IOException("la cartella non si scrive")));
                 if (!noRoom) return;
                 services.AddSingleton(sp => new DatabaseUpdater(
                     sp.GetRequiredService<IDbContextFactory<RecordumDbContext>>(), sp.GetRequiredService<IBackupStoragePaths>(),
@@ -303,10 +308,62 @@ public class AppStartupTests
             host.Calls.Should().EndWith("fatal").And.NotContain("main");
             host.FatalMessage.Should().Be(noRoom
                 ? string.Format(CultureInfo.CurrentCulture, Strings.Startup_Update_NoSpace, $"{3 * before.Length / 1048576.0:F1}\u00A0MB")
-                : newer ? Strings.Startup_Update_DataIsNewer : trial ? Strings.Startup_Update_DataIsTrial : Strings.Startup_Update_Failed);
+                : newer ? Strings.Startup_Update_DataIsNewer : trial ? Strings.Startup_Trial_Failed : Strings.Startup_Update_Failed);
             host.FatalLogPath.Should().NotBeNullOrWhiteSpace("la causa vera sta lì");
             SqliteConnection.ClearAllPools();
             (await File.ReadAllBytesAsync(options.DatabasePath, TestContext.Current.CancellationToken)).Should().Equal(before);
+        }
+        finally
+        {
+            await startup.DisposeAsync();
+            SqliteConnection.ClearAllPools();
+            CrashLogger.ResetForTests();
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    /// <summary>Chi ha provato l'app prima della 1.0 sceglie che cosa fare dei dati di allora: chiudere non tocca niente, metterli da parte porta a una Home vuota.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Data_from_a_trial_version_are_set_aside_only_if_the_user_says_so(bool setAside)
+    {
+        var dir = NewDir();
+        CrashLogger.ResetForTests();
+        var options = ResolveTempOptions(dir);
+        await CreateDatabaseAsync(options, async db =>
+        {
+            HabitRecipe.Done("Corsa").AddTo(db);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await db.Database.ExecuteSqlRawAsync("UPDATE app_settings SET value = '2.23' WHERE key = 'schema_version'", TestContext.Current.CancellationToken);
+        });
+        string[] Files() => [.. Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
+            .Where(f => !f.Contains(Path.Combine(dir, "logs"), StringComparison.Ordinal) && Path.GetFileName(f) != "recordum.lock").Order(StringComparer.Ordinal)];
+        var (before, files) = (await File.ReadAllBytesAsync(options.DatabasePath, TestContext.Current.CancellationToken), Files());
+        var host = new FakeStartupHost(options) { SetsTheTrialArchiveAside = setAside };
+        var startup = new AppStartup(new FakeAppHead { Options = options }, host);
+        try
+        {
+            var sp = await startup.RunAsync();
+
+            host.TrialArchive.Should().NotBeNull();
+            host.Calls.Should().NotContain("fatal");
+            if (setAside)
+            {
+                host.Calls.Should().EndWith("main");
+                await using var db = await sp!.GetRequiredService<IDbContextFactory<RecordumDbContext>>().CreateDbContextAsync(TestContext.Current.CancellationToken);
+                (await db.HabitNodes.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+                var folder = Directory.GetDirectories(options.BackupsDirectory, "archivio-2.23-*").Should().ContainSingle().Subject;
+                (await File.ReadAllBytesAsync(Path.Combine(folder, "recordum.db"), TestContext.Current.CancellationToken)).Should().Equal(before);
+            }
+            else
+            {
+                sp.Should().BeNull();
+                host.Calls.Should().EndWith("trial", "l'ospite ha già chiuso l'app");
+                SqliteConnection.ClearAllPools();
+                (await File.ReadAllBytesAsync(options.DatabasePath, TestContext.Current.CancellationToken)).Should().Equal(before);
+                Files().Should().Equal(files);
+            }
         }
         finally
         {
@@ -429,6 +486,15 @@ public class AppStartupTests
         public string? FatalLogPath { get; private set; }
         public UnlockViewModel? CapturedUnlockViewModel { get; private set; }
         public Action? OnMain { get; init; }
+        public bool SetsTheTrialArchiveAside { get; init; }
+        public TrialArchiveViewModel? TrialArchive { get; private set; }
+
+        public Task<bool> AskAboutTrialArchiveAsync(TrialArchiveViewModel viewModel)
+        {
+            Calls.Add("trial");
+            TrialArchive = viewModel;
+            return Task.FromResult(SetsTheTrialArchiveAside);
+        }
 
         public void ShowWaiting(string status) => Calls.Add($"waiting:{status}");
 
