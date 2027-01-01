@@ -265,6 +265,7 @@ errore generico.
 **Finito quando** le tabelle passano e niente di `Content/` nomina `HabitType`.
 
 ### Task 7. Le due traduzioni del ponte (prove di Claude, codice di Antigravity)
+- [x] Fatto 2027-01-01 (Claude, agy senza quota): `Core/Bridge/OldComposition`, `OldView` — verifica: 23 prove rosse su un guscio vuoto, poi 25 verdi; il giro completo copre tutto ciò che il creatore compone con al più tre campi.
 
 **File.** Nuovi in `src/Recordum.Core/Bridge/`: `OldComposition.cs`, `OldView.cs`. Prove: `Core.Tests/Bridge/OldCompositionTests.cs`.
 
@@ -538,7 +539,8 @@ della sua registrazione non è un orfano.
 | Tempo da raggiungere, conto alla rovescia, riposo e richiesta automatica: si salvavano senza fare niente, ora non si salvano | 10 | il riposo, come blocco, col passo 2 |
 | La casella «pausa» sugli intervalli si nasconde: era solo un'etichetta | 10 | passo 2 |
 | Più serie scritte insieme sul computer diventano più righe in cronologia, una per serie (come già fa il telefono). Volte e totali non cambiano | 11 | passo 2, coi giri |
-| Un contatore a cui restano solo voti si comporta da Stato; uno Stato a cui togli la scala diventa «Fatto»; un contatore con solo un tempo senza unità è una sessione | 14 | non serve più col passo 3 |
+| I campi aggiunti a un'astinenza: oggi il creatore li accetta, ma nessuna schermata li mostra né li registra. Non si possono più aggiungere | 9 | mai: «Da quanto va avanti» sta da solo |
+| Un contatore a cui restano solo voti si comporta da Stato, e uno a cui resta solo un testo da Diario; uno Stato a cui togli la scala diventa «Fatto»; un contatore con solo un tempo senza unità è una sessione | 14 | non serve più col passo 3 |
 | Nei grafici, la media di un'unità inventata da te | 15 | passo 4 |
 | «Registro allenamento» e gli altri modelli a blocchi: nelle schermate di oggi si vede e si registra solo una parte; «Acqua» aggiunge 0,25 l ma il pulsante dice ancora «+1» | 17 | passo 2 |
 | Priorità, abitudine bloccata e completamento rapido spariscono dal database: nessuna schermata li mostrava | 14 | mai (§12.9) |

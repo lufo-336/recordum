@@ -17,6 +17,10 @@ public sealed class SeedDataTests : IClassFixture<SchemaFixture>
     }
 
     [Fact]
+    public void The_bridge_knows_the_unit_for_minutes() =>
+        Assert.Equal("minutes", Recordum.Data.SeedData.UnitOfMeasureSeed.All.Single(u => u.Id == Recordum.Core.Bridge.OldComposition.MinutesId).Code);
+
+    [Fact]
     public void UnitOfMeasure_has_14_official_rows()
     {
         using var ctx = _fixture.CreateContext();

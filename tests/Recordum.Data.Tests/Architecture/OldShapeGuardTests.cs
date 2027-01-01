@@ -51,7 +51,7 @@ public sealed partial class OldShapeGuardTests
         found.Count.Should().Be(allowed, "ce ne sono meno: abbassa la costante a {0}, così non si torna indietro", found.Count);
     }
 
-    /// <summary>Le righe, non le occorrenze. Fuori: le migrazioni, il costruttore di prova e questa guardia, che i nomi vecchi devono dirli.</summary>
+    /// <summary>Le righe, non le occorrenze. Fuori: le migrazioni, il costruttore di prova, questa guardia e il ponte (<c>Bridge/</c>), che i nomi vecchi devono dirli.</summary>
     private static List<string> Count(string folder, Regex what, params string[] extensions)
     {
         var root = Path.Combine(FindRepoRoot(), folder);
@@ -60,7 +60,7 @@ public sealed partial class OldShapeGuardTests
         {
             if (!extensions.Contains(Path.GetExtension(file), StringComparer.Ordinal)) continue;
             var parts = Path.GetRelativePath(FindRepoRoot(), file).Replace('\\', '/').Split('/');
-            if (parts.Intersect(["obj", "bin", "Migrations", "Recordum.TestKit", "OldShapeGuardTests.cs"], StringComparer.Ordinal).Any()) continue;
+            if (parts.Intersect(["obj", "bin", "Migrations", "Bridge", "Recordum.TestKit", "OldShapeGuardTests.cs"], StringComparer.Ordinal).Any()) continue;
             found.AddRange(File.ReadLines(file).Where(line => what.IsMatch(line)).Select(line => $"{string.Join('/', parts)}: {line.Trim()}"));
         }
 

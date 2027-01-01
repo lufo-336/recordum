@@ -1,0 +1,137 @@
+using Recordum.Core.Content;
+using Recordum.Core.Enums;
+using Recordum.Core.Models;
+using Recordum.Core.Services;
+
+namespace Recordum.Core.Bridge;
+
+/// <summary>Il ponte fra le abitudini di oggi (tipo, campi, cronometro) e il contenuto nuovo: due funzioni pure, una per verso. Tutto ciò che il creatore di oggi
+/// sa comporre fa il giro e torna uguale; quello che si perde sta nel §7 del piano.</summary>
+public static class OldComposition
+{
+    /// <summary>L'unità ufficiale «minuti». Il tempo di una sessione si riconosce perché non ha unità: un campo Tempo che non ce l'ha prende questa.</summary>
+    public static readonly Guid MinutesId = Guid.Parse("00000001-0000-0000-0000-000000000010");
+
+    /// <param name="fields">Con la loro unità caricata: serve a sapere se i valori si sommano.</param>
+    /// <param name="roundName">Come si chiama il blocco degli intervalli.</param>
+    public static HabitContent ToContent(
+        HabitType type,
+        HabitConfig? config,
+        IReadOnlyList<MetricDefinition> fields,
+        IReadOnlyList<SegmentDefinition> segments,
+        string roundName,
+        Func<Guid> newId)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        ArgumentNullException.ThrowIfNull(segments);
+        ArgumentNullException.ThrowIfNull(newId);
+        switch (type)
+        {
+            case HabitType.Action: return HabitContent.Empty;
+            case HabitType.Resistance: return new([new ElementSpec(newId(), ElementKind.Elapsed, 0)], []);
+            case HabitType.Journal: return new([new ElementSpec(newId(), ElementKind.Text, 0)], []);
+        }
+
+        var elements = fields.Select(ToElement).ToList();
+        if (type == HabitType.State) return new(elements, []);
+
+        var beforeTheFields = elements.Count == 0 ? 0 : elements.Min(e => e.SortOrder) - 1;
+        if (config is { HasIntegratedTimer: true, TimerMode: { } mode })
+        {
+            if (mode == TimerMode.Session && segments.Count > 0)
+                return new(elements, [new BlockSpec(newId(), roundName, BlockRepeat.Free, null, beforeTheFields,
+                    [.. segments.Select(s => new ElementSpec(s.Id, ElementKind.Time, s.SortOrder) { Name = s.Name })])]);
+            return new([new ElementSpec(newId(), ElementKind.Time, beforeTheFields), .. elements], []);
+        }
+
+        return elements.Count > 0
+            ? new(elements, [])
+            : new([new ElementSpec(newId(), ElementKind.Quantity, 0) { IsCounted = true, Step = 1 }], []);
+    }
+
+    private static ElementSpec ToElement(MetricDefinition field)
+    {
+        var element = new ElementSpec(field.Id, KindOf(field), field.SortOrder) { Name = field.Name };
+        return element.Kind switch
+        {
+            ElementKind.Rating => element with { ScaleId = field.ScaleTemplateId },
+            ElementKind.Text => element,
+            ElementKind.Time => WithUnit(element, field) with { UnitId = field.UnitOfMeasureId ?? MinutesId },
+            _ => WithUnit(element, field) with { HasDecimals = field.Type == MetricType.Decimal },
+        };
+    }
+
+    private static ElementSpec WithUnit(ElementSpec element, MetricDefinition field) => element with
+    {
+        UnitId = field.UnitOfMeasureId,
+        UnitNature = field.UnitOfMeasure is { } unit ? MeasureRules.Of(field.Type, hasScale: false, unit) : null,
+    };
+
+    private static ElementKind KindOf(MetricDefinition field) => field switch
+    {
+        { ScaleTemplateId: not null } => ElementKind.Rating,
+        { Type: MetricType.Seconds } => ElementKind.Time,
+        { Type: MetricType.Text } => ElementKind.Text,
+        _ => ElementKind.Quantity,
+    };
+
+    /// <summary>Un contenuto che oggi non si può comporre si vede come un contatore, coi campi che le schermate di oggi sanno mostrare.</summary>
+    public static OldView ToOld(Guid habitNodeId, HabitContent content, bool repeatable)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var loose = content.Loose.OrderBy(e => e.SortOrder).ToList();
+        var type = TypeOf(content);
+        var plain = new OldView(type, HasTimer: false, Mode: null, repeatable, [], [], null, null);
+        if (type is not (HabitType.Counter or HabitType.State)) return plain;
+
+        var session = type == HabitType.Counter ? loose.Find(e => e is { Kind: ElementKind.Time, UnitId: null }) : null;
+        var fields = loose.Where(e => e != session).ToList();
+        if (session is not null)
+            return plain with { HasTimer = true, Mode = TimerMode.Stopwatch, SessionElementId = session.Id, Metrics = ToFields(habitNodeId, fields) };
+
+        // Il blocco che ha solo tempi: gli altri, nelle schermate di oggi, non si vedono.
+        var rounds = content.Blocks.OrderBy(b => b.SortOrder)
+            .FirstOrDefault(b => b.Elements.Count > 0 && b.Elements.All(e => e.Kind == ElementKind.Time));
+        if (rounds is not null)
+            return plain with { HasTimer = true, Mode = TimerMode.Session, Metrics = ToFields(habitNodeId, fields), Segments = ToSegments(habitNodeId, rounds) };
+
+        return fields is [{ Kind: ElementKind.Quantity, IsCounted: true } counted]
+            ? plain with { CountedElementId = counted.Id }
+            : plain with { Metrics = ToFields(habitNodeId, fields) };
+    }
+
+    private static HabitType TypeOf(HabitContent content)
+    {
+        if (content.Loose.Any(e => e.Kind == ElementKind.Elapsed)) return HabitType.Resistance;
+        if (content.Blocks.Count > 0) return HabitType.Counter;
+        if (content.Loose.Count == 0) return HabitType.Action;
+        if (content.Loose.All(e => e.Kind == ElementKind.Text)) return HabitType.Journal;
+        return content.Loose.All(e => e.Kind == ElementKind.Rating) ? HabitType.State : HabitType.Counter;
+    }
+
+    private static List<MetricDefinition> ToFields(Guid habitNodeId, List<ElementSpec> elements) =>
+    [
+        .. elements.Select(e => new MetricDefinition
+        {
+            Id = e.Id,
+            HabitNodeId = habitNodeId,
+            Name = e.Name ?? string.Empty,
+            Type = e.Kind switch
+            {
+                ElementKind.Time => MetricType.Seconds,
+                ElementKind.Text => MetricType.Text,
+                ElementKind.Rating => MetricType.Decimal,
+                _ => e.HasDecimals ? MetricType.Decimal : MetricType.Integer,
+            },
+            UnitOfMeasureId = e.UnitId,
+            ScaleTemplateId = e.ScaleId,
+            SortOrder = e.SortOrder,
+        }),
+    ];
+
+    private static List<SegmentDefinition> ToSegments(Guid habitNodeId, BlockSpec rounds) =>
+    [
+        .. rounds.Elements.OrderBy(e => e.SortOrder)
+            .Select(e => new SegmentDefinition { Id = e.Id, HabitNodeId = habitNodeId, Name = e.Name ?? string.Empty, SortOrder = e.SortOrder }),
+    ];
+}
