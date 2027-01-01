@@ -242,6 +242,7 @@ prima di spostare, o su Windows il file è occupato. **Finito quando** da un arc
 errore generico.
 
 ### Task 6. `HabitShape` e le regole del contenuto, in Core (prove di Claude, codice di Antigravity)
+- [x] Fatto 2027-01-01 (Claude, agy senza quota): `Core/Content` — verifica: `Core.Tests` 367 verdi; codice rotto in 22 punti, 22 volte rosso.
 
 **File.** Nuovi in `src/Recordum.Core/Content/`: `ElementKind.cs`, `ElementLook.cs`, `BlockRepeat.cs`, `HabitContent.cs`, `HabitShape.cs`,
 `ContentRules.cs`. Prove in `tests/Recordum.Core.Tests/Content/`.
