@@ -16,7 +16,7 @@ public sealed class CompletionSegmentConfiguration : IEntityTypeConfiguration<Co
             .HasForeignKey(s => s.CompletionId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(s => s.SegmentDefinition)
+        builder.HasOne(s => s.Element)
             .WithMany()
             .HasForeignKey(s => s.SegmentDefinitionId)
             .OnDelete(DeleteBehavior.Restrict);

@@ -68,10 +68,14 @@ public class GroupTemplateTests
             {
                 Id = Guid.NewGuid(), HabitNodeId = bench.Id, ScheduleType = ScheduleType.SpecificDays, ScheduleDaysJson = """["Mon","Thu"]""",
                 StreakMode = StreakMode.Daily, StreakRecovery = StreakRecovery.GraceDay, Repeatable = true, SeriesLabelsJson = """["Riscaldamento","Pesante"]""",
-                HasIntegratedTimer = true, TimerMode = TimerMode.Session, SessionBaseTimer = true, TimerTargetSeconds = 1500, NoteMarkerColor = "#DC2626",
+                NoteMarkerColor = "#DC2626",
             },
             new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = rope.Id, ScheduleType = ScheduleType.Monthly, ScheduleMonthlyDaysJson = "[1,15]" },
-            new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Name = "Recupero", IsRest = true, SortOrder = 0, Color = "#DC2626", DurationSeconds = 90 },
+            new HabitBlock
+            {
+                HabitNodeId = bench.Id, SortOrder = -1,
+                Block = new Block { Id = Guid.NewGuid(), Name = "Giro", RepeatKind = BlockRepeat.Free, Elements = [new Element { Id = Guid.NewGuid(), Name = "Recupero", Kind = ElementKind.Time }] },
+            },
             new Goal { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Name = "Un quintale", ElementId = load.Id, TargetValue = 100, PeriodType = GoalPeriodType.Rolling, RollingDays = 30 },
             new Completion { Id = Guid.NewGuid(), HabitNodeId = bench.Id, CompletedAtMs = fx.Clock.UtcNowMs });
         await db.SaveChangesAsync();
@@ -105,13 +109,12 @@ public class GroupTemplateTests
         var cfg = await db.HabitConfigs.AsNoTracking().SingleAsync(c => c.HabitNodeId == bench.Id);
         (cfg.ScheduleType, cfg.ScheduleDaysJson, cfg.StreakRecovery, cfg.Repeatable, cfg.SeriesLabelsJson)
             .Should().Be((ScheduleType.SpecificDays, """["Mon","Thu"]""", StreakRecovery.GraceDay, true, """["Riscaldamento","Pesante"]"""));
-        (cfg.HasIntegratedTimer, cfg.TimerMode, cfg.SessionBaseTimer, cfg.TimerTargetSeconds, cfg.NoteMarkerColor)
-            .Should().Be((true, TimerMode.Session, true, 1500, "#DC2626"));
+        cfg.NoteMarkerColor.Should().Be("#DC2626");
         var metrics = await db.Elements.AsNoTracking().Include(m => m.UnitOfMeasure).Where(m => m.HabitNodeId == bench.Id).OrderBy(m => m.SortOrder).ToListAsync();
         metrics.Select(m => (m.Name, m.Kind, m.HasDecimals, m.UnitOfMeasure?.Code)).Should()
             .Equal(("Ripetizioni", ElementKind.Quantity, false, null), ("Carico", ElementKind.Quantity, true, "dischi"));
-        var segment = await db.SegmentDefinitions.AsNoTracking().SingleAsync(s => s.HabitNodeId == bench.Id);
-        (segment.Name, segment.IsRest, segment.Color, segment.DurationSeconds).Should().Be(("Recupero", true, "#DC2626", 90));
+        var rounds = await db.HabitBlocks.AsNoTracking().Include(l => l.Block.Elements).SingleAsync(l => l.HabitNodeId == bench.Id);
+        rounds.Block.Elements.Should().ContainSingle().Which.Name.Should().Be("Recupero");
         var goal = await db.Goals.AsNoTracking().SingleAsync(g => g.HabitNodeId == bench.Id);
         (goal.Name, goal.TargetValue, goal.PeriodType, goal.RollingDays, goal.ElementId)
             .Should().Be(("Un quintale", 100m, GoalPeriodType.Rolling, 30, metrics[1].Id));   // la metrica sua, non la prima

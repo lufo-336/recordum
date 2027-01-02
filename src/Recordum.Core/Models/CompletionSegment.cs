@@ -16,6 +16,6 @@ public sealed class CompletionSegment
     public long UpdatedAtMs { get; set; }
 
     public Completion Completion { get; set; } = null!;
-    public SegmentDefinition SegmentDefinition { get; set; } = null!;
+    public Element Element { get; set; } = null!;
     public List<CompletionValue> Values { get; set; } = [];
 }

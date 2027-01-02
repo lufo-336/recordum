@@ -19,6 +19,11 @@ public sealed class ElementConfiguration : IEntityTypeConfiguration<Element>
             .HasForeignKey(e => e.HabitNodeId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(e => e.Block)
+            .WithMany(b => b.Elements)
+            .HasForeignKey(e => e.BlockId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne(e => e.UnitOfMeasure)
             .WithMany()
             .HasForeignKey(e => e.UnitOfMeasureId)
@@ -35,15 +40,18 @@ public sealed class ElementConfiguration : IEntityTypeConfiguration<Element>
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(e => new { e.HabitNodeId, e.SortOrder });
+        builder.HasIndex(e => new { e.BlockId, e.SortOrder });
 
         builder.ToTable(t =>
         {
+            t.HasCheckConstraint("ck_element_owner", "(habit_node_id IS NULL) <> (block_id IS NULL)");
             t.HasCheckConstraint("ck_element_kind", "kind IN ('Time','Quantity','Rating','Text','Elapsed')");
             t.HasCheckConstraint("ck_element_kind_fields",
                 "(kind = 'Rating') = (scale_template_id IS NOT NULL) " +
                 "AND (kind = 'Rating' OR look IS NULL) AND (look IS NULL OR look IN ('Steps','Slider','List')) " +
                 "AND (kind IN ('Time','Quantity') OR unit_of_measure_id IS NULL) " +
-                "AND (kind = 'Quantity' OR (is_counted = 0 AND step IS NULL AND has_decimals = 0))");
+                "AND (kind = 'Quantity' OR (is_counted = 0 AND step IS NULL AND has_decimals = 0)) " +
+                "AND (kind <> 'Elapsed' OR block_id IS NULL)");
         });
     }
 }

@@ -11,6 +11,7 @@ public static class SyncCatalog
 {
     private static readonly string[] IdKey = ["id"];
     private static readonly string[] AppSettingKey = ["key"];
+    private static readonly string[] HabitBlockKey = ["habit_node_id", "block_id"];
     private static readonly string[] HabitNodeTagKey = ["habit_node_id", "tag_id"];
     private static readonly string[] NoteTagKey = ["note_id", "tag_id", "source"];
 
@@ -229,14 +230,6 @@ public static class SyncCatalog
                 Plain("streak_recovery"),
                 Plain("streak_tolerance_minutes"),
                 Plain("streak_broken_at"),
-                Plain("has_integrated_timer"),
-                Plain("timer_mode"),
-                Plain("timer_target_seconds"),
-                Plain("timer_auto_prompt"),
-                Plain("rest_timer_seconds"),
-                Plain("session_base_timer"),
-                Plain("session_countdown_seconds"),
-                Plain("session_repeat_count"),
                 Plain("repeatable"),
                 Plain("series_labels_json"),
                 Plain("quick_complete"),
@@ -264,14 +257,6 @@ public static class SyncCatalog
                 Plain("streak_mode"),
                 Plain("streak_recovery"),
                 Plain("streak_tolerance_minutes"),
-                Plain("has_integrated_timer"),
-                Plain("timer_mode"),
-                Plain("timer_target_seconds"),
-                Plain("timer_auto_prompt"),
-                Plain("rest_timer_seconds"),
-                Plain("session_base_timer"),
-                Plain("session_countdown_seconds"),
-                Plain("session_repeat_count"),
                 Plain("repeatable"),
                 Plain("series_labels_json"),
                 Plain("valid_from"),
@@ -281,6 +266,35 @@ public static class SyncCatalog
             NaturalKey: NoNaturalKey,
             IsHistory: true),
         new(
+            Table: "blocks",
+            PublicName: "block",
+            KeyColumns: IdKey,
+            Fields:
+            [
+                Plain("id"),
+                Plain("name"),
+                Plain("repeat_kind"),
+                Plain("repeat_count"),
+                Plain("removed_at"),
+                Plain("updated_at_ms"),
+            ],
+            NaturalKey: NoNaturalKey,
+            IsHistory: false),
+        new(
+            Table: "habit_blocks",
+            PublicName: "habit_block",
+            KeyColumns: HabitBlockKey,
+            Fields:
+            [
+                Plain("habit_node_id"),
+                Plain("block_id"),
+                Plain("sort_order"),
+                Plain("removed_at"),
+                Plain("updated_at_ms"),
+            ],
+            NaturalKey: NoNaturalKey,
+            IsHistory: false),
+        new(
             Table: "elements",
             PublicName: "element",
             KeyColumns: IdKey,
@@ -288,6 +302,7 @@ public static class SyncCatalog
             [
                 Plain("id"),
                 Plain("habit_node_id"),
+                Plain("block_id"),
                 Plain("name"),
                 Plain("kind"),
                 Plain("unit_of_measure_id"),
@@ -299,23 +314,6 @@ public static class SyncCatalog
                 Plain("sort_order"),
                 Plain("origin_element_id"),
                 Plain("removed_at"),
-                Plain("updated_at_ms"),
-            ],
-            NaturalKey: NoNaturalKey,
-            IsHistory: false),
-        new(
-            Table: "segment_definitions",
-            PublicName: "segment_definition",
-            KeyColumns: IdKey,
-            Fields:
-            [
-                Plain("id"),
-                Plain("habit_node_id"),
-                Plain("name"),
-                Plain("duration_seconds"),
-                Plain("is_rest"),
-                Plain("color"),
-                Plain("sort_order"),
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,

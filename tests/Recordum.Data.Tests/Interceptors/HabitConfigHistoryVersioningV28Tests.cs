@@ -15,26 +15,26 @@ public class HabitConfigHistoryVersioningV28Tests
         await using var db = await fx.Factory.CreateDbContextAsync();
         var h = new HabitNode { Id = Guid.NewGuid(), NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "h" };
         db.HabitNodes.Add(h);
-        var c = new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = h.Id, SessionRepeatCount = 1 };
+        var c = new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = h.Id, ScheduleWeeklyTarget = 1 };
         db.Set<HabitConfig>().Add(c);
         await db.SaveChangesAsync();
         return (fx, h.Id, c.Id);
     }
 
     [Fact]
-    public async Task Changing_SessionRepeatCount_creates_history_snapshot()
+    public async Task Changing_the_schedule_creates_history_snapshot()
     {
         var (fx, habitId, cfgId) = await SeedAsync();
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
             var c = await db.Set<HabitConfig>().FirstAsync(x => x.Id == cfgId);
-            c.SessionRepeatCount = 8;
+            c.ScheduleWeeklyTarget = 8;
             await db.SaveChangesAsync();
         }
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
             var snap = await db.Set<HabitConfigHistory>().SingleAsync(x => x.HabitNodeId == habitId);
-            snap.SessionRepeatCount.Should().Be(1); // snapshot captures the ORIGINAL value, not the new 8
+            snap.ScheduleWeeklyTarget.Should().Be(1); // snapshot captures the ORIGINAL value, not the new 8
         }
         await fx.DisposeAsync();
     }

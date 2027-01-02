@@ -103,7 +103,7 @@ tolgono ma **non si riordinano**.
 | «Sessioni con durata» | cronometro avvia/ferma, ogni sessione tiene la sua durata; toglie i campi Tempo e Testo già messi |
 | «Valori» | da solo non fa niente: conta coi campi Quantità o Tempo che si aggiungono |
 | «Astinenza» | conta il tempo dall'ultima ricaduta |
-| «A intervalli» | cronometro a segmenti (lavoro, riposo) |
+| «A intervalli» | cronometro a segmenti (lavoro, riposo); nei dati è un blocco «Giro» coi suoi tempi |
 | «Più volte al giorno» | più registrazioni nello stesso giorno, con nomi facoltativi |
 
 ### La grammatica: come nasce il tipo
@@ -156,7 +156,7 @@ Un obiettivo o dei segmenti che non sono più ammessi si spengono da soli, senza
    del diario.
 3. **«Come conti?» sono tre interruttori travestiti da uno.** «Valori» su una schermata vuota non si accende: mostra solo un avviso.
    «Sessioni» toglie campi senza chiedere. Nel codice, tre stati tenuti in riga da `_syncingCountingMode`.
-4. **Due «sessioni» diverse**: «Sessioni con durata» (avvia/ferma) e «A intervalli» (`timer_mode='session'`), in punti lontani.
+4. **Due «sessioni» diverse**: «Sessioni con durata» (avvia/ferma) e «A intervalli» (un blocco di tempi), in punti lontani.
 5. **Con più campi decide l'ordine di inserimento**: quale campo conta per l'obiettivo e quale va in Home. E l'ordine non si cambia.
 6. **Pezzi fantasma**: tolleranza, timer di riposo e richiesta automatica si salvano ma nessun calcolo li usa (GIO-21, rimandati a dopo la 1.0).
 7. **Due schermate per la stessa cosa**: ogni regola esiste due volte (`CanAddField` nel creatore, `IsApplicable` in Configura).

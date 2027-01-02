@@ -29,9 +29,29 @@ internal static class ElementRemoval
 
         var keep = goals.Count > 0
             || await db.CompletionValues.AnyAsync(v => v.ElementId == element.Id, ct)
+            || await db.CompletionSegments.AnyAsync(s => s.SegmentDefinitionId == element.Id, ct)
             || await db.ChartSeries.IgnoreQueryFilters().AnyAsync(s => s.ElementId == element.Id, ct)
-            || await db.AppSettings.AnyAsync(s => s.Key == SyncService.JoinedSettingKey && s.Value == "true", ct);
+            || await JoinedAsync(db, ct);
         if (keep) element.RemovedAt = clock.UtcNow.UtcDateTime;
         else db.Elements.Remove(element);
     }
+
+    /// <summary>Un blocco esce da un'abitudine. Resta la sua definizione, e il legame che dice che c'era stato; vuoto e mai usato, se ne va tutto.</summary>
+    /// <param name="link">Col suo blocco e i suoi elementi caricati.</param>
+    public static async Task RemoveAsync(RecordumDbContext db, IClock clock, HabitBlock link, CancellationToken ct)
+    {
+        var elements = db.Elements.Local.Where(e => e.BlockId == link.BlockId).ToList();
+        var justBorn = db.Entry(link.Block).State == EntityState.Added;
+        if (!justBorn && (elements.Count > 0 || await db.HabitBlocks.AnyAsync(l => l.BlockId == link.BlockId && l.HabitNodeId != link.HabitNodeId, ct) || await JoinedAsync(db, ct)))
+        {
+            link.RemovedAt = clock.UtcNow.UtcDateTime;
+            return;
+        }
+        db.Elements.RemoveRange(elements);
+        db.HabitBlocks.Remove(link);
+        db.Blocks.Remove(link.Block);
+    }
+
+    private static Task<bool> JoinedAsync(RecordumDbContext db, CancellationToken ct) =>
+        db.AppSettings.AnyAsync(s => s.Key == SyncService.JoinedSettingKey && s.Value == "true", ct);
 }

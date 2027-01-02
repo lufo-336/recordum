@@ -15,7 +15,7 @@ public sealed class SchemaTests : IClassFixture<SchemaFixture>
         _fixture = fixture;
     }
 
-    // 34 tables: 25 from InitialSchema + active_timer added in ActiveTimerV25 + backup_log added in BackupLogV27 + note_histories added in NoteHistoryV29 + abstinence_period added in AbstinencePeriodV212 + note_tag added in NoteTagAttachmentBlobV219 + scale_anchors added in ScaleAnchorsV220 + sync_tombstone and sync_base added in SyncFoundationV221 + sync_field_ms added in SyncFieldMsV221 (snake_case, EF naming)
+    // Più le tre di «Unisci» che non stanno nel modello: sync_tombstone, sync_base, sync_field_ms.
     private static readonly string[] ExpectedTables =
     [
         "abstinence_period",
@@ -26,7 +26,9 @@ public sealed class SchemaTests : IClassFixture<SchemaFixture>
         "units_of_measure",
         "scale_templates",
         "scale_anchors",
-        "segment_definitions",
+        "elements",
+        "blocks",
+        "habit_blocks",
         "completions",
         "completion_values",
         "completion_segments",
@@ -57,6 +59,9 @@ public sealed class SchemaTests : IClassFixture<SchemaFixture>
         "ix_habit_nodes_node_type",
         "ix_habit_nodes_deleted_at",
         "ix_habit_configs_habit_node_id",
+        "ix_elements_habit_node_id_sort_order",
+        "ix_elements_block_id_sort_order",
+        "ix_habit_blocks_block_id",
         "ix_habit_config_histories_habit_node_id_valid_from",
         "ix_completions_habit_node_id_completed_at",
         "ix_completion_values_completion_id",
@@ -78,7 +83,7 @@ public sealed class SchemaTests : IClassFixture<SchemaFixture>
     ];
 
     [Fact]
-    public void All_34_tables_exist_after_migration()
+    public void Every_table_exists_after_migration()
     {
         using var conn = _fixture.OpenRawConnection();
         using var cmd = conn.CreateCommand();
@@ -89,7 +94,7 @@ public sealed class SchemaTests : IClassFixture<SchemaFixture>
         while (reader.Read())
             actualTables.Add(reader.GetString(0));
 
-        Assert.Equal(34, actualTables.Count);
+        Assert.Equal(35, actualTables.Count);
 
         foreach (var expected in ExpectedTables)
             Assert.Contains(expected, actualTables);

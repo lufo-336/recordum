@@ -10,7 +10,7 @@ namespace Recordum.Data.Tests.Architecture;
 /// </summary>
 public sealed class BridgeUsageGuardTests
 {
-    private const int LinesOnTheBridge = 837;
+    private const int LinesOnTheBridge = 825;
 
     private static readonly string[] Names = [.. typeof(Old.HabitNode).Assembly.GetTypes().Where(t => t.IsPublic && t.Namespace == "Recordum.Core.Bridge").Select(t => t.Name)];
 
@@ -20,7 +20,7 @@ public sealed class BridgeUsageGuardTests
     [Fact]
     public void The_names_are_read_from_the_bridge()
     {
-        Doubles.Should().HaveCount(8);
+        Doubles.Should().HaveCount(7);
         Names.Should().Contain(["HabitType", "ICompletionService", "OldView", "HabitNode"]);
     }
 

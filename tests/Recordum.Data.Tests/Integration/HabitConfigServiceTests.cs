@@ -80,52 +80,6 @@ public class HabitConfigServiceTests
     }
 
     [Fact]
-    public async Task AddSegment_then_Remove_round_trip()
-    {
-        var (fx, habitId) = await SeedHabitAsync();
-        var svc = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var seg = new Old.SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = "work", SortOrder = 0 };
-        await svc.AddSegmentAsync(habitId, seg);
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-            Assert.Single(db.SegmentDefinitions);
-        await svc.RemoveSegmentAsync(seg.Id);
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-            Assert.Empty(db.SegmentDefinitions);
-        await fx.DisposeAsync();
-    }
-
-    [Fact]
-    public async Task ListSegmentsAsync_returns_segments_in_sort_order()
-    {
-        var (fx, habitId) = await SeedHabitAsync();
-        var svc = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        await svc.AddSegmentAsync(habitId, new Old.SegmentDefinition { Name = "Rest", SortOrder = 1, IsRest = true });
-        await svc.AddSegmentAsync(habitId, new Old.SegmentDefinition { Name = "Work", SortOrder = 0, IsRest = false });
-
-        var segments = await svc.ListSegmentsAsync(habitId);
-
-        segments.Select(s => s.Name).Should().Equal("Work", "Rest");
-        await fx.DisposeAsync();
-    }
-
-    [Fact]
-    public async Task UpdateSegmentAsync_mutates_existing_row()
-    {
-        var (fx, habitId) = await SeedHabitAsync();
-        var svc = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var seg = new Old.SegmentDefinition { Id = Guid.NewGuid(), Name = "Work", SortOrder = 0 };
-        await svc.AddSegmentAsync(habitId, seg);
-
-        await svc.UpdateSegmentAsync(seg.Id, s => { s.Name = "Focus"; s.Color = "#abc123"; });
-
-        await using var db = await fx.Factory.CreateDbContextAsync();
-        var updated = await db.SegmentDefinitions.FindAsync(seg.Id);
-        updated!.Name.Should().Be("Focus");
-        updated.Color.Should().Be("#abc123");
-        await fx.DisposeAsync();
-    }
-
-    [Fact]
     public async Task ListHistoryAsync_returns_snapshots_in_chronological_order()
     {
         var (fx, habitId) = await SeedHabitAsync();

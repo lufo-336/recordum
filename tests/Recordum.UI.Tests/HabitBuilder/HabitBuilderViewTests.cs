@@ -96,11 +96,7 @@ public class HabitBuilderViewTests
                 Name = Unique("Craving"), NodeType = NodeType.Habit, HabitType = HabitType.Resistance, Color = "#27ae60", ResetTime = new TimeOnly(4, 30),
             });
             var configs = sp.GetRequiredService<IHabitConfigService>();
-            await configs.AddSegmentAsync(source, new SegmentDefinition { Id = Guid.NewGuid(), HabitNodeId = source, Name = "Respira" });
-            await configs.UpsertAsync(source, c =>
-            {
-                (c.HasIntegratedTimer, c.TimerMode, c.SessionBaseTimer, c.NoteMarkerColor) = (true, TimerMode.Session, true, "#00aa55");
-            });
+            await configs.UpsertAsync(source, c => c.NoteMarkerColor = "#00aa55");
             await sp.GetRequiredService<IHabitUiPrefsService>().UpdateAsync(source, p => p with { Strip = HomeStrip.None });
             template = await sp.GetRequiredService<IHabitTemplateService>().CreateFromNodeAsync(source);
         }
@@ -111,7 +107,7 @@ public class HabitBuilderViewTests
             Pump();
             var line = Named<TextBlock>(o.View, "BroughtByTemplate");
             line.IsEffectivelyVisible.Should().BeTrue();
-            line.Text.Should().Be("Dal modello arrivano anche: Inizio della giornata, Timer, Riga Home, Note. Si cambiano in Configura.");
+            line.Text.Should().Be("Dal modello arrivano anche: Inizio della giornata, Riga Home, Note. Si cambiano in Configura.");
             var when = Named<StackPanel>(o.View, "WhenBlock");
             when.IsEffectivelyVisible.Should().BeFalse("un'astinenza conta il tempo da sola: programma e giorni di fila non la riguardano");
             Recordum.UI.Tests.ScreenshotProbeTests.Capture(o.Window, "builder-brought-by-template");
@@ -128,8 +124,7 @@ public class HabitBuilderViewTests
             var node = await sp.GetRequiredService<IHabitNodeService>().GetAsync(id);
             (node!.Name, node.HabitType, node.ResetTime).Should().Be((name, HabitType.Resistance, new TimeOnly(4, 30)));
             var config = await sp.GetRequiredService<IHabitConfigService>().GetAsync(id);
-            (config!.HasIntegratedTimer, config.TimerMode, config.NoteMarkerColor).Should().Be((true, TimerMode.Session, "#00aa55"));
-            (await sp.GetRequiredService<IHabitConfigService>().ListSegmentsAsync(id)).Select(s => s.Name).Should().Equal("Respira");
+            config!.NoteMarkerColor.Should().Be("#00aa55");
             (await sp.GetRequiredService<IHabitUiPrefsService>().GetAsync(id)).Strip.Should().Be(HomeStrip.None);
         }
         finally { o.Window.Close(); o.Scope.Dispose(); }

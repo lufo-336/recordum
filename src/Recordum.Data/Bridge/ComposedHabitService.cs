@@ -39,9 +39,11 @@ public sealed class ComposedHabitService(IDbContextFactory<RecordumDbContext> db
         db.HabitNodes.Add(request.Node.ToRow());
         if (request.Config is not null) db.HabitConfigs.Add(request.Config.ToRow());
         foreach (var field in request.Metrics) db.Elements.Add(OldComposition.ToElement(field).ToRow(request.Node.Id));
-        foreach (var seg in request.Segments ?? []) db.SegmentDefinitions.Add(seg.ToRow());
         if (request.Goal is not null) db.Goals.Add(request.Goal);
-        await (await ContentSettler.OpenAsync(db, clock, request.Node.Id, ct)).SettleAsync(ct);
+        var content = await ContentSettler.OpenAsync(db, clock, request.Node.Id, ct);
+        if (request.Config is { } config) content.Timer = (config.HasIntegratedTimer, config.TimerMode);
+        foreach (var interval in request.Segments ?? []) content.AddInterval(interval);
+        await content.SettleAsync(ct);
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

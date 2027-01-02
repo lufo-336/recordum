@@ -61,8 +61,17 @@ public sealed class ColumnRulesTests : IAsyncLifetime
     [InlineData("elements", "UPDATE elements SET kind = 'Time'")]                                                               // un tempo non si conta a tocchi
     [InlineData("elements", "UPDATE elements SET kind = 'Time', is_counted = 0, step = NULL, has_decimals = 1")]
     [InlineData("elements", "UPDATE elements SET kind = 'Text', is_counted = 0, step = NULL, unit_of_measure_id = (SELECT id FROM units_of_measure LIMIT 1)")]
+    [InlineData("elements", "UPDATE elements SET block_id = (SELECT id FROM blocks LIMIT 1) WHERE habit_node_id IS NOT NULL")]  // di due padroni
+    [InlineData("elements", "UPDATE elements SET habit_node_id = NULL")]                                                        // di nessuno
+    [InlineData("elements", "UPDATE elements SET kind = 'Elapsed' WHERE block_id IS NOT NULL")]                                 // «da quanto va avanti» in un blocco
+    [InlineData("blocks", "UPDATE blocks SET repeat_kind = 'Bogus'")]
+    [InlineData("blocks", "UPDATE blocks SET repeat_kind = 'Usual'")]                                                           // di solito, ma quante volte?
+    [InlineData("blocks", "UPDATE blocks SET repeat_kind = 'Usual', repeat_count = 0")]
+    [InlineData("blocks", "UPDATE blocks SET repeat_count = 3")]                                                                // quante volte, senza «di solito»
+    [InlineData("blocks", "UPDATE blocks SET repeat_kind = 'Once', repeat_count = 1")]
     public async Task A_value_outside_the_rule_does_not_enter(string table, string sql)
     {
+        HabitRecipe.Sessions("timer").WithIntervals("Lavoro").AddTo(_db);
         var habit = HabitRecipe.Tally("x").Configure(_ => { }).AddTo(_db);
         _db.AddNote(habit.Id, DateTimeOffset.UnixEpoch, "y");
         await _db.SaveChangesAsync();
@@ -73,6 +82,23 @@ public sealed class ColumnRulesTests : IAsyncLifetime
 #pragma warning restore CA2100
 
         (await command.Invoking(c => c.ExecuteNonQueryAsync()).Should().ThrowAsync<SqliteException>(table)).Which.Message.Should().Contain("CHECK");
+    }
+
+    [Fact]
+    public async Task A_block_is_in_a_habit_only_once_and_cannot_go_while_it_is_used()
+    {
+        var habit = HabitRecipe.Intervals("x", "Lavoro").AddTo(_db);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        _db.HabitBlocks.Add(new HabitBlock { HabitNodeId = habit.Id, BlockId = habit.Blocks[0], SortOrder = 5 });
+        (await _db.Invoking(d => d.SaveChangesAsync()).Should().ThrowAsync<DbUpdateException>()).Which.InnerException!.Message.Should().Contain("UNIQUE");
+        _db.ChangeTracker.Clear();
+
+        await _db.Invoking(d => d.Blocks.ExecuteDeleteAsync()).Should().ThrowAsync<SqliteException>("lo usano un'abitudine e il suo elemento");
+        await _db.HabitConfigs.ExecuteDeleteAsync();
+        await _db.HabitNodes.ExecuteDeleteAsync();
+        (await _db.HabitBlocks.CountAsync(), await _db.Blocks.CountAsync(), await _db.Elements.CountAsync()).Should().Be((0, 1, 1), "il blocco resta: è di tutte");
     }
 
     [Fact]

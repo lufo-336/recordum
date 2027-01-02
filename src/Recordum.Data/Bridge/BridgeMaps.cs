@@ -78,14 +78,6 @@ internal static class BridgeMaps
         to.StreakMode = from.StreakMode;
         to.StreakRecovery = from.StreakRecovery;
         to.StreakToleranceMinutes = from.StreakToleranceMinutes;
-        to.HasIntegratedTimer = from.HasIntegratedTimer;
-        to.TimerMode = from.TimerMode;
-        to.TimerTargetSeconds = from.TimerTargetSeconds;
-        to.TimerAutoPrompt = from.TimerAutoPrompt;
-        to.RestTimerSeconds = from.RestTimerSeconds;
-        to.SessionBaseTimer = from.SessionBaseTimer;
-        to.SessionCountdownSeconds = from.SessionCountdownSeconds;
-        to.SessionRepeatCount = from.SessionRepeatCount;
         to.NoteMarkerColor = from.NoteMarkerColor;
         to.QuickComplete = from.QuickComplete;
         to.AiDataSharing = from.AiDataSharing;
@@ -110,14 +102,6 @@ internal static class BridgeMaps
         to.StreakMode = from.StreakMode;
         to.StreakRecovery = from.StreakRecovery;
         to.StreakToleranceMinutes = from.StreakToleranceMinutes;
-        to.HasIntegratedTimer = from.HasIntegratedTimer;
-        to.TimerMode = from.TimerMode;
-        to.TimerTargetSeconds = from.TimerTargetSeconds;
-        to.TimerAutoPrompt = from.TimerAutoPrompt;
-        to.RestTimerSeconds = from.RestTimerSeconds;
-        to.SessionBaseTimer = from.SessionBaseTimer;
-        to.SessionCountdownSeconds = from.SessionCountdownSeconds;
-        to.SessionRepeatCount = from.SessionRepeatCount;
         to.NoteMarkerColor = from.NoteMarkerColor;
         to.QuickComplete = from.QuickComplete;
         to.AiDataSharing = from.AiDataSharing;
@@ -148,14 +132,6 @@ internal static class BridgeMaps
         to.StreakMode = from.StreakMode;
         to.StreakRecovery = from.StreakRecovery;
         to.StreakToleranceMinutes = from.StreakToleranceMinutes;
-        to.HasIntegratedTimer = from.HasIntegratedTimer;
-        to.TimerMode = from.TimerMode;
-        to.TimerTargetSeconds = from.TimerTargetSeconds;
-        to.TimerAutoPrompt = from.TimerAutoPrompt;
-        to.RestTimerSeconds = from.RestTimerSeconds;
-        to.SessionBaseTimer = from.SessionBaseTimer;
-        to.SessionCountdownSeconds = from.SessionCountdownSeconds;
-        to.SessionRepeatCount = from.SessionRepeatCount;
         to.Repeatable = from.Repeatable;
         to.SeriesLabelsJson = from.SeriesLabelsJson;
         to.UpdatedAtMs = from.UpdatedAtMs;
@@ -176,46 +152,8 @@ internal static class BridgeMaps
         to.StreakMode = from.StreakMode;
         to.StreakRecovery = from.StreakRecovery;
         to.StreakToleranceMinutes = from.StreakToleranceMinutes;
-        to.HasIntegratedTimer = from.HasIntegratedTimer;
-        to.TimerMode = from.TimerMode;
-        to.TimerTargetSeconds = from.TimerTargetSeconds;
-        to.TimerAutoPrompt = from.TimerAutoPrompt;
-        to.RestTimerSeconds = from.RestTimerSeconds;
-        to.SessionBaseTimer = from.SessionBaseTimer;
-        to.SessionCountdownSeconds = from.SessionCountdownSeconds;
-        to.SessionRepeatCount = from.SessionRepeatCount;
         to.Repeatable = from.Repeatable;
         to.SeriesLabelsJson = from.SeriesLabelsJson;
-        to.UpdatedAtMs = from.UpdatedAtMs;
-        return to;
-    }
-
-    public static Old.SegmentDefinition ToOld(this SegmentDefinition row) => CopyTo(row, new Old.SegmentDefinition());
-
-    public static SegmentDefinition ToRow(this Old.SegmentDefinition old) => CopyTo(old, new SegmentDefinition());
-
-    public static Old.SegmentDefinition CopyTo(this SegmentDefinition from, Old.SegmentDefinition to)
-    {
-        to.Id = from.Id;
-        to.HabitNodeId = from.HabitNodeId;
-        to.Name = from.Name;
-        to.Color = from.Color;
-        to.SortOrder = from.SortOrder;
-        to.IsRest = from.IsRest;
-        to.DurationSeconds = from.DurationSeconds;
-        to.UpdatedAtMs = from.UpdatedAtMs;
-        return to;
-    }
-
-    public static SegmentDefinition CopyTo(this Old.SegmentDefinition from, SegmentDefinition to)
-    {
-        to.Id = from.Id;
-        to.HabitNodeId = from.HabitNodeId;
-        to.Name = from.Name;
-        to.Color = from.Color;
-        to.SortOrder = from.SortOrder;
-        to.IsRest = from.IsRest;
-        to.DurationSeconds = from.DurationSeconds;
         to.UpdatedAtMs = from.UpdatedAtMs;
         return to;
     }

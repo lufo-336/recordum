@@ -13,7 +13,6 @@ public sealed class HabitConfigHistoryConfiguration : IEntityTypeConfiguration<H
         builder.Property(h => h.ScheduleType).HasConversion<string>().HasMaxLength(16);
         builder.Property(h => h.StreakMode).HasConversion<string>().HasMaxLength(16);
         builder.Property(h => h.StreakRecovery).HasConversion<string>().HasMaxLength(16);
-        builder.Property(h => h.TimerMode).HasConversion<string>().HasMaxLength(16);
 
         builder.HasOne(h => h.HabitNode)
             .WithMany(n => n.ConfigHistory)

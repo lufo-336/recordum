@@ -1434,9 +1434,6 @@ Dettagli: {0}</value>
   <data name="Editor.Action.AddSegment" xml:space="preserve">
     <value>+ Aggiungi segmento</value>
   </data>
-  <data name="Editor.Field.Rest" xml:space="preserve">
-    <value>Riposo</value>
-  </data>
   <data name="Editor.Field.AutoPrompt" xml:space="preserve">
     <value>Richiesta automatica</value>
   </data>
@@ -2052,9 +2049,6 @@ Dettagli: {0}</value>
   <data name="Editor.Help.Timer.Integrated" xml:space="preserve">
     <value>Mostra un cronometro nella schermata dell'abitudine, da avviare e fermare mentre la fai.</value>
   </data>
-  <data name="Editor.Help.Timer.Rest" xml:space="preserve">
-    <value>Un segmento di riposo è la pausa fra i segmenti di lavoro.</value>
-  </data>
   <data name="Template.Official.01.Name" xml:space="preserve">
     <value>Routine del mattino</value>
   </data>
@@ -2336,9 +2330,6 @@ Dettagli: {0}</value>
   </data>
   <data name="HabitBuilder.Tiles.Hint" xml:space="preserve">
     <value>Senza campi è un'azione da spuntare; aggiungi quello che vuoi misurare ogni volta.</value>
-  </data>
-  <data name="HabitBuilder.Segment.IsBreak" xml:space="preserve">
-    <value>È una pausa</value>
   </data>
   <data name="HabitTemplatePicker.Scratch" xml:space="preserve">
     <value>Da zero</value>

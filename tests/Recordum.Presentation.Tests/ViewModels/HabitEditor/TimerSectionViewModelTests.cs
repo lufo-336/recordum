@@ -58,6 +58,21 @@ public class TimerSectionViewModelTests
         _configs.Store[_node.Id].TimerMode.Should().Be(TimerMode.Session);
     }
 
+    /// <summary>Gli intervalli messi da parte ricordano la loro modalità: da spento è quella che si rilegge, ma comanda la scelta a schermo.</summary>
+    [Fact]
+    public async Task Turning_the_timer_on_saves_the_mode_on_screen()
+    {
+        var sut = CreateSut();
+        sut.TimerMode = TimerMode.Stopwatch;
+        await Task.Delay(20);
+        _configs.Store[_node.Id].TimerMode = TimerMode.Session;
+
+        sut.HasIntegratedTimer = true;
+        await Task.Delay(20);
+
+        (sut.TimerMode, _configs.Store[_node.Id].TimerMode).Should().Be((TimerMode.Stopwatch, TimerMode.Stopwatch));
+    }
+
     /// <summary>Il conto alla rovescia e il «cronometro principale» non sono mai esistiti oltre la scelta: il tempo saliva e basta.
     /// Si dice quello che l'abitudine fa, senza riscrivere ciò che è salvato.</summary>
     [Theory]

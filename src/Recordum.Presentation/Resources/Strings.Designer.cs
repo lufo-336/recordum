@@ -508,7 +508,6 @@ public static class Strings
     public static string Editor_Field_TargetSeconds => Get("Editor.Field.TargetSeconds");
     public static string Editor_Field_Segments => Get("Editor.Field.Segments");
     public static string Editor_Action_AddSegment => Get("Editor.Action.AddSegment");
-    public static string Editor_Field_Rest => Get("Editor.Field.Rest");
     public static string Editor_Field_AutoPrompt => Get("Editor.Field.AutoPrompt");
     public static string Editor_Field_RestTimerSeconds => Get("Editor.Field.RestTimerSeconds");
     public static string Editor_Field_GoalName => Get("Editor.Field.GoalName");
@@ -816,7 +815,6 @@ public static class Strings
     public static string Editor_Group_ReorderHint => Get("Editor.Group.ReorderHint");
     public static string Editor_Help_Registration_Repeatable => Get("Editor.Help.Registration.Repeatable");
     public static string Editor_Help_Timer_Integrated => Get("Editor.Help.Timer.Integrated");
-    public static string Editor_Help_Timer_Rest => Get("Editor.Help.Timer.Rest");
     // Official templates, scales and units (UX-11)
     public static string Template_Official_01_Name => Get("Template.Official.01.Name");
     public static string Template_Official_01_Description => Get("Template.Official.01.Description");
@@ -927,7 +925,6 @@ public static class Strings
     public static string HabitBuilder_Blocked_Schedule => Get("HabitBuilder.Blocked.Schedule");
     public static string HabitBuilder_Blocked_NotANumber => Get("HabitBuilder.Blocked.NotANumber");
     public static string HabitBuilder_Tiles_Hint => Get("HabitBuilder.Tiles.Hint");
-    public static string HabitBuilder_Segment_IsBreak => Get("HabitBuilder.Segment.IsBreak");
     public static string Sync_AutoMerge_Label => Get("Sync.AutoMerge.Label");
     public static string Sync_AutoMerge_Hint => Get("Sync.AutoMerge.Hint");
     public static string Sync_MergeNow_Label => Get("Sync.MergeNow.Label");

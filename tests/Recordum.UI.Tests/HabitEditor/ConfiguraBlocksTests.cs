@@ -56,12 +56,12 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
     ];
 
     /// <summary>I controlli che prima non avevano nome (la guardia sopra non li vedeva): nominati in questo task.</summary>
-    private static readonly string[] NamedNow = ["DaysList", "AddSegmentButton", "SegmentNameBox", "SegmentRestBox"];
+    private static readonly string[] NamedNow = ["DaysList", "AddSegmentButton", "SegmentNameBox"];
 
     private static readonly string[] ScalesOnly = ["ScaleBox", "LabelsEditor"];
 
     /// <summary>GIO-21: si salvano ma niente li legge. Configura non li mostra finche' non funzionano.</summary>
-    private static readonly string[] WithoutEffect = ["ToleranceBox", "RestBox", "AutoPromptBox"];
+    private static readonly string[] WithoutEffect = ["ToleranceBox", "RestBox", "AutoPromptBox", "SegmentRestBox"];
 
     private static readonly string[] BlocksWithBoxes = ["RecordBlock", "WhenBlock"];
 
@@ -413,7 +413,7 @@ public class ConfiguraBlocksTests(ITestOutputHelper output)
             OpenEverything(pane);
             var boxes = BlocksWithBoxes.SelectMany(b => Named<StackPanel>(pane, b).GetVisualDescendants())
                 .OfType<ToggleButton>().Where(t => t is CheckBox or ToggleSwitch && t.IsEffectivelyVisible).ToList();
-            boxes.Select(b => b.Name).Should().Contain(["RepeatableBox", "IntegratedBox", "SegmentRestBox"]);
+            boxes.Select(b => b.Name).Should().Contain(["RepeatableBox", "IntegratedBox"]);
             foreach (var box in boxes)
             {
                 var parent = box.Parent.Should().BeAssignableTo<Panel>($"{box.Name} sta in un pannello").Subject;

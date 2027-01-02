@@ -29,8 +29,7 @@ public sealed class SessionCounterTreeQueryTests
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
             HabitRecipe.Sessions("Lettura", chapter).WithId(sessionHabitId).With(n => n.ResetTime = new TimeOnly(4, 0)).AddTo(db);
-            HabitRecipe.Sessions("Meditazione").WithId(secondSessionHabitId)
-                .Configure(c => (c.TimerMode, c.TimerTargetSeconds) = (TimerMode.Countdown, 600)).AddTo(db);
+            HabitRecipe.Sessions("Meditazione").WithId(secondSessionHabitId).AddTo(db);
 
             // Due sessioni di oggi (18/08 secondo reset 04:00): una cronometrata (1800s) e un +1 senza durata.
             var timed = db.AddRecord(sessionHabitId, new DateTimeOffset(2026, 8, 18, 12, 0, 0, TimeSpan.Zero), (chapter.Id, 5));
@@ -78,8 +77,7 @@ public sealed class SessionCounterTreeQueryTests
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
             // Workout log ha i suoi campi (serie, carico): è questo che lo tiene fuori dalle sessioni.
-            HabitRecipe.Measures("Workout log", Field.Number("Ripetizioni")).WithId(workoutId)
-                .Configure(c => (c.HasIntegratedTimer, c.TimerMode, c.SessionBaseTimer) = (true, TimerMode.Session, true)).AddTo(db);
+            HabitRecipe.Measures("Workout log", Field.Number("Ripetizioni")).WithId(workoutId).WithIntervals("Lavoro").AddTo(db);
             HabitRecipe.Sessions("Vecchio tempo", Field.Number("Pagine"), Field.Duration("Tempo")).WithId(oldTimeHabitId).AddTo(db);
             db.AddDuration(workoutId, clock.UtcNow, 1200);
             db.AddDuration(oldTimeHabitId, clock.UtcNow, 900);

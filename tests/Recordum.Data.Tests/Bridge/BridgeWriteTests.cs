@@ -33,16 +33,16 @@ public sealed class BridgeWriteTests
     public async Task A_change_made_elsewhere_meanwhile_is_kept_on_the_configuration()
     {
         await using var fx = new DbFixture();
-        var habit = await SeedAsync(fx, HabitRecipe.Sessions().Configure(c => c.TimerTargetSeconds = 60));
+        var habit = await SeedAsync(fx, HabitRecipe.Sessions().Configure(c => c.ScheduleWeeklyTarget = 3));
         var service = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new RecordingEventBus());
 
         await service.UpsertAsync(habit.Id, c =>
         {
-            Elsewhere(fx, db => db.HabitConfigs.Where(x => x.HabitNodeId == habit.Id).ExecuteUpdate(s => s.SetProperty(x => x.TimerTargetSeconds, 90)));
+            Elsewhere(fx, db => db.HabitConfigs.Where(x => x.HabitNodeId == habit.Id).ExecuteUpdate(s => s.SetProperty(x => x.ScheduleWeeklyTarget, 4)));
             c.Repeatable = true;
         });
 
-        (await service.GetAsync(habit.Id))!.Should().Match<Old.HabitConfig>(c => c.Repeatable && c.TimerTargetSeconds == 90);
+        (await service.GetAsync(habit.Id))!.Should().Match<Old.HabitConfig>(c => c.Repeatable && c.ScheduleWeeklyTarget == 4 && c.HasIntegratedTimer);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class BridgeWriteTests
         });
         await configs.UpdateSegmentAsync(interval.Id, i =>
         {
-            Elsewhere(fx, db => db.SegmentDefinitions.ExecuteUpdate(s => s.SetProperty(x => x.SortOrder, 4)));
+            Elsewhere(fx, db => db.Elements.ExecuteUpdate(s => s.SetProperty(x => x.SortOrder, 4)));
             i.Name = "Scatto";
         });
 

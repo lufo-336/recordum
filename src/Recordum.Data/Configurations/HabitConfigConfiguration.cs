@@ -16,7 +16,6 @@ public sealed class HabitConfigConfiguration : IEntityTypeConfiguration<HabitCon
         builder.Property(c => c.ScheduleType).HasConversion<string>().HasMaxLength(16);
         builder.Property(c => c.StreakMode).HasConversion<string>().HasMaxLength(16);
         builder.Property(c => c.StreakRecovery).HasConversion<string>().HasMaxLength(16);
-        builder.Property(c => c.TimerMode).HasConversion<string>().HasMaxLength(16);
         builder.Property(c => c.AiDataSharing).HasConversion<string>().HasMaxLength(16);
 
         builder.Property(c => c.Repeatable).HasDefaultValue(false).IsRequired();

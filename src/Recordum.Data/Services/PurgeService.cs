@@ -97,12 +97,16 @@ public sealed partial class PurgeService(
             .ExecuteDeleteAsync(ct);
         await db.Goals.Where(g => subtree.Contains(g.HabitNodeId)).ExecuteDeleteAsync(ct);
         await db.Elements.Where(e => e.HabitNodeId != null && subtree.Contains(e.HabitNodeId.Value)).ExecuteDeleteAsync(ct);
+        // Un blocco è di tutte le abitudini che lo usano: se ne va con l'ultima.
+        var blocks = await db.HabitBlocks.Where(l => subtree.Contains(l.HabitNodeId)).Select(l => l.BlockId).Distinct().ToListAsync(ct);
+        await db.HabitBlocks.Where(l => subtree.Contains(l.HabitNodeId)).ExecuteDeleteAsync(ct);
+        await db.Elements.Where(e => blocks.Contains(e.BlockId!.Value) && !db.HabitBlocks.Any(l => l.BlockId == e.BlockId)).ExecuteDeleteAsync(ct);
+        await db.Blocks.Where(b => blocks.Contains(b.Id) && !db.HabitBlocks.Any(l => l.BlockId == b.Id)).ExecuteDeleteAsync(ct);
         await db.Notifications.Where(n => subtree.Contains(n.HabitNodeId)).ExecuteDeleteAsync(ct);
         await db.StreakPauses.Where(p => subtree.Contains(p.HabitNodeId)).ExecuteDeleteAsync(ct);
         await db.HabitNodeTags.Where(t => subtree.Contains(t.HabitNodeId)).ExecuteDeleteAsync(ct);
         await db.HabitConfigHistories.Where(h => subtree.Contains(h.HabitNodeId)).ExecuteDeleteAsync(ct);
         await db.HabitConfigs.Where(c => subtree.Contains(c.HabitNodeId)).ExecuteDeleteAsync(ct);
-        await db.SegmentDefinitions.Where(s => subtree.Contains(s.HabitNodeId)).ExecuteDeleteAsync(ct);
         await db.HabitNodes.IgnoreQueryFilters()
             .Where(n => subtree.Contains(n.Id))
             .ExecuteDeleteAsync(ct);

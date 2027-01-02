@@ -188,10 +188,9 @@ public class HabitTemplateServiceTests
         var newId = await svc.InstantiateAsync(tmplId, parentId: null);
 
         await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var segments = await db2.SegmentDefinitions.Where(s => s.HabitNodeId == newId).OrderBy(s => s.SortOrder).ToListAsync();
-        segments.Select(s => s.Name).Should().Equal("Work", "Rest");
-        segments[0].IsRest.Should().BeFalse();
-        segments[1].IsRest.Should().BeTrue();
+        var rounds = await db2.HabitBlocks.Include(l => l.Block.Elements).SingleAsync(l => l.HabitNodeId == newId);
+        rounds.Block.Elements.OrderBy(e => e.SortOrder).Select(e => (e.Name, e.Kind)).Should().Equal(("Work", ElementKind.Time), ("Rest", ElementKind.Time));
+        (await db2.Elements.AnyAsync(e => e.HabitNodeId == newId)).Should().BeFalse("gli intervalli prendono il posto di «+1»");
     }
 
     [Fact]
@@ -276,7 +275,7 @@ public class HabitTemplateServiceTests
     }
 
     [Fact]
-    public async Task Instantiate_reads_goal_name_rolling_days_tolerance_rest_and_auto_prompt()
+    public async Task Instantiate_reads_goal_name_rolling_days_and_tolerance()
     {
         await using var fx = new DbFixture();
         var payload = "{\"node\":{\"name\":\"Corsa\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#e85d4a\"}," +
@@ -292,8 +291,6 @@ public class HabitTemplateServiceTests
         await using var db = await fx.Factory.CreateDbContextAsync();
         var cfg = await db.HabitConfigs.SingleAsync(c => c.HabitNodeId == nodeId);
         cfg.StreakToleranceMinutes.Should().Be(90);
-        cfg.RestTimerSeconds.Should().Be(45);
-        cfg.TimerAutoPrompt.Should().BeTrue();
         var goal = await db.Goals.SingleAsync(g => g.HabitNodeId == nodeId);
         goal.Name.Should().Be("Km della settimana");
         goal.PeriodType.Should().Be(GoalPeriodType.Rolling);
@@ -313,8 +310,6 @@ public class HabitTemplateServiceTests
         await using var db = await fx.Factory.CreateDbContextAsync();
         var cfg = await db.HabitConfigs.SingleAsync(c => c.HabitNodeId == nodeId);
         cfg.StreakToleranceMinutes.Should().BeNull();
-        cfg.RestTimerSeconds.Should().BeNull();
-        cfg.TimerAutoPrompt.Should().BeFalse();
         var goal = await db.Goals.SingleAsync(g => g.HabitNodeId == nodeId);
         goal.Name.Should().Be("Corsa");
         goal.RollingDays.Should().BeNull();

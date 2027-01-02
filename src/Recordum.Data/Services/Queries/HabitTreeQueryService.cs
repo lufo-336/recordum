@@ -104,9 +104,9 @@ public sealed class HabitTreeQueryService(
             .ToDictionary(g => g.Key, g => ImmutableArray.CreateRange(g.Select(x => x.TagId)));
 
         // Primary metric per node (lowest SortOrder) — drives counter total/unit and state value/label.
-        var fieldsByHabit = await OldFields.LoadAsync(db, ids: null, includeRemoved: false, ct);
+        var views = await OldViews.LoadAsync(db, ids: null, ct);
+        var fieldsByHabit = views.Habits.Select(id => (Key: id, Value: views.Fields(id))).Where(f => f.Value.Count > 0).ToList();
         var primaryMetricByHabit = fieldsByHabit.ToDictionary(f => f.Key, f => f.Value[0]);
-        var habitsWithTimeMetric = fieldsByHabit.Where(f => f.Value.Any(m => m.Type == MetricType.Seconds)).Select(f => f.Key).ToHashSet();
         var primaryMetricIds = primaryMetricByHabit.Values.Select(m => m.Id).ToHashSet();
         // Le scale degli Stati (con gli scaglioni): la lettura del nome la fa Presentation (GIO-23).
         var stateScaleIds = primaryMetricByHabit.Values.Where(m => m.ScaleTemplateId != null)
@@ -117,20 +117,8 @@ public sealed class HabitTreeQueryService(
                 .Where(s => stateScaleIds.Contains(s.Id)).ToListAsync(ct)).ToDictionary(s => s.Id);
 
         // Onda 5 / TEL5-1: contatore a sessioni (predicato unico in Core), timer attivi e frequenza Libera.
-        var configFlags = await db.HabitConfigs.AsNoTracking()
-            .Where(c => (c.HasIntegratedTimer && c.TimerMode != null) || c.ScheduleType == ScheduleType.Free)
-            .Select(c => new
-            {
-                c.HabitNodeId,
-                c.HasIntegratedTimer,
-                c.TimerMode,
-                IsFree = c.ScheduleType == ScheduleType.Free,
-            })
-            .ToListAsync(ct);
-        var timerConfigByHabit = configFlags
-            .Where(c => c.HasIntegratedTimer && c.TimerMode != null)
-            .ToDictionary(c => c.HabitNodeId, c => (c.HasIntegratedTimer, c.TimerMode));
-        var freeHabits = configFlags.Where(c => c.IsFree).Select(c => c.HabitNodeId).ToHashSet();
+        var sessionCounters = views.Habits.Where(id => views.Of(id) is var v && SessionCounterRules.IsSessionCounter(v.Type, v.HasTimer, v.Mode, v.Metrics.Select(m => m.Type))).ToHashSet();
+        var freeHabits = await db.HabitConfigs.AsNoTracking().Where(c => c.ScheduleType == ScheduleType.Free).Select(c => c.HabitNodeId).ToHashSetAsync(ct);
         var activeTimersByHabit = await db.ActiveTimers.AsNoTracking()
             .Select(t => new { t.HabitNodeId, t.StartedAtMs, t.AccumulatedPausedMs, t.PausedAtMs })
             .ToDictionaryAsync(t => t.HabitNodeId, ct);
@@ -345,13 +333,7 @@ public sealed class HabitTreeQueryService(
                         break;
                 }
 
-                var isSession = timerConfigByHabit.TryGetValue(r.Id, out var timerCfg)
-                    && SessionCounterRules.IsSessionCounter(
-                        r.HabitType,
-                        timerCfg.HasIntegratedTimer,
-                        timerCfg.TimerMode,
-                        habitsWithTimeMetric.Contains(r.Id),
-                        primaryMetricByHabit.ContainsKey(r.Id));
+                var isSession = sessionCounters.Contains(r.Id);
                 var activeTimer = isSession && activeTimersByHabit.TryGetValue(r.Id, out var at) ? at : null;
 
                 return new HomeTreeRow(

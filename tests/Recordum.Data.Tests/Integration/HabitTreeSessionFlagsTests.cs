@@ -22,10 +22,9 @@ public class HabitTreeSessionFlagsTests
         var plain = Guid.NewGuid();
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            HabitRecipe.Tally("Meditazione").WithId(running).Configure(c => (c.HasIntegratedTimer, c.TimerMode) = (true, TimerMode.Session)).AddTo(db);
+            HabitRecipe.Intervals("Meditazione", "Respiro").WithId(running).AddTo(db);
             HabitRecipe.Sessions("Corsa").WithId(idle).AddTo(db);
-            HabitRecipe.Measures("Allenamento", Field.Number("reps")).WithId(withSeries)
-                .Configure(c => (c.HasIntegratedTimer, c.TimerMode) = (true, TimerMode.Session)).AddTo(db);
+            HabitRecipe.Measures("Allenamento", Field.Number("reps")).WithId(withSeries).WithIntervals("Lavoro").AddTo(db);
             HabitRecipe.Tally("Caffè").WithId(plain).AddTo(db);
             db.ActiveTimers.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = running, StartedAtMs = fx.Clock.UtcNowMs, TimerMode = TimerMode.Session });
             await db.SaveChangesAsync();

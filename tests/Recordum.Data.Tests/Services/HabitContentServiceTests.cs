@@ -132,6 +132,58 @@ public sealed class HabitContentServiceTests : IAsyncLifetime
         (await _sut.GetUsageAsync(km)).Values.Should().Be(1);
     }
 
+    private async Task<(SeededHabit Habit, Field Reps)> SeedGymAsync()
+    {
+        var reps = Field.Number("Ripetizioni");
+        return (await SeedAsync(db => HabitRecipe.Measures("Palestra", Field.Number("Battiti")).WithIntervals("Lavoro", "Riposo").WithBlock("Serie", reps).AddTo(db)), reps);
+    }
+
+    [Fact]
+    public async Task Blocks_come_back_with_their_elements_and_one_order_for_all()
+    {
+        var (gym, reps) = await SeedGymAsync();
+        await SeedAsync(db => db.Blocks.Where(b => b.Id == gym.Blocks[1]).ExecuteUpdate(s => s.SetProperty(b => b.RepeatKind, BlockRepeat.Usual).SetProperty(b => b.RepeatCount, 4)));
+
+        var content = await _sut.GetAsync(gym.Id);
+
+        content.InOrder().Select(e => e.Name).Should().Equal("Lavoro", "Riposo", "Battiti", "Ripetizioni");
+        content.Blocks.Select(b => (b.Id, b.Name, b.Repeat, b.RepeatCount, b.SortOrder)).Should()
+            .Equal((gym.Blocks[0], "Giro", BlockRepeat.Free, null, -1), (gym.Blocks[1], "Serie", BlockRepeat.Usual, 4, 1));
+
+        await _sut.ReorderAsync(gym.Id, [gym.Blocks[1], gym.Fields[0], reps.Id]);
+
+        content = await _sut.GetAsync(gym.Id);
+        content.InOrder().Select(e => e.Name).Should().Equal("Ripetizioni", "Battiti", "Lavoro", "Riposo");
+        content.Blocks.Select(b => b.SortOrder).Concat(content.Loose.Select(e => e.SortOrder)).Should().BeEquivalentTo([0, 1, 2]);
+    }
+
+    [Fact]
+    public async Task An_element_of_a_block_changes_in_every_habit_that_uses_it()
+    {
+        var (gym, reps) = await SeedGymAsync();
+        var other = await SeedAsync(db => HabitRecipe.Done("Squat").AddTo(db));
+        await SeedAsync(db => db.UseBlock(other.Id, gym.Blocks[1]));
+
+        await _sut.UpdateElementAsync(reps.Id, e => e.Name = "Colpi");
+
+        (await _sut.GetAsync(other.Id)).InOrder().Should().ContainSingle().Which.Name.Should().Be("Colpi");
+        _events.Published.OfType<HabitUpdatedPayload>().Select(p => p.HabitNodeId).Should().BeEquivalentTo([gym.Id, other.Id]);
+        var change = () => _sut.UpdateElementAsync(reps.Id, e => e.Kind = ElementKind.Rating).AsTask();
+        (await change.Should().ThrowAsync<HabitContentException>()).Which.Problems.Should().Equal(ContentProblem.RatingWithoutScale);
+
+        await _sut.RemoveElementAsync(reps.Id);
+        (await _sut.GetAsync(gym.Id)).Blocks[1].Elements.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_block_taken_away_from_a_habit_is_not_there()
+    {
+        var (gym, _) = await SeedGymAsync();
+        await SeedAsync(db => db.HabitBlocks.Where(l => l.BlockId == gym.Blocks[0]).ExecuteUpdate(s => s.SetProperty(l => l.RemovedAt, DateTime.UnixEpoch)));
+
+        (await _sut.GetAsync(gym.Id)).Blocks.Should().ContainSingle().Which.Name.Should().Be("Serie");
+    }
+
     [Fact]
     public async Task A_new_order_keeps_everyone()
     {

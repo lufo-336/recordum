@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -7,6 +8,7 @@ using Recordum.Core.Models;
 using Recordum.Data.Services;
 using Recordum.Data.Sync;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.Plugins.Contracts.Events;
 using Recordum.TestKit;
 using Xunit;
 
@@ -39,7 +41,7 @@ public class ContentSettlerTests
     public static TheoryData<string, string> Recipes() => new()
     {
         { "Done", "" }, { "Tally", "+1" }, { "Sessions", "Time, Quantity(Pagine)" }, { "Intervals", "[Time(Lavoro) Time(Riposo)]" },
-        { "Measures", "Quantity(Km), Time(Durata)" }, { "Sets", "Quantity(Ripetizioni)" }, { "Rated", "Rating(Umore)" }, { "Written", "Text" }, { "Abstaining", "Elapsed" },
+        { "Workout", "[Time(Lavoro)], Quantity(Battiti), [Quantity(Ripetizioni) Quantity(Peso)]" }, { "Measures", "Quantity(Km), Time(Durata)" }, { "Sets", "Quantity(Ripetizioni)" }, { "Rated", "Rating(Umore)" }, { "Written", "Text" }, { "Abstaining", "Elapsed" },
     };
 
     private static HabitRecipe Recipe(string name, Guid scale) => name switch
@@ -48,6 +50,7 @@ public class ContentSettlerTests
         "Tally" => HabitRecipe.Tally(),
         "Sessions" => HabitRecipe.Sessions("Lettura", Field.Number("Pagine")),
         "Intervals" => HabitRecipe.Intervals("Corsa", "Lavoro", "Riposo"),
+        "Workout" => HabitRecipe.Measures("Allenamento", Field.Number("Battiti")).WithIntervals("Lavoro").WithBlock("Serie", Field.Number("Ripetizioni"), Field.Number("Peso")),
         "Measures" => HabitRecipe.Measures("Corsa", Field.Number("Km", Km), Field.Duration("Durata")),
         "Sets" => HabitRecipe.Sets("Panca", Field.Number("Ripetizioni")),
         "Rated" => HabitRecipe.Rated("Umore", Field.Rating("Umore", scale)),
@@ -156,20 +159,181 @@ public class ContentSettlerTests
         await AssertTwoRailsAsync(fx, id);
     }
 
+    /// <summary>Come fa Configura: la modalità si salva quando arriva il primo intervallo.</summary>
     [Fact]
-    public async Task Intervals_are_the_rounds_of_a_block()
+    public async Task Intervals_written_in_configura_are_a_block_of_times_and_read_back_the_same()
     {
         await using var fx = new DbFixture();
         var id = await CreateAsync(fx, HabitType.Counter);
-        await Configs(fx).UpsertAsync(id, c => (c.HasIntegratedTimer, c.TimerMode, c.SessionBaseTimer) = (true, Old.TimerMode.Session, true));
-        var work = new Old.SegmentDefinition { Name = "Lavoro" };
+        await Fields(fx).CreateAsync(new Old.MetricDefinition { HabitNodeId = id, Name = "Battiti", Type = MetricType.Integer });
+        await Configs(fx).UpsertAsync(id, c => (c.HasIntegratedTimer, c.TimerMode) = (true, Old.TimerMode.Stopwatch));
+        var (work, rest) = (new Old.SegmentDefinition { Name = "Lavoro" }, new Old.SegmentDefinition { Name = "Riposo", SortOrder = 1, IsRest = true, DurationSeconds = 30 });
 
         await Configs(fx).AddSegmentAsync(id, work);
-        (await SayAsync(fx, id)).Should().Be("[Time(Lavoro)]");
+        (await SayAsync(fx, id)).Should().Be("[Time(Lavoro)], Quantity(Battiti)", "gli intervalli prendono il posto del cronometro semplice");
+        await Configs(fx).UpsertAsync(id, c => c.TimerMode = Old.TimerMode.Session);
+        await Configs(fx).AddSegmentAsync(id, rest);
+        await Configs(fx).UpdateSegmentAsync(work.Id, s => (s.Name, s.SortOrder) = ("Scatto", 2));
+
+        (await SayAsync(fx, id)).Should().Be("[Time(Riposo) Time(Scatto)], Quantity(Battiti)");
+        var block = (await Content(fx).GetAsync(id)).Blocks.Single();
+        (block.Name, block.Repeat).Should().Be(("Round", BlockRepeat.Free));
+        ContentRules.Problems(await Content(fx).GetAsync(id)).Should().BeEmpty();
+        (await Configs(fx).GetAsync(id))!.Should().Match<Old.HabitConfig>(c => c.HasIntegratedTimer && c.TimerMode == Old.TimerMode.Session);
+        (await Configs(fx).ListSegmentsAsync(id)).Select(s => (s.Id, s.HabitNodeId, s.Name, s.SortOrder, s.IsRest, s.DurationSeconds)).Should()
+            .Equal((rest.Id, id, "Riposo", 1, false, null), (work.Id, id, "Scatto", 2, false, null));
         await AssertTwoRailsAsync(fx, id);
+    }
+
+    [Fact]
+    public async Task The_name_of_the_rounds_is_in_the_language_of_the_app()
+    {
+        await using var fx = new DbFixture();
+        var id = await CreateAsync(fx, HabitType.Counter);
+        var before = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("it-IT");
+            await Configs(fx).AddSegmentAsync(id, new Old.SegmentDefinition { Name = "Lavoro" });
+        }
+        finally { CultureInfo.CurrentUICulture = before; }
+
+        (await Content(fx).GetAsync(id)).Blocks.Single().Name.Should().Be("Giro");
+    }
+
+    /// <summary>Oggi gli intervalli scritti restano anche passando al cronometro semplice, o spegnendolo.</summary>
+    [Fact]
+    public async Task Intervals_put_aside_come_back()
+    {
+        await using var fx = new DbFixture();
+        var id = await CreateAsync(fx, HabitType.Counter);
+        var work = new Old.SegmentDefinition { Name = "Lavoro" };
+        await Configs(fx).AddSegmentAsync(id, work);
+        var block = (await Content(fx).GetAsync(id)).Blocks.Single().Id;
+
+        await Configs(fx).UpsertAsync(id, c => c.TimerMode = Old.TimerMode.Stopwatch);
+        (await SayAsync(fx, id)).Should().Be("Time");
+        (await Configs(fx).ListSegmentsAsync(id)).Should().ContainSingle().Which.Name.Should().Be("Lavoro");
+
+        await Configs(fx).UpsertAsync(id, c => c.HasIntegratedTimer = false);
+        (await SayAsync(fx, id)).Should().Be("+1");
+        (await Configs(fx).GetAsync(id))!.Should().Match<Old.HabitConfig>(c => !c.HasIntegratedTimer && c.TimerMode == Old.TimerMode.Session);
+
+        await Configs(fx).UpsertAsync(id, c => c.HasIntegratedTimer = true);
+        (await SayAsync(fx, id)).Should().Be("[Time(Lavoro)]");
+        (await Content(fx).GetAsync(id)).Blocks.Single().Id.Should().Be(block, "è lo stesso blocco, non uno nuovo");
+        await AssertTwoRailsAsync(fx, id);
+    }
+
+    [Fact]
+    public async Task The_last_interval_taken_away_leaves_a_simple_timer_and_no_empty_block()
+    {
+        await using var fx = new DbFixture();
+        var id = await CreateAsync(fx, HabitType.Counter);
+        var work = new Old.SegmentDefinition { Name = "Lavoro" };
+        await Configs(fx).AddSegmentAsync(id, work);
 
         await Configs(fx).RemoveSegmentAsync(work.Id);
-        (await SayAsync(fx, id)).Should().Be("Time", "senza intervalli resta una sessione");
+
+        (await SayAsync(fx, id)).Should().Be("Time");
+        await AssertTwoRailsAsync(fx, id);
+        await using var db = await fx.Factory.CreateDbContextAsync();
+        (await db.Blocks.CountAsync(), await db.HabitBlocks.CountAsync()).Should().Be((0, 0), "non l'ha mai usato nessuno");
+    }
+
+    [Fact]
+    public async Task A_recorded_interval_is_put_aside_with_its_block()
+    {
+        await using var fx = new DbFixture();
+        var id = await CreateAsync(fx, HabitType.Counter);
+        var work = new Old.SegmentDefinition { Name = "Lavoro" };
+        await Configs(fx).AddSegmentAsync(id, work);
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            db.AddRecord(id, fx.Clock.UtcNow, (work.Id, 1500));
+            await db.SaveChangesAsync();
+        }
+
+        await Configs(fx).RemoveSegmentAsync(work.Id);
+
+        (await ElementAsync(fx, work.Id))!.RemovedAt.Should().NotBeNull();
+        await using var after = await fx.Factory.CreateDbContextAsync();
+        (await after.HabitBlocks.SingleAsync()).RemovedAt.Should().NotBeNull();
+        (await Configs(fx).ListSegmentsAsync(id)).Should().BeEmpty();
+    }
+
+    /// <summary>Le schermate di oggi vedono un blocco di quantità come campi ripetibili, e ci possono mettere le mani.</summary>
+    [Fact]
+    public async Task A_block_of_sets_is_seen_and_changed_as_fields_that_repeat()
+    {
+        await using var fx = new DbFixture();
+        SeededHabit gym, other;
+        var (reps, weight) = (Field.Number("Ripetizioni"), Field.Number("Peso"));
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            gym = HabitRecipe.Tally("Panca").WithBlock("Serie", reps, weight).Configure(c => c.ScheduleType = ScheduleType.Daily).AddTo(db);
+            other = HabitRecipe.Tally("Squat").AddTo(db);
+            db.UseBlock(other.Id, gym.Blocks[0], order: 1);
+            await db.SaveChangesAsync();
+        }
+        var heard = new RecordingEventBus();
+        var fields = new MetricDefinitionService(fx.Factory, fx.Clock, heard);
+
+        (await fields.ListByHabitAsync(gym.Id)).Select(f => (f.Name, f.HabitNodeId)).Should().Equal(("Ripetizioni", gym.Id), ("Peso", gym.Id));
+        (await Configs(fx).GetAsync(gym.Id))!.Repeatable.Should().BeTrue();
+
+        await fields.UpdateAsync(weight.Id, f => f.Name = "Carico");
+        heard.Published.OfType<HabitUpdatedPayload>().Select(p => p.HabitNodeId).Should().BeEquivalentTo([gym.Id, other.Id], "lo stesso blocco sta in tutte e due");
+        await Configs(fx).UpsertAsync(gym.Id, c => c.NoteMarkerColor = "#112233");
+        (await SayAsync(fx, gym.Id)).Should().Be("[Quantity(Ripetizioni) Quantity(Carico)]", "un blocco basta a un contatore: «+1» non torna");
+
+        await fields.DeleteAsync(reps.Id);
+        await fields.DeleteAsync(weight.Id);
+        (await SayAsync(fx, gym.Id)).Should().Be("+1");
+
+        await using var after = await fx.Factory.CreateDbContextAsync();
+        (await after.HabitConfigs.SingleAsync(c => c.HabitNodeId == gym.Id)).Repeatable.Should().BeFalse("lo diceva il blocco, non l'abitudine");
+        (await after.HabitConfigHistories.CountAsync()).Should().Be(0);
+    }
+
+    /// <summary>Configura numera un campo nuovo contando quelli che vede: tolto uno di mezzo, due hanno lo stesso numero.</summary>
+    [Fact]
+    public async Task A_new_field_or_interval_goes_after_the_ones_that_are_there()
+    {
+        await using var fx = new DbFixture();
+        var id = await CreateAsync(fx, HabitType.Counter);
+        Guid[] ids = [new("ffffffff-0000-0000-0000-000000000000"), new("88888888-0000-0000-0000-000000000000"), new("11111111-0000-0000-0000-000000000000")];
+        foreach (var field in ids) await Fields(fx).CreateAsync(new Old.MetricDefinition { Id = field, HabitNodeId = id, Name = "x", Type = MetricType.Integer, SortOrder = 2 });
+        foreach (var n in ids) await Configs(fx).AddSegmentAsync(id, new Old.SegmentDefinition { Id = new Guid(n.ToString().Replace("-0000-", "-0001-", StringComparison.Ordinal)), Name = n.ToString()[..1], SortOrder = 1 });
+
+        (await Fields(fx).ListByHabitAsync(id)).Select(f => f.Id).Should().Equal(ids);
+        (await Configs(fx).ListSegmentsAsync(id)).Select(s => s.Name).Should().Equal("f", "8", "1");
+    }
+
+    /// <summary>La storia delle regole fotografa le regole: il cronometro non lo è più, e una riga vuota direbbe che qualcosa è cambiato.</summary>
+    [Fact]
+    public async Task The_timer_leaves_no_trace_in_the_history_of_the_rules()
+    {
+        await using var fx = new DbFixture();
+        var id = await CreateAsync(fx, HabitType.Counter);
+        await Configs(fx).UpsertAsync(id, c => c.StreakMode = StreakMode.Weekly);
+
+        await Configs(fx).UpsertAsync(id, c => (c.HasIntegratedTimer, c.TimerMode, c.TimerTargetSeconds, c.RestTimerSeconds) = (true, Old.TimerMode.Stopwatch, 600, 30));
+
+        (await Configs(fx).ListHistoryAsync(id)).Should().BeEmpty();
+        (await Configs(fx).GetAsync(id))!.Should().Match<Old.HabitConfig>(c => c.HasIntegratedTimer && c.TimerTargetSeconds == null && c.RestTimerSeconds == null && c.StreakMode == StreakMode.Weekly);
+    }
+
+    /// <summary>Un'abitudine fatta col creatore nuovo, o arrivata da un altro dispositivo, può non avere ancora le sue regole scritte.</summary>
+    [Fact]
+    public async Task A_timer_without_rules_is_still_a_timer()
+    {
+        await using var fx = new DbFixture();
+        var id = await CreateAsync(fx, HabitType.Counter);
+        (await Configs(fx).GetAsync(id)).Should().BeNull();
+        await Configs(fx).AddSegmentAsync(id, new Old.SegmentDefinition { Name = "Lavoro" });
+
+        (await Configs(fx).GetAsync(id))!.Should().Match<Old.HabitConfig>(c => c.HabitNodeId == id && c.HasIntegratedTimer && c.TimerMode == Old.TimerMode.Session);
     }
 
     [Fact]
@@ -213,9 +377,9 @@ public class ContentSettlerTests
         var view = OldComposition.ToOld(id, await Content(fx).GetAsync(id), repeatable: false);
         await using var db = await fx.Factory.CreateDbContextAsync();
         var node = await db.HabitNodes.SingleAsync(n => n.Id == id);
-        var config = await db.HabitConfigs.SingleOrDefaultAsync(c => c.HabitNodeId == id);
         view.Type.Should().Be(node.HabitType);
-        view.HasTimer.Should().Be(config?.HasIntegratedTimer ?? false);
+        var config = await Configs(fx).GetAsync(id);
+        (view.HasTimer, view.Mode).Should().Be((config?.HasIntegratedTimer ?? false, view.HasTimer ? config?.TimerMode : null));
         (await Fields(fx).ListByHabitAsync(id)).Select(f => f.Id).Should().Equal(view.Metrics.Select(f => f.Id));
     }
 }

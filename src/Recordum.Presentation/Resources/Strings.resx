@@ -1454,9 +1454,6 @@ Details: {0}</value>
   <data name="Editor.Action.AddSegment" xml:space="preserve">
     <value>+ Add segment</value>
   </data>
-  <data name="Editor.Field.Rest" xml:space="preserve">
-    <value>Rest</value>
-  </data>
   <data name="Editor.Field.AutoPrompt" xml:space="preserve">
     <value>Auto-prompt</value>
   </data>
@@ -2066,9 +2063,6 @@ Details: {0}</value>
   <data name="Editor.Help.Timer.Integrated" xml:space="preserve">
     <value>Shows a timer on the habit's screen, to start and stop while you do it.</value>
   </data>
-  <data name="Editor.Help.Timer.Rest" xml:space="preserve">
-    <value>A rest segment is the pause between the work segments.</value>
-  </data>
   <data name="Template.Official.01.Name" xml:space="preserve">
     <value>Morning routine</value>
   </data>
@@ -2350,9 +2344,6 @@ Details: {0}</value>
   </data>
   <data name="HabitBuilder.Tiles.Hint" xml:space="preserve">
     <value>With no field it is an action to tick off; add what you want to measure each time.</value>
-  </data>
-  <data name="HabitBuilder.Segment.IsBreak" xml:space="preserve">
-    <value>It's a break</value>
   </data>
   <data name="HabitTemplatePicker.Scratch" xml:space="preserve">
     <value>From scratch</value>

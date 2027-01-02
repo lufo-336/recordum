@@ -156,15 +156,43 @@ public sealed class OldCompositionTests
         mixed.Metrics.Select(m => (m.Id, m.Name, m.Type, m.ScaleTemplateId, m.HabitNodeId)).Should().Equal(
             (mood.Id, "Umore", MetricType.Decimal, Scale, Habit), (text.Id, "Oggi", MetricType.Text, null, Habit));
 
-        // «Registro allenamento»: due blocchi, e di uno solo c'è il cronometro a intervalli
-        var work = Element(ElementKind.Time, 0, "Lavoro");
-        var twoBlocks = ToOld(new HabitContent([], [Block(0, Element(ElementKind.Quantity), Element(ElementKind.Quantity, 1)), Block(1, work, Element(ElementKind.Time, 1, "Riposo"))]));
+        // «Registro allenamento»: gli intervalli da una parte, le serie dall'altra
+        var (work, reps, weight) = (Element(ElementKind.Time, 0, "Lavoro"), Element(ElementKind.Quantity), Element(ElementKind.Quantity, 1));
+        var twoBlocks = ToOld(new HabitContent([], [Block(0, weight, reps), Block(1, work, Element(ElementKind.Time, 1, "Riposo"))]));
         (twoBlocks.Type, twoBlocks.HasTimer, twoBlocks.Mode).Should().Be((HabitType.Counter, true, TimerMode.Session));
         twoBlocks.Segments.Select(s => s.Name).Should().Equal("Lavoro", "Riposo");
         (twoBlocks.Segments[0].Id, twoBlocks.Segments[0].HabitNodeId).Should().Be((work.Id, Habit));
-        twoBlocks.Metrics.Should().BeEmpty();
+        twoBlocks.Metrics.Select(m => m.Id).Should().Equal(reps.Id, weight.Id);
 
         ToOld(new HabitContent([], [Block(0)])).Should().Match<OldView>(v => v.Type == HabitType.Counter && !v.HasTimer, "un blocco vuoto non è un cronometro");
+    }
+
+    /// <summary>Un blocco di quantità è quello che oggi sono i campi ripetibili: le serie di un allenamento.</summary>
+    [Fact]
+    public void A_block_of_quantities_reads_as_fields_that_repeat()
+    {
+        var (reps, mood) = (Element(ElementKind.Quantity, 0, "Ripetizioni"), Element(ElementKind.Rating, 1, "Umore"));
+        var sets = Block(0, reps);
+
+        var old = ToOld(new HabitContent([mood], [sets, Block(2, Element(ElementKind.Quantity, 0, "Un altro blocco"))]));
+
+        old.Metrics.Select(m => (m.Id, m.Name)).Should().Equal((reps.Id, "Ripetizioni"), (mood.Id, "Umore"));
+        (old.Type, old.Repeatable, old.HasTimer, old.CountedElementId).Should().Be((HabitType.Counter, true, false, null));
+        ToOld(new HabitContent([], [sets with { Repeat = BlockRepeat.Once }])).Repeatable.Should().BeFalse("si segna una volta sola");
+        ToOld(new HabitContent([], [Block(0, Element(ElementKind.Time))])).Repeatable.Should().BeFalse("i giri del cronometro non sono serie");
+
+        var counted = ToOld(new HabitContent([], [Block(0, reps with { IsCounted = true, Step = 1 })]));
+        (counted.CountedElementId, counted.Metrics.Count).Should().Be((null, 1), "dentro un blocco è un campo come gli altri");
+    }
+
+    /// <summary>Fino al Task 14 il tipo scritto nel database comanda ancora: un contatore a cui restano solo voti li mostra come campi di un contatore.</summary>
+    [Fact]
+    public void The_type_can_still_be_told_from_outside()
+    {
+        var content = new HabitContent([Element(ElementKind.Text, 0, "Com'è andata")], []);
+
+        OldComposition.ToOld(Habit, HabitType.Counter, content, repeatable: false).Should().Match<OldView>(v => v.Type == HabitType.Counter && v.Metrics.Count == 1);
+        ToOld(content).Metrics.Should().BeEmpty("da solo un testo è un diario");
     }
 
     [Fact]

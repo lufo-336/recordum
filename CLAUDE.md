@@ -70,7 +70,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 ## 5. Dominio e dati — invarianti
 
 - Tutto è un `HabitNode` (albero via `parent_id`): abitudine o gruppo. **Astinenza** = periodi in `abstinence_period`
-  (`IAbstinenceService`), non completion. **Sessione** = contatore con `timer_mode='session'`, non un sesto tipo.
+  (`IAbstinenceService`), non completion. **Sessione** = un elemento Tempo senza nome né unità, non un
+  sesto tipo; gli intervalli sono i Tempi di un blocco.
 - **Il giorno di un istante si chiede a `DayBoundary`** (da `IResetTimeResolver`: reset dell'abitudine → dei gruppi →
   `daily_reset_time`). Si risolve **una volta** in cima all'operazione e si passa giù; per più abitudini la versione
   batch. Una retroattiva si stampiglia a `NoonOf(giorno)`. Mai `DateOnly.FromDateTime(clock.UtcNow…)`, mai finestre a

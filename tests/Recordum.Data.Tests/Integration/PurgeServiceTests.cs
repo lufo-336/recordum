@@ -65,6 +65,39 @@ public class PurgeServiceTests
         (await after.Elements.Select(e => e.HabitNodeId).ToListAsync()).Should().Equal(other.Id);
     }
 
+    /// <summary>Un blocco è di tutte le abitudini che lo usano: resta finché ce n'è una, poi non resta niente.</summary>
+    [Fact]
+    public async Task A_block_goes_away_with_the_last_habit_that_used_it()
+    {
+        await using var fx = new DbFixture();
+        var weight = Field.Number("Peso");
+        SeededHabit bench, squat;
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            bench = HabitRecipe.Tally("Panca").WithBlock("Serie", weight).AddTo(db);
+            squat = HabitRecipe.Done("Squat").AddTo(db);
+            db.UseBlock(squat.Id, bench.Blocks[0]);
+            db.AddRecord(bench.Id, fx.Clock.UtcNow, (weight.Id, 80m));
+            db.AddRecord(squat.Id, fx.Clock.UtcNow, (weight.Id, 100m));
+            await db.SaveChangesAsync();
+        }
+        var purge = new PurgeService(fx.Factory, fx.Clock, NullLogger<PurgeService>.Instance);
+
+        await purge.PurgeSubtreeAsync(bench.Id);
+
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            (await db.HabitBlocks.Select(l => l.HabitNodeId).ToListAsync()).Should().Equal(squat.Id);
+            (await db.Elements.Select(e => e.Id).ToListAsync()).Should().Equal(weight.Id);
+            (await db.CompletionValues.Select(v => v.Completion.HabitNodeId).ToListAsync()).Should().Equal(squat.Id);
+        }
+
+        await purge.PurgeSubtreeAsync(squat.Id);
+
+        await using var after = await fx.Factory.CreateDbContextAsync();
+        (await after.Blocks.CountAsync(), await after.HabitBlocks.CountAsync(), await after.Elements.CountAsync()).Should().Be((0, 0, 0));
+    }
+
     [Fact]
     public async Task Purge_skips_recent_soft_deletes()
     {

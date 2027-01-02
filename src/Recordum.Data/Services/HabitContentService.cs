@@ -18,7 +18,8 @@ public sealed class HabitContentService(IDbContextFactory<RecordumDbContext> dbF
     {
         ArgumentNullException.ThrowIfNull(habitNodeIds);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await HabitContentReader.LoadAsync(db, habitNodeIds, ct);
+        var rows = await ContentRows.LoadAsync(db, habitNodeIds, ct);
+        return habitNodeIds.Distinct().ToDictionary(id => id, rows.Now);
     }
 
     public async ValueTask<Guid> AddElementAsync(Guid habitNodeId, ElementSpec element, CancellationToken ct = default)
@@ -37,22 +38,26 @@ public sealed class HabitContentService(IDbContextFactory<RecordumDbContext> dbF
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        if (await db.Elements.FirstOrDefaultAsync(e => e.Id == id, ct) is not { HabitNodeId: { } habitNodeId } element) return;
+        if (await db.Elements.FirstOrDefaultAsync(e => e.Id == id, ct) is not { } element) return;
         var scaleBefore = element.ScaleTemplateId;
         mutate(element);
-        await CheckAsync(db, habitNodeId, now => now with { Loose = [.. now.Loose.Select(e => e.Id == id ? element.ToSpec() : e)] }, ct);
+        IReadOnlyList<ElementSpec> Changed(IReadOnlyList<ElementSpec> now) => [.. now.Select(e => e.Id == id ? element.ToSpec() : e)];
+        var habits = await db.HabitsOf(db.Elements.Where(e => e.Id == id)).ToListAsync(ct);
+        foreach (var habit in habits)
+            await CheckAsync(db, habit, now => new(Changed(now.Loose), [.. now.Blocks.Select(b => b with { Elements = Changed(b.Elements) })]), ct);
         await EnsureRecordedFitAsync(db, element, scaleBefore, ct);
         await db.SaveChangesAsync(ct);
-        Announce(habitNodeId);
+        habits.ForEach(Announce);
     }
 
     public async ValueTask RemoveElementAsync(Guid id, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        if (await db.Elements.FirstOrDefaultAsync(e => e.Id == id && e.RemovedAt == null, ct) is not { HabitNodeId: { } habitNodeId } element) return;
+        if (await db.Elements.FirstOrDefaultAsync(e => e.Id == id && e.RemovedAt == null, ct) is not { } element) return;
+        var habits = await db.HabitsOf(db.Elements.Where(e => e.Id == id)).ToListAsync(ct);
         await ElementRemoval.RemoveAsync(db, clock, element, ct);
         await db.SaveChangesAsync(ct);
-        Announce(habitNodeId);
+        habits.ForEach(Announce);
     }
 
     public async ValueTask<ElementUsage> GetUsageAsync(Guid id, CancellationToken ct = default)
@@ -65,10 +70,12 @@ public sealed class HabitContentService(IDbContextFactory<RecordumDbContext> dbF
     {
         ArgumentNullException.ThrowIfNull(ids);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var elements = await db.Elements.Where(e => e.HabitNodeId == habitNodeId && e.RemovedAt == null).OrderBy(e => e.SortOrder).ToListAsync(ct);
+        var elements = await db.Elements.Where(e => e.HabitNodeId == habitNodeId && e.RemovedAt == null).ToListAsync(ct);
+        var blocks = await db.HabitBlocks.Where(l => l.HabitNodeId == habitNodeId && l.RemovedAt == null).ToListAsync(ct);
         var place = ids.Distinct().Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
-        var sorted = elements.OrderBy(e => place.GetValueOrDefault(e.Id, int.MaxValue)).ToList();
-        for (var i = 0; i < sorted.Count; i++) sorted[i].SortOrder = i;
+        (Guid Id, int Now, Action<int> Put)[] parts =
+            [.. elements.Select(e => (e.Id, e.SortOrder, (Action<int>)(i => e.SortOrder = i))), .. blocks.Select(l => (l.BlockId, l.SortOrder, (Action<int>)(i => l.SortOrder = i)))];
+        foreach (var (i, part) in parts.OrderBy(p => place.GetValueOrDefault(p.Id, int.MaxValue)).ThenBy(p => p.Now).Index()) part.Put(i);
         await db.SaveChangesAsync(ct);
         Announce(habitNodeId);
     }
@@ -88,7 +95,7 @@ public sealed class HabitContentService(IDbContextFactory<RecordumDbContext> dbF
 
     private static async Task CheckAsync(RecordumDbContext db, Guid habitNodeId, Func<HabitContent, HabitContent> change, CancellationToken ct)
     {
-        var next = change((await HabitContentReader.LoadAsync(db, [habitNodeId], ct))[habitNodeId]);
+        var next = change((await ContentRows.LoadAsync(db, [habitNodeId], ct)).Now(habitNodeId));
         if (ContentRules.Problems(next) is { Count: > 0 } problems) throw new HabitContentException(habitNodeId, problems);
     }
 

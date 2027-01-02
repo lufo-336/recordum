@@ -19,12 +19,15 @@ public static class RecordSeed
     {
         // «+1» e i campi non stanno insieme: il primo campo prende il suo posto.
         db.Elements.RemoveRange([.. db.Elements.Where(e => e.HabitNodeId == habitId && e.IsCounted && e.Name == null), .. db.Elements.Local.Where(e => e.HabitNodeId == habitId && e.IsCounted && e.Name == null)]);
-        db.Elements.Add(new Element
-        {
-            Id = field.Id, HabitNodeId = habitId, Name = field.Name, Kind = field.Kind, UnitOfMeasureId = field.UnitId, ScaleTemplateId = field.ScaleId,
-            HasDecimals = field.HasDecimals, SortOrder = order,
-        });
+        db.Elements.Add(field.ToElement(order, habitId));
         return field.Id;
+    }
+
+    /// <summary>Un blocco di un'altra abitudine, usato anche da questa: lo stesso, non una copia.</summary>
+    public static Guid UseBlock(this RecordumDbContext db, Guid habitId, Guid blockId, int order = 0)
+    {
+        db.HabitBlocks.Add(new HabitBlock { HabitNodeId = habitId, BlockId = blockId, SortOrder = order });
+        return blockId;
     }
 
     /// <summary>Una registrazione coi suoi valori; un tempo si scrive in secondi.</summary>

@@ -21,6 +21,14 @@ internal static class ElementMaps
         OriginId = row.OriginElementId,
     };
 
+    /// <summary>Gli elementi che ci sono, in ordine: quelli tolti no.</summary>
+    public static IReadOnlyList<ElementSpec> Specs(IEnumerable<Element> rows) =>
+        [.. rows.Where(e => e.RemovedAt is null).OrderBy(e => e.SortOrder).ThenBy(e => e.Id).Select(e => e.ToSpec())];
+
+    public static BlockSpec ToSpec(this Block row, int sortOrder) => new(row.Id, row.Name, row.RepeatKind, row.RepeatCount, sortOrder, Specs(row.Elements));
+
+    public static BlockSpec ToSpec(this HabitBlock row) => row.Block.ToSpec(row.SortOrder);
+
     public static Element ToRow(this ElementSpec spec, Guid habitNodeId)
     {
         var row = new Element { Id = spec.Id, HabitNodeId = habitNodeId };

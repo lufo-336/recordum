@@ -155,6 +155,11 @@ public class ScaleTemplateServiceTests
         var m2 = await HabitWithMetricAsync(fx, id);
         await using var db = await fx.Factory.CreateDbContextAsync();
         var habits = await db.Elements.Where(m => m.Id == m1 || m.Id == m2).Select(m => m.HabitNodeId!.Value).ToListAsync();
+        var (first, second) = (HabitRecipe.Done("Panca").WithBlock("Serie", Field.Rating("Fatica", id)).AddTo(db), HabitRecipe.Done("Squat").AddTo(db));
+        db.UseBlock(second.Id, first.Blocks[0]);
+        await db.SaveChangesAsync();
+        habits.AddRange([first.Id, second.Id]);
+        (await svc.GetUsageAsync(id)).HabitCount.Should().Be(4, "un blocco conta in ogni abitudine che lo usa");
 
         await svc.UpdateAsync(id, Mood("Meh"));
 

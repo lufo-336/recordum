@@ -19,6 +19,7 @@ public sealed class MetricDefinitionService(IDbContextFactory<RecordumDbContext>
         if (draft.Id == Guid.Empty) draft.Id = Guid.NewGuid();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var content = await ContentSettler.OpenAsync(db, clock, draft.HabitNodeId, ct);
+        draft.SortOrder = content.PlaceFor(draft);
         var element = ToElement(draft).ToRow(draft.HabitNodeId);
         db.Elements.Add(element);
         await content.SettleAsync(ct);
@@ -32,7 +33,7 @@ public sealed class MetricDefinitionService(IDbContextFactory<RecordumDbContext>
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        if (await db.Elements.FirstOrDefaultAsync(x => x.Id == id, ct) is not { HabitNodeId: { } habitNodeId } element) return;
+        if (await db.Elements.FirstOrDefaultAsync(x => x.Id == id, ct) is not { } element) return;
         var scaleBefore = element.ScaleTemplateId;
         var field = OldFields.ToField(element, null);
         mutate(field);
@@ -43,18 +44,16 @@ public sealed class MetricDefinitionService(IDbContextFactory<RecordumDbContext>
         next.CopyTo(element);
         await HabitContentService.EnsureRecordedFitAsync(db, element, scaleBefore, ct);
         await db.SaveChangesAsync(ct);
-        Announce(habitNodeId);
+        foreach (var habit in await db.HabitsOf(db.Elements.Where(x => x.Id == id)).ToListAsync(ct)) Announce(habit);
     }
 
     public async ValueTask DeleteAsync(Guid id, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        if (await db.Elements.FirstOrDefaultAsync(x => x.Id == id && x.RemovedAt == null, ct) is not { HabitNodeId: { } habitNodeId } element) return;
-        var content = await ContentSettler.OpenAsync(db, clock, habitNodeId, ct);
-        await ElementRemoval.RemoveAsync(db, clock, element, ct);
-        await content.SettleAsync(ct);
+        if (await db.Elements.FirstOrDefaultAsync(x => x.Id == id && x.RemovedAt == null, ct) is not { } element) return;
+        var habits = await ContentSettler.RemoveAsync(db, clock, element, ct);
         await db.SaveChangesAsync(ct);
-        Announce(habitNodeId);
+        foreach (var habit in habits) Announce(habit);
     }
 
     public async ValueTask<MetricUsage> GetUsageAsync(Guid id, CancellationToken ct = default)
@@ -67,7 +66,7 @@ public sealed class MetricDefinitionService(IDbContextFactory<RecordumDbContext>
     public async ValueTask<IReadOnlyList<Old.MetricDefinition>> ListByHabitAsync(Guid habitNodeId, bool includeRemoved = false, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return (await OldFields.LoadAsync(db, [habitNodeId], includeRemoved, ct)).GetValueOrDefault(habitNodeId) ?? [];
+        return (await OldViews.LoadAsync(db, [habitNodeId], ct)).Fields(habitNodeId, includeRemoved);
     }
 
     private static ElementSpec ToElement(Old.MetricDefinition field) => OldComposition.ToElement(field);

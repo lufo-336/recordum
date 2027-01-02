@@ -68,7 +68,8 @@ public sealed partial class HabitTemplateService
                 },
         };
 
-        var metrics = (await OldFields.LoadAsync(db, [node.Id], includeRemoved: false, ct)).GetValueOrDefault(node.Id) ?? [];
+        var views = await OldViews.LoadAsync(db, [node.Id], ct);
+        var (view, metrics) = (views.Of(node.Id), views.Fields(node.Id).ToList());
         if (metrics.Count > 0)
         {
             var scaleIds = metrics.Select(m => m.ScaleTemplateId).OfType<Guid>().ToList();
@@ -89,12 +90,8 @@ public sealed partial class HabitTemplateService
                 })];
         }
 
-        var segments = await db.SegmentDefinitions.AsNoTracking().Where(s => s.HabitNodeId == node.Id).OrderBy(s => s.SortOrder).ToListAsync(ct);
-        if (segments.Count > 0)
-            payload.Segments = [.. segments.Select(s => new SegmentPayload
-            {
-                Name = s.Name, IsRest = s.IsRest, SortOrder = s.SortOrder, Color = s.Color, DurationSeconds = s.DurationSeconds,
-            })];
+        if (view is { HasTimer: true, Mode: TimerMode.Session })
+            payload.Segments = [.. view.Segments.Select(s => new SegmentPayload { Name = s.Name, SortOrder = s.SortOrder })];
 
         var goal = await db.Goals.AsNoTracking()
             .Where(g => g.HabitNodeId == node.Id && !g.IsClosed && g.PeriodType != GoalPeriodType.Fixed)
@@ -118,7 +115,7 @@ public sealed partial class HabitTemplateService
             payload.Children = [];
             foreach (var child in childrenOf[node.Id]) payload.Children.Add(await DescribeAsync(db, child, childrenOf, ct));
         }
-        else if (await db.HabitConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.HabitNodeId == node.Id, ct) is { } config)
+        else if (HabitConfigService.Compose(await db.HabitConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.HabitNodeId == node.Id, ct), view, node.Id) is { } config)
         {
             payload.Config = Describe(config);
         }
@@ -129,7 +126,7 @@ public sealed partial class HabitTemplateService
     private static IEnumerable<Guid> HabitsUnder(Guid groupId, ILookup<Guid, HabitNode> childrenOf)
         => childrenOf[groupId].SelectMany(c => c.NodeType == NodeType.Group ? HabitsUnder(c.Id, childrenOf) : [c.Id]);
 
-    private static ConfigPayload Describe(HabitConfig c) => new()
+    private static ConfigPayload Describe(Recordum.Core.Bridge.HabitConfig c) => new()
     {
         ScheduleType = c.ScheduleType.ToString(),
         ScheduleDaysJson = c.ScheduleDaysJson,
@@ -140,13 +137,7 @@ public sealed partial class HabitTemplateService
         StreakRecovery = c.StreakRecovery.ToString(),
         StreakToleranceMinutes = c.StreakToleranceMinutes,
         HasIntegratedTimer = c.HasIntegratedTimer ? true : null,
-        TimerMode = c.TimerMode?.ToString(),
-        TimerTargetSeconds = c.TimerTargetSeconds,
-        TimerAutoPrompt = c.TimerAutoPrompt ? true : null,
-        RestTimerSeconds = c.RestTimerSeconds,
-        SessionBaseTimer = c.SessionBaseTimer ? true : null,
-        SessionCountdownSeconds = c.SessionCountdownSeconds,
-        SessionRepeatCount = c.SessionRepeatCount,
+        TimerMode = c.HasIntegratedTimer ? c.TimerMode?.ToString() : null,
         NoteMarkerColor = c.NoteMarkerColor,
         QuickComplete = c.QuickComplete ? true : null,
         Repeatable = c.Repeatable ? true : null,

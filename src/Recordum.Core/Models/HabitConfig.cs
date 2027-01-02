@@ -17,14 +17,6 @@ public sealed class HabitConfig
     public StreakRecovery StreakRecovery { get; set; }
     public int? StreakToleranceMinutes { get; set; }
 
-    public bool HasIntegratedTimer { get; set; }
-    public TimerMode? TimerMode { get; set; }
-    public int? TimerTargetSeconds { get; set; }
-    public bool TimerAutoPrompt { get; set; }
-    public int? RestTimerSeconds { get; set; }
-    public bool SessionBaseTimer { get; set; }
-    public int? SessionCountdownSeconds { get; set; }
-    public int? SessionRepeatCount { get; set; }
     public string? NoteMarkerColor { get; set; }
 
     public bool QuickComplete { get; set; }

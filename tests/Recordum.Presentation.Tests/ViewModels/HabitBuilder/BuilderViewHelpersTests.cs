@@ -128,15 +128,14 @@ public class BuilderViewHelpersTests
 
     [Theory]
     [InlineData("en-US", "Something is still missing: check the name, the fields, the schedule and the goal.",
-        "With no field it is an action to tick off; add what you want to measure each time.", "It's a break")]
+        "With no field it is an action to tick off; add what you want to measure each time.")]
     [InlineData("it-IT", "Manca ancora qualcosa: controlla il nome, i campi, il programma e l'obiettivo.",
-        "Senza campi è un'azione da spuntare; aggiungi quello che vuoi misurare ogni volta.", "È una pausa")]
-    public void The_fix_round_words(string culture, string hint, string tiles, string isBreak)
+        "Senza campi è un'azione da spuntare; aggiungi quello che vuoi misurare ogni volta.")]
+    public void The_fix_round_words(string culture, string hint, string tiles)
     {
         using var _ = Culture(culture);
         Strings.HabitBuilder_LaunchHint.Should().Be(hint);
         Strings.HabitBuilder_Tiles_Hint.Should().Be(tiles);
-        Strings.HabitBuilder_Segment_IsBreak.Should().Be(isBreak);
     }
 
     [Fact]

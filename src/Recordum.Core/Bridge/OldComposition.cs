@@ -78,35 +78,51 @@ public static class OldComposition
     };
 
     /// <summary>Un contenuto che oggi non si può comporre si vede come un contatore, coi campi che le schermate di oggi sanno mostrare.</summary>
-    public static OldView ToOld(Guid habitNodeId, HabitContent content, bool repeatable)
+    public static OldView ToOld(Guid habitNodeId, HabitContent content, bool repeatable) => ToOld(habitNodeId, TypeOf(content), content, repeatable);
+
+    /// <param name="type">Quello scritto nel database, finché c'è (Task 14).</param>
+    public static OldView ToOld(Guid habitNodeId, HabitType type, HabitContent content, bool repeatable)
     {
         ArgumentNullException.ThrowIfNull(content);
-        var type = TypeOf(content);
         var plain = new OldView(type, HasTimer: false, Mode: null, repeatable, [], [], null, null);
         if (type is not (HabitType.Counter or HabitType.State)) return plain;
 
-        var seen = plain with { Metrics = [.. FieldsOf(type, content).Select(e => ToField(habitNodeId, e))] };
+        var seen = plain with
+        {
+            Metrics = [.. FieldsOf(type, content).Select(e => ToField(habitNodeId, e))],
+            Repeatable = repeatable || SetsOf(content) is { Repeat: not BlockRepeat.Once },
+        };
         if (SessionOf(type, content) is { } session) return seen with { HasTimer = true, Mode = TimerMode.Stopwatch, SessionElementId = session.Id };
         if (RoundsOf(content) is { } rounds) return seen with { HasTimer = true, Mode = TimerMode.Session, Segments = ToSegments(habitNodeId, rounds) };
         return seen.Metrics.Count == 0 && content.Loose is [{ IsCounted: true } counted] ? seen with { CountedElementId = counted.Id } : seen;
     }
 
-    /// <summary>Gli elementi sciolti che le schermate di oggi mostrano come campi, in ordine. Non lo sono il tempo della sessione e la quantità di «+1».</summary>
+    /// <summary>Gli elementi che le schermate di oggi mostrano come campi, nell'ordine della pagina: quelli sciolti e quelli del blocco delle serie. Non lo sono
+    /// il tempo della sessione e la quantità di «+1».</summary>
     public static IReadOnlyList<ElementSpec> FieldsOf(HabitType type, HabitContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (type is not (HabitType.Counter or HabitType.State)) return [];
+        if (content is { Blocks.Count: 0, Loose: [{ IsCounted: true }] }) return [];
         var session = SessionOf(type, content);
-        var fields = content.Loose.Where(e => e != session && e.Kind != ElementKind.Elapsed).OrderBy(e => e.SortOrder).ToList();
-        return session is null && RoundsOf(content) is null && fields is [{ IsCounted: true }] ? [] : fields;
+        var shown = content.Loose.Concat(SetsOf(content)?.Elements ?? []).Where(e => e != session && e.Kind != ElementKind.Elapsed).Select(e => e.Id).ToHashSet();
+        return [.. content.InOrder().Where(e => shown.Contains(e.Id))];
     }
 
     private static ElementSpec? SessionOf(HabitType type, HabitContent content) => type != HabitType.Counter ? null
         : content.Loose.OrderBy(e => e.SortOrder).FirstOrDefault(e => e is { Kind: ElementKind.Time, UnitId: null });
 
-    /// <summary>Il blocco che ha solo tempi: gli altri, nelle schermate di oggi, non si vedono.</summary>
-    private static BlockSpec? RoundsOf(HabitContent content) => content.Blocks.OrderBy(b => b.SortOrder)
-        .FirstOrDefault(b => b.Elements.Count > 0 && b.Elements.All(e => e.Kind == ElementKind.Time));
+    /// <summary>Gli intervalli del cronometro: il primo blocco che ha solo tempi.</summary>
+    private static BlockSpec? RoundsOf(HabitContent content) => content.Blocks.OrderBy(b => b.SortOrder).FirstOrDefault(IsRounds);
+
+    /// <summary>Le serie: il primo blocco con altro che tempi. Un secondo, nelle schermate di oggi, non si vede.</summary>
+    private static BlockSpec? SetsOf(HabitContent content) => content.Blocks.OrderBy(b => b.SortOrder).FirstOrDefault(b => b.Elements.Count > 0 && !IsRounds(b));
+
+    public static bool IsRounds(BlockSpec block)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        return block.Elements.Count > 0 && block.Elements.All(e => e.Kind == ElementKind.Time);
+    }
 
     private static HabitType TypeOf(HabitContent content)
     {

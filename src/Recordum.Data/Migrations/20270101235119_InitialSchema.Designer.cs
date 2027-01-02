@@ -11,7 +11,7 @@ using Recordum.Data;
 namespace Recordum.Data.Migrations
 {
     [DbContext(typeof(RecordumDbContext))]
-    [Migration("20270101231426_InitialSchema")]
+    [Migration("20270101235119_InitialSchema")]
     partial class InitialSchema
     {
         /// <inheritdoc />
@@ -380,6 +380,46 @@ namespace Recordum.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Recordum.Core.Models.Block", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("removed_at");
+
+                    b.Property<int?>("RepeatCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("repeat_count");
+
+                    b.Property<string>("RepeatKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("repeat_kind");
+
+                    b.Property<long>("UpdatedAtMs")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("updated_at_ms");
+
+                    b.HasKey("Id")
+                        .HasName("pk_blocks");
+
+                    b.ToTable("blocks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_block_repeat", "(repeat_kind = 'Usual' AND repeat_count IS NOT NULL AND repeat_count >= 1) OR (repeat_kind IN ('Once','Free') AND repeat_count IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Recordum.Core.Models.Chart", b =>
                 {
                     b.Property<Guid>("Id")
@@ -687,6 +727,10 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("BlockId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("block_id");
+
                     b.Property<Guid?>("HabitNodeId")
                         .HasColumnType("TEXT")
                         .HasColumnName("habit_node_id");
@@ -756,6 +800,9 @@ namespace Recordum.Data.Migrations
                     b.HasIndex("UnitOfMeasureId")
                         .HasDatabaseName("ix_elements_unit_of_measure_id");
 
+                    b.HasIndex("BlockId", "SortOrder")
+                        .HasDatabaseName("ix_elements_block_id_sort_order");
+
                     b.HasIndex("HabitNodeId", "SortOrder")
                         .HasDatabaseName("ix_elements_habit_node_id_sort_order");
 
@@ -763,7 +810,9 @@ namespace Recordum.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_element_kind", "kind IN ('Time','Quantity','Rating','Text','Elapsed')");
 
-                            t.HasCheckConstraint("ck_element_kind_fields", "(kind = 'Rating') = (scale_template_id IS NOT NULL) AND (kind = 'Rating' OR look IS NULL) AND (look IS NULL OR look IN ('Steps','Slider','List')) AND (kind IN ('Time','Quantity') OR unit_of_measure_id IS NULL) AND (kind = 'Quantity' OR (is_counted = 0 AND step IS NULL AND has_decimals = 0))");
+                            t.HasCheckConstraint("ck_element_kind_fields", "(kind = 'Rating') = (scale_template_id IS NOT NULL) AND (kind = 'Rating' OR look IS NULL) AND (look IS NULL OR look IN ('Steps','Slider','List')) AND (kind IN ('Time','Quantity') OR unit_of_measure_id IS NULL) AND (kind = 'Quantity' OR (is_counted = 0 AND step IS NULL AND has_decimals = 0)) AND (kind <> 'Elapsed' OR block_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_element_owner", "(habit_node_id IS NULL) <> (block_id IS NULL)");
                         });
                 });
 
@@ -998,6 +1047,37 @@ namespace Recordum.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Recordum.Core.Models.HabitBlock", b =>
+                {
+                    b.Property<Guid>("HabitNodeId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("habit_node_id");
+
+                    b.Property<Guid>("BlockId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("block_id");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("removed_at");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sort_order");
+
+                    b.Property<long>("UpdatedAtMs")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("updated_at_ms");
+
+                    b.HasKey("HabitNodeId", "BlockId")
+                        .HasName("pk_habit_blocks");
+
+                    b.HasIndex("BlockId")
+                        .HasDatabaseName("ix_habit_blocks_block_id");
+
+                    b.ToTable("habit_blocks", (string)null);
+                });
+
             modelBuilder.Entity("Recordum.Core.Models.HabitConfig", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1019,10 +1099,6 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("habit_node_id");
 
-                    b.Property<bool>("HasIntegratedTimer")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("has_integrated_timer");
-
                     b.Property<string>("NoteMarkerColor")
                         .HasMaxLength(7)
                         .HasColumnType("TEXT")
@@ -1037,10 +1113,6 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(false)
                         .HasColumnName("repeatable");
-
-                    b.Property<int?>("RestTimerSeconds")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("rest_timer_seconds");
 
                     b.Property<string>("ScheduleDaysJson")
                         .HasMaxLength(200)
@@ -1071,18 +1143,6 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("series_labels_json");
 
-                    b.Property<bool>("SessionBaseTimer")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("session_base_timer");
-
-                    b.Property<int?>("SessionCountdownSeconds")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("session_countdown_seconds");
-
-                    b.Property<int?>("SessionRepeatCount")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("session_repeat_count");
-
                     b.Property<DateTime?>("StreakBrokenAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("streak_broken_at");
@@ -1102,19 +1162,6 @@ namespace Recordum.Data.Migrations
                     b.Property<int?>("StreakToleranceMinutes")
                         .HasColumnType("INTEGER")
                         .HasColumnName("streak_tolerance_minutes");
-
-                    b.Property<bool>("TimerAutoPrompt")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("timer_auto_prompt");
-
-                    b.Property<string>("TimerMode")
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("timer_mode");
-
-                    b.Property<int?>("TimerTargetSeconds")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("timer_target_seconds");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT")
@@ -1148,17 +1195,9 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("habit_node_id");
 
-                    b.Property<bool>("HasIntegratedTimer")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("has_integrated_timer");
-
                     b.Property<bool>("Repeatable")
                         .HasColumnType("INTEGER")
                         .HasColumnName("repeatable");
-
-                    b.Property<int?>("RestTimerSeconds")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("rest_timer_seconds");
 
                     b.Property<string>("ScheduleDaysJson")
                         .HasColumnType("TEXT")
@@ -1186,18 +1225,6 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("series_labels_json");
 
-                    b.Property<bool>("SessionBaseTimer")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("session_base_timer");
-
-                    b.Property<int?>("SessionCountdownSeconds")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("session_countdown_seconds");
-
-                    b.Property<int?>("SessionRepeatCount")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("session_repeat_count");
-
                     b.Property<string>("StreakMode")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1213,19 +1240,6 @@ namespace Recordum.Data.Migrations
                     b.Property<int?>("StreakToleranceMinutes")
                         .HasColumnType("INTEGER")
                         .HasColumnName("streak_tolerance_minutes");
-
-                    b.Property<bool>("TimerAutoPrompt")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("timer_auto_prompt");
-
-                    b.Property<string>("TimerMode")
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("timer_mode");
-
-                    b.Property<int?>("TimerTargetSeconds")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("timer_target_seconds");
 
                     b.Property<long>("UpdatedAtMs")
                         .HasColumnType("INTEGER")
@@ -2355,53 +2369,6 @@ namespace Recordum.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Recordum.Core.Models.SegmentDefinition", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("id");
-
-                    b.Property<string>("Color")
-                        .HasMaxLength(7)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("color");
-
-                    b.Property<int?>("DurationSeconds")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("duration_seconds");
-
-                    b.Property<Guid>("HabitNodeId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("habit_node_id");
-
-                    b.Property<bool>("IsRest")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("is_rest");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("name");
-
-                    b.Property<int>("SortOrder")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("sort_order");
-
-                    b.Property<long>("UpdatedAtMs")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("updated_at_ms");
-
-                    b.HasKey("Id")
-                        .HasName("pk_segment_definitions");
-
-                    b.HasIndex("HabitNodeId")
-                        .HasDatabaseName("ix_segment_definitions_habit_node_id");
-
-                    b.ToTable("segment_definitions", (string)null);
-                });
-
             modelBuilder.Entity("Recordum.Core.Models.StreakPause", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2938,16 +2905,16 @@ namespace Recordum.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_completion_segments_completions_completion_id");
 
-                    b.HasOne("Recordum.Core.Models.SegmentDefinition", "SegmentDefinition")
+                    b.HasOne("Recordum.Core.Models.Element", "Element")
                         .WithMany()
                         .HasForeignKey("SegmentDefinitionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_completion_segments_segment_definitions_segment_definition_id");
+                        .HasConstraintName("fk_completion_segments_elements_segment_definition_id");
 
                     b.Navigation("Completion");
 
-                    b.Navigation("SegmentDefinition");
+                    b.Navigation("Element");
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.CompletionValue", b =>
@@ -2981,6 +2948,12 @@ namespace Recordum.Data.Migrations
 
             modelBuilder.Entity("Recordum.Core.Models.Element", b =>
                 {
+                    b.HasOne("Recordum.Core.Models.Block", "Block")
+                        .WithMany("Elements")
+                        .HasForeignKey("BlockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_elements_blocks_block_id");
+
                     b.HasOne("Recordum.Core.Models.HabitNode", "HabitNode")
                         .WithMany("Elements")
                         .HasForeignKey("HabitNodeId")
@@ -3004,6 +2977,8 @@ namespace Recordum.Data.Migrations
                         .HasForeignKey("UnitOfMeasureId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_elements_units_of_measure_unit_of_measure_id");
+
+                    b.Navigation("Block");
 
                     b.Navigation("HabitNode");
 
@@ -3039,6 +3014,27 @@ namespace Recordum.Data.Migrations
                         .HasConstraintName("fk_goals_habit_nodes_habit_node_id");
 
                     b.Navigation("Element");
+
+                    b.Navigation("HabitNode");
+                });
+
+            modelBuilder.Entity("Recordum.Core.Models.HabitBlock", b =>
+                {
+                    b.HasOne("Recordum.Core.Models.Block", "Block")
+                        .WithMany()
+                        .HasForeignKey("BlockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_habit_blocks_blocks_block_id");
+
+                    b.HasOne("Recordum.Core.Models.HabitNode", "HabitNode")
+                        .WithMany("Blocks")
+                        .HasForeignKey("HabitNodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_habit_blocks_habit_nodes_habit_node_id");
+
+                    b.Navigation("Block");
 
                     b.Navigation("HabitNode");
                 });
@@ -3172,18 +3168,6 @@ namespace Recordum.Data.Migrations
                     b.Navigation("Tag");
                 });
 
-            modelBuilder.Entity("Recordum.Core.Models.SegmentDefinition", b =>
-                {
-                    b.HasOne("Recordum.Core.Models.HabitNode", "HabitNode")
-                        .WithMany("Segments")
-                        .HasForeignKey("HabitNodeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_segment_definitions_habit_nodes_habit_node_id");
-
-                    b.Navigation("HabitNode");
-                });
-
             modelBuilder.Entity("Recordum.Core.Models.StreakPause", b =>
                 {
                     b.HasOne("Recordum.Core.Models.HabitNode", "HabitNode")
@@ -3206,6 +3190,11 @@ namespace Recordum.Data.Migrations
                         .HasConstraintName("fk_attachment_note_id");
 
                     b.Navigation("Note");
+                });
+
+            modelBuilder.Entity("Recordum.Core.Models.Block", b =>
+                {
+                    b.Navigation("Elements");
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.Chart", b =>
@@ -3232,6 +3221,8 @@ namespace Recordum.Data.Migrations
 
             modelBuilder.Entity("Recordum.Core.Models.HabitNode", b =>
                 {
+                    b.Navigation("Blocks");
+
                     b.Navigation("Children");
 
                     b.Navigation("Completions");
@@ -3247,8 +3238,6 @@ namespace Recordum.Data.Migrations
                     b.Navigation("Notes");
 
                     b.Navigation("Notifications");
-
-                    b.Navigation("Segments");
 
                     b.Navigation("StreakPauses");
 

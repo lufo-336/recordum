@@ -8,7 +8,7 @@ using Recordum.Data.Sync;
 namespace Recordum.Data.Tests.Fixtures.Sync;
 
 /// <summary>
-/// Popola un <see cref="DbFixture"/> con almeno una riga per ciascuna delle 26 entità che viaggiano
+/// Popola un <see cref="DbFixture"/> con almeno una riga per ciascuna delle 27 entità che viaggiano
 /// in <see cref="SyncCatalog.Entities"/>, con valori non di default in ogni colonna, foto e miniatura di pochi KB,
 /// più una lapide in <c>sync_tombstone</c>.
 /// </summary>
@@ -23,7 +23,8 @@ public static class SyncSeed
     public static readonly Guid HabitConfigHistoryId = new("ABCDEF01-0000-0000-0000-000000000007");
     public static readonly Guid ElementId = new("ABCDEF01-0000-0000-0000-000000000008");
     public static readonly Guid QuantityElementId = new("ABCDEF01-0000-0000-0000-000000000108");
-    public static readonly Guid SegmentDefinitionId = new("ABCDEF01-0000-0000-0000-000000000009");
+    public static readonly Guid BlockId = new("ABCDEF01-0000-0000-0000-000000000009");
+    public static readonly Guid TimeElementId = new("ABCDEF01-0000-0000-0000-000000000109");
     public static readonly Guid GoalId = new("ABCDEF01-0000-0000-0000-000000000010");
     public static readonly Guid NotificationId = new("ABCDEF01-0000-0000-0000-000000000011");
     public static readonly Guid StreakPauseId = new("ABCDEF01-0000-0000-0000-000000000012");
@@ -187,14 +188,6 @@ public static class SyncSeed
             StreakRecovery = StreakRecovery.GraceDay,
             StreakToleranceMinutes = 45,
             StreakBrokenAt = t0,
-            HasIntegratedTimer = true,
-            TimerMode = TimerMode.Session,
-            TimerTargetSeconds = 1800,
-            TimerAutoPrompt = true,
-            RestTimerSeconds = 60,
-            SessionBaseTimer = true,
-            SessionCountdownSeconds = 300,
-            SessionRepeatCount = 4,
             Repeatable = true,
             SeriesLabelsJson = "[\"Warmup\",\"Sprint\"]",
             QuickComplete = true,
@@ -218,14 +211,6 @@ public static class SyncSeed
             StreakMode = StreakMode.Weekly,
             StreakRecovery = StreakRecovery.GraceDay,
             StreakToleranceMinutes = 45,
-            HasIntegratedTimer = true,
-            TimerMode = TimerMode.Session,
-            TimerTargetSeconds = 1800,
-            TimerAutoPrompt = true,
-            RestTimerSeconds = 60,
-            SessionBaseTimer = true,
-            SessionCountdownSeconds = 300,
-            SessionRepeatCount = 4,
             Repeatable = true,
             SeriesLabelsJson = "[\"Warmup\",\"Sprint\"]",
             ValidFrom = t0,
@@ -261,18 +246,18 @@ public static class SyncSeed
             UpdatedAtMs = t1Ms,
         });
 
-        // 10. segment_definition
-        db.SegmentDefinitions.Add(new SegmentDefinition
+        // 10. block e habit_block, con un intervallo dentro
+        db.Blocks.Add(new Block
         {
-            Id = SegmentDefinitionId,
-            HabitNodeId = HabitNodeId,
-            Name = "Sprint Interval",
-            DurationSeconds = 120,
-            IsRest = true,
-            Color = "#f4a261",
-            SortOrder = 3,
+            Id = BlockId,
+            Name = "Sprint",
+            RepeatKind = BlockRepeat.Usual,
+            RepeatCount = 4,
+            RemovedAt = t1,
             UpdatedAtMs = t1Ms,
         });
+        db.HabitBlocks.Add(new HabitBlock { HabitNodeId = HabitNodeId, BlockId = BlockId, SortOrder = 3, RemovedAt = t1, UpdatedAtMs = t1Ms });
+        db.Elements.Add(new Element { Id = TimeElementId, BlockId = BlockId, Name = "Sprint Interval", Kind = ElementKind.Time, SortOrder = 1, UpdatedAtMs = t1Ms });
 
         // 11. goal
         db.Goals.Add(new Goal
@@ -362,7 +347,7 @@ public static class SyncSeed
         {
             Id = CompletionSegmentId,
             CompletionId = CompletionId,
-            SegmentDefinitionId = SegmentDefinitionId,
+            SegmentDefinitionId = TimeElementId,
             SegmentIndex = 1,
             StartedAt = t0,
             StartedAtMs = t0Ms,

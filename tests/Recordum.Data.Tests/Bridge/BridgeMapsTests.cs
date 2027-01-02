@@ -15,13 +15,20 @@ public sealed class BridgeMapsTests
     /// <summary>Le sole che viaggiano in un verso: le riempie chi legge, e per salvare non contano.</summary>
     private static readonly string[] OnlyRead = ["Completion.Values", "Completion.Segments"];
 
+    /// <summary>Le sole che la riga non ha più: il cronometro lo dice il contenuto.</summary>
+    private static readonly string[] OnlyOld =
+    [
+        "HabitConfig.HasIntegratedTimer", "HabitConfig.TimerMode", "HabitConfig.TimerTargetSeconds", "HabitConfig.TimerAutoPrompt", "HabitConfig.RestTimerSeconds",
+        "HabitConfig.SessionBaseTimer", "HabitConfig.SessionCountdownSeconds", "HabitConfig.SessionRepeatCount",
+    ];
+
     /// <summary>Le sole che nella riga hanno un nome nuovo.</summary>
     private static string Renamed(string property) => property switch { "MetricDefinitionId" => "ElementId", "ElementId" => "MetricDefinitionId", _ => property };
 
     public static TheoryData<string> Names() => new(Shapes.Select(t => t.Name).Order(StringComparer.Ordinal));
 
     [Fact]
-    public void There_are_eight_shapes() => Shapes.Should().HaveCount(8);
+    public void There_are_seven_shapes() => Shapes.Should().HaveCount(7);
 
     [Theory]
     [MemberData(nameof(Names))]
@@ -30,6 +37,7 @@ public sealed class BridgeMapsTests
         var (old, row) = Pair(name);
         Values(old).Select(p => $"{p.PropertyType} {(p.Name == "MetricDefinitionId" ? Renamed(p.Name) : p.Name)}").Should().BeEquivalentTo(Values(row).Select(p => $"{p.PropertyType} {p.Name}"));
         old.GetProperties().Where(p => !IsValue(p)).Select(p => $"{name}.{p.Name}").Should().BeSubsetOf(OnlyRead);
+        OnlyOld.Where(p => p.StartsWith(name + ".", StringComparison.Ordinal)).Should().BeSubsetOf(old.GetProperties().Select(p => $"{name}.{p.Name}"));
     }
 
     [Theory]
@@ -93,7 +101,8 @@ public sealed class BridgeMapsTests
 
     private static Type? RowOf(Type old) => old.Assembly.GetType("Recordum.Core.Models." + old.Name);
 
-    private static PropertyInfo[] Values(Type t) => [.. t.GetProperties().Where(IsValue)];
+    private static PropertyInfo[] Values(Type t) =>
+        [.. t.GetProperties().Where(p => IsValue(p) && !(t.Namespace == "Recordum.Core.Bridge" && OnlyOld.Contains($"{t.Name}.{p.Name}")))];
 
     private static bool IsValue(PropertyInfo p) => p.PropertyType.IsValueType || p.PropertyType == typeof(string);
 }

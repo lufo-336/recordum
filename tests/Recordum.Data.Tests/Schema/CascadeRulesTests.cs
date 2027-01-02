@@ -162,14 +162,8 @@ public sealed class CascadeRulesTests : IDisposable
         ctx.HabitNodes.Add(node);
         ctx.SaveChanges();
 
-        var segDef = new SegmentDefinition
-        {
-            Id = Guid.NewGuid(),
-            HabitNodeId = node.Id,
-            Name = "Work",
-            SortOrder = 0,
-        };
-        ctx.SegmentDefinitions.Add(segDef);
+        var segDef = new Element { Id = Guid.NewGuid(), HabitNodeId = node.Id, Name = "Work", Kind = ElementKind.Time };
+        ctx.Elements.Add(segDef);
         ctx.SaveChanges();
 
         var completion = new Completion

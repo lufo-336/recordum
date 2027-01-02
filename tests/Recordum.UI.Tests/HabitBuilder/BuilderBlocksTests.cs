@@ -395,15 +395,17 @@ public class BuilderBlocksTests
         create.IsEffectivelyEnabled.Should().BeTrue();
     }
 
+    /// <summary>«È una pausa» si salvava e non lo leggeva nessuno: un intervallo è un tempo col suo nome.</summary>
     [AvaloniaFact]
-    public async Task A_rest_segment_says_it_is_a_break()
+    public async Task An_interval_asks_only_for_its_name()
     {
         using var culture = TestCulture.Pin();
         using var o = await OpenAsync();
         Named<Button>(o.View, "AddQuantityButton").Command!.Execute(FieldNature.Quantity);
         o.Vm.SessionBrick.HasSession = true;
         Pump();
-        Named<ItemsControl>(o.View, "SegmentsList").GetVisualDescendants().OfType<CheckBox>().Select(c => c.Content)
-            .Should().OnlyContain(c => (string)c! == "È una pausa").And.HaveCount(2);
+        var list = Named<ItemsControl>(o.View, "SegmentsList");
+        list.GetVisualDescendants().OfType<TextBox>().Select(t => t.Text).Should().Equal("Lavoro", "Riposo");
+        list.GetVisualDescendants().OfType<CheckBox>().Should().BeEmpty();
     }
 }

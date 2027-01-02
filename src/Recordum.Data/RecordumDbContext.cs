@@ -14,7 +14,8 @@ public sealed class RecordumDbContext : DbContext
     public DbSet<ScaleTemplate> ScaleTemplates => Set<ScaleTemplate>();
     public DbSet<ScaleAnchor> ScaleAnchors => Set<ScaleAnchor>();
     public DbSet<Element> Elements => Set<Element>();
-    public DbSet<SegmentDefinition> SegmentDefinitions => Set<SegmentDefinition>();
+    public DbSet<Block> Blocks => Set<Block>();
+    public DbSet<HabitBlock> HabitBlocks => Set<HabitBlock>();
     public DbSet<Completion> Completions => Set<Completion>();
     public DbSet<CompletionValue> CompletionValues => Set<CompletionValue>();
     public DbSet<CompletionSegment> CompletionSegments => Set<CompletionSegment>();

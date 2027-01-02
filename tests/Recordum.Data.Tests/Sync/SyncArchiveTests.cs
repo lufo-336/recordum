@@ -49,7 +49,7 @@ public sealed class SyncArchiveTests
         if (conn.State != ConnectionState.Open)
             await conn.OpenAsync();
 
-        SyncCatalog.Entities.Should().HaveCount(26);
+        SyncCatalog.Entities.Should().HaveCount(27);
         snapshot.Rows.Should().HaveCount(SyncCatalog.Entities.Count);
         snapshot.Manifest.Entities.Should().HaveCount(SyncCatalog.Entities.Count);
 

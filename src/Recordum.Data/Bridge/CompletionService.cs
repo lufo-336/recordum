@@ -301,7 +301,7 @@ public sealed partial class CompletionService(
             .FirstOrDefaultAsync(ct);
         if (node is null) return [];
 
-        var primaryMetricId = (await OldFields.LoadAsync(db, [habitNodeId], includeRemoved: false, ct)).GetValueOrDefault(habitNodeId)?[0].Id;
+        var primaryMetricId = (await OldViews.LoadAsync(db, [habitNodeId], ct)).Fields(habitNodeId) is [var primary, ..] ? primary.Id : (Guid?)null;
 
         var comps = await db.Completions.AsNoTracking()
             .Where(c => c.HabitNodeId == habitNodeId && c.CompletedAtMs >= fromMs && c.CompletedAtMs < toMs)

@@ -48,6 +48,12 @@ public class UnitOfMeasureServiceTests
         var twice = await HabitCountingAsync(fx, unit.Id, unit.Id);
         var once = await HabitCountingAsync(fx, null, unit.Id);
         await HabitCountingAsync(fx, null, null);
+        SeededHabit inABlock;
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            inABlock = HabitRecipe.Done("Nuoto").WithBlock("Serie", Field.Number("Vasche", unit.Id)).AddTo(db);
+            await db.SaveChangesAsync();
+        }
         long before;
         await using (var db = await fx.Factory.CreateDbContextAsync()) before = (await db.UnitsOfMeasure.SingleAsync(u => u.Id == unit.Id)).UpdatedAtMs;
         clock.Advance(TimeSpan.FromMinutes(1));
@@ -58,7 +64,7 @@ public class UnitOfMeasureServiceTests
         var now = await after.UnitsOfMeasure.SingleAsync(u => u.Id == unit.Id);
         (now.Code, now.Name, now.Symbol).Should().Be(("vashe", "Vasche", "v"));
         now.UpdatedAtMs.Should().BeGreaterThan(before, "l'unione tiene la versione più recente");
-        bus.Published.OfType<HabitUpdatedPayload>().Select(p => p.HabitNodeId).Should().BeEquivalentTo([twice, once]);
+        bus.Published.OfType<HabitUpdatedPayload>().Select(p => p.HabitNodeId).Should().BeEquivalentTo([twice, once, inABlock.Id]);
     }
 
     [Fact]

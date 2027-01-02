@@ -155,14 +155,7 @@ public sealed partial class HabitTemplateService(
                 c.TimerMode = payload.Config.TimerMode is { } tm
                     ? ParseEnum<TimerMode>(tm, TimerMode.Stopwatch)
                     : null;
-                c.TimerTargetSeconds = payload.Config.TimerTargetSeconds;
                 c.StreakToleranceMinutes = payload.Config.StreakToleranceMinutes;
-                c.RestTimerSeconds = payload.Config.RestTimerSeconds;
-                c.TimerAutoPrompt = payload.Config.TimerAutoPrompt ?? false;
-                c.SessionBaseTimer = payload.Config.SessionBaseTimer ?? false;
-                if (c.TimerMode == Recordum.Core.Bridge.TimerMode.Session) c.SessionBaseTimer = true;
-                c.SessionCountdownSeconds = payload.Config.SessionCountdownSeconds;
-                c.SessionRepeatCount = payload.Config.SessionRepeatCount;
                 c.NoteMarkerColor = payload.Config.NoteMarkerColor;
                 c.QuickComplete = payload.Config.QuickComplete ?? false;
                 c.Repeatable = payload.Config.Repeatable ?? payload.RepeatableLegacy ?? false;
@@ -256,23 +249,8 @@ public sealed partial class HabitTemplateService(
             }
         }
 
-        if (payload.Segments is { Count: > 0 })
-        {
-            foreach (var s in payload.Segments)
-            {
-                if (string.IsNullOrWhiteSpace(s.Name)) continue;
-                db.SegmentDefinitions.Add(new SegmentDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    HabitNodeId = habitId,
-                    Name = s.Name!,
-                    IsRest = s.IsRest,
-                    SortOrder = s.SortOrder,
-                    Color = s.Color,
-                    DurationSeconds = s.DurationSeconds,
-                });
-            }
-        }
+        foreach (var s in payload.Segments ?? [])
+            if (!string.IsNullOrWhiteSpace(s.Name)) content.AddInterval(new() { Id = Guid.NewGuid(), Name = s.Name, SortOrder = s.SortOrder });
 
         await content.SettleAsync(ct);
 
@@ -360,10 +338,7 @@ public sealed partial class HabitTemplateService(
     private sealed class SegmentPayload
     {
         public string? Name { get; set; }
-        public bool IsRest { get; set; }
         public int SortOrder { get; set; }
-        public string? Color { get; set; }
-        public int? DurationSeconds { get; set; }
     }
 
     private sealed class UnitDefPayload
@@ -445,16 +420,10 @@ public sealed partial class HabitTemplateService(
         public string? StreakRecovery { get; set; }
         public bool? HasIntegratedTimer { get; set; }
         public string? TimerMode { get; set; }
-        public int? TimerTargetSeconds { get; set; }
         public bool? Repeatable { get; set; }
         public List<string>? SeriesLabels { get; set; }
         public int? StreakToleranceMinutes { get; set; }
-        public int? RestTimerSeconds { get; set; }
-        public bool? TimerAutoPrompt { get; set; }
         public string? ScheduleMonthlyDaysJson { get; set; }
-        public bool? SessionBaseTimer { get; set; }
-        public int? SessionCountdownSeconds { get; set; }
-        public int? SessionRepeatCount { get; set; }
         public string? NoteMarkerColor { get; set; }
         public bool? QuickComplete { get; set; }
     }

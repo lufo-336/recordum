@@ -22,8 +22,14 @@ namespace Recordum.UI.Tests.HabitEditor;
 /// modello. Qui ogni riga si apre su abitudini con i valori più insoliti, anche quelli che l'app oggi non fa scegliere.</summary>
 public class OpeningConfiguraWritesNothingTests
 {
-    private static readonly string[] Tables =
-        ["habit_nodes", "habit_configs", "habit_config_histories", "elements", "goals", "segment_definitions", "habit_node_tags"];
+    /// <summary>Le tabelle da guardare e come ci si trova l'abitudine; quello che sta in un blocco è anche suo.</summary>
+    private static readonly (string Table, string Where)[] Tables =
+    [
+        ("habit_nodes", "id = @id"), ("habit_configs", "habit_node_id = @id"), ("habit_config_histories", "habit_node_id = @id"),
+        ("elements", "habit_node_id = @id OR block_id IN (SELECT block_id FROM habit_blocks WHERE habit_node_id = @id)"),
+        ("habit_blocks", "habit_node_id = @id"), ("blocks", "id IN (SELECT block_id FROM habit_blocks WHERE habit_node_id = @id)"),
+        ("goals", "habit_node_id = @id"), ("habit_node_tags", "habit_node_id = @id"),
+    ];
 
     [AvaloniaTheory]
     [InlineData("Counter")] [InlineData("Session")] [InlineData("Action")] [InlineData("State")]
@@ -110,19 +116,24 @@ public class OpeningConfiguraWritesNothingTests
         var config = await db.HabitConfigs.SingleOrDefaultAsync(c => c.HabitNodeId == id);
         if (config is null) db.HabitConfigs.Add(config = new() { Id = Guid.NewGuid(), HabitNodeId = id });
         db.Elements.RemoveRange(await db.Elements.Where(e => e.HabitNodeId == id && e.IsCounted).ToListAsync());
-        Element Field(string name, ElementKind kind, int order, Guid? unit = null, Guid? scaleId = null, bool decimals = false)
+        Element Field(string? name, ElementKind kind, int order, Guid? unit = null, Guid? scaleId = null, bool decimals = false, Block? block = null)
         {
-            var e = new Element { Id = Guid.NewGuid(), HabitNodeId = id, Name = name, Kind = kind, SortOrder = order, UnitOfMeasureId = unit, ScaleTemplateId = scaleId, HasDecimals = decimals };
+            var e = new Element { Id = Guid.NewGuid(), HabitNodeId = block is null ? id : null, BlockId = block?.Id, Name = name, Kind = kind, SortOrder = order, UnitOfMeasureId = unit, ScaleTemplateId = scaleId, HasDecimals = decimals };
             db.Elements.Add(e);
             return e;
+        }
+        Block Block(string name, BlockRepeat repeat, int? count, int order, bool removed = false)
+        {
+            var block = new Block { Id = Guid.NewGuid(), Name = name, RepeatKind = repeat, RepeatCount = count };
+            db.HabitBlocks.Add(new HabitBlock { HabitNodeId = id, Block = block, BlockId = block.Id, SortOrder = order, RemovedAt = removed ? DateTime.UnixEpoch : null });
+            return block;
         }
         void Goal(GoalPeriodType period, Guid? metric, decimal target = 2.5m, int? days = null, DateOnly? from = null, DateOnly? to = null) =>
             db.Goals.Add(new Goal { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Obiettivo mio", ElementId = metric, TargetValue = target,
                 PeriodType = period, RollingDays = days, PeriodStart = from, PeriodEnd = to, CreatedAt = DateTime.UnixEpoch });
 
         // Valori che nessuna schermata fa più scegliere, ma che un database di oggi può avere.
-        (config.StreakToleranceMinutes, config.RestTimerSeconds, config.TimerAutoPrompt, config.NoteMarkerColor, config.AiDataSharing) =
-            (90, 45, true, "#123456", AiDataSharing.LocalOnly);
+        (config.StreakToleranceMinutes, config.NoteMarkerColor, config.AiDataSharing) = (90, "#123456", AiDataSharing.LocalOnly);
         switch (kind)
         {
             case "Counter":
@@ -134,19 +145,20 @@ public class OpeningConfiguraWritesNothingTests
                 Goal(GoalPeriodType.Fixed, counted.Id, from: new DateOnly(2026, 1, 1), to: new DateOnly(2026, 6, 30));
                 (config.ScheduleType, config.ScheduleMonthlyDaysJson) = (ScheduleType.Monthly, "[1,15]");
                 (config.StreakMode, config.StreakRecovery) = (StreakMode.Both, StreakRecovery.Retroactive);
-                (config.HasIntegratedTimer, config.TimerMode, config.TimerTargetSeconds) = (true, TimerMode.Countdown, 1500);
+                Field(null, ElementKind.Time, 7);   // il tempo della sessione, dopo i campi invece che prima
+                Field("Giro di ieri", ElementKind.Time, 0, block: Block("Giri messi da parte", BlockRepeat.Free, null, 8, removed: true));
                 (config.Repeatable, config.SeriesLabelsJson) = (true, "[\"Notte\",\"Pisolino\"]");
                 break;
             case "Session":
                 Field("Ripetizioni", ElementKind.Quantity, 0);
                 Goal(GoalPeriodType.Rolling, null, days: 30);
-                (config.HasIntegratedTimer, config.TimerMode, config.SessionBaseTimer, config.SessionRepeatCount) = (true, TimerMode.Session, true, 3);
-                db.SegmentDefinitions.Add(new() { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Scatto", Color = "#ff0000", DurationSeconds = 40, SortOrder = 5 });
-                db.SegmentDefinitions.Add(new() { Id = Guid.NewGuid(), HabitNodeId = id, Name = "Pausa", IsRest = true, SortOrder = 9 });
+                var rounds = Block("Scatti e pause", BlockRepeat.Usual, 3, 5);
+                Field("Scatto", ElementKind.Time, 5, block: rounds);
+                Field("Pausa", ElementKind.Time, 9, units["minutes"], block: rounds);
+                Field("Carico", ElementKind.Quantity, 0, units["kg"], decimals: true, block: Block("Serie", BlockRepeat.Once, null, 6));
                 break;
             case "Action":
                 (config.ScheduleType, config.StreakMode, config.StreakRecovery) = (ScheduleType.Custom, StreakMode.Occurrences, StreakRecovery.Manual);
-                (config.HasIntegratedTimer, config.TimerMode) = (true, TimerMode.Primary);
                 Goal(GoalPeriodType.Open, null, target: 100);
                 break;
             case "State":
@@ -192,11 +204,11 @@ public class OpeningConfiguraWritesNothingTests
         await using var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<RecordumDbContext>>().CreateDbContextAsync();
         await db.Database.OpenConnectionAsync();
         List<string> rows = [];
-        foreach (var table in Tables)
+        foreach (var (table, where) in Tables)
         {
             await using var cmd = db.Database.GetDbConnection().CreateCommand();
 #pragma warning disable CA2100 // nomi di tabella fissi di questo test
-            cmd.CommandText = $"SELECT * FROM {table} WHERE {(table == "habit_nodes" ? "id" : "habit_node_id")} = '{id.ToString("D").ToUpperInvariant()}' ORDER BY 1";
+            cmd.CommandText = $"SELECT * FROM {table} WHERE {where.Replace("@id", $"'{id.ToString("D").ToUpperInvariant()}'", StringComparison.Ordinal)} ORDER BY 1, 2";
 #pragma warning restore CA2100
             await using var r = await cmd.ExecuteReaderAsync();
             while (await r.ReadAsync())

@@ -39,9 +39,5 @@ internal sealed class HabitConfigTimeline
         ScheduleMonthlyDaysJson = h.ScheduleMonthlyDaysJson,
         StreakMode = h.StreakMode, StreakRecovery = h.StreakRecovery,
         StreakToleranceMinutes = h.StreakToleranceMinutes,
-        HasIntegratedTimer = h.HasIntegratedTimer, TimerMode = h.TimerMode,
-        TimerTargetSeconds = h.TimerTargetSeconds, TimerAutoPrompt = h.TimerAutoPrompt,
-        RestTimerSeconds = h.RestTimerSeconds, SessionBaseTimer = h.SessionBaseTimer,
-        SessionCountdownSeconds = h.SessionCountdownSeconds,
     };
 }

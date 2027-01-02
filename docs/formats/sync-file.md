@@ -52,8 +52,9 @@ data/scale_anchor.jsonl
 data/habit_node.jsonl
 data/habit_config.jsonl
 data/habit_config_history.jsonl
+data/block.jsonl
+data/habit_block.jsonl
 data/element.jsonl
-data/segment_definition.jsonl
 data/goal.jsonl
 data/notification.jsonl
 data/streak_pause.jsonl
@@ -263,14 +264,6 @@ Table: `habit_configs` · Key: `id` (1:1 with `habit_node` via `habit_node_id`).
 | `streak_recovery` | `string` | Plain | Streak recovery mode enum (`"None"`, `"GraceDay"`, `"Manual"`, `"Retroactive"`). |
 | `streak_tolerance_minutes` | `integer?` | Plain | Optional grace tolerance in minutes. |
 | `streak_broken_at` | `string?` | Plain | UTC timestamp when the streak was last broken. |
-| `has_integrated_timer` | `boolean` | Plain | Whether an integrated timer is enabled. |
-| `timer_mode` | `string?` | Plain | Timer mode enum (`"Stopwatch"`, `"Countdown"`, `"Primary"`, `"Session"`). |
-| `timer_target_seconds` | `integer?` | Plain | Target countdown duration in seconds. |
-| `timer_auto_prompt` | `boolean` | Plain | Whether to prompt automatically when the timer finishes. |
-| `rest_timer_seconds` | `integer?` | Plain | Rest duration in seconds between sets. |
-| `session_base_timer` | `boolean` | Plain | Whether session mode uses a base timer. |
-| `session_countdown_seconds` | `integer?` | Plain | Session countdown duration in seconds. |
-| `session_repeat_count` | `integer?` | Plain | Number of session cycle repetitions. |
 | `repeatable` | `boolean` | Plain | Whether multiple series/entries per completion are enabled. |
 | `series_labels_json` | `string?` | Plain | JSON array of labels for repeatable series. |
 | `quick_complete` | `boolean` | Plain | Whether single-tap quick completion is enabled. |
@@ -296,19 +289,40 @@ Table: `habit_config_histories` · Key: `id` · History entity (append-only set)
 | `streak_mode` | `string` | Plain | Snapshot of `streak_mode`. |
 | `streak_recovery` | `string` | Plain | Snapshot of `streak_recovery`. |
 | `streak_tolerance_minutes` | `integer?` | Plain | Snapshot of `streak_tolerance_minutes`. |
-| `has_integrated_timer` | `boolean` | Plain | Snapshot of `has_integrated_timer`. |
-| `timer_mode` | `string?` | Plain | Snapshot of `timer_mode`. |
-| `timer_target_seconds` | `integer?` | Plain | Snapshot of `timer_target_seconds`. |
-| `timer_auto_prompt` | `boolean` | Plain | Snapshot of `timer_auto_prompt`. |
-| `rest_timer_seconds` | `integer?` | Plain | Snapshot of `rest_timer_seconds`. |
-| `session_base_timer` | `boolean` | Plain | Snapshot of `session_base_timer`. |
-| `session_countdown_seconds` | `integer?` | Plain | Snapshot of `session_countdown_seconds`. |
-| `session_repeat_count` | `integer?` | Plain | Snapshot of `session_repeat_count`. |
 | `repeatable` | `boolean` | Plain | Snapshot of `repeatable`. |
 | `series_labels_json` | `string?` | Plain | Snapshot of `series_labels_json`. |
 | `valid_from` | `string` | Plain | UTC start of validity interval. |
 | `valid_until` | `string?` | Plain | UTC end of validity interval, or `null` if current. |
 | `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of snapshot record. |
+
+### block
+
+Table: `blocks` · Key: `id`.
+
+Elements recorded together and repeated as one: the sets of an exercise, the rounds of an interval timer. A block belongs to no habit; `habit_block` says who uses it.
+
+| Public Field | JSON Type | Kind | Meaning |
+|---|---|---|---|
+| `id` | `string` | Plain | GUID primary key. |
+| `name` | `string` | Plain | What one repetition is called (e.g. `"Set"`, `"Round"`). |
+| `repeat_kind` | `string` | Plain | `"Once"`, `"Usual"` (a usual number of times) or `"Free"` (as many as it takes). |
+| `repeat_count` | `integer?` | Plain | The usual number of times, at least 1; set only for `Usual`. |
+| `removed_at` | `string?` | Plain | UTC time it was taken out of the library. Its recorded values stay. |
+| `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update. |
+
+### habit_block
+
+Table: `habit_blocks` · Key: `habit_node_id`, `block_id`.
+
+A block used by a habit. The same block can be in many habits, once in each.
+
+| Public Field | JSON Type | Kind | Meaning |
+|---|---|---|---|
+| `habit_node_id` | `string` | Plain | Foreign key to `habit_node.id`. |
+| `block_id` | `string` | Plain | Foreign key to `block.id`. |
+| `sort_order` | `integer` | Plain | Order in the habit, in one sequence with its loose elements. |
+| `removed_at` | `string?` | Plain | UTC time it was taken out of this habit. |
+| `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update. |
 
 ### element
 
@@ -319,7 +333,8 @@ One thing a habit records. Which columns a row may fill depends on its `kind`.
 | Public Field | JSON Type | Kind | Meaning |
 |---|---|---|---|
 | `id` | `string` | Plain | GUID primary key. |
-| `habit_node_id` | `string?` | Plain | Foreign key to `habit_node.id`. |
+| `habit_node_id` | `string?` | Plain | Foreign key to `habit_node.id`; `null` for an element of a block. Exactly one of this and `block_id` is set. |
+| `block_id` | `string?` | Plain | Foreign key to `block.id`. An `Elapsed` is never in a block. |
 | `name` | `string?` | Plain | Display name; `null` for the time of a session, the count of a "+1" habit and the clock of an abstinence. |
 | `kind` | `string` | Plain | `"Time"`, `"Quantity"`, `"Rating"`, `"Text"` or `"Elapsed"` (how long it has been going on). |
 | `unit_of_measure_id` | `string?` | Plain | Optional foreign key to `unit_of_measure.id`; only for `Time` and `Quantity`. A `Time` without a unit is the time of a session. |
@@ -328,24 +343,9 @@ One thing a habit records. Which columns a row may fill depends on its `kind`.
 | `is_counted` | `boolean` | Plain | A `Quantity` that grows by `step` at every tap instead of being typed. |
 | `step` | `string?` | Plain | What one tap adds to a counted `Quantity`: an exact decimal written as a string. |
 | `has_decimals` | `boolean` | Plain | Whether a `Quantity` takes decimals. |
-| `sort_order` | `integer` | Plain | Order among the elements of the habit. |
+| `sort_order` | `integer` | Plain | Order in the habit, or in the block. |
 | `origin_element_id` | `string?` | Plain | The `element` this one was split from: in the habit the two read as one measure. |
 | `removed_at` | `string?` | Plain | UTC time it was taken away. Its recorded values stay. |
-| `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update. |
-
-### segment_definition
-
-Table: `segment_definitions` · Key: `id`.
-
-| Public Field | JSON Type | Kind | Meaning |
-|---|---|---|---|
-| `id` | `string` | Plain | GUID primary key. |
-| `habit_node_id` | `string` | Plain | Foreign key to `habit_node.id`. |
-| `name` | `string` | Plain | Segment name (e.g. `"Work"`, `"Rest"`). |
-| `duration_seconds` | `integer?` | Plain | Optional target duration in seconds (`null` for manual lap). |
-| `is_rest` | `boolean` | Plain | Whether this segment is a rest interval. |
-| `color` | `string?` | Plain | Optional hex color (`#RRGGBB`). |
-| `sort_order` | `integer` | Plain | Sequence order within the session. |
 | `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update. |
 
 ### goal
@@ -451,7 +451,7 @@ Table: `completion_segments` · Key: `id`.
 |---|---|---|---|
 | `id` | `string` | Plain | GUID primary key. |
 | `completion_id` | `string` | Plain | Foreign key to `completion.id`. |
-| `segment_definition_id` | `string` | Plain | Foreign key to `segment_definition.id`. |
+| `segment_definition_id` | `string` | Plain | Foreign key to `element.id`: the `Time` of a block that was being timed. |
 | `segment_index` | `integer` | Plain | Zero-based occurrence index within the completion. |
 | `started_at` | `string` | Plain | UTC segment start timestamp. |
 | `started_at_ms` | `integer` | Plain | UTC segment start instant in Unix epoch milliseconds. |

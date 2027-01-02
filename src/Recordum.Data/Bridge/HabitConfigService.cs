@@ -5,6 +5,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
+using Recordum.Data.Services;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
 using Old = Recordum.Core.Bridge;
@@ -23,7 +24,8 @@ public sealed partial class HabitConfigService(
     public async ValueTask<Old.HabitConfig?> GetAsync(Guid habitNodeId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return (await db.HabitConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.HabitNodeId == habitNodeId, ct))?.ToOld();
+        var row = await db.HabitConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.HabitNodeId == habitNodeId, ct);
+        return Compose(row, (await OldViews.LoadAsync(db, [habitNodeId], ct)).Of(habitNodeId), habitNodeId);
     }
 
     public async ValueTask<IReadOnlyList<Old.HabitConfigHistory>> ListHistoryAsync(Guid habitNodeId, CancellationToken ct = default)
@@ -47,10 +49,13 @@ public sealed partial class HabitConfigService(
             cfg = new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = habitNodeId };
             db.HabitConfigs.Add(cfg);
         }
-        var old = cfg.ToOld();
+        var old = Compose(cfg, content.View, habitNodeId)!;
+        var (repeatable, shown) = (cfg.Repeatable, old.Repeatable);
         mutate(old);
         ValidateCrossFields(old);
         old.CopyTo(cfg);
+        if (old.Repeatable == shown) cfg.Repeatable = repeatable;   // detto da un blocco che si ripete, non dall'abitudine
+        content.Timer = (old.HasIntegratedTimer, old.TimerMode);
         await content.SettleAsync(ct);
         await db.SaveChangesAsync(ct);
         LogUpserted(habitNodeId);
@@ -66,47 +71,49 @@ public sealed partial class HabitConfigService(
         segment.HabitNodeId = habitNodeId;
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var content = await ContentSettler.OpenAsync(db, clock, habitNodeId, ct);
-        var row = segment.ToRow();
-        db.SegmentDefinitions.Add(row);
+        var element = content.AddInterval(segment);
         await content.SettleAsync(ct);
         await db.SaveChangesAsync(ct);
-        row.CopyTo(segment);
-        eventBus.Publish(new HabitUpdatedPayload(habitNodeId));   // i segmenti sono del cronometro della schermata aperta
+        (segment.SortOrder, segment.UpdatedAtMs) = (element.SortOrder, element.UpdatedAtMs);
+        eventBus.Publish(new HabitUpdatedPayload(habitNodeId));   // gli intervalli sono del cronometro della schermata aperta
     }
 
     public async ValueTask RemoveSegmentAsync(Guid segmentId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var seg = await db.SegmentDefinitions.FirstOrDefaultAsync(s => s.Id == segmentId, ct);
-        if (seg is null) return;
-        var content = await ContentSettler.OpenAsync(db, clock, seg.HabitNodeId, ct);
-        db.SegmentDefinitions.Remove(seg);
-        await content.SettleAsync(ct);
+        if (await db.Elements.FirstOrDefaultAsync(e => e.Id == segmentId && e.RemovedAt == null, ct) is not { } element) return;
+        var habits = await ContentSettler.RemoveAsync(db, clock, element, ct);
         await db.SaveChangesAsync(ct);
-        eventBus.Publish(new HabitUpdatedPayload(seg.HabitNodeId));
+        foreach (var habit in habits) eventBus.Publish(new HabitUpdatedPayload(habit));
     }
 
     public async ValueTask<IReadOnlyList<Old.SegmentDefinition>> ListSegmentsAsync(Guid habitNodeId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var rows = await db.SegmentDefinitions.AsNoTracking()
-            .Where(s => s.HabitNodeId == habitNodeId)
-            .OrderBy(s => s.SortOrder)
-            .ToListAsync(ct);
-        return rows.ConvertAll(BridgeMaps.ToOld);
+        return (await OldViews.LoadAsync(db, [habitNodeId], ct)).Of(habitNodeId).Segments;
     }
 
     public async ValueTask UpdateSegmentAsync(Guid segmentId, Action<Old.SegmentDefinition> mutate, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var seg = await db.SegmentDefinitions.FirstOrDefaultAsync(s => s.Id == segmentId, ct)
+        var element = await db.Elements.FirstOrDefaultAsync(e => e.Id == segmentId, ct)
             ?? throw new SegmentDefinitionNotFoundException(segmentId);
-        var old = seg.ToOld();
-        mutate(old);
-        old.CopyTo(seg);
+        var interval = new Old.SegmentDefinition { Id = element.Id, Name = element.Name ?? string.Empty, SortOrder = element.SortOrder };
+        mutate(interval);
+        (element.Name, element.SortOrder) = (interval.Name, interval.SortOrder);
         await db.SaveChangesAsync(ct);
-        eventBus.Publish(new HabitUpdatedPayload(seg.HabitNodeId));
+        foreach (var habit in await db.HabitsOf(db.Elements.Where(e => e.Id == segmentId)).ToListAsync(ct)) eventBus.Publish(new HabitUpdatedPayload(habit));
+    }
+
+    /// <summary>Il cronometro e «più volte al giorno» stanno nel contenuto: qui tornano dove le schermate di oggi li cercano. Gli altri campi del timer non hanno
+    /// mai avuto effetto: si leggono al valore di partenza.</summary>
+    internal static Old.HabitConfig? Compose(HabitConfig? row, OldView view, Guid habitNodeId)
+    {
+        if (row is null && view is { HasTimer: false, Repeatable: false }) return null;
+        var old = row?.ToOld() ?? new Old.HabitConfig { HabitNodeId = habitNodeId };
+        (old.HasIntegratedTimer, old.TimerMode, old.Repeatable) = (view.HasTimer, view.Mode, old.Repeatable || view.Repeatable);
+        return old;
     }
 
     private static void ValidateCrossFields(Old.HabitConfig c)
@@ -123,7 +130,5 @@ public sealed partial class HabitConfigService(
             throw new InvalidOperationException("ScheduleWeeklyTarget must be > 0 when ScheduleType is WeeklyX.");
         if (c.ScheduleType == ScheduleType.EveryXDays && (c.ScheduleEveryXDays is null or <= 0))
             throw new InvalidOperationException("ScheduleEveryXDays must be > 0 when ScheduleType is EveryXDays.");
-        if (c.TimerMode == Old.TimerMode.Session && !c.SessionBaseTimer)
-            throw new InvalidOperationException("SessionBaseTimer must be true when TimerMode is Session.");
     }
 }

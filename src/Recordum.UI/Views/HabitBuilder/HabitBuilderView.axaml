@@ -370,10 +370,9 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:SegmentRowViewModel">
                       <Border Classes="card" Margin="0,3">
-                        <Grid ColumnDefinitions="*,Auto,Auto">
+                        <Grid ColumnDefinitions="*,Auto">
                           <TextBox Grid.Column="0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.HabitBuilder_Name}" Text="{CompiledBinding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                          <CheckBox Grid.Column="1" Content="{x:Static res:Strings.HabitBuilder_Segment_IsBreak}" Margin="10,0,0,0" IsChecked="{CompiledBinding IsRest, Mode=TwoWay}"/>
-                          <Button Grid.Column="2" Classes="icononly" Margin="8,0,0,0"
+                          <Button Grid.Column="1" Classes="icononly" Margin="8,0,0,0"
                                   AutomationProperties.Name="{x:Static res:Strings.HabitScreen_QuickAdd_RemoveSeries}"
                                   ToolTip.Tip="{x:Static res:Strings.HabitScreen_QuickAdd_RemoveSeries}"
                                   Command="{CompiledBinding $parent[ItemsControl].((vm:HabitBuilderViewModel)DataContext).SessionBrick.RemoveSegmentCommand}"
@@ -386,7 +385,6 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Classes="caption" Text="{x:Static res:Strings.Editor_Help_Timer_Rest}"/>
                 <Button x:Name="AddSegmentButton" Content="{x:Static res:Strings.HabitBuilder_Session_AddSegment}" Padding="10,5"
                         HorizontalAlignment="Left" Command="{CompiledBinding SessionBrick.AddSegmentCommand}"/>
               </StackPanel>

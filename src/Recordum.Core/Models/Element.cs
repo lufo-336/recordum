@@ -6,7 +6,10 @@ namespace Recordum.Core.Models;
 public sealed class Element
 {
     public Guid Id { get; set; }
+    /// <summary>Di chi è: di un'abitudine, o di un blocco. Sempre uno solo dei due.</summary>
     public Guid? HabitNodeId { get; set; }
+
+    public Guid? BlockId { get; set; }
 
     /// <summary>Null per ciò che non ha un nome suo: il tempo di una sessione, la quantità di «+1», «Da quanto va avanti».</summary>
     public string? Name { get; set; }
@@ -29,6 +32,7 @@ public sealed class Element
     public long UpdatedAtMs { get; set; }
 
     public HabitNode? HabitNode { get; set; }
+    public Block? Block { get; set; }
     public UnitOfMeasure? UnitOfMeasure { get; set; }
     public ScaleTemplate? ScaleTemplate { get; set; }
 }

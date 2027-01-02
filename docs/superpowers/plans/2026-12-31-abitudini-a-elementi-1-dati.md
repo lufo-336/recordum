@@ -331,17 +331,19 @@ il campo: è lì che la storia sparirebbe.
 **Finito quando** `metric_definitions` non esiste più e il doppio binario è verde.
 
 ### Task 10. `blocks` e `habit_blocks`; via segmenti e campi del timer (Claude)
+- [x] Fatto 2027-01-02 (Claude): `Block`, `HabitBlock`, `OldViews`, `ContentSettler` — verifica: suite intera, i 5 rossi noti del Mac; PNG uguali tranne la casella «pausa» tolta
+  e sei pixel vuoti in una sessione «a intervalli» senza intervalli.
 
 **File.** `Core/Models/Block.cs`, `HabitBlock.cs`, configurazioni; `HabitContentService`; `HabitConfigBridge`; via `segment_definitions` e i campi del
 timer da `habit_configs` e dalla storia (`has_integrated_timer`, `timer_mode`, `timer_target_seconds`, `timer_auto_prompt`, `rest_timer_seconds`,
 `session_*`); `HabitBuilderView.axaml:374` e `TimerSectionView.axaml:36` (la casella «pausa» si nasconde); il giro del §4.
 
-- [ ] Prove rosse sullo schema: tutti i CHECK di D6, uno per uno, con una riga che li viola; lo stesso blocco due volte nella stessa abitudine è
+- [x] Prove rosse sullo schema: tutti i CHECK di D6, uno per uno, con una riga che li viola; lo stesso blocco due volte nella stessa abitudine è
   rifiutato.
-- [ ] Prove rosse: intervalli da Configura (aggiungi, rinomina, riordina, togli) scrivono un blocco «Giro» di Tempi, e la schermata li rilegge uguali;
+- [x] Prove rosse: intervalli da Configura (aggiungi, rinomina, riordina, togli) scrivono un blocco «Giro» di Tempi, e la schermata li rilegge uguali;
   un blocco di quantità si legge dalle schermate di oggi come campi ripetibili; elementi e blocchi stanno in un ordine solo.
-- [ ] Prova rossa: cambiare `HasIntegratedTimer` e `TimerMode` dal ponte cambia il contenuto; i campi senza effetto si leggono al valore di partenza.
-- [ ] Implementa, giro della fetta, `suite.py`, confronto dei PNG, commit.
+- [x] Prova rossa: cambiare `HasIntegratedTimer` e `TimerMode` dal ponte cambia il contenuto; i campi senza effetto si leggono al valore di partenza.
+- [x] Implementa, giro della fetta, `suite.py`, confronto dei PNG, commit.
 
 **Trappole.** `HabitConfigHistory` fotografa ogni modifica: tolti i campi, accendere il timer non deve più creare una riga di storia vuota. **Finito
 quando** nessun campo del timer è più nel database.

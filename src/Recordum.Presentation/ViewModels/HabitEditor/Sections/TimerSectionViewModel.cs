@@ -78,10 +78,12 @@ public sealed partial class TimerSectionViewModel(IHabitConfigService configs) :
             try { TimerMode = Recordum.Core.Bridge.TimerMode.Stopwatch; }
             finally { _loading = false; }
         }
+        // La modalità salvata può essere quella degli intervalli messi da parte: vale quella a schermo, tranne «A intervalli» che aspetta il primo.
+        var mode = _awaitsSegment ? Recordum.Core.Bridge.TimerMode.Stopwatch : TimerMode;
         _ = ApplyAsync(() => _configs.UpsertAsync(NodeId, c =>
         {
             c.HasIntegratedTimer = value;
-            if (value) c.TimerMode ??= Recordum.Core.Bridge.TimerMode.Stopwatch;
+            if (value) c.TimerMode = mode;
         }).AsTask());
     }
 
@@ -173,9 +175,7 @@ public sealed partial class SegmentRowViewModel(SegmentDefinition seg, IHabitCon
 
     [ObservableProperty] private string _name = seg.Name;
     [ObservableProperty] private int _sortOrder = seg.SortOrder;
-    [ObservableProperty] private bool _isRest = seg.IsRest;
 
     partial void OnNameChanged(string value) => _ = _configs.UpdateSegmentAsync(Id, s => s.Name = value).AsTask();
     partial void OnSortOrderChanged(int value) => _ = _configs.UpdateSegmentAsync(Id, s => s.SortOrder = value).AsTask();
-    partial void OnIsRestChanged(bool value) => _ = _configs.UpdateSegmentAsync(Id, s => s.IsRest = value).AsTask();
 }

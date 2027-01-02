@@ -45,7 +45,7 @@ public sealed class ScaleTemplateService(IDbContextFactory<RecordumDbContext> db
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         // Le schermate aperte che leggono questa scala ricostruiscono il quick-add: lo si dice a ogni abitudine che la usa.
-        foreach (var habitId in await db.Elements.Where(e => e.ScaleTemplateId == id && e.HabitNodeId != null).Select(e => e.HabitNodeId!.Value).Distinct().ToListAsync(ct))
+        foreach (var habitId in await db.HabitsOf(db.Elements.Where(e => e.ScaleTemplateId == id)).ToListAsync(ct))
             eventBus.Publish(new HabitUpdatedPayload(habitId));
     }
 
@@ -63,7 +63,7 @@ public sealed class ScaleTemplateService(IDbContextFactory<RecordumDbContext> db
             await db.Elements.Where(m => m.Id == mid).ExecuteUpdateAsync(u => u.SetProperty(m => m.ScaleTemplateId, id), ct);
         await tx.CommitAsync(ct);
         // La metrica ripuntata cambia scala: la schermata aperta di quell'abitudine ricostruisce il quick-add.
-        if (repointMetricId is { } m && await db.Elements.Where(x => x.Id == m).Select(x => x.HabitNodeId).FirstOrDefaultAsync(ct) is { } habitId)
+        foreach (var habitId in await db.HabitsOf(db.Elements.Where(e => e.Id == repointMetricId)).ToListAsync(ct))
             eventBus.Publish(new HabitUpdatedPayload(habitId));
         return id;
     }
@@ -121,8 +121,7 @@ public sealed class ScaleTemplateService(IDbContextFactory<RecordumDbContext> db
     private static async Task<ScaleUsage> UsageAsync(RecordumDbContext db, Guid id, CancellationToken ct)
     {
         // Le abitudini nel cestino non contano fra chi la usa; i loro valori si', se ripristinate devono starci.
-        var habits = await db.Elements.Where(m => m.ScaleTemplateId == id && m.RemovedAt == null && db.HabitNodes.Any(h => h.Id == m.HabitNodeId))
-            .Select(m => m.HabitNodeId).Distinct().CountAsync(ct);
+        var habits = await db.HabitsOf(db.Elements.Where(m => m.ScaleTemplateId == id && m.RemovedAt == null)).CountAsync(h => db.HabitNodes.Any(n => n.Id == h), ct);
         var values = await db.CompletionValues
             .Where(cv => cv.Element.ScaleTemplateId == id && cv.ValueDecimal != null)
             .Select(cv => cv.ValueDecimal!.Value).ToListAsync(ct);

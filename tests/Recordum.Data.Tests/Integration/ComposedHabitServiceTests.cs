@@ -83,7 +83,7 @@ public class ComposedHabitServiceTests
         await using var db = await fx.Factory.CreateDbContextAsync();
         (await db.UnitsOfMeasure.AnyAsync(u => u.Code == "tazze")).Should().BeTrue();
         (await db.ScaleTemplates.AnyAsync(s => s.Code == "energia-3")).Should().BeTrue();
-        (await db.SegmentDefinitions.CountAsync(s => s.HabitNodeId == id)).Should().Be(1);
+        (await db.HabitBlocks.Include(l => l.Block.Elements).SingleAsync(l => l.HabitNodeId == id)).Block.Elements.Should().ContainSingle().Which.Name.Should().Be("Work");
         (await db.Goals.SingleAsync(g => g.HabitNodeId == id)).TargetValue.Should().Be(3);
         var node = await db.HabitNodes.SingleAsync(n => n.Id == id);
         HabitUiPrefsJson.Deserialize(node.UiPrefsJson).JournalGesture.Should().Be(JournalPrimaryGesture.QuickNote);
