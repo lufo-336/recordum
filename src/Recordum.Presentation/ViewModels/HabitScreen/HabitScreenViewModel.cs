@@ -973,7 +973,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         // Node notifica le colonne, e col conto del soggetto di prima la colonna si chiuderebbe per riaprirsi subito dopo.
         var isJournal = node?.HabitType == HabitType.Journal;
         var hasQuickNotes = isJournal
-            && (await _noteService.ListByHabitAsync(node!.Id, ct).ConfigureAwait(true)).Any(n => n.Category == NoteCategory.Veloce);
+            && (await _noteService.ListByHabitAsync(node!.Id, ct).ConfigureAwait(true)).Any(n => !n.IsRecordedText);
         if (generation != _loadGeneration) return;
         _journalHasQuickNotes = hasQuickNotes;
         Notes.IsReadOnlyLegacy = isJournal;
@@ -1011,7 +1011,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
             await LoadGroupFiguresAsync(ct).ConfigureAwait(true);
         }
 
-        // Journal Cronologia shows the paired diary note body + deletes the pair via IDiaryService.
+        // Journal Cronologia shows the text of the page + deletes the page via IDiaryService.
         CompletionList.IsJournal = node.HabitType == HabitType.Journal;
 
         // Config is needed for QuickAdd, TimerControl and the records lists; fetch once, share. Awaited

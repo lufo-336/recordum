@@ -344,7 +344,7 @@ Cross-device synchronization relies on encrypted `.rcsync` exchange files on a s
   `sync_field_ms`, `_field_ms` in the file) merge field-by-field under the LWW rule (Ruling 20); on
   timestamp ties, the value with the smaller canonical UTF-8 representation wins (for photos, the
   smaller hexadecimal SHA-256 hash). The per-peer base (`sync_base`) and the manifest's
-  `merged_from` map are used only for rule B of free text (`note.body_md`, `completion.notes`) and
+  `merged_from` map are used only for rule B of free text (`note.body_md`) and
   for rescuing as a quick note deleted text that the deleter had not seen: if both sides
   have new text, `TextConflictBlock` appends the losing version to the same entry
   (`— <device> · yyyy-MM-dd HH:mm —`). `NaturalKeyUnifier` merges duplicates by natural key

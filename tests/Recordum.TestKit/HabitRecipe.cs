@@ -28,6 +28,8 @@ public sealed record Field
 
     public static Field Rating(string name, Guid scaleId) => new() { Name = name, Kind = ElementKind.Rating, ScaleId = scaleId };
 
+    public static Field Text(string name) => new() { Name = name, Kind = ElementKind.Text };
+
     internal Element ToElement(int order, Guid? habitId = null, Guid? blockId = null) => new()
     {
         Id = Id, HabitNodeId = habitId, BlockId = blockId, Name = Name, Kind = Kind, UnitOfMeasureId = UnitId, ScaleTemplateId = ScaleId, HasDecimals = HasDecimals, SortOrder = order,

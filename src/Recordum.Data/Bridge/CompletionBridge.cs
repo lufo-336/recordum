@@ -1,3 +1,4 @@
+using Recordum.Core.Abstractions;
 using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
@@ -15,6 +16,7 @@ internal sealed class CompletionBridge
     private readonly Dictionary<Guid, Element> _elements;
     private readonly HashSet<Guid> _times;
     private readonly HashSet<Guid> _sets;
+    private readonly HashSet<Guid> _texts;
 
     public CompletionBridge(OldViews views, Guid habitNodeId)
     {
@@ -24,16 +26,21 @@ internal sealed class CompletionBridge
         _elements = Content.Loose(habitNodeId).Concat(Content.Blocks(habitNodeId).SelectMany(l => l.Block.Elements)).ToDictionary(e => e.Id);
         _times = views.SessionTimes(habitNodeId);
         _sets = views.SetBlocks(habitNodeId);
+        _texts = views.TextFields(habitNodeId);
     }
 
     public ContentRows Content { get; }
 
     public OldView View { get; }
 
-    /// <param name="row">Coi suoi valori e i suoi giri.</param>
+    /// <summary>I testi che una registrazione di oggi si porta dietro: la sua nota e quelli dei campi. Le pagine no: si leggono dal diario.</summary>
+    public IQueryable<Note> Carried(IQueryable<Note> notes) => notes.Where(n => n.ElementId == null || _texts.Contains(n.ElementId.Value));
+
+    /// <param name="row">Coi suoi valori, i suoi giri e i suoi testi.</param>
     public Old.Completion ToOld(Completion row)
     {
         var old = row.CopyTo(new Old.Completion());
+        old.Notes = row.Texts.Find(n => n.ElementId is null)?.BodyMd;
         if (TimesOf(row) is { Count: > 0 } times)
         {
             old.DurationSeconds = times.Sum(v => v.ValueSeconds ?? 0);
@@ -45,11 +52,18 @@ internal sealed class CompletionBridge
         old.Values.AddRange(row.Values
             // Il tempo della sessione è la durata; «+1», che non ha un nome, è la registrazione stessa.
             .Where(v => !_times.Contains(v.ElementId) && _elements.GetValueOrDefault(v.ElementId)?.Name is not null)
-            .Select(v => (Value: v, Element: _elements[v.ElementId], Series: v.CompletionRoundId is { } round ? series.GetValueOrDefault(round) : 0))
-            .OrderBy(v => v.Series).ThenBy(v => v.Element.SortOrder).ThenBy(v => v.Value.ElementId)
-            .Select(v => ToOld(v.Value, v.Element, v.Series)));
+            .Select(v => ToOld(v, _elements[v.ElementId], SeriesOf(v.CompletionRoundId)))
+            .Concat(row.Texts.Where(n => n.ElementId is { } id && _texts.Contains(id)).Select(n => ToOld(n, SeriesOf(n.CompletionRoundId))))
+            .OrderBy(v => v.SeriesIndex).ThenBy(v => _elements[v.MetricDefinitionId].SortOrder).ThenBy(v => v.MetricDefinitionId));
         return old;
+
+        int SeriesOf(Guid? round) => round is { } id ? series.GetValueOrDefault(id) : 0;
     }
+
+    private static Old.CompletionValue ToOld(Note text, int series) => new()
+    {
+        Id = text.Id, CompletionId = text.CompletionId!.Value, MetricDefinitionId = text.ElementId!.Value, SeriesIndex = series, ValueText = text.BodyMd, UpdatedAtMs = text.UpdatedAtMs,
+    };
 
     private static Old.CompletionValue ToOld(CompletionValue row, Element element, int series)
     {
@@ -63,7 +77,6 @@ internal sealed class CompletionBridge
             ValueInteger = whole ? (long)row.ValueDecimal!.Value : null,
             ValueDecimal = whole ? null : row.ValueDecimal,
             ValueSeconds = row.ValueSeconds,
-            ValueText = row.ValueText,
             UpdatedAtMs = row.UpdatedAtMs,
         };
     }
@@ -92,6 +105,18 @@ internal sealed class CompletionBridge
         if (View.SessionElementId is { } session) return _elements[session];
         if (View is { Mode: TimerMode.Session, Segments.Count: > 0 }) return _elements[View.Segments[interval % View.Segments.Count].Id];
         return Content.Loose(_habitNodeId).Where(e => _times.Contains(e.Id)).OrderByDescending(e => e.RemovedAt).FirstOrDefault();
+    }
+
+    /// <summary>Dove va la pagina di un diario. Se l'abitudine non è più un diario, dove andava prima. Null se non lo è mai stata.</summary>
+    public Element? PagePlace() => Content.Loose(_habitNodeId).Where(e => e.Kind == ElementKind.Text && !_texts.Contains(e.Id))
+        .OrderBy(e => e.RemovedAt is not null).ThenByDescending(e => e.RemovedAt).ThenBy(e => e.SortOrder).FirstOrDefault();
+
+    /// <summary>Quello in cui si stava scrivendo è stato tolto nel frattempo: ciò che è scritto si tiene, la pagina dell'abitudine non cambia.</summary>
+    public Element AddAside(RecordumDbContext db, IClock clock, ElementKind kind)
+    {
+        var element = new Element { Id = Guid.NewGuid(), HabitNodeId = _habitNodeId, Kind = kind, RemovedAt = clock.UtcNow.UtcDateTime };
+        db.Elements.Add(element);
+        return element;
     }
 
     private static IEnumerable<CompletionRound> InOrder(Completion row) => row.Rounds.OrderBy(r => r.RoundIndex).ThenBy(r => r.Id);

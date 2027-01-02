@@ -9,7 +9,6 @@ public sealed class CompletionValueConfiguration : IEntityTypeConfiguration<Comp
     public void Configure(EntityTypeBuilder<CompletionValue> builder)
     {
         builder.HasKey(v => v.Id);
-        builder.Property(v => v.ValueText).HasMaxLength(2000);
         builder.Property(v => v.ValueDecimal).HasPrecision(18, 6);
 
         builder.HasOne(v => v.Completion)
@@ -32,6 +31,6 @@ public sealed class CompletionValueConfiguration : IEntityTypeConfiguration<Comp
         builder.HasIndex(v => v.CompletionRoundId);
 
         builder.ToTable(t => t.HasCheckConstraint("ck_completion_value_one",
-            "(value_decimal IS NOT NULL) + (value_seconds IS NOT NULL) + (value_text IS NOT NULL) = 1"));
+            "(value_decimal IS NOT NULL) + (value_seconds IS NOT NULL) = 1"));
     }
 }

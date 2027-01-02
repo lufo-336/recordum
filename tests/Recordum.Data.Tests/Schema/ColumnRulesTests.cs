@@ -39,20 +39,7 @@ public sealed class ColumnRulesTests : IAsyncLifetime
         await _db.Invoking(d => d.SaveChangesAsync()).Should().ThrowAsync<DbUpdateException>();
     }
 
-    [Fact]
-    public async Task A_note_is_a_quick_one_unless_it_says_otherwise()
-    {
-        var habit = HabitRecipe.Written("j").AddTo(_db);
-        var note = new Note { Id = Guid.NewGuid(), HabitNodeId = habit.Id, BodyMd = "y" };
-        _db.Notes.Add(note);
-        await _db.SaveChangesAsync();
-        _db.ChangeTracker.Clear();
-
-        (await _db.Notes.SingleAsync(n => n.Id == note.Id)).Category.Should().Be(NoteCategory.Veloce);
-    }
-
     [Theory]
-    [InlineData("notes", "UPDATE notes SET category = 'Bogus'")]
     [InlineData("habit_configs", "UPDATE habit_configs SET repeatable = 2")]
     [InlineData("elements", "UPDATE elements SET kind = 'Bogus'")]
     [InlineData("elements", "UPDATE elements SET kind = 'Rating', is_counted = 0, step = NULL")]                                // un voto senza scala

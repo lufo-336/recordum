@@ -382,8 +382,6 @@ namespace Recordum.Data.Migrations
                     completed_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                     completed_at_ms = table.Column<long>(type: "INTEGER", nullable: false),
                     label = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
-                    notes = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: true),
-                    last_edited_device_name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
                     is_retroactive = table.Column<bool>(type: "INTEGER", nullable: false),
                     updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
@@ -486,33 +484,6 @@ namespace Recordum.Data.Migrations
                     table.CheckConstraint("ck_habit_config_repeatable", "repeatable IN (0,1)");
                     table.ForeignKey(
                         name: "fk_habit_configs_habit_nodes_habit_node_id",
-                        column: x => x.habit_node_id,
-                        principalTable: "habit_nodes",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "notes",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    category = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false, defaultValue: "Veloce"),
-                    completion_id = table.Column<Guid>(type: "TEXT", nullable: true),
-                    body_md = table.Column<string>(type: "TEXT", nullable: false),
-                    last_edited_device_name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
-                    is_sensitive = table.Column<bool>(type: "INTEGER", nullable: false),
-                    target_date = table.Column<DateOnly>(type: "TEXT", nullable: true),
-                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_notes", x => x.id);
-                    table.CheckConstraint("ck_note_category", "category IN ('Diario','Veloce')");
-                    table.ForeignKey(
-                        name: "fk_notes_habit_nodes_habit_node_id",
                         column: x => x.habit_node_id,
                         principalTable: "habit_nodes",
                         principalColumn: "id",
@@ -707,83 +678,6 @@ namespace Recordum.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "attachment",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    note_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    filename = table.Column<string>(type: "TEXT", nullable: false),
-                    mime_type = table.Column<string>(type: "TEXT", nullable: false),
-                    file_size_bytes = table.Column<long>(type: "INTEGER", nullable: false),
-                    content = table.Column<byte[]>(type: "BLOB", nullable: true),
-                    thumbnail = table.Column<byte[]>(type: "BLOB", nullable: true),
-                    is_missing = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: false),
-                    origin_device_name = table.Column<string>(type: "TEXT", nullable: true),
-                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_attachment", x => x.id);
-                    table.CheckConstraint("ck_attachment_size", "file_size_bytes >= 0");
-                    table.ForeignKey(
-                        name: "fk_attachment_note_id",
-                        column: x => x.note_id,
-                        principalTable: "notes",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "note_histories",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    note_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    body_md = table.Column<string>(type: "TEXT", nullable: false),
-                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_note_histories", x => x.id);
-                    table.ForeignKey(
-                        name: "fk_note_histories_notes_note_id",
-                        column: x => x.note_id,
-                        principalTable: "notes",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "note_tag",
-                columns: table => new
-                {
-                    note_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    tag_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    source = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
-                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_note_tag", x => new { x.note_id, x.tag_id, x.source });
-                    table.CheckConstraint("ck_note_tag_source", "source IN ('Inline','Property')");
-                    table.ForeignKey(
-                        name: "fk_note_tag_note_id",
-                        column: x => x.note_id,
-                        principalTable: "notes",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "fk_note_tag_tag_id",
-                        column: x => x.tag_id,
-                        principalTable: "tags",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "chart_series",
                 columns: table => new
                 {
@@ -868,7 +762,6 @@ namespace Recordum.Data.Migrations
                     completion_round_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     value_decimal = table.Column<decimal>(type: "TEXT", precision: 18, scale: 6, nullable: true),
                     value_seconds = table.Column<int>(type: "INTEGER", nullable: true),
-                    value_text = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
                     started_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
                     ended_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
                     paused_seconds = table.Column<int>(type: "INTEGER", nullable: true),
@@ -877,7 +770,7 @@ namespace Recordum.Data.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_completion_values", x => x.id);
-                    table.CheckConstraint("ck_completion_value_one", "(value_decimal IS NOT NULL) + (value_seconds IS NOT NULL) + (value_text IS NOT NULL) = 1");
+                    table.CheckConstraint("ck_completion_value_one", "(value_decimal IS NOT NULL) + (value_seconds IS NOT NULL) = 1");
                     table.ForeignKey(
                         name: "fk_completion_values_completion_rounds_completion_round_id",
                         column: x => x.completion_round_id,
@@ -896,6 +789,128 @@ namespace Recordum.Data.Migrations
                         principalTable: "elements",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "notes",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    completion_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    completion_round_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    element_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    body_md = table.Column<string>(type: "TEXT", nullable: false),
+                    last_edited_device_name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    is_sensitive = table.Column<bool>(type: "INTEGER", nullable: false),
+                    target_date = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_notes", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_notes_completion_rounds_completion_round_id",
+                        column: x => x.completion_round_id,
+                        principalTable: "completion_rounds",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.SetNull);
+                    table.ForeignKey(
+                        name: "fk_notes_completions_completion_id",
+                        column: x => x.completion_id,
+                        principalTable: "completions",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.SetNull);
+                    table.ForeignKey(
+                        name: "fk_notes_elements_element_id",
+                        column: x => x.element_id,
+                        principalTable: "elements",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.SetNull);
+                    table.ForeignKey(
+                        name: "fk_notes_habit_nodes_habit_node_id",
+                        column: x => x.habit_node_id,
+                        principalTable: "habit_nodes",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "attachment",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    note_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    filename = table.Column<string>(type: "TEXT", nullable: false),
+                    mime_type = table.Column<string>(type: "TEXT", nullable: false),
+                    file_size_bytes = table.Column<long>(type: "INTEGER", nullable: false),
+                    content = table.Column<byte[]>(type: "BLOB", nullable: true),
+                    thumbnail = table.Column<byte[]>(type: "BLOB", nullable: true),
+                    is_missing = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: false),
+                    origin_device_name = table.Column<string>(type: "TEXT", nullable: true),
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_attachment", x => x.id);
+                    table.CheckConstraint("ck_attachment_size", "file_size_bytes >= 0");
+                    table.ForeignKey(
+                        name: "fk_attachment_note_id",
+                        column: x => x.note_id,
+                        principalTable: "notes",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "note_histories",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    note_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    body_md = table.Column<string>(type: "TEXT", nullable: false),
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_note_histories", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_note_histories_notes_note_id",
+                        column: x => x.note_id,
+                        principalTable: "notes",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "note_tag",
+                columns: table => new
+                {
+                    note_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    tag_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    source = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_note_tag", x => new { x.note_id, x.tag_id, x.source });
+                    table.CheckConstraint("ck_note_tag_source", "source IN ('Inline','Property')");
+                    table.ForeignKey(
+                        name: "fk_note_tag_note_id",
+                        column: x => x.note_id,
+                        principalTable: "notes",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "fk_note_tag_tag_id",
+                        column: x => x.tag_id,
+                        principalTable: "tags",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.InsertData(
@@ -1238,6 +1253,16 @@ namespace Recordum.Data.Migrations
                 column: "completion_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_notes_completion_round_id",
+                table: "notes",
+                column: "completion_round_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_notes_element_id",
+                table: "notes",
+                column: "element_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_notes_habit_node_id_created_at",
                 table: "notes",
                 columns: new[] { "habit_node_id", "created_at" });
@@ -1372,19 +1397,19 @@ namespace Recordum.Data.Migrations
                 name: "charts");
 
             migrationBuilder.DropTable(
-                name: "completion_rounds");
-
-            migrationBuilder.DropTable(
                 name: "export_templates");
-
-            migrationBuilder.DropTable(
-                name: "elements");
 
             migrationBuilder.DropTable(
                 name: "notes");
 
             migrationBuilder.DropTable(
                 name: "tags");
+
+            migrationBuilder.DropTable(
+                name: "completion_rounds");
+
+            migrationBuilder.DropTable(
+                name: "elements");
 
             migrationBuilder.DropTable(
                 name: "completions");

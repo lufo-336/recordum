@@ -437,9 +437,7 @@ Table: `completions` · Key: `id`.
 | `completed_at_ms` | `integer` | Plain | UTC completion instant in Unix epoch milliseconds. |
 | `label` | `string?` | Plain | The name the user gave to this time (`"Warm-up"`, `"Nap"`). |
 | `is_retroactive` | `boolean` | Plain | `true` when logged retroactively (stamped at noon of the logical day). |
-| `notes` | `string?` | Text | Free-form completion note (merged under Rule B on concurrent edits). |
-| `last_edited_device_name` | `string?` | Plain | Human-readable name of the device that last edited `notes`. |
-| `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update, of the row or of any of its rounds and values. |
+| `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update, of the row or of any of its rounds, values and texts (`note`). |
 
 ### completion_round
 
@@ -457,7 +455,7 @@ Table: `completion_rounds` · Key: `id`.
 
 ### completion_value
 
-What was recorded for one element. Exactly one of `value_decimal`, `value_seconds` and `value_text` is present.
+What was recorded for one element. Exactly one of `value_decimal` and `value_seconds` is present; what was written for a `Text` element is a `note`.
 
 Table: `completion_values` · Key: `id`, derived from where the value is (§6, rule 1).
 
@@ -469,7 +467,6 @@ Table: `completion_values` · Key: `id`, derived from where the value is (§6, r
 | `completion_round_id` | `string?` | Plain | Foreign key to `completion_round.id`; null for an element outside blocks. |
 | `value_decimal` | `string?` | Plain | A `Quantity` or a `Rating`: exact decimal serialized as string. |
 | `value_seconds` | `integer?` | Plain | A `Time`, pauses excluded. |
-| `value_text` | `string?` | Plain | A `Text`. |
 | `started_at_ms` | `integer?` | Plain | When a timed `Time` began, in Unix epoch milliseconds; null if it was written by hand. |
 | `ended_at_ms` | `integer?` | Plain | When it ended. |
 | `paused_seconds` | `integer?` | Plain | How long it was paused in between. |
@@ -477,16 +474,19 @@ Table: `completion_values` · Key: `id`, derived from where the value is (§6, r
 
 ### note
 
-Table: `notes` · Key: `id`.
+Every text. With both `completion_id` and `element_id` it is what was recorded for that element (a diary page, the text of a field); with `completion_id` alone it is the note of that completion, at most one; without `completion_id` it is a free note.
+
+Table: `notes` · Key: `id`, derived from where the text is when it belongs to a completion (§6, rule 1).
 
 | Public Field | JSON Type | Kind | Meaning |
 |---|---|---|---|
 | `id` | `string` | Plain | GUID primary key. |
 | `habit_node_id` | `string` | Plain | Foreign key to `habit_node.id`. |
-| `completion_id` | `string?` | Plain | Soft foreign key to paired `completion.id` (for `"Diario"` entries). |
-| `category` | `string` | Plain | Note category enum (`"Veloce"` or `"Diario"`). |
-| `target_date` | `string?` | Plain | Logical calendar day (`yyyy-MM-dd`) this note belongs to. |
-| `body_md` | `string` | Text | Markdown body of the diary/note entry (merged under Rule B on concurrent edits). |
+| `completion_id` | `string?` | Plain | Foreign key to `completion.id`; set to null when the completion goes and the text stays. |
+| `completion_round_id` | `string?` | Plain | Foreign key to `completion_round.id`; null outside blocks. |
+| `element_id` | `string?` | Plain | Foreign key to `element.id`. |
+| `target_date` | `string?` | Plain | Logical calendar day (`yyyy-MM-dd`) this note belongs to; for the text of a completion, the day of the completion. |
+| `body_md` | `string` | Text | Markdown body (merged under Rule B on concurrent edits). |
 | `is_sensitive` | `boolean` | Plain | Whether the entry is marked sensitive. |
 | `created_at` | `string` | Plain | UTC creation timestamp. |
 | `last_edited_device_name` | `string?` | Plain | Human-readable name of the device that last edited `body_md`. |
@@ -633,7 +633,7 @@ Merging is **idempotent** and **convergent**:
 - `Plain` and `Photo` field values and their per-field timestamps form a join-semilattice and do not depend on the order archives are read in, with or without a base (`sync_base`); `Text` fields and deletions converge across exchanges without losing text.
 
 1. **New Rows**: A row whose `"id"` does not exist locally and has no tombstone with `deleted_at_ms >= row.updated_at_ms` is inserted (entities are processed in foreign-key dependency order, parents before children), together with its `_field_ms` entries (`< row.updated_at_ms`).
-   - **Derived ids**: a `completion_value` written by the app has `id` = the first 16 bytes of SHA-256 over the UTF-8 of `recordum-value`, `completion_id`, `completion_round_id` (empty when null) and `element_id`, separated by `0x00`, each id in uppercase `D` format, read as a .NET `Guid`. Two devices that fill the same slot of the same completion therefore write the same row, and it merges as one (rule 2).
+   - **Derived ids**: a `completion_value` written by the app has `id` = the first 16 bytes of SHA-256 over the UTF-8 of `recordum-value`, `completion_id`, `completion_round_id` (empty when null) and `element_id`, separated by `0x00`, each id in uppercase `D` format, read as a .NET `Guid`. The `note` with the text of an element uses the same recipe with `recordum-text`; the note of a completion uses `recordum-note`, with the last two parts empty. Two devices that fill the same slot of the same completion therefore write the same row, and it merges as one (rule 2).
 2. **Concurrent Updates to the Same Row (`Plain` and `Photo` fields, Ruling 20)**:
    - A local edit always beats the version it edits: if an `UPDATE` writes an `updated_at_ms` not strictly greater than the previous row's timestamp (`<= OLD.updated_at_ms`, e.g. same millisecond or a local clock behind a peer's timestamp), the `trg_sync_upd_*` trigger bumps `updated_at_ms` to `MAX(recordum_now_ms(), OLD.updated_at_ms + 1)` while `trg_sync_fms_*` records `OLD.updated_at_ms` in `sync_field_ms` for unchanged fields so only the edited fields advance to the new timestamp.
    - Each field carries its own timestamp: locally from `sync_field_ms` (or the local row's `updated_at_ms` when absent); remotely from `_field_ms[field]` (or the remote row's `updated_at_ms` when absent).
@@ -645,7 +645,7 @@ Merging is **idempotent** and **convergent**:
    - `updated_at_ms` is not merged as a field: the merged row's `updated_at_ms` is the maximum of the local row's `updated_at_ms`, the remote row's `updated_at_ms`, and all merged field timestamps (a row can be newer than all of its fields, for example after an `UPDATE` that changed none of them). Locally, `sync_field_ms` stores only fields whose timestamp is strictly less than the row's `updated_at_ms`.
    - `sync_base` for `(peer_device_id, entity, entity_id)` stores the remote row as last merged (in public form, with photo fields as lowercase hex SHA-256) so Rule 3 knows which text pieces the peer already had and Rule 4 knows whether a deleted text was already seen. A remote row whose `updated_at_ms` is lower than the base's is stale (an older file from the same peer) and is ignored entirely.
    - Photos (`Photo` fields) follow the same per-field timestamp rule, compared by SHA-256 hash (ties break by the smaller lowercase hex hash). When a local photo is present, the remote photo is read and hashed only if it can win: it is not older than the local one (`remote_field_ms >= local_field_ms`), and not at the same field timestamp (`remote_field_ms == local_field_ms`) with the remote row's `updated_at_ms` unchanged since `sync_base` (where the hash tie-break was already decided). A photo missing from the archive (or a full-size `content` when the receiver does not keep originals) is not a change. A local photo that is missing is filled from the archive with the remote field timestamp.
-3. **Rule B — Free-Form Text (`Text` fields: `note.body_md`, `completion.notes`)**:
+3. **Rule B — Free-Form Text (the only `Text` field is `note.body_md`)**:
    - Diary and note text is never silently lost.
    - When the local and remote `Text` values differ, the version with the higher field timestamp wins (`remote_field_ms > local_field_ms` → remote; `<` → local); ties break by the **smaller canonical value text** (§5).
    - The losing version is discarded (keeping the winning text as-is with `max(local_field_ms, remote_field_ms)`) **only if** the writer of the winning version already had it:
@@ -669,7 +669,7 @@ Merging is **idempotent** and **convergent**:
    - If deletion wins against a row whose `Text` field contains text that was not present before deletion, the losing text becomes a **new quick note** (`note`) on the same habit and the same day, carrying the rule-B block starting directly with `— ` without the two leading newlines (so the text is never lost).
      - A local row deleted by the peer's tombstone is rescued unless all its pieces are in the base for that row. Without a base, it is rescued unless the peer's `merged_from` for this device is at or after the row's *last change*: then the peer had seen this version when it wrote the tombstone. If `merged_from` does not name this device, the row is rescued (design §8.4: without a base a text difference is a conflict).
      - A peer's row that arrives after a local deletion is rescued unless its text is all in some base this device holds for that row, from any peer (bases survive a local deletion). With no base at all, the row was created here and is coming back, so it is not rescued.
-     - The note: `id` = the first 16 bytes of SHA-256 over the UTF-8 of `recordum-sync-salvage`, entity name, row id, the row's `updated_at_ms` (decimal digits) and the text, separated by `0x00`, read as a .NET `Guid` and written uppercase `D` (two devices rescuing the same text create the same note); `category` `Veloce`; `completion_id` null; `habit_node_id` of the row; for a `note`, its `target_date`, `is_sensitive` and `created_at`; for a `completion`, `target_date` null, `is_sensitive` false and `created_at` = `completed_at`; `last_edited_device_name` of the row; `updated_at_ms` = the tombstone's `deleted_at_ms`. It is inserted with `ON CONFLICT DO NOTHING`, together with one `note_history` row: `id` from the same hash over `recordum-sync-salvage`, `note_history`, the note id, the tombstone's `deleted_at_ms` and an empty text; the note's `body_md` and `created_at`; the same `updated_at_ms`.
+     - The note: `id` = the first 16 bytes of SHA-256 over the UTF-8 of `recordum-sync-salvage`, entity name, row id, the row's `updated_at_ms` (decimal digits) and the text, separated by `0x00`, read as a .NET `Guid` and written uppercase `D` (two devices rescuing the same text create the same note); `completion_id`, `completion_round_id` and `element_id` null; `habit_node_id`, `target_date`, `is_sensitive`, `created_at` and `last_edited_device_name` of the row; `updated_at_ms` = the tombstone's `deleted_at_ms`. It is inserted with `ON CONFLICT DO NOTHING`, together with one `note_history` row: `id` from the same hash over `recordum-sync-salvage`, `note_history`, the note id, the tombstone's `deleted_at_ms` and an empty text; the note's `body_md` and `created_at`; the same `updated_at_ms`.
      - No note is created when one with that id exists or has a tombstone (here or in the file being merged): a rescued note that the user deleted stays deleted.
    - **Parent deleted, children follow**: if a parent row stays deleted, its child rows (those that reference it) are deleted with it, as the local cascade would, even if they were edited elsewhere afterwards. This also covers a child that arrives from a peer after its parent was deleted here. A reference whose local cascade is `SET NULL` is set to null instead. A `habit_node` goes to the trash (soft delete) instead, and restoring it is an edit that wins if newer.
    - Soft-deleted `habit_node` rows travel normally via `deleted_at`; restoring from trash updates `updated_at_ms` and wins as a normal edit.

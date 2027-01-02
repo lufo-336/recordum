@@ -265,7 +265,7 @@ public class PhoneSeriesAndRelapseSheetTests
             state.LastEndedAtMs.Should().Be(new DateTimeOffset(2026, 10, 27, 21, 15, 0, TimeSpan.Zero).ToUnixTimeMilliseconds());
             var notes = await scope.ServiceProvider.GetRequiredService<INoteService>().ListByHabitAsync(id);
             var note = notes.Should().ContainSingle(n => n.BodyMd == "dopo cena").Subject;
-            note.Category.Should().Be(NoteCategory.Veloce);
+            note.CompletionId.Should().BeNull();
             note.TargetDate.Should().Be(new DateOnly(2026, 10, 27));
         }
         finally { s.Window.Close(); s.Shell.Dispose(); }

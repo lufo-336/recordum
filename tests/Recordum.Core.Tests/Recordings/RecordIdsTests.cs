@@ -22,6 +22,7 @@ public sealed class RecordIdsTests
             Hash("recordum-value\011111111-1111-1111-1111-11111111111A\0\033333333-3333-3333-3333-33333333333C"));
         RecordIds.ForText(Record, null, Element).Should().Be(
             Hash("recordum-text\011111111-1111-1111-1111-11111111111A\0\033333333-3333-3333-3333-33333333333C"));
+        RecordIds.ForNote(Record).Should().Be(Hash("recordum-note\011111111-1111-1111-1111-11111111111A\0\0"));
     }
 
     [Fact]
@@ -31,7 +32,7 @@ public sealed class RecordIdsTests
         new[]
         {
             RecordIds.ForValue(Record, Round, Element), RecordIds.ForValue(Record, null, Element), RecordIds.ForValue(Record, Element, Round),
-            RecordIds.ForValue(Round, Record, Element), RecordIds.ForText(Record, Round, Element),
+            RecordIds.ForValue(Round, Record, Element), RecordIds.ForText(Record, Round, Element), RecordIds.ForNote(Record),
         }.Should().OnlyHaveUniqueItems();
     }
 

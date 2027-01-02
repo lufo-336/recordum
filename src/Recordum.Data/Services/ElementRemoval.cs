@@ -10,7 +10,7 @@ namespace Recordum.Data.Services;
 internal static class ElementRemoval
 {
     public static async Task<ElementUsage> UsageAsync(RecordumDbContext db, Guid id, CancellationToken ct) => new(
-        await db.CompletionValues.CountAsync(v => v.ElementId == id, ct),
+        await db.CompletionValues.CountAsync(v => v.ElementId == id, ct) + await TextsOf(db, id).CountAsync(ct),
         await db.Goals.AnyAsync(g => g.ElementId == id && !g.IsClosed, ct),
         await db.ChartSeries.CountAsync(s => s.ElementId == id, ct));
 
@@ -29,6 +29,7 @@ internal static class ElementRemoval
 
         var keep = goals.Count > 0
             || await db.CompletionValues.AnyAsync(v => v.ElementId == element.Id, ct)
+            || await TextsOf(db, element.Id).AnyAsync(ct)
             || await db.ChartSeries.IgnoreQueryFilters().AnyAsync(s => s.ElementId == element.Id, ct)
             || await JoinedAsync(db, ct);
         if (keep) element.RemovedAt = clock.UtcNow.UtcDateTime;
@@ -50,6 +51,8 @@ internal static class ElementRemoval
         db.HabitBlocks.Remove(link);
         db.Blocks.Remove(link.Block);
     }
+
+    private static IQueryable<Note> TextsOf(RecordumDbContext db, Guid id) => db.Notes.Where(n => n.ElementId == id && n.CompletionId != null);
 
     private static Task<bool> JoinedAsync(RecordumDbContext db, CancellationToken ct) =>
         db.AppSettings.AnyAsync(s => s.Key == SyncService.JoinedSettingKey && s.Value == "true", ct);

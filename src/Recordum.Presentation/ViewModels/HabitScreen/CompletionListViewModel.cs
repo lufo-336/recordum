@@ -39,8 +39,8 @@ public sealed partial class CompletionListViewModel : ObservableObject
     }
     public int Take { get; init; } = 20;
 
-    /// <summary>When true (journal habit), rows show the paired diary note body and delete the pair
-    /// via IDiaryService instead of the bare completion.</summary>
+    /// <summary>When true (journal habit), rows show the text of the page and delete it
+    /// via IDiaryService, which also tells the diary.</summary>
     public bool IsJournal { get; set; }
 
     /// <summary>The habit's persisted series names (`habit_config.series_labels_json`, U8). Set by the

@@ -26,7 +26,7 @@ public sealed class SyncThreeDeviceTests(ITestOutputHelper output)
 
     private static Note QuickNote(Guid id, Guid habit, string body) => new()
     {
-        Id = id, HabitNodeId = habit, Category = NoteCategory.Veloce, TargetDate = new DateOnly(2026, 11, 22), BodyMd = body,
+        Id = id, HabitNodeId = habit, TargetDate = new DateOnly(2026, 11, 22), BodyMd = body,
     };
 
     private static Task<Note?> NoteAsync(SyncDevice d, Guid id) =>

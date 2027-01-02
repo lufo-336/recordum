@@ -35,6 +35,9 @@ internal sealed class ContentRows
 
     public IEnumerable<HabitBlock> Blocks(Guid habitNodeId) => _blocks[habitNodeId];
 
+    /// <summary>Lo stesso contenuto di un'abitudine, con un elemento sciolto in più.</summary>
+    public ContentRows With(Element loose) => new([.. Loose(loose.HabitNodeId!.Value), loose], Blocks(loose.HabitNodeId.Value));
+
     /// <summary>Quello che c'è adesso, senza ciò che è stato tolto.</summary>
     public HabitContent Now(Guid habitNodeId) => new(
         ElementMaps.Specs(Loose(habitNodeId)),

@@ -135,7 +135,7 @@ public sealed class HabitRecipeTests
         var note = await SeedAsync(fx, db => db.AddNote(habit.Id, Noon, "un appunto", Day));
 
         var diary = new DiaryService(fx.Factory, fx.Clock, NullLogger<DiaryService>.Instance, new RecordingEventBus(), fx.ResetTimes);
-        var notes = new NoteService(fx.Factory, fx.Clock, NullLogger<NoteService>.Instance, new RecordingEventBus(), fx.ResetTimes);
+        var notes = new NoteService(fx.Factory, NullLogger<NoteService>.Instance, new RecordingEventBus(), fx.ResetTimes);
 
         var page = await diary.GetEntryByCompletionAsync(entry.RecordId);
         (page!.Id, page.BodyMd, page.TargetDate).Should().Be((entry.NoteId, "una pagina", Day));

@@ -71,7 +71,6 @@ public static class PerfDataSeeder
                 HabitNodeId = habit.Id,
                 CompletedAt = when,
                 CompletedAtMs = ((DateTimeOffset)when).ToUnixTimeMilliseconds(),
-                Notes = habit.HabitType == HabitType.Journal ? "x" : null,
             });
             if (batch.Count == 5000)
             {

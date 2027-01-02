@@ -93,14 +93,16 @@ public static class SyncTriggerInstaller
                     BEGIN
 
                     """);
+                // NOT EXISTS e non OR IGNORE: quando l'UPDATE lo fa il database per staccare un legame (ON DELETE SET NULL), SQLite ignora l'OR IGNORE.
                 foreach (var f in timedFields)
                 {
                     var col = Quote(f.Column);
                     var fieldLiteral = Literal(f.PublicName);
                     sql.Append(CultureInfo.InvariantCulture, $"""
-                            INSERT OR IGNORE INTO sync_field_ms (entity, entity_id, field, ms)
+                            INSERT INTO sync_field_ms (entity, entity_id, field, ms)
                             SELECT {entityLiteral}, {newIdentity}, {fieldLiteral}, OLD.updated_at_ms
-                            WHERE OLD.{col} IS NEW.{col};
+                            WHERE OLD.{col} IS NEW.{col} AND NOT EXISTS (
+                                SELECT 1 FROM sync_field_ms WHERE entity = {entityLiteral} AND entity_id = {newIdentity} AND field = {fieldLiteral});
                             DELETE FROM sync_field_ms
                             WHERE entity = {entityLiteral} AND entity_id = {oldIdentity} AND field = {fieldLiteral}
                               AND OLD.{col} IS NOT NEW.{col};

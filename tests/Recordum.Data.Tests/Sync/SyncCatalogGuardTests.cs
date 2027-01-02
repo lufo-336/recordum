@@ -65,7 +65,6 @@ public sealed partial class SyncCatalogGuardTests
     private static readonly string[] ExpectedTextColumns =
     [
         "notes.body_md",
-        "completions.notes",
     ];
 
     private static readonly string[] ExpectedPhotoColumns =

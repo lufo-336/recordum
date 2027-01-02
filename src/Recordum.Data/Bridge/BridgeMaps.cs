@@ -3,7 +3,7 @@ using Old = Recordum.Core.Bridge;
 namespace Recordum.Data.Bridge;
 
 /// <summary>Le copie fra le righe del database e le forme che le schermate di oggi conoscono, nei due versi. Una proprietà senza la sua copia la trova
-/// <c>BridgeMapsTests</c>, per riflessione. I valori di una registrazione non sono una copia: li traduce <see cref="CompletionBridge"/>.</summary>
+/// <c>BridgeMapsTests</c>, per riflessione. I valori e la nota di una registrazione non sono una copia: li traduce <see cref="CompletionBridge"/>.</summary>
 internal static class BridgeMaps
 {
     public static Old.HabitNode ToOld(this HabitNode row) => CopyTo(row, new Old.HabitNode());
@@ -167,8 +167,6 @@ internal static class BridgeMaps
         to.CompletedAt = from.CompletedAt;
         to.CompletedAtMs = from.CompletedAtMs;
         to.Label = from.Label;
-        to.Notes = from.Notes;
-        to.LastEditedDeviceName = from.LastEditedDeviceName;
         to.IsRetroactive = from.IsRetroactive;
         to.UpdatedAtMs = from.UpdatedAtMs;
         return to;
@@ -181,8 +179,6 @@ internal static class BridgeMaps
         to.CompletedAt = from.CompletedAt;
         to.CompletedAtMs = from.CompletedAtMs;
         to.Label = from.Label;
-        to.Notes = from.Notes;
-        to.LastEditedDeviceName = from.LastEditedDeviceName;
         to.IsRetroactive = from.IsRetroactive;
         to.UpdatedAtMs = from.UpdatedAtMs;
         return to;

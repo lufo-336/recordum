@@ -69,15 +69,8 @@ public sealed class TimestampInterceptor(
 
     private static bool ShouldStampDeviceName(EntityEntry entry)
     {
-        var textPropertyName = entry.Entity switch
-        {
-            Note => nameof(Note.BodyMd),
-            Completion => nameof(Completion.Notes),
-            _ => null,
-        };
-        if (textPropertyName is null) return false;
-
-        var prop = entry.Property(textPropertyName);
+        if (entry.Entity is not Note) return false;
+        var prop = entry.Property(nameof(Note.BodyMd));
         if (entry.State == EntityState.Added)
         {
             return prop.CurrentValue is string text && !string.IsNullOrEmpty(text);

@@ -199,7 +199,7 @@ public sealed class FieldMsTests
 
     private static Note QuickNote(string body) => new()
     {
-        Id = N, HabitNodeId = H, Category = Recordum.Core.Enums.NoteCategory.Veloce,
+        Id = N, HabitNodeId = H,
         TargetDate = new DateOnly(2026, 11, 22), BodyMd = body,
     };
 

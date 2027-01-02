@@ -121,7 +121,6 @@ public sealed class Completion
     public int? DurationSeconds { get; set; }
     public string? Label { get; set; }
     public string? Notes { get; set; }
-    public string? LastEditedDeviceName { get; set; }
     public bool IsRetroactive { get; set; }
     public long UpdatedAtMs { get; set; }
     public List<CompletionValue> Values { get; set; } = [];

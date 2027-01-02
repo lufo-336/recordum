@@ -280,7 +280,6 @@ public class AbstinenceQuickAddViewModelTests
         await vm.LapseAtAsync(at, "  dopo cena  ");
 
         var note = notes.Store.Values.Should().ContainSingle().Subject;
-        note.Category.Should().Be(NoteCategory.Veloce);
         note.HabitNodeId.Should().Be(vm.Node!.Id);
         note.BodyMd.Should().Be("dopo cena");
         note.TargetDate.Should().Be(new DateOnly(2026, 5, 30));

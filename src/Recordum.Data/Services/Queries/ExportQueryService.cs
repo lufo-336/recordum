@@ -260,7 +260,7 @@ public sealed class ExportQueryService(
                 });
             rows.Add(new ExportNoteRow(noteDay,
                 note.CompletionId is { } cid && times.TryGetValue(cid, out var ms) ? Local(ms) : null,
-                note.Category == NoteCategory.Diario, note.BodyMd)
+                note.IsRecordedText, note.BodyMd)
             {
                 Tags = (tags.GetValueOrDefault(note.Id) ?? []).Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
                 Attachments = photos,

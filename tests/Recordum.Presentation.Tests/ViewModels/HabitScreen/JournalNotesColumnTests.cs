@@ -10,7 +10,7 @@ using Xunit;
 namespace Recordum.Presentation.Tests.ViewModels.HabitScreen;
 
 /// <summary>Onda "Giornata", Task 13 (B2): in un diario si scrivono voci, non note. La colonna Note su un diario non c'è,
-/// salvo che il diario abbia già note libere (categoria Veloce): allora le mostra e non ne crea di nuove. Le voci del
+/// salvo che il diario abbia già note libere: allora le mostra e non ne crea di nuove. Le voci del
 /// diario sono anch'esse entità <c>Note</c> (categoria Diario): da sole non fanno comparire la colonna.</summary>
 public class JournalNotesColumnTests
 {
@@ -21,9 +21,10 @@ public class JournalNotesColumnTests
         return id;
     }
 
-    private static void Seed(FakeNoteService notes, Guid habit, NoteCategory category = NoteCategory.Veloce)
+    private static void Seed(FakeNoteService notes, Guid habit, bool page = false)
     {
-        var note = new Note { Id = Guid.NewGuid(), HabitNodeId = habit, BodyMd = "c'era già", Category = category };
+        var note = new Note { Id = Guid.NewGuid(), HabitNodeId = habit, BodyMd = "c'era già" };
+        if (page) (note.CompletionId, note.ElementId) = (Guid.NewGuid(), Guid.NewGuid());
         notes.Store[note.Id] = note;
     }
 
@@ -46,7 +47,7 @@ public class JournalNotesColumnTests
     {
         var (sut, nodes) = HabitScreenViewModelFactory.Create(out var notes);
         var j = Add(nodes, HabitType.Journal);
-        Seed(notes, j, NoteCategory.Diario);   // una voce del diario è un'entità Note: non conta
+        Seed(notes, j, page: true);   // una voce del diario è un'entità Note: non conta
         await sut.LoadAsync(j);
         sut.IsNoteOpen = true;
 
@@ -174,14 +175,14 @@ public class JournalNotesColumnTests
     public async Task A_journal_with_legacy_notes_lists_only_those()
     {
         // Le voci del diario sono Note anche loro: nella colonna farebbero doppione, e cancellarle da lì lascerebbe
-        // orfana la registrazione accoppiata.
+        // una registrazione senza testo.
         var (sut, nodes) = HabitScreenViewModelFactory.Create(out var notes);
         var j = Add(nodes, HabitType.Journal);
         Seed(notes, j);
-        Seed(notes, j, NoteCategory.Diario);
+        Seed(notes, j, page: true);
         await sut.LoadAsync(j);
 
-        sut.Notes.Notes.Should().ContainSingle().Which.Note.Category.Should().Be(NoteCategory.Veloce);
+        sut.Notes.Notes.Should().ContainSingle().Which.IsDiario.Should().BeFalse();
     }
 
     [Fact]

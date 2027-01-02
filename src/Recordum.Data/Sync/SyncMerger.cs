@@ -608,24 +608,18 @@ public static class SyncMerger
                 return;
 
             var device = NullableStr(row.GetValueOrDefault(DeviceName));
-            var isNote = entity.PublicName == NoteEntity;
-            var createdAt = isNote
-                ? (row.TryGetValue("created_at", out var ca) && ca.ValueKind == JsonValueKind.String ? ca : FallbackCreatedAt(deletedAtMs))
-                : (row.TryGetValue("completed_at", out var comp) && comp.ValueKind == JsonValueKind.String ? comp : FallbackCreatedAt(deletedAtMs));
+            var createdAt = row.TryGetValue("created_at", out var ca) && ca.ValueKind == JsonValueKind.String ? ca : FallbackCreatedAt(deletedAtMs);
             var note = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
             {
                 ["id"] = JsonSerializer.SerializeToElement(noteId),
                 ["habit_node_id"] = row.TryGetValue("habit_node_id", out var habitId) ? habitId : JsonNull,
+                // Una nota libera, anche se era il testo di una registrazione: quella non c'è più.
                 ["completion_id"] = JsonNull,
-                ["category"] = JsonSerializer.SerializeToElement(nameof(NoteCategory.Veloce)),
-                // Lo stesso giorno: quello della nota, o per una registrazione il suo istante (una nota senza giorno si
-                // colloca con created_at). ponytail: per una registrazione target_date resta null, quindi la nota
-                // compare negli elenchi delle note (NoteAnchor la colloca con created_at) ma non nel pannello del
-                // giorno del calendario. Il giorno logico vuole l'ora di reset (DayBoundary), che qui, dentro la
-                // transazione dell'unione, non si risolve.
-                ["target_date"] = isNote && row.TryGetValue("target_date", out var td) ? td : JsonNull,
+                ["completion_round_id"] = JsonNull,
+                ["element_id"] = JsonNull,
+                ["target_date"] = row.TryGetValue("target_date", out var td) ? td : JsonNull,
                 ["body_md"] = JsonSerializer.SerializeToElement(TextConflictBlock.Merge("", text, device, ms, clock.LocalTimeZone)),
-                ["is_sensitive"] = isNote && row.TryGetValue("is_sensitive", out var sens)
+                ["is_sensitive"] = row.TryGetValue("is_sensitive", out var sens)
                     && sens.ValueKind is JsonValueKind.True or JsonValueKind.False
                     ? sens
                     : JsonFalse,

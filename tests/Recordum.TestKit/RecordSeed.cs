@@ -1,6 +1,7 @@
 using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Recordings;
 using Recordum.Data;
 
 namespace Recordum.TestKit;
@@ -43,8 +44,7 @@ public static class RecordSeed
     {
         ArgumentNullException.ThrowIfNull(sets);
         if (Field(db, sets[0][0].Field).BlockId is not { } block) return [.. sets.Select((set, i) => AddRecord(db, habitId, at.AddMilliseconds(i), set))];
-        var record = Record(habitId, at, new RecordOptions());
-        db.Completions.Add(record);
+        var record = Record(db, habitId, at, new RecordOptions());
         for (var i = 0; i < sets.Length; i++) AddRound(db, record.Id, block, i, sets[i]);
         return [record.Id];
     }
@@ -61,8 +61,7 @@ public static class RecordSeed
     /// <summary>Una sessione cronometrata, dall'inizio alla fine.</summary>
     public static Guid AddSession(this RecordumDbContext db, Guid habitId, DateTimeOffset start, DateTimeOffset end, RecordOptions? options = null)
     {
-        var record = Record(habitId, end, options ?? new RecordOptions());
-        db.Completions.Add(record);
+        var record = Record(db, habitId, end, options ?? new RecordOptions());
         var time = AddTime(db, habitId, record.Id, (int)(end - start).TotalSeconds);
         (time.StartedAtMs, time.EndedAtMs, time.PausedSeconds) = (start.ToUnixTimeMilliseconds(), end.ToUnixTimeMilliseconds(), 0);
         return record.Id;
@@ -71,8 +70,7 @@ public static class RecordSeed
     /// <summary>Una sessione scritta a mano: si sa quanto è durata, non quando è cominciata.</summary>
     public static Guid AddDuration(this RecordumDbContext db, Guid habitId, DateTimeOffset at, int seconds, RecordOptions? options = null)
     {
-        var record = Record(habitId, at, options ?? new RecordOptions());
-        db.Completions.Add(record);
+        var record = Record(db, habitId, at, options ?? new RecordOptions());
         AddTime(db, habitId, record.Id, seconds);
         return record.Id;
     }
@@ -100,14 +98,23 @@ public static class RecordSeed
     /// <summary>Una pagina di diario, nel giorno dato.</summary>
     public static SeededEntry AddEntry(this RecordumDbContext db, Guid habitId, DateTimeOffset at, DateOnly day, string text)
     {
-        var record = Record(habitId, at, new RecordOptions());
+        var record = Record(db, habitId, at, new RecordOptions());
+        // Dove la scrive l'app: nel testo senza nome, o in uno tolto se l'abitudine non è un diario.
+        var place = Elements(db, e => e.HabitNodeId == habitId && e.Kind == ElementKind.Text && e.Name == null).FirstOrDefault();
+        if (place is null) db.Elements.Add(place = new Element { Id = Guid.NewGuid(), HabitNodeId = habitId, Kind = ElementKind.Text, RemovedAt = DateTime.UnixEpoch });
+        return new SeededEntry(AddText(db, record, place.Id, text, day), record.Id);
+    }
+
+    /// <summary>Il testo di un elemento; senza elemento, la nota della registrazione.</summary>
+    private static Guid AddText(RecordumDbContext db, Completion record, Guid? elementId, string text, DateOnly? day = null)
+    {
         var note = new Note
         {
-            Id = Guid.NewGuid(), HabitNodeId = habitId, Category = NoteCategory.Diario, CompletionId = record.Id, BodyMd = text, TargetDate = day, CreatedAt = at.UtcDateTime,
+            Id = elementId is { } element ? RecordIds.ForText(record.Id, null, element) : RecordIds.ForNote(record.Id), HabitNodeId = record.HabitNodeId, CompletionId = record.Id,
+            ElementId = elementId, BodyMd = text, TargetDate = day, CreatedAt = record.CompletedAt,
         };
-        db.Completions.Add(record);
         db.Notes.Add(note);
-        return new SeededEntry(note.Id, record.Id);
+        return note.Id;
     }
 
     /// <summary>Una nota libera.</summary>
@@ -155,16 +162,20 @@ public static class RecordSeed
         return line.Id;
     }
 
-    private static Completion Record(Guid habitId, DateTimeOffset at, RecordOptions options) => new()
+    private static Completion Record(RecordumDbContext db, Guid habitId, DateTimeOffset at, RecordOptions options)
     {
-        Id = options.Id ?? Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(),
-        Notes = options.Note, IsRetroactive = options.Retroactive,
-    };
+        var record = new Completion
+        {
+            Id = options.Id ?? Guid.NewGuid(), HabitNodeId = habitId, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(), IsRetroactive = options.Retroactive,
+        };
+        db.Completions.Add(record);
+        if (options.Note is { } note) AddText(db, record, null, note);
+        return record;
+    }
 
     private static Guid Add(RecordumDbContext db, Guid habitId, DateTimeOffset at, RecordOptions options, (Guid Field, decimal Value)[] values)
     {
-        var record = Record(habitId, at, options);
-        db.Completions.Add(record);
+        var record = Record(db, habitId, at, options);
         foreach (var place in values.GroupBy(v => Field(db, v.Field).BlockId))
         {
             if (place.Key is { } block) AddRound(db, record.Id, block, 0, [.. place]);

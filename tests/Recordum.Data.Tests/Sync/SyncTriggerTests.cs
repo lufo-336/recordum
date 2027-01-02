@@ -11,6 +11,7 @@ using Recordum.Data.Sync;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Data.Tests.Fixtures.Sync;
 using Recordum.Data.Tests.Security;
+using Recordum.TestKit;
 
 namespace Recordum.Data.Tests.Sync;
 
@@ -111,6 +112,30 @@ public sealed class SyncTriggerTests
             ("note_history", Id(history.Id)),
             ("note_tag", $"{Id(note.Id)}|{Id(tag.Id)}|Inline"),
         });
+    }
+
+    /// <summary>Quando è il database a staccare un legame (ON DELETE SET NULL), SQLite non ascolta l'«OR IGNORE» scritto nel trigger: con quello, qui si fermava
+    /// con «UNIQUE constraint failed».</summary>
+    [Fact]
+    public async Task ARowAlreadyEditedCanLoseALinkByItself()
+    {
+        var clock = ClockAt(1_000);
+        await using var fx = new DbFixture(clock);
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            db.AddRecord(HabitRecipe.Done().AddTo(db).Id, clock.UtcNow, new RecordOptions(Note: "prima"));
+            await db.SaveChangesAsync();
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await db.Notes.ExecuteUpdateAsync(u => u.SetProperty(n => n.BodyMd, "dopo"));
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await db.Completions.ExecuteDeleteAsync();
+        }
+
+        await using var read = await fx.Factory.CreateDbContextAsync();
+        var left = await read.Notes.AsNoTracking().SingleAsync();
+        (left.CompletionId, left.BodyMd, left.UpdatedAtMs).Should().Be((null, "dopo", 3_000));
+        var times = await read.SyncFieldMs.AsNoTracking().Where(f => f.Entity == "note").ToDictionaryAsync(f => f.Field, f => f.Ms);
+        times.Should().Contain("body_md", 2_000).And.Contain("habit_node_id", 1_000).And.NotContainKey("completion_id");
     }
 
     [Fact]

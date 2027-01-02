@@ -62,7 +62,7 @@ public class DiaryServiceTests
 
         await using var db = await fx.Factory.CreateDbContextAsync();
         var note = await db.Notes.SingleAsync(n => n.Id == noteId);
-        note.Category.Should().Be(NoteCategory.Diario);
+        note.IsRecordedText.Should().BeTrue();
         note.TargetDate.Should().Be(today);
         note.BodyMd.Should().Be("dear diary");
         note.CompletionId.Should().NotBeNull();

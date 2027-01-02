@@ -16,12 +16,12 @@ public sealed class BridgeMapsTests
     /// <summary>Le sole che viaggiano in un verso: le riempie chi legge, e per salvare non contano.</summary>
     private static readonly string[] OnlyRead = ["Completion.Values"];
 
-    /// <summary>Le sole che la riga non ha più: il cronometro lo dice il contenuto, e quanto è durata una registrazione lo dicono i suoi valori.</summary>
+    /// <summary>Le sole che la riga non ha più: il cronometro lo dice il contenuto, quanto è durata una registrazione lo dicono i suoi valori, la sua nota è una nota.</summary>
     private static readonly string[] OnlyOld =
     [
         "HabitConfig.HasIntegratedTimer", "HabitConfig.TimerMode", "HabitConfig.TimerTargetSeconds", "HabitConfig.TimerAutoPrompt", "HabitConfig.RestTimerSeconds",
         "HabitConfig.SessionBaseTimer", "HabitConfig.SessionCountdownSeconds", "HabitConfig.SessionRepeatCount",
-        "Completion.DurationSeconds", "Completion.StartedAt", "Completion.StartedAtMs", "Completion.EndedAt", "Completion.EndedAtMs",
+        "Completion.Notes", "Completion.DurationSeconds", "Completion.StartedAt", "Completion.StartedAtMs", "Completion.EndedAt", "Completion.EndedAtMs",
     ];
 
     /// <summary>Le sole che nella riga hanno un nome nuovo.</summary>

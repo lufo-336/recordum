@@ -166,7 +166,8 @@ public sealed class BackupService(
         var habits = await db.HabitNodes.IgnoreQueryFilters()
             .CountAsync(x => x.NodeType == Core.Enums.NodeType.Habit && x.DeletedAt == null, ct).ConfigureAwait(false);
         var completions = await db.Completions.CountAsync(ct).ConfigureAwait(false);
-        var notes = await db.Notes.CountAsync(ct).ConfigureAwait(false);
+        // Le note che l'utente riconosce: libere, pagine e testi. Quella di una registrazione sta sulla sua riga.
+        var notes = await db.Notes.CountAsync(n => n.CompletionId == null || n.ElementId != null, ct).ConfigureAwait(false);
         var attachments = await db.Attachments.CountAsync(ct).ConfigureAwait(false);
 
         var pluginSnapshots = plugins.ListActivatedManifests()

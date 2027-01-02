@@ -7,6 +7,7 @@ using Recordum.Core.Backup;
 using Recordum.Data.Backup;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Plugins.Contracts.Manifest;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Backup;
@@ -35,6 +36,31 @@ public class BackupServiceTests
             // Verify temp dir for THIS backup was cleaned up (the ShredDirectory runs in finally)
             // We can't check the global temp dir pattern due to parallel test execution
             result.Manifest.Counts.Should().NotBeNull();
+        }
+        finally { await fixture.DisposeAsync(); }
+    }
+
+    /// <summary>Il riassunto che si legge prima di ripristinare: le note sono quelle che si vedono come note. Quella di una registrazione sta sulla sua riga.</summary>
+    [Fact]
+    public async Task The_summary_counts_the_notes_and_pages_one_sees()
+    {
+        var fixture = await EncryptedDbFixture.SeedAsync();
+        try
+        {
+            var at = new DateTimeOffset(2026, 5, 1, 9, 0, 0, TimeSpan.Zero);
+            async Task<BackupCounts> CountsAsync(string name) =>
+                (await fixture.NewBackupService().CreateAsync(Path.Combine(fixture.Options.BackupsDirectory, name), Pass, new BackupOptions(BackupKind.Manual), default)).Manifest.Counts;
+            var before = await CountsAsync("prima.recbak");
+            await using (var db = await fixture.DbFactory.CreateDbContextAsync())
+            {
+                var diary = HabitRecipe.Written().AddTo(db);
+                db.AddEntry(diary.Id, at, new DateOnly(2026, 5, 1), "pagina");
+                db.AddNote(diary.Id, at, "libera");
+                db.AddRecord(HabitRecipe.Done().AddTo(db).Id, at, new RecordOptions(Note: "di una registrazione"));
+                await db.SaveChangesAsync();
+            }
+
+            (await CountsAsync("dopo.recbak")).Should().Be(before with { Habits = before.Habits + 2, Completions = before.Completions + 2, Notes = before.Notes + 2 });
         }
         finally { await fixture.DisposeAsync(); }
     }

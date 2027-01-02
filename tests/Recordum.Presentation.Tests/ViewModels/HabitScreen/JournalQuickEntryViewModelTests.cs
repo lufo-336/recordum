@@ -301,12 +301,12 @@ public class JournalQuickEntryViewModelTests
         var noteBId = Guid.NewGuid();
         notes.Store[noteAId] = new Note
         {
-            Id = noteAId, HabitNodeId = node.Id, Category = NoteCategory.Diario,
+            Id = noteAId, HabitNodeId = node.Id, CompletionId = Guid.NewGuid(), ElementId = Guid.NewGuid(),
             TargetDate = dayA, BodyMd = "giorno A", CreatedAt = DateTime.UtcNow,
         };
         notes.Store[noteBId] = new Note
         {
-            Id = noteBId, HabitNodeId = node.Id, Category = NoteCategory.Diario,
+            Id = noteBId, HabitNodeId = node.Id, CompletionId = Guid.NewGuid(), ElementId = Guid.NewGuid(),
             TargetDate = dayB, BodyMd = "giorno B", CreatedAt = DateTime.UtcNow,
         };
 

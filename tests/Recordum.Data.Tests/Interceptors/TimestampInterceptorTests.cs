@@ -138,50 +138,29 @@ public class TimestampInterceptorTests : IDisposable
         db.Completions.Add(bareCompletion);
         db.SaveChanges();
         Assert.Null(emptyNote.LastEditedDeviceName);
-        Assert.Null(bareCompletion.LastEditedDeviceName);
         Assert.Equal(0, spy.Reads);
 
         // Added con testo non vuoto: legge e stampa "Fedora".
         var note = new Note { Id = Guid.NewGuid(), HabitNodeId = parent.Id, BodyMd = "v1" };
-        var completion = new Completion
-        {
-            Id = Guid.NewGuid(),
-            HabitNodeId = parent.Id,
-            CompletedAt = _clock.Now.UtcDateTime,
-            CompletedAtMs = _clock.UtcNowMs,
-            Notes = "c1",
-        };
         db.Notes.Add(note);
-        db.Completions.Add(completion);
         db.SaveChanges();
         Assert.Equal("Fedora", note.LastEditedDeviceName);
-        Assert.Equal("Fedora", completion.LastEditedDeviceName);
         Assert.Equal(1, spy.Reads);
 
         // Modifica di altri campi: DeviceIdentity non viene letto, LastEditedDeviceName resta "Fedora".
         spy.DeviceName = "Mac";
         note.IsSensitive = true;
         note.TargetDate = new DateOnly(2026, 5, 14);
-        completion.IsRetroactive = true;
+        bareCompletion.IsRetroactive = true;
         db.SaveChanges();
         Assert.Equal("Fedora", note.LastEditedDeviceName);
-        Assert.Equal("Fedora", completion.LastEditedDeviceName);
         Assert.Equal(1, spy.Reads);
 
-        // Modifica solo di BodyMd: ora aggiorna solo la nota.
+        // Cambia il testo: ora si legge e si stampa.
         note.BodyMd = "v2";
         db.SaveChanges();
         Assert.Equal("Mac", note.LastEditedDeviceName);
-        Assert.Equal("Fedora", completion.LastEditedDeviceName);
         Assert.Equal(2, spy.Reads);
-
-        // Modifica solo di Completion.Notes: ora aggiorna la completion.
-        spy.DeviceName = "Linux";
-        completion.Notes = "c2";
-        db.SaveChanges();
-        Assert.Equal("Linux", completion.LastEditedDeviceName);
-        Assert.Equal("Mac", note.LastEditedDeviceName);
-        Assert.Equal(3, spy.Reads);
     }
 
     [Fact]

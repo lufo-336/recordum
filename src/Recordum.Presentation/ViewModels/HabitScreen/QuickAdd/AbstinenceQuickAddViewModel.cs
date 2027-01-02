@@ -192,7 +192,6 @@ public sealed partial class AbstinenceQuickAddViewModel : QuickAddViewModelBase,
             await _notes.CreateAsync(new Note
             {
                 HabitNodeId = Node.Id,
-                Category = NoteCategory.Veloce,
                 BodyMd = note.Trim(),
                 TargetDate = _day.DayOf(at),
             }, ct).ConfigureAwait(true);

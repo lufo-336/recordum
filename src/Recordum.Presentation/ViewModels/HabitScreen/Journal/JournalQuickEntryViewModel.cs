@@ -496,7 +496,7 @@ public sealed partial class JournalQuickEntryViewModel : ObservableObject
         if (generation != _reloadGeneration) return; // superseded while awaiting the note list
 
         var ofDay = all
-            .Where(n => n.Category == NoteCategory.Diario
+            .Where(n => n.IsRecordedText
                         && NoteAnchor.For(n, _dayBoundary) == day)
             .OrderByDescending(n => n.CreatedAt)
             .ToList();

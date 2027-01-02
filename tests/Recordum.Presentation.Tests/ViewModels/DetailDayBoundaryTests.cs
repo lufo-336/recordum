@@ -111,7 +111,7 @@ public class DetailDayBoundaryTests
         {
             Id = Guid.NewGuid(), HabitNodeId = node.Id, BodyMd = "dopo mezzanotte",
             CreatedAt = LateOn18.UtcDateTime, UpdatedAtMs = LateOn18.ToUnixTimeMilliseconds(),
-            TargetDate = null, Category = NoteCategory.Veloce,
+            TargetDate = null,
         };
         notes.Store[note.Id] = note;
         var sut = BuildNotes(notes, new FakeClock(LateOn18, Plus2));

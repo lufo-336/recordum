@@ -123,7 +123,9 @@ public sealed class ExportContentTests
         var meal = Habit("Pranzo", HabitType.Counter);
         var what = Metric(meal, "Che cosa", ElementKind.Text);
         await AddAsync(fx, At(12, 1), meal, what);
-        await AddAsync(fx, At(12, 20), Record(meal, At(12, 20), new CompletionValue { Id = Guid.NewGuid(), ElementId = what.Id, ValueText = "riso" }));
+        var record = Record(meal, At(12, 20));
+        record.Texts.Add(new Note { Id = Guid.NewGuid(), HabitNodeId = meal.Id, ElementId = what.Id, BodyMd = "riso" });
+        await AddAsync(fx, At(12, 20), record);
 
         var value = (await ExportOneAsync(fx, meal)).Completions.Single().Values.Should().ContainSingle().Subject;
 
@@ -170,7 +172,7 @@ public sealed class ExportContentTests
         var pill = Habit("Pastiglia", HabitType.Action);
         await AddAsync(fx, At(12, 1), pill);
         var record = Record(pill, At(12, 20));
-        record.Notes = "a stomaco vuoto";
+        record.Texts.Add(new Note { Id = Guid.NewGuid(), HabitNodeId = record.HabitNodeId, BodyMd = "a stomaco vuoto" });
         await AddAsync(fx, At(12, 20), record);
 
         (await ExportOneAsync(fx, pill)).Completions.Single().Note.Should().Be("a stomaco vuoto");
@@ -403,7 +405,7 @@ public sealed class ExportContentTests
         await using var fx = NewDb();
         var run = Habit("Corsa", HabitType.Action);
         var record = Record(run, At(12, 20));
-        record.Notes = "litigato con Anna";
+        record.Texts.Add(new Note { Id = Guid.NewGuid(), HabitNodeId = record.HabitNodeId, BodyMd = "litigato con Anna" });
         await AddAsync(fx, At(12, 1), run);
         await AddAsync(fx, At(12, 20), record);
 

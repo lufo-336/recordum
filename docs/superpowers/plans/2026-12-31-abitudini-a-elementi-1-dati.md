@@ -386,6 +386,8 @@ mezzo.
 
 ### Task 12. Il testo sta solo nelle note (Claude)
 
+- [x] Fatto 2027-01-02 (Claude): `NoteRows`, `RecordingRows.SettleAsync`, `completion_round_id` ed `element_id` sulle note, niente più `category`, `completions.notes`, `value_text` — verifica: 28 rotture su 28 viste dalle prove, suite intera (restano i 5 rossi che il Mac aveva già), PNG uguali tranne le date del giorno. Le prove nuove hanno trovato un difetto vecchio nei trigger di «Unisci» (un legame staccato dal database su una riga già modificata dava errore): corretto.
+
 **File.** `Note`, `NoteConfiguration`, `Completion` (via `notes`), `DiaryService`, `NoteService`, `Bridge/DiaryBridge.cs`, `TimestampInterceptor`,
 `SyncService.cs:698`, `SyncMerger.cs:620`, `ExportQueryService.cs:258`, i 5 punti di Presentation che usano `NoteCategory`,
 `CompletionRowViewModel:152`; il giro del §4.
@@ -393,10 +395,10 @@ mezzo.
 **Regola.** Una nota è un testo registrato solo se ha **sia** `completion_id` **sia** `element_id`; col solo `completion_id` è la nota di quella
 registrazione; senza, è libera. `RecordingValue` prende `string? Text`.
 
-- [ ] Prove rosse: una pagina di diario è una registrazione col testo nell'elemento Testo, con foto, tag e versioni; cancellarla toglie tutto; la nota
+- [x] Prove rosse: una pagina di diario è una registrazione col testo nell'elemento Testo, con foto, tag e versioni; cancellarla toglie tutto; la nota
   di una registrazione si vede una volta sola, non due (riga e colonna Note).
-- [ ] Prova rossa: cancellare una registrazione mentre la sua nota è stata cambiata altrove lascia la nota libera, non la perde.
-- [ ] Implementa, giro della fetta, `suite.py`, confronto dei PNG, commit.
+- [x] Prova rossa: cancellare una registrazione mentre la sua nota è stata cambiata altrove lascia la nota libera, non la perde.
+- [x] Implementa, giro della fetta, `suite.py`, confronto dei PNG, commit.
 
 **Trappole.** `attachment` → `note` è Restrict: prima le foto, poi la nota. Da qui «un elemento ha valori» vuol dire anche **testi**: un Testo con
 pagine scritte non si cancella davvero. Il blocco di conflitto di «Unisci» ora vive solo in `note.body_md`: le «voci da sistemare» delle registrazioni

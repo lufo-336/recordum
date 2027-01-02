@@ -5,7 +5,7 @@ using Recordum.Core.Models;
 namespace Recordum.Presentation.Tests.Fixtures;
 
 /// <summary>In-memory IDiaryService for VM tests. Models the note↔completion pair: SaveEntryAsync
-/// stores a Diario note + a paired completion; DeleteEntryAsync removes both by either id.</summary>
+/// stores a completion + the note with its text; DeleteEntryAsync removes both by either id.</summary>
 public sealed class FakeDiaryService : IDiaryService
 {
     private readonly FakeNoteService? _notes;
@@ -69,7 +69,7 @@ public sealed class FakeDiaryService : IDiaryService
             Id = noteId,
             HabitNodeId = habitNodeId,
             BodyMd = text,
-            Category = NoteCategory.Diario,
+            ElementId = Guid.NewGuid(),
             TargetDate = day,
             CompletionId = completionId,
             CreatedAt = day.ToDateTime(TimeOnly.MinValue),

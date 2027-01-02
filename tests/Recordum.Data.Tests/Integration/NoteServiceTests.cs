@@ -25,7 +25,7 @@ public class NoteServiceTests
     private static NoteService NewService(DbFixture fx, out RecordingEventBus bus)
     {
         bus = new RecordingEventBus();
-        return new NoteService(fx.Factory, fx.Clock, NullLogger<NoteService>.Instance, bus, fx.ResetTimes);
+        return new NoteService(fx.Factory, NullLogger<NoteService>.Instance, bus, fx.ResetTimes);
     }
 
     /// <summary>A12. L'ancora di una nota — data dichiarata, altrimenti giorno di creazione — si

@@ -18,12 +18,12 @@ public sealed class TextConflictTests
     private static readonly Guid H = new("33333333-0000-0000-0000-000000000001");
     private static readonly Guid N = new("33333333-0000-0000-0000-000000000002");
     private static readonly Guid C = new("33333333-0000-0000-0000-000000000003");
+    private static readonly Guid NoteOfC = new("33333333-0000-0000-0000-000000000004");
 
     private static Note QuickNote(Guid id, Guid habit, string body, DateOnly? day = null) => new()
     {
         Id = id,
         HabitNodeId = habit,
-        Category = NoteCategory.Veloce,
         TargetDate = day ?? new DateOnly(2026, 11, 22),
         BodyMd = body,
     };
@@ -347,7 +347,6 @@ public sealed class TextConflictTests
             var rescued = notes[0];
             rescued.Id.Should().NotBe(N);
             rescued.HabitNodeId.Should().Be(H);
-            rescued.Category.Should().Be(NoteCategory.Veloce);
             rescued.TargetDate.Should().Be(day);
             rescued.BodyMd.Should().Be("— b · 2026-11-22 21:40 —\nimportant unsaved words");
         }
@@ -626,40 +625,6 @@ public sealed class TextConflictTests
     }
 
     [Fact]
-    public async Task DeletedCompletionKeepsItsEditedNotes()
-    {
-        await using var a = new SyncDevice("a");
-        await using var b = new SyncDevice("b");
-        await a.EditAsync(100, db =>
-        {
-            db.HabitNodes.Add(Habit(H, "Run"));
-            db.Completions.Add(Done(C, H));
-        });
-        await b.MergeAsync(await a.WriteFileAsync());
-        await a.MergeAsync(await b.WriteFileAsync());
-
-        await b.EditAsync(200, async db => (await db.Completions.SingleAsync(x => x.Id == C)).Notes = "felt great");
-        await a.EditAsync(300, db => db.Completions.Where(x => x.Id == C).ExecuteDeleteAsync());
-        var fa = await a.WriteFileAsync();
-        var fb = await b.WriteFileAsync();
-        await a.MergeAsync(fb);
-        await b.MergeAsync(fa);
-
-        var completedAt = Done(C, H).CompletedAt;
-        foreach (var d in new[] { a, b })
-        {
-            (await d.QueryAsync(db => db.Completions.CountAsync())).Should().Be(0);
-            var rescued = (await d.QueryAsync(db => db.Notes.AsNoTracking().ToListAsync())).Should().ContainSingle().Subject;
-            rescued.HabitNodeId.Should().Be(H);
-            rescued.Category.Should().Be(NoteCategory.Veloce);
-            rescued.TargetDate.Should().BeNull();
-            rescued.CreatedAt.Should().Be(completedAt, "the same day as the completion");
-            rescued.BodyMd.Should().Be("— b · 1970-01-01 00:00 —\nfelt great");
-        }
-        (await a.CanonicalDumpAsync()).Should().Be(await b.CanonicalDumpAsync());
-    }
-
-    [Fact]
     public async Task RescuedNoteDeletedStaysDeleted()
     {
         await using var a = new SyncDevice("a");
@@ -697,6 +662,7 @@ public sealed class TextConflictTests
             db.HabitNodes.Add(Habit(H, "Run"));
             db.Notes.Add(QuickNote(N, H, "note base"));
             db.Completions.Add(Done(C, H));
+            db.Notes.Add(new Note { Id = NoteOfC, HabitNodeId = H, CompletionId = C, BodyMd = "comp base" });
         });
         await b.MergeAsync(await a.WriteFileAsync());
 
@@ -704,13 +670,13 @@ public sealed class TextConflictTests
         {
             (await db.HabitNodes.SingleAsync(h => h.Id == H)).Name = "Run A";
             (await db.Notes.SingleAsync(n => n.Id == N)).BodyMd = "note A";
-            (await db.Completions.SingleAsync(c => c.Id == C)).Notes = "comp A";
+            (await db.Notes.SingleAsync(n => n.Id == NoteOfC)).BodyMd = "comp A";
         });
         await b.EditAsync(300, async db =>
         {
             (await db.HabitNodes.SingleAsync(h => h.Id == H)).Name = "Run B";
             (await db.Notes.SingleAsync(n => n.Id == N)).BodyMd = "note B";
-            (await db.Completions.SingleAsync(c => c.Id == C)).Notes = "comp B";
+            (await db.Notes.SingleAsync(n => n.Id == NoteOfC)).BodyMd = "comp B";
         });
 
         var fa = await a.WriteFileAsync();
@@ -772,45 +738,30 @@ public sealed class TextConflictTests
     public async Task SalvageOfARowWithMissingFieldsKeepsTheText()
     {
         const long deleteNoteMs = 300_000;
-        const long deleteCompMs = 400_000;
         await using var a = new SyncDevice("a");
         await using var b = new SyncDevice("b");
         await a.EditAsync(100, db =>
         {
             db.HabitNodes.Add(Habit(H, "Journal"));
             db.Notes.Add(QuickNote(N, H, "initial"));
-            db.Completions.Add(Done(C, H));
         });
         await b.MergeAsync(await a.WriteFileAsync());
         await a.MergeAsync(await b.WriteFileAsync());
 
         await b.EditAsync(200_000, async db => (await db.Notes.SingleAsync(n => n.Id == N)).BodyMd = "note from older minor");
-        await b.EditAsync(250_000, async db => (await db.Completions.SingleAsync(c => c.Id == C)).Notes = "comp from older minor");
         await a.EditAsync(deleteNoteMs, db => db.Notes.Where(n => n.Id == N).ExecuteDeleteAsync());
-        await a.EditAsync(deleteCompMs, db => db.Completions.Where(c => c.Id == C).ExecuteDeleteAsync());
 
         var zip = StripFields(await b.WriteZipAsync(), "data/note.jsonl", ["target_date", "is_sensitive", "created_at", "last_edited_device_name"]);
-        zip = StripFields(zip, "data/completion.jsonl", ["completed_at", "last_edited_device_name"]);
 
         var report = await a.MergeAsync(await SyncDevice.SealAsync(zip));
 
-        report.Rescued.Should().Be(2);
-        var rescuedNotes = await a.QueryAsync(db => db.Notes.AsNoTracking().OrderBy(n => n.CreatedAt).ToListAsync());
-        rescuedNotes.Should().HaveCount(2);
-
-        var fromNote = rescuedNotes[0];
+        report.Rescued.Should().Be(1);
+        var fromNote = (await a.QueryAsync(db => db.Notes.AsNoTracking().ToListAsync())).Should().ContainSingle().Subject;
         fromNote.BodyMd.Should().Be("— ? · 1970-01-01 00:03 —\nnote from older minor");
         fromNote.TargetDate.Should().BeNull();
         fromNote.IsSensitive.Should().BeFalse();
         fromNote.LastEditedDeviceName.Should().BeNull();
         fromNote.CreatedAt.Should().Be(DateTimeOffset.FromUnixTimeMilliseconds(deleteNoteMs).UtcDateTime);
-
-        var fromComp = rescuedNotes[1];
-        fromComp.BodyMd.Should().Be("— ? · 1970-01-01 00:04 —\ncomp from older minor");
-        fromComp.TargetDate.Should().BeNull();
-        fromComp.IsSensitive.Should().BeFalse();
-        fromComp.LastEditedDeviceName.Should().BeNull();
-        fromComp.CreatedAt.Should().Be(DateTimeOffset.FromUnixTimeMilliseconds(deleteCompMs).UtcDateTime);
 
         static byte[] StripFields(byte[] zipBytes, string entryName, string[] fields)
         {

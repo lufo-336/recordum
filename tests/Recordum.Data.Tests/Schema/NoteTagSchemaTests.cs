@@ -14,7 +14,7 @@ public sealed class NoteTagSchemaTests
     private static async Task<(Guid Habit, Guid Note, Guid TagA, Guid TagB)> SeedAsync(DbFixture fx)
     {
         var habit = new HabitNode { Id = Guid.NewGuid(), NodeType = NodeType.Habit, HabitType = HabitType.Action, Name = "h" };
-        var note = new Note { Id = Guid.NewGuid(), HabitNodeId = habit.Id, BodyMd = "n", Category = NoteCategory.Diario };
+        var note = new Note { Id = Guid.NewGuid(), HabitNodeId = habit.Id, BodyMd = "n" };
         var a = new Tag { Id = Guid.NewGuid(), Name = "a" };
         var b = new Tag { Id = Guid.NewGuid(), Name = "b" };
         await using var db = await fx.Factory.CreateDbContextAsync();

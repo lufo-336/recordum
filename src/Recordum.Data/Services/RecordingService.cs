@@ -28,20 +28,21 @@ public sealed class RecordingService(IDbContextFactory<RecordumDbContext> dbFact
     {
         ArgumentNullException.ThrowIfNull(recording);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        if (await db.Completions.Include(c => c.Values).Include(c => c.Rounds).FirstOrDefaultAsync(c => c.Id == id, ct) is not { } row) return;
+        if (await RecordingRows.Whole(db).FirstOrDefaultAsync(c => c.Id == id, ct) is not { } row) return;
         if (row.HabitNodeId != recording.HabitId) throw new ArgumentException("Una registrazione non passa a un'altra abitudine.", nameof(recording));
         await WriteAsync(db, row, recording, ct);
         eventBus.Publish(new CompletionUpdatedPayload(row.Id, row.HabitNodeId, row.CompletedAt));
     }
 
-    private static async Task WriteAsync(RecordumDbContext db, Completion row, Recording recording, CancellationToken ct)
+    private async Task WriteAsync(RecordumDbContext db, Completion row, Recording recording, CancellationToken ct)
     {
         // L'istante ha anche i decimi di millisecondo: se non cambia, non si arrotonda.
         if (row.CompletedAtMs != recording.At.ToUnixTimeMilliseconds()) (row.CompletedAt, row.CompletedAtMs) = (recording.At.UtcDateTime, recording.At.ToUnixTimeMilliseconds());
         row.IsRetroactive = recording.IsRetroactive;
         row.Label = string.IsNullOrWhiteSpace(recording.Label) ? null : recording.Label.Trim();
-        RecordingRows.Put(db, await ContentRows.LoadAsync(db, [row.HabitNodeId], ct), row, recording.Values, recording.Rounds);
-        RecordingRows.Touch(db, row);
+        await RecordingRows.PutAsync(db, await ContentRows.LoadAsync(db, [row.HabitNodeId], ct), row, recording.Values, recording.Rounds, ct);
+        await RecordingRows.PutNoteAsync(db, row, recording.Note, ct);
+        await RecordingRows.SettleAsync(db, row, resetTimes, ct);
         await db.SaveChangesAsync(ct);
     }
 
@@ -49,7 +50,7 @@ public sealed class RecordingService(IDbContextFactory<RecordumDbContext> dbFact
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         if (await db.Completions.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct) is not { } row) return;
-        await db.Completions.Where(c => c.Id == id).ExecuteDeleteAsync(ct);
+        await RecordingRows.DeleteAsync(db, id, ct);
         eventBus.Publish(new CompletionDeletedPayload(row.Id, row.HabitNodeId, row.CompletedAt));
     }
 
@@ -71,12 +72,14 @@ public sealed class RecordingService(IDbContextFactory<RecordumDbContext> dbFact
     }
 
     private static IQueryable<Completion> Whole(RecordumDbContext db) =>
-        db.Completions.AsNoTracking().AsSplitQuery().Include(c => c.Rounds).Include(c => c.Values).ThenInclude(v => v.Element);
+        RecordingRows.Whole(db).AsNoTracking().Include(c => c.Values).ThenInclude(v => v.Element).Include(c => c.Texts).ThenInclude(n => n.Element);
 
     private static SavedRecording Read(Completion row)
     {
-        row.Values = [.. row.Values.OrderBy(v => v.Element.SortOrder).ThenBy(v => v.ElementId)];
         var (loose, rounds) = RecordingRows.Read(row);
-        return new SavedRecording(row.Id, new Recording(row.HabitNodeId, DateTimeOffset.FromUnixTimeMilliseconds(row.CompletedAtMs), row.IsRetroactive, row.Label, loose, rounds));
+        return new SavedRecording(row.Id, new Recording(row.HabitNodeId, DateTimeOffset.FromUnixTimeMilliseconds(row.CompletedAtMs), row.IsRetroactive, row.Label, loose, rounds)
+        {
+            Note = row.Texts.Find(n => n.ElementId is null)?.BodyMd,
+        });
     }
 }

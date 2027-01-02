@@ -245,12 +245,13 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
         var completionId = Guid.NewGuid();
         await using var db = await provider.GetRequiredService<IDbContextFactory<Recordum.Data.RecordumDbContext>>().CreateDbContextAsync();
         db.HabitNodes.Add(new Recordum.Core.Models.HabitNode { Id = habitId, NodeType = Recordum.Core.Enums.NodeType.Habit, HabitType = Recordum.Core.Bridge.HabitType.Journal, Name = "j" });
-        db.Completions.Add(new Recordum.Core.Models.Completion { Id = completionId, HabitNodeId = habitId, CompletedAt = DateTime.UnixEpoch, CompletedAtMs = 0, Notes = "testo" });
+        db.Completions.Add(new Recordum.Core.Models.Completion { Id = completionId, HabitNodeId = habitId, CompletedAt = DateTime.UnixEpoch, CompletedAtMs = 0 });
+        db.Notes.Add(new Recordum.Core.Models.Note { Id = Guid.NewGuid(), HabitNodeId = habitId, BodyMd = "testo" });
         await db.SaveChangesAsync();
 
         var saved = await db.Completions.AsNoTracking().SingleAsync(c => c.Id == completionId);
         Assert.True(saved.UpdatedAtMs > 0);
-        Assert.Null(saved.LastEditedDeviceName); // nessuna identità creata: sync_meta è vuota
+        Assert.Null((await db.Notes.AsNoTracking().SingleAsync()).LastEditedDeviceName); // nessuna identità creata: sync_meta è vuota
         Assert.Same(provider.GetRequiredService<IDeviceIdentity>(), provider.GetRequiredService<Recordum.Data.Sync.DeviceIdentity>());
     }
 

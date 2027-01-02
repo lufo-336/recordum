@@ -16,6 +16,7 @@ using Recordum.Data.Sync;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Data.Tests.Fixtures.Sync;
 using Recordum.Plugins.Contracts.Events;
+using Recordum.TestKit;
 
 namespace Recordum.Data.Tests.Sync;
 
@@ -1432,7 +1433,6 @@ public sealed class SyncServiceTests : IDisposable
             {
                 Id = N1,
                 HabitNodeId = H1,
-                Category = NoteCategory.Veloce,
                 TargetDate = day,
                 BodyMd = "testa\n\n— Telefono · 2026-11-20 10:00 —\nprima copia molto lunga\n\n— Tablet · 2026-11-20 11:00 —\nseconda copia",
             });
@@ -1461,15 +1461,9 @@ public sealed class SyncServiceTests : IDisposable
         var longBody = new string('x', 90);
         await a.EditAsync(beforeResetMs, db =>
         {
-            db.HabitNodes.Add(NewHabit(H1, "Diario"));
-            db.Notes.Add(new Note
-            {
-                Id = N1,
-                HabitNodeId = H1,
-                Category = NoteCategory.Diario,
-                TargetDate = null,
-                BodyMd = $"oggi\n\n— Telefono · 2026-11-19 22:15 —\n{longBody}",
-            });
+            var diary = HabitRecipe.Written().WithId(H1).AddTo(db);
+            var (page, _) = db.AddEntry(diary.Id, a.Clock.UtcNow, default, $"oggi\n\n— Telefono · 2026-11-19 22:15 —\n{longBody}");
+            db.Notes.Local.Single(n => n.Id == page).TargetDate = null;
         });
 
         var items = await a.Service.ListItemsToFixAsync(CancellationToken.None);
@@ -1496,7 +1490,7 @@ public sealed class SyncServiceTests : IDisposable
                 HabitNodeId = H1,
                 CompletedAt = new DateTime(2026, 11, 21, 18, 0, 0, DateTimeKind.Utc),
                 CompletedAtMs = completedMs,
-                Notes = "vincitore\n\n— Laptop · 2026-11-21 17:45 —\nnota persa",
+                Texts = [new Note { Id = N1, HabitNodeId = H1, BodyMd = "vincitore\n\n— Laptop · 2026-11-21 17:45 —\nnota persa" }],
             });
         });
 
@@ -1616,7 +1610,6 @@ public sealed class SyncServiceTests : IDisposable
             {
                 Id = N1,
                 HabitNodeId = H1,
-                Category = NoteCategory.Veloce,
                 TargetDate = new DateOnly(2026, 11, 19),
                 BodyMd = "testa\n\n— A · 2026-11-19 10:00 —\nuno\n\n— B · 2026-11-19 11:00 —\ndue",
             });

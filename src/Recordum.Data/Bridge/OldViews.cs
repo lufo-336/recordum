@@ -48,6 +48,12 @@ internal sealed class OldViews(ContentRows rows, IReadOnlyDictionary<Guid, Habit
         .. rows.Blocks(habitNodeId).Where(IsIntervals).SelectMany(l => l.Block.Elements).Select(e => e.Id),
     ];
 
+    /// <summary>I testi che per le schermate di oggi sono il valore di un campo, anche se tolti. Gli altri sono pagine di diario, e si leggono come note.</summary>
+    public HashSet<Guid> TextFields(Guid habitNodeId) => types.GetValueOrDefault(habitNodeId) == HabitType.Journal ? [] :
+    [
+        .. rows.Loose(habitNodeId).Concat(rows.Blocks(habitNodeId).SelectMany(l => l.Block.Elements)).Where(e => e is { Kind: ElementKind.Text, Name: not null }).Select(e => e.Id),
+    ];
+
     /// <summary>I blocchi i cui giri si contano, ognuno una volta. Gli intervalli di una sessione no: la volta è la sessione.</summary>
     public HashSet<Guid> SetBlocks(Guid habitNodeId) => [.. rows.Blocks(habitNodeId).Where(l => !IsIntervals(l)).Select(l => l.BlockId)];
 

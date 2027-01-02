@@ -33,7 +33,6 @@ public static class SyncSeed
     public static readonly Guid CompletionRoundId = new("ABCDEF01-0000-0000-0000-000000000015");
     public static readonly Guid CompletionValueId = new("ABCDEF01-0000-0000-0000-000000000016");
     public static readonly Guid TimeValueId = new("ABCDEF01-0000-0000-0000-000000000116");
-    public static readonly Guid TextValueId = new("ABCDEF01-0000-0000-0000-000000000216");
     public static readonly Guid NoteId = new("ABCDEF01-0000-0000-0000-000000000017");
     public static readonly Guid NoteHistoryId = new("ABCDEF01-0000-0000-0000-000000000018");
     public static readonly Guid AttachmentId = new("ABCDEF01-0000-0000-0000-000000000019");
@@ -335,8 +334,6 @@ public static class SyncSeed
             CompletedAtMs = t1Ms,
             Label = "Dawn row",
             IsRetroactive = true,
-            Notes = "Felt strong on the third interval.",
-            LastEditedDeviceName = "Fedora Studio",
             UpdatedAtMs = t1Ms,
         });
 
@@ -364,7 +361,6 @@ public static class SyncSeed
             PausedSeconds = 8,
             UpdatedAtMs = t1Ms,
         });
-        db.CompletionValues.Add(new CompletionValue { Id = TextValueId, CompletionId = CompletionId, ElementId = ElementId, ValueText = " negative split ", UpdatedAtMs = t1Ms });
 
         // 19. note
         db.Notes.Add(new Note
@@ -372,7 +368,8 @@ public static class SyncSeed
             Id = NoteId,
             HabitNodeId = HabitNodeId,
             CompletionId = CompletionId,
-            Category = NoteCategory.Diario,
+            CompletionRoundId = CompletionRoundId,
+            ElementId = ElementId,
             TargetDate = new DateOnly(2026, 2, 10),
             BodyMd = "# Rowing Log\n steady cadence at 26 spm.",
             IsSensitive = true,

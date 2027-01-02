@@ -43,10 +43,10 @@ public sealed partial class NotesViewModel : ObservableObject, IDisposable
     // Su un diario le note di prima si mostrano, non se ne creano di nuove.
     [ObservableProperty] private bool _isReadOnlyLegacy;
 
-    // Su un diario le voci sono Note anche loro (categoria Diario): qui farebbero doppione, e cancellarle da questa colonna
-    // lascerebbe orfana la registrazione accoppiata. Si elencano solo le note libere.
+    // Su un diario le voci sono Note anche loro: qui farebbero doppione, e cancellarle da questa colonna
+    // lascerebbe una registrazione senza testo. Si elencano solo le note libere.
     private List<Note> Listed(IReadOnlyList<Note> list) =>
-        IsReadOnlyLegacy ? list.Where(n => n.Category == NoteCategory.Veloce).ToList() : list.ToList();
+        IsReadOnlyLegacy ? list.Where(n => !n.IsRecordedText).ToList() : list.ToList();
 
     // ---- lightbox (view-only state, flat on this VM — mirrors IsShowingHistory/IsConfirmingDelete
     // rather than a child VM, matching this file's existing style) ----

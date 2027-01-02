@@ -48,7 +48,9 @@ public sealed partial class CompletionService(
         if (draft.Id == Guid.Empty) draft.Id = Guid.NewGuid();
         var row = draft.ToRow();
         db.Completions.Add(row);
-        RecordingRows.Put(db, content, row, loose, rounds);
+        await RecordingRows.PutAsync(db, content, row, loose, rounds, ct);
+        await RecordingRows.PutNoteAsync(db, row, draft.Notes, ct);
+        await RecordingRows.SettleAsync(db, row, resetTimes, ct);
         await db.SaveChangesAsync(ct);
         row.CopyTo(draft);
         foreach (var value in values) value.CompletionId = row.Id;
@@ -65,10 +67,8 @@ public sealed partial class CompletionService(
         var place = bridge.TimePlace(interval);
         if (place is null)
         {
-            // Le sessioni sono state tolte mentre una era in corso: il tempo si tiene, la pagina non cambia.
-            place = new Element { Id = Guid.NewGuid(), HabitNodeId = habitNodeId, Kind = ElementKind.Time, RemovedAt = clock.UtcNow.UtcDateTime };
-            db.Elements.Add(place);
-            content = new ContentRows([.. content.Loose(habitNodeId), place], content.Blocks(habitNodeId));
+            place = bridge.AddAside(db, clock, ElementKind.Time);
+            content = content.With(place);
         }
 
         if (place.BlockId is not { } block) loose.Add(time(place.Id));
@@ -110,10 +110,11 @@ public sealed partial class CompletionService(
             var row = draft.ToRow();
             row.Id = i == 0 && draft.Id != Guid.Empty ? draft.Id : Guid.NewGuid();
             row.Label = label;
-            if (i > 0) row.Notes = null;
             if (parts.Count > 1) (row.CompletedAt, row.CompletedAtMs) = (DateTimeOffset.FromUnixTimeMilliseconds(first + i).UtcDateTime, first + i);
             db.Completions.Add(row);
-            RecordingRows.Put(db, bridge.Content, row, loose, rounds);
+            await RecordingRows.PutAsync(db, bridge.Content, row, loose, rounds, ct);
+            if (i == 0) await RecordingRows.PutNoteAsync(db, row, draft.Notes, ct);
+            await RecordingRows.SettleAsync(db, row, resetTimes, ct);
             rows.Add(row);
         }
         await db.SaveChangesAsync(ct);
@@ -141,13 +142,15 @@ public sealed partial class CompletionService(
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var c = await db.Completions.Include(x => x.Values).Include(x => x.Rounds).FirstOrDefaultAsync(x => x.Id == id, ct);
+        var c = await RecordingRows.Whole(db).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return;
         var old = (await BridgeAsync(db, c.HabitNodeId, ct)).ToOld(c);
         var times = (old.DurationSeconds, old.StartedAtMs, old.EndedAtMs);
         mutate(old);
         if (times != (old.DurationSeconds, old.StartedAtMs, old.EndedAtMs)) throw new NotSupportedException($"La durata si corregge con {nameof(CorrectSessionAsync)}.");
         old.CopyTo(c);
+        await RecordingRows.PutNoteAsync(db, c, old.Notes, ct);
+        await RecordingRows.SettleAsync(db, c, resetTimes, ct);
         await db.SaveChangesAsync(ct);
         eventBus.Publish(new CompletionUpdatedPayload(c.Id, c.HabitNodeId, c.CompletedAt));
     }
@@ -159,7 +162,7 @@ public sealed partial class CompletionService(
         if (durationSeconds is null && newTime is null) return;
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var c = await db.Completions.Include(x => x.Values).Include(x => x.Rounds).FirstOrDefaultAsync(x => x.Id == completionId, ct);
+        var c = await RecordingRows.Whole(db).FirstOrDefaultAsync(x => x.Id == completionId, ct);
         if (c is null) return;
 
         var boundary = await resetTimes.GetDayBoundaryAsync(c.HabitNodeId, ct).ConfigureAwait(false);
@@ -186,7 +189,7 @@ public sealed partial class CompletionService(
         if (durationSeconds is { } total && times.Count == 0)
         {
             var (loose, rounds) = RecordingRows.Read(c);
-            RecordingRows.Put(db, PlaceTime(db, bridge, c.HabitNodeId, 0, id => new RecordingValue(id, Seconds: total), loose, rounds), c, loose, rounds);
+            await RecordingRows.PutAsync(db, PlaceTime(db, bridge, c.HabitNodeId, 0, id => new RecordingValue(id, Seconds: total), loose, rounds), c, loose, rounds, ct);
         }
         else if (durationSeconds is { } newDuration)
         {
@@ -261,16 +264,14 @@ public sealed partial class CompletionService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var c = await db.Completions.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return;
-        await db.Completions.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+        await RecordingRows.DeleteAsync(db, id, ct);
         eventBus.Publish(new CompletionDeletedPayload(c.Id, c.HabitNodeId, c.CompletedAt));
     }
 
     public async ValueTask<Old.Completion?> GetAsync(Guid id, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var row = await db.Completions
-            .Include(c => c.Values)
-            .Include(c => c.Rounds)
+        var row = await RecordingRows.Whole(db)
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == id, ct);
         return row is null ? null : (await BridgeAsync(db, row.HabitNodeId, ct)).ToOld(row);
@@ -303,9 +304,11 @@ public sealed partial class CompletionService(
             ? await ordered.Take(n).ToListAsync(ct)
             : await ordered.ToListAsync(ct);
         var bridge = await BridgeAsync(db, habitNodeId, ct);
+        // A parte: insieme ai valori farebbero una riga per ogni coppia.
+        var texts = (await bridge.Carried(db.Notes.AsNoTracking().Where(n => n.HabitNodeId == habitNodeId)).Where(n => q.Any(c => c.Id == n.CompletionId)).ToListAsync(ct)).ToLookup(n => n.CompletionId!.Value);
+        foreach (var row in rows) row.Texts.AddRange(texts[row.Id]);
         if (bridge.Content.Blocks(habitNodeId).Any())
         {
-            // A parte: insieme ai valori farebbero una riga per ogni coppia.
             var rounds = (await db.CompletionRounds.AsNoTracking().Where(r => q.Any(c => c.Id == r.CompletionId)).ToListAsync(ct)).ToLookup(r => r.CompletionId);
             foreach (var row in rows) row.Rounds.AddRange(rounds[row.Id]);
         }
@@ -442,9 +445,7 @@ public sealed partial class CompletionService(
                         $"{type} completion requires at least one CompletionValue");
                 break;
             case HabitType.Journal:
-                if (string.IsNullOrWhiteSpace(c.Notes))
-                    throw new InvalidCompletionForHabitTypeException(c.HabitNodeId, type, "Journal completion requires Notes");
-                break;
+                throw new InvalidCompletionForHabitTypeException(c.HabitNodeId, type, $"A diary page is written by {nameof(IDiaryService)}");
         }
     }
 }

@@ -81,10 +81,7 @@ public sealed partial class PurgeService(
         // can be deleted in a single bulk statement without ordering by depth.
         await db.Database.ExecuteSqlRawAsync("PRAGMA defer_foreign_keys = ON;", ct);
 
-        await db.Attachments
-            .Where(a => db.Notes.Any(n => n.Id == a.NoteId && subtree.Contains(n.HabitNodeId)))
-            .ExecuteDeleteAsync(ct);
-        await db.Notes.Where(n => subtree.Contains(n.HabitNodeId)).ExecuteDeleteAsync(ct);
+        await NoteRows.DeleteAsync(db, db.Notes.Where(n => subtree.Contains(n.HabitNodeId)), ct);
         await db.CompletionValues
             .Where(v => db.Completions.Any(c => c.Id == v.CompletionId && subtree.Contains(c.HabitNodeId)))
             .ExecuteDeleteAsync(ct);

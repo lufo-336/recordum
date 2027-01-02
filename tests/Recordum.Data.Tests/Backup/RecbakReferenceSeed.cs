@@ -3,6 +3,7 @@ using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Recordings;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.TestKit;
 
@@ -39,7 +40,7 @@ public static class RecbakReferenceSeed
             new HabitNode { Id = DiaryId, NodeType = NodeType.Habit, HabitType = HabitType.Journal, Name = "Diary", Color = "#6A1B9A" });
         await db.SaveChangesAsync();
         db.Completions.AddRange(
-            new Completion { Id = RunDone1, HabitNodeId = RunId, CompletedAt = Noon1, CompletedAtMs = new DateTimeOffset(Noon1).ToUnixTimeMilliseconds(), Notes = RunNotes },
+            new Completion { Id = RunDone1, HabitNodeId = RunId, CompletedAt = Noon1, CompletedAtMs = new DateTimeOffset(Noon1).ToUnixTimeMilliseconds(), Texts = [new Note { Id = RecordIds.ForNote(RunDone1), HabitNodeId = RunId, BodyMd = RunNotes }] },
             new Completion { Id = RunDone2, HabitNodeId = RunId, CompletedAt = Noon2, CompletedAtMs = new DateTimeOffset(Noon2).ToUnixTimeMilliseconds() });
         db.AddDuration(WaterId, new DateTimeOffset(Noon2), 90, new RecordOptions(Id: WaterDone));
         db.Notes.Add(new Note { Id = NoteId, HabitNodeId = DiaryId, BodyMd = NoteBody });

@@ -634,7 +634,8 @@ public sealed partial class SyncService(
                     n.HabitNodeId,
                     HabitName = h.Name,
                     HabitColor = h.Color,
-                    n.Category,
+                    Record = n.Completion == null ? null : new { n.Completion.Id, n.Completion.CompletedAtMs },
+                    n.IsRecordedText,
                     n.TargetDate,
                     n.CreatedAt,
                     BodyMd = n.BodyMd!,
@@ -642,24 +643,6 @@ public sealed partial class SyncService(
             .ToListAsync(ct)
             .ConfigureAwait(false))
             .Where(n => TextConflictBlock.Count(n.BodyMd) > 0)
-            .ToList();
-
-        var completionRows = (await (
-                from c in db.Completions.AsNoTracking()
-                join h in db.HabitNodes.AsNoTracking() on c.HabitNodeId equals h.Id
-                where c.Notes != null && c.Notes.Contains("— ")
-                select new
-                {
-                    c.Id,
-                    c.HabitNodeId,
-                    HabitName = h.Name,
-                    HabitColor = h.Color,
-                    c.CompletedAtMs,
-                    Notes = c.Notes!,
-                })
-            .ToListAsync(ct)
-            .ConfigureAwait(false))
-            .Where(c => TextConflictBlock.Count(c.Notes) > 0)
             .ToList();
 
         var accepted = await ReadAcceptedRepairsAsync(ct).ConfigureAwait(false);
@@ -681,7 +664,6 @@ public sealed partial class SyncService(
             .ToList();
 
         var habitIds = noteRows.Select(n => n.HabitNodeId)
-            .Concat(completionRows.Select(c => c.HabitNodeId))
             .Concat(periodRows.Select(p => p.HabitNodeId))
             .Distinct()
             .ToArray();
@@ -690,22 +672,19 @@ public sealed partial class SyncService(
             return [];
 
         var boundaries = await _resetTimes.GetDayBoundariesAsync(habitIds, ct).ConfigureAwait(false);
-        var items = new List<SyncItemToFix>(noteRows.Count + completionRows.Count + periodRows.Count);
+        var items = new List<SyncItemToFix>(noteRows.Count + periodRows.Count);
 
         foreach (var n in noteRows)
         {
             var boundary = boundaries[n.HabitNodeId];
-            var day = n.TargetDate ?? boundary.DayOf(n.CreatedAt);
-            var kind = n.Category == NoteCategory.Diario ? SyncItemKind.DiaryEntry : SyncItemKind.Note;
-            items.Add(new SyncItemToFix(
-                kind, n.Id, n.HabitNodeId, n.HabitName, n.HabitColor, day, TextConflictBlock.FirstBlockExcerpt(n.BodyMd)));
-        }
-
-        foreach (var c in completionRows)
-        {
-            var day = boundaries[c.HabitNodeId].DayOf(c.CompletedAtMs);
-            items.Add(new SyncItemToFix(
-                SyncItemKind.RecordNote, c.Id, c.HabitNodeId, c.HabitName, c.HabitColor, day, TextConflictBlock.FirstBlockExcerpt(c.Notes)));
+            // La nota di una registrazione si apre dalla sua registrazione, nel giorno di quella.
+            var (kind, id, day) = n switch
+            {
+                { Record: null } => (SyncItemKind.Note, n.Id, n.TargetDate ?? boundary.DayOf(n.CreatedAt)),
+                { IsRecordedText: true } => (SyncItemKind.DiaryEntry, n.Id, n.TargetDate ?? boundary.DayOf(n.CreatedAt)),
+                _ => (SyncItemKind.RecordNote, n.Record.Id, boundary.DayOf(n.Record.CompletedAtMs)),
+            };
+            items.Add(new SyncItemToFix(kind, id, n.HabitNodeId, n.HabitName, n.HabitColor, day, TextConflictBlock.FirstBlockExcerpt(n.BodyMd)));
         }
 
         foreach (var p in periodRows)

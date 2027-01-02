@@ -44,7 +44,6 @@ public sealed class SyncMergerTests
         HabitNodeId = habit,
         CompletedAt = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc),
         CompletedAtMs = 1_767_268_800_000,
-        Notes = "base",
     };
 
     internal static Task<HabitNode?> HabitAsync(SyncDevice d, Guid id) =>
@@ -516,27 +515,6 @@ public sealed class SyncMergerTests
             foreach (var line in edit(lines)) writer.Write(line + "\n");
         }
         return ms.ToArray();
-    }
-
-    [Fact]
-    public async Task TextChangedOnBothSidesKeepsBoth()
-    {
-        await using var a = new SyncDevice("a");
-        await using var b = new SyncDevice("b");
-        await a.EditAsync(100, db =>
-        {
-            db.HabitNodes.Add(Habit(H, "Run"));
-            db.Completions.Add(Done(C, H));
-        });
-        await b.MergeAsync(await a.WriteFileAsync());
-        await a.EditAsync(200, async db => (await db.Completions.SingleAsync(x => x.Id == C)).Notes = "from a");
-        await b.EditAsync(300, async db => (await db.Completions.SingleAsync(x => x.Id == C)).Notes = "from b");
-
-        var report = await b.MergeAsync(await a.WriteFileAsync());
-
-        report.TextConflicts.Should().Be(1);
-        var notes = (await b.QueryAsync(db => db.Completions.SingleAsync(x => x.Id == C))).Notes;
-        notes.Should().StartWith("from b").And.Contain("from a");
     }
 
     [Fact]

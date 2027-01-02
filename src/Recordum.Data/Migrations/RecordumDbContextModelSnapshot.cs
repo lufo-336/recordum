@@ -552,16 +552,6 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("label");
 
-                    b.Property<string>("LastEditedDeviceName")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("last_edited_device_name");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(4000)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("notes");
-
                     b.Property<long>("UpdatedAtMs")
                         .HasColumnType("INTEGER")
                         .HasColumnName("updated_at_ms");
@@ -657,11 +647,6 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("value_seconds");
 
-                    b.Property<string>("ValueText")
-                        .HasMaxLength(2000)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("value_text");
-
                     b.HasKey("Id")
                         .HasName("pk_completion_values");
 
@@ -676,7 +661,7 @@ namespace Recordum.Data.Migrations
 
                     b.ToTable("completion_values", null, t =>
                         {
-                            t.HasCheckConstraint("ck_completion_value_one", "(value_decimal IS NOT NULL) + (value_seconds IS NOT NULL) + (value_text IS NOT NULL) = 1");
+                            t.HasCheckConstraint("ck_completion_value_one", "(value_decimal IS NOT NULL) + (value_seconds IS NOT NULL) = 1");
                         });
                 });
 
@@ -1552,21 +1537,21 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("body_md");
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("Veloce")
-                        .HasColumnName("category");
-
                     b.Property<Guid?>("CompletionId")
                         .HasColumnType("TEXT")
                         .HasColumnName("completion_id");
 
+                    b.Property<Guid?>("CompletionRoundId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("completion_round_id");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
+
+                    b.Property<Guid?>("ElementId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("element_id");
 
                     b.Property<Guid>("HabitNodeId")
                         .HasColumnType("TEXT")
@@ -1595,16 +1580,19 @@ namespace Recordum.Data.Migrations
                     b.HasIndex("CompletionId")
                         .HasDatabaseName("ix_notes_completion_id");
 
+                    b.HasIndex("CompletionRoundId")
+                        .HasDatabaseName("ix_notes_completion_round_id");
+
+                    b.HasIndex("ElementId")
+                        .HasDatabaseName("ix_notes_element_id");
+
                     b.HasIndex("HabitNodeId", "CreatedAt")
                         .HasDatabaseName("ix_notes_habit_node_id_created_at");
 
                     b.HasIndex("HabitNodeId", "TargetDate")
                         .HasDatabaseName("ix_notes_habit_node_id_target_date");
 
-                    b.ToTable("notes", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_note_category", "category IN ('Diario','Veloce')");
-                        });
+                    b.ToTable("notes", (string)null);
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.NoteHistory", b =>
@@ -3057,12 +3045,36 @@ namespace Recordum.Data.Migrations
 
             modelBuilder.Entity("Recordum.Core.Models.Note", b =>
                 {
+                    b.HasOne("Recordum.Core.Models.Completion", "Completion")
+                        .WithMany("Texts")
+                        .HasForeignKey("CompletionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_notes_completions_completion_id");
+
+                    b.HasOne("Recordum.Core.Models.CompletionRound", "CompletionRound")
+                        .WithMany()
+                        .HasForeignKey("CompletionRoundId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_notes_completion_rounds_completion_round_id");
+
+                    b.HasOne("Recordum.Core.Models.Element", "Element")
+                        .WithMany()
+                        .HasForeignKey("ElementId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_notes_elements_element_id");
+
                     b.HasOne("Recordum.Core.Models.HabitNode", "HabitNode")
                         .WithMany("Notes")
                         .HasForeignKey("HabitNodeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_notes_habit_nodes_habit_node_id");
+
+                    b.Navigation("Completion");
+
+                    b.Navigation("CompletionRound");
+
+                    b.Navigation("Element");
 
                     b.Navigation("HabitNode");
                 });
@@ -3165,6 +3177,8 @@ namespace Recordum.Data.Migrations
             modelBuilder.Entity("Recordum.Core.Models.Completion", b =>
                 {
                     b.Navigation("Rounds");
+
+                    b.Navigation("Texts");
 
                     b.Navigation("Values");
                 });

@@ -60,7 +60,7 @@ public class FinalReviewFixTests
         };
         var note = new Note
         {
-            Id = Guid.NewGuid(), HabitNodeId = r.Node.Id, Category = NoteCategory.Diario, BodyMd = body,
+            Id = Guid.NewGuid(), HabitNodeId = r.Node.Id, ElementId = Guid.NewGuid(), BodyMd = body,
             CompletionId = cid, TargetDate = new DateOnly(2026, 5, 21), CreatedAt = at,
         };
         r.Notes.Store[note.Id] = note;

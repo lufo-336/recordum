@@ -44,7 +44,7 @@ public sealed partial class NoteRowViewModel(Note note, DayBoundary day) : Obser
     public string AnchorDateDisplay =>
         DayText.ShortYear(NoteAnchor.For(Note, day));
 
-    public bool IsDiario => Note.Category == NoteCategory.Diario;
+    public bool IsDiario => Note.IsRecordedText;
 
     /// <summary>Time-of-day the note was written, from CreatedAt.</summary>
     public string CreatedAtTimeDisplay => DayText.Time(Local(Note.CreatedAt));
