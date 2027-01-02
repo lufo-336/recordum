@@ -342,7 +342,9 @@ Cross-device synchronization relies on encrypted `.rcsync` exchange files on a s
   the per-connection SQLite function `recordum_now_ms()`, registered at connection open by
   `SyncConnectionInterceptor` alongside `recordum_sync_applying()`. During merge,
   `SyncConnectionState.Applying` (on the connection opened by EF) disables triggers to preserve
-  remote timestamps and avoid generating tombstones.
+  remote timestamps and avoid generating tombstones. A tombstone also keeps, on this device only, the row it was part of
+  (`owner_id`, from `SyncEntity.OwnerColumns`): deleting the whole forgets the tombstones of its parts, so a recording
+  edited later elsewhere comes back entire.
 - **Format (`SyncFileCipher`, `SyncArchiveWriter`, `SyncArchiveReader`, `SyncRowCodec`)**: every
   device writes its full state into an `.rcsync` file. On the outside, `SyncFileCipher`
   applies the authenticated `RCSY` envelope (Argon2id + AES-256-GCM, with in-memory caching of

@@ -75,10 +75,11 @@ public sealed class SyncTriggerTests
     }
 
     [Fact]
-    public async Task CascadeDeleteLeavesTombstonesForChildren()
+    public async Task WhatWasPartOfARowLeavesOnlyTheTombstoneOfThatRow()
     {
         // attachment.note_id è Restrict: lo si cancella prima (come NoteService); note_histories e note_tag seguono la
-        // nota per cascade del database, ed è quella che l'interceptor non vede.
+        // nota per cascade del database, ed è quella che l'interceptor non vede. Basta la lapide della nota: chi unisce fa
+        // seguire i suoi pezzi, e se altrove era cambiata dopo torna con loro.
         await using var fx = new DbFixture(ClockAt(1_000));
         var habit = NewHabit();
         var note = new Note { Id = Guid.NewGuid(), HabitNodeId = habit.Id, BodyMd = "b" };
@@ -100,18 +101,13 @@ public sealed class SyncTriggerTests
         {
             await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON;");
             await db.Attachments.Where(a => a.NoteId == note.Id).ExecuteDeleteAsync();
+            (await TombstonesAsync(fx.Factory)).Should().ContainSingle("la nota c'è ancora: la foto l'ha tolta qualcuno").Which.Entity.Should().Be("attachment");
             await db.Notes.Where(n => n.Id == note.Id).ExecuteDeleteAsync();
             (await db.NoteHistories.CountAsync()).Should().Be(0, "la cascade del database ha tolto lo storico");
         }
 
         var stones = (await TombstonesAsync(fx.Factory)).Select(t => (t.Entity, t.EntityId)).ToList();
-        stones.Should().BeEquivalentTo(new[]
-        {
-            ("attachment", Id(attachment.Id)),
-            ("note", Id(note.Id)),
-            ("note_history", Id(history.Id)),
-            ("note_tag", $"{Id(note.Id)}|{Id(tag.Id)}|Inline"),
-        });
+        stones.Should().Equal(("note", Id(note.Id)));
     }
 
     /// <summary>Quando è il database a staccare un legame (ON DELETE SET NULL), SQLite non ascolta l'«OR IGNORE» scritto nel trigger: con quello, qui si fermava
@@ -139,11 +135,11 @@ public sealed class SyncTriggerTests
     }
 
     [Fact]
-    public async Task PurgeLeavesTombstonesForNodeAndChildren()
+    public async Task PurgeLeavesTheTombstoneOfTheHabitAlone()
     {
         // Il soft delete è un UPDATE (nessuna lapide); la purga del cestino è un DELETE vero.
         await using var fx = new DbFixture(ClockAt(1_000));
-        var (habit, pause) = await SeedPauseAsync(fx);
+        var (habit, _) = await SeedPauseAsync(fx);
         var completion = new Completion { Id = Guid.NewGuid(), HabitNodeId = habit.Id, CompletedAt = DateTime.UnixEpoch };
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
@@ -154,12 +150,7 @@ public sealed class SyncTriggerTests
         await new PurgeService(fx.Factory, fx.Clock, NullLogger<PurgeService>.Instance).PurgeSubtreeAsync(habit.Id);
 
         var stones = (await TombstonesAsync(fx.Factory)).Select(t => (t.Entity, t.EntityId)).ToList();
-        stones.Should().BeEquivalentTo(new[]
-        {
-            ("habit_node", Id(habit.Id)),
-            ("streak_pause", Id(pause.Id)),
-            ("completion", Id(completion.Id)),
-        });
+        stones.Should().Equal(("habit_node", Id(habit.Id)));
     }
 
     [Fact]

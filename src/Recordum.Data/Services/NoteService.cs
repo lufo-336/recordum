@@ -35,7 +35,7 @@ public sealed partial class NoteService(
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var n = await db.Notes.Include(x => x.Completion).FirstOrDefaultAsync(x => x.Id == id, ct);
+        var n = await db.Notes.Include(x => x.Completion).Include(x => x.CompletionRound).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (n is null) return;
         var oldBody = n.BodyMd;
         mutate(n);

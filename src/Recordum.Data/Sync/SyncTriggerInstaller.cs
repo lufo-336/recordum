@@ -10,7 +10,9 @@ namespace Recordum.Data.Sync;
 /// <c>EnsureCreated</c> li ha uguali. Chiamano le funzioni che registra <c>SyncConnectionInterceptor</c>.
 /// <para>L'UPDATE dentro <c>trg_sync_upd_*</c> non lo riaccende perché <c>recursive_triggers</c> è spento (default).
 /// Una modifica batte sempre la versione che modifica: se l'ora nuova non è più alta (stesso millisecondo, o un orologio
-/// indietro rispetto a una riga arrivata da un pari) diventa la vecchia + 1.</para></summary>
+/// indietro rispetto a una riga arrivata da un pari) diventa la vecchia + 1.</para>
+/// <para>Chi è un pezzo di un'altra riga (<see cref="SyncEntity.OwnerColumns"/>) ha una lapide sua solo finché quella c'è: se ne va lei, e basta la sua. Così, se un
+/// altro dispositivo l'aveva cambiata dopo, torna intera. Il trigger della madre gira dopo le cancellazioni a cascata dei pezzi.</para></summary>
 public static class SyncTriggerInstaller
 {
     private const string SettingsTable = "app_settings";
@@ -31,6 +33,8 @@ public static class SyncTriggerInstaller
     private static string BuildScript()
     {
         var keys = string.Join(", ", SyncCatalog.TravellingSettingKeys.Order(StringComparer.Ordinal).Select(Literal));
+        // «habit_node_id» indica una riga di habit_node, e così le altre.
+        var owners = SyncCatalog.Entities.SelectMany(e => e.OwnerColumns).ToHashSet(StringComparer.Ordinal);
         var sql = new StringBuilder();
         foreach (var e in SyncCatalog.Entities)
         {
@@ -41,6 +45,13 @@ public static class SyncTriggerInstaller
             var newIdentity = string.Join(" || '|' || ", e.KeyColumns.Select(c => $"NEW.{Quote(c)}"));
             var match = string.Join(" AND ", e.KeyColumns.Select(c => $"{Quote(c)} = NEW.{Quote(c)}"));
             var oldKeyFilter = e.Table == SettingsTable ? $"OLD.\"key\" IN ({keys}) AND " : "";
+            var owner = e.OwnerColumns.Count switch
+            {
+                0 => "NULL",
+                1 => $"OLD.{Quote(e.OwnerColumns[0])}",
+                _ => $"COALESCE({string.Join(", ", e.OwnerColumns.Select(c => $"OLD.{Quote(c)}"))})",
+            };
+            var forgetPieces = owners.Contains(e.PublicName + "_id") ? "DELETE FROM sync_tombstone WHERE owner_id = OLD.\"id\";" : "";
             var newKeyFilter = e.Table == SettingsTable ? $"NEW.\"key\" IN ({keys}) AND " : "";
 
             sql.Append(CultureInfo.InvariantCulture, $"""
@@ -48,8 +59,9 @@ public static class SyncTriggerInstaller
                 CREATE TRIGGER "trg_sync_del_{e.Table}" AFTER DELETE ON {table}
                 WHEN {oldKeyFilter}recordum_sync_applying() = 0
                 BEGIN
-                    INSERT OR REPLACE INTO sync_tombstone (entity, entity_id, deleted_at_ms, device_id, alias_of)
-                    VALUES ({entityLiteral}, {oldIdentity}, recordum_now_ms(), NULL, NULL);
+                    INSERT OR REPLACE INTO sync_tombstone (entity, entity_id, deleted_at_ms, device_id, alias_of, owner_id)
+                    VALUES ({entityLiteral}, {oldIdentity}, recordum_now_ms(), NULL, NULL, {owner});
+                    {forgetPieces}
                     DELETE FROM sync_field_ms WHERE entity = {entityLiteral} AND entity_id = {oldIdentity};
                 END;
                 DROP TRIGGER IF EXISTS "trg_sync_upd_{e.Table}";

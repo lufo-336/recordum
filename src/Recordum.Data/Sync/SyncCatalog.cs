@@ -136,7 +136,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: CodeNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            UsedBy = ["element"],
+        },
         new(
             Table: "tags",
             PublicName: "tag",
@@ -168,7 +171,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: CodeNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            UsedBy = ["element"],
+        },
         new(
             Table: "scale_anchors",
             PublicName: "scale_anchor",
@@ -184,7 +190,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: ScaleAnchorNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["scale_template_id"],
+        },
         new(
             Table: "habit_nodes",
             PublicName: "habit_node",
@@ -242,7 +251,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["habit_node_id"],
+        },
         new(
             Table: "habit_config_histories",
             PublicName: "habit_config_history",
@@ -266,7 +278,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: true),
+            IsHistory: true)
+        {
+            OwnerColumns = ["habit_node_id"],
+        },
         new(
             Table: "blocks",
             PublicName: "block",
@@ -282,7 +297,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            UsedBy = ["habit_block", "completion_round"],
+        },
         new(
             Table: "habit_blocks",
             PublicName: "habit_block",
@@ -296,7 +314,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["habit_node_id"],
+        },
         new(
             Table: "elements",
             PublicName: "element",
@@ -320,7 +341,11 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["habit_node_id", "block_id"],
+            UsedBy = ["completion_value", "note"],
+        },
         new(
             Table: "goals",
             PublicName: "goal",
@@ -345,7 +370,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["habit_node_id"],
+        },
         new(
             Table: "notifications",
             PublicName: "notification",
@@ -361,7 +389,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["habit_node_id"],
+        },
         new(
             Table: "streak_pauses",
             PublicName: "streak_pause",
@@ -377,7 +408,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["habit_node_id"],
+        },
         new(
             Table: "abstinence_period",
             PublicName: "abstinence_period",
@@ -393,7 +427,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["habit_node_id"],
+        },
         new(
             Table: "habit_node_tags",
             PublicName: "habit_node_tag",
@@ -406,7 +443,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["habit_node_id"],
+        },
         new(
             Table: "completions",
             PublicName: "completion",
@@ -422,7 +462,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["habit_node_id"],
+        },
         new(
             Table: "completion_rounds",
             PublicName: "completion_round",
@@ -436,7 +479,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["completion_id"],
+        },
         new(
             Table: "completion_values",
             PublicName: "completion_value",
@@ -455,7 +501,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["completion_round_id", "completion_id"],
+        },
         new(
             Table: "notes",
             PublicName: "note",
@@ -475,7 +524,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["completion_round_id", "completion_id", "habit_node_id"],
+        },
         new(
             Table: "note_histories",
             PublicName: "note_history",
@@ -489,7 +541,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: true),
+            IsHistory: true)
+        {
+            OwnerColumns = ["note_id"],
+        },
         new(
             Table: "note_tag",
             PublicName: "note_tag",
@@ -502,7 +557,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["note_id"],
+        },
         new(
             Table: "attachment",
             PublicName: "attachment",
@@ -523,7 +581,10 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["note_id"],
+        },
         new(
             Table: "habit_templates",
             PublicName: "habit_template",
@@ -596,6 +657,9 @@ public static class SyncCatalog
                 Plain("updated_at_ms"),
             ],
             NaturalKey: NoNaturalKey,
-            IsHistory: false),
+            IsHistory: false)
+        {
+            OwnerColumns = ["chart_id"],
+        },
     ];
 }

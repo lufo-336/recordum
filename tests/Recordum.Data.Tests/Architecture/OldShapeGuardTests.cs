@@ -20,6 +20,7 @@ public sealed partial class OldShapeGuardTests
         ["Schema/"] = "provano vincoli e cascate, riga per riga",
         ["Mapping/"] = "provano come un'entità si scrive nelle colonne",
         ["Fixtures/Sync/SyncSeed.cs"] = "una riga per ogni tabella che viaggia con «Unisci»",
+        ["Sync/RowRulesTests.cs"] = "provano i vincoli di una riga sola dopo un'unione",
     };
 
     [GeneratedRegex(@"\bHabitType\b")]

@@ -16,10 +16,11 @@ namespace Recordum.Data.Sync;
 /// Tutto in una transazione, con <see cref="SyncConnectionState.Applying"/> acceso (i trigger non lasciano lapidi né
 /// cambiano <c>updated_at_ms</c>) e <c>defer_foreign_keys</c> (l'ordine degli insert non conta). SQL parametrico
 /// costruito dal <see cref="SyncCatalog"/>, niente tracking EF.
-/// <para>Ordine: 1. lapidi remote, figli prima (le FK RESTRICT scattano subito anche differite); 2. righe remote,
-/// madri prima, campo per campo per ora di campo (Ruling 20); 3. figli rimasti senza madre (arrivati qui o spostati
-/// sotto una madre cancellata) seguono la madre come farebbe la cascade; 4. le lapidi battute da una riga più recente
-/// presente qui si tolgono, così tutti i dispositivi tengono le stesse.</para>
+/// <para>Ordine: 1. lapidi remote, figli prima (le FK RESTRICT scattano subito anche differite) e per ultime le cose di
+/// tutti, che restano se qui qualcuno le usa ancora; 2. righe remote, madri prima, campo per campo per ora di campo
+/// (Ruling 20): un pezzo la cui madre qui non c'è la segue, e non entra; 3. figli rimasti senza madre (spostati sotto una
+/// madre cancellata) seguono la madre come farebbe la cascade; 4. le lapidi battute da una riga più recente presente qui
+/// si tolgono, così tutti i dispositivi tengono le stesse.</para>
 /// <para>Testo libero (regola B, <see cref="TextConflictBlock"/>): l'ora nei blocchi è nel fuso di
 /// <see cref="IClock.LocalTimeZone"/> del dispositivo che unisce.</para>
 /// </summary>
@@ -176,6 +177,7 @@ public static class SyncMerger
         private Dictionary<string, Dictionary<string, SyncRow>> _remoteById = [];
         private int _inserted, _updated, _deleted, _textConflicts, _repaired, _rescued;
 
+        private static readonly HashSet<string> NoFields = [];
         private static readonly JsonElement JsonNull = JsonSerializer.SerializeToElement<string?>(null);
         private static readonly JsonElement JsonFalse = JsonSerializer.SerializeToElement(false);
 
@@ -192,6 +194,7 @@ public static class SyncMerger
             foreach (var t in remote.Tombstones
                 .Where(t => index.ContainsKey(t.Entity))
                 .OrderBy(t => t.AliasOf is null ? 1 : 0)
+                .ThenBy(t => SyncCatalog.Entities[index[t.Entity]].UsedBy.Count > 0) // prima chi le usa
                 .ThenByDescending(t => index[t.Entity]))
                 await ApplyTombstoneAsync(SyncCatalog.Entities[index[t.Entity]], t, _remoteById[t.Entity]).ConfigureAwait(false);
 
@@ -291,13 +294,20 @@ public static class SyncMerger
             // La riga di qui più recente resta, ma la lapide si copia lo stesso: se una madre cancellata poi la porta
             // via, tutti e due i dispositivi devono avere la stessa lapide.
             var rowWins = local is long ms && ms > t.DeletedAtMs;
+            if (!rowWins && local is long old && await IsUsedAsync(entity, t.EntityId).ConfigureAwait(false))
+            {
+                // Chi l'ha cancellata non sapeva che qui serve: batte la sua lapide, e col prossimo file torna anche là. L'ora è la stessa per tutti.
+                await SyncFieldTimes.RecordUpdateAsync(conn, tx, entity, t.EntityId, old, t.DeletedAtMs + 1, NoFields, ct).ConfigureAwait(false);
+                _updated += await ExecAsync($"UPDATE {Q(entity.Table)} SET updated_at_ms = @ms WHERE {Identity(entity, null)} = @id",
+                    ("@ms", t.DeletedAtMs + 1), ("@id", t.EntityId)).ConfigureAwait(false);
+                rowWins = true;
+            }
             if (local is not null && !rowWins)
             {
-                if (entity.Fields.Any(f => f.Kind == SyncFieldKind.Text)
-                    && await LocalRowAsync(entity, t.EntityId).ConfigureAwait(false) is { } gone)
-                    await SalvageTextAsync(entity, t.EntityId, gone, await BaseAsync(entity, t.EntityId).ConfigureAwait(false), t.DeletedAtMs, deletedHere: false).ConfigureAwait(false);
+                // Con l'abitudine se ne vanno anche le sue note: non c'è più dove metterne una.
+                long? rescueAt = entity.PublicName == HabitNodeEntity ? null : t.DeletedAtMs;
                 foreach (var key in await KeysAsync(entity.Table, $"{Identity(entity, null)} = @id", ("@id", t.EntityId)).ConfigureAwait(false))
-                    _deleted += await DeleteRowAsync(entity.Table, key, []).ConfigureAwait(false);
+                    _deleted += await DeleteRowAsync(entity.Table, key, [], rescueAt).ConfigureAwait(false);
             }
 
             await ExecAsync(NaturalKeyUnifier.UpsertTombstoneSql,
@@ -316,16 +326,15 @@ public static class SyncMerger
                 .ToDictionary(r => r.Id, StringComparer.Ordinal);
             var tombs = await TombstonesAsync(entity).ConfigureAwait(false);
             var bases = entity.IsHistory ? [] : await BasesAsync(entity).ConfigureAwait(false);
-            var setNullFks = _fks.Where(f => f.DepTable == entity.Table && f.SetNull && f.DepCols.Length == 1).ToList();
-            Dictionary<string, HashSet<string>>? existingPrincipals = null;
-            if (setNullFks.Count > 0)
+            var fks = _fks.Where(f => f.DepTable == entity.Table && f.DepCols.Length == 1).ToList();
+            var setNullFks = fks.Where(f => f.SetNull).ToList();
+            // Le madri sono già state unite, tutte: quella che adesso non c'è non arriverà con questo file. L'albero delle abitudini lo guarda il passo 3.
+            var parents = fks.Where(f => !f.SetNull && f.PrincipalTable != entity.Table).ToList();
+            var existingPrincipals = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            foreach (var fk in setNullFks.Concat(parents))
             {
-                existingPrincipals = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-                foreach (var fk in setNullFks)
-                {
-                    if (!existingPrincipals.ContainsKey(fk.PrincipalTable))
-                        existingPrincipals[fk.PrincipalTable] = await ReadIdsAsync(fk.PrincipalTable, fk.PrincipalCols[0]).ConfigureAwait(false);
-                }
+                if (!existingPrincipals.ContainsKey(fk.PrincipalTable))
+                    existingPrincipals[fk.PrincipalTable] = await ReadIdsAsync(fk.PrincipalTable, fk.PrincipalCols[0]).ConfigureAwait(false);
             }
 
             foreach (var row in rows)
@@ -340,8 +349,18 @@ public static class SyncMerger
                     continue;
                 }
 
+                var missing = parents.Where(f => Target(entity, f, r) is { } id && !existingPrincipals[f.PrincipalTable].Contains(id)).ToList();
+                if (missing.Count > 0)
+                {
+                    // Cancellata qui: il pezzo la segue, e un testo che non avevamo visto resta come nota. Oppure il pari non sa ancora che la cosa che usa da
+                    // noi è stata cancellata: quando lo saprà la rimetterà, e questa riga verrà con lei.
+                    if (await OwnerDeletedAtAsync(entity, r, missing).ConfigureAwait(false) is { } goneAt)
+                        await SalvageTextAsync(entity, rowId, r, bases.GetValueOrDefault(rowId), goneAt, deletedHere: true).ConfigureAwait(false);
+                    continue;
+                }
+
                 if (setNullFks.Count > 0)
-                    NullifyOrphanedSetNullFks(entity, r, setNullFks, existingPrincipals!, tombs);
+                    NullifyOrphanedSetNullFks(entity, r, setNullFks, existingPrincipals, tombs);
 
                 var newBase = new Dictionary<string, JsonElement>(r, StringComparer.Ordinal);
                 var after = r;
@@ -504,6 +523,8 @@ public static class SyncMerger
                 }
             }
 
+            RowRules.Settle(entity.PublicName, l, r, changes, mergedFieldMs);
+
             // Anche l'ora della riga remota: una riga può essere più recente di tutti i suoi campi (un UPDATE che non ne
             // cambia nessuno), e il massimo delle due ore è quello che tutti e due i dispositivi calcolano.
             var newRowMs = Math.Max(Math.Max(lms, rms), mergedFieldMs.Count > 0 ? mergedFieldMs.Values.Max() : 0);
@@ -585,6 +606,9 @@ public static class SyncMerger
             if (textField is null) return;
             var text = Str(row.GetValueOrDefault(textField.PublicName));
             if (text.Length == 0) return;
+            if (NullableStr(row.GetValueOrDefault("habit_node_id")) is not { } habit
+                || await ScalarAsync("SELECT 1 FROM \"habit_nodes\" WHERE \"id\" = @h", ("@h", habit)).ConfigureAwait(false) is null)
+                return;
             var ms = row[Ms].GetInt64();
             if (deletedHere)
             {
@@ -662,6 +686,29 @@ public static class SyncMerger
             }
         }
 
+        /// <summary>La riga indicata da <paramref name="fk"/>, o <c>null</c>.</summary>
+        private static string? Target(SyncEntity entity, Fk fk, Dictionary<string, JsonElement> r) =>
+            entity.Fields.FirstOrDefault(f => f.Column == fk.DepCols[0]) is { } field && r.TryGetValue(field.PublicName, out var value) ? NullableStr(value) : null;
+
+        /// <summary>Quando è stata cancellata qui la madre più vicina di questa riga.</summary>
+        private async Task<long?> OwnerDeletedAtAsync(SyncEntity entity, Dictionary<string, JsonElement> r, List<Fk> missing)
+        {
+            foreach (var fk in entity.OwnerColumns.Select(c => missing.Find(f => f.DepCols[0] == c)).OfType<Fk>())
+            {
+                if (await ScalarAsync("SELECT deleted_at_ms FROM sync_tombstone WHERE entity = @e AND entity_id = @id AND alias_of IS NULL",
+                        ("@e", _entityByTable[fk.PrincipalTable].PublicName), ("@id", Target(entity, fk, r))).ConfigureAwait(false) is long at) return at;
+            }
+            return null;
+        }
+
+        /// <summary>Vero se qui qualcosa usa questa riga di tutti (<see cref="SyncEntity.UsedBy"/>).</summary>
+        private async Task<bool> IsUsedAsync(SyncEntity entity, string id)
+        {
+            foreach (var user in entity.UsedBy.Select(SyncCatalog.Get))
+                if (await ScalarAsync($"SELECT 1 FROM {Q(user.Table)} WHERE {Q(entity.PublicName + "_id")} = @id LIMIT 1", ("@id", id)).ConfigureAwait(false) is not null) return true;
+            return false;
+        }
+
         private async Task<HashSet<string>> ReadIdsAsync(string table, string pkCol)
         {
             var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -684,16 +731,7 @@ public static class SyncMerger
         {
             foreach (var fk in setNullFks)
             {
-                var fkField = entity.Fields.FirstOrDefault(f => f.Column == fk.DepCols[0])?.PublicName;
-                if (fkField is null || !r.TryGetValue(fkField, out var val) || val.ValueKind == JsonValueKind.Null)
-                    continue;
-
-                var target = val.ValueKind == JsonValueKind.String
-                    ? val.GetString()
-                    : val.ValueKind == JsonValueKind.Number
-                        ? val.GetRawText()
-                        : null;
-                if (target is null) continue;
+                if (Target(entity, fk, r) is not { } target) continue;
 
                 var exists = existingPrincipals[fk.PrincipalTable].Contains(target);
                 if (!exists && fk.PrincipalTable == entity.Table
@@ -704,7 +742,7 @@ public static class SyncMerger
                 }
 
                 if (!exists)
-                    r[fkField] = JsonNull;
+                    r[entity.Fields.First(f => f.Column == fk.DepCols[0]).PublicName] = JsonNull;
             }
         }
 
@@ -867,7 +905,7 @@ public static class SyncMerger
                     }
 
                     foreach (var key in await KeysAsync(fk.DepTable, orphan, alias: "d").ConfigureAwait(false))
-                        _deleted += await DeleteRowAsync(fk.DepTable, key, []).ConfigureAwait(false);
+                        _deleted += await DeleteRowAsync(fk.DepTable, key, [], rescueAt: null).ConfigureAwait(false);
                 }
             }
         }
@@ -875,18 +913,28 @@ public static class SyncMerger
         /// <summary>Cancella una riga e, prima, chi la riferisce con una FK che non mette a null (RESTRICT non aspetta
         /// la fine della transazione). Con <c>Applying</c> acceso i figli non lasciano lapidi: il file del pari porta le
         /// sue, e ogni dispositivo applica la stessa regola alla madre.</summary>
-        private async Task<int> DeleteRowAsync(string table, object?[] key, HashSet<string> seen)
+        /// <param name="rescueAt">Quando il pari ha cancellato: un testo che non aveva visto resta come nota. <c>null</c> = se ne va tutto.</param>
+        private async Task<int> DeleteRowAsync(string table, object?[] key, HashSet<string> seen, long? rescueAt)
         {
             if (!seen.Add(table + "\0" + string.Join("|", key))) return 0;
             var pk = _pk[table];
             var count = 0;
+            if (_entityByTable.TryGetValue(table, out var entity))
+            {
+                var id = string.Join("|", entity.KeyColumns.Select(c => key[Array.IndexOf(pk, c)]));
+                if (rescueAt is { } at && entity.Fields.Any(f => f.Kind == SyncFieldKind.Text) && await LocalRowAsync(entity, id).ConfigureAwait(false) is { } gone)
+                    await SalvageTextAsync(entity, id, gone, await BaseAsync(entity, id).ConfigureAwait(false), at, deletedHere: false).ConfigureAwait(false);
+                await ExecAsync("DELETE FROM sync_base WHERE peer_device_id = @p AND entity = @e AND entity_id = @id",
+                    ("@p", _peer), ("@e", entity.PublicName), ("@id", id)).ConfigureAwait(false);
+            }
+
             foreach (var fk in _fks.Where(f => f.PrincipalTable == table && !f.SetNull))
             {
                 var values = fk.PrincipalCols.Select(c => key[Array.IndexOf(pk, c)]).ToArray();
                 var where = string.Join(" AND ", fk.DepCols.Select((c, i) => $"{Q(c)} = @k{i}"));
                 var children = await KeysAsync(fk.DepTable, where, null, values.Select((v, i) => ($"@k{i}", v)).ToArray()).ConfigureAwait(false);
                 foreach (var child in children)
-                    count += await DeleteRowAsync(fk.DepTable, child, seen).ConfigureAwait(false);
+                    count += await DeleteRowAsync(fk.DepTable, child, seen, rescueAt).ConfigureAwait(false);
             }
 
             var self = string.Join(" AND ", pk.Select((c, i) => $"{Q(c)} = @k{i}"));
@@ -1076,8 +1124,10 @@ public static class SyncMerger
                 var table = et.GetTableName();
                 if (table is null) continue;
                 var store = StoreObjectIdentifier.Table(table, et.GetSchema());
+                var owners = SyncCatalog.Entities.FirstOrDefault(e => e.Table == table)?.OwnerColumns ?? [];
                 foreach (var fk in et.GetForeignKeys())
                 {
+                    var columns = fk.Properties.Select(p => p.GetColumnName(store)!).ToArray();
                     var principal = fk.PrincipalEntityType;
                     var pTable = principal.GetTableName()!;
                     var pStore = StoreObjectIdentifier.Table(pTable, principal.GetSchema());
@@ -1085,10 +1135,11 @@ public static class SyncMerger
                         throw new InvalidOperationException($"FK {table} -> {pTable} does not reference the primary key.");
                     list.Add(new Fk(
                         table,
-                        fk.Properties.Select(p => p.GetColumnName(store)!).ToArray(),
+                        columns,
                         pTable,
                         fk.PrincipalKey.Properties.Select(p => p.GetColumnName(pStore)!).ToArray(),
-                        fk.DeleteBehavior is DeleteBehavior.SetNull or DeleteBehavior.ClientSetNull));
+                        // Un testo segue la sua registrazione anche se il database, da solo, lo staccherebbe e basta.
+                        fk.DeleteBehavior is DeleteBehavior.SetNull or DeleteBehavior.ClientSetNull && !columns.Any(owners.Contains)));
                 }
             }
             return list;

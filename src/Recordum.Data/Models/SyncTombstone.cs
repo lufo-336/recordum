@@ -10,4 +10,7 @@ public sealed class SyncTombstone
     public long DeletedAtMs { get; set; }
     public string? DeviceId { get; set; }
     public string? AliasOf { get; set; }
+
+    /// <summary>La riga di cui era un pezzo. Solo di questo dispositivo: cancellata lei, le lapidi dei suoi pezzi non servono più.</summary>
+    public string? OwnerId { get; set; }
 }

@@ -242,7 +242,8 @@ namespace Recordum.Data.Migrations
                     entity_id = table.Column<string>(type: "TEXT", nullable: false),
                     deleted_at_ms = table.Column<long>(type: "INTEGER", nullable: false),
                     device_id = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
-                    alias_of = table.Column<string>(type: "TEXT", nullable: true)
+                    alias_of = table.Column<string>(type: "TEXT", nullable: true),
+                    owner_id = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1374,6 +1375,11 @@ namespace Recordum.Data.Migrations
                 table: "sync_meta",
                 column: "device_id",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_sync_tombstone_owner_id",
+                table: "sync_tombstone",
+                column: "owner_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_tag_name",

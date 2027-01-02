@@ -80,7 +80,7 @@ public sealed partial class DiaryService(
     public async ValueTask EditEntryAsync(Guid noteId, DiaryEntryEdit edit, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var note = await db.Notes.Include(n => n.Completion).FirstOrDefaultAsync(n => n.Id == noteId, ct);
+        var note = await db.Notes.Include(n => n.Completion).Include(n => n.CompletionRound).FirstOrDefaultAsync(n => n.Id == noteId, ct);
         if (note is null) return;
         NoteRows.SetText(db, note, edit.Text);
         await NoteTagWriter.SyncAsync(db, noteId, edit.Text, edit.PropertyTags, ct);

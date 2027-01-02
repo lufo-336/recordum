@@ -63,13 +63,15 @@ internal static class RecordingRows
     }
 
     /// <summary>Una registrazione è una cosa sola: se è cambiato un suo valore, un suo giro o un suo testo è cambiata anche lei, o un altro dispositivo che l'ha
-    /// cancellata prima si porterebbe via la correzione.</summary>
+    /// cancellata prima si porterebbe via la correzione. Lo stesso vale per un giro.</summary>
     public static void Touch(RecordumDbContext db, Completion record)
     {
-        var changed = db.ChangeTracker.Entries<CompletionValue>().Any(e => e.State != EntityState.Unchanged && e.Entity.CompletionId == record.Id)
-            || db.ChangeTracker.Entries<CompletionRound>().Any(e => e.State != EntityState.Unchanged && e.Entity.CompletionId == record.Id)
-            || db.ChangeTracker.Entries<Note>().Any(e => e.State != EntityState.Unchanged && e.Entity.CompletionId == record.Id);
-        if (changed && db.Entry(record) is { State: EntityState.Unchanged } entry) entry.Property(c => c.UpdatedAtMs).IsModified = true;
+        static bool Changed(EntityState state) => state != EntityState.Unchanged;
+        var parts = db.ChangeTracker.Entries<CompletionValue>().Where(e => Changed(e.State) && e.Entity.CompletionId == record.Id).Select(e => e.Entity.CompletionRoundId)
+            .Concat(db.ChangeTracker.Entries<Note>().Where(e => Changed(e.State) && e.Entity.CompletionId == record.Id).Select(e => e.Entity.CompletionRoundId)).ToHashSet();
+        var rounds = db.ChangeTracker.Entries<CompletionRound>().Where(e => e.Entity.CompletionId == record.Id).ToList();
+        foreach (var round in rounds.Where(r => !Changed(r.State) && parts.Contains(r.Entity.Id))) round.Property(r => r.UpdatedAtMs).IsModified = true;
+        if (parts.Count + rounds.Count(r => Changed(r.State)) > 0 && db.Entry(record) is { State: EntityState.Unchanged } entry) entry.Property(c => c.UpdatedAtMs).IsModified = true;
     }
 
     /// <summary>La registrazione coi suoi testi, le foto e tutto. In una transazione sola: a metà, i testi resterebbero fra le note libere.</summary>

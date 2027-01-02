@@ -428,7 +428,7 @@ ended_at_ms, paused_seconds }] }`: solo i tempi parziali; il resto del modulo ar
 **Finito quando** il cronometro sa quale tempo sta misurando e una sessione interrotta non perde un secondo.
 
 ### Task 14. Il tipo sparisce dal database (Claude)
-> 2027-01-02: si fa **dopo** i Task 15, 16 e 17, che non usano la colonna del tipo. Toglierla romperebbe le ~350 scritture a mano delle prove: sono il lotto 2b, che
+> 2027-01-02: si fa **dopo** i Task 15, 16, 17 e 18, che non usano la colonna del tipo. Toglierla romperebbe le ~350 scritture a mano delle prove: sono il lotto 2b, che
 > aspetta la quota di agy (dal 2027-01-03 sera).
 
 **File.** `HabitNode` (via `habit_type`, `priority`, `is_locked`), `HabitConfig` (via `quick_complete`), i due CHECK sul tipo, `HabitNodeBridge`,
@@ -519,25 +519,30 @@ comporre due blocchi: usando «Registro allenamento» l'abitudine nasce giusta, 
 
 ### Task 18. «Unisci» sui dati nuovi (Claude)
 
+- [x] Fatto 2027-01-02 (Claude): un pezzo segue la sua riga (`OwnerColumns`, lapidi con `owner_id` solo locale), ciò che è di tutti resta se è usato
+  (`UsedBy`), i campi che stanno insieme si decidono insieme (`RowRules`), e dopo l'unione l'abitudine torna come la terrebbero i servizi (`ContentRepair`:
+  C7, obiettivi e linee su ciò che non c'è più, blocchi usati fuori dalla libreria) — verifica: 67 rotture: 64 viste dalle prove, due dicevano che quel codice era inutile (tolto), una non cambia niente; tre giri
+  a caso con 240 righe su tre dispositivi, suite intera (restano i 5 rossi che il Mac aveva già).
+
 **File.** `Sync/SyncCatalog.cs`, `SyncMerger.cs` (anche `SalvageTextAsync`), `DomainInvariantRepair.cs`, `docs/formats/sync-file.md` (tutto), prove in
 `Data.Tests/Sync`.
 
 Le tabelle sono già classificate fetta per fetta; qui si prova che **unendo** il risultato ha senso.
 
-- [ ] Prove rosse con due `SyncDevice`: stesso blocco cambiato da tutti e due (campo per campo vince l'ultimo); giri aggiunti alla stessa
+- [x] Prove rosse con due `SyncDevice`: stesso blocco cambiato da tutti e due (campo per campo vince l'ultimo); giri aggiunti alla stessa
   registrazione (ci sono tutti, in un ordine uguale sui due); stesso blocco aggiunto alla stessa abitudine (una riga); stesso valore corretto da tutti
   e due (una riga).
-- [ ] Prove rosse: uno toglie un elemento, l'altro ci registra sopra: il valore c'è; valore tolto e rimesso con lo stesso id: dopo l'unione c'è;
+- [x] Prove rosse: uno toglie un elemento, l'altro ci registra sopra: il valore c'è; valore tolto e rimesso con lo stesso id: dopo l'unione c'è;
   registrazione cancellata da uno mentre l'altro ne cambia il testo: il testo resta come nota libera; «Da quanto va avanti» e una quantità aggiunti
   insieme (C7).
-- [ ] Prova rossa: uno cambia la specie di un elemento (Tempo → Testo), l'altro ne cambia l'unità dopo: la riga fusa viola `ck_element_kind_fields` e
+- [x] Prova rossa: uno cambia la specie di un elemento (Tempo → Testo), l'altro ne cambia l'unità dopo: la riga fusa viola `ck_element_kind_fields` e
   l'unione si ferma a metà. Si ripara prima di scrivere: ciò che non vale per la specie torna vuoto. Stesso giro per `ck_goal_period_consistency`.
-- [ ] Prova rossa: una registrazione cancellata qui e corretta là **dopo** (un valore, la nota) torna intera. Oggi (visto nel Task 11) torna la riga, ma i valori
+- [x] Prova rossa: una registrazione cancellata qui e corretta là **dopo** (un valore, la nota) torna intera. Oggi (visto nel Task 11) torna la riga, ma i valori
   e i giri che la correzione non ha toccato restano sotto le lapidi della cancellazione: con la durata ora fra i valori, chi aggiunge una nota perde il
   tempo. Da distinguere dal valore tolto di proposito, che non deve tornare.
-- [ ] Prova rossa: due valori di specie diversa nella stessa casella, uniti campo per campo, violano `ck_completion_value_one`.
-- [ ] Prova con tre dispositivi e ordine di arrivo diverso: stesso archivio finale.
-- [ ] Implementa, documento del formato completo per la 2.0 (tabelle, id calcolati, versioni), `suite.py data`, commit.
+- [x] Prova rossa: due valori di specie diversa nella stessa casella, uniti campo per campo, violano `ck_completion_value_one`.
+- [x] Prova con tre dispositivi e ordine di arrivo diverso: stesso archivio finale.
+- [x] Implementa, documento del formato completo per la 2.0 (tabelle, id calcolati, versioni), `suite.py data`, commit.
 
 **Trappole.** Riscrivere una riga già cancellata deve togliere la sua lapide. `SweepOrphansAsync` cancella i figli senza padre: un giro arrivato prima
 della sua registrazione non è un orfano.

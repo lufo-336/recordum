@@ -21,4 +21,12 @@ public sealed record SyncEntity(
     IReadOnlyList<string> KeyColumns,
     IReadOnlyList<SyncField> Fields,
     IReadOnlyList<string> NaturalKey,
-    bool IsHistory);
+    bool IsHistory)
+{
+    /// <summary>La riga di cui questa è un pezzo: quella indicata dalla prima di queste colonne che non è vuota. Il pezzo la segue: cancellata lei se ne va anche
+    /// lui, e se lei torna torna anche lui.</summary>
+    public IReadOnlyList<string> OwnerColumns { get; init; } = [];
+
+    /// <summary>Solo per le cose di tutti (unità, scale, blocchi, elementi): le entità che le usano. Cancellata altrove, una riga che qui è ancora usata resta.</summary>
+    public IReadOnlyList<string> UsedBy { get; init; } = [];
+}

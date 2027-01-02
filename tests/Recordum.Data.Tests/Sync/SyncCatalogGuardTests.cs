@@ -276,6 +276,38 @@ public sealed partial class SyncCatalogGuardTests
         SyncCatalog.UniqueIndexExceptions.Keys.Should().BeEquivalentTo(seenExceptions);
     }
 
+    /// <summary>Ogni legame fra righe che viaggiano va deciso: chi è un pezzo di chi, e chi tiene in vita una cosa di tutti.</summary>
+    [Fact]
+    public async Task EveryLinkSaysWhoFollowsWhom()
+    {
+        // Né pezzi né usi: cancellata la cosa indicata, la riga se ne va o perde il legame, e basta.
+        string[] neither =
+        [
+            "habit_nodes.parent_id", "habit_node_tags.tag_id", "note_tag.tag_id", "scale_anchors.tag_id", "blocks.origin_block_id", "elements.origin_element_id",
+            "goals.element_id", "goals.block_id", "chart_series.habit_node_id", "chart_series.element_id", "chart_series.block_id",
+        ];
+        await using var fx = new DbFixture();
+        await using var db = await fx.Factory.CreateDbContextAsync();
+        var byTable = SyncCatalog.Entities.ToDictionary(e => e.Table, StringComparer.Ordinal);
+
+        var undecided = new List<string>();
+        foreach (var type in db.Model.GetEntityTypes().Where(t => byTable.ContainsKey(t.GetTableName()!)))
+        {
+            var entity = byTable[type.GetTableName()!];
+            foreach (var fk in type.GetForeignKeys())
+            {
+                var column = fk.Properties.Single().GetColumnName();
+                var principal = byTable[fk.PrincipalEntityType.GetTableName()!];
+                if (principal.UsedBy.Contains(entity.PublicName)) column.Should().Be(principal.PublicName + "_id", "l'unione cerca chi la usa con quel nome");
+                else if (entity.OwnerColumns.Contains(column)) column.Should().Be(principal.PublicName + "_id", "il trigger riconosce la madre da quel nome");
+                else undecided.Add($"{entity.Table}.{column}");
+            }
+            if (entity.OwnerColumns.Count > 0) type.GetProperties().Where(p => entity.OwnerColumns.Contains(p.GetColumnName())).Should().HaveCount(entity.OwnerColumns.Count);
+        }
+
+        undecided.Should().BeEquivalentTo(neither);
+    }
+
     [Fact]
     public async Task NaturalKeysMatchSpec()
     {

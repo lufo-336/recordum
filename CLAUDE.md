@@ -93,7 +93,9 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 - snake_case; cascade e indici sempre espliciti in Fluent API. Schema **3.0**, una migrazione sola (`InitialSchema`, che fino alla fine del passo 1 si rigenera); i dati 1.x e 2.x si rifiutano senza toccarli. Chi scrive `HabitConfig`/`Goal` fuori dai
   servizi si porta il proprio gate (`ValidateCrossFields`, `ck_goal_period_consistency`).
 - **Unisci (`SyncCatalog`)**: ogni tabella nuova (e colonna, chiave di `app_settings` o indice unico) va classificata in
-  `SyncCatalog` (la guardia lo impone); le scritture su tabelle che viaggiano passano dai trigger (un build senza
+  `SyncCatalog` (la guardia lo impone), dicendo di chi è un pezzo (`OwnerColumns`: lo segue, e torna con lui) e chi la tiene in vita (`UsedBy`: cancellata
+  altrove ma usata qui, resta); un CHECK su più colonne vuole la sua regola in `RowRules`, o due modifiche buone unite fermano l'unione. Chi cambia un valore, un
+  giro o un testo passa da `RecordingRows.Touch`, o la correzione se ne va con una cancellazione più vecchia. Le scritture su tabelle che viaggiano passano dai trigger (un build senza
   `SyncConnectionInterceptor` non può scrivere: "no such function"); una migrazione che ricostruisce `sync_tombstone`
   toglie prima i `trg_sync_*`; durante l'unione `SyncConnectionState.Applying` va acceso solo sulla connessione aperta da EF.
   L'unione non passa dai servizi e non pubblica `habit.*` né `completion.*`: chi tiene dati a schermo ascolta anche `app.data.merged`.

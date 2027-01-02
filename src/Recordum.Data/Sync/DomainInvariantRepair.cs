@@ -13,6 +13,7 @@ namespace Recordum.Data.Sync;
 /// <item>Ciclo in <c>habit_nodes.parent_id</c>: perde lo spostamento più recente (ora del campo <c>parent_id</c>
 /// maggiore, a parità GUID maggiore) e torna alla madre di prima letta da <c>sync_base</c> se esiste ancora e non crea
 /// cicli, altrimenti in radice.</item>
+/// <item>Quelle su ciò di cui è fatta un'abitudine: <see cref="ContentRepair"/>.</item>
 /// </list>
 /// </summary>
 public static class DomainInvariantRepair
@@ -37,6 +38,7 @@ public static class DomainInvariantRepair
         var repaired = 0;
         repaired += await RepairOpenAbstinencePeriodsAsync(conn, tx, clock, ct).ConfigureAwait(false);
         repaired += await RepairParentCyclesAsync(conn, tx, clock, ct).ConfigureAwait(false);
+        repaired += await new ContentRepair(conn, tx, ct).RunAsync().ConfigureAwait(false);
         return repaired;
     }
 

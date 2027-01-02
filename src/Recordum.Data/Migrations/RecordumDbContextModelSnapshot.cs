@@ -2832,8 +2832,15 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("device_id");
 
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("owner_id");
+
                     b.HasKey("Entity", "EntityId")
                         .HasName("pk_sync_tombstone");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_sync_tombstone_owner_id");
 
                     b.ToTable("sync_tombstone", (string)null);
                 });

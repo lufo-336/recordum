@@ -11,7 +11,7 @@ using Recordum.Data;
 namespace Recordum.Data.Migrations
 {
     [DbContext(typeof(RecordumDbContext))]
-    [Migration("20270102043428_InitialSchema")]
+    [Migration("20270102053420_InitialSchema")]
     partial class InitialSchema
     {
         /// <inheritdoc />
@@ -2835,8 +2835,15 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("device_id");
 
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("owner_id");
+
                     b.HasKey("Entity", "EntityId")
                         .HasName("pk_sync_tombstone");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_sync_tombstone_owner_id");
 
                     b.ToTable("sync_tombstone", (string)null);
                 });
