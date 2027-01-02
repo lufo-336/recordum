@@ -407,6 +407,8 @@ si leggono da lì.
 
 ### Task 13. Il cronometro e la bozza (Claude)
 
+- [x] Fatto 2027-01-02 (Claude): `RunningTimer`, `RunningTimerService`, `TimerRows`, tabella `record_drafts`; `active_timer` con `element_id` e `round_index`, senza `timer_mode` e `segment_index` — verifica: 30 rotture su 30 viste dalle prove, suite intera (restano i 5 rossi che il Mac aveva già), PNG uguali tranne le ore; Android lo compila la CI.
+
 **File.** `ActiveTimer`, `Core/Models/RecordDraft.cs`, `Data/Services/RunningTimerService.cs`, `RecordDraftService.cs`, `Bridge/ActiveTimerBridge.cs`,
 `ActiveTimerSnapshot`; `SyncCatalog.LocalTables` (`record_drafts`); il giro del §4.
 
@@ -414,18 +416,20 @@ si leggono da lì.
 roundIndex)`, `StopAndRecordAsync → Guid`, `DiscardAsync`. `RecordDraft` porta `{ "v": 1, "times": [{ element, round, seconds, started_at_ms,
 ended_at_ms, paused_seconds }] }`: solo i tempi parziali; il resto del modulo arriva col passo 2.
 
-- [ ] Prove rosse: fermare scrive registrazione, toglie cronometro e bozza in **una** transazione (guasto a metà = tutto come prima); inizio, fine e
+- [x] Prove rosse: fermare scrive registrazione, toglie cronometro e bozza in **una** transazione (guasto a metà = tutto come prima); inizio, fine e
   pausa sono quelli veri; oggi sono due transazioni.
-- [ ] Prove rosse: una sessione a intervalli registra un tempo per intervallo e per giro, e la somma è il totale; Annulla rimette cronometro e tempi
+- [x] Prove rosse: una sessione a intervalli registra un tempo per intervallo e per giro, e la somma è il totale; Annulla rimette cronometro e tempi
   parziali.
-- [ ] Prove rosse: processo morto a cronometro acceso, dopo due intervalli: si ritrova tutto; sessioni tolte da Configura col cronometro acceso:
+- [x] Prove rosse: processo morto a cronometro acceso, dopo due intervalli: si ritrova tutto; sessioni tolte da Configura col cronometro acceso:
   fermandolo il tempo si registra.
-- [ ] Prova: `record_drafts` non è nel file di «Unisci» né nell'export.
-- [ ] Implementa, giro della fetta, `suite.py`, build Android (la notifica usa questi servizi), commit.
+- [x] Prova: `record_drafts` non è nel file di «Unisci» né nell'export.
+- [x] Implementa, giro della fetta, `suite.py`, build Android (la notifica usa questi servizi), commit.
 
 **Finito quando** il cronometro sa quale tempo sta misurando e una sessione interrotta non perde un secondo.
 
 ### Task 14. Il tipo sparisce dal database (Claude)
+> 2027-01-02: si fa **dopo** i Task 15, 16 e 17, che non usano la colonna del tipo. Toglierla romperebbe le ~350 scritture a mano delle prove: sono il lotto 2b, che
+> aspetta la quota di agy (dal 2027-01-03 sera).
 
 **File.** `HabitNode` (via `habit_type`, `priority`, `is_locked`), `HabitConfig` (via `quick_complete`), i due CHECK sul tipo, `HabitNodeBridge`,
 `HabitTreeQueryService`, `HabitSeriesQueryService`, `GroupHistoryQueryService`, `ExportQueryService`, `DemoDataSeeder.cs:114`, `HabitTemplateService`

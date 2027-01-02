@@ -11,11 +11,6 @@ internal sealed class ActiveTimerConfiguration : IEntityTypeConfiguration<Active
         b.ToTable("active_timer");
         b.HasKey(t => t.Id);
 
-        b.Property(t => t.TimerMode)
-            .HasConversion<string>()
-            .HasMaxLength(16)
-            .IsRequired();
-
         b.Property(t => t.StartedAtMs).IsRequired();
         b.Property(t => t.AccumulatedPausedMs).IsRequired().HasDefaultValue(0L);
 
@@ -24,10 +19,12 @@ internal sealed class ActiveTimerConfiguration : IEntityTypeConfiguration<Active
             .HasForeignKey(t => t.HabitNodeId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        b.HasIndex(t => t.HabitNodeId).IsUnique().HasDatabaseName("ux_active_timer_habit_node_id");
+        // Un altro dispositivo può cancellare l'elemento mentre si cronometra: il tempo si tiene, il posto si trova registrando.
+        b.HasOne(t => t.Element)
+            .WithMany()
+            .HasForeignKey(t => t.ElementId)
+            .OnDelete(DeleteBehavior.SetNull);
 
-        b.ToTable(tb => tb.HasCheckConstraint(
-            "ck_active_timer_mode",
-            "timer_mode IN ('Stopwatch','Countdown','Primary','Session')"));
+        b.HasIndex(t => t.HabitNodeId).IsUnique().HasDatabaseName("ux_active_timer_habit_node_id");
     }
 }

@@ -138,7 +138,7 @@ public static class RecordSeed
     {
         var timer = new ActiveTimer
         {
-            Id = Guid.NewGuid(), HabitNodeId = habitId, TimerMode = TimerMode.Stopwatch, StartedAtMs = startedAt.ToUnixTimeMilliseconds(),
+            Id = Guid.NewGuid(), HabitNodeId = habitId, StartedAtMs = startedAt.ToUnixTimeMilliseconds(),
             PausedAtMs = pausedAt?.ToUnixTimeMilliseconds(), AccumulatedPausedMs = (long)pausedBefore.TotalMilliseconds,
         };
         db.ActiveTimers.Add(timer);

@@ -183,38 +183,4 @@ internal static class BridgeMaps
         to.UpdatedAtMs = from.UpdatedAtMs;
         return to;
     }
-
-    public static Old.ActiveTimer ToOld(this ActiveTimer row) => CopyTo(row, new Old.ActiveTimer());
-
-    public static ActiveTimer ToRow(this Old.ActiveTimer old) => CopyTo(old, new ActiveTimer());
-
-    public static Old.ActiveTimer CopyTo(this ActiveTimer from, Old.ActiveTimer to)
-    {
-        to.Id = from.Id;
-        to.HabitNodeId = from.HabitNodeId;
-        to.StartedAtMs = from.StartedAtMs;
-        to.TimerMode = from.TimerMode;
-        to.SegmentIndex = from.SegmentIndex;
-        to.PausedAtMs = from.PausedAtMs;
-        to.AccumulatedPausedMs = from.AccumulatedPausedMs;
-        to.CreatedAt = from.CreatedAt;
-        to.UpdatedAt = from.UpdatedAt;
-        to.UpdatedAtMs = from.UpdatedAtMs;
-        return to;
-    }
-
-    public static ActiveTimer CopyTo(this Old.ActiveTimer from, ActiveTimer to)
-    {
-        to.Id = from.Id;
-        to.HabitNodeId = from.HabitNodeId;
-        to.StartedAtMs = from.StartedAtMs;
-        to.TimerMode = from.TimerMode;
-        to.SegmentIndex = from.SegmentIndex;
-        to.PausedAtMs = from.PausedAtMs;
-        to.AccumulatedPausedMs = from.AccumulatedPausedMs;
-        to.CreatedAt = from.CreatedAt;
-        to.UpdatedAt = from.UpdatedAt;
-        to.UpdatedAtMs = from.UpdatedAtMs;
-        return to;
-    }
 }

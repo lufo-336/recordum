@@ -27,7 +27,6 @@ public sealed class FakeCompletionService : ICompletionService
     public async ValueTask<Guid> RecordAsync(
         Completion draft,
         IReadOnlyList<CompletionValue>? values = null,
-        int interval = 0,
         CancellationToken ct = default)
     {
         RecordCalls++;

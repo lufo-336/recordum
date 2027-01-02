@@ -150,7 +150,7 @@ Each line records a deleted row or a natural-key alias from `sync_tombstone`:
 
 ## 3. Travelling Entities and Public Fields
 
-Local device tables (`active_timer`, `backup_log`, `export_jobs`, `ai_insights`, `sync_meta`, `sync_tombstone`, `sync_base`, `sync_field_ms`) never appear under `data/`.
+Local device tables (`active_timer`, `record_drafts`, `backup_log`, `export_jobs`, `ai_insights`, `sync_meta`, `sync_tombstone`, `sync_base`, `sync_field_ms`) never appear under `data/`.
 
 ### app_setting
 

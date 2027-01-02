@@ -113,9 +113,7 @@ public sealed class HabitTreeQueryService(
         // Onda 5 / TEL5-1: contatore a sessioni (predicato unico in Core), timer attivi e frequenza Libera.
         var sessionCounters = views.Habits.Where(id => views.Of(id) is var v && SessionCounterRules.IsSessionCounter(v.Type, v.HasTimer, v.Mode, v.Metrics.Select(m => m.Type))).ToHashSet();
         var freeHabits = await db.HabitConfigs.AsNoTracking().Where(c => c.ScheduleType == ScheduleType.Free).Select(c => c.HabitNodeId).ToHashSetAsync(ct);
-        var activeTimersByHabit = await db.ActiveTimers.AsNoTracking()
-            .Select(t => new { t.HabitNodeId, t.StartedAtMs, t.AccumulatedPausedMs, t.PausedAtMs })
-            .ToDictionaryAsync(t => t.HabitNodeId, ct);
+        var activeTimersByHabit = (await TimerRows.ListAsync(db, habitId: null, ct)).ToDictionary(t => t.HabitId);
 
         // CompletionValues on each node's primary metric over the whole 14-day window — feeds the
         // counter total / state value of today AND the per-day value strip (2.1-bis: counter
@@ -371,8 +369,8 @@ public sealed class HabitTreeQueryService(
                     IsFreeSchedule: r.HabitType is not null && freeHabits.Contains(r.Id),
                     TodaySessionCount: isSession ? completions14[13] : 0,
                     TodaySessionSeconds: isSession ? todaySessionSeconds.GetValueOrDefault(r.Id) : 0,
-                    SessionTimerStartedAtMs: activeTimer?.StartedAtMs,
-                    SessionTimerAccumulatedPausedMs: activeTimer?.AccumulatedPausedMs ?? 0,
+                    SessionTimerStartedAtMs: activeTimer?.SinceMs,
+                    SessionTimerAccumulatedPausedMs: activeTimer?.IdleMs ?? 0,
                     SessionTimerPausedAtMs: activeTimer?.PausedAtMs);
             })
             .ToList();

@@ -1,5 +1,6 @@
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Recordings;
 
 namespace Recordum.Core.Bridge;
 
@@ -14,9 +15,9 @@ public interface IActiveTimerService
     /// "Annulla" per togliere la sessione e rimettere il timer (onda 5).</summary>
     ValueTask<TimerStopResult> StopWithSnapshotAsync(Guid habitNodeId, CancellationToken ct = default);
 
-    /// <summary>Rimette un timer fermato com'era (inizio, pause, segmento). Lancia
+    /// <summary>Rimette un timer fermato com'era (inizio, pause, intervalli già fatti). Lancia
     /// <c>TimerAlreadyActiveException</c> se nel frattempo ne è partito un altro per la stessa abitudine.</summary>
-    ValueTask<ActiveTimer> RestoreAsync(ActiveTimerSnapshot snapshot, CancellationToken ct = default);
+    ValueTask RestoreAsync(RunningTimer was, CancellationToken ct = default);
 
     /// <summary>Stops and removes the timer WITHOUT recording a Completion; returns the elapsed
     /// seconds (net of pauses). Used by the per-cell stopwatch that pours the time into a duration field.</summary>

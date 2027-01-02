@@ -48,7 +48,7 @@ public class ActiveTimerServiceEventTests
 
         var bus = new SnapshotBus(Read);
         var completions = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, completions, bus);
+        var sut = fx.Timers(completions, bus);
 
         await sut.StartAsync(habitId, TimerMode.Stopwatch);
         await sut.PauseAsync(habitId);

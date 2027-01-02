@@ -6,11 +6,9 @@ namespace Recordum.Core.Bridge;
 public interface ICompletionService
 {
     /// <param name="values">Di una serie sola: per più serie c'è <see cref="RecordSetsAsync"/>.</param>
-    /// <param name="interval">In una sessione a intervalli, quello su cui va la durata.</param>
     ValueTask<Guid> RecordAsync(
         Completion draft,
         IReadOnlyList<CompletionValue>? values = null,
-        int interval = 0,
         CancellationToken ct = default);
 
     /// <summary>Più serie scritte insieme, tutte o nessuna: una registrazione per serie, nell'ordine e nello stesso giorno. La nota va sulla prima. Le serie

@@ -1,4 +1,5 @@
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Recordings;
 
 namespace Recordum.Presentation.ViewModels.Quick;
 
@@ -22,7 +23,7 @@ public abstract record QuickActionUndoToken(Guid HabitNodeId);
 
 /// <summary>Una registrazione appena creata (spunta, +1, sessione fermata). <paramref name="StoppedTimer"/> c'è solo dopo
 /// ■: l'Annulla rimette il timer com'era.</summary>
-public sealed record CompletionUndoToken(Guid HabitNodeId, Guid CompletionId, ActiveTimerSnapshot? StoppedTimer = null)
+public sealed record CompletionUndoToken(Guid HabitNodeId, Guid CompletionId, RunningTimer? StoppedTimer = null)
     : QuickActionUndoToken(HabitNodeId);
 
 /// <summary>Un periodo di astinenza appena iniziato.</summary>

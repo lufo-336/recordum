@@ -315,7 +315,7 @@ Cross-device synchronization relies on encrypted `.rcsync` exchange files on a s
 
 - **Catalog (`SyncCatalog`)**: frozen contract of what travels (26 user data entities and
   only the `daily_reset_time`, `monthly_summary_day`, `monthly_summary_time` keys of
-  `app_settings`) and what stays local to the device (`active_timer`, `backup_log`,
+  `app_settings`) and what stays local to the device (`active_timer`, `record_drafts`, `backup_log`,
   `export_jobs`, `ai_insights`, `sync_meta`, `sync_tombstone`, `sync_base`, `sync_field_ms`,
   local settings, and `sync.*`). Maps internal columns to stable public `snake_case` names,
   separating the format from the SQLite schema. Guard tests on the EF model fail if a

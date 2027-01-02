@@ -321,33 +321,6 @@ namespace Recordum.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "active_timer",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    started_at_ms = table.Column<long>(type: "INTEGER", nullable: false),
-                    timer_mode = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
-                    segment_index = table.Column<int>(type: "INTEGER", nullable: true),
-                    paused_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
-                    accumulated_paused_ms = table.Column<long>(type: "INTEGER", nullable: false, defaultValue: 0L),
-                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_active_timer", x => x.id);
-                    table.CheckConstraint("ck_active_timer_mode", "timer_mode IN ('Stopwatch','Countdown','Primary','Session')");
-                    table.ForeignKey(
-                        name: "fk_active_timer_habit_nodes_habit_node_id",
-                        column: x => x.habit_node_id,
-                        principalTable: "habit_nodes",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "ai_insights",
                 columns: table => new
                 {
@@ -514,6 +487,25 @@ namespace Recordum.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "record_drafts",
+                columns: table => new
+                {
+                    habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    payload_json = table.Column<string>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_record_drafts", x => x.habit_node_id);
+                    table.ForeignKey(
+                        name: "fk_record_drafts_habit_nodes_habit_node_id",
+                        column: x => x.habit_node_id,
+                        principalTable: "habit_nodes",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "streak_pauses",
                 columns: table => new
                 {
@@ -673,6 +665,38 @@ namespace Recordum.Data.Migrations
                         name: "fk_completion_rounds_completions_completion_id",
                         column: x => x.completion_id,
                         principalTable: "completions",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "active_timer",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    element_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    round_index = table.Column<int>(type: "INTEGER", nullable: false),
+                    started_at_ms = table.Column<long>(type: "INTEGER", nullable: false),
+                    paused_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
+                    accumulated_paused_ms = table.Column<long>(type: "INTEGER", nullable: false, defaultValue: 0L),
+                    created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_active_timer", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_active_timer_elements_element_id",
+                        column: x => x.element_id,
+                        principalTable: "elements",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.SetNull);
+                    table.ForeignKey(
+                        name: "fk_active_timer_habit_nodes_habit_node_id",
+                        column: x => x.habit_node_id,
+                        principalTable: "habit_nodes",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -1059,6 +1083,11 @@ namespace Recordum.Data.Migrations
                 columns: new[] { "habit_node_id", "started_at_ms" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_active_timer_element_id",
+                table: "active_timer",
+                column: "element_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ux_active_timer_habit_node_id",
                 table: "active_timer",
                 column: "habit_node_id",
@@ -1374,6 +1403,9 @@ namespace Recordum.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "notifications");
+
+            migrationBuilder.DropTable(
+                name: "record_drafts");
 
             migrationBuilder.DropTable(
                 name: "scale_anchors");

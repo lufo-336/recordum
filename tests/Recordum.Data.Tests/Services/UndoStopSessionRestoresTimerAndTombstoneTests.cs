@@ -27,7 +27,7 @@ public class UndoStopSessionRestoresTimerAndTombstoneTests
             await seed.SaveChangesAsync();
         }
         var completions = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
-        var timers = new ActiveTimerService(fx.Factory, fx.Clock, completions, new RecordingEventBus());
+        var timers = fx.Timers(completions, new RecordingEventBus());
         return (fx, clock, completions, timers, habitId);
     }
 
@@ -50,15 +50,12 @@ public class UndoStopSessionRestoresTimerAndTombstoneTests
         (await timers.GetActiveAsync(habitId)).Should().BeNull();
 
         await completions.DeleteAsync(result.Completion.Id);
-        var restored = await timers.RestoreAsync(result.PreviousTimer);
+        await timers.RestoreAsync(result.PreviousTimer);
+        var restored = (await timers.GetActiveAsync(habitId))!;
 
-        restored.StartedAtMs.Should().Be(T0.ToUnixTimeMilliseconds());
+        restored.StartedAtMs.Should().Be(T0.ToUnixTimeMilliseconds(), "il cronometro riprende dall'inizio di prima, non da zero");
         restored.AccumulatedPausedMs.Should().Be(300_000);
         restored.PausedAtMs.Should().BeNull();
-        restored.TimerMode.Should().Be(TimerMode.Session);
-        var active = await timers.GetActiveAsync(habitId);
-        active.Should().NotBeNull();
-        active!.StartedAtMs.Should().Be(T0.ToUnixTimeMilliseconds(), "il cronometro riprende dall'inizio di prima, non da zero");
 
         await using var db = await fx.Factory.CreateDbContextAsync();
         (await db.Completions.CountAsync(c => c.HabitNodeId == habitId)).Should().Be(0);
@@ -80,10 +77,10 @@ public class UndoStopSessionRestoresTimerAndTombstoneTests
         var result = await timers.StopWithSnapshotAsync(habitId);
         result.DurationSeconds.Should().Be(7 * 60);
         await completions.DeleteAsync(result.Completion.Id);
-        var restored = await timers.RestoreAsync(result.PreviousTimer);
+        await timers.RestoreAsync(result.PreviousTimer);
+        var restored = (await timers.GetActiveAsync(habitId))!;
 
         restored.PausedAtMs.Should().Be(pausedAt);
-        restored.TimerMode.Should().Be(TimerMode.Stopwatch);
     }
 
     [Fact]

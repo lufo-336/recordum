@@ -44,11 +44,7 @@ public sealed partial class DiaryService(
         db.Completions.Add(completion);
         var bridge = new CompletionBridge(await OldViews.LoadAsync(db, [habitNodeId], ct), habitNodeId);
         var (content, place) = (bridge.Content, bridge.PagePlace());
-        if (place is null)
-        {
-            place = bridge.AddAside(db, clock, ElementKind.Text);
-            content = content.With(place);
-        }
+        if (place is null) (content, place) = content.WithAside(db, clock, habitNodeId, ElementKind.Text);
         // La creazione della nota è adesso anche quando la voce è datata ieri: la creazione è un fatto, la data della voce un'intenzione (famiglia C, spec §5).
         await RecordingRows.PutAsync(db, content, completion, [new RecordingValue(place.Id) { Text = draft.Text }], [], ct);
         await RecordingRows.SettleAsync(db, completion, resetTimes, ct);

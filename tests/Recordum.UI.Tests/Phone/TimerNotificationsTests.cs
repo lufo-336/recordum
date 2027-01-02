@@ -1,3 +1,4 @@
+using Recordum.Core.Recordings;
 using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
@@ -122,7 +123,7 @@ public class TimerNotificationsTests
         public ValueTask ResumeAsync(Guid habitNodeId, CancellationToken ct = default) => inner.ResumeAsync(habitNodeId, ct);
         public ValueTask<Completion> StopAsync(Guid habitNodeId, CancellationToken ct = default) => inner.StopAsync(habitNodeId, ct);
         public ValueTask<TimerStopResult> StopWithSnapshotAsync(Guid habitNodeId, CancellationToken ct = default) => inner.StopWithSnapshotAsync(habitNodeId, ct);
-        public ValueTask<ActiveTimer> RestoreAsync(ActiveTimerSnapshot snapshot, CancellationToken ct = default) => inner.RestoreAsync(snapshot, ct);
+        public ValueTask RestoreAsync(RunningTimer snapshot, CancellationToken ct = default) => inner.RestoreAsync(snapshot, ct);
         public ValueTask<int> StopWithoutRecordingAsync(Guid habitNodeId, CancellationToken ct = default) => inner.StopWithoutRecordingAsync(habitNodeId, ct);
         public ValueTask NextSegmentAsync(Guid habitNodeId, CancellationToken ct = default) => inner.NextSegmentAsync(habitNodeId, ct);
         public ValueTask<ActiveTimer?> GetActiveAsync(Guid habitNodeId, CancellationToken ct = default) => inner.GetActiveAsync(habitNodeId, ct);

@@ -50,6 +50,7 @@ public sealed class SchemaTests : IClassFixture<SchemaFixture>
         "app_settings",
         "sync_meta",
         "active_timer",
+        "record_drafts",
     ];
 
     // Indexes from CLAUDE.md §6.4 (EF Core naming: ix_{table}_{columns})
@@ -94,7 +95,7 @@ public sealed class SchemaTests : IClassFixture<SchemaFixture>
         while (reader.Read())
             actualTables.Add(reader.GetString(0));
 
-        Assert.Equal(35, actualTables.Count);
+        Assert.Equal(36, actualTables.Count);
 
         foreach (var expected in ExpectedTables)
             Assert.Contains(expected, actualTables);

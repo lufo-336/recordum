@@ -15,7 +15,7 @@ internal static class SampleServices
     internal sealed class NoCompletions : ICompletionService
     {
         public ValueTask<Guid> RecordAsync(Completion draft, IReadOnlyList<CompletionValue>? values = null,
-            int interval = 0, CancellationToken ct = default) => new(Guid.Empty);
+            CancellationToken ct = default) => new(Guid.Empty);
         public ValueTask<IReadOnlyList<Guid>> RecordSetsAsync(Completion draft, IReadOnlyList<CompletionSet> sets, CancellationToken ct = default) => new([]);
         public ValueTask UpdateAsync(Guid id, Action<Completion> mutate, CancellationToken ct = default) => default;
         public ValueTask CorrectSessionAsync(Guid completionId, int? durationSeconds, TimeOnly? newTime, CancellationToken ct = default) => default;

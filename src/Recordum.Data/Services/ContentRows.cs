@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Recordum.Core.Abstractions;
 using Recordum.Core.Content;
 using Recordum.Core.Models;
 
@@ -35,8 +36,23 @@ internal sealed class ContentRows
 
     public IEnumerable<HabitBlock> Blocks(Guid habitNodeId) => _blocks[habitNodeId];
 
-    /// <summary>Lo stesso contenuto di un'abitudine, con un elemento sciolto in più.</summary>
-    public ContentRows With(Element loose) => new([.. Loose(loose.HabitNodeId!.Value), loose], Blocks(loose.HabitNodeId.Value));
+    /// <summary>Un Tempo dell'abitudine, sciolto o di un blocco, anche tolto. Null se non è suo o non è un Tempo.</summary>
+    public Element? Time(Guid habitNodeId, Guid elementId) =>
+        Loose(habitNodeId).Concat(Blocks(habitNodeId).SelectMany(l => l.Block.Elements)).FirstOrDefault(e => e.Id == elementId && e.Kind == ElementKind.Time);
+
+    /// <summary>Il tempo della sessione, cioè quello senza unità; se le sessioni sono state tolte, l'ultimo che c'era.</summary>
+    public Element? SessionTime(Guid habitNodeId) => Loose(habitNodeId).Where(e => e is { Kind: ElementKind.Time, UnitOfMeasureId: null })
+        .OrderBy(e => e.RemovedAt is not null).ThenByDescending(e => e.RemovedAt).FirstOrDefault();
+
+    /// <summary>Quello in cui si stava scrivendo o misurando è stato tolto nel frattempo: ciò che c'è si tiene, in un elemento già tolto, e la pagina
+    /// dell'abitudine non cambia.</summary>
+    /// <returns>Anche il contenuto di quell'abitudine, con l'elemento in più.</returns>
+    public (ContentRows Content, Element Aside) WithAside(RecordumDbContext db, IClock clock, Guid habitNodeId, ElementKind kind)
+    {
+        var element = new Element { Id = Guid.NewGuid(), HabitNodeId = habitNodeId, Kind = kind, RemovedAt = clock.UtcNow.UtcDateTime };
+        db.Elements.Add(element);
+        return (new ContentRows([.. Loose(habitNodeId), element], Blocks(habitNodeId)), element);
+    }
 
     /// <summary>Quello che c'è adesso, senza ciò che è stato tolto.</summary>
     public HabitContent Now(Guid habitNodeId) => new(

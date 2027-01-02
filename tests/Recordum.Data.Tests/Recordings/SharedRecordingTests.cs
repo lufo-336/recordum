@@ -92,4 +92,41 @@ public sealed class SharedRecordingTests : IAsyncLifetime
         var onA = new CompletionService(_a.Fixture.Factory, _a.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), _a.Fixture.ResetTimes);
         (await onA.GetAsync(_id))!.DurationSeconds.Should().Be(900);
     }
+
+    /// <summary>Il cronometro è di un dispositivo solo, l'abitudine no: può cambiare altrove mentre qui si cronometra.</summary>
+    [Theory]
+    [InlineData("l'intervallo")]
+    [InlineData("l'abitudine")]
+    public async Task What_is_being_timed_here_can_be_deleted_there(string what)
+    {
+        var timers = new RunningTimerService(_a.Fixture.Factory, _a.Clock, new RecordingEventBus(), _a.Fixture.ResetTimes);
+        var run = default(SeededHabit)!;
+        await _a.EditAsync(200, db => { run = HabitRecipe.Intervals("Corsa", "Lavoro", "Riposo").AddTo(db); });
+        var (work, rest) = await _a.QueryAsync(async db => (await IdAsync(db, "Lavoro"), await IdAsync(db, "Riposo")));
+        await _b.MergeAsync(await _a.WriteFileAsync());
+        await timers.StartAsync(run.Id, work);
+        _a.Clock.Advance(TimeSpan.FromMinutes(5));
+        await timers.SwitchToAsync(run.Id, rest, 0);
+        _a.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        await _b.EditAsync(900_000, async db =>
+        {
+            if (what == "l'intervallo") await db.Elements.Where(e => e.Id == work || e.Id == rest).ExecuteDeleteAsync();
+            else
+            {
+                await db.HabitConfigs.Where(c => c.HabitNodeId == run.Id).ExecuteDeleteAsync();
+                await db.HabitNodes.IgnoreQueryFilters().Where(n => n.Id == run.Id).ExecuteDeleteAsync();
+            }
+        });
+        await _a.MergeAsync(await _b.WriteFileAsync());
+
+        if (what == "l'intervallo")
+        {
+            (await timers.StopAndRecordAsync(run.Id)).Seconds.Should().Be(360);
+            (await _a.QueryAsync(db => db.CompletionValues.Where(v => v.Completion.HabitNodeId == run.Id).SumAsync(v => v.ValueSeconds))).Should().Be(360);
+        }
+        (await _a.QueryAsync(async db => (await db.ActiveTimers.CountAsync(), await db.RecordDrafts.CountAsync()))).Should().Be((0, 0));
+
+        static Task<Guid> IdAsync(RecordumDbContext db, string name) => db.Elements.Where(e => e.Name == name).Select(e => e.Id).SingleAsync();
+    }
 }

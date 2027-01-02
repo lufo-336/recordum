@@ -1,181 +1,83 @@
 using Microsoft.EntityFrameworkCore;
-using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
-using Recordum.Core.Models;
-using Recordum.Plugins.Contracts.Events;
-using Recordum.Plugins.Contracts.Hosting;
+using Recordum.Core.Recordings;
+using Recordum.Data.Services;
 using Old = Recordum.Core.Bridge;
 
 namespace Recordum.Data.Bridge;
 
-public sealed class ActiveTimerService(
-    IDbContextFactory<RecordumDbContext> dbFactory,
-    IClock clock,
-    ICompletionService completions,
-    IEventBus eventBus) : IActiveTimerService
+/// <summary>Il cronometro come lo vedono le schermate di oggi: un tempo solo per tutta la sessione, e il numero dell'intervallo in corso.</summary>
+public sealed class ActiveTimerService(IDbContextFactory<RecordumDbContext> dbFactory, IRunningTimerService timers, ICompletionService completions) : IActiveTimerService
 {
+    /// <param name="mode">Non conta più: che cosa si misura lo dice l'abitudine.</param>
     public async ValueTask<Old.ActiveTimer> StartAsync(Guid habitNodeId, TimerMode mode, CancellationToken ct = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var nowMs = clock.UtcNowMs;
-        var t = new ActiveTimer
-        {
-            Id = Guid.NewGuid(),
-            HabitNodeId = habitNodeId,
-            StartedAtMs = nowMs,
-            TimerMode = mode,
-            SegmentIndex = mode == TimerMode.Session ? 0 : null,
-        };
-        db.ActiveTimers.Add(t);
-        await InsertTimerAsync(db, habitNodeId, ct);
-        Publish(habitNodeId, WellKnownEvents.TimerStarted);
-        return t.ToOld();
+        var bridge = await OpenAsync(habitNodeId, ct);
+        return ToOld(bridge.View, await timers.StartAsync(habitNodeId, bridge.TimePlace()?.Id, ct: ct));
     }
 
-    public async ValueTask PauseAsync(Guid habitNodeId, CancellationToken ct = default)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var t = await db.ActiveTimers.FirstOrDefaultAsync(x => x.HabitNodeId == habitNodeId, ct);
-        if (t is null || t.PausedAtMs is not null) return;
-        t.PausedAtMs = clock.UtcNowMs;
-        await db.SaveChangesAsync(ct);
-        Publish(habitNodeId, WellKnownEvents.TimerPaused);
-    }
+    public ValueTask PauseAsync(Guid habitNodeId, CancellationToken ct = default) => timers.PauseAsync(habitNodeId, ct);
 
-    public async ValueTask ResumeAsync(Guid habitNodeId, CancellationToken ct = default)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var t = await db.ActiveTimers.FirstOrDefaultAsync(x => x.HabitNodeId == habitNodeId, ct);
-        if (t is null || t.PausedAtMs is null) return;
-        var nowMs = clock.UtcNowMs;
-        t.AccumulatedPausedMs += nowMs - t.PausedAtMs.Value;
-        t.PausedAtMs = null;
-        await db.SaveChangesAsync(ct);
-        Publish(habitNodeId, WellKnownEvents.TimerResumed);
-    }
+    public ValueTask ResumeAsync(Guid habitNodeId, CancellationToken ct = default) => timers.ResumeAsync(habitNodeId, ct);
 
     public async ValueTask<Old.Completion> StopAsync(Guid habitNodeId, CancellationToken ct = default) =>
         (await StopWithSnapshotAsync(habitNodeId, ct)).Completion;
 
     public async ValueTask<TimerStopResult> StopWithSnapshotAsync(Guid habitNodeId, CancellationToken ct = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var t = await db.ActiveTimers.FirstOrDefaultAsync(x => x.HabitNodeId == habitNodeId, ct)
-            ?? throw new ActiveTimerNotFoundException(habitNodeId);
-
-        var endMs = t.PausedAtMs ?? clock.UtcNowMs;
-        var snapshot = new ActiveTimerSnapshot(
-            t.HabitNodeId, t.TimerMode, t.StartedAtMs, t.SegmentIndex, t.PausedAtMs, t.AccumulatedPausedMs);
-        var duration = ElapsedSeconds(t, endMs);
-
-        var draft = new Old.Completion
-        {
-            HabitNodeId = habitNodeId,
-            CompletedAt = DateTimeOffset.FromUnixTimeMilliseconds(endMs).UtcDateTime,
-            CompletedAtMs = endMs,
-            StartedAt = DateTimeOffset.FromUnixTimeMilliseconds(t.StartedAtMs).UtcDateTime,
-            StartedAtMs = t.StartedAtMs,
-            EndedAt = DateTimeOffset.FromUnixTimeMilliseconds(endMs).UtcDateTime,
-            EndedAtMs = endMs,
-            DurationSeconds = duration,
-        };
-
-        // Prima la registrazione, poi il timer (F2a-10): se RecordAsync rifiuta la sessione (uno stato
-        // senza valori) o fallisce, il timer resta e la sessione non si perde.
-        // ponytail: due contesti, due transazioni — se il Remove fallisse dopo una registrazione riuscita,
-        // la sessione sarebbe registrata e il timer ancora vivo; serve un'unica unità di lavoro se succede.
-        draft.Id = await completions.RecordAsync(draft, values: null, interval: t.SegmentIndex ?? 0, ct);
-        db.ActiveTimers.Remove(t);
-        await db.SaveChangesAsync(ct);
-        Publish(habitNodeId, WellKnownEvents.TimerStopped);
-        return new TimerStopResult(draft, snapshot, duration);
+        var bridge = await OpenAsync(habitNodeId, ct);
+        // Uno Stato non si registra senza il voto (F2a-10): il cronometro resta, e con lui il tempo.
+        CompletionService.ValidatePerType(bridge.View.Type, habitNodeId, []);
+        var stopped = await timers.StopAndRecordAsync(habitNodeId, bridge.CountedValues, ct);
+        return new TimerStopResult((await completions.GetAsync(stopped.RecordId, ct))!, stopped.Was, stopped.Seconds);
     }
 
-    public async ValueTask<Old.ActiveTimer> RestoreAsync(ActiveTimerSnapshot snapshot, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var t = new ActiveTimer
-        {
-            Id = Guid.NewGuid(),
-            HabitNodeId = snapshot.HabitNodeId,
-            StartedAtMs = snapshot.StartedAtMs,
-            TimerMode = snapshot.TimerMode,
-            SegmentIndex = snapshot.SegmentIndex,
-            PausedAtMs = snapshot.PausedAtMs,
-            AccumulatedPausedMs = snapshot.AccumulatedPausedMs,
-        };
-        db.ActiveTimers.Add(t);
-        await InsertTimerAsync(db, snapshot.HabitNodeId, ct);
-        Publish(snapshot.HabitNodeId, WellKnownEvents.TimerStarted);
-        return t.ToOld();
-    }
+    public ValueTask RestoreAsync(RunningTimer was, CancellationToken ct = default) => timers.RestoreAsync(was, ct);
 
-    // Un solo timer per abitudine lo garantisce l'indice unico ux_active_timer_habit_node_id, non una lettura prima:
-    // fra "c'è già?" e l'inserimento un altro avvio (o un "Annulla") poteva passare, e usciva un DbUpdateException
-    // invece della promessa del contratto (review del Task 1, onda 5).
-    private const int SqliteConstraintUnique = 2067; // SQLITE_CONSTRAINT_UNIQUE
-
-    private static async Task InsertTimerAsync(RecordumDbContext db, Guid habitNodeId, CancellationToken ct)
-    {
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.Sqlite.SqliteException
-            { SqliteExtendedErrorCode: SqliteConstraintUnique })
-        {
-            throw new TimerAlreadyActiveException(habitNodeId);
-        }
-    }
-
-    public async ValueTask<int> StopWithoutRecordingAsync(Guid habitNodeId, CancellationToken ct = default)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var t = await db.ActiveTimers.FirstOrDefaultAsync(x => x.HabitNodeId == habitNodeId, ct)
-            ?? throw new ActiveTimerNotFoundException(habitNodeId);
-
-        var endMs = t.PausedAtMs ?? clock.UtcNowMs;
-        var elapsed = ElapsedSeconds(t, endMs);
-        db.ActiveTimers.Remove(t);
-        await db.SaveChangesAsync(ct);
-        Publish(habitNodeId, WellKnownEvents.TimerStopped);
-        return elapsed;
-    }
-
-    private void Publish(Guid habitNodeId, EventName name) => eventBus.Publish(new TimerChangedPayload(habitNodeId, name));
-
-    /// <summary>Elapsed active seconds at <paramref name="endMs"/>, net of accumulated pauses (never negative).</summary>
-    private static int ElapsedSeconds(ActiveTimer t, long endMs)
-    {
-        var elapsedActiveMs = endMs - t.StartedAtMs - t.AccumulatedPausedMs;
-        if (elapsedActiveMs < 0) elapsedActiveMs = 0;
-        return (int)(elapsedActiveMs / 1000);
-    }
+    public ValueTask<int> StopWithoutRecordingAsync(Guid habitNodeId, CancellationToken ct = default) => timers.DiscardAsync(habitNodeId, ct);
 
     public async ValueTask NextSegmentAsync(Guid habitNodeId, CancellationToken ct = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var t = await db.ActiveTimers.FirstOrDefaultAsync(x => x.HabitNodeId == habitNodeId, ct)
-            ?? throw new ActiveTimerNotFoundException(habitNodeId);
-        if (t.TimerMode != TimerMode.Session)
-            throw new InvalidOperationException(
-                $"NextSegment is only valid in Session mode (timer is {t.TimerMode}).");
-        t.SegmentIndex = (t.SegmentIndex ?? 0) + 1;
-        await db.SaveChangesAsync(ct);
+        var timer = await timers.GetAsync(habitNodeId, ct) ?? throw new ActiveTimerNotFoundException(habitNodeId);
+        var view = (await OpenAsync(habitNodeId, ct)).View;
+        if (!HasIntervals(view)) throw new InvalidOperationException("Si passa all'intervallo dopo solo in un'abitudine a intervalli.");
+        var next = (IntervalOf(view, timer) ?? -1) + 1;
+        await timers.SwitchToAsync(habitNodeId, view.Segments[next % view.Segments.Count].Id, next / view.Segments.Count, ct);
     }
 
-    public async ValueTask<Old.ActiveTimer?> GetActiveAsync(Guid habitNodeId, CancellationToken ct = default)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return (await db.ActiveTimers.AsNoTracking().FirstOrDefaultAsync(x => x.HabitNodeId == habitNodeId, ct))?.ToOld();
-    }
+    public async ValueTask<Old.ActiveTimer?> GetActiveAsync(Guid habitNodeId, CancellationToken ct = default) =>
+        await timers.GetAsync(habitNodeId, ct) is { } timer ? ToOld((await OpenAsync(habitNodeId, ct)).View, timer) : null;
 
     public async ValueTask<IReadOnlyList<Old.ActiveTimer>> ListActiveAsync(CancellationToken ct = default)
     {
+        var running = await timers.ListAsync(ct);
+        if (running.Count == 0) return [];
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return (await db.ActiveTimers.AsNoTracking().ToListAsync(ct)).ConvertAll(BridgeMaps.ToOld);
+        var views = await OldViews.LoadAsync(db, [.. running.Select(t => t.HabitId)], ct);
+        return [.. running.Select(t => ToOld(views.Of(t.HabitId), t))];
     }
+
+    private async Task<CompletionBridge> OpenAsync(Guid habitNodeId, CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return new CompletionBridge(await OldViews.LoadAsync(db, [habitNodeId], ct), habitNodeId);
+    }
+
+    private static Old.ActiveTimer ToOld(OldView view, RunningTimer timer) => new()
+    {
+        HabitNodeId = timer.HabitId,
+        StartedAtMs = timer.SinceMs,
+        PausedAtMs = timer.PausedAtMs,
+        AccumulatedPausedMs = timer.IdleMs,
+        TimerMode = HasIntervals(view) ? TimerMode.Session : TimerMode.Stopwatch,
+        SegmentIndex = IntervalOf(view, timer),
+    };
+
+    private static bool HasIntervals(OldView view) => view is { HasTimer: true, Mode: TimerMode.Session, Segments.Count: > 0 };
+
+    /// <summary>Il numero dell'intervallo in corso, contando anche quelli dei giri di prima. Null se non sta misurando un intervallo.</summary>
+    private static int? IntervalOf(OldView view, RunningTimer timer) =>
+        HasIntervals(view) && view.Segments.ToList().FindIndex(s => s.Id == timer.ElementId) is >= 0 and var at ? (timer.Round * view.Segments.Count) + at : null;
 }

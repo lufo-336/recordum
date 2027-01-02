@@ -14,6 +14,7 @@ public sealed partial class SyncCatalogGuardTests
     private static readonly string[] ExpectedLocalTables =
     [
         "active_timer",
+        "record_drafts",
         "backup_log",
         "export_jobs",
         "ai_insights",

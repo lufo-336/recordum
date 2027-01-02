@@ -30,7 +30,7 @@ public sealed class CorrectSessionTests
             await db.SaveChangesAsync();
         }
         var completions = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
-        var timers = new ActiveTimerService(fx.Factory, fx.Clock, completions, new RecordingEventBus());
+        var timers = fx.Timers(completions, new RecordingEventBus());
         return (fx, clock, completions, timers, habitId);
     }
 

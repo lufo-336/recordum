@@ -26,7 +26,9 @@ internal sealed class RecordingDb : IAsyncDisposable
         Fx = new DbFixture(Clock);
         Recordings = new RecordingService(Fx.Factory, Bus, Fx.ResetTimes);
         Completions = new CompletionService(Fx.Factory, Clock, NullLogger<CompletionService>.Instance, Bus, Fx.ResetTimes);
-        Timers = new ActiveTimerService(Fx.Factory, Clock, Completions, Bus);
+        Running = new RunningTimerService(Fx.Factory, Clock, Bus, Fx.ResetTimes);
+        Timers = Fx.Timers(Completions, Bus);
+        Configs = new HabitConfigService(Fx.Factory, Clock, NullLogger<HabitConfigService>.Instance, Bus);
         Diary = new DiaryService(Fx.Factory, Clock, NullLogger<DiaryService>.Instance, Bus, Fx.ResetTimes);
         Notes = new NoteService(Fx.Factory, NullLogger<NoteService>.Instance, Bus, Fx.ResetTimes);
         Content = new HabitContentService(Fx.Factory, Clock, Bus);
@@ -37,7 +39,9 @@ internal sealed class RecordingDb : IAsyncDisposable
     public RecordingEventBus Bus { get; } = new();
     public RecordingService Recordings { get; }
     public CompletionService Completions { get; }
+    public RunningTimerService Running { get; }
     public ActiveTimerService Timers { get; }
+    public HabitConfigService Configs { get; }
     public DiaryService Diary { get; }
     public NoteService Notes { get; }
     public HabitContentService Content { get; }

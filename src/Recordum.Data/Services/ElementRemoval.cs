@@ -31,6 +31,7 @@ internal static class ElementRemoval
             || await db.CompletionValues.AnyAsync(v => v.ElementId == element.Id, ct)
             || await TextsOf(db, element.Id).AnyAsync(ct)
             || await db.ChartSeries.IgnoreQueryFilters().AnyAsync(s => s.ElementId == element.Id, ct)
+            || await TimerRows.MeasuresAsync(db, element.Id, ct)
             || await JoinedAsync(db, ct);
         if (keep) element.RemovedAt = clock.UtcNow.UtcDateTime;
         else db.Elements.Remove(element);

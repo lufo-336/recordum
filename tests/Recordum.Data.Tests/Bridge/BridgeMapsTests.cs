@@ -7,11 +7,11 @@ using Xunit;
 namespace Recordum.Data.Tests.Bridge;
 
 /// <summary>Le copie fra le righe e le forme vecchie: una proprietà aggiunta da una parte sola, o senza la sua copia, qui è rossa. I valori di una registrazione
-/// non sono una copia: li prova <c>CompletionBridgeTests</c>.</summary>
+/// e il cronometro non sono una copia: li provano <c>CompletionBridgeTests</c> e <c>ActiveTimerServiceTests</c>.</summary>
 public sealed class BridgeMapsTests
 {
     private static readonly Type[] Shapes =
-        [.. typeof(Old.HabitNode).Assembly.GetTypes().Where(t => t.Namespace == "Recordum.Core.Bridge" && t != typeof(Old.CompletionValue) && RowOf(t) is not null)];
+        [.. typeof(Old.HabitNode).Assembly.GetTypes().Where(t => t.Namespace == "Recordum.Core.Bridge" && t != typeof(Old.CompletionValue) && t != typeof(Old.ActiveTimer) && RowOf(t) is not null)];
 
     /// <summary>Le sole che viaggiano in un verso: le riempie chi legge, e per salvare non contano.</summary>
     private static readonly string[] OnlyRead = ["Completion.Values"];
@@ -30,7 +30,7 @@ public sealed class BridgeMapsTests
     public static TheoryData<string> Names() => new(Shapes.Select(t => t.Name).Order(StringComparer.Ordinal));
 
     [Fact]
-    public void There_are_five_shapes() => Shapes.Should().HaveCount(5);
+    public void There_are_four_shapes() => Shapes.Should().HaveCount(4);
 
     [Theory]
     [MemberData(nameof(Names))]

@@ -3,6 +3,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
+using Recordum.Core.Recordings;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.Home;
 using Recordum.Presentation.ViewModels.Quick;
@@ -103,7 +104,7 @@ public class QuickActionResultTests
         await rig.Sut.ToggleSessionTimerAsync(rig.HabitId, null);
         rig.Timers.StopWithSnapshotFactory = id => new TimerStopResult(
             new Completion { Id = Guid.NewGuid(), HabitNodeId = id },
-            new ActiveTimerSnapshot(id, TimerMode.Session, 1_000, 0, null, 0),
+            new RunningTimer(id, null, 0, 1_000, null, 0, []),
             760);
 
         var result = await rig.Sut.ToggleSessionTimerAsync(rig.HabitId, null);
@@ -241,7 +242,7 @@ public class QuickActionResultTests
         var racyStartTimers = new RacyActiveTimerService
         {
             FirstGetReturnsNull = true,
-            ActiveTimer = new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habitId, TimerMode = TimerMode.Stopwatch },
+            ActiveTimer = new ActiveTimer { HabitNodeId = habitId, TimerMode = TimerMode.Stopwatch },
         };
         var sutStartRace = new CounterQuickActionHandler(completions, metrics, clock, new FakeResetTimeResolver(), configs, racyStartTimers);
         var startResult = await sutStartRace.ToggleSessionTimerAsync(habitId, null);
@@ -252,7 +253,7 @@ public class QuickActionResultTests
         var racyStopTimers = new RacyActiveTimerService
         {
             FirstGetReturnsActiveThenNull = true,
-            ActiveTimer = new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habitId, TimerMode = TimerMode.Stopwatch },
+            ActiveTimer = new ActiveTimer { HabitNodeId = habitId, TimerMode = TimerMode.Stopwatch },
         };
         var sutStopRace = new CounterQuickActionHandler(completions, metrics, clock, new FakeResetTimeResolver(), configs, racyStopTimers);
         var stopResult = await sutStopRace.ToggleSessionTimerAsync(habitId, null);
@@ -287,7 +288,7 @@ public class QuickActionResultTests
         public ValueTask PauseAsync(Guid habitNodeId, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask ResumeAsync(Guid habitNodeId, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<Completion> StopAsync(Guid habitNodeId, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask<ActiveTimer> RestoreAsync(ActiveTimerSnapshot snapshot, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask RestoreAsync(RunningTimer snapshot, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<int> StopWithoutRecordingAsync(Guid habitNodeId, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask NextSegmentAsync(Guid habitNodeId, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();

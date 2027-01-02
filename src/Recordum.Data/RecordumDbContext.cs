@@ -35,6 +35,7 @@ public sealed class RecordumDbContext : DbContext
     public DbSet<ChartSeries> ChartSeries => Set<ChartSeries>();
     public DbSet<AIInsight> AIInsights => Set<AIInsight>();
     public DbSet<ActiveTimer> ActiveTimers => Set<ActiveTimer>();
+    public DbSet<RecordDraft> RecordDrafts => Set<RecordDraft>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
     public DbSet<BackupLog> BackupLogs => Set<BackupLog>();
     public DbSet<AbstinencePeriod> AbstinencePeriods => Set<AbstinencePeriod>();

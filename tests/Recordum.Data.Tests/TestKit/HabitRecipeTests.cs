@@ -152,17 +152,17 @@ public sealed class HabitRecipeTests
         var (smoke, run) = (await SeedAsync(fx, HabitRecipe.Abstaining().AddTo), await SeedAsync(fx, HabitRecipe.Sessions("Corsa", km).AddTo));
         await SeedAsync(fx, db => db.AddPeriod(smoke.Id, Noon.AddDays(-9), Noon.AddDays(-5)));
         var period = await SeedAsync(fx, db => db.AddPeriod(smoke.Id, Noon.AddDays(-4)));
-        var timer = await SeedAsync(fx, db => db.AddRunningTimer(run.Id, Noon.AddMinutes(-30), Noon.AddMinutes(-10), TimeSpan.FromMinutes(5)));
+        await SeedAsync(fx, db => db.AddRunningTimer(run.Id, Noon.AddMinutes(-30), Noon.AddMinutes(-10), TimeSpan.FromMinutes(5)));
         var goal = await SeedAsync(fx, db => db.AddGoal(run.Id, 42, km.Id));
 
         var open = await new AbstinenceService(fx.Factory, fx.Clock, new RecordingEventBus(), fx.ResetTimes).GetStateAsync(smoke.Id);
-        var running = await new ActiveTimerService(fx.Factory, fx.Clock, Records(fx), new RecordingEventBus()).GetActiveAsync(run.Id);
+        var running = await fx.Timers(Records(fx), new RecordingEventBus()).GetActiveAsync(run.Id);
         var target = await new GoalService(fx.Factory, fx.Clock, NullLogger<GoalService>.Instance, new RecordingEventBus()).GetActiveAsync(run.Id);
 
         (open.Status, open.CurrentStartedAtMs).Should().Be((AbstinenceStatus.Abstaining, Noon.AddDays(-4).ToUnixTimeMilliseconds()));
         period.Should().NotBeEmpty();
-        (running!.Id, running.StartedAtMs, running.PausedAtMs, running.AccumulatedPausedMs).Should().Be(
-            (timer, Noon.AddMinutes(-30).ToUnixTimeMilliseconds(), Noon.AddMinutes(-10).ToUnixTimeMilliseconds(), 300_000L));
+        (running!.HabitNodeId, running.StartedAtMs, running.PausedAtMs, running.AccumulatedPausedMs).Should().Be(
+            (run.Id, Noon.AddMinutes(-30).ToUnixTimeMilliseconds(), Noon.AddMinutes(-10).ToUnixTimeMilliseconds(), 300_000L));
         (target!.Id, target.TargetValue, target.ElementId).Should().Be((goal, 42m, km.Id));
     }
 

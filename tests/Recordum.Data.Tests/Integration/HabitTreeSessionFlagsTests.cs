@@ -26,7 +26,7 @@ public class HabitTreeSessionFlagsTests
             HabitRecipe.Sessions("Corsa").WithId(idle).AddTo(db);
             HabitRecipe.Measures("Allenamento", Field.Number("reps")).WithId(withSeries).WithIntervals("Lavoro").AddTo(db);
             HabitRecipe.Tally("Caffè").WithId(plain).AddTo(db);
-            db.ActiveTimers.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = running, StartedAtMs = fx.Clock.UtcNowMs, TimerMode = TimerMode.Session });
+            db.AddRunningTimer(running, fx.Clock.UtcNow);
             await db.SaveChangesAsync();
         }
 

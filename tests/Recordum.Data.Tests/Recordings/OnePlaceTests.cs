@@ -100,18 +100,18 @@ public sealed class OnePlaceTests
         (await db.HomeAsync(habit)).TodaySessionSeconds.Should().Be(1800);
     }
 
-    /// <summary>Finché il cronometro non sa misurarne uno per volta, il tempo va sull'intervallo in cui si è fermato.</summary>
+    /// <summary>Scritta a mano, non si sa come era divisa: va sul primo. Cronometrata, ogni intervallo ha il suo (<c>RunningTimerTests</c>).</summary>
     [Fact]
-    public async Task A_session_made_of_intervals_is_a_round_of_their_block()
+    public async Task A_session_of_intervals_written_by_hand_is_a_round_of_their_block()
     {
         await using var db = new RecordingDb();
         var habit = await db.AddAsync(HabitRecipe.Intervals("Corsa", "Lavoro", "Riposo"));
         var draft = db.Draft(habit);
         draft.DurationSeconds = 600;
 
-        var id = await db.Completions.RecordAsync(draft, interval: 3);
+        var id = await db.Completions.RecordAsync(draft);
 
-        (await db.SavedAsync()).Should().Equal("08-18 10:00:00.000 | Giro 0: Riposo=600s");
+        (await db.SavedAsync()).Should().Equal("08-18 10:00:00.000 | Giro 0: Lavoro=600s");
         (await db.Completions.GetAsync(id))!.DurationSeconds.Should().Be(600);
         (await db.TimesTodayAsync(habit)).Should().Be((1, 1));
     }

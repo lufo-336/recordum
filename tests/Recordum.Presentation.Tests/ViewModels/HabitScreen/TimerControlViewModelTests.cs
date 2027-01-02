@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Recordings;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.HabitScreen;
 using Xunit;
@@ -86,7 +87,7 @@ public class TimerControlViewModelTests
         seen.Should().NotBeNull();
         seen!.HabitNodeId.Should().Be(node.Id);
         seen.HabitName.Should().Be("Panca");
-        seen.Stop.PreviousTimer.HabitNodeId.Should().Be(node.Id);
+        seen.Stop.PreviousTimer.HabitId.Should().Be(node.Id);
         ats.Active.Should().BeEmpty();
     }
 
@@ -255,7 +256,7 @@ public class TimerControlViewModelTests
 
         bus.Publish(new Recordum.Plugins.Contracts.Events.TimerChangedPayload(a.Id, Recordum.Plugins.Contracts.Events.WellKnownEvents.TimerStarted));
         await sut.SetContextAsync(b, cfg(b.Id));   // la schermata passa a B mentre la rilettura di A e' in volo
-        timers.Release.SetResult(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = a.Id, TimerMode = TimerMode.Stopwatch });
+        timers.Release.SetResult(new ActiveTimer { HabitNodeId = a.Id, TimerMode = TimerMode.Stopwatch });
         await Task.Delay(50);
 
         sut.IsActive.Should().BeFalse("B non ha un timer: lo stato di A non deve finirci sopra");
@@ -272,7 +273,7 @@ public class TimerControlViewModelTests
         public ValueTask ResumeAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<Completion> StopAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<Recordum.Core.Bridge.TimerStopResult> StopWithSnapshotAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask<ActiveTimer> RestoreAsync(Recordum.Core.Bridge.ActiveTimerSnapshot s, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask RestoreAsync(RunningTimer s, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<int> StopWithoutRecordingAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask NextSegmentAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();
@@ -294,7 +295,7 @@ public class TimerControlViewModelTests
         public ValueTask ResumeAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<Completion> StopAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<Recordum.Core.Bridge.TimerStopResult> StopWithSnapshotAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask<ActiveTimer> RestoreAsync(Recordum.Core.Bridge.ActiveTimerSnapshot s, CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask RestoreAsync(RunningTimer s, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<int> StopWithoutRecordingAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask NextSegmentAsync(Guid h, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<ActiveTimer>> ListActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();
@@ -357,7 +358,6 @@ public class TimerControlViewModelTests
         // Timer avviato altrove (es. riga Home) prima che il bus notifichi la pagina.
         ats.Active.Add(new ActiveTimer
         {
-            Id = Guid.NewGuid(),
             HabitNodeId = node.Id,
             TimerMode = TimerMode.Stopwatch,
             StartedAtMs = clock.UtcNowMs - 5_000,

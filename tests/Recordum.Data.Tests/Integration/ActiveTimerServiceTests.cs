@@ -6,6 +6,7 @@ using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Data.Services;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
@@ -29,7 +30,7 @@ public class ActiveTimerServiceTests
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
 
         var t = await sut.StartAsync(habitId, TimerMode.Stopwatch);
 
@@ -42,23 +43,11 @@ public class ActiveTimerServiceTests
     }
 
     [Fact]
-    public async Task StartAsync_initializes_segment_index_zero_for_session_mode()
-    {
-        await using var fx = new DbFixture();
-        var habitId = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
-
-        var t = await sut.StartAsync(habitId, TimerMode.Session);
-
-        t.SegmentIndex.Should().Be(0);
-    }
-
-    [Fact]
     public async Task StartAsync_throws_when_a_timer_already_runs_for_that_habit()
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
 
         await sut.StartAsync(habitId, TimerMode.Stopwatch);
 
@@ -71,7 +60,7 @@ public class ActiveTimerServiceTests
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
         await sut.StartAsync(habitId, TimerMode.Stopwatch);
 
         ((FakeClock)fx.Clock).Advance(TimeSpan.FromSeconds(10));
@@ -90,7 +79,7 @@ public class ActiveTimerServiceTests
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
 
         await sut.PauseAsync(habitId);
 
@@ -102,7 +91,7 @@ public class ActiveTimerServiceTests
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
         await sut.StartAsync(habitId, TimerMode.Stopwatch);
         ((FakeClock)fx.Clock).Advance(TimeSpan.FromSeconds(10));
         await sut.PauseAsync(habitId);
@@ -119,7 +108,7 @@ public class ActiveTimerServiceTests
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
         await sut.StartAsync(habitId, TimerMode.Stopwatch);
 
         await sut.ResumeAsync(habitId);
@@ -134,7 +123,7 @@ public class ActiveTimerServiceTests
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
 
         (await sut.GetActiveAsync(habitId)).Should().BeNull();
     }
@@ -145,7 +134,7 @@ public class ActiveTimerServiceTests
         await using var fx = new DbFixture();
         var h1 = await SeedHabit(fx);
         var h2 = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
         await sut.StartAsync(h1, TimerMode.Stopwatch);
         await sut.StartAsync(h2, TimerMode.Stopwatch);
 
@@ -157,7 +146,7 @@ public class ActiveTimerServiceTests
     public async Task ListActiveAsync_returns_empty_when_no_timers()
     {
         await using var fx = new DbFixture();
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
 
         (await sut.ListActiveAsync()).Should().BeEmpty();
     }
@@ -168,7 +157,7 @@ public class ActiveTimerServiceTests
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx, HabitType.Action);
         var completions = NewCompletions(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, completions, new RecordingEventBus());
+        var sut = fx.Timers(completions, new RecordingEventBus());
         await sut.StartAsync(habitId, TimerMode.Stopwatch);
         ((FakeClock)fx.Clock).Advance(TimeSpan.FromSeconds(60));
 
@@ -186,7 +175,7 @@ public class ActiveTimerServiceTests
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx, HabitType.Action);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
 
         var act = async () => await sut.StopAsync(habitId);
         await act.Should().ThrowAsync<ActiveTimerNotFoundException>();
@@ -197,7 +186,7 @@ public class ActiveTimerServiceTests
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx, HabitType.Action);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
         await sut.StartAsync(habitId, TimerMode.Stopwatch);
         ((FakeClock)fx.Clock).Advance(TimeSpan.FromSeconds(30));
         await sut.PauseAsync(habitId);
@@ -213,7 +202,7 @@ public class ActiveTimerServiceTests
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx, HabitType.Counter);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
         await sut.StartAsync(habitId, TimerMode.Stopwatch);
         ((FakeClock)fx.Clock).Advance(TimeSpan.FromSeconds(95));
 
@@ -231,35 +220,50 @@ public class ActiveTimerServiceTests
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx, HabitType.Counter);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
 
         var act = async () => await sut.StopWithoutRecordingAsync(habitId);
         await act.Should().ThrowAsync<ActiveTimerNotFoundException>();
     }
 
+    /// <summary>Per le schermate di oggi la sessione è una: il numero dell'intervallo va avanti, anche nei giri dopo, e il tempo è quello totale.</summary>
     [Fact]
-    public async Task NextSegmentAsync_increments_segment_index_for_session_mode()
+    public async Task NextSegmentAsync_goes_through_the_intervals_and_then_the_next_round()
     {
         await using var fx = new DbFixture();
-        var habitId = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
-        await sut.StartAsync(habitId, TimerMode.Session);
+        var habitId = await SeedIntervalsAsync(fx);
+        var completions = NewCompletions(fx);
+        var sut = fx.Timers(completions, new RecordingEventBus());
+        var start = fx.Clock.UtcNowMs;
+        (await sut.StartAsync(habitId, TimerMode.Session)).Should().BeEquivalentTo(new { TimerMode = TimerMode.Session, SegmentIndex = 0, StartedAtMs = start });
+        ((FakeClock)fx.Clock).Advance(TimeSpan.FromSeconds(10.4));
+        await sut.PauseAsync(habitId);
+        ((FakeClock)fx.Clock).Advance(TimeSpan.FromSeconds(5));
+        await sut.ResumeAsync(habitId);
 
-        await sut.NextSegmentAsync(habitId);
+        foreach (var interval in new[] { 1, 2, 3 })
+        {
+            ((FakeClock)fx.Clock).Advance(TimeSpan.FromSeconds(10.4));
+            await sut.NextSegmentAsync(habitId);
 
-        (await sut.GetActiveAsync(habitId))!.SegmentIndex.Should().Be(1);
+            var now = (await sut.GetActiveAsync(habitId))!;
+            now.Should().BeEquivalentTo(new { TimerMode = TimerMode.Session, SegmentIndex = interval, StartedAtMs = start, AccumulatedPausedMs = 5_000L });
+            (await sut.ListActiveAsync()).Should().ContainSingle().Which.Should().BeEquivalentTo(now);
+        }
 
-        await sut.NextSegmentAsync(habitId);
-        (await sut.GetActiveAsync(habitId))!.SegmentIndex.Should().Be(2);
+        (await sut.StopAsync(habitId)).Should().BeEquivalentTo(new { StartedAtMs = start, DurationSeconds = 41 }, "quattro volte 10,4");
+        await using var db = await fx.Factory.CreateDbContextAsync();
+        (await db.CompletionValues.OrderBy(v => v.StartedAtMs).Select(v => v.Element.Name + v.CompletionRound!.RoundIndex + "=" + v.ValueSeconds).ToListAsync())
+            .Should().Equal("Lavoro0=20", "Riposo0=11", "Lavoro1=10");
     }
 
     [Fact]
-    public async Task NextSegmentAsync_throws_when_not_in_session_mode()
+    public async Task NextSegmentAsync_throws_when_the_habit_has_no_intervals()
     {
         await using var fx = new DbFixture();
         var habitId = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
-        await sut.StartAsync(habitId, TimerMode.Stopwatch);
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
+        (await sut.StartAsync(habitId, TimerMode.Session)).Should().BeEquivalentTo(new { TimerMode = TimerMode.Stopwatch, SegmentIndex = (int?)null }, "che cosa si misura lo dice l'abitudine");
 
         var act = async () => await sut.NextSegmentAsync(habitId);
         await act.Should().ThrowAsync<InvalidOperationException>();
@@ -269,10 +273,18 @@ public class ActiveTimerServiceTests
     public async Task NextSegmentAsync_throws_when_no_active_timer()
     {
         await using var fx = new DbFixture();
-        var habitId = await SeedHabit(fx);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, NewCompletions(fx), new RecordingEventBus());
+        var habitId = await SeedIntervalsAsync(fx);
+        var sut = fx.Timers(NewCompletions(fx), new RecordingEventBus());
 
         var act = async () => await sut.NextSegmentAsync(habitId);
         await act.Should().ThrowAsync<ActiveTimerNotFoundException>();
+    }
+
+    private static async Task<Guid> SeedIntervalsAsync(DbFixture fx)
+    {
+        await using var db = await fx.Factory.CreateDbContextAsync();
+        var habit = HabitRecipe.Intervals("Corsa", "Lavoro", "Riposo").AddTo(db);
+        await db.SaveChangesAsync();
+        return habit.Id;
     }
 }

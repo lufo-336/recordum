@@ -19,7 +19,7 @@ public class TimerStatusBarViewModelTests
         var habitId = Guid.NewGuid();
         nodes.Store[habitId] = new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "yoga" };
         var ats = new FakeActiveTimerService();
-        ats.Active.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habitId, StartedAtMs = 1, TimerMode = TimerMode.Stopwatch });
+        ats.Active.Add(new ActiveTimer { HabitNodeId = habitId, StartedAtMs = 1, TimerMode = TimerMode.Stopwatch });
         var sut = new TimerStatusBarViewModel(ats, new FakeClock(DateTimeOffset.FromUnixTimeMilliseconds(2)), nodes, new FakeEventBus(), NullTickSourceFactory.Instance);
 
         await sut.LoadAsync();
@@ -37,7 +37,7 @@ public class TimerStatusBarViewModelTests
         var habitId = Guid.NewGuid();
         nodes.Store[habitId] = new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Meditazione" };
         var ats = new FakeActiveTimerService();
-        ats.Active.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habitId, StartedAtMs = 1, TimerMode = TimerMode.Session, AccumulatedPausedMs = 5 });
+        ats.Active.Add(new ActiveTimer { HabitNodeId = habitId, StartedAtMs = 1, TimerMode = TimerMode.Session, AccumulatedPausedMs = 5 });
         var sut = new TimerStatusBarViewModel(ats, new FakeClock(), nodes, new FakeEventBus(), NullTickSourceFactory.Instance);
         await sut.LoadAsync();
         SessionStoppedEventArgs? seen = null;
@@ -49,7 +49,7 @@ public class TimerStatusBarViewModelTests
         seen!.HabitNodeId.Should().Be(habitId);
         seen.HabitName.Should().Be("Meditazione");
         seen.Stop.PreviousTimer.StartedAtMs.Should().Be(1);
-        seen.Stop.PreviousTimer.AccumulatedPausedMs.Should().Be(5);
+        seen.Stop.PreviousTimer.PausedMs.Should().Be(5);
         ats.Active.Should().BeEmpty();
     }
 
@@ -60,7 +60,7 @@ public class TimerStatusBarViewModelTests
     {
         var habitId = Guid.NewGuid();
         var ats = new FakeActiveTimerService();
-        ats.Active.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habitId, StartedAtMs = 1, TimerMode = TimerMode.Stopwatch });
+        ats.Active.Add(new ActiveTimer { HabitNodeId = habitId, StartedAtMs = 1, TimerMode = TimerMode.Stopwatch });
         var sut = new TimerStatusBarViewModel(ats, new FakeClock(), new FakeHabitNodeService(), new FakeEventBus(), NullTickSourceFactory.Instance);
         await sut.LoadAsync();
         ats.Active.Clear();   // sparito alle spalle della barra, nessun evento
@@ -87,7 +87,7 @@ public class TimerStatusBarViewModelTests
         await sut.LoadAsync();
         sut.Rows.Should().BeEmpty();
 
-        ats.Active.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = Guid.NewGuid(), StartedAtMs = 1, TimerMode = TimerMode.Stopwatch });
+        ats.Active.Add(new ActiveTimer { HabitNodeId = Guid.NewGuid(), StartedAtMs = 1, TimerMode = TimerMode.Stopwatch });
         await sut.RefreshAsync();
 
         sut.Rows.Should().HaveCount(1);
@@ -100,7 +100,7 @@ public class TimerStatusBarViewModelTests
         var habitId = Guid.NewGuid();
         nodes.Store[habitId] = new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "yoga" };
         var ats = new FakeActiveTimerService();
-        ats.Active.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habitId, StartedAtMs = 1, TimerMode = TimerMode.Stopwatch });
+        ats.Active.Add(new ActiveTimer { HabitNodeId = habitId, StartedAtMs = 1, TimerMode = TimerMode.Stopwatch });
         var sut = new TimerStatusBarViewModel(ats, new FakeClock(), nodes, new FakeEventBus(), NullTickSourceFactory.Instance);
 
         await sut.LoadAsync();
@@ -113,7 +113,7 @@ public class TimerStatusBarViewModelTests
     {
         var nodes = new FakeHabitNodeService();
         var ats = new FakeActiveTimerService();
-        ats.Active.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = Guid.NewGuid(), StartedAtMs = 1, TimerMode = TimerMode.Stopwatch });
+        ats.Active.Add(new ActiveTimer { HabitNodeId = Guid.NewGuid(), StartedAtMs = 1, TimerMode = TimerMode.Stopwatch });
         var sut = new TimerStatusBarViewModel(ats, new FakeClock(), nodes, new FakeEventBus(), NullTickSourceFactory.Instance);
 
         await sut.LoadAsync();
@@ -128,7 +128,7 @@ public class TimerStatusBarViewModelTests
         var habitId = Guid.NewGuid();
         nodes.Store[habitId] = new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "h" };
         var ats = new FakeActiveTimerService();
-        ats.Active.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habitId, StartedAtMs = 0, TimerMode = TimerMode.Stopwatch });
+        ats.Active.Add(new ActiveTimer { HabitNodeId = habitId, StartedAtMs = 0, TimerMode = TimerMode.Stopwatch });
         var clock = new FakeClock(DateTimeOffset.FromUnixTimeMilliseconds(0));
         var sut = new TimerStatusBarViewModel(ats, clock, nodes, new FakeEventBus(), NullTickSourceFactory.Instance);
         await sut.LoadAsync();
@@ -145,7 +145,7 @@ public class TimerStatusBarViewModelTests
         for (var i = 0; i < 1000 && !condition(); i++) await Task.Delay(1);
     }
 
-    private static ActiveTimer NewTimer(Guid habitId) => new() { Id = Guid.NewGuid(), HabitNodeId = habitId, StartedAtMs = 0, TimerMode = TimerMode.Stopwatch };
+    private static ActiveTimer NewTimer(Guid habitId) => new() { HabitNodeId = habitId, StartedAtMs = 0, TimerMode = TimerMode.Stopwatch };
 
     [Fact]
     public async Task A_timer_started_elsewhere_appears_in_the_bar()

@@ -80,13 +80,7 @@ public sealed class SessionCounterTreeQueryTests
             HabitRecipe.Sessions("Vecchio tempo", Field.Number("Pagine"), Field.Duration("Tempo")).WithId(oldTimeHabitId).AddTo(db);
             db.AddDuration(workoutId, clock.UtcNow, 1200);
             db.AddDuration(oldTimeHabitId, clock.UtcNow, 900);
-            db.ActiveTimers.Add(new ActiveTimer
-            {
-                Id = Guid.NewGuid(),
-                HabitNodeId = workoutId,
-                StartedAtMs = clock.UtcNowMs - 60_000,
-                TimerMode = TimerMode.Session,
-            });
+            db.AddRunningTimer(workoutId, clock.UtcNow.AddMinutes(-1));
             await db.SaveChangesAsync();
         }
 

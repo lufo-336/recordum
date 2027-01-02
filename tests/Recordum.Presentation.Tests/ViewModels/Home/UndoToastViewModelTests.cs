@@ -1,3 +1,4 @@
+using Recordum.Core.Recordings;
 using System.Globalization;
 using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
@@ -80,7 +81,7 @@ public class UndoToastViewModelTests
         rig.Sut.Message.Should().Be(F(Strings.Undo_Checked, "Stretching"));
 
         rig.Sut.Show("Allenamento", new QuickActionResult(QuickActionOutcomeKind.SessionStopped,
-            new CompletionUndoToken(habit, Guid.NewGuid(), new ActiveTimerSnapshot(habit, TimerMode.Session, 1, 0, null, 0)), DurationSeconds: 760));
+            new CompletionUndoToken(habit, Guid.NewGuid(), new RunningTimer(habit, null, 0, 1, null, 0, [])), DurationSeconds: 760));
         rig.Sut.Message.Should().Be(F(Strings.Undo_Session, "Allenamento", "12:40"));
 
         rig.Sut.Show("Senza fumo", new QuickActionResult(QuickActionOutcomeKind.AbstinenceStarted, new AbstinenceStartUndoToken(habit, Guid.NewGuid())));
@@ -94,7 +95,7 @@ public class UndoToastViewModelTests
         var habit = Guid.NewGuid();
 
         rig.Sut.Show("Studio", new QuickActionResult(QuickActionOutcomeKind.SessionStopped,
-            new CompletionUndoToken(habit, Guid.NewGuid(), new ActiveTimerSnapshot(habit, TimerMode.Stopwatch, 1, null, null, 0)), DurationSeconds: 3725));
+            new CompletionUndoToken(habit, Guid.NewGuid(), new RunningTimer(habit, null, 0, 1, null, 0, [])), DurationSeconds: 3725));
 
         rig.Sut.Message.Should().Be(F(Strings.Undo_Session, "Studio", "1:02:05"));
     }
@@ -159,7 +160,7 @@ public class UndoToastViewModelTests
         var rig = new Rig();
         var habit = Guid.NewGuid();
         var completion = Guid.NewGuid();
-        var snapshot = new ActiveTimerSnapshot(habit, TimerMode.Session, 1_000, 2, null, 300_000);
+        var snapshot = new RunningTimer(habit, null, 0, 1_000, null, 300_000, []);
         rig.Sut.Show("Allenamento", new QuickActionResult(QuickActionOutcomeKind.SessionStopped,
             new CompletionUndoToken(habit, completion, snapshot), DurationSeconds: 60));
 
@@ -178,9 +179,9 @@ public class UndoToastViewModelTests
         var habit = Guid.NewGuid();
         var completion = Guid.NewGuid();
         rig.Sut.Show("Allenamento", new QuickActionResult(QuickActionOutcomeKind.SessionStopped,
-            new CompletionUndoToken(habit, completion, new ActiveTimerSnapshot(habit, TimerMode.Session, 1_000, 0, null, 0)),
+            new CompletionUndoToken(habit, completion, new RunningTimer(habit, null, 0, 1_000, null, 0, [])),
             DurationSeconds: 60));
-        rig.Timers.Active.Add(new ActiveTimer { Id = Guid.NewGuid(), HabitNodeId = habit, StartedAtMs = 2_000, TimerMode = TimerMode.Session });
+        rig.Timers.Active.Add(new ActiveTimer { HabitNodeId = habit, StartedAtMs = 2_000, TimerMode = TimerMode.Session });
 
         await rig.Sut.UndoCommand.ExecuteAsync(null);
 
@@ -241,7 +242,7 @@ public class UndoToastViewModelTests
         var rig = new Rig();
         var habit = Guid.NewGuid();
         var stop = new TimerStopResult(new Completion { Id = Guid.NewGuid(), HabitNodeId = habit },
-            new ActiveTimerSnapshot(habit, TimerMode.Session, 1, 0, null, 0), 125);
+            new RunningTimer(habit, null, 0, 1, null, 0, []), 125);
 
         rig.Sut.ShowStopped(new SessionStoppedEventArgs(habit, "Meditazione", stop));
 

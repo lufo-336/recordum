@@ -17,7 +17,6 @@ public class TimerRecoveryServiceTests
         var ats = new FakeActiveTimerService();
         ats.Active.Add(new ActiveTimer
         {
-            Id = Guid.NewGuid(),
             HabitNodeId = Guid.NewGuid(),
             StartedAtMs = 1_000,
             TimerMode = TimerMode.Stopwatch,

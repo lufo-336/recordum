@@ -11,7 +11,7 @@ using Recordum.Data;
 namespace Recordum.Data.Migrations
 {
     [DbContext(typeof(RecordumDbContext))]
-    [Migration("20270102023029_InitialSchema")]
+    [Migration("20270102030428_InitialSchema")]
     partial class InitialSchema
     {
         /// <inheritdoc />
@@ -131,6 +131,10 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("ElementId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("element_id");
+
                     b.Property<Guid>("HabitNodeId")
                         .HasColumnType("TEXT")
                         .HasColumnName("habit_node_id");
@@ -139,19 +143,13 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("paused_at_ms");
 
-                    b.Property<int?>("SegmentIndex")
+                    b.Property<int>("RoundIndex")
                         .HasColumnType("INTEGER")
-                        .HasColumnName("segment_index");
+                        .HasColumnName("round_index");
 
                     b.Property<long>("StartedAtMs")
                         .HasColumnType("INTEGER")
                         .HasColumnName("started_at_ms");
-
-                    b.Property<string>("TimerMode")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("timer_mode");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT")
@@ -164,14 +162,14 @@ namespace Recordum.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_active_timer");
 
+                    b.HasIndex("ElementId")
+                        .HasDatabaseName("ix_active_timer_element_id");
+
                     b.HasIndex("HabitNodeId")
                         .IsUnique()
                         .HasDatabaseName("ux_active_timer_habit_node_id");
 
-                    b.ToTable("active_timer", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_active_timer_mode", "timer_mode IN ('Stopwatch','Countdown','Primary','Session')");
-                        });
+                    b.ToTable("active_timer", (string)null);
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.AppSetting", b =>
@@ -1704,6 +1702,27 @@ namespace Recordum.Data.Migrations
                     b.ToTable("notifications", (string)null);
                 });
 
+            modelBuilder.Entity("Recordum.Core.Models.RecordDraft", b =>
+                {
+                    b.Property<Guid>("HabitNodeId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("habit_node_id");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payload_json");
+
+                    b.Property<long>("UpdatedAtMs")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("updated_at_ms");
+
+                    b.HasKey("HabitNodeId")
+                        .HasName("pk_record_drafts");
+
+                    b.ToTable("record_drafts", (string)null);
+                });
+
             modelBuilder.Entity("Recordum.Core.Models.ScaleAnchor", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2796,12 +2815,20 @@ namespace Recordum.Data.Migrations
 
             modelBuilder.Entity("Recordum.Core.Models.ActiveTimer", b =>
                 {
+                    b.HasOne("Recordum.Core.Models.Element", "Element")
+                        .WithMany()
+                        .HasForeignKey("ElementId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_active_timer_elements_element_id");
+
                     b.HasOne("Recordum.Core.Models.HabitNode", "HabitNode")
                         .WithMany()
                         .HasForeignKey("HabitNodeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_active_timer_habit_nodes_habit_node_id");
+
+                    b.Navigation("Element");
 
                     b.Navigation("HabitNode");
                 });
@@ -3119,6 +3146,18 @@ namespace Recordum.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_notifications_habit_nodes_habit_node_id");
+
+                    b.Navigation("HabitNode");
+                });
+
+            modelBuilder.Entity("Recordum.Core.Models.RecordDraft", b =>
+                {
+                    b.HasOne("Recordum.Core.Models.HabitNode", "HabitNode")
+                        .WithOne()
+                        .HasForeignKey("Recordum.Core.Models.RecordDraft", "HabitNodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_record_drafts_habit_nodes_habit_node_id");
 
                     b.Navigation("HabitNode");
                 });

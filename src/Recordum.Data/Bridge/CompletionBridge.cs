@@ -1,4 +1,3 @@
-using Recordum.Core.Abstractions;
 using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
@@ -99,25 +98,17 @@ internal sealed class CompletionBridge
             [.. placed.Where(v => v.Block is not null).GroupBy(v => v.Block!.Value).Select(b => new RecordingRound(null, b.Key, [.. b.Select(v => v.Value)]))]);
     }
 
-    /// <summary>Dove va la durata di una sessione: il suo tempo, o un intervallo. Se le sessioni sono state tolte, dove andava prima. Null se non ne ha mai avute.</summary>
-    public Element? TimePlace(int interval)
-    {
-        if (View.SessionElementId is { } session) return _elements[session];
-        if (View is { Mode: TimerMode.Session, Segments.Count: > 0 }) return _elements[View.Segments[interval % View.Segments.Count].Id];
-        return Content.Loose(_habitNodeId).Where(e => _times.Contains(e.Id)).OrderByDescending(e => e.RemovedAt).FirstOrDefault();
-    }
+    /// <summary>Dove va la durata di una sessione: il suo tempo, o il primo intervallo. Se le sessioni sono state tolte, dove andava prima. Null se non ne ha mai
+    /// avute.</summary>
+    public Element? TimePlace() => View is { SessionElementId: null, Mode: TimerMode.Session, Segments.Count: > 0 } ? _elements[View.Segments[0].Id] : Content.SessionTime(_habitNodeId);
+
+    /// <summary>«+1»: che la volta conti. Vuoto se l'abitudine non si conta così.</summary>
+    public IReadOnlyList<RecordingValue> CountedValues =>
+        View.CountedElementId is { } counted ? [new RecordingValue(counted, Content.Loose(_habitNodeId).First(e => e.Id == counted).Step ?? 1)] : [];
 
     /// <summary>Dove va la pagina di un diario. Se l'abitudine non è più un diario, dove andava prima. Null se non lo è mai stata.</summary>
     public Element? PagePlace() => Content.Loose(_habitNodeId).Where(e => e.Kind == ElementKind.Text && !_texts.Contains(e.Id))
         .OrderBy(e => e.RemovedAt is not null).ThenByDescending(e => e.RemovedAt).ThenBy(e => e.SortOrder).FirstOrDefault();
-
-    /// <summary>Quello in cui si stava scrivendo è stato tolto nel frattempo: ciò che è scritto si tiene, la pagina dell'abitudine non cambia.</summary>
-    public Element AddAside(RecordumDbContext db, IClock clock, ElementKind kind)
-    {
-        var element = new Element { Id = Guid.NewGuid(), HabitNodeId = _habitNodeId, Kind = kind, RemovedAt = clock.UtcNow.UtcDateTime };
-        db.Elements.Add(element);
-        return element;
-    }
 
     private static IEnumerable<CompletionRound> InOrder(Completion row) => row.Rounds.OrderBy(r => r.RoundIndex).ThenBy(r => r.Id);
 

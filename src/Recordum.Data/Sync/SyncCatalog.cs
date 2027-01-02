@@ -28,6 +28,7 @@ public static class SyncCatalog
     public static IReadOnlySet<string> LocalTables { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         "active_timer",
+        "record_drafts",
         "backup_log",
         "export_jobs",
         "ai_insights",

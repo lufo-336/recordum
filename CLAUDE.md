@@ -82,7 +82,8 @@ valorizzato; le funzioni first-party (grafici, export) passano da `IExtensionPoi
 - **Il ponte** (`Recordum.Core.Bridge`, `Recordum.Data/Bridge`): le schermate di oggi ricevono copie delle righe, mai le righe. In Presentation e UI un nome
   doppio (`Completion`, `HabitNode`…) è la forma vecchia (`BridgeAliases.cs`); il codice nuovo non passa di lì (`BridgeUsageGuardTests` può solo scendere).
 - Scale: gli scaglioni (`scale_anchors`) sono l'unica fonte dei nomi; il valore salvato è il valore vero in `value_decimal`.
-- `active_timer`: un solo timer per abitudine (UNIQUE), ed è il perno del recupero dopo un crash.
+- `active_timer`: un solo timer per abitudine (UNIQUE), ed è il perno del recupero dopo un crash. Sa quale elemento e quale giro misura; i tempi già presi
+  stanno in `record_drafts` (una bozza per abitudine, solo di questo dispositivo). Fermarlo scrive la registrazione e toglie tutti e due in un salvataggio solo.
 - `HabitConfigHistory` fotografa ogni modifica della config (tranne id, timestamp, `quick_complete`, `ai_data_sharing`,
   `reset_time`, `streak_broken_at`).
 - SQLite: booleani INTEGER 0/1; date TEXT ISO 8601; `updated_at_ms`/`completed_at_ms` INTEGER Unix ms (LWW per la sync);

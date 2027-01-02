@@ -11,8 +11,8 @@ namespace Recordum.Data.Tests.Architecture;
 public sealed partial class OldShapeGuardTests
 {
     private const int LinesNamingTheTypeInSource = 335;
-    private const int LinesNamingTheTypeInTests = 1377;
-    private const int DirectWritesInDataTests = 352;   // fuori dalle eccezioni qui sotto
+    private const int LinesNamingTheTypeInTests = 1375;
+    private const int DirectWritesInDataTests = 350;   // fuori dalle eccezioni qui sotto
 
     /// <summary>I file in cui una riga si scrive a mano perché è <b>la riga</b> che si prova, non l'abitudine. Aggiungerne uno è una decisione.</summary>
     private static readonly Dictionary<string, string> WritesItsOwnRows = new(StringComparer.Ordinal)

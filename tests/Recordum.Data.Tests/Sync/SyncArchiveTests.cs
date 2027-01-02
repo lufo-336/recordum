@@ -153,7 +153,6 @@ public sealed class SyncArchiveTests
         {
             Id = Guid.NewGuid(),
             HabitNodeId = SyncSeed.HabitNodeId,
-            TimerMode = Recordum.Core.Bridge.TimerMode.Stopwatch,
             StartedAtMs = fx.Clock.UtcNowMs,
             AccumulatedPausedMs = 0,
             CreatedAt = fx.Clock.UtcNow.UtcDateTime,

@@ -29,7 +29,6 @@ public sealed partial class CompletionService(
     public async ValueTask<Guid> RecordAsync(
         Old.Completion draft,
         IReadOnlyList<Old.CompletionValue>? values = null,
-        int interval = 0,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -39,11 +38,11 @@ public sealed partial class CompletionService(
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var (type, bridge) = await OpenAsync(db, draft.HabitNodeId, ct);
-        ValidatePerType(type, draft, values);
+        ValidatePerType(type, draft.HabitNodeId, values);
         var (loose, rounds) = bridge.ToNew(values);
         var content = bridge.Content;
-        if (draft.DurationSeconds is { } seconds) content = PlaceTime(db, bridge, draft.HabitNodeId, interval, id => TimeOf(id, seconds, draft), loose, rounds);
-        if (bridge.View.CountedElementId is { } counted) loose.Add(new RecordingValue(counted, content.Loose(draft.HabitNodeId).First(e => e.Id == counted).Step ?? 1));
+        if (draft.DurationSeconds is { } seconds) content = PlaceTime(db, bridge, draft.HabitNodeId, id => TimeOf(id, seconds, draft), loose, rounds);
+        loose.AddRange(bridge.CountedValues);
 
         if (draft.Id == Guid.Empty) draft.Id = Guid.NewGuid();
         var row = draft.ToRow();
@@ -61,15 +60,11 @@ public sealed partial class CompletionService(
     /// <summary>Mette la durata dove l'abitudine tiene il suo tempo.</summary>
     /// <returns>Il contenuto, con l'elemento che è servito aggiungere.</returns>
     private ContentRows PlaceTime(
-        RecordumDbContext db, CompletionBridge bridge, Guid habitNodeId, int interval, Func<Guid, RecordingValue> time, List<RecordingValue> loose, List<RecordingRound> rounds)
+        RecordumDbContext db, CompletionBridge bridge, Guid habitNodeId, Func<Guid, RecordingValue> time, List<RecordingValue> loose, List<RecordingRound> rounds)
     {
         var content = bridge.Content;
-        var place = bridge.TimePlace(interval);
-        if (place is null)
-        {
-            place = bridge.AddAside(db, clock, ElementKind.Time);
-            content = content.With(place);
-        }
+        var place = bridge.TimePlace();
+        if (place is null) (content, place) = content.WithAside(db, clock, habitNodeId, ElementKind.Time);
 
         if (place.BlockId is not { } block) loose.Add(time(place.Id));
         else if (rounds.FindIndex(r => r.BlockId == block) is >= 0 and var at) rounds[at] = rounds[at] with { Values = [.. rounds[at].Values, time(place.Id)] };
@@ -92,7 +87,7 @@ public sealed partial class CompletionService(
         if (sets.Count == 0 || sets.Any(s => s.Values.Count == 0)) throw new ArgumentException("Una serie ha almeno un valore.", nameof(sets));
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var (type, bridge) = await OpenAsync(db, draft.HabitNodeId, ct);
-        foreach (var set in sets) ValidatePerType(type, draft, set.Values);
+        foreach (var set in sets) ValidatePerType(type, draft.HabitNodeId, set.Values);
 
         var parts = sets.Select(s => (s.Label, Parts: bridge.ToNew(s.Values))).ToList();
         // Le serie di un blocco sono i giri di una registrazione. Quelle di campi sciolti sono registrazioni: un blocco che l'utente non ha fatto non si inventa.
@@ -189,7 +184,7 @@ public sealed partial class CompletionService(
         if (durationSeconds is { } total && times.Count == 0)
         {
             var (loose, rounds) = RecordingRows.Read(c);
-            await RecordingRows.PutAsync(db, PlaceTime(db, bridge, c.HabitNodeId, 0, id => new RecordingValue(id, Seconds: total), loose, rounds), c, loose, rounds, ct);
+            await RecordingRows.PutAsync(db, PlaceTime(db, bridge, c.HabitNodeId, id => new RecordingValue(id, Seconds: total), loose, rounds), c, loose, rounds, ct);
         }
         else if (durationSeconds is { } newDuration)
         {
@@ -426,9 +421,7 @@ public sealed partial class CompletionService(
         return result.OrderBy(d => d.Date).ToList();
     }
 
-    private static void ValidatePerType(
-        HabitType type, Old.Completion c,
-        IReadOnlyList<Old.CompletionValue> values)
+    internal static void ValidatePerType(HabitType type, Guid habitNodeId, IReadOnlyList<Old.CompletionValue> values)
     {
         switch (type)
         {
@@ -441,11 +434,11 @@ public sealed partial class CompletionService(
             case HabitType.State:
                 if (values.Count == 0)
                     throw new InvalidCompletionForHabitTypeException(
-                        c.HabitNodeId, type,
+                        habitNodeId, type,
                         $"{type} completion requires at least one CompletionValue");
                 break;
             case HabitType.Journal:
-                throw new InvalidCompletionForHabitTypeException(c.HabitNodeId, type, $"A diary page is written by {nameof(IDiaryService)}");
+                throw new InvalidCompletionForHabitTypeException(habitNodeId, type, $"A diary page is written by {nameof(IDiaryService)}");
         }
     }
 }

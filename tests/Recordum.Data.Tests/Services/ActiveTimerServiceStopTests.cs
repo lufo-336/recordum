@@ -26,7 +26,7 @@ public class ActiveTimerServiceStopTests
             await seed.SaveChangesAsync();
         }
         var completions = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
-        var sut = new ActiveTimerService(fx.Factory, fx.Clock, completions, new RecordingEventBus());
+        var sut = fx.Timers(completions, new RecordingEventBus());
         await sut.StartAsync(habitId, TimerMode.Stopwatch);
 
         var stop = async () => await sut.StopAsync(habitId);
