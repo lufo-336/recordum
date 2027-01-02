@@ -36,7 +36,7 @@ public sealed partial class SyncCatalogGuardTests
         "habit_block",
         "completion",
         "completion_value",
-        "completion_segment",
+        "completion_round",
         "streak_pause",
         "abstinence_period",
         "note",

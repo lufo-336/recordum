@@ -224,7 +224,8 @@ public static class ExportReadingBuilder
                 // Le serie di una registrazione stanno una sotto l'altra: giorno, ora, durata e nota si scrivono una volta.
                 var first = i == 0;
                 var row = new List<string> { first ? ShortDay(c.Day) : "", first ? When(c) : "" };
-                if (sets) row.Add(series[i].FirstOrDefault() is { } v ? ExportWords.Series(v) : "");
+                // Una serie registrata da sola e senza nome non ha un numero: accanto a una col nome, la cella resta vuota.
+                if (sets) row.Add(series[i].FirstOrDefault() is { } v && (series.Count > 1 || v.SeriesName is not null) ? ExportWords.Series(v) : "");
                 row.AddRange(h.Measures.Select(m => series[i].FirstOrDefault(v => v.MeasureId == m.Id) is { } value ? words.Value(m, value) : ""));
                 if (timed) row.Add(first && c.DurationSeconds is { } s ? AmountText.Span(s) : "");
                 // In una cella i segni del Markdown restano asterischi: il testo va senza.

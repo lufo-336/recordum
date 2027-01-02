@@ -201,13 +201,14 @@ public class QuickAddViewTests
         private sealed class Decorator(HoldingCompletions h, ICompletionService i) : ICompletionService
         {
             public async ValueTask<Guid> RecordAsync(Completion draft, IReadOnlyList<CompletionValue>? values = null,
-                IReadOnlyList<CompletionSegment>? segments = null, CancellationToken ct = default)
+                int interval = 0, CancellationToken ct = default)
             {
                 var gate = h.Gate;
                 if (gate is not null) await gate;
                 h.Recorded.Add(draft);
-                return await i.RecordAsync(draft, values, segments, ct);
+                return await i.RecordAsync(draft, values, interval, ct);
             }
+            public ValueTask<IReadOnlyList<Guid>> RecordSetsAsync(Completion draft, IReadOnlyList<CompletionSet> sets, CancellationToken ct = default) => i.RecordSetsAsync(draft, sets, ct);
             public ValueTask UpdateAsync(Guid id, Action<Completion> mutate, CancellationToken ct = default) => i.UpdateAsync(id, mutate, ct);
             public ValueTask CorrectSessionAsync(Guid completionId, int? durationSeconds, TimeOnly? newTime, CancellationToken ct = default) =>
                 i.CorrectSessionAsync(completionId, durationSeconds, newTime, ct);

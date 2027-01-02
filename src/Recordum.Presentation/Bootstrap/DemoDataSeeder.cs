@@ -262,7 +262,7 @@ public sealed class DemoDataSeeder(
         }
     }
 
-    /// <summary>One completion with N series rows, every cell populated by nature; ~10% of fields
+    /// <summary>N series recorded together, every cell populated by nature; ~10% of fields
     /// (never all in a row) left empty to exercise the "missing" case (spec D6).</summary>
     private async Task SeriesDayAsync(Guid habitId, List<MetricDefinition> defs, int series,
         double progress, DateOnly day, CancellationToken ct)
@@ -272,25 +272,15 @@ public sealed class DemoDataSeeder(
             await RecordAsync(Draft(habitId, day, 17, 21), null, ct).ConfigureAwait(false);
             return;
         }
-        var values = new List<CompletionValue>();
-        for (int s = 0; s < series; s++)
-        {
-            var written = new List<CompletionValue>();
-            for (int m = 0; m < defs.Count; m++)
-            {
-                bool skip = defs.Count > 1 && m > 0 && Chance(0.10);
-                if (skip) continue;
-                written.Add(MakeValue(defs[m], s, progress));
-            }
-            if (written.Count == 0) written.Add(MakeValue(defs[0], s, progress)); // row never fully empty
-            values.AddRange(written);
-        }
-        await RecordAsync(Draft(habitId, day, 17, 21), values, ct).ConfigureAwait(false);
+        var sets = Enumerable.Range(0, series)
+            .Select(_ => new CompletionSet(null, [.. defs.Where((_, m) => m == 0 || !Chance(0.10)).Select(d => MakeValue(d, progress))])).ToList();
+        var draft = Draft(habitId, day, 17, 21);
+        if (draft.CompletedAtMs <= clock.UtcNowMs) await completions.RecordSetsAsync(draft, sets, ct).ConfigureAwait(false);
     }
 
-    private CompletionValue MakeValue(MetricDefinition def, int seriesIndex, double progress)
+    private CompletionValue MakeValue(MetricDefinition def, double progress)
     {
-        var v = new CompletionValue { MetricDefinitionId = def.Id, SeriesIndex = seriesIndex };
+        var v = new CompletionValue { MetricDefinitionId = def.Id };
         bool isScale = def.ScaleTemplateId is not null;
         if (isScale) v.ValueDecimal = WeightedMood();                          // the true value on the scale
         else switch (def.Type)

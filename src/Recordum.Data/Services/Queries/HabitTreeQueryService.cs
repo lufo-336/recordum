@@ -69,28 +69,21 @@ public sealed class HabitTreeQueryService(
         var windowRows = await db.Completions
             .AsNoTracking()
             .Where(c => c.CompletedAtMs >= startMs && c.CompletedAtMs < endMs)
-            .Select(c => new { c.HabitNodeId, c.CompletedAtMs, c.DurationSeconds })
+            .Select(c => new { c.HabitNodeId, c.CompletedAtMs })
             .ToListAsync(ct);
 
         var bucketsByHabit = new Dictionary<Guid, ImmutableArray<int>>();
         var completedToday = new HashSet<Guid>();
-        var todaySessionSeconds = new Dictionary<Guid, long>();
         foreach (var g in windowRows.GroupBy(r => r.HabitNodeId))
         {
             var arr = new int[14];
-            long todaySecs = 0;
             foreach (var row in g)
             {
                 if (IndexOf(g.Key, row.CompletedAtMs) is not { } i) continue;
                 arr[i]++;
-                if (i == 13)
-                {
-                    completedToday.Add(g.Key);
-                    todaySecs += row.DurationSeconds ?? 0;
-                }
+                if (i == 13) completedToday.Add(g.Key);
             }
             bucketsByHabit[g.Key] = ImmutableArray.Create(arr);
-            if (todaySecs > 0) todaySessionSeconds[g.Key] = todaySecs;
         }
 
         var emptyHeatmap14 = ImmutableArray.Create(new int[14]);
@@ -107,7 +100,8 @@ public sealed class HabitTreeQueryService(
         var views = await OldViews.LoadAsync(db, ids: null, ct);
         var fieldsByHabit = views.Habits.Select(id => (Key: id, Value: views.Fields(id))).Where(f => f.Value.Count > 0).ToList();
         var primaryMetricByHabit = fieldsByHabit.ToDictionary(f => f.Key, f => f.Value[0]);
-        var primaryMetricIds = primaryMetricByHabit.Values.Select(m => m.Id).ToHashSet();
+        var sessionTimes = views.Habits.SelectMany(views.SessionTimes).ToHashSet();
+        var readIds = primaryMetricByHabit.Values.Select(m => m.Id).Concat(sessionTimes).ToHashSet();
         // Le scale degli Stati (con gli scaglioni): la lettura del nome la fa Presentation (GIO-23).
         var stateScaleIds = primaryMetricByHabit.Values.Where(m => m.ScaleTemplateId != null)
             .Select(m => m.ScaleTemplateId!.Value).Distinct().ToList();
@@ -126,25 +120,29 @@ public sealed class HabitTreeQueryService(
         // CompletionValues on each node's primary metric over the whole 14-day window — feeds the
         // counter total / state value of today AND the per-day value strip (2.1-bis: counter
         // mini-bars need daily sums, state ramp cells need the day's last value).
-        var windowValueRows = await db.CompletionValues
+        var readRows = await db.CompletionValues
             .AsNoTracking()
             .Where(cv => cv.Completion.CompletedAtMs >= startMs && cv.Completion.CompletedAtMs < endMs
-                         && primaryMetricIds.Contains(cv.ElementId))
+                         && readIds.Contains(cv.ElementId))
             .Select(cv => new
             {
                 cv.Completion.HabitNodeId,
                 cv.Completion.CompletedAtMs,
+                cv.ElementId,
                 cv.ValueDecimal,
-                cv.ValueInteger,
                 cv.ValueSeconds,
             })
             .ToListAsync(ct);
+        // Il tempo di una sessione non è il valore di un campo: fa la durata di oggi.
+        var windowValueRows = readRows.Where(r => !sessionTimes.Contains(r.ElementId)).ToList();
+        var todaySessionSeconds = readRows.Where(r => sessionTimes.Contains(r.ElementId) && IndexOf(r.HabitNodeId, r.CompletedAtMs) == 13)
+            .GroupBy(r => r.HabitNodeId).ToDictionary(g => g.Key, g => g.Sum(r => (long)(r.ValueSeconds ?? 0)));
         var todayValueRows = windowValueRows.Where(r => IndexOf(r.HabitNodeId, r.CompletedAtMs) == 13).ToList();
         var counterTotalsByHabit = todayValueRows
             .GroupBy(r => r.HabitNodeId)
             .ToDictionary(
                 g => g.Key,
-                g => g.Sum(r => r.ValueDecimal ?? (decimal?)r.ValueInteger ?? (decimal?)r.ValueSeconds ?? 0m));
+                g => g.Sum(r => r.ValueDecimal ?? (decimal?)r.ValueSeconds ?? 0m));
         var stateLatestByHabit = todayValueRows
             .GroupBy(r => r.HabitNodeId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.CompletedAtMs).First());
@@ -159,7 +157,7 @@ public sealed class HabitTreeQueryService(
                 foreach (var day in g.GroupBy(r => IndexOf(g.Key, r.CompletedAtMs)))
                 {
                     if (day.Key is { } i)
-                        arr[i] = day.Sum(r => r.ValueDecimal ?? (decimal?)r.ValueInteger ?? (decimal?)r.ValueSeconds ?? 0m);
+                        arr[i] = day.Sum(r => r.ValueDecimal ?? (decimal?)r.ValueSeconds ?? 0m);
                 }
                 return ImmutableArray.Create(arr);
             });
@@ -173,7 +171,7 @@ public sealed class HabitTreeQueryService(
                     if (day.Key is { } i)
                     {
                         var last = day.OrderByDescending(r => r.CompletedAtMs).First();
-                        arr[i] = last.ValueDecimal ?? (decimal?)last.ValueInteger ?? (decimal?)last.ValueSeconds;
+                        arr[i] = last.ValueDecimal ?? (decimal?)last.ValueSeconds;
                     }
                 }
                 return ImmutableArray.Create(arr);
@@ -307,7 +305,7 @@ public sealed class HabitTreeQueryService(
                     case HabitType.State:
                         if (stateDailyLastByHabit.TryGetValue(r.Id, out var lastVals)) values14 = lastVals;
                         if (stateLatestByHabit.TryGetValue(r.Id, out var latest))
-                            todayStateValue = latest.ValueDecimal ?? latest.ValueInteger;
+                            todayStateValue = latest.ValueDecimal;
                         if (primaryMetricByHabit.TryGetValue(r.Id, out var stateMetric)
                             && stateMetric.ScaleTemplateId is { } stateScaleId)
                             scalesById.TryGetValue(stateScaleId, out stateScale);

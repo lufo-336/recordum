@@ -1744,7 +1744,7 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private Task BackToTodayAsync() => SelectDayAsync(_dayBoundary.Today(_clock));
 
-    /// <summary>"annulla": cancella la registrazione più recente del giorno scelto (l'evento del bus ricarica il resto).</summary>
+    /// <summary>"annulla": cancella la registrazione più recente del giorno scelto, con le serie salvate insieme a lei (l'evento del bus ricarica il resto).</summary>
     [RelayCommand(CanExecute = nameof(CanUndoLast))]
     private async Task UndoLastAsync()
     {
@@ -1752,7 +1752,10 @@ public sealed partial class HabitScreenViewModel : ObservableObject, IDisposable
         if (!CanUndoLast) return;
         var newest = (await ListSelectedDayAsync(CancellationToken.None).ConfigureAwait(true))
             .OrderByDescending(c => c.CompletedAtMs).FirstOrDefault();
-        if (newest is not null) await _completions.DeleteAsync(newest.Id).ConfigureAwait(true);
+        // Le serie salvate insieme se ne vanno insieme.
+        if (newest is not null)
+            foreach (var id in QuickAdd is { } panel && panel.RecordedTogether.Contains(newest.Id) ? panel.RecordedTogether : [newest.Id])
+                await _completions.DeleteAsync(id).ConfigureAwait(true);
         if (QuickAdd is not null) await QuickAdd.LoadDayAsync().ConfigureAwait(true);
         await RefreshUndoAsync(CancellationToken.None).ConfigureAwait(true);
     }

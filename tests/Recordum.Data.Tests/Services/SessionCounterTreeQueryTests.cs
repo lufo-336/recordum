@@ -32,8 +32,7 @@ public sealed class SessionCounterTreeQueryTests
             HabitRecipe.Sessions("Meditazione").WithId(secondSessionHabitId).AddTo(db);
 
             // Due sessioni di oggi (18/08 secondo reset 04:00): una cronometrata (1800s) e un +1 senza durata.
-            var timed = db.AddRecord(sessionHabitId, new DateTimeOffset(2026, 8, 18, 12, 0, 0, TimeSpan.Zero), (chapter.Id, 5));
-            db.Completions.Local.Single(c => c.Id == timed).DurationSeconds = 1800;
+            db.AddDuration(sessionHabitId, new DateTimeOffset(2026, 8, 18, 12, 0, 0, TimeSpan.Zero), 1800);
             db.AddRecord(sessionHabitId, new DateTimeOffset(2026, 8, 18, 23, 0, 0, TimeSpan.Zero));
             // Ieri (prima delle 04:00 locali del 18): non entra nei totali di oggi.
             db.AddDuration(sessionHabitId, new DateTimeOffset(2026, 8, 18, 1, 0, 0, TimeSpan.Zero), 9999);

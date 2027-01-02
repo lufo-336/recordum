@@ -15,7 +15,7 @@ public sealed class FakeCompletionService : ICompletionService
 
     public Completion? LastRecord { get; private set; }
     public IReadOnlyList<CompletionValue>? LastValues { get; private set; }
-    public IReadOnlyList<CompletionSegment>? LastSegments { get; private set; }
+    public IReadOnlyList<CompletionSet>? LastSets { get; private set; }
 
     public List<Guid> DeleteCalls { get; } = [];
     public List<(Guid Id, Action<Completion> Mutator)> UpdateCalls { get; } = [];
@@ -27,7 +27,7 @@ public sealed class FakeCompletionService : ICompletionService
     public async ValueTask<Guid> RecordAsync(
         Completion draft,
         IReadOnlyList<CompletionValue>? values = null,
-        IReadOnlyList<CompletionSegment>? segments = null,
+        int interval = 0,
         CancellationToken ct = default)
     {
         RecordCalls++;
@@ -37,7 +37,6 @@ public sealed class FakeCompletionService : ICompletionService
         Store[draft.Id] = draft;
         LastRecord = draft;
         LastValues = values;
-        LastSegments = segments;
         if (values is not null)
         {
             ValuesByCompletion[draft.Id] = values.ToList();
@@ -45,6 +44,29 @@ public sealed class FakeCompletionService : ICompletionService
             draft.Values = values.ToList();
         }
         return draft.Id;
+    }
+
+    /// <summary>Come il servizio vero: una registrazione per serie, e la nota sulla prima.</summary>
+    public async ValueTask<IReadOnlyList<Guid>> RecordSetsAsync(Completion draft, IReadOnlyList<CompletionSet> sets, CancellationToken ct = default)
+    {
+        RecordCalls++;
+        if (RecordGate is { } gate) await gate.ConfigureAwait(false);
+        Throw();
+        LastSets = sets;
+        var ids = new List<Guid>();
+        foreach (var (i, set) in sets.Index())
+        {
+            var record = new Completion
+            {
+                Id = Guid.NewGuid(), HabitNodeId = draft.HabitNodeId, CompletedAt = draft.CompletedAt.AddMilliseconds(i), CompletedAtMs = draft.CompletedAtMs + i,
+                IsRetroactive = draft.IsRetroactive, Label = set.Label, Notes = i == 0 ? draft.Notes : null, Values = [.. set.Values],
+            };
+            Store[record.Id] = record;
+            ValuesByCompletion[record.Id] = [.. set.Values];
+            (LastRecord, LastValues) = (i == 0 ? record : LastRecord, set.Values);
+            ids.Add(record.Id);
+        }
+        return ids;
     }
 
     public ValueTask UpdateAsync(Guid id, Action<Completion> mutate, CancellationToken ct = default)

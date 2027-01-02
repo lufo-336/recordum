@@ -80,11 +80,11 @@ public sealed class BridgeWriteTests
 
         await service.UpdateAsync(id, c =>
         {
-            Elsewhere(fx, db => db.Completions.ExecuteUpdate(s => s.SetProperty(x => x.DurationSeconds, 30)));
+            Elsewhere(fx, db => db.Completions.ExecuteUpdate(s => s.SetProperty(x => x.Label, "Mattina")));
             c.Notes = "bene";
         });
 
-        (await service.GetAsync(id))!.Should().Match<Old.Completion>(c => c.Notes == "bene" && c.DurationSeconds == 30);
+        (await service.GetAsync(id))!.Should().Match<Old.Completion>(c => c.Notes == "bene" && c.Label == "Mattina");
     }
 
     [Fact]

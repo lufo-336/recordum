@@ -381,11 +381,7 @@ namespace Recordum.Data.Migrations
                     habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
                     completed_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                     completed_at_ms = table.Column<long>(type: "INTEGER", nullable: false),
-                    started_at = table.Column<DateTime>(type: "TEXT", nullable: true),
-                    started_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
-                    ended_at = table.Column<DateTime>(type: "TEXT", nullable: true),
-                    ended_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
-                    duration_seconds = table.Column<int>(type: "INTEGER", nullable: true),
+                    label = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
                     notes = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: true),
                     last_edited_device_name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
                     is_retroactive = table.Column<bool>(type: "INTEGER", nullable: false),
@@ -684,6 +680,33 @@ namespace Recordum.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "completion_rounds",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    completion_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    block_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    round_index = table.Column<int>(type: "INTEGER", nullable: false),
+                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_completion_rounds", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_completion_rounds_blocks_block_id",
+                        column: x => x.block_id,
+                        principalTable: "blocks",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_completion_rounds_completions_completion_id",
+                        column: x => x.completion_id,
+                        principalTable: "completions",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "attachment",
                 columns: table => new
                 {
@@ -797,40 +820,6 @@ namespace Recordum.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "completion_segments",
-                columns: table => new
-                {
-                    id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    completion_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    segment_definition_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    segment_index = table.Column<int>(type: "INTEGER", nullable: false),
-                    started_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    started_at_ms = table.Column<long>(type: "INTEGER", nullable: false),
-                    ended_at = table.Column<DateTime>(type: "TEXT", nullable: true),
-                    ended_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
-                    duration_seconds = table.Column<int>(type: "INTEGER", nullable: true),
-                    is_manual_edit = table.Column<bool>(type: "INTEGER", nullable: false),
-                    note = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true),
-                    updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_completion_segments", x => x.id);
-                    table.ForeignKey(
-                        name: "fk_completion_segments_completions_completion_id",
-                        column: x => x.completion_id,
-                        principalTable: "completions",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "fk_completion_segments_elements_segment_definition_id",
-                        column: x => x.segment_definition_id,
-                        principalTable: "elements",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "goals",
                 columns: table => new
                 {
@@ -876,23 +865,25 @@ namespace Recordum.Data.Migrations
                     id = table.Column<Guid>(type: "TEXT", nullable: false),
                     completion_id = table.Column<Guid>(type: "TEXT", nullable: false),
                     element_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    completion_segment_id = table.Column<Guid>(type: "TEXT", nullable: true),
-                    series_index = table.Column<int>(type: "INTEGER", nullable: false),
-                    value_integer = table.Column<long>(type: "INTEGER", nullable: true),
+                    completion_round_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     value_decimal = table.Column<decimal>(type: "TEXT", precision: 18, scale: 6, nullable: true),
                     value_seconds = table.Column<int>(type: "INTEGER", nullable: true),
                     value_text = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
+                    started_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
+                    ended_at_ms = table.Column<long>(type: "INTEGER", nullable: true),
+                    paused_seconds = table.Column<int>(type: "INTEGER", nullable: true),
                     updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_completion_values", x => x.id);
+                    table.CheckConstraint("ck_completion_value_one", "(value_decimal IS NOT NULL) + (value_seconds IS NOT NULL) + (value_text IS NOT NULL) = 1");
                     table.ForeignKey(
-                        name: "fk_completion_values_completion_segments_completion_segment_id",
-                        column: x => x.completion_segment_id,
-                        principalTable: "completion_segments",
+                        name: "fk_completion_values_completion_rounds_completion_round_id",
+                        column: x => x.completion_round_id,
+                        principalTable: "completion_rounds",
                         principalColumn: "id",
-                        onDelete: ReferentialAction.SetNull);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "fk_completion_values_completions_completion_id",
                         column: x => x.completion_id,
@@ -1095,14 +1086,14 @@ namespace Recordum.Data.Migrations
                 column: "created_by_plugin_id");
 
             migrationBuilder.CreateIndex(
-                name: "ix_completion_segments_completion_id_segment_index",
-                table: "completion_segments",
-                columns: new[] { "completion_id", "segment_index" });
+                name: "ix_completion_rounds_block_id",
+                table: "completion_rounds",
+                column: "block_id");
 
             migrationBuilder.CreateIndex(
-                name: "ix_completion_segments_segment_definition_id",
-                table: "completion_segments",
-                column: "segment_definition_id");
+                name: "ix_completion_rounds_completion_id_round_index",
+                table: "completion_rounds",
+                columns: new[] { "completion_id", "round_index" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_completion_values_completion_id",
@@ -1110,9 +1101,9 @@ namespace Recordum.Data.Migrations
                 column: "completion_id");
 
             migrationBuilder.CreateIndex(
-                name: "ix_completion_values_completion_segment_id",
+                name: "ix_completion_values_completion_round_id",
                 table: "completion_values",
-                column: "completion_segment_id");
+                column: "completion_round_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_completion_values_element_id",
@@ -1381,10 +1372,13 @@ namespace Recordum.Data.Migrations
                 name: "charts");
 
             migrationBuilder.DropTable(
-                name: "completion_segments");
+                name: "completion_rounds");
 
             migrationBuilder.DropTable(
                 name: "export_templates");
+
+            migrationBuilder.DropTable(
+                name: "elements");
 
             migrationBuilder.DropTable(
                 name: "notes");
@@ -1396,19 +1390,16 @@ namespace Recordum.Data.Migrations
                 name: "completions");
 
             migrationBuilder.DropTable(
-                name: "elements");
-
-            migrationBuilder.DropTable(
                 name: "blocks");
-
-            migrationBuilder.DropTable(
-                name: "habit_nodes");
 
             migrationBuilder.DropTable(
                 name: "scale_templates");
 
             migrationBuilder.DropTable(
                 name: "units_of_measure");
+
+            migrationBuilder.DropTable(
+                name: "habit_nodes");
         }
     }
 }

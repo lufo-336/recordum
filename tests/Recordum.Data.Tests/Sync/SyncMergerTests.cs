@@ -271,7 +271,7 @@ public sealed class SyncMergerTests
         });
         await b.EditAsync(300, async db =>
         {
-            (await db.Completions.SingleAsync(x => x.Id == C)).DurationSeconds = 60;
+            (await db.Completions.SingleAsync(x => x.Id == C)).Label = "long";
             db.Notes.Add(new Note { Id = N, HabitNodeId = H, BodyMd = "later" });
         });
 

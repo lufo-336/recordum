@@ -3,10 +3,13 @@ using Microsoft.Extensions.Logging;
 using Recordum.Core.Abstractions;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Abstractions.Services.Dtos;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
+using Recordum.Core.Recordings;
 using Recordum.Core.Time;
+using Recordum.Data.Services;
 using Recordum.Plugins.Contracts.Events;
 using Recordum.Plugins.Contracts.Hosting;
 using Old = Recordum.Core.Bridge;
@@ -26,53 +29,124 @@ public sealed partial class CompletionService(
     public async ValueTask<Guid> RecordAsync(
         Old.Completion draft,
         IReadOnlyList<Old.CompletionValue>? values = null,
-        IReadOnlyList<Old.CompletionSegment>? segments = null,
+        int interval = 0,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        if (draft.Id == Guid.Empty) draft.Id = Guid.NewGuid();
+        values ??= [];
+        if (values.Select(v => v.SeriesIndex).Distinct().Count() > 1) throw new ArgumentException($"Più serie si registrano con {nameof(RecordSetsAsync)}.", nameof(values));
+        if (draft is { DurationSeconds: null, StartedAtMs: not null }) throw new ArgumentException("Un inizio senza la durata non dice quanto è durata.", nameof(draft));
+
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var habit = await db.HabitNodes.FirstOrDefaultAsync(n => n.Id == draft.HabitNodeId, ct)
-            ?? throw new HabitNodeNotFoundException(draft.HabitNodeId);
-        if (habit.HabitType is null)
-            throw new InvalidCompletionForHabitTypeException(draft.HabitNodeId, default, "node is a group, not a habit");
-        ValidatePerType(habit.HabitType.Value, draft, values, segments);
+        var (type, bridge) = await OpenAsync(db, draft.HabitNodeId, ct);
+        ValidatePerType(type, draft, values);
+        var (loose, rounds) = bridge.ToNew(values);
+        var content = bridge.Content;
+        if (draft.DurationSeconds is { } seconds) content = PlaceTime(db, bridge, draft.HabitNodeId, interval, id => TimeOf(id, seconds, draft), loose, rounds);
+        if (bridge.View.CountedElementId is { } counted) loose.Add(new RecordingValue(counted, content.Loose(draft.HabitNodeId).First(e => e.Id == counted).Step ?? 1));
+
+        if (draft.Id == Guid.Empty) draft.Id = Guid.NewGuid();
         var row = draft.ToRow();
         db.Completions.Add(row);
-        if (values is not null)
-        {
-            foreach (var v in values)
-            {
-                v.CompletionId = draft.Id;
-                if (v.Id == Guid.Empty) v.Id = Guid.NewGuid();
-                db.CompletionValues.Add(v.ToRow());
-            }
-        }
-        if (segments is not null)
-        {
-            foreach (var s in segments)
-            {
-                s.CompletionId = draft.Id;
-                if (s.Id == Guid.Empty) s.Id = Guid.NewGuid();
-                db.CompletionSegments.Add(s.ToRow());
-            }
-        }
+        RecordingRows.Put(db, content, row, loose, rounds);
         await db.SaveChangesAsync(ct);
         row.CopyTo(draft);
-        LogRecorded(draft.Id, draft.HabitNodeId);
-        eventBus.Publish(new CompletionRecordedPayload(draft.Id, draft.HabitNodeId, draft.CompletedAt));
-        _ = clock;
-        return draft.Id;
+        foreach (var value in values) value.CompletionId = row.Id;
+        Announce(row);
+        return row.Id;
+    }
+
+    /// <summary>Mette la durata dove l'abitudine tiene il suo tempo.</summary>
+    /// <returns>Il contenuto, con l'elemento che è servito aggiungere.</returns>
+    private ContentRows PlaceTime(
+        RecordumDbContext db, CompletionBridge bridge, Guid habitNodeId, int interval, Func<Guid, RecordingValue> time, List<RecordingValue> loose, List<RecordingRound> rounds)
+    {
+        var content = bridge.Content;
+        var place = bridge.TimePlace(interval);
+        if (place is null)
+        {
+            // Le sessioni sono state tolte mentre una era in corso: il tempo si tiene, la pagina non cambia.
+            place = new Element { Id = Guid.NewGuid(), HabitNodeId = habitNodeId, Kind = ElementKind.Time, RemovedAt = clock.UtcNow.UtcDateTime };
+            db.Elements.Add(place);
+            content = new ContentRows([.. content.Loose(habitNodeId), place], content.Blocks(habitNodeId));
+        }
+
+        if (place.BlockId is not { } block) loose.Add(time(place.Id));
+        else if (rounds.FindIndex(r => r.BlockId == block) is >= 0 and var at) rounds[at] = rounds[at] with { Values = [.. rounds[at].Values, time(place.Id)] };
+        else rounds.Add(new RecordingRound(null, block, [time(place.Id)]));
+        return content;
+    }
+
+    private static RecordingValue TimeOf(Guid elementId, int seconds, Old.Completion draft)
+    {
+        if (draft.StartedAtMs is not { } start) return new RecordingValue(elementId, Seconds: seconds);
+        var end = draft.EndedAtMs ?? start + (seconds * 1000L);
+        return new RecordingValue(elementId, Seconds: seconds, StartedAt: DateTimeOffset.FromUnixTimeMilliseconds(start), EndedAt: DateTimeOffset.FromUnixTimeMilliseconds(end),
+            PausedSeconds: Math.Max(0, (int)((end - start) / 1000) - seconds));
+    }
+
+    public async ValueTask<IReadOnlyList<Guid>> RecordSetsAsync(Old.Completion draft, IReadOnlyList<Old.CompletionSet> sets, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(sets);
+        if (sets.Count == 0 || sets.Any(s => s.Values.Count == 0)) throw new ArgumentException("Una serie ha almeno un valore.", nameof(sets));
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var (type, bridge) = await OpenAsync(db, draft.HabitNodeId, ct);
+        foreach (var set in sets) ValidatePerType(type, draft, set.Values);
+
+        var parts = sets.Select(s => (s.Label, Parts: bridge.ToNew(s.Values))).ToList();
+        // Le serie di un blocco sono i giri di una registrazione. Quelle di campi sciolti sono registrazioni: un blocco che l'utente non ha fatto non si inventa.
+        if (parts.TrueForAll(p => p.Parts.Loose.Count == 0))
+            parts = [(parts.Count == 1 ? parts[0].Label : null, ([], [.. parts.SelectMany(p => p.Parts.Rounds)]))];
+
+        // Un millisecondo l'una dall'altra, per tenerne l'ordine; all'indietro, se in avanti si finirebbe nel giorno dopo.
+        var day = await resetTimes.GetDayBoundaryAsync(draft.HabitNodeId, ct).ConfigureAwait(false);
+        var first = draft.CompletedAtMs;
+        if (day.DayOf(first + parts.Count - 1) != day.DayOf(first)) first -= parts.Count - 1;
+
+        var rows = new List<Completion>();
+        foreach (var (i, (label, (loose, rounds))) in parts.Index())
+        {
+            var row = draft.ToRow();
+            row.Id = i == 0 && draft.Id != Guid.Empty ? draft.Id : Guid.NewGuid();
+            row.Label = label;
+            if (i > 0) row.Notes = null;
+            if (parts.Count > 1) (row.CompletedAt, row.CompletedAtMs) = (DateTimeOffset.FromUnixTimeMilliseconds(first + i).UtcDateTime, first + i);
+            db.Completions.Add(row);
+            RecordingRows.Put(db, bridge.Content, row, loose, rounds);
+            rows.Add(row);
+        }
+        await db.SaveChangesAsync(ct);
+        rows.ForEach(Announce);
+        return [.. rows.Select(r => r.Id)];
+    }
+
+    /// <summary>L'abitudine su cui si registra, e di che cosa è fatta.</summary>
+    private static async Task<(HabitType Type, CompletionBridge Bridge)> OpenAsync(RecordumDbContext db, Guid habitNodeId, CancellationToken ct)
+    {
+        var habit = await db.HabitNodes.AsNoTracking().FirstOrDefaultAsync(n => n.Id == habitNodeId, ct) ?? throw new HabitNodeNotFoundException(habitNodeId);
+        return (habit.HabitType ?? throw new InvalidCompletionForHabitTypeException(habitNodeId, default, "node is a group, not a habit"), await BridgeAsync(db, habitNodeId, ct));
+    }
+
+    private static async Task<CompletionBridge> BridgeAsync(RecordumDbContext db, Guid habitNodeId, CancellationToken ct) =>
+        new(await OldViews.LoadAsync(db, [habitNodeId], ct), habitNodeId);
+
+    private void Announce(Completion row)
+    {
+        LogRecorded(row.Id, row.HabitNodeId);
+        eventBus.Publish(new CompletionRecordedPayload(row.Id, row.HabitNodeId, row.CompletedAt));
     }
 
     public async ValueTask UpdateAsync(Guid id, Action<Old.Completion> mutate, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(mutate);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var c = await db.Completions.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var c = await db.Completions.Include(x => x.Values).Include(x => x.Rounds).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return;
-        var old = c.ToOld();
+        var old = (await BridgeAsync(db, c.HabitNodeId, ct)).ToOld(c);
+        var times = (old.DurationSeconds, old.StartedAtMs, old.EndedAtMs);
         mutate(old);
+        if (times != (old.DurationSeconds, old.StartedAtMs, old.EndedAtMs)) throw new NotSupportedException($"La durata si corregge con {nameof(CorrectSessionAsync)}.");
         old.CopyTo(c);
         await db.SaveChangesAsync(ct);
         eventBus.Publish(new CompletionUpdatedPayload(c.Id, c.HabitNodeId, c.CompletedAt));
@@ -85,53 +159,48 @@ public sealed partial class CompletionService(
         if (durationSeconds is null && newTime is null) return;
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var c = await db.Completions.FirstOrDefaultAsync(x => x.Id == completionId, ct);
+        var c = await db.Completions.Include(x => x.Values).Include(x => x.Rounds).FirstOrDefaultAsync(x => x.Id == completionId, ct);
         if (c is null) return;
 
         var boundary = await resetTimes.GetDayBoundaryAsync(c.HabitNodeId, ct).ConfigureAwait(false);
         var originalDay = boundary.DayOf(c.CompletedAtMs);
+        var bridge = await BridgeAsync(db, c.HabitNodeId, ct);
+        var times = bridge.TimesOf(c);
 
         if (newTime is { } targetTime)
         {
-            if (c.StartedAtMs is { } origStartMs)
+            if (times.Min(t => t.StartedAtMs) is { } origStartMs)
             {
                 // Cronometrata: l'ora è l'inizio (risolta vicino all'inizio originale) e l'intervallo trasla intero.
-                var targetInstant = ResolveNearestLocalTime(boundary.TimeZone, origStartMs, targetTime);
-                var origEndMs = c.EndedAtMs ?? c.CompletedAtMs;
-                var newStartMs = targetInstant.ToUnixTimeMilliseconds();
-                var deltaMs = newStartMs - origStartMs;
-                var newEndMs = origEndMs + deltaMs;
-                var newCompletedMs = c.CompletedAtMs + deltaMs;
-
-                c.StartedAtMs = newStartMs;
-                c.StartedAt = DateTimeOffset.FromUnixTimeMilliseconds(newStartMs).UtcDateTime;
-                c.EndedAtMs = newEndMs;
-                c.EndedAt = DateTimeOffset.FromUnixTimeMilliseconds(newEndMs).UtcDateTime;
-                c.CompletedAtMs = newCompletedMs;
-                c.CompletedAt = DateTimeOffset.FromUnixTimeMilliseconds(newCompletedMs).UtcDateTime;
+                var deltaMs = ResolveNearestLocalTime(boundary.TimeZone, origStartMs, targetTime).ToUnixTimeMilliseconds() - origStartMs;
+                foreach (var time in times) (time.StartedAtMs, time.EndedAtMs) = (time.StartedAtMs + deltaMs, time.EndedAtMs + deltaMs);
+                Move(c, c.CompletedAtMs + deltaMs);
             }
             else
             {
                 // A mano: l'ora è quella della registrazione dentro il giorno originale.
-                var targetInstant = ResolveTimeInDay(boundary, originalDay, targetTime, nameof(newTime));
-                c.CompletedAtMs = targetInstant.ToUnixTimeMilliseconds();
-                c.CompletedAt = targetInstant.UtcDateTime;
+                Move(c, ResolveTimeInDay(boundary, originalDay, targetTime, nameof(newTime)).ToUnixTimeMilliseconds());
             }
         }
 
-        if (durationSeconds is { } newDuration)
+        if (durationSeconds is { } total && times.Count == 0)
         {
-            c.DurationSeconds = newDuration;
-            if (c.StartedAtMs is { } startMs)
+            var (loose, rounds) = RecordingRows.Read(c);
+            RecordingRows.Put(db, PlaceTime(db, bridge, c.HabitNodeId, 0, id => new RecordingValue(id, Seconds: total), loose, rounds), c, loose, rounds);
+        }
+        else if (durationSeconds is { } newDuration)
+        {
+            var shares = TimeShares.Correct([.. times.Select(t => t.ValueSeconds ?? 0)], newDuration);
+            var changed = false;
+            foreach (var (time, seconds) in times.Zip(shares).Where(t => t.First.ValueSeconds != t.Second))
             {
-                // Durata netta: la fine si ricalcola come inizio + durata e CompletedAt la segue.
-                var newEndMs = startMs + newDuration * 1000L;
-                var endDt = DateTimeOffset.FromUnixTimeMilliseconds(newEndMs).UtcDateTime;
-                c.EndedAtMs = newEndMs;
-                c.EndedAt = endDt;
-                c.CompletedAtMs = newEndMs;
-                c.CompletedAt = endDt;
+                time.ValueSeconds = seconds;
+                changed = true;
+                // Durata netta: la fine si ricalcola come inizio + durata, e la pausa non c'è più.
+                if (time.StartedAtMs is { } startMs) (time.EndedAtMs, time.PausedSeconds) = (startMs + (seconds * 1000L), 0);
             }
+            // La registrazione segue la fine dell'ultimo tempo che è rimasto.
+            if (changed && (times.LastOrDefault(t => t.ValueSeconds > 0) ?? times[0]).EndedAtMs is { } endMs) Move(c, endMs);
         }
 
         if (boundary.DayOf(c.CompletedAtMs) != originalDay)
@@ -139,9 +208,12 @@ public sealed partial class CompletionService(
                 newTime is not null ? nameof(newTime) : nameof(durationSeconds),
                 "Corrected session falls outside the completion's record day.");
 
+        RecordingRows.Touch(db, c);
         await db.SaveChangesAsync(ct);
         eventBus.Publish(new CompletionUpdatedPayload(c.Id, c.HabitNodeId, c.CompletedAt));
     }
+
+    private static void Move(Completion c, long toMs) => (c.CompletedAt, c.CompletedAtMs) = (DateTimeOffset.FromUnixTimeMilliseconds(toMs).UtcDateTime, toMs);
 
     private static DateTimeOffset ResolveNearestLocalTime(TimeZoneInfo tz, long origStartMs, TimeOnly targetTime)
     {
@@ -198,10 +270,10 @@ public sealed partial class CompletionService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await db.Completions
             .Include(c => c.Values)
-            .Include(c => c.Segments)
+            .Include(c => c.Rounds)
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == id, ct);
-        return row?.ToOld();
+        return row is null ? null : (await BridgeAsync(db, row.HabitNodeId, ct)).ToOld(row);
     }
 
     public async ValueTask<IReadOnlyList<Old.Completion>> ListByHabitAsync(
@@ -230,7 +302,14 @@ public sealed partial class CompletionService(
         var rows = take is { } n
             ? await ordered.Take(n).ToListAsync(ct)
             : await ordered.ToListAsync(ct);
-        return rows.ConvertAll(BridgeMaps.ToOld);
+        var bridge = await BridgeAsync(db, habitNodeId, ct);
+        if (bridge.Content.Blocks(habitNodeId).Any())
+        {
+            // A parte: insieme ai valori farebbero una riga per ogni coppia.
+            var rounds = (await db.CompletionRounds.AsNoTracking().Where(r => q.Any(c => c.Id == r.CompletionId)).ToListAsync(ct)).ToLookup(r => r.CompletionId);
+            foreach (var row in rows) row.Rounds.AddRange(rounds[row.Id]);
+        }
+        return rows.ConvertAll(bridge.ToOld);
     }
 
     public async ValueTask<IReadOnlyList<HeatmapCell>> GetHeatmapAsync(
@@ -271,10 +350,7 @@ public sealed partial class CompletionService(
             .Select(v => new
             {
                 v.Completion.CompletedAtMs,
-                Numeric = (decimal?)v.ValueDecimal
-                    ?? (decimal?)v.ValueInteger
-                    ?? (decimal?)v.ValueSeconds
-                    ?? 0m,
+                Numeric = (decimal?)v.ValueDecimal ?? (decimal?)v.ValueSeconds ?? 0m,
             })
             .ToListAsync(ct);
         return rows
@@ -301,19 +377,21 @@ public sealed partial class CompletionService(
             .FirstOrDefaultAsync(ct);
         if (node is null) return [];
 
-        var primaryMetricId = (await OldViews.LoadAsync(db, [habitNodeId], ct)).Fields(habitNodeId) is [var primary, ..] ? primary.Id : (Guid?)null;
+        var views = await OldViews.LoadAsync(db, [habitNodeId], ct);
+        var primaryMetricId = views.Fields(habitNodeId) is [var primary, ..] ? primary.Id : (Guid?)null;
+        var (times, sets) = (views.SessionTimes(habitNodeId), views.SetBlocks(habitNodeId));
 
         var comps = await db.Completions.AsNoTracking()
             .Where(c => c.HabitNodeId == habitNodeId && c.CompletedAtMs >= fromMs && c.CompletedAtMs < toMs)
             .Select(c => new
             {
                 c.CompletedAtMs,
-                c.DurationSeconds,
+                Rounds = c.Rounds.Count(r => sets.Contains(r.BlockId)),
                 Values = c.Values.Select(v => new
                 {
-                    v.SeriesIndex,
                     v.ElementId,
-                    Numeric = (decimal?)v.ValueDecimal ?? (decimal?)v.ValueInteger ?? (decimal?)v.ValueSeconds ?? 0m,
+                    v.ValueSeconds,
+                    Numeric = (decimal?)v.ValueDecimal ?? (decimal?)v.ValueSeconds ?? 0m,
                 }).ToList(),
             })
             .ToListAsync(ct);
@@ -323,10 +401,9 @@ public sealed partial class CompletionService(
         {
             decimal mag = node.HabitType switch
             {
-                // Counter/Resistance magnitude = occurrences: each completion counts its distinct
-                // series rows, with a floor of 1 so bare occurrences (no values) still count (spec §12).
-                HabitType.Resistance or HabitType.Counter =>
-                    g.Sum(c => Math.Max(1, c.Values.Select(v => v.SeriesIndex).Distinct().Count())),
+                // Counter/Resistance magnitude = occurrences: each completion counts the rounds of its
+                // blocks, with a floor of 1 so bare occurrences (no values) still count (spec §12).
+                HabitType.Resistance or HabitType.Counter => g.Sum(c => Math.Max(1, c.Rounds)),
                 HabitType.State => g.OrderByDescending(c => c.CompletedAtMs)
                     .SelectMany(c => c.Values)
                     .Where(v => primaryMetricId == null || v.ElementId == primaryMetricId.Value)
@@ -336,7 +413,7 @@ public sealed partial class CompletionService(
                 // Action, Journal, null → count completions
                 _ => g.Count(),
             };
-            long seconds = g.Sum(c => (long)(c.DurationSeconds ?? 0));
+            long seconds = g.SelectMany(c => c.Values).Where(v => times.Contains(v.ElementId)).Sum(v => (long)(v.ValueSeconds ?? 0));
             // Every group corresponds to a real completion on that day, so the day is always reported
             // (CR5): a State day on a 0-based scale yields mag == 0 yet must still appear — dropping it
             // made the calendar cell indistinguishable from "no registration". Counter/Resistance floor
@@ -348,10 +425,8 @@ public sealed partial class CompletionService(
 
     private static void ValidatePerType(
         HabitType type, Old.Completion c,
-        IReadOnlyList<Old.CompletionValue>? values,
-        IReadOnlyList<Old.CompletionSegment>? segments)
+        IReadOnlyList<Old.CompletionValue> values)
     {
-        _ = segments;
         switch (type)
         {
             case HabitType.Action:
@@ -361,7 +436,7 @@ public sealed partial class CompletionService(
             case HabitType.Resistance:
                 break;
             case HabitType.State:
-                if (values is null || values.Count == 0)
+                if (values.Count == 0)
                     throw new InvalidCompletionForHabitTypeException(
                         c.HabitNodeId, type,
                         $"{type} completion requires at least one CompletionValue");

@@ -214,13 +214,11 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
         ErrorMessage = null;
         try
         {
-            var validRows = Series.Where(r => r.IsValid).ToList();
-            var values = new List<CompletionValue>();
-            for (int i = 0; i < validRows.Count; i++)
-                foreach (var cell in validRows[i].Cells)
-                    if (cell.BuildValue(i) is { } v) values.Add(v);
+            var sets = Series.Index().Where(r => r.Item.IsValid)
+                .Select(r => new CompletionSet(GivenName(r.Index), ValuesOf(r.Item)))
+                .Where(s => s.Values.Count > 0).ToList();
 
-            if (values.Count == 0)
+            if (sets.Count == 0)
             {
                 ErrorMessage = Strings.QuickAdd_Error_ValueRequired;
                 return;
@@ -235,7 +233,7 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
                 IsRetroactive = retro,
                 Notes = Notes,
             };
-            await Completions.RecordAsync(draft, values, ct: ct).ConfigureAwait(true);
+            RecordedTogether = await Completions.RecordSetsAsync(draft, sets, ct).ConfigureAwait(true);
             MarkRecorded();
         }
         catch (Exception ex)
@@ -247,6 +245,11 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
             IsSaving = false;
         }
     }
+
+    private static List<CompletionValue> ValuesOf(SeriesRowViewModel row) => [.. row.Cells.Select(c => c.BuildValue()).OfType<CompletionValue>()];
+
+    /// <summary>Il nome che l'utente ha dato alla serie; «Serie 2» è solo il suo posto.</summary>
+    private string? GivenName(int i) => IsRepeatable && i < _seriesLabels.Length && !string.IsNullOrWhiteSpace(_seriesLabels[i]) ? _seriesLabels[i] : null;
 
     // ── Onda 5, Task 4: il foglio "A serie" del telefono, una serie alla volta ─────────────────────────────────────────
     // Solo il telefono chiama questi metodi: LoadDayAsync e SaveAsync del computer restano come sono.
@@ -290,7 +293,7 @@ public sealed partial class CounterSeriesQuickAddViewModel : SeriesQuickAddViewM
         ErrorMessage = null;
         try
         {
-            var values = Series[0].Cells.Select(c => c.BuildValue(0)).Where(v => v is not null).Select(v => v!).ToList();
+            var values = ValuesOf(Series[0]);
             if (values.Count == 0)
             {
                 ErrorMessage = Strings.QuickAdd_Error_ValueRequired;

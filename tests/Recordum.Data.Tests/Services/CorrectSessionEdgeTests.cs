@@ -1,11 +1,10 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Recordum.Core.Enums;
-using Recordum.Core.Models;
 using Recordum.Data.Services;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Plugins.Contracts.Events;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Services;
@@ -54,7 +53,7 @@ public sealed class CorrectSessionEdgeTests
         var habitId = Guid.NewGuid();
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Gioco" });
+            HabitRecipe.Sessions("Gioco").WithId(habitId).AddTo(db);
             await db.SaveChangesAsync();
         }
         var completions = new CompletionService(
@@ -92,16 +91,8 @@ public sealed class CorrectSessionEdgeTests
         var resetGapHabitId = Guid.NewGuid();
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.AddRange(
-                new HabitNode { Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Autunno" },
-                new HabitNode
-                {
-                    Id = resetGapHabitId,
-                    NodeType = NodeType.Habit,
-                    HabitType = HabitType.Counter,
-                    Name = "Primavera",
-                    ResetTime = new TimeOnly(2, 30),
-                });
+            HabitRecipe.Sessions("Autunno").WithId(habitId).AddTo(db);
+            HabitRecipe.Sessions("Primavera").WithId(resetGapHabitId).With(n => n.ResetTime = new TimeOnly(2, 30)).AddTo(db);
             await db.SaveChangesAsync();
         }
         var completions = new CompletionService(

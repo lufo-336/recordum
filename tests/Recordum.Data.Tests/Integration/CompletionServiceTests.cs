@@ -155,7 +155,7 @@ public class CompletionServiceTests
         await using var read = await fx.Factory.CreateDbContextAsync();
         var c = await read.Completions.Include(x => x.Values).SingleAsync(x => x.Id == id);
         Assert.Single(c.Values);
-        Assert.Equal(10, c.Values[0].ValueInteger);
+        Assert.Equal(10, c.Values[0].ValueDecimal);
         await fx.DisposeAsync();
     }
 
@@ -476,21 +476,17 @@ public class CompletionServiceTests
         return (fx, h.Id, metricId);
     }
 
+    private static IReadOnlyList<Old.CompletionSet> Sets(Guid field, params int[] values) =>
+        [.. values.Select(v => new Old.CompletionSet(null, [new Old.CompletionValue { MetricDefinitionId = field, ValueInteger = v }]))];
+
     [Fact]
-    public async Task Magnitude_resistance_counts_distinct_series_within_one_completion()
+    public async Task Magnitude_resistance_counts_each_series_of_one_save()
     {
         var (fx, habitId, metricId) = await SeedHabitWithMetricAsync(HabitType.Resistance);
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         var day = new DateOnly(2026, 6, 2);
-        // One completion with 3 series (SeriesIndex 0, 1, 2)
-        await svc.RecordAsync(
-            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 10), CompletedAtMs = MsAt(day, 10) },
-            new[]
-            {
-                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 10 },
-                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 1, ValueInteger = 10 },
-                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 2, ValueInteger = 10 },
-            });
+        await svc.RecordSetsAsync(
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 10), CompletedAtMs = MsAt(day, 10) }, Sets(metricId!.Value, 10, 10, 10));
 
         var mags = await svc.GetDailyMagnitudeAsync(habitId, 2026, 6);
 
@@ -524,16 +520,10 @@ public class CompletionServiceTests
         var (fx, habitId, metricId) = await SeedHabitWithMetricAsync(HabitType.Counter);
         var svc = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
         var day = new DateOnly(2026, 6, 7);
-        // 1 bare completion (floor 1) + 1 completion with 3 distinct series → 1 + 3 = 4.
+        // 1 bare completion (floor 1) + 3 series saved together → 1 + 3 = 4.
         await svc.RecordAsync(new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 9), CompletedAtMs = MsAt(day, 9) });
-        await svc.RecordAsync(
-            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 12), CompletedAtMs = MsAt(day, 12) },
-            new[]
-            {
-                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 0, ValueInteger = 10 },
-                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 1, ValueInteger = 11 },
-                new Old.CompletionValue { MetricDefinitionId = metricId!.Value, SeriesIndex = 2, ValueInteger = 12 },
-            });
+        await svc.RecordSetsAsync(
+            new Old.Completion { HabitNodeId = habitId, CompletedAt = UtcAt(day, 12), CompletedAtMs = MsAt(day, 12) }, Sets(metricId!.Value, 10, 11, 12));
 
         var mags = await svc.GetDailyMagnitudeAsync(habitId, 2026, 6);
 

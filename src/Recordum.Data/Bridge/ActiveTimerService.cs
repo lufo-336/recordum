@@ -86,7 +86,7 @@ public sealed class ActiveTimerService(
         // senza valori) o fallisce, il timer resta e la sessione non si perde.
         // ponytail: due contesti, due transazioni — se il Remove fallisse dopo una registrazione riuscita,
         // la sessione sarebbe registrata e il timer ancora vivo; serve un'unica unità di lavoro se succede.
-        draft.Id = await completions.RecordAsync(draft, values: null, segments: null, ct);
+        draft.Id = await completions.RecordAsync(draft, values: null, interval: t.SegmentIndex ?? 0, ct);
         db.ActiveTimers.Remove(t);
         await db.SaveChangesAsync(ct);
         Publish(habitNodeId, WellKnownEvents.TimerStopped);

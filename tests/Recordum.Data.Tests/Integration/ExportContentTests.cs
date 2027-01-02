@@ -8,6 +8,7 @@ using Recordum.Data.Services;
 using Recordum.Data.Services.Queries;
 using Recordum.Data.Tests.Fixtures;
 using Recordum.Plugins.Contracts.Export;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
@@ -81,19 +82,19 @@ public sealed class ExportContentTests
         var reps = Metric(bench, "Ripetizioni", ElementKind.Quantity);
         await AddAsync(fx, At(12, 1), bench, reps, kg,
             new HabitConfig { Id = Guid.NewGuid(), HabitNodeId = bench.Id, Repeatable = true, SeriesLabelsJson = "[\"Riscaldamento\",\"\"]" });
-        await AddAsync(fx, At(12, 20), Record(bench, At(12, 20),
-            new CompletionValue { Id = Guid.NewGuid(), ElementId = kg.Id, SeriesIndex = 1, ValueDecimal = 62.5m },
-            new CompletionValue { Id = Guid.NewGuid(), ElementId = reps.Id, SeriesIndex = 1, ValueInteger = 8 },
-            new CompletionValue { Id = Guid.NewGuid(), ElementId = kg.Id, SeriesIndex = 0, ValueDecimal = 40m },
-            new CompletionValue { Id = Guid.NewGuid(), ElementId = reps.Id, SeriesIndex = 0, ValueInteger = 12 }));
+        var warmUp = Record(bench, At(12, 20),
+            new CompletionValue { Id = Guid.NewGuid(), ElementId = kg.Id, ValueDecimal = 40m }, new CompletionValue { Id = Guid.NewGuid(), ElementId = reps.Id, ValueDecimal = 12 });
+        warmUp.Label = "Riscaldamento";
+        await AddAsync(fx, At(12, 20), warmUp, Record(bench, At(12, 20).AddMilliseconds(1),
+            new CompletionValue { Id = Guid.NewGuid(), ElementId = kg.Id, ValueDecimal = 62.5m }, new CompletionValue { Id = Guid.NewGuid(), ElementId = reps.Id, ValueDecimal = 8 }));
 
-        var row = (await ExportOneAsync(fx, bench)).Completions.Should().ContainSingle().Subject;
+        var rows = (await ExportOneAsync(fx, bench)).Completions;
 
-        row.Values.Select(v => (v.Series, v.SeriesName, v.Measure, v.Value, v.Unit)).Should().Equal(
+        rows.SelectMany(r => r.Values).Select(v => (v.Series, v.SeriesName, v.Measure, v.Value, v.Unit)).Should().Equal(
             (0, "Riscaldamento", "Ripetizioni", 12m, null),
             (0, "Riscaldamento", "Carico", 40m, "kg"),
-            (1, null, "Ripetizioni", 8m, null),
-            (1, null, "Carico", 62.5m, "kg"));
+            (0, null, "Ripetizioni", 8m, null),
+            (0, null, "Carico", 62.5m, "kg"));
     }
 
     [Fact]
@@ -106,8 +107,8 @@ public sealed class ExportContentTests
         (beats.RemovedAt, never.RemovedAt) = (At(12, 21).UtcDateTime, At(12, 21).UtcDateTime);
         await AddAsync(fx, At(12, 1), run, km, beats, never);
         await AddAsync(fx, At(12, 20), Record(run, At(12, 20),
-            new CompletionValue { Id = Guid.NewGuid(), ElementId = beats.Id, ValueInteger = 150 },
-            new CompletionValue { Id = Guid.NewGuid(), ElementId = km.Id, ValueInteger = 5 }));
+            new CompletionValue { Id = Guid.NewGuid(), ElementId = beats.Id, ValueDecimal = 150 },
+            new CompletionValue { Id = Guid.NewGuid(), ElementId = km.Id, ValueDecimal = 5 }));
 
         var model = await ExportOneAsync(fx, run);
 
@@ -181,11 +182,11 @@ public sealed class ExportContentTests
         await using var fx = NewDb();
         var study = Habit("Studio", HabitType.Counter);
         await AddAsync(fx, At(12, 1), study);
-        var record = Record(study, At(12, 20, 15, 30));
-        (record.StartedAt, record.StartedAtMs) = (At(12, 20, 14, 45).UtcDateTime, At(12, 20, 14, 45).ToUnixTimeMilliseconds());
-        (record.EndedAt, record.EndedAtMs) = (At(12, 20, 15, 30).UtcDateTime, At(12, 20, 15, 30).ToUnixTimeMilliseconds());
-        record.DurationSeconds = 2700;
-        await AddAsync(fx, At(12, 20), record);
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            db.AddSession(study.Id, At(12, 20, 14, 45), At(12, 20, 15, 30));
+            await db.SaveChangesAsync();
+        }
 
         var row = (await ExportOneAsync(fx, study)).Completions.Should().ContainSingle().Subject;
 
@@ -370,8 +371,8 @@ public sealed class ExportContentTests
             TargetValue = 100, PeriodType = GoalPeriodType.Rolling, RollingDays = 7,
         });
         await AddAsync(fx, At(12, 20),
-            Record(read, At(6, 1), new CompletionValue { Id = Guid.NewGuid(), ElementId = pages.Id, ValueInteger = 500 }),
-            Record(read, At(12, 20), new CompletionValue { Id = Guid.NewGuid(), ElementId = pages.Id, ValueInteger = 40 }));
+            Record(read, At(6, 1), new CompletionValue { Id = Guid.NewGuid(), ElementId = pages.Id, ValueDecimal = 500 }),
+            Record(read, At(12, 20), new CompletionValue { Id = Guid.NewGuid(), ElementId = pages.Id, ValueDecimal = 40 }));
 
         var s = (await ExportOneAsync(fx, read)).Summary;
 

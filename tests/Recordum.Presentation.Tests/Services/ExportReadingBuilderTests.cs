@@ -245,6 +245,19 @@ public sealed class ExportReadingBuilderTests : IDisposable
         Facts(h).Should().Be("Registrazioni: 1 | Ripetizioni: 20 in tutto, media 10 | Carico: media 51,3 kg, da 40 kg a 62,5 kg | Giorni fatti: 1");
     }
 
+    /// <summary>Ogni serie è una registrazione: quella col nome lo dice, quella senza non diventa «Serie 1».</summary>
+    [Fact]
+    public void A_set_recorded_on_its_own_says_only_the_name_it_was_given()
+    {
+        var kg = Measure("Carico", MetricType.Integer, "kg", 40, 60);
+        var bench = Habit("Panca", HabitType.Counter, new ExportSummary(0, 0, 2, null, null) { DaysDone = 1 }) with
+        {
+            Measures = [kg], Completions = [Row(At(12, 20, 18), Value(kg, 40) with { SeriesName = "Riscaldamento" }), Row(At(12, 20, 19), Value(kg, 60))],
+        };
+
+        Table(Read(bench).Habits[0].Records).Should().Be("dom 20 dic 2026 , 18:00 , Riscaldamento , 40 kg ; dom 20 dic 2026 , 19:00 ,  , 60 kg");
+    }
+
     [Fact]
     public void A_duration_reads_in_words_never_as_a_time_of_day()
     {

@@ -35,20 +35,36 @@ public static class RecordSeed
         => AddRecord(db, habitId, at, new RecordOptions(), values);
 
     public static Guid AddRecord(this RecordumDbContext db, Guid habitId, DateTimeOffset at, RecordOptions options, params (Guid Field, decimal Value)[] values)
-        => Add(db, habitId, at, options, [values]);
+        => Add(db, habitId, at, options, values);
 
-    /// <summary>Una registrazione con più serie degli stessi campi.</summary>
-    public static Guid AddSets(this RecordumDbContext db, Guid habitId, DateTimeOffset at, params (Guid Field, decimal Value)[][] sets)
-        => Add(db, habitId, at, new RecordOptions(), sets);
+    /// <summary>Più serie scritte insieme: una registrazione per serie, a un millisecondo l'una dall'altra; se i campi sono di un blocco, una sola con un giro per
+    /// serie.</summary>
+    public static IReadOnlyList<Guid> AddSets(this RecordumDbContext db, Guid habitId, DateTimeOffset at, params (Guid Field, decimal Value)[][] sets)
+    {
+        ArgumentNullException.ThrowIfNull(sets);
+        if (Field(db, sets[0][0].Field).BlockId is not { } block) return [.. sets.Select((set, i) => AddRecord(db, habitId, at.AddMilliseconds(i), set))];
+        var record = Record(habitId, at, new RecordOptions());
+        db.Completions.Add(record);
+        for (var i = 0; i < sets.Length; i++) AddRound(db, record.Id, block, i, sets[i]);
+        return [record.Id];
+    }
+
+    /// <summary>Un giro di un blocco; senza valori conta lo stesso.</summary>
+    public static Guid AddRound(this RecordumDbContext db, Guid recordId, Guid blockId, int index, params (Guid Field, decimal Value)[] values)
+    {
+        var round = new CompletionRound { Id = Guid.NewGuid(), CompletionId = recordId, BlockId = blockId, RoundIndex = index };
+        db.CompletionRounds.Add(round);
+        db.CompletionValues.AddRange(values.Select(v => Value(db, recordId, round.Id, v.Field, v.Value)));
+        return round.Id;
+    }
 
     /// <summary>Una sessione cronometrata, dall'inizio alla fine.</summary>
     public static Guid AddSession(this RecordumDbContext db, Guid habitId, DateTimeOffset start, DateTimeOffset end, RecordOptions? options = null)
     {
         var record = Record(habitId, end, options ?? new RecordOptions());
-        (record.StartedAt, record.StartedAtMs) = (start.UtcDateTime, start.ToUnixTimeMilliseconds());
-        (record.EndedAt, record.EndedAtMs) = (end.UtcDateTime, end.ToUnixTimeMilliseconds());
-        record.DurationSeconds = (int)(end - start).TotalSeconds;
         db.Completions.Add(record);
+        var time = AddTime(db, habitId, record.Id, (int)(end - start).TotalSeconds);
+        (time.StartedAtMs, time.EndedAtMs, time.PausedSeconds) = (start.ToUnixTimeMilliseconds(), end.ToUnixTimeMilliseconds(), 0);
         return record.Id;
     }
 
@@ -56,10 +72,30 @@ public static class RecordSeed
     public static Guid AddDuration(this RecordumDbContext db, Guid habitId, DateTimeOffset at, int seconds, RecordOptions? options = null)
     {
         var record = Record(habitId, at, options ?? new RecordOptions());
-        record.DurationSeconds = seconds;
         db.Completions.Add(record);
+        AddTime(db, habitId, record.Id, seconds);
         return record.Id;
     }
+
+    /// <summary>Il tempo di una sessione, dove lo tiene l'abitudine: il suo elemento, il primo intervallo, o un elemento tolto se le sessioni non ci sono più.</summary>
+    private static CompletionValue AddTime(RecordumDbContext db, Guid habitId, Guid recordId, int seconds)
+    {
+        var mine = Elements(db, e => e.HabitNodeId == habitId && e.Kind == ElementKind.Time && e.UnitOfMeasureId == null).FirstOrDefault();
+        var blocks = db.HabitBlocks.Where(l => l.HabitNodeId == habitId).Select(l => l.BlockId).ToList().Union(db.HabitBlocks.Local.Where(l => l.HabitNodeId == habitId).Select(l => l.BlockId)).ToList();
+        if (mine is null && blocks.Count > 0)
+            mine = Elements(db, e => e.BlockId != null && blocks.Contains(e.BlockId.Value) && e.Kind == ElementKind.Time && e.UnitOfMeasureId == null).OrderBy(e => e.SortOrder).FirstOrDefault();
+        if (mine is null) db.Elements.Add(mine = new Element { Id = Guid.NewGuid(), HabitNodeId = habitId, Kind = ElementKind.Time, RemovedAt = DateTime.UnixEpoch });
+
+        CompletionRound? round = null;
+        if (mine.BlockId is { } block) db.CompletionRounds.Add(round = new CompletionRound { Id = Guid.NewGuid(), CompletionId = recordId, BlockId = block });
+        var row = new CompletionValue { Id = Guid.NewGuid(), CompletionId = recordId, CompletionRoundId = round?.Id, ElementId = mine.Id, ValueSeconds = seconds };
+        db.CompletionValues.Add(row);
+        return row;
+    }
+
+    /// <summary>Nel database e nel contesto: una prova spesso aggiunge tutto e salva alla fine.</summary>
+    private static List<Element> Elements(RecordumDbContext db, System.Linq.Expressions.Expression<Func<Element, bool>> which) =>
+        [.. db.Elements.Where(which).ToList().Union(db.Elements.Local.Where(which.Compile()))];
 
     /// <summary>Una pagina di diario, nel giorno dato.</summary>
     public static SeededEntry AddEntry(this RecordumDbContext db, Guid habitId, DateTimeOffset at, DateOnly day, string text)
@@ -125,22 +161,29 @@ public static class RecordSeed
         Notes = options.Note, IsRetroactive = options.Retroactive,
     };
 
-    private static Guid Add(RecordumDbContext db, Guid habitId, DateTimeOffset at, RecordOptions options, (Guid Field, decimal Value)[][] sets)
+    private static Guid Add(RecordumDbContext db, Guid habitId, DateTimeOffset at, RecordOptions options, (Guid Field, decimal Value)[] values)
     {
         var record = Record(habitId, at, options);
         db.Completions.Add(record);
-        for (var i = 0; i < sets.Length; i++)
-            db.CompletionValues.AddRange(sets[i].Select(v => Value(db, record.Id, i, v.Field, v.Value)));
+        foreach (var place in values.GroupBy(v => Field(db, v.Field).BlockId))
+        {
+            if (place.Key is { } block) AddRound(db, record.Id, block, 0, [.. place]);
+            else db.CompletionValues.AddRange(place.Select(v => Value(db, record.Id, null, v.Field, v.Value)));
+        }
+        // «+1» scrive il suo passo, come fa l'app.
+        if (values.Length == 0 && Elements(db, e => e.HabitNodeId == habitId && e.RemovedAt == null) is [{ IsCounted: true } counted])
+            db.CompletionValues.Add(Value(db, record.Id, null, counted.Id, counted.Step ?? 1));
         return record.Id;
     }
 
+    private static Element Field(RecordumDbContext db, Guid fieldId) =>
+        db.Elements.Find(fieldId) ?? throw new InvalidOperationException($"Il campo {fieldId} non c'è: prima si aggiunge l'abitudine.");
+
     /// <summary>Ogni valore nella colonna che il suo campo vuole, come fanno i moduli dell'app.</summary>
-    private static CompletionValue Value(RecordumDbContext db, Guid recordId, int set, Guid fieldId, decimal value)
+    private static CompletionValue Value(RecordumDbContext db, Guid recordId, Guid? roundId, Guid fieldId, decimal value)
     {
-        var field = db.Elements.Find(fieldId) ?? throw new InvalidOperationException($"Il campo {fieldId} non c'è: prima si aggiunge l'abitudine.");
-        var row = new CompletionValue { Id = Guid.NewGuid(), CompletionId = recordId, ElementId = fieldId, SeriesIndex = set };
-        if (field.Kind == ElementKind.Time) row.ValueSeconds = (int)value;
-        else if (field is { Kind: ElementKind.Quantity, HasDecimals: false }) row.ValueInteger = (long)value;
+        var row = new CompletionValue { Id = Guid.NewGuid(), CompletionId = recordId, CompletionRoundId = roundId, ElementId = fieldId };
+        if (Field(db, fieldId).Kind == ElementKind.Time) row.ValueSeconds = (int)value;
         else row.ValueDecimal = value;
         return row;
     }

@@ -3,7 +3,7 @@ using Old = Recordum.Core.Bridge;
 namespace Recordum.Data.Bridge;
 
 /// <summary>Le copie fra le righe del database e le forme che le schermate di oggi conoscono, nei due versi. Una proprietà senza la sua copia la trova
-/// <c>BridgeMapsTests</c>, per riflessione.</summary>
+/// <c>BridgeMapsTests</c>, per riflessione. I valori di una registrazione non sono una copia: li traduce <see cref="CompletionBridge"/>.</summary>
 internal static class BridgeMaps
 {
     public static Old.HabitNode ToOld(this HabitNode row) => CopyTo(row, new Old.HabitNode());
@@ -158,15 +158,6 @@ internal static class BridgeMaps
         return to;
     }
 
-    /// <summary>Con i valori e gli intervalli che chi legge ha caricato.</summary>
-    public static Old.Completion ToOld(this Completion row)
-    {
-        var old = CopyTo(row, new Old.Completion());
-        old.Values.AddRange(row.Values.Select(ToOld));
-        old.Segments.AddRange(row.Segments.Select(ToOld));
-        return old;
-    }
-
     public static Completion ToRow(this Old.Completion old) => CopyTo(old, new Completion());
 
     public static Old.Completion CopyTo(this Completion from, Old.Completion to)
@@ -175,11 +166,7 @@ internal static class BridgeMaps
         to.HabitNodeId = from.HabitNodeId;
         to.CompletedAt = from.CompletedAt;
         to.CompletedAtMs = from.CompletedAtMs;
-        to.StartedAt = from.StartedAt;
-        to.StartedAtMs = from.StartedAtMs;
-        to.EndedAt = from.EndedAt;
-        to.EndedAtMs = from.EndedAtMs;
-        to.DurationSeconds = from.DurationSeconds;
+        to.Label = from.Label;
         to.Notes = from.Notes;
         to.LastEditedDeviceName = from.LastEditedDeviceName;
         to.IsRetroactive = from.IsRetroactive;
@@ -193,86 +180,10 @@ internal static class BridgeMaps
         to.HabitNodeId = from.HabitNodeId;
         to.CompletedAt = from.CompletedAt;
         to.CompletedAtMs = from.CompletedAtMs;
-        to.StartedAt = from.StartedAt;
-        to.StartedAtMs = from.StartedAtMs;
-        to.EndedAt = from.EndedAt;
-        to.EndedAtMs = from.EndedAtMs;
-        to.DurationSeconds = from.DurationSeconds;
+        to.Label = from.Label;
         to.Notes = from.Notes;
         to.LastEditedDeviceName = from.LastEditedDeviceName;
         to.IsRetroactive = from.IsRetroactive;
-        to.UpdatedAtMs = from.UpdatedAtMs;
-        return to;
-    }
-
-    public static Old.CompletionValue ToOld(this CompletionValue row) => CopyTo(row, new Old.CompletionValue());
-
-    public static CompletionValue ToRow(this Old.CompletionValue old) => CopyTo(old, new CompletionValue());
-
-    public static Old.CompletionValue CopyTo(this CompletionValue from, Old.CompletionValue to)
-    {
-        to.Id = from.Id;
-        to.CompletionId = from.CompletionId;
-        to.MetricDefinitionId = from.ElementId;
-        to.CompletionSegmentId = from.CompletionSegmentId;
-        to.SeriesIndex = from.SeriesIndex;
-        to.ValueInteger = from.ValueInteger;
-        to.ValueDecimal = from.ValueDecimal;
-        to.ValueSeconds = from.ValueSeconds;
-        to.ValueText = from.ValueText;
-        to.UpdatedAtMs = from.UpdatedAtMs;
-        return to;
-    }
-
-    public static CompletionValue CopyTo(this Old.CompletionValue from, CompletionValue to)
-    {
-        to.Id = from.Id;
-        to.CompletionId = from.CompletionId;
-        to.ElementId = from.MetricDefinitionId;
-        to.CompletionSegmentId = from.CompletionSegmentId;
-        to.SeriesIndex = from.SeriesIndex;
-        to.ValueInteger = from.ValueInteger;
-        to.ValueDecimal = from.ValueDecimal;
-        to.ValueSeconds = from.ValueSeconds;
-        to.ValueText = from.ValueText;
-        to.UpdatedAtMs = from.UpdatedAtMs;
-        return to;
-    }
-
-    public static Old.CompletionSegment ToOld(this CompletionSegment row) => CopyTo(row, new Old.CompletionSegment());
-
-    public static CompletionSegment ToRow(this Old.CompletionSegment old) => CopyTo(old, new CompletionSegment());
-
-    public static Old.CompletionSegment CopyTo(this CompletionSegment from, Old.CompletionSegment to)
-    {
-        to.Id = from.Id;
-        to.CompletionId = from.CompletionId;
-        to.SegmentDefinitionId = from.SegmentDefinitionId;
-        to.SegmentIndex = from.SegmentIndex;
-        to.StartedAt = from.StartedAt;
-        to.StartedAtMs = from.StartedAtMs;
-        to.EndedAt = from.EndedAt;
-        to.EndedAtMs = from.EndedAtMs;
-        to.DurationSeconds = from.DurationSeconds;
-        to.IsManualEdit = from.IsManualEdit;
-        to.Note = from.Note;
-        to.UpdatedAtMs = from.UpdatedAtMs;
-        return to;
-    }
-
-    public static CompletionSegment CopyTo(this Old.CompletionSegment from, CompletionSegment to)
-    {
-        to.Id = from.Id;
-        to.CompletionId = from.CompletionId;
-        to.SegmentDefinitionId = from.SegmentDefinitionId;
-        to.SegmentIndex = from.SegmentIndex;
-        to.StartedAt = from.StartedAt;
-        to.StartedAtMs = from.StartedAtMs;
-        to.EndedAt = from.EndedAt;
-        to.EndedAtMs = from.EndedAtMs;
-        to.DurationSeconds = from.DurationSeconds;
-        to.IsManualEdit = from.IsManualEdit;
-        to.Note = from.Note;
         to.UpdatedAtMs = from.UpdatedAtMs;
         return to;
     }

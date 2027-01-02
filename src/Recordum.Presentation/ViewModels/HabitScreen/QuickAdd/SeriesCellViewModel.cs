@@ -115,9 +115,9 @@ public sealed partial class SeriesCellViewModel : ScaleCursorBase
             UseScale(scale.Scale);   // a slider always rests on a value: the first one is selected by default
     }
 
-    public CompletionValue? BuildValue(int seriesIndex)
+    public CompletionValue? BuildValue()
     {
-        var v = new CompletionValue { MetricDefinitionId = Metric.Id, SeriesIndex = seriesIndex };
+        var v = new CompletionValue { MetricDefinitionId = Metric.Id };
         switch (Kind)
         {
             case MetricInputKind.Scale:

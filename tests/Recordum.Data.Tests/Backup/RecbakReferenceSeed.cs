@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.TestKit;
 
 namespace Recordum.Data.Tests.Backup;
 
@@ -39,8 +40,8 @@ public static class RecbakReferenceSeed
         await db.SaveChangesAsync();
         db.Completions.AddRange(
             new Completion { Id = RunDone1, HabitNodeId = RunId, CompletedAt = Noon1, CompletedAtMs = new DateTimeOffset(Noon1).ToUnixTimeMilliseconds(), Notes = RunNotes },
-            new Completion { Id = RunDone2, HabitNodeId = RunId, CompletedAt = Noon2, CompletedAtMs = new DateTimeOffset(Noon2).ToUnixTimeMilliseconds() },
-            new Completion { Id = WaterDone, HabitNodeId = WaterId, CompletedAt = Noon2, CompletedAtMs = new DateTimeOffset(Noon2).ToUnixTimeMilliseconds(), DurationSeconds = 90 });
+            new Completion { Id = RunDone2, HabitNodeId = RunId, CompletedAt = Noon2, CompletedAtMs = new DateTimeOffset(Noon2).ToUnixTimeMilliseconds() });
+        db.AddDuration(WaterId, new DateTimeOffset(Noon2), 90, new RecordOptions(Id: WaterDone));
         db.Notes.Add(new Note { Id = NoteId, HabitNodeId = DiaryId, BodyMd = NoteBody });
         db.AbstinencePeriods.Add(new AbstinencePeriod { Id = PeriodId, HabitNodeId = SmokeId, StartedAtMs = PeriodStartMs });
         await db.SaveChangesAsync();

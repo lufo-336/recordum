@@ -1,10 +1,9 @@
 using FluentAssertions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Recordum.Core.Enums;
-using Recordum.Core.Models;
 using Recordum.Data.Services;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Services;
@@ -27,11 +26,7 @@ public sealed class CorrectSessionTests
         var habitId = Guid.NewGuid();
         await using (var db = await fx.Factory.CreateDbContextAsync())
         {
-            db.HabitNodes.Add(new HabitNode
-            {
-                Id = habitId, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "Alan Wake 2",
-                ResetTime = resetTime,
-            });
+            HabitRecipe.Sessions("Alan Wake 2").WithId(habitId).With(n => n.ResetTime = resetTime).AddTo(db);
             await db.SaveChangesAsync();
         }
         var completions = new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes);
@@ -39,11 +34,8 @@ public sealed class CorrectSessionTests
         return (fx, clock, completions, timers, habitId);
     }
 
-    private static async Task<Completion> ReloadAsync(DbFixture fx, Guid id)
-    {
-        await using var db = await fx.Factory.CreateDbContextAsync();
-        return await db.Completions.AsNoTracking().SingleAsync(c => c.Id == id);
-    }
+    private static async Task<Old.Completion> ReloadAsync(DbFixture fx, Guid id) =>
+        (await new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes).GetAsync(id))!;
 
     [Fact]
     public async Task Changing_duration_of_timed_session_moves_end_not_start()

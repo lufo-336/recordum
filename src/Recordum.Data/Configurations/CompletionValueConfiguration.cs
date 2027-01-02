@@ -22,12 +22,16 @@ public sealed class CompletionValueConfiguration : IEntityTypeConfiguration<Comp
             .HasForeignKey(v => v.ElementId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(v => v.CompletionSegment)
-            .WithMany(s => s.Values)
-            .HasForeignKey(v => v.CompletionSegmentId)
-            .OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne(v => v.CompletionRound)
+            .WithMany(r => r.Values)
+            .HasForeignKey(v => v.CompletionRoundId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(v => v.CompletionId);
         builder.HasIndex(v => v.ElementId);
+        builder.HasIndex(v => v.CompletionRoundId);
+
+        builder.ToTable(t => t.HasCheckConstraint("ck_completion_value_one",
+            "(value_decimal IS NOT NULL) + (value_seconds IS NOT NULL) + (value_text IS NOT NULL) = 1"));
     }
 }

@@ -36,6 +36,15 @@ public sealed class HabitSeriesQueryServiceTests
             new Old.Completion { HabitNodeId = habit, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(), DurationSeconds = seconds }, values);
     }
 
+    /// <summary>Le serie di un campo, salvate insieme.</summary>
+    private static async Task SetsAsync(DbFixture fx, Guid habit, Guid field, int day, int hour, params decimal[] values)
+    {
+        var at = new DateTimeOffset(2026, 12, day, hour, 0, 0, TimeSpan.FromHours(2));
+        await new CompletionService(fx.Factory, fx.Clock, NullLogger<CompletionService>.Instance, new RecordingEventBus(), fx.ResetTimes).RecordSetsAsync(
+            new Old.Completion { HabitNodeId = habit, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds() },
+            [.. values.Select(v => new Old.CompletionSet(null, [new Old.CompletionValue { MetricDefinitionId = field, ValueDecimal = v }]))]);
+    }
+
     private static ValueTask<IReadOnlyList<SeriesDay>> GetAsync(DbFixture fx, Guid habit, SeriesWhat what, Guid? field = null, DateOnly? from = null, DateOnly? to = null)
         => new HabitSeriesQueryService(fx.Factory, fx.ResetTimes, fx.Clock).GetAsync(habit, what, field, from ?? First, to ?? Last);
 
@@ -75,26 +84,22 @@ public sealed class HabitSeriesQueryServiceTests
     }
 
     [Fact]
-    public async Task The_sets_of_one_record_stay_in_their_order()
+    public async Task The_sets_saved_together_stay_in_their_order()
     {
         await using var fx = Fixture();
         var kg = Field.Number("campo", decimals: true);
         var habit = await HabitAsync(fx, HabitRecipe.Measures("h", kg));
-        await RecordAsync(fx, habit, 5, 18, null,
-            new Old.CompletionValue { MetricDefinitionId = kg.Id, ValueDecimal = 50m, SeriesIndex = 2 },
-            new Old.CompletionValue { MetricDefinitionId = kg.Id, ValueDecimal = 60m, SeriesIndex = 0 },
-            new Old.CompletionValue { MetricDefinitionId = kg.Id, ValueDecimal = 80m, SeriesIndex = 1 });
+        await SetsAsync(fx, habit, kg.Id, 5, 18, 60m, 80m, 50m);
         (await GetAsync(fx, habit, SeriesWhat.Measure, kg.Id)).Should().Equal(new SeriesDay(new DateOnly(2026, 12, 5), 3, 190m, 80m, 50m));
     }
 
     [Fact]
     public async Task Three_sets_written_down_together_are_three_times()
     {
-        // Dal computer le serie di un allenamento finiscono in una registrazione sola, dal telefono in tre.
         await using var fx = Fixture();
         var kg = Field.Number("campo", decimals: true);
         var habit = await HabitAsync(fx, HabitRecipe.Measures("h", kg));
-        await RecordAsync(fx, habit, 5, 18, null, [.. Enumerable.Range(0, 3).Select(i => new Old.CompletionValue { MetricDefinitionId = kg.Id, ValueDecimal = 50m, SeriesIndex = i })]);
+        await SetsAsync(fx, habit, kg.Id, 5, 18, 50m, 50m, 50m);
         await RecordAsync(fx, habit, 5, 19, null, new Old.CompletionValue { MetricDefinitionId = kg.Id, ValueDecimal = 60m });
         (await GetAsync(fx, habit, SeriesWhat.Times)).Single().Sum.Should().Be(4);
         (await GetAsync(fx, habit, SeriesWhat.Days)).Single().Sum.Should().Be(1);

@@ -164,11 +164,11 @@ public sealed class SyncConvergenceTests
         // della modifica resta, modifica più recente della cancellazione riporta la riga, righe nuove ovunque.
         runs[0].Facts.Should().Be(new Facts(
             H1Name: "Run far", H1Color: "#222222", H2Trashed: true, H3Name: "Write A",
-            PauseLeft: false, C1Duration: 90, C2Exists: true, T1Exists: true));
+            PauseLeft: false, C1Label: "long", C2Exists: true, T1Exists: true));
     }
 
     private sealed record Facts(
-        string H1Name, string H1Color, bool H2Trashed, string H3Name, bool PauseLeft, int? C1Duration, bool C2Exists, bool T1Exists);
+        string H1Name, string H1Color, bool H2Trashed, string H3Name, bool PauseLeft, string? C1Label, bool C2Exists, bool T1Exists);
 
     private static async Task<(string Dump, Facts Facts)> ConvergeWithBasesAsync(string order)
     {
@@ -195,7 +195,7 @@ public sealed class SyncConvergenceTests
             new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
         await b.EditAsync(270, db => db.Completions.Add(Done(C2, H1)));
         await b.EditAsync(280, db => db.Completions.Where(x => x.Id == C1).ExecuteDeleteAsync());
-        await c.EditAsync(290, async db => (await db.Completions.SingleAsync(x => x.Id == C1)).DurationSeconds = 90);
+        await c.EditAsync(290, async db => (await db.Completions.SingleAsync(x => x.Id == C1)).Label = "long");
         await c.EditAsync(300, db => db.StreakPauses.Where(x => x.Id == P1).ExecuteDeleteAsync());
         await c.EditAsync(310, db => db.Tags.Add(new Tag { Id = T1, Name = "outdoor" }));
         await c.EditAsync(350, async db => (await db.HabitNodes.SingleAsync(x => x.Id == H3)).Name = "Write C");
@@ -209,7 +209,7 @@ public sealed class SyncConvergenceTests
             (await HabitAsync(a, H2))!.DeletedAt is not null,
             (await HabitAsync(a, H3))!.Name,
             await a.QueryAsync(db => db.StreakPauses.AnyAsync()),
-            (await a.QueryAsync(db => db.Completions.SingleOrDefaultAsync(x => x.Id == C1)))?.DurationSeconds,
+            (await a.QueryAsync(db => db.Completions.SingleOrDefaultAsync(x => x.Id == C1)))?.Label,
             await a.QueryAsync(db => db.Completions.AnyAsync(x => x.Id == C2)),
             await a.QueryAsync(db => db.Tags.AnyAsync(x => x.Id == T1)));
         return (await a.CanonicalDumpAsync(), facts);

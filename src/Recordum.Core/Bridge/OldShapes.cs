@@ -119,41 +119,27 @@ public sealed class Completion
     public DateTime? EndedAt { get; set; }
     public long? EndedAtMs { get; set; }
     public int? DurationSeconds { get; set; }
+    public string? Label { get; set; }
     public string? Notes { get; set; }
     public string? LastEditedDeviceName { get; set; }
     public bool IsRetroactive { get; set; }
     public long UpdatedAtMs { get; set; }
     public List<CompletionValue> Values { get; set; } = [];
-    public List<CompletionSegment> Segments { get; set; } = [];
 }
+
+/// <summary>Una serie da registrare insieme ad altre, col nome che l'utente le ha dato.</summary>
+public sealed record CompletionSet(string? Label, IReadOnlyList<CompletionValue> Values);
 
 public sealed class CompletionValue
 {
     public Guid Id { get; set; }
     public Guid CompletionId { get; set; }
     public Guid MetricDefinitionId { get; set; }
-    public Guid? CompletionSegmentId { get; set; }
     public int SeriesIndex { get; set; }
     public long? ValueInteger { get; set; }
     public decimal? ValueDecimal { get; set; }
     public int? ValueSeconds { get; set; }
     public string? ValueText { get; set; }
-    public long UpdatedAtMs { get; set; }
-}
-
-public sealed class CompletionSegment
-{
-    public Guid Id { get; set; }
-    public Guid CompletionId { get; set; }
-    public Guid SegmentDefinitionId { get; set; }
-    public int SegmentIndex { get; set; }
-    public DateTime StartedAt { get; set; }
-    public long StartedAtMs { get; set; }
-    public DateTime? EndedAt { get; set; }
-    public long? EndedAtMs { get; set; }
-    public int? DurationSeconds { get; set; }
-    public bool IsManualEdit { get; set; }
-    public string? Note { get; set; }
     public long UpdatedAtMs { get; set; }
 }
 

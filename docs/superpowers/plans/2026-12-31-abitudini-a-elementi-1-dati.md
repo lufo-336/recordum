@@ -350,6 +350,8 @@ quando** nessun campo del timer è più nel database.
 
 ### Task 11. Le registrazioni: giri, valori, etichetta (Claude; un task solo)
 
+- [x] Fatto 2027-01-02 (Claude): `Core/Recordings`, `RecordingRows`, `RecordingService`, `CompletionBridge`, `completion_rounds` — verifica: 20 rotture su 20 viste dalle prove, suite intera (restano i 5 rossi che il Mac aveva già), PNG uguali tranne le date del giorno; cambiano i conti del §7.
+
 Valori, giri e durata stanno nella stessa tabella: spezzarli vorrebbe dire scrivere due volte tutte le query.
 
 **File.** `Core/Models/CompletionRound.cs`, `Core/Recording/Recording.cs`, `RecordIds.cs`, `Data/Services/RecordingService.cs` (nuovi);
@@ -366,15 +368,15 @@ Valori, giri e durata stanno nella stessa tabella: spezzarli vorrebbe dire scriv
   scrive lì.
 - `ICompletionService.RecordSetsAsync(draft, sets) → IReadOnlyList<Guid>`.
 
-- [ ] Prove rosse, «un posto solo»: per ogni gesto di oggi (Fatto, +1, valore, serie, sessione scritta, sessione cronometrata, voto, altro giorno, a
+- [x] Prove rosse, «un posto solo»: per ogni gesto di oggi (Fatto, +1, valore, serie, sessione scritta, sessione cronometrata, voto, altro giorno, a
   vuoto, corretto, annullato) si controlla la **riga salvata**.
-- [ ] Prove rosse sulle serie: N serie sciolte diventano N registrazioni con la loro etichetta, le volte contate restano N, Annulla le toglie tutte;
+- [x] Prove rosse sulle serie: N serie sciolte diventano N registrazioni con la loro etichetta, le volte contate restano N, Annulla le toglie tutte;
   tre serie all'ultimo millisecondo della giornata restano in quel giorno e in quell'ordine.
-- [ ] Prove rosse: un giro senza valori esiste e conta; un'abitudine di solo blocco registrata a vuoto conta una volta (§12.1), con altri pezzi no;
+- [x] Prove rosse: un giro senza valori esiste e conta; un'abitudine di solo blocco registrata a vuoto conta una volta (§12.1), con altri pezzi no;
   correggere due volte non raddoppia le righe.
-- [ ] Prova rossa: correggere una durata fatta di più tempi applica la differenza dall'ultimo all'indietro, mai sotto zero, e il totale è quello
+- [x] Prova rossa: correggere una durata fatta di più tempi applica la differenza dall'ultimo all'indietro, mai sotto zero, e il totale è quello
   scritto.
-- [ ] Implementa, giro della fetta, `suite.py`, confronto dei PNG, commit.
+- [x] Implementa, giro della fetta, `suite.py`, confronto dei PNG, commit.
 
 **Trappole.** `GetDailyMagnitudeAsync` e il calendario contano `SeriesIndex` distinti: adesso contano giri e registrazioni, o tre serie diventano una.
 Lo scarto di un millisecondo fra le serie va all'indietro se in avanti cambia giorno. «+1» di un contatore nudo scrive 1, ma i totali di oggi contano
@@ -514,6 +516,10 @@ Le tabelle sono già classificate fetta per fetta; qui si prova che **unendo** i
   insieme (C7).
 - [ ] Prova rossa: uno cambia la specie di un elemento (Tempo → Testo), l'altro ne cambia l'unità dopo: la riga fusa viola `ck_element_kind_fields` e
   l'unione si ferma a metà. Si ripara prima di scrivere: ciò che non vale per la specie torna vuoto. Stesso giro per `ck_goal_period_consistency`.
+- [ ] Prova rossa: una registrazione cancellata qui e corretta là **dopo** (un valore, la nota) torna intera. Oggi (visto nel Task 11) torna la riga, ma i valori
+  e i giri che la correzione non ha toccato restano sotto le lapidi della cancellazione: con la durata ora fra i valori, chi aggiunge una nota perde il
+  tempo. Da distinguere dal valore tolto di proposito, che non deve tornare.
+- [ ] Prova rossa: due valori di specie diversa nella stessa casella, uniti campo per campo, violano `ck_completion_value_one`.
 - [ ] Prova con tre dispositivi e ordine di arrivo diverso: stesso archivio finale.
 - [ ] Implementa, documento del formato completo per la 2.0 (tabelle, id calcolati, versioni), `suite.py data`, commit.
 
@@ -546,6 +552,8 @@ della sua registrazione non è un orfano.
 | Tempo da raggiungere, conto alla rovescia, riposo e richiesta automatica: si salvavano senza fare niente, ora non si salvano | 10 | il riposo, come blocco, col passo 2 |
 | La casella «pausa» sugli intervalli si nasconde: era solo un'etichetta | 10 | passo 2 |
 | Più serie scritte insieme sul computer diventano più righe in cronologia, una per serie (come già fa il telefono). Volte e totali non cambiano | 11 | passo 2, coi giri |
+| Un obiettivo «quante volte» e il numero di registrazioni dell'export contano ogni serie anche sul computer, dove prima un salvataggio valeva uno | 11 | non serve: è già così sul telefono e nel calendario |
+| La nota scritta insieme a più serie sta sulla prima | 11 | passo 2, coi giri |
 | I campi aggiunti a un'astinenza: oggi il creatore li accetta, ma nessuna schermata li mostra né li registra. Non si possono più aggiungere | 9 | mai: «Da quanto va avanti» sta da solo |
 | Un campo Tempo lasciato senza unità si legge in minuti («12 min» invece di «12:00») | 9 | non serve: un tempo senza unità è quello della sessione |
 | Un contatore a cui restano solo voti si comporta da Stato, e uno a cui resta solo un testo da Diario; uno Stato a cui togli la scala diventa «Fatto»; un contatore con solo un tempo senza unità è una sessione | 14 | non serve più col passo 3 |

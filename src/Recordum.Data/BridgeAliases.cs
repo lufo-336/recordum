@@ -5,5 +5,4 @@ global using HabitConfig = Recordum.Core.Models.HabitConfig;
 global using HabitConfigHistory = Recordum.Core.Models.HabitConfigHistory;
 global using Completion = Recordum.Core.Models.Completion;
 global using CompletionValue = Recordum.Core.Models.CompletionValue;
-global using CompletionSegment = Recordum.Core.Models.CompletionSegment;
 global using ActiveTimer = Recordum.Core.Models.ActiveTimer;

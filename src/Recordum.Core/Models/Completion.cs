@@ -1,16 +1,16 @@
 namespace Recordum.Core.Models;
 
+/// <summary>Una volta che l'hai fatto. Quanto è durata, e da quando a quando, lo dicono i valori.</summary>
 public sealed class Completion
 {
     public Guid Id { get; set; }
     public Guid HabitNodeId { get; set; }
     public DateTime CompletedAt { get; set; }
     public long CompletedAtMs { get; set; }
-    public DateTime? StartedAt { get; set; }
-    public long? StartedAtMs { get; set; }
-    public DateTime? EndedAt { get; set; }
-    public long? EndedAtMs { get; set; }
-    public int? DurationSeconds { get; set; }
+
+    /// <summary>Come si chiama questa volta, se l'utente le ha dato un nome: «Notte», «Riscaldamento».</summary>
+    public string? Label { get; set; }
+
     public string? Notes { get; set; }
     public string? LastEditedDeviceName { get; set; }
     public bool IsRetroactive { get; set; }
@@ -18,5 +18,5 @@ public sealed class Completion
 
     public HabitNode HabitNode { get; set; } = null!;
     public List<CompletionValue> Values { get; set; } = [];
-    public List<CompletionSegment> Segments { get; set; } = [];
+    public List<CompletionRound> Rounds { get; set; } = [];
 }

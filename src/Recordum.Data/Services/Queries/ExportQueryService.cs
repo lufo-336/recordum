@@ -165,7 +165,8 @@ public sealed class ExportQueryService(
             Note = !withNotes || string.IsNullOrWhiteSpace(c.Notes) ? null : c.Notes,
             Values = c.Values.Where(v => order.ContainsKey(v.MetricDefinitionId))
                 .OrderBy(v => v.SeriesIndex).ThenBy(v => order[v.MetricDefinitionId])
-                .Select(v => Value(v, fields[order[v.MetricDefinitionId]], seriesNames, units)).ToList(),
+                // Una serie registrata da sola ha il nome nella registrazione; quelli in ordine valgono per le serie registrate insieme.
+                .Select(v => Value(v, fields[order[v.MetricDefinitionId]], c.Label is { } label ? [label] : c.Values.Exists(o => o.SeriesIndex > 0) ? seriesNames : [], units)).ToList(),
         }).ToList();
     }
 

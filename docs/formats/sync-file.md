@@ -61,7 +61,7 @@ data/streak_pause.jsonl
 data/abstinence_period.jsonl
 data/habit_node_tag.jsonl
 data/completion.jsonl
-data/completion_segment.jsonl
+data/completion_round.jsonl
 data/completion_value.jsonl
 data/note.jsonl
 data/note_history.jsonl
@@ -425,6 +425,8 @@ Table: `habit_node_tags` · Key: `habit_node_id|tag_id`.
 
 ### completion
 
+One time the user did the habit, with or without values. Its duration, if any, is the sum of its `Time` values.
+
 Table: `completions` · Key: `id`.
 
 | Public Field | JSON Type | Kind | Meaning |
@@ -433,50 +435,44 @@ Table: `completions` · Key: `id`.
 | `habit_node_id` | `string` | Plain | Foreign key to `habit_node.id`. |
 | `completed_at` | `string` | Plain | UTC completion timestamp. |
 | `completed_at_ms` | `integer` | Plain | UTC completion instant in Unix epoch milliseconds. |
-| `started_at` | `string?` | Plain | Optional UTC timer start timestamp. |
-| `started_at_ms` | `integer?` | Plain | Optional UTC timer start instant in Unix epoch milliseconds. |
-| `ended_at` | `string?` | Plain | Optional UTC timer end timestamp. |
-| `ended_at_ms` | `integer?` | Plain | Optional UTC timer end instant in Unix epoch milliseconds. |
-| `duration_seconds` | `integer?` | Plain | Total elapsed duration in seconds. |
+| `label` | `string?` | Plain | The name the user gave to this time (`"Warm-up"`, `"Nap"`). |
 | `is_retroactive` | `boolean` | Plain | `true` when logged retroactively (stamped at noon of the logical day). |
 | `notes` | `string?` | Text | Free-form completion note (merged under Rule B on concurrent edits). |
 | `last_edited_device_name` | `string?` | Plain | Human-readable name of the device that last edited `notes`. |
-| `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update. |
+| `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update, of the row or of any of its rounds and values. |
 
-### completion_segment
+### completion_round
 
-Table: `completion_segments` · Key: `id`.
+One repetition of a block inside a completion. It counts even when it has no values.
+
+Table: `completion_rounds` · Key: `id`.
 
 | Public Field | JSON Type | Kind | Meaning |
 |---|---|---|---|
 | `id` | `string` | Plain | GUID primary key. |
 | `completion_id` | `string` | Plain | Foreign key to `completion.id`. |
-| `segment_definition_id` | `string` | Plain | Foreign key to `element.id`: the `Time` of a block that was being timed. |
-| `segment_index` | `integer` | Plain | Zero-based occurrence index within the completion. |
-| `started_at` | `string` | Plain | UTC segment start timestamp. |
-| `started_at_ms` | `integer` | Plain | UTC segment start instant in Unix epoch milliseconds. |
-| `ended_at` | `string?` | Plain | Optional UTC segment end timestamp. |
-| `ended_at_ms` | `integer?` | Plain | Optional UTC segment end instant in Unix epoch milliseconds. |
-| `duration_seconds` | `integer?` | Plain | Segment duration in seconds. |
-| `is_manual_edit` | `boolean` | Plain | Whether the segment duration was edited manually. |
-| `note` | `string?` | Plain | Short segment annotation. |
+| `block_id` | `string` | Plain | Foreign key to `block.id`. |
+| `round_index` | `integer` | Plain | Zero-based order within the completion. Two devices can write the same number: read rounds ordered by (`round_index`, `id`). |
 | `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update. |
 
 ### completion_value
 
-Table: `completion_values` · Key: `id`.
+What was recorded for one element. Exactly one of `value_decimal`, `value_seconds` and `value_text` is present.
+
+Table: `completion_values` · Key: `id`, derived from where the value is (§6, rule 1).
 
 | Public Field | JSON Type | Kind | Meaning |
 |---|---|---|---|
 | `id` | `string` | Plain | GUID primary key. |
 | `completion_id` | `string` | Plain | Foreign key to `completion.id`. |
 | `element_id` | `string` | Plain | Foreign key to `element.id`. |
-| `completion_segment_id` | `string?` | Plain | Optional foreign key to `completion_segment.id`. |
-| `series_index` | `integer` | Plain | Zero-based series index for repeatable completions. |
-| `value_integer` | `integer?` | Plain | Integer metric value. |
-| `value_decimal` | `string?` | Plain | Exact decimal metric value serialized as string (preserves scale values and full decimal precision). |
-| `value_seconds` | `integer?` | Plain | Duration metric value in seconds. |
-| `value_text` | `string?` | Plain | Text metric value. |
+| `completion_round_id` | `string?` | Plain | Foreign key to `completion_round.id`; null for an element outside blocks. |
+| `value_decimal` | `string?` | Plain | A `Quantity` or a `Rating`: exact decimal serialized as string. |
+| `value_seconds` | `integer?` | Plain | A `Time`, pauses excluded. |
+| `value_text` | `string?` | Plain | A `Text`. |
+| `started_at_ms` | `integer?` | Plain | When a timed `Time` began, in Unix epoch milliseconds; null if it was written by hand. |
+| `ended_at_ms` | `integer?` | Plain | When it ended. |
+| `paused_seconds` | `integer?` | Plain | How long it was paused in between. |
 | `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update. |
 
 ### note
@@ -637,6 +633,7 @@ Merging is **idempotent** and **convergent**:
 - `Plain` and `Photo` field values and their per-field timestamps form a join-semilattice and do not depend on the order archives are read in, with or without a base (`sync_base`); `Text` fields and deletions converge across exchanges without losing text.
 
 1. **New Rows**: A row whose `"id"` does not exist locally and has no tombstone with `deleted_at_ms >= row.updated_at_ms` is inserted (entities are processed in foreign-key dependency order, parents before children), together with its `_field_ms` entries (`< row.updated_at_ms`).
+   - **Derived ids**: a `completion_value` written by the app has `id` = the first 16 bytes of SHA-256 over the UTF-8 of `recordum-value`, `completion_id`, `completion_round_id` (empty when null) and `element_id`, separated by `0x00`, each id in uppercase `D` format, read as a .NET `Guid`. Two devices that fill the same slot of the same completion therefore write the same row, and it merges as one (rule 2).
 2. **Concurrent Updates to the Same Row (`Plain` and `Photo` fields, Ruling 20)**:
    - A local edit always beats the version it edits: if an `UPDATE` writes an `updated_at_ms` not strictly greater than the previous row's timestamp (`<= OLD.updated_at_ms`, e.g. same millisecond or a local clock behind a peer's timestamp), the `trg_sync_upd_*` trigger bumps `updated_at_ms` to `MAX(recordum_now_ms(), OLD.updated_at_ms + 1)` while `trg_sync_fms_*` records `OLD.updated_at_ms` in `sync_field_ms` for unchanged fields so only the edited fields advance to the new timestamp.
    - Each field carries its own timestamp: locally from `sync_field_ms` (or the local row's `updated_at_ms` when absent); remotely from `_field_ms[field]` (or the remote row's `updated_at_ms` when absent).

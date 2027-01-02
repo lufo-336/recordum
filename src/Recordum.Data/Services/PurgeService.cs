@@ -88,8 +88,8 @@ public sealed partial class PurgeService(
         await db.CompletionValues
             .Where(v => db.Completions.Any(c => c.Id == v.CompletionId && subtree.Contains(c.HabitNodeId)))
             .ExecuteDeleteAsync(ct);
-        await db.CompletionSegments
-            .Where(s => db.Completions.Any(c => c.Id == s.CompletionId && subtree.Contains(c.HabitNodeId)))
+        await db.CompletionRounds
+            .Where(r => db.Completions.Any(c => c.Id == r.CompletionId && subtree.Contains(c.HabitNodeId)))
             .ExecuteDeleteAsync(ct);
         await db.Completions.Where(c => subtree.Contains(c.HabitNodeId)).ExecuteDeleteAsync(ct);
         await db.ChartSeries.IgnoreQueryFilters()

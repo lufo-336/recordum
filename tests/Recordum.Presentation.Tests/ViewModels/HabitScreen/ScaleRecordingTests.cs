@@ -212,9 +212,9 @@ public sealed class ScaleRecordingTests : IDisposable
 
         cell.Min.Should().Be(1);
         cell.Max.Should().Be(100);
-        cell.BuildValue(0)!.ValueDecimal.Should().Be(1m, "il cursore riposa sul minimo");
+        cell.BuildValue()!.ValueDecimal.Should().Be(1m, "il cursore riposa sul minimo");
         cell.ValueText = "62";
-        var v = cell.BuildValue(0)!;
+        var v = cell.BuildValue()!;
         v.ValueDecimal.Should().Be(62m);
         v.ValueInteger.Should().BeNull();
         cell.CurrentLabel.Should().Be("62, fra Così così e Bene");

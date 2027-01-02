@@ -99,8 +99,7 @@ public class TimerStatusBarViewTests
 
             await UntilAsync(() => !Bar(window).IsVisible);
             using var db = await Host.Provider.GetRequiredService<IDbContextFactory<RecordumDbContext>>().CreateDbContextAsync();
-            var completion = await db.Completions.AsNoTracking().SingleAsync(c => c.HabitNodeId == id);
-            completion.DurationSeconds.Should().Be(125);
+            (await db.CompletionValues.AsNoTracking().SingleAsync(v => v.Completion.HabitNodeId == id && v.ValueSeconds != null)).ValueSeconds.Should().Be(125);
         }
         finally { window.Close(); }
     }

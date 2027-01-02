@@ -9,6 +9,7 @@ public sealed class CompletionConfiguration : IEntityTypeConfiguration<Completio
     public void Configure(EntityTypeBuilder<Completion> builder)
     {
         builder.HasKey(c => c.Id);
+        builder.Property(c => c.Label).HasMaxLength(100);
         builder.Property(c => c.Notes).HasMaxLength(4000);
         builder.Property(c => c.LastEditedDeviceName).HasMaxLength(200);
 

@@ -264,6 +264,29 @@ public class CompletionListViewModelTests
             .Which.Should().Be("Count: 1 · Reps: 10");
     }
 
+    /// <summary>Una serie registrata da sola porta il nome con sé: quelli della configurazione valgono per posto, e qui il posto non c'è.</summary>
+    [Fact]
+    public async Task A_recording_with_a_name_says_it_before_its_fields()
+    {
+        var (cs, ms, habit, kg) = (new FakeCompletionService(), new FakeMetricDefinitionService(), Guid.NewGuid(), Guid.NewGuid());
+        await ms.CreateAsync(new MetricDefinition { Id = kg, HabitNodeId = habit, Name = "Carico", Type = MetricType.Integer });
+        foreach (var (hour, label) in ((int, string?)[])[(9, "Riscaldamento"), (10, null)])
+        {
+            var at = new DateTimeOffset(2026, 6, 1, hour, 0, 0, TimeSpan.Zero);
+            var id = Guid.NewGuid();
+            cs.Store[id] = new Completion
+            {
+                Id = id, HabitNodeId = habit, CompletedAt = at.UtcDateTime, CompletedAtMs = at.ToUnixTimeMilliseconds(), Label = label,
+                Values = [new CompletionValue { MetricDefinitionId = kg, ValueInteger = hour }],
+            };
+        }
+
+        var sut = new CompletionListViewModel(cs, ms, new FakeReferenceData(), new FakeDiaryService()) { SeriesLabelsJson = "[\"Notte\",\"Pisolino\"]" };
+        await sut.LoadDayAsync(habit, new DateOnly(2026, 6, 1));
+
+        sut.Rows.SelectMany(r => r.FieldDisplays).Should().BeEquivalentTo("Riscaldamento — Carico: 9", "Carico: 10");
+    }
+
     [Fact]
     public async Task LoadDayAsync_labels_series_with_their_configured_names()
     {

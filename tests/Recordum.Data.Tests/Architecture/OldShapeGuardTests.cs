@@ -11,8 +11,8 @@ namespace Recordum.Data.Tests.Architecture;
 public sealed partial class OldShapeGuardTests
 {
     private const int LinesNamingTheTypeInSource = 335;
-    private const int LinesNamingTheTypeInTests = 1379;
-    private const int DirectWritesInDataTests = 362;   // fuori dalle eccezioni qui sotto
+    private const int LinesNamingTheTypeInTests = 1377;
+    private const int DirectWritesInDataTests = 359;   // fuori dalle eccezioni qui sotto
 
     /// <summary>I file in cui una riga si scrive a mano perché è <b>la riga</b> che si prova, non l'abitudine. Aggiungerne uno è una decisione.</summary>
     private static readonly Dictionary<string, string> WritesItsOwnRows = new(StringComparer.Ordinal)
@@ -28,7 +28,7 @@ public sealed partial class OldShapeGuardTests
     [GeneratedRegex(@"HabitType\.")]
     private static partial Regex PicksAType();
 
-    [GeneratedRegex(@"\.(HabitNodes|HabitConfigs|Elements|Blocks|HabitBlocks|Completions|CompletionValues|CompletionSegments|Notes|ActiveTimers|Goals|ChartSeries)\.(Add|AddRange|AddAsync|AddRangeAsync)\(")]
+    [GeneratedRegex(@"\.(HabitNodes|HabitConfigs|Elements|Blocks|HabitBlocks|Completions|CompletionValues|CompletionRounds|Notes|ActiveTimers|Goals|ChartSeries)\.(Add|AddRange|AddAsync|AddRangeAsync)\(")]
     private static partial Regex WritesATable();
 
     [Fact]

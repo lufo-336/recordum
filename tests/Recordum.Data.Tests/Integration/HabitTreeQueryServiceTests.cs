@@ -494,7 +494,7 @@ public class HabitTreeQueryServiceTests
         row.ValuesLast14Days.IsDefaultOrEmpty.Should().BeTrue();
     }
 
-    private static async Task<HomeTreeRow> StateRowAsync(string scaleCode, decimal? decimalValue, long? intValue)
+    private static async Task<HomeTreeRow> StateRowAsync(string scaleCode, decimal value)
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.Zero));
         await using var fx = new DbFixture(clock);
@@ -506,9 +506,7 @@ public class HabitTreeQueryServiceTests
             var rating = Field.Rating("S", scale.Id);
             HabitRecipe.Rated("s", rating).WithId(habitId).AddTo(db);
             db.AddRecord(habitId, today, (rating.Id, 9));
-            var latest = db.AddRecord(habitId, today.AddMilliseconds(100), (rating.Id, 0));
-            var value = db.CompletionValues.Local.Single(v => v.CompletionId == latest);
-            (value.ValueDecimal, value.ValueInteger) = (decimalValue, intValue);
+            db.AddRecord(habitId, today.AddMilliseconds(100), (rating.Id, value));
             await db.SaveChangesAsync();
         }
         var q = new HabitTreeQueryService(fx.Factory, clock, fx.ResetTimes);
@@ -518,7 +516,7 @@ public class HabitTreeQueryServiceTests
     [Fact]
     public async Task GetHomeTreeAsync_State_zero_on_NRS_returns_value_0_and_the_scale_with_anchors()
     {
-        var row = await StateRowAsync("nrs-pain", 0m, null);
+        var row = await StateRowAsync("nrs-pain", 0m);
         row.TodayStateValue.Should().Be(0m);
         row.StateScale!.Code.Should().Be("nrs-pain");
         row.StateScale.Anchors.Should().NotBeEmpty();
@@ -527,16 +525,9 @@ public class HabitTreeQueryServiceTests
     [Fact]
     public async Task GetHomeTreeAsync_State_takes_the_latest_true_value_with_decimals()
     {
-        var row = await StateRowAsync("mood-5", 3.5m, null);
+        var row = await StateRowAsync("mood-5", 3.5m);
         row.TodayStateValue.Should().Be(3.5m);
         row.StateScale!.Code.Should().Be("mood-5");
-    }
-
-    [Fact]
-    public async Task GetHomeTreeAsync_State_still_reads_a_legacy_integer_value()
-    {
-        var row = await StateRowAsync("mood-5", null, 4);
-        row.TodayStateValue.Should().Be(4m);
     }
 
     [Fact]

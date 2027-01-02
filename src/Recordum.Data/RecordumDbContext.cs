@@ -18,7 +18,7 @@ public sealed class RecordumDbContext : DbContext
     public DbSet<HabitBlock> HabitBlocks => Set<HabitBlock>();
     public DbSet<Completion> Completions => Set<Completion>();
     public DbSet<CompletionValue> CompletionValues => Set<CompletionValue>();
-    public DbSet<CompletionSegment> CompletionSegments => Set<CompletionSegment>();
+    public DbSet<CompletionRound> CompletionRounds => Set<CompletionRound>();
     public DbSet<StreakPause> StreakPauses => Set<StreakPause>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<NoteHistory> NoteHistories => Set<NoteHistory>();

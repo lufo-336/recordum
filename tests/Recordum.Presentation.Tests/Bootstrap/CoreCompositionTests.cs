@@ -63,6 +63,20 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
             .Should().Contain(h => h is Recordum.Presentation.ViewModels.Quick.CounterQuickActionHandler);
     }
 
+    /// <summary>Le schermate nuove le chiederanno direttamente: finché nessuno le usa, una registrazione dimenticata non si vedrebbe.</summary>
+    [Theory]
+    [InlineData(typeof(IHabitContentService))]
+    [InlineData(typeof(Recordum.Core.Recordings.IRecordingService))]
+    public void The_services_without_a_type_resolve_from_core(Type service)
+    {
+        var services = new ServiceCollection();
+        services.AddRecordumCore(Options());
+        services.AddShellDoubles();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService(service).Should().NotBeNull();
+    }
+
     [Fact]
     public void Scale_template_service_resolves_from_core()
     {

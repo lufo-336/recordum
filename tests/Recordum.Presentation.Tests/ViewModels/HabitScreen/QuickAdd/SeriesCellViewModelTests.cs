@@ -29,7 +29,7 @@ public class SeriesCellViewModelTests
         cell.Kind.Should().Be(MetricInputKind.Measured);
         cell.UnitLabel.Should().Be("ml");
         cell.IntegerValue = 30;
-        cell.BuildValue(0)!.ValueInteger.Should().Be(30);
+        cell.BuildValue()!.ValueInteger.Should().Be(30);
     }
 
     private static ScaleInfo Info(int min, int max, params string[] names)
@@ -49,18 +49,18 @@ public class SeriesCellViewModelTests
         cell.ShowReferencePoints.Should().BeTrue();                       // small scale → tick per value
         cell.Points.Select(p => p.Label).Should().Equal("Bad", "Meh", "Ok", "Good", "Great");
         cell.SliderValue.Should().Be(1);                                  // rests on the first value by default
-        cell.BuildValue(0)!.ValueDecimal.Should().Be(1m);
+        cell.BuildValue()!.ValueDecimal.Should().Be(1m);
 
         cell.SliderValue = 4;
-        cell.BuildValue(0)!.ValueDecimal.Should().Be(4m);                  // the value, not a position
-        cell.BuildValue(0)!.ValueInteger.Should().BeNull();
+        cell.BuildValue()!.ValueDecimal.Should().Be(4m);                  // the value, not a position
+        cell.BuildValue()!.ValueInteger.Should().BeNull();
     }
 
     [Fact]
     public void A_scale_starting_at_zero_records_zero_at_the_first_stop()
     {
         var cell = new SeriesCellViewModel(Scale(), scale: Info(0, 10));
-        cell.BuildValue(0)!.ValueDecimal.Should().Be(0m);
+        cell.BuildValue()!.ValueDecimal.Should().Be(0m);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class SeriesCellViewModelTests
         cell.DurationUnit.Should().Be(TimeUnit.Hours);       // default follows the metric unit
         cell.DurationValue = 7.5m;
 
-        var v = cell.BuildValue(0);
+        var v = cell.BuildValue();
 
         v!.ValueSeconds.Should().Be(27000);                   // 7.5 h × 3600
     }
@@ -104,7 +104,7 @@ public class SeriesCellViewModelTests
         cell.DurationUnit.Should().Be(TimeUnit.Minutes);
         cell.DurationValue = 90m;
 
-        cell.BuildValue(0)!.ValueSeconds.Should().Be(5400);
+        cell.BuildValue()!.ValueSeconds.Should().Be(5400);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class SeriesCellViewModelTests
 
         cell.DurationUnit.Should().Be(TimeUnit.Seconds);
         cell.DurationValue.Should().Be(125m);
-        cell.BuildValue(0)!.ValueSeconds.Should().Be(125);
+        cell.BuildValue()!.ValueSeconds.Should().Be(125);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class SeriesCellViewModelTests
     {
         var metric = new MetricDefinition { Id = Guid.NewGuid(), Name = "d", Type = MetricType.Seconds };
         var cell = new SeriesCellViewModel(metric);
-        cell.BuildValue(0).Should().BeNull();
+        cell.BuildValue().Should().BeNull();
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public class SeriesCellViewModelTests
         var cell = new SeriesCellViewModel(metric, unitCode: "hours");
         cell.DurationValue = 999_999_999m;
 
-        cell.BuildValue(0).Should().BeNull();
+        cell.BuildValue().Should().BeNull();
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public class SeriesCellViewModelTests
         var cell = new SeriesCellViewModel(metric, unitCode: "hours");
         cell.DurationValue = decimal.MaxValue;
 
-        cell.BuildValue(0).Should().BeNull();
+        cell.BuildValue().Should().BeNull();
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public class SeriesCellViewModelTests
         var cell = new SeriesCellViewModel(metric);
         cell.DurationValue = -5m;
 
-        cell.BuildValue(0).Should().BeNull();
+        cell.BuildValue().Should().BeNull();
     }
 
     [Fact]

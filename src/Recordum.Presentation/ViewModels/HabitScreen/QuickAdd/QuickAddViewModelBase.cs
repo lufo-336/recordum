@@ -51,6 +51,9 @@ public abstract partial class QuickAddViewModelBase : ObservableObject
     /// <summary>L'utente ha scritto valori che non ha ancora registrato. Solo i moduli con le caselle lo dicono.</summary>
     public virtual bool HasUnrecordedValues => false;
 
+    /// <summary>Le registrazioni scritte insieme dall'ultimo salvataggio: «annulla» le toglie tutte.</summary>
+    public IReadOnlyList<Guid> RecordedTogether { get; protected set; } = [];
+
     /// <summary>Rilegge dal database ciò che il quick-add mostra del giorno di <see cref="CompletionDate"/>. Lo schermo lo
     /// chiama a ogni cambio di giorno e a ogni registrazione cambiata; di base non c'è niente da rileggere.</summary>
     public virtual Task LoadDayAsync(CancellationToken ct = default) => Task.CompletedTask;

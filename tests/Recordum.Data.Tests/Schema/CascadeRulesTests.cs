@@ -139,8 +139,7 @@ public sealed class CascadeRulesTests : IDisposable
             Id = Guid.NewGuid(),
             CompletionId = completion.Id,
             ElementId = metric.Id,
-            SeriesIndex = 0,
-            ValueInteger = 10,
+            ValueDecimal = 10,
         };
         ctx.CompletionValues.Add(value);
         ctx.SaveChanges();
@@ -153,46 +152,61 @@ public sealed class CascadeRulesTests : IDisposable
     }
 
     [Fact]
-    public void Completion_to_CompletionSegment_is_CASCADE()
+    public void Completion_to_CompletionRound_to_CompletionValue_is_CASCADE()
     {
         using var ctx = BuildContext();
         EnableForeignKeys(ctx);
+        var (completion, round) = RecordARound(ctx);
 
+        ctx.Completions.Where(c => c.Id == completion).ExecuteDelete();
+
+        Assert.False(ctx.CompletionRounds.Any(r => r.Id == round));
+        Assert.False(ctx.CompletionValues.Any());
+        Assert.True(ctx.Blocks.Any());
+    }
+
+    [Fact]
+    public void CompletionRound_to_CompletionValue_is_CASCADE()
+    {
+        using var ctx = BuildContext();
+        EnableForeignKeys(ctx);
+        var (completion, round) = RecordARound(ctx);
+
+        ctx.CompletionRounds.Where(r => r.Id == round).ExecuteDelete();
+
+        Assert.False(ctx.CompletionValues.Any());
+        Assert.True(ctx.Completions.Any(c => c.Id == completion));
+    }
+
+    [Fact]
+    public void Block_with_a_recorded_round_is_RESTRICT()
+    {
+        using var ctx = BuildContext();
+        EnableForeignKeys(ctx);
+        RecordARound(ctx);
+        ctx.CompletionValues.ExecuteDelete();
+        ctx.Elements.ExecuteDelete();
+
+        Assert.Throws<SqliteException>(() => ctx.Blocks.ExecuteDelete());
+    }
+
+    /// <summary>Una registrazione con un giro di un blocco e il suo valore.</summary>
+    private static (Guid Completion, Guid Round) RecordARound(RecordumDbContext ctx)
+    {
         var node = MakeHabit();
         ctx.HabitNodes.Add(node);
-        ctx.SaveChanges();
-
-        var segDef = new Element { Id = Guid.NewGuid(), HabitNodeId = node.Id, Name = "Work", Kind = ElementKind.Time };
-        ctx.Elements.Add(segDef);
-        ctx.SaveChanges();
-
-        var completion = new Completion
-        {
-            Id = Guid.NewGuid(),
-            HabitNodeId = node.Id,
-            CompletedAt = DateTime.UtcNow,
-            CompletedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-        };
+        var block = new Block { Id = Guid.NewGuid(), Name = "Serie", RepeatKind = BlockRepeat.Free };
+        ctx.Blocks.Add(block);
+        var reps = new Element { Id = Guid.NewGuid(), BlockId = block.Id, Name = "Ripetizioni", Kind = ElementKind.Quantity };
+        ctx.Elements.Add(reps);
+        var completion = new Completion { Id = Guid.NewGuid(), HabitNodeId = node.Id, CompletedAt = DateTime.UtcNow, CompletedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
         ctx.Completions.Add(completion);
+        var round = new CompletionRound { Id = Guid.NewGuid(), CompletionId = completion.Id, BlockId = block.Id };
+        ctx.CompletionRounds.Add(round);
+        ctx.CompletionValues.Add(new CompletionValue { Id = Guid.NewGuid(), CompletionId = completion.Id, CompletionRoundId = round.Id, ElementId = reps.Id, ValueDecimal = 8 });
         ctx.SaveChanges();
-
-        var segment = new CompletionSegment
-        {
-            Id = Guid.NewGuid(),
-            CompletionId = completion.Id,
-            SegmentDefinitionId = segDef.Id,
-            SegmentIndex = 0,
-            StartedAt = DateTime.UtcNow,
-            StartedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-        };
-        ctx.CompletionSegments.Add(segment);
-        ctx.SaveChanges();
-
-        ctx.Completions.Remove(completion);
-        ctx.SaveChanges();
-
-        // CompletionSegment should be gone (CASCADE)
-        Assert.False(ctx.CompletionSegments.Any(s => s.Id == segment.Id));
+        ctx.ChangeTracker.Clear();
+        return (completion.Id, round.Id);
     }
 
     [Fact]

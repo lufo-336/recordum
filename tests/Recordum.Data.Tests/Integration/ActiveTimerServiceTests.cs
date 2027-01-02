@@ -178,9 +178,7 @@ public class ActiveTimerServiceTests
         c.DurationSeconds.Should().Be(60);
         (await sut.GetActiveAsync(habitId)).Should().BeNull();
 
-        await using var db = await fx.Factory.CreateDbContextAsync();
-        var persisted = await db.Completions.Where(x => x.HabitNodeId == habitId).SingleAsync();
-        persisted.DurationSeconds.Should().Be(60);
+        (await completions.ListByHabitAsync(habitId)).Should().ContainSingle().Which.DurationSeconds.Should().Be(60);
     }
 
     [Fact]

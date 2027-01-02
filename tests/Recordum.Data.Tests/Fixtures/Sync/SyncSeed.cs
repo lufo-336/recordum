@@ -30,8 +30,10 @@ public static class SyncSeed
     public static readonly Guid StreakPauseId = new("ABCDEF01-0000-0000-0000-000000000012");
     public static readonly Guid AbstinencePeriodId = new("ABCDEF01-0000-0000-0000-000000000013");
     public static readonly Guid CompletionId = new("ABCDEF01-0000-0000-0000-000000000014");
-    public static readonly Guid CompletionSegmentId = new("ABCDEF01-0000-0000-0000-000000000015");
+    public static readonly Guid CompletionRoundId = new("ABCDEF01-0000-0000-0000-000000000015");
     public static readonly Guid CompletionValueId = new("ABCDEF01-0000-0000-0000-000000000016");
+    public static readonly Guid TimeValueId = new("ABCDEF01-0000-0000-0000-000000000116");
+    public static readonly Guid TextValueId = new("ABCDEF01-0000-0000-0000-000000000216");
     public static readonly Guid NoteId = new("ABCDEF01-0000-0000-0000-000000000017");
     public static readonly Guid NoteHistoryId = new("ABCDEF01-0000-0000-0000-000000000018");
     public static readonly Guid AttachmentId = new("ABCDEF01-0000-0000-0000-000000000019");
@@ -331,48 +333,38 @@ public static class SyncSeed
             HabitNodeId = HabitNodeId,
             CompletedAt = t1,
             CompletedAtMs = t1Ms,
-            StartedAt = t0,
-            StartedAtMs = t0Ms,
-            EndedAt = t1,
-            EndedAtMs = t1Ms,
-            DurationSeconds = 1800,
+            Label = "Dawn row",
             IsRetroactive = true,
             Notes = "Felt strong on the third interval.",
             LastEditedDeviceName = "Fedora Studio",
             UpdatedAtMs = t1Ms,
         });
 
-        // 17. completion_segment
-        db.CompletionSegments.Add(new CompletionSegment
-        {
-            Id = CompletionSegmentId,
-            CompletionId = CompletionId,
-            SegmentDefinitionId = TimeElementId,
-            SegmentIndex = 1,
-            StartedAt = t0,
-            StartedAtMs = t0Ms,
-            EndedAt = t1,
-            EndedAtMs = t1Ms,
-            DurationSeconds = 120,
-            IsManualEdit = true,
-            Note = "Maintained 1:52/500m pace",
-            UpdatedAtMs = t1Ms,
-        });
+        // 17. completion_round
+        db.CompletionRounds.Add(new CompletionRound { Id = CompletionRoundId, CompletionId = CompletionId, BlockId = BlockId, RoundIndex = 1, UpdatedAtMs = t1Ms });
 
-        // 18. completion_value
+        // 18. completion_value: una cosa sola per riga, quindi una riga per specie
         db.CompletionValues.Add(new CompletionValue
         {
             Id = CompletionValueId,
             CompletionId = CompletionId,
             ElementId = ElementId,
-            CompletionSegmentId = CompletionSegmentId,
-            SeriesIndex = 1,
-            ValueInteger = 500L,
             ValueDecimal = 12.345678m,
-            ValueSeconds = 112,
-            ValueText = " negative split ",
             UpdatedAtMs = t1Ms,
         });
+        db.CompletionValues.Add(new CompletionValue
+        {
+            Id = TimeValueId,
+            CompletionId = CompletionId,
+            ElementId = TimeElementId,
+            CompletionRoundId = CompletionRoundId,
+            ValueSeconds = 112,
+            StartedAtMs = t0Ms,
+            EndedAtMs = t1Ms,
+            PausedSeconds = 8,
+            UpdatedAtMs = t1Ms,
+        });
+        db.CompletionValues.Add(new CompletionValue { Id = TextValueId, CompletionId = CompletionId, ElementId = ElementId, ValueText = " negative split ", UpdatedAtMs = t1Ms });
 
         // 19. note
         db.Notes.Add(new Note

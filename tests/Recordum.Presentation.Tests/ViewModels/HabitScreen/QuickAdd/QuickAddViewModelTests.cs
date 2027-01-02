@@ -205,8 +205,6 @@ public class JournalQuickAddViewModelTests
 
 public class CounterSeriesQuickAddViewModelTests
 {
-    private static readonly int[] ExpectedSeriesIndices = [0, 0, 1, 1];
-
     private static MetricDefinition IntMetric(string name, Guid habitId) =>
         new() { Id = Guid.NewGuid(), HabitNodeId = habitId, Name = name, Type = MetricType.Integer, SortOrder = 0 };
 
@@ -295,7 +293,7 @@ public class CounterSeriesQuickAddViewModelTests
     }
 
     [Fact]
-    public async Task SaveAsync_emits_one_value_per_filled_cell_per_series_with_correct_SeriesIndex()
+    public async Task SaveAsync_records_every_series_with_its_cells()
     {
         var (cs, _, sut, _, _, _) = CreateSut();
         await sut.LoadMetricsAsync();
@@ -307,8 +305,23 @@ public class CounterSeriesQuickAddViewModelTests
 
         await sut.SaveAsync();
 
-        cs.LastValues.Should().HaveCount(4);
-        cs.LastValues!.Select(v => v.SeriesIndex).Should().BeEquivalentTo(ExpectedSeriesIndices);
+        cs.LastSets!.Select(s => s.Values.Select(v => v.ValueDecimal ?? v.ValueInteger)).Should().BeEquivalentTo<decimal?[]>([[8, 50], [6, 60]], o => o.WithStrictOrdering());
+        sut.RecordedTogether.Should().BeEquivalentTo(cs.Store.Keys).And.HaveCount(2);
+    }
+
+    /// <summary>«Serie 2» dice solo il posto: nella registrazione va il nome che l'utente ha dato, e solo a quella serie.</summary>
+    [Fact]
+    public async Task SaveAsync_writes_the_name_given_to_a_series()
+    {
+        var (cs, _, sut, _, _, _) = CreateSut();
+        sut.SetRegistrationConfig(true, "[\"Riscaldamento\",\"Vuota\",\"\",\"Scarico\"]");
+        await sut.LoadMetricsAsync();
+        for (var i = 0; i < 4; i++) sut.AddSeriesCommand.Execute(null);
+        foreach (var i in (int[])[0, 2, 3, 4]) sut.Series[i].Cells[0].IntegerValue = i;
+
+        await sut.SaveAsync();
+
+        cs.LastSets!.Select(s => (s.Values.Single().ValueInteger, s.Label)).Should().Equal((0, "Riscaldamento"), (2, null), (3, "Scarico"), (4, null));
     }
 
     [Fact]
@@ -364,7 +377,7 @@ public class CounterSeriesQuickAddViewModelTests
     }
 
     [Fact]
-    public async Task Save_skips_empty_rows_and_reindexes_series()
+    public async Task Save_skips_empty_rows()
     {
         var (vm, completions) = CreateCounterSeriesVm();
         await vm.LoadMetricsAsync();
@@ -373,8 +386,7 @@ public class CounterSeriesQuickAddViewModelTests
         vm.Series[0].Cells[0].IntegerValue = 14;
         vm.Series[2].Cells[0].IntegerValue = 11;           // la riga 1 resta vuota
         await vm.SaveAsync();
-        var indexes = completions.LastValues!.Select(v => v.SeriesIndex).Distinct().OrderBy(i => i).ToList();
-        Assert.Equal(new[] { 0, 1 }, indexes);             // reindicizzate senza buchi
+        Assert.Equal(new long?[] { 14, 11 }, completions.LastSets!.Select(s => s.Values.Single().ValueInteger));
     }
 
     [Fact]
@@ -530,7 +542,7 @@ public class SeriesCellViewModelDurationTests
     public void Seconds_cell_parses_duration_into_value_seconds()
     {
         var cell = new SeriesCellViewModel(SecondsMetric()) { DurationUnit = TimeUnit.Minutes, DurationValue = 62.083m };
-        var v = cell.BuildValue(0);
+        var v = cell.BuildValue();
         Assert.NotNull(v);
         Assert.Equal(3725, v!.ValueSeconds); // 62.083 min × 60 rounds to 3725s
         Assert.Null(v.ValueInteger);
@@ -540,7 +552,7 @@ public class SeriesCellViewModelDurationTests
     public void Empty_duration_value_yields_null()
     {
         var cell = new SeriesCellViewModel(SecondsMetric());
-        Assert.Null(cell.BuildValue(0));
+        Assert.Null(cell.BuildValue());
     }
 
     [Fact]

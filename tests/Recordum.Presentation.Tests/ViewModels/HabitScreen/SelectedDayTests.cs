@@ -86,6 +86,32 @@ public class SelectedDayTests
         rig.Completions.Store.Keys.Should().BeEquivalentTo([t.Id]);
     }
 
+    /// <summary>Salvate con un gesto, se ne vanno con un gesto; quello che c'era prima resta.</summary>
+    [Fact]
+    public async Task Undo_takes_away_all_the_sets_saved_together()
+    {
+        var rig = HabitScreenViewModelFactory.CreateRig(new DateTimeOffset(2026, 10, 28, 10, 0, 0, TimeSpan.Zero), Boundary);
+        var (id, kg) = (Guid.NewGuid(), new MetricDefinition { Id = Guid.NewGuid(), Name = "Carico", Type = MetricType.Integer });
+        kg.HabitNodeId = id;
+        rig.Nodes.Store[id] = new HabitNode { Id = id, NodeType = NodeType.Habit, HabitType = HabitType.Counter, Name = "h", CreatedAt = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc) };
+        rig.Metrics.Store[kg.Id] = kg;
+        await rig.Configs.UpsertAsync(id, c => c.Repeatable = true);
+        var before = At(id, new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero));
+        rig.Completions.Store[before.Id] = before;
+        await rig.Vm.LoadAsync(id);
+        var panel = rig.Vm.QuickAdd.Should().BeOfType<CounterSeriesQuickAddViewModel>().Subject;
+        panel.AddSeriesCommand.Execute(null);
+        foreach (var (i, row) in panel.Series.Index()) row.Cells[0].IntegerValue = i + 1;
+
+        await panel.SaveAsync();
+        rig.Completions.Store.Should().HaveCount(3);
+        await rig.Vm.UndoLastCommand.ExecuteAsync(null);
+
+        rig.Completions.Store.Keys.Should().Equal(before.Id);
+        await rig.Vm.UndoLastCommand.ExecuteAsync(null);
+        rig.Completions.Store.Should().BeEmpty("poi si torna a toglierne una alla volta");
+    }
+
     [Fact]
     public async Task Undo_belongs_to_the_habit_day_not_the_utc_day()
     {

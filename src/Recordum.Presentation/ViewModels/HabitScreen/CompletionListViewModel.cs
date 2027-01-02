@@ -131,7 +131,7 @@ public sealed partial class CompletionListViewModel : ObservableObject
                 : null;
             _allRows.Add(new CompletionRowViewModel(c, _completions, c.Values,
                 onDeleted: row => { _allRows.Remove(row); Rows.Remove(row); },
-                fieldDisplays: BuildFieldDisplays(c.Values, lookup, ParseLabels(SeriesLabelsJson)),
+                fieldDisplays: BuildFieldDisplays(c.Values, lookup, c.Label, ParseLabels(SeriesLabelsJson)),
                 overrideNotes: overrideNotes,
                 deleteOverride: del,
                 canInlineEdit: !IsJournal,
@@ -160,13 +160,13 @@ public sealed partial class CompletionListViewModel : ObservableObject
     }
 
     private static List<string> BuildFieldDisplays(IReadOnlyList<CompletionValue> values,
-        Dictionary<Guid, MetricDisplay> lookup, string[]? seriesLabels)
+        Dictionary<Guid, MetricDisplay> lookup, string? label, string[]? seriesLabels)
     {
         // Group by series so a multi-series registration reads "Series 1 — Count: 12 · Time: 30"
         // per row instead of a flat, ambiguous list of every series' values jumbled together.
-        // One line per series either way: a lone series only drops the prefix, because there is
-        // nothing to disambiguate — it used to break its fields onto a line each, so the same
-        // object was laid out two different ways depending on how many series it had (W23-VF6).
+        // One line per series either way: a lone series only drops the prefix, unless the user named it —
+        // it used to break its fields onto a line each, so the same object was laid out two different
+        // ways depending on how many series it had (W23-VF6).
         var groups = values.GroupBy(v => v.SeriesIndex).OrderBy(g => g.Key).ToList();
         bool multiSeries = groups.Count > 1;
         var result = new List<string>();
@@ -183,7 +183,8 @@ public sealed partial class CompletionListViewModel : ObservableObject
             }
             if (fields.Count == 0) continue;
             var line = string.Join(" · ", fields);
-            result.Add(multiSeries ? $"{SeriesLabel(g.Key, seriesLabels)} — {line}" : line);
+            var prefix = multiSeries ? SeriesLabel(g.Key, seriesLabels) : label;
+            result.Add(prefix is null ? line : $"{prefix} — {line}");
         }
         return result;
     }

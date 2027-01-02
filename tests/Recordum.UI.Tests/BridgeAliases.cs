@@ -3,7 +3,6 @@
 global using Recordum.Core.Bridge;
 global using ActiveTimer = Recordum.Core.Bridge.ActiveTimer;
 global using Completion = Recordum.Core.Bridge.Completion;
-global using CompletionSegment = Recordum.Core.Bridge.CompletionSegment;
 global using CompletionValue = Recordum.Core.Bridge.CompletionValue;
 global using HabitConfig = Recordum.Core.Bridge.HabitConfig;
 global using HabitConfigHistory = Recordum.Core.Bridge.HabitConfigHistory;

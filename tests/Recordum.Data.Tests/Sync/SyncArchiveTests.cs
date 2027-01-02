@@ -452,7 +452,6 @@ public sealed class SyncArchiveTests
             Id = valueId,
             CompletionId = SyncSeed.CompletionId,
             ElementId = SyncSeed.ElementId,
-            SeriesIndex = 2,
             ValueDecimal = exactDecimal,
             UpdatedAtMs = fx.Clock.UtcNowMs,
         });

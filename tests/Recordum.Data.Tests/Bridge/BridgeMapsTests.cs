@@ -6,20 +6,22 @@ using Xunit;
 
 namespace Recordum.Data.Tests.Bridge;
 
-/// <summary>Le copie fra le righe e le forme vecchie: una proprietà aggiunta da una parte sola, o senza la sua copia, qui è rossa.</summary>
+/// <summary>Le copie fra le righe e le forme vecchie: una proprietà aggiunta da una parte sola, o senza la sua copia, qui è rossa. I valori di una registrazione
+/// non sono una copia: li prova <c>CompletionBridgeTests</c>.</summary>
 public sealed class BridgeMapsTests
 {
     private static readonly Type[] Shapes =
-        [.. typeof(Old.HabitNode).Assembly.GetTypes().Where(t => t.Namespace == "Recordum.Core.Bridge" && RowOf(t) is not null)];
+        [.. typeof(Old.HabitNode).Assembly.GetTypes().Where(t => t.Namespace == "Recordum.Core.Bridge" && t != typeof(Old.CompletionValue) && RowOf(t) is not null)];
 
     /// <summary>Le sole che viaggiano in un verso: le riempie chi legge, e per salvare non contano.</summary>
-    private static readonly string[] OnlyRead = ["Completion.Values", "Completion.Segments"];
+    private static readonly string[] OnlyRead = ["Completion.Values"];
 
-    /// <summary>Le sole che la riga non ha più: il cronometro lo dice il contenuto.</summary>
+    /// <summary>Le sole che la riga non ha più: il cronometro lo dice il contenuto, e quanto è durata una registrazione lo dicono i suoi valori.</summary>
     private static readonly string[] OnlyOld =
     [
         "HabitConfig.HasIntegratedTimer", "HabitConfig.TimerMode", "HabitConfig.TimerTargetSeconds", "HabitConfig.TimerAutoPrompt", "HabitConfig.RestTimerSeconds",
         "HabitConfig.SessionBaseTimer", "HabitConfig.SessionCountdownSeconds", "HabitConfig.SessionRepeatCount",
+        "Completion.DurationSeconds", "Completion.StartedAt", "Completion.StartedAtMs", "Completion.EndedAt", "Completion.EndedAtMs",
     ];
 
     /// <summary>Le sole che nella riga hanno un nome nuovo.</summary>
@@ -28,7 +30,7 @@ public sealed class BridgeMapsTests
     public static TheoryData<string> Names() => new(Shapes.Select(t => t.Name).Order(StringComparer.Ordinal));
 
     [Fact]
-    public void There_are_seven_shapes() => Shapes.Should().HaveCount(7);
+    public void There_are_five_shapes() => Shapes.Should().HaveCount(5);
 
     [Theory]
     [MemberData(nameof(Names))]
@@ -47,17 +49,6 @@ public sealed class BridgeMapsTests
         var (old, row) = Pair(name);
         AssertCopied(row, old);
         AssertCopied(old, row);
-    }
-
-    [Fact]
-    public void What_was_loaded_with_a_recording_comes_along()
-    {
-        var row = new Completion { Values = [new() { ValueInteger = 3 }, new() { ValueInteger = 5 }], Segments = [new() { SegmentIndex = 2 }] };
-
-        var old = row.ToOld();
-
-        old.Values.Select(v => v.ValueInteger).Should().Equal(3, 5);
-        old.Segments.Should().ContainSingle().Which.SegmentIndex.Should().Be(2);
     }
 
     /// <summary>Una proprietà alla volta: arriva lei e nient'altro cambia, così si vede anche una copia scambiata fra due dello stesso tipo.</summary>

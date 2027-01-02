@@ -32,7 +32,7 @@ public static class HabitCompositionRules
             case FieldNature.Scale:
                 return !hasText;
             case FieldNature.Time:
-                return !hasText && !c.Sessions; // in una sessione la durata sta su completion.duration_seconds
+                return !hasText && !c.Sessions; // una sessione il suo tempo ce l'ha già
             case FieldNature.Count: // non è più un campo: mattone dedicato CountsOccurrences
             default:
                 return false;

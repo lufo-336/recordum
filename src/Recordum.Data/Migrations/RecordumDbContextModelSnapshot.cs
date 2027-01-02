@@ -539,18 +539,6 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("completed_at_ms");
 
-                    b.Property<int?>("DurationSeconds")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("duration_seconds");
-
-                    b.Property<DateTime?>("EndedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("ended_at");
-
-                    b.Property<long?>("EndedAtMs")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("ended_at_ms");
-
                     b.Property<Guid>("HabitNodeId")
                         .HasColumnType("TEXT")
                         .HasColumnName("habit_node_id");
@@ -558,6 +546,11 @@ namespace Recordum.Data.Migrations
                     b.Property<bool>("IsRetroactive")
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_retroactive");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("label");
 
                     b.Property<string>("LastEditedDeviceName")
                         .HasMaxLength(200)
@@ -568,14 +561,6 @@ namespace Recordum.Data.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT")
                         .HasColumnName("notes");
-
-                    b.Property<DateTime?>("StartedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("started_at");
-
-                    b.Property<long?>("StartedAtMs")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("started_at_ms");
 
                     b.Property<long>("UpdatedAtMs")
                         .HasColumnType("INTEGER")
@@ -593,68 +578,39 @@ namespace Recordum.Data.Migrations
                     b.ToTable("completions", (string)null);
                 });
 
-            modelBuilder.Entity("Recordum.Core.Models.CompletionSegment", b =>
+            modelBuilder.Entity("Recordum.Core.Models.CompletionRound", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<Guid>("BlockId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("block_id");
+
                     b.Property<Guid>("CompletionId")
                         .HasColumnType("TEXT")
                         .HasColumnName("completion_id");
 
-                    b.Property<int?>("DurationSeconds")
+                    b.Property<int>("RoundIndex")
                         .HasColumnType("INTEGER")
-                        .HasColumnName("duration_seconds");
-
-                    b.Property<DateTime?>("EndedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("ended_at");
-
-                    b.Property<long?>("EndedAtMs")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("ended_at_ms");
-
-                    b.Property<bool>("IsManualEdit")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("is_manual_edit");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(1000)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("note");
-
-                    b.Property<Guid>("SegmentDefinitionId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("segment_definition_id");
-
-                    b.Property<int>("SegmentIndex")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("segment_index");
-
-                    b.Property<DateTime>("StartedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("started_at");
-
-                    b.Property<long>("StartedAtMs")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("started_at_ms");
+                        .HasColumnName("round_index");
 
                     b.Property<long>("UpdatedAtMs")
                         .HasColumnType("INTEGER")
                         .HasColumnName("updated_at_ms");
 
                     b.HasKey("Id")
-                        .HasName("pk_completion_segments");
+                        .HasName("pk_completion_rounds");
 
-                    b.HasIndex("SegmentDefinitionId")
-                        .HasDatabaseName("ix_completion_segments_segment_definition_id");
+                    b.HasIndex("BlockId")
+                        .HasDatabaseName("ix_completion_rounds_block_id");
 
-                    b.HasIndex("CompletionId", "SegmentIndex")
-                        .HasDatabaseName("ix_completion_segments_completion_id_segment_index");
+                    b.HasIndex("CompletionId", "RoundIndex")
+                        .HasDatabaseName("ix_completion_rounds_completion_id_round_index");
 
-                    b.ToTable("completion_segments", (string)null);
+                    b.ToTable("completion_rounds", (string)null);
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.CompletionValue", b =>
@@ -668,17 +624,25 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("completion_id");
 
-                    b.Property<Guid?>("CompletionSegmentId")
+                    b.Property<Guid?>("CompletionRoundId")
                         .HasColumnType("TEXT")
-                        .HasColumnName("completion_segment_id");
+                        .HasColumnName("completion_round_id");
 
                     b.Property<Guid>("ElementId")
                         .HasColumnType("TEXT")
                         .HasColumnName("element_id");
 
-                    b.Property<int>("SeriesIndex")
+                    b.Property<long?>("EndedAtMs")
                         .HasColumnType("INTEGER")
-                        .HasColumnName("series_index");
+                        .HasColumnName("ended_at_ms");
+
+                    b.Property<int?>("PausedSeconds")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("paused_seconds");
+
+                    b.Property<long?>("StartedAtMs")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("started_at_ms");
 
                     b.Property<long>("UpdatedAtMs")
                         .HasColumnType("INTEGER")
@@ -688,10 +652,6 @@ namespace Recordum.Data.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("TEXT")
                         .HasColumnName("value_decimal");
-
-                    b.Property<long?>("ValueInteger")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("value_integer");
 
                     b.Property<int?>("ValueSeconds")
                         .HasColumnType("INTEGER")
@@ -708,13 +668,16 @@ namespace Recordum.Data.Migrations
                     b.HasIndex("CompletionId")
                         .HasDatabaseName("ix_completion_values_completion_id");
 
-                    b.HasIndex("CompletionSegmentId")
-                        .HasDatabaseName("ix_completion_values_completion_segment_id");
+                    b.HasIndex("CompletionRoundId")
+                        .HasDatabaseName("ix_completion_values_completion_round_id");
 
                     b.HasIndex("ElementId")
                         .HasDatabaseName("ix_completion_values_element_id");
 
-                    b.ToTable("completion_values", (string)null);
+                    b.ToTable("completion_values", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_completion_value_one", "(value_decimal IS NOT NULL) + (value_seconds IS NOT NULL) + (value_text IS NOT NULL) = 1");
+                        });
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.Element", b =>
@@ -2893,25 +2856,25 @@ namespace Recordum.Data.Migrations
                     b.Navigation("HabitNode");
                 });
 
-            modelBuilder.Entity("Recordum.Core.Models.CompletionSegment", b =>
+            modelBuilder.Entity("Recordum.Core.Models.CompletionRound", b =>
                 {
+                    b.HasOne("Recordum.Core.Models.Block", "Block")
+                        .WithMany()
+                        .HasForeignKey("BlockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_completion_rounds_blocks_block_id");
+
                     b.HasOne("Recordum.Core.Models.Completion", "Completion")
-                        .WithMany("Segments")
+                        .WithMany("Rounds")
                         .HasForeignKey("CompletionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_completion_segments_completions_completion_id");
+                        .HasConstraintName("fk_completion_rounds_completions_completion_id");
 
-                    b.HasOne("Recordum.Core.Models.Element", "Element")
-                        .WithMany()
-                        .HasForeignKey("SegmentDefinitionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_completion_segments_elements_segment_definition_id");
+                    b.Navigation("Block");
 
                     b.Navigation("Completion");
-
-                    b.Navigation("Element");
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.CompletionValue", b =>
@@ -2923,11 +2886,11 @@ namespace Recordum.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_completion_values_completions_completion_id");
 
-                    b.HasOne("Recordum.Core.Models.CompletionSegment", "CompletionSegment")
+                    b.HasOne("Recordum.Core.Models.CompletionRound", "CompletionRound")
                         .WithMany("Values")
-                        .HasForeignKey("CompletionSegmentId")
-                        .OnDelete(DeleteBehavior.SetNull)
-                        .HasConstraintName("fk_completion_values_completion_segments_completion_segment_id");
+                        .HasForeignKey("CompletionRoundId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_completion_values_completion_rounds_completion_round_id");
 
                     b.HasOne("Recordum.Core.Models.Element", "Element")
                         .WithMany()
@@ -2938,7 +2901,7 @@ namespace Recordum.Data.Migrations
 
                     b.Navigation("Completion");
 
-                    b.Navigation("CompletionSegment");
+                    b.Navigation("CompletionRound");
 
                     b.Navigation("Element");
                 });
@@ -3201,12 +3164,12 @@ namespace Recordum.Data.Migrations
 
             modelBuilder.Entity("Recordum.Core.Models.Completion", b =>
                 {
-                    b.Navigation("Segments");
+                    b.Navigation("Rounds");
 
                     b.Navigation("Values");
                 });
 
-            modelBuilder.Entity("Recordum.Core.Models.CompletionSegment", b =>
+            modelBuilder.Entity("Recordum.Core.Models.CompletionRound", b =>
                 {
                     b.Navigation("Values");
                 });

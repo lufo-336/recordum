@@ -97,6 +97,7 @@ public static class RecordumServiceCollectionExtensions
         services.AddScoped<IHabitUiPrefsService, HabitUiPrefsService>();
         services.AddScoped<IHabitTemplateService, HabitTemplateService>();
         services.AddScoped<ICompletionService, CompletionService>();
+        services.AddScoped<Recordum.Core.Recordings.IRecordingService, RecordingService>();
         services.AddScoped<IActiveTimerService, ActiveTimerService>();
         services.AddScoped<INoteService, NoteService>();
         services.AddScoped<Recordum.Core.IAttachmentService>(sp => new Data.Services.AttachmentService(
