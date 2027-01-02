@@ -24,8 +24,8 @@ public static class OfficialTexts
         [Id(8)] = (() => Strings.Template_Official_08_Name, () => Strings.Template_Official_08_Description),
     };
 
-    /// <summary>Testo seminato nel contenuto dei modelli (nome del nodo, di una metrica, di una serie, di un segmento)
-    /// → il suo accessor. Un solo dizionario per tutti: lo stesso testo ("Duration") è lo stesso in ogni modello.</summary>
+    /// <summary>Testo seminato nel contenuto dei modelli (nome dell'abitudine, di un elemento, di un blocco, di una volta)
+    /// → il suo accessor. Un solo dizionario per tutti: lo stesso testo ("Weight") è lo stesso in ogni modello.</summary>
     private static readonly Dictionary<string, Func<string>> s_texts = new(StringComparer.Ordinal)
     {
         ["Morning routine"] = () => Strings.Template_Text_MorningRoutine,
@@ -36,10 +36,13 @@ public static class OfficialTexts
         ["Stop smoking"] = () => Strings.Template_Text_StopSmoking,
         ["Mood tracker"] = () => Strings.Template_Text_MoodTracker,
         ["Food diary"] = () => Strings.Template_Text_FoodDiary,
-        ["Duration"] = () => Strings.Template_Text_Duration,
+        ["Round"] = () => Strings.Template_Text_Round,
+        ["Sets"] = () => Strings.Template_Text_Sets,
         ["Reps"] = () => Strings.Template_Text_Reps,
         ["Weight"] = () => Strings.Template_Text_Weight,
-        ["Amount"] = () => Strings.Template_Text_Amount,
+        ["Water"] = () => Strings.Template_Text_Water,
+        ["Entry"] = () => Strings.Template_Text_Entry,
+        ["Meal"] = () => Strings.Template_Text_Meal,
         ["Hours slept"] = () => Strings.Template_Text_HoursSlept,
         ["Sleep quality"] = () => Strings.Template_Text_SleepQuality,
         ["Mood"] = () => Strings.Template_Text_Mood,

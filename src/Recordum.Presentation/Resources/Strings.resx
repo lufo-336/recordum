@@ -2135,17 +2135,11 @@ Details: {0}</value>
   <data name="Template.Text.FoodDiary" xml:space="preserve">
     <value>Food diary</value>
   </data>
-  <data name="Template.Text.Duration" xml:space="preserve">
-    <value>Duration</value>
-  </data>
   <data name="Template.Text.Reps" xml:space="preserve">
     <value>Reps</value>
   </data>
   <data name="Template.Text.Weight" xml:space="preserve">
     <value>Weight</value>
-  </data>
-  <data name="Template.Text.Amount" xml:space="preserve">
-    <value>Amount</value>
   </data>
   <data name="Template.Text.HoursSlept" xml:space="preserve">
     <value>Hours slept</value>
@@ -2332,9 +2326,6 @@ Details: {0}</value>
   </data>
   <data name="HabitBuilder.Blocked.Tolerance" xml:space="preserve">
     <value>The streak tolerance goes from 1 to 1440 minutes.</value>
-  </data>
-  <data name="HabitBuilder.Blocked.Rest" xml:space="preserve">
-    <value>The rest must be longer than zero seconds.</value>
   </data>
   <data name="HabitBuilder.Blocked.Schedule" xml:space="preserve">
     <value>Complete the schedule: the days, or how many times.</value>
@@ -4645,5 +4636,20 @@ Details: {0}</value>
   </data>
   <data name="Sync.Status.Problem.OlderFormat" xml:space="preserve">
     <value>{0}'s file comes from a trial version: update Recordum on that device.</value>
+  </data>
+  <data name="Template.Text.Round" xml:space="preserve">
+    <value>Round</value>
+  </data>
+  <data name="Template.Text.Sets" xml:space="preserve">
+    <value>Sets</value>
+  </data>
+  <data name="Template.Text.Water" xml:space="preserve">
+    <value>Water</value>
+  </data>
+  <data name="Template.Text.Entry" xml:space="preserve">
+    <value>Entry</value>
+  </data>
+  <data name="Template.Text.Meal" xml:space="preserve">
+    <value>Meal</value>
   </data>
 </root>

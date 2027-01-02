@@ -108,15 +108,16 @@ tolgono ma **non si riordinano**.
 
 ### La grammatica: come nasce il tipo
 
-`HabitCompositionRules.ResolveType`: si legge dall'alto e vince la prima risposta.
+`OldComposition.TypeOf`, lo stesso per tutta l'app: guarda di che cosa è fatta l'abitudine, dall'alto, e vince la prima risposta.
 
 | # | Se c'è… | il tipo è |
 |---|---|---|
-| 1 | un campo Testo | diario |
-| 2 | «Astinenza» | astinenza |
-| 3 | una Scala, e niente Quantità, Tempo, «Volte» o «Sessioni» | stato |
-| 4 | «Volte», «Sessioni», una Quantità o un Tempo | contatore |
-| 5 | niente di tutto questo | azione |
+| 1 | «Astinenza» | astinenza |
+| 2 | un blocco («A intervalli», o quelli di un modello) | contatore |
+| 3 | niente | azione |
+| 4 | solo testo | diario |
+| 5 | solo scale | stato |
+| 6 | tutto il resto | contatore |
 
 Per esempio: Scala «Umore» → stato; poi + Quantità «Ore» → **contatore**, e la scala diventa un campo qualunque. «Astinenza» sta da
 sola: dopo una ricaduta non c'è niente da compilare.
@@ -131,7 +132,7 @@ sola: dopo una ricaduta non c'è niente da compilare.
 | «Come conti?» | azione o contatore, astinenza spenta |
 | «Volte» | nessun campo, niente astinenza |
 | «Astinenza» | nessun campo, niente «Volte» o «Sessioni» |
-| «A intervalli» | contatore che non è né «Volte» né «Sessioni» |
+| «A intervalli» | contatore che non è né «Volte» né «Sessioni», se il modello non porta intervalli che qui non si possono cambiare |
 | «Più volte al giorno» | contatore |
 | Blocco «Quando conta» | tutto tranne l'astinenza |
 | Giorni di fila, recupero | programma non libero |
@@ -143,8 +144,13 @@ Un obiettivo o dei segmenti che non sono più ammessi si spengono da soli, senza
 
 - L'obiettivo conta il primo campo sommabile, altrimenti le volte. Il creatore non lo chiede: si capisce solo dall'unità accanto al numero.
 - La cifra della riga in Home usa il primo campo che non è testo. L'anteprima usa dati finti e fissi (5 giorni di fila, valore 2).
-- «Salva come modello» scrive la stessa composizione in JSON. `BuilderTemplateParityTests` garantisce che ogni modello ufficiale si possa rifare a
-  mano. Un modello può portare impostazioni che il creatore non mostra: «Dal modello arrivano anche: …».
+- «Crea abitudine», «Salva come modello» e l'anteprima partono dallo stesso contenuto (`Content()`). Il JSON lo scrive e lo legge solo
+  `TemplatePayloadJson`. `BuilderTemplateParityTests` garantisce che ogni modello ufficiale si possa rifare a mano; fanno eccezione, finché non
+  c'è il creatore nuovo, «Registro allenamento» (due blocchi) e «Acqua» (conta a passi di 0,25 l).
+- Un modello può portare cose che il creatore non mostra: blocchi, elementi, impostazioni. Passano intere, l'anteprima ne mostra i campi e una riga
+  le nomina: «Dal modello arrivano anche: …».
+- Gli intervalli di un modello restano **quel blocco**, anche per le altre abitudini che lo usano; cambiati qui diventano un blocco nuovo.
+- Un modello scritto da una versione più nuova si vede nel selettore ma non si può usare.
 - Dopo la creazione si cambia tutto in Configura, un'altra schermata, dove il tipo è fisso.
 - I gruppi non passano dal creatore: nascono vuoti («Nuovo gruppo»), si riempiono un'abitudine alla volta e l'obiettivo si mette in Configura.
 
@@ -158,7 +164,7 @@ Un obiettivo o dei segmenti che non sono più ammessi si spengono da soli, senza
    «Sessioni» toglie campi senza chiedere. Nel codice, tre stati tenuti in riga da `_syncingCountingMode`.
 4. **Due «sessioni» diverse**: «Sessioni con durata» (avvia/ferma) e «A intervalli» (un blocco di tempi), in punti lontani.
 5. **Con più campi decide l'ordine di inserimento**: quale campo conta per l'obiettivo e quale va in Home. E l'ordine non si cambia.
-6. **Pezzi fantasma**: tolleranza, timer di riposo e richiesta automatica si salvano ma nessun calcolo li usa (GIO-21, rimandati a dopo la 1.0).
+6. **Un pezzo fantasma**: la tolleranza si salva ma nessun calcolo la usa (GIO-21, rimandata a dopo la 1.0).
 7. **Due schermate per la stessa cosa**: ogni regola esiste due volte (`CanAddField` nel creatore, `IsApplicable` in Configura).
 8. **La composizione non passa dal compositore**: il principio 4 dice "gruppi di abitudini semplici", il creatore spinge a mettere tutto in
    una sola abitudine con più campi.
@@ -167,15 +173,17 @@ Un obiettivo o dei segmenti che non sono più ammessi si spengono da soli, senza
 
 | File | Righe | Ruolo |
 |---|---|---|
-| `Presentation/ViewModels/HabitBuilder/HabitBuilderViewModel.cs` | 1417 | tutto: bozza, visibilità, «Come conti?», JSON dei modelli, anteprima, «Crea» |
-| `Core/Composition/HabitCompositionRules.cs` | 53 | la grammatica |
+| `Presentation/ViewModels/HabitBuilder/HabitBuilderViewModel.cs` | 905 | bozza, visibilità, «Come conti?», anteprima, «Crea» |
+| `Presentation/ViewModels/HabitBuilder/HabitBuilderViewModel.Content.cs` | 351 | di che cosa è fatta la composizione; andata e ritorno col modello |
+| `Core/Composition/HabitCompositionRules.cs` | 41 | che cosa si può aggiungere |
+| `Core/Bridge/OldComposition.cs` | 165 | il tipo, dal contenuto |
 | `Presentation/ViewModels/HabitBuilder/*Brick*`, `FieldBlock*` | 53–153 | programma, obiettivo, intervalli, campo |
 | `Presentation/ViewModels/HabitBuilder/Preview/SamplePreviewFactory.cs` | 195 | l'anteprima |
-| `UI/Views/HabitBuilder/HabitBuilderView.axaml` | 531 | la schermata |
+| `UI/Views/HabitBuilder/HabitBuilderView.axaml` | 526 | la schermata |
 | `Presentation/ViewModels/HabitEditor/Sections/*` | ~1975 | Configura |
-| `Data/Services/HabitTemplateService*.cs` | 620 | il lettore dei modelli; il ViewModel ne tiene una copia a specchio |
+| `Core/Templates/*` | 266 | il formato dei modelli, con l'unico lettore e scrittore |
+| `Data/Services/HabitTemplateService*.cs`, `NewFromTemplate.cs` | 274 | da modello ad abitudini e ritorno |
 
-**Da fare insieme al ridisegno**, perché la schermata unica cambia proprio questi pezzi: un solo lettore e scrittore del JSON dei modelli; la
-bozza e le sue regole in `Core`, fuori dal ViewModel.
+**Da fare insieme al ridisegno**, perché la schermata unica cambia proprio questi pezzi: la bozza e le sue regole in `Core`, fuori dal ViewModel.
 
 Spec di partenza: `git show archivio-docs-2026-12-30:docs/superpowers/archive/specs/2026-08-11-wave-2-5-builder-design.md`.

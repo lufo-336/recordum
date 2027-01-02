@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Errors;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 using Recordum.Presentation.Formatting;
@@ -71,10 +72,10 @@ public sealed partial class HabitTemplatePickerViewModel(
         var official = new List<PickerOption>();
         foreach (var t in await _templates.ListAsync(ct))
         {
-            var outline = HabitBuilderViewModel.DescribeTemplate(t.PayloadJson);
+            var outline = TemplateOutline.Read(t.PayloadJson);
             var option = new PickerOption(OfficialTexts.TemplateName(t), OfficialTexts.TemplateDescription(t) ?? "", t.Id,
-                outline.NodeType, parentId, !t.IsOfficial,
-                string.IsNullOrWhiteSpace(outline.Color) ? PickerOption.NeutralColor : outline.Color, TypeLine(outline));
+                outline?.NodeType ?? NodeType.Habit, parentId, !t.IsOfficial,
+                string.IsNullOrWhiteSpace(outline?.Color) ? PickerOption.NeutralColor : outline.Color, outline is null ? "" : TypeLine(outline), IsReadable: outline is not null);
             if (t.IsOfficial)
                 official.Add(option);
             else
@@ -175,15 +176,14 @@ public sealed partial class HabitTemplatePickerViewModel(
         {
             if (option.NodeType == NodeType.Group)
             {
-                if (await _templates.GetAsync(templateId).ConfigureAwait(true) is { } group)
-                    detail = new TemplateDetailViewModel(option.Name, option.Description, null, option.TypeLine,
-                        ChildRows(HabitBuilderViewModel.DescribeTemplate(group.PayloadJson), string.Empty).ToList());
+                if (await _templates.GetAsync(templateId).ConfigureAwait(true) is { } group && TemplateOutline.Read(group.PayloadJson) is { } outline)
+                    detail = new TemplateDetailViewModel(option.Name, option.Description, null, option.TypeLine, ChildRows(outline, string.Empty).ToList());
             }
             else
             {
                 var builder = await LoadedBuilderAsync(templateId).ConfigureAwait(true);
                 detail = new TemplateDetailViewModel(option.Name, option.Description, builder.Preview!.HomeRow,
-                    TypeLine(builder.DerivedType, builder.Repeatable, builder.JournalGesture), Contents(builder));
+                    TypeLine(builder.DerivedType, builder.SeveralPerDay, builder.JournalGesture), Contents(builder));
             }
         }
         catch (HabitTemplateNotFoundException) { }   // eliminato nel frattempo: niente dettaglio
@@ -243,16 +243,18 @@ public sealed partial class HabitTemplatePickerViewModel(
     private static string LowerFirst(string s) =>
         s.Length == 0 ? s : string.Concat(char.ToLower(s[0], CultureInfo.CurrentCulture).ToString(), s[1..]);
 
-    /// <summary>Le righe di "Cosa contiene": cosa registri (i campi con unita' o scala), quante volte (con i nomi delle
+    /// <summary>Le righe di "Cosa contiene": cosa registri (i campi con unita' o scala), i blocchi uno per uno, quante volte (con i nomi delle
     /// serie), il gesto principale del diario. Le parole sono quelle dei blocchi del creatore e di Configura.</summary>
     private static List<TemplateDetailRow> Contents(HabitBuilderViewModel b)
     {
         var rows = new List<TemplateDetailRow>();
+        var content = b.Content();
         var what = b.CountsOccurrences ? Strings.HabitBuilder_CounterBlock_Help
             : b.Abstinence ? Strings.HabitBuilder_AbstinenceBlock_Help
-            : string.Join(", ", b.Fields.Select(f => FieldText(b, f)));
+            : Fields(b, content.Loose.Where(e => !b.IsSessionTime(e)));   // il tempo di una sessione lo dice il cronometro
         if (what.Length > 0) rows.Add(new(Strings.Editor_Block_Record, what));
-        if (Times(b.DerivedType, b.Repeatable, b.JournalGesture) is { } times)
+        rows.AddRange(content.Blocks.Select(block => new TemplateDetailRow(block.Name, Fields(b, block.Elements))));
+        if (Times(b.DerivedType, b.SeveralPerDay, b.JournalGesture) is { } times)
         {
             var labels = b.Repeatable && b.DerivedType == HabitType.Counter
                 ? b.SeriesLabels.Select(l => l.Name.Trim()).Where(n => n.Length > 0).ToList()
@@ -265,14 +267,17 @@ public sealed partial class HabitTemplatePickerViewModel(
         return rows;
     }
 
-    private static string FieldText(HabitBuilderViewModel b, FieldBlockViewModel f)
+    private static string Fields(HabitBuilderViewModel b, IEnumerable<ElementSpec> elements) => string.Join(", ", elements.Select(e => FieldText(b, e)));
+
+    private static string FieldText(HabitBuilderViewModel b, ElementSpec e)
     {
-        var suffix = f.Nature == FieldNature.Scale
-            ? b.AvailableScales.FirstOrDefault(s => s.Id == f.ScaleTemplateId) is { } scale ? $"{scale.MinValue}–{scale.MaxValue}" : null
-            : b.AvailableUnits.FirstOrDefault(u => u.Id == f.UnitOfMeasureId) is { } unit
+        var name = HabitBuilderViewModel.LabelOf(e);
+        var suffix = e.Kind == ElementKind.Rating
+            ? b.AvailableScales.FirstOrDefault(s => s.Id == e.ScaleId) is { } scale ? $"{scale.MinValue}–{scale.MaxValue}" : null
+            : b.UnitOf(e.UnitId) is { } unit
                 ? string.IsNullOrWhiteSpace(unit.Symbol) ? OfficialTexts.UnitName(unit) : unit.Symbol
                 : null;
-        return suffix is null ? f.Name : $"{f.Name} ({suffix})";
+        return suffix is null ? name : $"{name} ({suffix})";
     }
 
     // ===== Usa e Personalizza =====
@@ -281,7 +286,8 @@ public sealed partial class HabitTemplatePickerViewModel(
     /// picker and opens the creator filled from this template, with <see cref="ParentForBuilder"/>.</summary>
     [ObservableProperty] private Guid? _customizeTemplateRequested;
 
-    private bool HasSelectedTemplate() => Selected?.TemplateId is not null;
+    /// <summary>Un modello che questa versione non sa leggere (arrivato con «Unisci» da una più nuova) si vede, ma non si può usare.</summary>
+    private bool HasSelectedTemplate() => Selected is { TemplateId: not null, IsReadable: true };
     private bool CanCustomizeSelected() => HasSelectedTemplate() && ShowsCustomize;
 
     /// <summary>"Usa questo modello": crea l'abitudine con un creatore nuovo caricato dal modello, senza mostrarlo. Se il creatore
@@ -292,7 +298,7 @@ public sealed partial class HabitTemplatePickerViewModel(
     private async Task UseSelectedAsync()
     {
         // ExecuteAsync non consulta CanExecute e un doppio clic (o Invio ripetuto) crea due volte: la guardia sta qui.
-        if (Selected is not { TemplateId: { } id } option || _picking || CreatedHabitNodeId is not null
+        if (Selected is not { TemplateId: { } id, IsReadable: true } option || _picking || CreatedHabitNodeId is not null
             || CustomizeTemplateRequested is not null) return;
         _picking = true;
         try
@@ -310,7 +316,7 @@ public sealed partial class HabitTemplatePickerViewModel(
     [RelayCommand(CanExecute = nameof(CanCustomizeSelected))]
     private void CustomizeSelected()
     {
-        if (Selected?.TemplateId is not { } id || !ShowsCustomize || _picking || CreatedHabitNodeId is not null) return;
+        if (Selected is not { TemplateId: { } id, IsReadable: true } || !ShowsCustomize || _picking || CreatedHabitNodeId is not null) return;
         CustomizeTemplateRequested = id;
     }
 
@@ -379,7 +385,7 @@ public sealed partial class HabitTemplatePickerViewModel(
 /// <summary>Una voce del selettore. <see cref="Color"/> e <see cref="TypeLine"/> servono alla scheda (§7.2: barra del colore,
 /// "journal · più volte al giorno"); le voci senza modello li tengono al default.</summary>
 public sealed record PickerOption(string Name, string Description, Guid? TemplateId, NodeType NodeType, Guid? ParentId,
-    bool IsCustom = false, string Color = PickerOption.NeutralColor, string TypeLine = "")
+    bool IsCustom = false, string Color = PickerOption.NeutralColor, string TypeLine = "", bool IsReadable = true)
 {
     public const string NeutralColor = "#808080";
 }

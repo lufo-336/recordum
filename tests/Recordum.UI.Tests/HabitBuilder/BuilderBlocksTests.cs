@@ -147,9 +147,8 @@ public class BuilderBlocksTests
         Named<ToggleButton>(o.View, "SessionToggle").IsChecked = true;
         Named<ToggleButton>(o.View, "GoalToggle").IsChecked = true;
         Pump();
-        // GIO-21: tolleranza, timer di riposo e richiesta automatica si salvano ma niente li legge.
-        foreach (var n in new[] { "ToleranceBox", "RestBox", "AutoPromptBox" })
-            Named<Control>(o.View, n).IsEffectivelyVisible.Should().BeFalse(n + " non ha effetto: nascosta");
+        // GIO-21: la tolleranza si salva ma niente la legge.
+        Named<Control>(o.View, "ToleranceBox").IsEffectivelyVisible.Should().BeFalse("non ha effetto: nascosta");
         BlockTitles(o.View).Select(t => t.Text).Should().NotContain(Strings.Editor_Block_Advanced);
     }
 

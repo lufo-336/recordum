@@ -1,8 +1,10 @@
 using System.Globalization;
 using FluentAssertions;
 using Recordum.Core.Abstractions.Services;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Templates;
 using Recordum.Data.SeedData;
 using Recordum.Presentation.Services;
 using Recordum.Presentation.ViewModels.HabitBuilder;
@@ -231,6 +233,7 @@ public sealed class HabitTemplatePickerTemplateTests : IDisposable
         CultureInfo.CurrentUICulture = c;
     }
 
+    private static readonly Guid Workout = Guid.Parse("00000003-0000-0000-0000-000000000002");
     private static readonly Guid Sleep = Guid.Parse("00000003-0000-0000-0000-000000000005");
     private static readonly Guid FoodDiary = Guid.Parse("00000003-0000-0000-0000-000000000008");
 
@@ -349,7 +352,7 @@ public sealed class HabitTemplatePickerTemplateTests : IDisposable
         var request = _composed.Requests.Should().ContainSingle().Subject;
         request.Node.Name.Should().Be("Monitor del sonno");
         request.Node.ParentId.Should().Be(parent);
-        request.Metrics.Select(m => m.Name).Should().Equal("Ore dormite", "Qualità del sonno");
+        request.Content.Loose.Select(e => e.Name).Should().Equal("Ore dormite", "Qualità del sonno");
         sut.CreatedHabitNodeId.Should().Be(request.Node.Id);
         sut.CustomizeTemplateRequested.Should().BeNull();
     }
@@ -377,7 +380,7 @@ public sealed class HabitTemplatePickerTemplateTests : IDisposable
         var id = await _templates.CreateAsync(new HabitTemplate
         {
             Name = "Broken", IsOfficial = false,
-            PayloadJson = "{\"node\":{\"name\":\"Broken\",\"habit_type\":\"State\"},\"metrics\":[{\"name\":\"m\",\"type\":\"Integer\",\"scale_code\":\"nope\"}]}",
+            PayloadJson = Payload(new() { Name = "Broken", Elements = [new(Guid.NewGuid(), ElementKind.Rating, 0) { Name = "m", Scale = "nope" }] }),
         });
         var sut = await LoadedAsync();
         sut.Selected = Card(sut, id);
@@ -389,19 +392,29 @@ public sealed class HabitTemplatePickerTemplateTests : IDisposable
         sut.CustomizeTemplateRequested.Should().Be(id, "il creatore si apre caricato e dice perche'");
     }
 
-    private const string GymPayload = """
-        {"node":{"name":"Palestra","node_type":"Group","color":"#16a34a"},"children":[
-          {"node":{"name":"Panca","node_type":"Habit","habit_type":"Counter"},"config":{"repeatable":true}},
-          {"node":{"name":"Riscaldamento","node_type":"Group"},"children":[{"node":{"name":"Corda","node_type":"Habit","habit_type":"Action"}}]},
-          {"node":{"name":"Dolore","node_type":"Habit","habit_type":"State"}}]}
-        """;
+    private static string Payload(TemplateNode node, params TemplateBlock[] blocks) => TemplatePayloadJson.Write(new TemplatePayload { Node = node, Blocks = blocks });
+
+    private static string GymPayload()
+    {
+        TemplateElement[] One(ElementKind kind) => [new(Guid.NewGuid(), kind, 0) { Name = "Uno", Scale = kind == ElementKind.Rating ? "pain-vas" : null }];
+        return Payload(new()
+        {
+            Name = "Palestra", Color = "#16a34a",
+            Children =
+            [
+                new() { Name = "Panca", Elements = One(ElementKind.Quantity), Rules = new() { Repeatable = true } },
+                new() { Name = "Riscaldamento", Children = [new() { Name = "Corda" }] },
+                new() { Name = "Dolore", Elements = One(ElementKind.Rating) },
+            ],
+        });
+    }
 
     /// <summary>Un gruppo salvato: si vede cosa contiene, si usa così com'è, e il creatore (che compone una abitudine) non c'entra.</summary>
     [Fact]
     public async Task A_group_template_says_what_it_holds_and_is_used_as_it_is()
     {
         Pin("it-IT");
-        var id = await _templates.CreateAsync(new HabitTemplate { Name = "Palestra", Description = "Tre giorni", PayloadJson = GymPayload });
+        var id = await _templates.CreateAsync(new HabitTemplate { Name = "Palestra", Description = "Tre giorni", PayloadJson = GymPayload() });
         var parent = Guid.NewGuid();
         var sut = await LoadedAsync(parent);
         var card = Card(sut, id);
@@ -440,7 +453,7 @@ public sealed class HabitTemplatePickerTemplateTests : IDisposable
         Pin("it-IT");
         var id = await _templates.CreateAsync(new HabitTemplate
         {
-            Name = "Lettura serale", PayloadJson = """{"node":{"name":"Lettura","node_type":"Habit","habit_type":"Action"}}""",
+            Name = "Lettura serale", PayloadJson = Payload(new() { Name = "Lettura" }),
         });
         var sut = await LoadedAsync();
         sut.Selected = Card(sut, id);
@@ -456,7 +469,7 @@ public sealed class HabitTemplatePickerTemplateTests : IDisposable
         Pin("it-IT");
         var id = await _templates.CreateAsync(new HabitTemplate
         {
-            Name = "Palestra", PayloadJson = """{"node":{"name":"Palestra","node_type":"Habit","habit_type":"Action","reset_time":"04:00"},"goal":{"target":3,"period_type":"Rolling","rolling_days":7,"metric":-1}}""",
+            Name = "Palestra", PayloadJson = Payload(new() { Name = "Palestra", ResetTime = new TimeOnly(4, 0), Goal = new() { Target = 3, Period = GoalPeriodType.Rolling, RollingDays = 7 } }),
         });
         var parent = Guid.NewGuid();
         var sut = await LoadedAsync(parent);
@@ -487,6 +500,47 @@ public sealed class HabitTemplatePickerTemplateTests : IDisposable
         values.Should().Contain(v => v.Contains("Ore dormite (h)"));
         values.Should().Contain(v => v.Contains("Qualità del sonno"));
         values.Should().Contain("più volte al giorno: Notte, Pisolino");
+    }
+
+    [Fact]
+    public async Task Detail_lists_every_block_with_its_fields()
+    {
+        Pin("it-IT");
+        var sut = await LoadedAsync();
+
+        sut.Selected = Card(sut, Workout);
+        await sut.DetailLoad;
+
+        sut.Detail!.TypeLine.Should().Be("contatore · più volte al giorno");
+        sut.Selected!.TypeLine.Should().Be(sut.Detail.TypeLine, "la scheda e il suo dettaglio dicono la stessa cosa");
+        sut.Detail.Contents.Should().Equal(
+            new TemplateDetailRow("Giro", "Lavoro (min), Riposo (min)"),
+            new TemplateDetailRow("Serie", "Ripetizioni, Peso (kg)"),
+            new TemplateDetailRow(Strings.Editor_Section_Registration, "più volte al giorno"));
+    }
+
+    /// <summary>Arrivato con «Unisci» da una versione più nuova, o di prima dei dati nuovi: si vede, si dice, e il selettore si apre lo stesso.</summary>
+    [Fact]
+    public async Task A_template_this_version_cannot_read_is_shown_but_not_used()
+    {
+        Pin("it-IT");
+        var id = await _templates.CreateAsync(new HabitTemplate { Name = "Dal futuro", PayloadJson = """{"version":4,"node":{"name":"x"}}""" });
+        var sut = await LoadedAsync();
+        var card = Card(sut, id);
+        (card.Name, card.TypeLine, card.Color, card.IsReadable).Should().Be(("Dal futuro", "", PickerOption.NeutralColor, false));
+
+        sut.Selected = card;
+        await sut.DetailLoad;
+
+        sut.DetailFailed.Should().BeTrue();
+        sut.UseSelectedCommand.CanExecute(null).Should().BeFalse();
+        sut.CustomizeSelectedCommand.CanExecute(null).Should().BeFalse();
+        // ExecuteAsync non consulta CanExecute: la regola vale anche dentro.
+        await sut.UseSelectedCommand.ExecuteAsync(null);
+        sut.CustomizeSelectedCommand.Execute(null);
+        _templates.InstantiateCalls.Should().BeEmpty();
+        _composed.Requests.Should().BeEmpty();
+        sut.CustomizeTemplateRequested.Should().BeNull();
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 using System.Globalization;
-using System.Text.Json;
 using FluentAssertions;
 using Recordum.Core.Models;
+using Recordum.Core.Templates;
 using Recordum.Data.SeedData;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.Templates;
@@ -24,16 +24,16 @@ public sealed class OfficialTextsTests : IDisposable
 
     private static readonly Guid DailyJournalId = Guid.Parse("00000003-0000-0000-0000-000000000003");
 
-    /// <summary>Ogni testo che l'utente vede nel contenuto del payload: nodo, metriche, serie, segmenti.</summary>
+    /// <summary>Ogni testo che l'utente vede nel contenuto del modello: abitudine, elementi, blocchi, volte.</summary>
     private static IEnumerable<string> PayloadTexts(HabitTemplate t)
     {
-        using var doc = JsonDocument.Parse(t.PayloadJson);
-        var root = doc.RootElement;
-        yield return root.GetProperty("node").GetProperty("name").GetString()!;
-        foreach (var m in root.GetProperty("metrics").EnumerateArray()) yield return m.GetProperty("name").GetString()!;
-        if (root.GetProperty("config").TryGetProperty("series_labels", out var labels))
-            foreach (var l in labels.EnumerateArray()) yield return l.GetString()!;
-        foreach (var s in root.GetProperty("segments").EnumerateArray()) yield return s.GetProperty("name").GetString()!;
+        var payload = TemplatePayloadJson.Read(t.PayloadJson);
+        string?[] texts =
+        [
+            payload.Node.Name, .. payload.Node.Elements.Select(e => e.Name), .. payload.Node.Rules?.SeriesLabels ?? [],
+            .. payload.Blocks.Select(b => b.Name), .. payload.Blocks.SelectMany(b => b.Elements).Select(e => e.Name),
+        ];
+        return texts.OfType<string>();
     }
 
     [Fact]

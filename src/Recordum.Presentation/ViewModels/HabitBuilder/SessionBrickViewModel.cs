@@ -15,6 +15,11 @@ public sealed partial class SegmentRowViewModel : ObservableObject
 {
     [ObservableProperty] private string _name = string.Empty;
     [ObservableProperty] private bool _isRest;
+
+    internal Guid Id { get; } = Guid.NewGuid();
+
+    /// <summary>L'unità che l'intervallo aveva nel modello; qui non si sceglie.</summary>
+    internal UnitOfMeasure? Unit { get; init; }
 }
 
 /// <summary>Mattone Sessione (Onda 2.5 T5): integrated timer + named segments of the draft, applied to
@@ -32,12 +37,6 @@ public sealed partial class SessionBrickViewModel : ObservableObject
     /// segmenti orfani se la composizione smette di supportarli (stesso pattern del Goal brick).</summary>
     [ObservableProperty] private bool _isAvailable;
 
-    /// <summary>Pausa suggerita fra le serie, in secondi; null = nessuna. Conta solo con la sessione.</summary>
-    [ObservableProperty] private int? _restTimerSeconds;
-
-    /// <summary>Propone da sola il cronometro all'apertura. Conta solo con la sessione.</summary>
-    [ObservableProperty] private bool _timerAutoPrompt;
-
     public ObservableCollection<SegmentRowViewModel> Segments { get; } = new();
 
     public event EventHandler? Changed;
@@ -51,12 +50,8 @@ public sealed partial class SessionBrickViewModel : ObservableObject
         Raise();
     }
 
-    partial void OnRestTimerSecondsChanged(int? value) => Raise();
-    partial void OnTimerAutoPromptChanged(bool value) => Raise();
-
-    /// <summary>False when the session is on without a named segment (nothing to go through: Configura refuses it too) or with
-    /// a rest that is not positive.</summary>
-    public bool IsComplete => !HasSession || (RestTimerSeconds is null or > 0) && Segments.Any(s => !string.IsNullOrWhiteSpace(s.Name));
+    /// <summary>False when the session is on without a named segment (nothing to go through: Configura refuses it too).</summary>
+    public bool IsComplete => !HasSession || Segments.Any(s => !string.IsNullOrWhiteSpace(s.Name));
 
     partial void OnIsAvailableChanged(bool value)
     {
@@ -105,32 +100,4 @@ public sealed partial class SessionBrickViewModel : ObservableObject
     private void OnRowChanged(object? sender, PropertyChangedEventArgs e) => Raise();
 
     private void Raise() => Changed?.Invoke(this, EventArgs.Empty);
-
-    /// <summary>Off leaves the three fields at their HabitConfig defaults (false/null/false) — mirrors
-    /// GoalBrick.Build returning null rather than writing a half-composed goal.</summary>
-    public void ApplyTo(HabitConfig config)
-    {
-        ArgumentNullException.ThrowIfNull(config);
-        if (!HasSession) return;
-        config.HasIntegratedTimer = true;
-        config.TimerMode = TimerMode.Session;
-        config.SessionBaseTimer = true;
-        config.RestTimerSeconds = RestTimerSeconds;
-        config.TimerAutoPrompt = TimerAutoPrompt;
-    }
-
-    /// <summary>Rows with no name are dropped — an unnamed segment has nothing to record against.
-    /// SortOrder is the row's position among the surviving (named) rows, not its raw list index.</summary>
-    public IReadOnlyList<SegmentDefinition> BuildSegments(Guid nodeId) =>
-        Segments
-            .Where(s => !string.IsNullOrWhiteSpace(s.Name))
-            .Select((s, i) => new SegmentDefinition
-            {
-                Id = Guid.NewGuid(),
-                HabitNodeId = nodeId,
-                Name = s.Name,
-                IsRest = s.IsRest,
-                SortOrder = i,
-            })
-            .ToList();
 }

@@ -64,10 +64,12 @@ with every key in `Security/CipherPragmas`). Highlights:
 - **Units of measure**: `IUnitOfMeasureService` creates and corrects the user's own units, never the official ones; the form refuses
   a name already in the list. It has no delete: the foreign key forbids removing a unit in use, and through "Unisci" a delete
   would take the field and its values away on the other device.
-- **Templates** (`HabitTemplateService`) store a composition as a JSON payload. A group carries its whole subtree in
-  `children`; a goal keeps `metric` (position of the counted field), `habits` and `required` (a group's goal, by position in
-  tree order); `reset_time`, `key_figure`, `strip`, `note_marker_color` and `schedule_monthly_days_json` travel too. Old
-  payloads read as before: a missing key means the old behaviour.
+- **Templates** store a composition as a JSON payload, format 3. `TemplatePayloadJson` (`Recordum.Core.Templates`) is the only
+  reader and the only writer (`TemplateFormatGuardTests`); anything else, older or newer, is a `NotSupportedException` and the
+  picker shows that template without offering it. `node` is a habit (`elements`, `blocks`, `rules`, `prefs`, `goal`) or a group
+  (`children`, whose goal counts `habits` by position in tree order). Blocks are written once, with their real id: using a template
+  finds the block already in the library **as it is now**, or brings it back. Loose elements get new ids every time. Units and
+  scales are named by code; the user's own travel with their definition. `HabitTemplateService` makes the whole tree in one save.
 
 #### `habit_node.ui_prefs_json` keys (per-node presentation prefs)
 

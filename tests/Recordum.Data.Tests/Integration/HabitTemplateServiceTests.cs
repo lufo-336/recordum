@@ -1,677 +1,395 @@
+using System.Globalization;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
+using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
+using Recordum.Core.Templates;
 using Recordum.Data.Services;
 using Recordum.Data.Tests.Fixtures;
+using Recordum.Data.Tests.Recordings;
+using Recordum.Plugins.Contracts.Events;
+using Recordum.TestKit;
 using Xunit;
 
 namespace Recordum.Data.Tests.Integration;
 
-public class HabitTemplateServiceTests
+public sealed class HabitTemplateServiceTests : IAsyncLifetime
 {
-    [Fact]
-    public async Task Create_records_plugin_provenance()
+    private static readonly Guid Kilos = Guid.Parse("00000001-0000-0000-0000-000000000003"), Mood = Guid.Parse("00000002-0000-0000-0000-000000000007");
+
+    private readonly RecordingDb _db = new();
+    private HabitTemplateService _sut = null!;
+
+    public Task InitializeAsync()
     {
-        await using var fx = new DbFixture();
-        var svc = CreateSut(fx);
-        Guid id;
-        using (fx.PluginContext.BeginScope("plug"))
-            id = await svc.CreateAsync(new HabitTemplate { Name = "t" });
-        await using var db = await fx.Factory.CreateDbContextAsync();
-        var t = await db.HabitTemplates.SingleAsync(x => x.Id == id);
-        Assert.Equal("plug", t.CreatedByPluginId);
+        _sut = Sut(_db);
+        return Task.CompletedTask;
+    }
+
+    public async Task DisposeAsync() => await _db.DisposeAsync();
+
+    private static HabitTemplateService Sut(RecordingDb db) => new(db.Fx.Factory, db.Bus);
+
+    private BlockService Library => new(_db.Fx.Factory, _db.Clock, _db.Bus);
+
+    /// <summary>Un modello dell'utente col contenuto dato.</summary>
+    private async Task<Guid> SaveAsync(TemplatePayload payload) => await _sut.CreateAsync(new HabitTemplate { Name = "Mio", PayloadJson = TemplatePayloadJson.Write(payload) });
+
+    private static TemplatePayload Of(TemplateNode node, params TemplateBlock[] blocks) => new() { Node = node, Blocks = blocks };
+
+    private async Task<HabitContent> ContentAsync(Guid habit) => await _db.Content.GetAsync(habit);
+
+    private Task<Goal?> GoalAsync(Guid habit) => _db.ReadAsync(db => db.Goals.AsNoTracking().SingleOrDefaultAsync(g => g.HabitNodeId == habit));
+
+    // ---- salvare e riusare ----
+
+    public static TheoryData<string> Recipes => new(Recipe.Keys);
+
+    private static readonly Dictionary<string, Func<HabitRecipe>> Recipe = new()
+    {
+        ["fatto"] = () => HabitRecipe.Done(),
+        ["conta"] = () => HabitRecipe.Tally(),
+        ["sessione"] = () => HabitRecipe.Sessions("Studio", Field.Number("Pagine")),
+        ["intervalli"] = () => HabitRecipe.Intervals("Corsa", "Lavoro", "Riposo"),
+        ["misure"] = () => HabitRecipe.Measures("Peso", Field.Number("Peso", Kilos, decimals: true), Field.Duration("Durata")),
+        ["serie"] = () => HabitRecipe.Sets("Panca", Field.Number("Ripetizioni")),
+        ["voto"] = () => HabitRecipe.Rated("Umore", Field.Rating("Umore", Mood)),
+        ["testo"] = () => HabitRecipe.Written(),
+        ["da quanto"] = () => HabitRecipe.Abstaining(),
+        ["blocchi"] = () => HabitRecipe.Measures("Forza", Field.Number("Fatica"), Field.Text("Com'è andata")).WithIntervals("Lavoro").WithBlock("Serie", Field.Number("Peso", Kilos), Field.Rating("Sforzo", Mood)),
+    };
+
+    [Theory]
+    [MemberData(nameof(Recipes))]
+    public async Task Saved_as_a_template_it_comes_back_the_same(string recipe)
+    {
+        var habit = await _db.AddAsync(Recipe[recipe]().Configure(c => (c.StreakMode, c.StreakRecovery, c.StreakToleranceMinutes, c.SeriesLabelsJson) = (StreakMode.Weekly, StreakRecovery.Manual, 90, """["Mattina"]""")));
+        var before = await ContentAsync(habit.Id);
+
+        var copy = await _sut.InstantiateAsync(await _sut.CreateFromNodeAsync(habit.Id), parentId: null);
+
+        var after = await ContentAsync(copy);
+        after.Loose.Should().BeEquivalentTo(before.Loose, o => o.WithStrictOrdering().Excluding(e => e.Id), "gli elementi sciolti sono uguali, ma suoi");
+        after.Loose.Select(e => e.Id).Should().NotIntersectWith(before.Loose.Select(e => e.Id));
+        after.Blocks.Should().BeEquivalentTo(before.Blocks, o => o.WithStrictOrdering(), "i blocchi sono proprio quelli");
+        var (was, now) = await _db.ReadAsync(async db => (await db.HabitNodes.AsNoTracking().SingleAsync(n => n.Id == habit.Id), await db.HabitNodes.AsNoTracking().SingleAsync(n => n.Id == copy)));
+        (now.Name, now.HabitType, now.NodeType).Should().Be((was.Name, was.HabitType, NodeType.Habit));
+        var rules = await _db.ReadAsync(db => db.HabitConfigs.AsNoTracking().Where(c => c.HabitNodeId == habit.Id || c.HabitNodeId == copy).ToListAsync());
+        rules.Should().HaveCount(2);
+        rules[0].Should().BeEquivalentTo(rules[1], o => o.Excluding(c => c.Id).Excluding(c => c.HabitNodeId).Excluding(c => c.UpdatedAtMs));
     }
 
     [Fact]
-    public async Task Delete_removes_template()
+    public async Task It_goes_where_it_is_asked_and_is_announced_once()
     {
-        await using var fx = new DbFixture();
-        var svc = CreateSut(fx);
-        var id = await svc.CreateAsync(new HabitTemplate { Name = "t" });
-        await svc.DeleteAsync(id);
-        await using var db = await fx.Factory.CreateDbContextAsync();
-        Assert.False(await db.HabitTemplates.AnyAsync(t => t.Id == id));
-    }
-
-    [Fact]
-    public async Task InstantiateAsync_clones_seed_template_into_new_habit_node_and_config()
-    {
-        await using var fx = new DbFixture();
-        // Seed data is not applied automatically in DbFixture (EnsureCreated skips HasData on in-memory).
-        // Insert a seed-shaped template directly.
-        var tmplId = Guid.NewGuid();
-        await using (var db = await fx.Factory.CreateDbContextAsync())
+        var group = await _db.AddAsync(HabitRecipe.Group());
+        var id = await SaveAsync(Of(new TemplateNode
         {
-            db.HabitTemplates.Add(new HabitTemplate
+            Name = "Palestra", Children = [new TemplateNode { Name = "Panca", Description = "Piana", Color = "#112233", Icon = "dumbbell", ResetTime = new TimeOnly(4, 30) }, new TemplateNode { Name = "Squat" }],
+        }));
+
+        var made = await _sut.InstantiateAsync(id, group.Id);
+
+        var nodes = await _db.ReadAsync(db => db.HabitNodes.AsNoTracking().Where(n => n.ParentId == made || n.Id == made).OrderBy(n => n.ParentId == made).ThenBy(n => n.SortOrder).ToListAsync());
+        nodes.Select(n => (n.Name, n.ParentId, n.NodeType, n.Description, n.Color, n.Icon, n.ResetTime, n.SortOrder)).Should().Equal(
+            ("Mio", group.Id, NodeType.Group, null, "#808080", null, null, 0),
+            ("Panca", made, NodeType.Habit, "Piana", "#112233", "dumbbell", new TimeOnly(4, 30), 0),
+            ("Squat", made, NodeType.Habit, null, "#808080", null, null, 1));
+        _db.Bus.Published.OfType<HabitCreatedPayload>().Select(p => p.HabitNodeId).Should().Equal(nodes.Select(n => n.Id));
+        nodes.Should().OnlyContain(n => n.UiPrefsJson == null, "chi non dice niente lascia la riga di Home di partenza");
+    }
+
+    [Fact]
+    public async Task Without_rules_it_takes_the_starting_ones()
+    {
+        var made = await _sut.InstantiateAsync(await SaveAsync(Of(new TemplateNode { Name = "Corsa", Prefs = new HabitUiPrefs { JournalGesture = JournalPrimaryGesture.QuickNote } })), null);
+
+        var rules = await _db.ReadAsync(db => db.HabitConfigs.AsNoTracking().SingleAsync(c => c.HabitNodeId == made));
+        (rules.ScheduleType, rules.StreakRecovery, rules.StreakToleranceMinutes, rules.Repeatable, rules.SeriesLabelsJson).Should().Be((ScheduleType.Daily, StreakRecovery.None, null, false, null));
+        (await new HabitUiPrefsService(_db.Fx.Factory).GetAsync(made)).JournalGesture.Should().Be(JournalPrimaryGesture.QuickNote);
+    }
+
+    /// <summary>Un programma che non verrebbe mai non entra, da qui come da Configura.</summary>
+    [Fact]
+    public async Task Rules_that_cannot_work_are_refused()
+    {
+        var id = await SaveAsync(Of(new TemplateNode { Name = "Corsa", Rules = new TemplateRules { ScheduleType = ScheduleType.WeeklyX } }));
+
+        await _sut.Invoking(s => s.InstantiateAsync(id, null).AsTask()).Should().ThrowAsync<InvalidOperationException>();
+        (await _db.ReadAsync(db => db.HabitNodes.CountAsync())).Should().Be(0);
+    }
+
+    // ---- i blocchi ----
+
+    /// <summary>Un modello salvato tempo fa usa il blocco com'è adesso: se no, creando un'abitudine, cambierebbe tutte le altre.</summary>
+    [Fact]
+    public async Task A_block_that_is_there_is_used_as_it_is_now()
+    {
+        var kg = Field.Number("Peso", Kilos);
+        var bench = await _db.AddAsync(HabitRecipe.Done("Panca").WithBlock("Serie", kg));
+        var id = await _sut.CreateFromNodeAsync(bench.Id);
+        await _db.Content.UpdateElementAsync(kg.Id, e => e.Name = "Carico");
+
+        var twice = new[] { await _sut.InstantiateAsync(id, null), await _sut.InstantiateAsync(id, null) };
+
+        foreach (var made in twice) (await ContentAsync(made)).Should().BeEquivalentTo(await ContentAsync(bench.Id));
+        (await ContentAsync(twice[0])).Blocks.Single().Elements.Single().Name.Should().Be("Carico");
+        (await _db.ReadAsync(db => db.Blocks.CountAsync())).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_block_taken_out_of_the_library_comes_back()
+    {
+        var kg = Field.Number("Peso", Kilos);
+        var bench = await _db.AddAsync(HabitRecipe.Done("Panca").WithBlock("Serie", kg));
+        var id = await _sut.CreateFromNodeAsync(bench.Id);
+        await _db.Recordings.RecordAsync(new(bench.Id, RecordingDb.Ten, false, null, [], [new(null, bench.Blocks[0], [new(kg.Id, 60)])]));
+        await Library.RemoveFromHabitAsync(bench.Id, bench.Blocks[0]);
+        await Library.RemoveFromLibraryAsync(bench.Blocks[0]);
+
+        var made = await _sut.InstantiateAsync(id, null);
+
+        (await ContentAsync(made)).Blocks.Single().Elements.Single().Id.Should().Be(kg.Id);
+        (await Library.ListLibraryAsync()).Should().ContainSingle(b => b.Block.Id == bench.Blocks[0] && b.Habits == 1 && b.HasRecords);
+    }
+
+    /// <summary>In un altro archivio il blocco non c'è: nasce col suo id, una volta sola anche se lo usano in due.</summary>
+    [Fact]
+    public async Task An_unknown_block_is_created_once_with_its_own_id()
+    {
+        var (sets, kg) = (Guid.NewGuid(), Guid.NewGuid());
+        var block = new TemplateBlock(sets, "Serie", BlockRepeat.Usual, 4, [new TemplateElement(kg, ElementKind.Quantity, 0) { Name = "Peso", Unit = "kg", HasDecimals = true }]);
+        TemplateNode Using(string name, int place) => new() { Name = name, Blocks = [new TemplateBlockUse(sets, place)] };
+
+        await _sut.InstantiateAsync(await SaveAsync(Of(new TemplateNode { Name = "Palestra", Children = [Using("Panca", 0), Using("Squat", 3)] }, block)), null);
+
+        var habits = await _db.ReadAsync(db => db.HabitNodes.Where(n => n.NodeType == NodeType.Habit).OrderBy(n => n.SortOrder).Select(n => n.Id).ToListAsync());
+        var expected = new BlockSpec(sets, "Serie", BlockRepeat.Usual, 4, 0, [new ElementSpec(kg, ElementKind.Quantity, 0) { Name = "Peso", UnitId = Kilos, UnitNature = MeasureNature.Reads, HasDecimals = true }]);
+        (await ContentAsync(habits[0])).Blocks.Should().BeEquivalentTo([expected]);
+        (await ContentAsync(habits[1])).Blocks.Should().BeEquivalentTo([expected with { SortOrder = 3 }]);
+        (await _db.ReadAsync(db => db.Blocks.CountAsync())).Should().Be(1);
+    }
+
+    // ---- gli obiettivi ----
+
+    [Fact]
+    public async Task A_goal_counts_the_same_thing_in_the_copy()
+    {
+        var (kg, pages, sets) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var block = new TemplateBlock(sets, "Serie", BlockRepeat.Free, null, [new TemplateElement(kg, ElementKind.Quantity, 0) { Name = "Peso" }]);
+        async Task<(Goal? Goal, HabitContent Content)> UseAsync(TemplateGoal goal)
+        {
+            var made = await _sut.InstantiateAsync(await SaveAsync(Of(new TemplateNode
             {
-                Id = tmplId,
-                Name = "Morning routine",
-                Description = "desc",
-                PayloadJson = "{\"node\":{\"name\":\"Morning routine\",\"node_type\":\"Habit\",\"habit_type\":\"Action\",\"color\":\"#f5a623\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"}}",
-                IsOfficial = true,
-            });
-            await db.SaveChangesAsync();
+                Name = "Panca", Elements = [new TemplateElement(pages, ElementKind.Quantity, 0) { Name = "Pagine" }], Blocks = [new TemplateBlockUse(sets, 1)], Goal = goal,
+            }, block)), null);
+            return (await GoalAsync(made), await ContentAsync(made));
         }
 
-        var svc = CreateSut(fx);
-        var newId = await svc.InstantiateAsync(tmplId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var node = await db2.HabitNodes.FindAsync(newId);
-        node.Should().NotBeNull();
-        node!.Name.Should().Be("Morning routine");
-        node.NodeType.Should().Be(NodeType.Habit);
-        node.HabitType.Should().Be(HabitType.Action);
-        node.Color.Should().Be("#f5a623");
-        node.ParentId.Should().BeNull();
-
-        var cfg = await db2.HabitConfigs.SingleAsync(c => c.HabitNodeId == newId);
-        cfg.ScheduleType.Should().Be(ScheduleType.Daily);
-        cfg.StreakMode.Should().Be(StreakMode.Daily);
-        cfg.StreakRecovery.Should().Be(StreakRecovery.GraceDay);
+        var (loose, content) = await UseAsync(new TemplateGoal { Name = "Il libro", Target = 300, Period = GoalPeriodType.Rolling, RollingDays = 30, ElementId = pages });
+        (loose!.Name, loose.TargetValue, loose.PeriodType, loose.RollingDays, loose.ElementId, loose.BlockId).Should().Be(("Il libro", 300m, GoalPeriodType.Rolling, 30, content.Loose.Single().Id, null));
+        var (inBlock, _) = await UseAsync(new TemplateGoal { Target = 1000, ElementId = kg });
+        (inBlock!.Name, inBlock.PeriodType, inBlock.ElementId, inBlock.BlockId).Should().Be(("Mio", GoalPeriodType.Open, kg, null), "senza nome suo porta quello dell'abitudine");
+        var (rounds, _) = await UseAsync(new TemplateGoal { Target = 50, BlockId = sets });
+        (rounds!.ElementId, rounds.BlockId).Should().Be((null, sets));
+        var (times, _) = await UseAsync(new TemplateGoal { Target = 50 });
+        (times!.ElementId, times.BlockId).Should().Be((null, null));
     }
 
+    /// <summary>Il blocco nel frattempo è cambiato e quel valore non c'è più: niente obiettivo, piuttosto che uno che conta altro.</summary>
     [Fact]
-    public async Task InstantiateAsync_with_parent_attaches_under_group()
+    public async Task A_goal_on_something_no_longer_there_stays_out()
     {
-        await using var fx = new DbFixture();
-        var groupId = Guid.NewGuid();
-        var tmplId = Guid.NewGuid();
-        await using (var db = await fx.Factory.CreateDbContextAsync())
+        var (kg, reps) = (Field.Number("Peso", Kilos), Field.Number("Ripetizioni"));
+        var bench = await _db.AddAsync(HabitRecipe.Done("Panca").WithBlock("Serie", kg, reps));
+        await _db.WriteAsync(db => db.AddGoal(bench.Id, 1000, kg.Id));
+        var id = await _sut.CreateFromNodeAsync(bench.Id);
+        await _db.Content.RemoveElementAsync(kg.Id);
+
+        var made = await _sut.InstantiateAsync(id, null);
+
+        (await GoalAsync(made)).Should().BeNull();
+        (await ContentAsync(made)).Blocks.Single().Elements.Select(e => e.Id).Should().Equal(reps.Id);
+    }
+
+    /// <summary>Un obiettivo su ciò che l'abitudine ha perso è chiuso, o con «Unisci» resta aperto su niente: il modello prende quello dopo.</summary>
+    [Fact]
+    public async Task Only_an_open_goal_on_something_that_is_there_is_saved()
+    {
+        var (kg, reps) = (Field.Number("Peso", Kilos), Field.Number("Ripetizioni"));
+        var bench = await _db.AddAsync(HabitRecipe.Measures("Panca", kg, reps));
+        async Task<decimal?> SavedAsync() => (await GoalAsync(await _sut.InstantiateAsync(await _sut.CreateFromNodeAsync(bench.Id), null)))?.TargetValue;
+        await _db.WriteAsync(db => db.AddGoal(bench.Id, 1000, reps.Id, g => g.IsClosed = true));
+        (await SavedAsync()).Should().BeNull("chiuso");
+
+        await _db.WriteAsync(db => { db.Elements.Single(e => e.Id == kg.Id).RemovedAt = DateTime.UnixEpoch; db.AddGoal(bench.Id, 500, kg.Id); });
+        var template = TemplatePayloadJson.Read((await _sut.GetAsync(await _sut.CreateFromNodeAsync(bench.Id)))!.PayloadJson);
+        template.Node.Goal.Should().BeNull("il peso non c'è più");
+
+        await _db.WriteAsync(db => db.AddGoal(bench.Id, 80, reps.Id));
+        (await SavedAsync()).Should().Be(80);
+    }
+
+    /// <summary>I posti delle abitudini che contano, in un file scritto male: quelli che non ci sono si saltano.</summary>
+    [Fact]
+    public async Task A_group_goal_skips_the_habits_that_are_not_there()
+    {
+        var id = await _sut.CreateAsync(new HabitTemplate
         {
-            db.HabitNodes.Add(new HabitNode { Id = groupId, NodeType = NodeType.Group, Name = "G" });
-            db.HabitTemplates.Add(new HabitTemplate
+            Name = "Gruppo",
+            PayloadJson = TemplatePayloadJson.Write(new TemplatePayload
             {
-                Id = tmplId,
-                Name = "Daily journal",
-                PayloadJson = "{\"node\":{\"name\":\"Daily journal\",\"node_type\":\"Habit\",\"habit_type\":\"Journal\",\"color\":\"#4a90e2\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"}}",
-                IsOfficial = true,
-            });
-            await db.SaveChangesAsync();
-        }
-
-        var svc = CreateSut(fx);
-        var newId = await svc.InstantiateAsync(tmplId, parentId: groupId);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        (await db2.HabitNodes.FindAsync(newId))!.ParentId.Should().Be(groupId);
-    }
-
-    [Fact]
-    public async Task InstantiateAsync_throws_on_unknown_template_id()
-    {
-        await using var fx = new DbFixture();
-        var svc = CreateSut(fx);
-        var act = async () => await svc.InstantiateAsync(Guid.NewGuid(), parentId: null);
-        await act.Should().ThrowAsync<HabitTemplateNotFoundException>();
-    }
-
-    [Fact]
-    public async Task InstantiateAsync_materializes_metric_pointing_at_the_seeded_scale()
-    {
-        await using var fx = new DbFixture();
-        var tmplId = Guid.NewGuid();
-        Guid scaleId;
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            // mood-5 ships in the ScaleTemplate seed — reference it, don't re-insert.
-            scaleId = (await db.ScaleTemplates.SingleAsync(s => s.Code == "mood-5")).Id;
-            db.HabitTemplates.Add(new HabitTemplate
-            {
-                Id = tmplId, Name = "Mood tracker", IsOfficial = true,
-                PayloadJson = "{\"node\":{\"name\":\"Mood tracker\",\"node_type\":\"Habit\",\"habit_type\":\"State\",\"color\":\"#f39c12\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Mood\",\"type\":\"Integer\",\"scale_code\":\"mood-5\"}],\"segments\":[]}",
-            });
-            await db.SaveChangesAsync();
-        }
-
-        var svc = CreateSut(fx);
-        var newId = await svc.InstantiateAsync(tmplId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var metric = await db2.Elements.SingleAsync(m => m.HabitNodeId == newId);
-        metric.Name.Should().Be("Mood");
-        metric.Kind.Should().Be(ElementKind.Rating);   // GIO-23: a scale wins over the type the payload says
-        metric.ScaleTemplateId.Should().Be(scaleId);
-        (await db2.ScaleAnchors.CountAsync(a => a.ScaleTemplateId == scaleId)).Should().BeGreaterThan(0);
-    }
-
-    [Fact]
-    public async Task InstantiateAsync_materializes_metric_unit_and_goal()
-    {
-        await using var fx = new DbFixture();
-        var tmplId = Guid.NewGuid();
-        Guid unitId;
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            // "l" ships in the UnitOfMeasure seed — reference it, don't re-insert.
-            unitId = (await db.UnitsOfMeasure.SingleAsync(u => u.Code == "l")).Id;
-            db.HabitTemplates.Add(new HabitTemplate
-            {
-                Id = tmplId, Name = "Water intake", IsOfficial = true,
-                PayloadJson = "{\"node\":{\"name\":\"Water intake\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#5bc8f5\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Amount\",\"type\":\"Decimal\",\"unit\":\"l\"}],\"goal\":{\"target\":2,\"unit\":\"l\",\"period_type\":\"Open\"}}",
-            });
-            await db.SaveChangesAsync();
-        }
-
-        var svc = CreateSut(fx);
-        var newId = await svc.InstantiateAsync(tmplId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var metric = await db2.Elements.SingleAsync(m => m.HabitNodeId == newId);
-        metric.UnitOfMeasureId.Should().Be(unitId);
-
-        var goal = await db2.Goals.SingleAsync(g => g.HabitNodeId == newId);
-        goal.TargetValue.Should().Be(2);
-        goal.PeriodType.Should().Be(GoalPeriodType.Open);
-    }
-
-    [Fact]
-    public async Task InstantiateAsync_materializes_segments()
-    {
-        await using var fx = new DbFixture();
-        var tmplId = Guid.NewGuid();
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            db.HabitTemplates.Add(new HabitTemplate
-            {
-                Id = tmplId, Name = "Workout log", IsOfficial = true,
-                PayloadJson = "{\"node\":{\"name\":\"Workout log\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#e85d4a\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"None\",\"timer_mode\":\"Session\"},\"metrics\":[],\"segments\":[{\"name\":\"Work\",\"is_rest\":false,\"sort_order\":0},{\"name\":\"Rest\",\"is_rest\":true,\"sort_order\":1}]}",
-            });
-            await db.SaveChangesAsync();
-        }
-
-        var svc = CreateSut(fx);
-        var newId = await svc.InstantiateAsync(tmplId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var rounds = await db2.HabitBlocks.Include(l => l.Block.Elements).SingleAsync(l => l.HabitNodeId == newId);
-        rounds.Block.Elements.OrderBy(e => e.SortOrder).Select(e => (e.Name, e.Kind)).Should().Equal(("Work", ElementKind.Time), ("Rest", ElementKind.Time));
-        (await db2.Elements.AnyAsync(e => e.HabitNodeId == newId)).Should().BeFalse("gli intervalli prendono il posto di «+1»");
-    }
-
-    [Fact]
-    public async Task InstantiateAsync_goal_inherits_the_habit_name_not_a_hardcoded_default()
-    {
-        // CR9: the goal's name must never fall back to a hardcoded English "Goal". When the payload
-        // omits the node name, the effective habit name (the template name) is used instead.
-        await using var fx = new DbFixture();
-        var tmplId = Guid.NewGuid();
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            db.HabitTemplates.Add(new HabitTemplate
-            {
-                Id = tmplId, Name = "Meditate", IsOfficial = true,
-                PayloadJson = "{\"node\":{\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#7c5cff\"},\"goal\":{\"target\":1,\"period_type\":\"Open\"}}",
-            });
-            await db.SaveChangesAsync();
-        }
-
-        var svc = CreateSut(fx);
-        var newId = await svc.InstantiateAsync(tmplId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var goal = await db2.Goals.SingleAsync(g => g.HabitNodeId == newId);
-        goal.Name.Should().Be("Meditate");
-    }
-
-    [Fact]
-    public async Task Instantiate_maps_repeatable_and_series_labels_from_the_payload()
-    {
-        await using var fx = new DbFixture();
-        var payload = "{\"node\":{\"name\":\"S\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#7b68ee\"}," +
-                      "\"config\":{\"schedule_type\":\"Daily\",\"repeatable\":true,\"series_labels\":[\"Night\",\"Nap\"]},\"metrics\":[]}";
-        var templateId = await InsertTemplateAsync(fx, payload);
-
-        var svc = CreateSut(fx);
-        var configs = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var nodeId = await svc.InstantiateAsync(templateId, parentId: null);
-
-        var cfg = await configs.GetAsync(nodeId);
-        cfg!.Repeatable.Should().BeTrue();
-        cfg.SeriesLabelsJson.Should().Be("[\"Night\",\"Nap\"]");
-    }
-
-    [Fact]
-    public async Task Instantiate_reads_legacy_root_level_repeatable_from_pre_task3_templates()
-    {
-        // I5: HabitBuilderViewModel wrote "repeatable" at the payload ROOT (with no "config" object
-        // at all) for every template saved between U8 and the Task 3 fix (wave 2.4). InstantiateAsync
-        // reads only config.repeatable, and its config-mutation lambda used to bail out entirely
-        // when payload.Config was null — so a template saved under this shape silently lost the flag
-        // on every re-instantiation. This is a compatibility read, not a new writer.
-        await using var fx = new DbFixture();
-        var payload = "{\"node\":{\"name\":\"S\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#7b68ee\"}," +
-                      "\"repeatable\":true,\"metrics\":[]}";
-        var templateId = await InsertTemplateAsync(fx, payload);
-
-        var svc = CreateSut(fx);
-        var configs = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var nodeId = await svc.InstantiateAsync(templateId, parentId: null);
-
-        var cfg = await configs.GetAsync(nodeId);
-        cfg!.Repeatable.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task Instantiate_prefers_nested_config_repeatable_over_the_legacy_root_key()
-    {
-        // Defensive: if a payload somehow carries both (should never happen from either writer), the
-        // current (Task 3) shape wins.
-        await using var fx = new DbFixture();
-        var payload = "{\"node\":{\"name\":\"S\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#7b68ee\"}," +
-                      "\"config\":{\"schedule_type\":\"Daily\",\"repeatable\":false},\"repeatable\":true,\"metrics\":[]}";
-        var templateId = await InsertTemplateAsync(fx, payload);
-
-        var svc = CreateSut(fx);
-        var configs = new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus());
-        var nodeId = await svc.InstantiateAsync(templateId, parentId: null);
-
-        var cfg = await configs.GetAsync(nodeId);
-        cfg!.Repeatable.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Instantiate_reads_goal_name_rolling_days_and_tolerance()
-    {
-        await using var fx = new DbFixture();
-        var payload = "{\"node\":{\"name\":\"Corsa\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#e85d4a\"}," +
-                      "\"config\":{\"schedule_type\":\"Daily\",\"has_integrated_timer\":true,\"timer_mode\":\"Session\"," +
-                      "\"streak_tolerance_minutes\":90,\"rest_timer_seconds\":45,\"timer_auto_prompt\":true}," +
-                      "\"metrics\":[{\"name\":\"Km\",\"type\":\"Decimal\"}]," +
-                      "\"goal\":{\"name\":\"Km della settimana\",\"target\":20,\"period_type\":\"Rolling\",\"rolling_days\":7}}";
-        var templateId = await InsertTemplateAsync(fx, payload);
-
-        var svc = CreateSut(fx);
-        var nodeId = await svc.InstantiateAsync(templateId, parentId: null);
-
-        await using var db = await fx.Factory.CreateDbContextAsync();
-        var cfg = await db.HabitConfigs.SingleAsync(c => c.HabitNodeId == nodeId);
-        cfg.StreakToleranceMinutes.Should().Be(90);
-        var goal = await db.Goals.SingleAsync(g => g.HabitNodeId == nodeId);
-        goal.Name.Should().Be("Km della settimana");
-        goal.PeriodType.Should().Be(GoalPeriodType.Rolling);
-        goal.RollingDays.Should().Be(7);
-    }
-
-    [Fact]
-    public async Task Instantiate_without_the_new_fields_keeps_todays_defaults()
-    {
-        await using var fx = new DbFixture();
-        var payload = "{\"node\":{\"name\":\"Corsa\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#e85d4a\"}," +
-                      "\"config\":{\"schedule_type\":\"Daily\"},\"goal\":{\"target\":20,\"period_type\":\"Open\"}}";
-        var templateId = await InsertTemplateAsync(fx, payload);
-
-        var nodeId = await CreateSut(fx).InstantiateAsync(templateId, parentId: null);
-
-        await using var db = await fx.Factory.CreateDbContextAsync();
-        var cfg = await db.HabitConfigs.SingleAsync(c => c.HabitNodeId == nodeId);
-        cfg.StreakToleranceMinutes.Should().BeNull();
-        var goal = await db.Goals.SingleAsync(g => g.HabitNodeId == nodeId);
-        goal.Name.Should().Be("Corsa");
-        goal.RollingDays.Should().BeNull();
-    }
-
-    private static async Task<Guid> InsertTemplateAsync(DbFixture fx, string payloadJson)
-    {
-        var templateId = Guid.NewGuid();
-        await using var db = await fx.Factory.CreateDbContextAsync();
-        db.HabitTemplates.Add(new HabitTemplate
-        {
-            Id = templateId,
-            Name = "T",
-            PayloadJson = payloadJson,
-            IsOfficial = true,
+                Node = new() { Name = "Gruppo", Children = [new() { Name = "Una" }], Goal = new() { Target = 1, Habits = [-1, 0, 7] } },
+            }),
         });
-        await db.SaveChangesAsync();
-        return templateId;
+
+        var goal = await GoalAsync(await _sut.InstantiateAsync(id, null));
+
+        GroupGoalRule.ReadHabits(goal!.CountedHabitsJson).Should().ContainSingle();
     }
 
-    [Fact]
-    public async Task Shipped_Workout_log_template_materializes_its_duration_with_a_time_unit()
+    // ---- unità e scale dell'utente ----
+
+    private static TemplatePayload Tea(params TemplateScale[] scales) => new()
     {
-        // R7: the builder refuses to create a duration metric without a time unit, but the shipped
-        // "Workout log" seed carried {"name":"Duration","type":"Seconds"} with no "unit" key — so
-        // instantiating an official template produced, on every fresh install, exactly the object the
-        // rule exists to prevent. This reads the SEEDED payload (EnsureCreated applies HasData), not a
-        // payload the test writes, so it fails the day someone edits the seed back.
-        await using var fx = new DbFixture();
-        var workoutLogId = Guid.Parse("00000003-0000-0000-0000-000000000002");
-        Guid minutesId;
-        await using (var db = await fx.Factory.CreateDbContextAsync())
+        Node = new TemplateNode
         {
-            (await db.HabitTemplates.SingleAsync(t => t.Id == workoutLogId)).Name.Should().Be("Workout log");
-            minutesId = (await db.UnitsOfMeasure.SingleAsync(u => u.Code == "minutes")).Id;
-        }
+            Name = "Tè", Elements =
+            [
+                new TemplateElement(Guid.NewGuid(), ElementKind.Quantity, 0) { Name = "Tazze", Unit = "tazze" },
+                new TemplateElement(Guid.NewGuid(), ElementKind.Rating, 1) { Name = "Energia", Scale = scales[0].Code },
+            ],
+        },
+        Units = [new TemplateUnit("tazze", "Tazze", "tz", MeasureNature.Reads), new TemplateUnit("KG", "Non è il mio", null, MeasureNature.Adds)],
+        Scales = scales,
+    };
 
-        var svc = CreateSut(fx);
-        var newId = await svc.InstantiateAsync(workoutLogId, parentId: null);
+    [Fact]
+    public async Task What_the_archive_does_not_have_is_created_once()
+    {
+        var energy = new TemplateScale("energia", "Energia", 0, 10, ScalePrecision.Decimal, [new TemplateAnchor(0, "Bassa"), new TemplateAnchor(10, null)]);
+        var other = new TemplateScale("altra", "Altra", 1, 3, ScalePrecision.Integer, [new TemplateAnchor(1, "Bassa")]);
+        var id = await SaveAsync(Tea(energy, other));
 
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var duration = await db2.Elements
-            .SingleAsync(m => m.HabitNodeId == newId && m.Kind == ElementKind.Time && m.Name != null);
-        duration.Name.Should().Be("Duration");
-        duration.UnitOfMeasureId.Should().Be(minutesId);
+        var made = new[] { await _sut.InstantiateAsync(id, null), await _sut.InstantiateAsync(id, null) };
+
+        var unit = await _db.ReadAsync(db => db.UnitsOfMeasure.AsNoTracking().SingleAsync(u => u.Code == "tazze"));
+        (unit.Name, unit.Symbol, unit.Nature, unit.IsOfficial).Should().Be(("Tazze", "tz", MeasureNature.Reads, false));
+        (await _db.ReadAsync(db => db.UnitsOfMeasure.SingleAsync(u => u.Code.ToUpper() == "KG"))).Name.Should().NotBe("Non è il mio", "quella che c'è già vince");
+        var scale = await _db.ReadAsync(db => db.ScaleTemplates.AsNoTracking().Include(s => s.Anchors).SingleAsync(s => s.Code == "energia"));
+        (scale.Name, scale.MinValue, scale.MaxValue, scale.Precision, scale.IsOfficial).Should().Be(("Energia", 0, 10, ScalePrecision.Decimal, false));
+        scale.Anchors.OrderBy(a => a.Value).Select(a => (a.Value, a.Label, a.TagId is null)).Should().Equal((0, "Bassa", false), (10, null, true));
+        (await _db.ReadAsync(db => db.Tags.CountAsync(t => t.Name == "bassa"))).Should().Be(1, "due scale con lo stesso nome usano lo stesso tag");
+        foreach (var habit in made) (await ContentAsync(habit)).Loose.Select(e => (e.UnitId, e.ScaleId)).Should().Equal((unit.Id, null), (null, scale.Id));
     }
 
     [Fact]
-    public async Task No_shipped_template_ships_a_duration_metric_without_a_time_unit()
+    public async Task Only_what_it_uses_travels_with_it()
     {
-        // The guard that generalises the one above: whatever official templates ship, none of them may
-        // declare a Seconds metric without a "unit" that is one of the three time units. Catches a new
-        // template added later with the same omission.
-        await using var fx = new DbFixture();
-        await using var db = await fx.Factory.CreateDbContextAsync();
-        var payloads = await db.HabitTemplates.Where(t => t.IsOfficial)
-            .Select(t => new { t.Name, t.PayloadJson }).ToListAsync();
-        payloads.Should().NotBeEmpty();
+        var mine = new UnitOfMeasure { Id = Guid.NewGuid(), Code = "dischi", Name = "Dischi", Nature = MeasureNature.Reads };
+        await _db.WriteAsync(db => db.AddRange(mine, new UnitOfMeasure { Id = Guid.NewGuid(), Code = "vasche", Name = "Vasche" }));
+        var bench = await _db.AddAsync(HabitRecipe.Measures("Panca", Field.Number("Peso", Kilos)).WithBlock("Serie", Field.Number("Carico", mine.Id), Field.Rating("Umore", Mood)));
 
-        foreach (var t in payloads)
+        var saved = TemplatePayloadJson.Read((await _sut.GetAsync(await _sut.CreateFromNodeAsync(bench.Id)))!.PayloadJson);
+
+        saved.Units.Should().Equal(new TemplateUnit("dischi", "Dischi", null, MeasureNature.Reads));
+        saved.Scales.Should().BeEmpty("le ufficiali ci sono in ogni archivio");
+    }
+
+    // ---- quando non si può ----
+
+    [Fact]
+    public async Task Either_all_of_it_or_nothing()
+    {
+        var id = await SaveAsync(Of(new TemplateNode
         {
-            var payload = System.Text.Json.JsonDocument.Parse(t.PayloadJson);
-            if (!payload.RootElement.TryGetProperty("metrics", out var metrics)) continue;
-            foreach (var m in metrics.EnumerateArray())
-            {
-                if (!m.TryGetProperty("type", out var type) || type.GetString() != "Seconds") continue;
-                var unit = m.TryGetProperty("unit", out var u) ? u.GetString() : null;
-                Recordum.Core.Formatting.SecondsDisplay.IsTimeUnit(unit).Should()
-                    .BeTrue($"the '{t.Name}' template declares a duration metric, which needs a time unit (found '{unit ?? "none"}')");
-            }
-        }
+            Name = "Palestra",
+            Children = [new TemplateNode { Name = "Panca" }, new TemplateNode { Name = "Rotta", Elements = [new TemplateElement(Guid.NewGuid(), ElementKind.Rating, 0) { Scale = "non c'è" }] }],
+        }));
+
+        (await _sut.Invoking(s => s.InstantiateAsync(id, null).AsTask()).Should().ThrowAsync<HabitContentException>()).Which.Problems.Should().Equal(ContentProblem.RatingWithoutScale);
+
+        (await _db.ReadAsync(db => db.HabitNodes.IgnoreQueryFilters().CountAsync())).Should().Be(0);
+        _db.Bus.Published.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task Shipped_Workout_log_template_materializes_a_schedule_that_comes_due()
+    public async Task What_it_cannot_find_or_read_is_an_error()
     {
-        // W25-2: il seed dichiarava SpecificDays senza dire QUALI giorni, e MatchesDayMask(date, null)
-        // è false per ogni data — l'abitudine istanziata non scadeva mai e la sua streak restava a zero
-        // per sempre. Ora dichiara WeeklyX con target 3, che è anche l'unica lettura coerente con lo
-        // streak_mode Weekly che il seed già portava. Legge il payload SEMINATO, non uno scritto qui.
-        await using var fx = new DbFixture();
-        var workoutLogId = Guid.Parse("00000003-0000-0000-0000-000000000002");
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-            (await db.HabitTemplates.SingleAsync(t => t.Id == workoutLogId)).Name.Should().Be("Workout log");
-
-        var newId = await CreateSut(fx).InstantiateAsync(workoutLogId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var cfg = await db2.HabitConfigs.SingleAsync(c => c.HabitNodeId == newId);
-        cfg.ScheduleType.Should().Be(ScheduleType.WeeklyX);
-        cfg.ScheduleWeeklyTarget.Should().Be(3);
+        await _sut.Invoking(s => s.InstantiateAsync(Guid.NewGuid(), null).AsTask()).Should().ThrowAsync<HabitTemplateNotFoundException>();
+        await _sut.Invoking(s => s.CreateFromNodeAsync(Guid.NewGuid()).AsTask()).Should().ThrowAsync<HabitNodeNotFoundException>();
+        var old = await _sut.CreateAsync(new HabitTemplate { Name = "Di prima", PayloadJson = """{"node":{"name":"Acqua","habit_type":"Counter"}}""" });
+        await _sut.Invoking(s => s.InstantiateAsync(old, null).AsTask()).Should().ThrowAsync<NotSupportedException>();
     }
 
     [Fact]
-    public async Task No_shipped_template_ships_a_schedule_that_never_comes_due()
+    public async Task A_template_remembers_the_plugin_that_made_it_and_can_be_deleted()
     {
-        // Il gemello del guard di R7, per il programma invece che per le unità: qualunque template
-        // ufficiale si spedisca, nessuno può dichiarare una forma di schedule che non è mai
-        // programmata — SpecificDays senza giorni, WeeklyX senza target, EveryXDays senza intervallo.
-        // Sono tre modi diversi di creare un'abitudine che non scade mai e non fa mai streak.
-        await using var fx = new DbFixture();
-        await using var db = await fx.Factory.CreateDbContextAsync();
-        var payloads = await db.HabitTemplates.Where(t => t.IsOfficial)
-            .Select(t => new { t.Name, t.PayloadJson }).ToListAsync();
-        payloads.Should().NotBeEmpty();
+        Guid id;
+        using (_db.Fx.PluginContext.BeginScope("plug")) id = await _sut.CreateAsync(new HabitTemplate { Name = "t" });
+        (await _sut.GetAsync(id))!.CreatedByPluginId.Should().Be("plug");
 
-        foreach (var t in payloads)
+        await _sut.DeleteAsync(id);
+        (await _sut.GetAsync(id)).Should().BeNull();
+    }
+
+    // ---- gli otto ufficiali ----
+
+    /// <summary>La tabella del piano, letta nel database dopo averli usati.</summary>
+    [Theory]
+    [InlineData("Morning routine", "", "Daily")]
+    [InlineData("Daily journal", "Entry Text", "Daily")]
+    [InlineData("Workout log", "Round*(Work Time minutes, Rest Time minutes) + Sets*(Reps Quantity, Weight Quantity kg decimals)", "WeeklyX 3")]
+    [InlineData("Water intake", "Water Quantity l decimals +0.25", "Daily", "2 in 1 on Water")]
+    [InlineData("Sleep tracker", "Hours slept Quantity hours decimals + Sleep quality Rating sleep-quality", "Daily many Night,Nap")]
+    [InlineData("Stop smoking", "Elapsed", "Daily")]
+    [InlineData("Food diary", "Meal Text", "Daily many", null, "QuickNote")]
+    [InlineData("Mood tracker", "Mood Rating mood-5", "Daily")]
+    public async Task An_official_template_makes_what_it_promises(string name, string content, string rules, string? goal = null, string gesture = "")
+    {
+        var template = (await _sut.ListAsync()).Single(t => t.Name == name);
+        (template.IsOfficial, template.UpdatedAt > new DateTime(2027, 1, 1)).Should().Be((true, true), "fra due dispositivi deve vincere quello nuovo");
+
+        var made = await _sut.InstantiateAsync(template.Id, null);
+
+        var (units, scales) = await _db.ReadAsync(async db => (await db.UnitsOfMeasure.ToDictionaryAsync(u => u.Id, u => u.Code), await db.ScaleTemplates.ToDictionaryAsync(s => s.Id, s => s.Code)));
+        string One(ElementSpec e) => string.Join(' ', new[]
         {
-            var root = System.Text.Json.JsonDocument.Parse(t.PayloadJson).RootElement;
-            if (!root.TryGetProperty("config", out var cfg)) continue;
-            var type = cfg.TryGetProperty("schedule_type", out var st) ? st.GetString() : null;
+            e.Name, e.Kind.ToString(), e.UnitId is { } u ? units[u] : null, e.ScaleId is { } s ? scales[s] : null, e.HasDecimals ? "decimals" : null,
+            e.IsCounted ? "+" + e.Step!.Value.ToString("0.##", CultureInfo.InvariantCulture) : null,
+        }.OfType<string>());
+        var now = await ContentAsync(made);
+        string.Join(" + ", now.Loose.Select(e => (e.SortOrder, Text: One(e)))
+            .Concat(now.Blocks.Select(b => (b.SortOrder, Text: $"{b.Name}{(b.Repeat == BlockRepeat.Free ? "*" : "")}({string.Join(", ", b.Elements.Select(One))})"))).OrderBy(x => x.SortOrder).Select(x => x.Text))
+            .Should().Be(content);
 
-            switch (type)
-            {
-                case "SpecificDays":
-                    var days = cfg.TryGetProperty("schedule_days_json", out var d) ? d.GetString() : null;
-                    days.Should().NotBeNullOrWhiteSpace(
-                        $"the '{t.Name}' template schedules specific days without saying which");
-                    days.Should().NotBe("[]",
-                        $"the '{t.Name}' template schedules an empty set of days");
-                    break;
-                case "WeeklyX":
-                    var target = cfg.TryGetProperty("schedule_weekly_target", out var w) ? w.GetInt32() : (int?)null;
-                    target.Should().BeGreaterThan(0,
-                        $"the '{t.Name}' template asks for X times a week without saying X");
-                    break;
-                case "EveryXDays":
-                    var every = cfg.TryGetProperty("schedule_every_x_days", out var e) ? e.GetInt32() : (int?)null;
-                    every.Should().BeGreaterThan(0,
-                        $"the '{t.Name}' template repeats every X days without saying X");
-                    break;
-                default:
-                    break;   // Daily / Monthly / Custom / assente: nessun campo obbligatorio da controllare
-            }
-        }
+        var c = await _db.ReadAsync(db => db.HabitConfigs.AsNoTracking().SingleAsync(x => x.HabitNodeId == made));
+        string.Join(' ', new[] { c.ScheduleType.ToString(), c.ScheduleWeeklyTarget?.ToString(CultureInfo.InvariantCulture), c.Repeatable ? "many" : null, c.SeriesLabelsJson?.Trim('[', ']').Replace("\"", "", StringComparison.Ordinal) }.OfType<string>())
+            .Should().Be(rules);
+        var counted = await _db.ReadAsync(db => db.Goals.AsNoTracking().Include(g => g.Element).SingleOrDefaultAsync(g => g.HabitNodeId == made));
+        (counted is null ? null : $"{counted.TargetValue:0} in {counted.RollingDays} on {counted.Element?.Name}").Should().Be(goal);
+        ((await new HabitUiPrefsService(_db.Fx.Factory).GetAsync(made)).JournalGesture?.ToString() ?? "").Should().Be(gesture == "" && name == "Daily journal" ? "Diary" : gesture);
     }
 
     [Fact]
-    public async Task InstantiateAsync_applies_the_journal_gesture_from_the_payload()
+    public async Task Two_workout_logs_share_their_blocks()
     {
-        await using var fx = new DbFixture();
-        var tmplId = Guid.NewGuid();
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            db.HabitTemplates.Add(new HabitTemplate
-            {
-                Id = tmplId,
-                Name = "Food diary",
-                PayloadJson = "{\"node\":{\"name\":\"Food diary\",\"node_type\":\"Habit\",\"habit_type\":\"Journal\",\"color\":\"#e67e22\"}," +
-                              "\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"}," +
-                              "\"ui_prefs\":{\"journal_gesture\":\"QuickNote\"}}",
-                IsOfficial = true,
-            });
-            await db.SaveChangesAsync();
-        }
+        var id = (await _sut.ListAsync()).Single(t => t.Name == "Workout log").Id;
 
-        var svc = CreateSut(fx);
-        var newId = await svc.InstantiateAsync(tmplId, parentId: null);
+        await _sut.InstantiateAsync(id, null);
+        await _sut.InstantiateAsync(id, null);
 
-        var prefs = new HabitUiPrefsService(fx.Factory);
-        (await prefs.GetAsync(newId)).JournalGesture.Should().Be(JournalPrimaryGesture.QuickNote);
+        (await Library.ListLibraryAsync()).Select(b => (b.Block.Name, b.Habits)).Should().Equal(("Round", 2), ("Sets", 2));
     }
 
+    /// <summary>Scritti a mano, sono uguali a come li scriverebbe l'app.</summary>
     [Fact]
-    public async Task InstantiateAsync_leaves_ui_prefs_null_when_the_payload_has_none()
+    public async Task The_official_templates_are_written_like_any_other()
     {
-        await using var fx = new DbFixture();
-        var tmplId = Guid.NewGuid();
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            db.HabitTemplates.Add(new HabitTemplate
-            {
-                Id = tmplId,
-                Name = "Daily journal",
-                PayloadJson = "{\"node\":{\"name\":\"Daily journal\",\"node_type\":\"Habit\",\"habit_type\":\"Journal\",\"color\":\"#4a90e2\"}," +
-                              "\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"}}",
-                IsOfficial = true,
-            });
-            await db.SaveChangesAsync();
-        }
-
-        var newId = await CreateSut(fx).InstantiateAsync(tmplId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        // Nessuna scrittura spuria: la colonna resta NULL, cioè "usa il default del tipo".
-        (await db2.HabitNodes.FindAsync(newId))!.UiPrefsJson.Should().BeNull();
-    }
-
-    // ===== Onda 2.5 T8 — unità e scale incorporate nel payload (risolvi-o-crea) =====
-
-    [Fact]
-    public async Task InstantiateAsync_creates_missing_units_and_scales_from_embedded_definitions()
-    {
-        await using var fx = new DbFixture();
-        var tmplId = Guid.NewGuid();
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            db.HabitTemplates.Add(new HabitTemplate
-            {
-                Id = tmplId, Name = "Tè", IsOfficial = false,
-                PayloadJson = """
-                    {"node":{"name":"Tè","node_type":"Habit","habit_type":"Counter","color":"#123456"},
-                     "config":{"schedule_type":"Daily","streak_mode":"Daily","streak_recovery":"GraceDay"},
-                     "metrics":[{"name":"Tazze","type":"Decimal","unit":"tazze"},
-                                {"name":"Energia","type":"Integer","scale_code":"energia-3"}],
-                     "segments":[],
-                     "units":[{"code":"tazze","name":"Tazze","symbol":"tz"}],
-                     "scales":[{"code":"energia-3","name":"Energia","min_value":1,"max_value":3,
-                                "labels":["Bassa","Media","Alta"]}]}
-                    """,
-            });
-            await db.SaveChangesAsync();
-        }
-
-        var newId = await CreateSut(fx).InstantiateAsync(tmplId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var unit = await db2.UnitsOfMeasure.SingleAsync(u => u.Code == "tazze");
-        unit.Name.Should().Be("Tazze");
-        unit.Symbol.Should().Be("tz");
-        unit.IsOfficial.Should().BeFalse();
-        var scale = await db2.ScaleTemplates.SingleAsync(s => s.Code == "energia-3");
-        scale.MaxValue.Should().Be(3);
-        var anchors = await db2.ScaleAnchors.Where(a => a.ScaleTemplateId == scale.Id).OrderBy(a => a.Value).ToListAsync();
-        anchors.Select(a => (a.Value, a.Label)).Should().Equal((1, "Bassa"), (2, "Media"), (3, "Alta"));
-        anchors.Should().OnlyContain(a => a.TagId != null);
-        scale.Precision.Should().Be(ScalePrecision.Integer);
-        scale.IsOfficial.Should().BeFalse();
-
-        var metric = await db2.Elements.SingleAsync(m => m.HabitNodeId == newId && m.Name == "Tazze");
-        metric.UnitOfMeasureId.Should().Be(unit.Id);
-        var scaleMetric = await db2.Elements.SingleAsync(m => m.HabitNodeId == newId && m.Name == "Energia");
-        scaleMetric.ScaleTemplateId.Should().Be(scale.Id);
-    }
-
-    [Fact]
-    public async Task InstantiateAsync_reads_old_labels_widening_max_and_new_anchors_with_precision()
-    {
-        await using var fx = new DbFixture();
-        var tmplId = Guid.NewGuid();
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            db.HabitTemplates.Add(new HabitTemplate
-            {
-                Id = tmplId, Name = "Due", IsOfficial = false,
-                PayloadJson = """
-                    {"node":{"name":"Due","node_type":"Habit","habit_type":"State","color":"#123456"},
-                     "config":{"schedule_type":"Daily","streak_mode":"Daily","streak_recovery":"GraceDay"},
-                     "metrics":[{"name":"X","type":"Decimal","scale_code":"nuova"}],"segments":[],
-                     "scales":[{"code":"vecchia","name":"Vecchia","min_value":1,"max_value":2,"labels":["A","B","C"]},
-                               {"code":"nuova","name":"Nuova","min_value":0,"max_value":10,"precision":"Decimal",
-                                "anchors":[{"value":0,"label":"Niente"},{"value":10,"label":null}]}]}
-                    """,
-            });
-            await db.SaveChangesAsync();
-        }
-
-        await CreateSut(fx).InstantiateAsync(tmplId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        var old = await db2.ScaleTemplates.Include(s => s.Anchors).SingleAsync(s => s.Code == "vecchia");
-        old.MaxValue.Should().Be(3);
-        old.Anchors.OrderBy(a => a.Value).Select(a => (a.Value, a.Label)).Should().Equal((1, "A"), (2, "B"), (3, "C"));
-        var nu = await db2.ScaleTemplates.Include(s => s.Anchors).SingleAsync(s => s.Code == "nuova");
-        nu.Precision.Should().Be(ScalePrecision.Decimal);
-        nu.Anchors.Should().HaveCount(2);
-        nu.Anchors.Single(a => a.Value == 10).TagId.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task InstantiateAsync_reuses_an_existing_code_instead_of_duplicating()
-    {
-        await using var fx = new DbFixture();
-        var tmplId = Guid.NewGuid();
-        Guid seedUnitId;
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            seedUnitId = (await db.UnitsOfMeasure.SingleAsync(u => u.Code == "l")).Id;
-            db.HabitTemplates.Add(new HabitTemplate
-            {
-                Id = tmplId, Name = "Acqua", IsOfficial = false,
-                PayloadJson = """
-                    {"node":{"name":"Acqua","node_type":"Habit","habit_type":"Counter","color":"#5bc8f5"},
-                     "config":{"schedule_type":"Daily","streak_mode":"Daily","streak_recovery":"GraceDay"},
-                     "metrics":[{"name":"Quantità","type":"Decimal","unit":"l"}],
-                     "units":[{"code":"l","name":"Duplicato"}]}
-                    """,
-            });
-            await db.SaveChangesAsync();
-        }
-
-        var newId = await CreateSut(fx).InstantiateAsync(tmplId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        (await db2.UnitsOfMeasure.CountAsync(u => u.Code == "l")).Should().Be(1);
-        (await db2.UnitsOfMeasure.SingleAsync(u => u.Code == "l")).Name.Should().NotBe("Duplicato");
-        (await db2.Elements.SingleAsync(m => m.HabitNodeId == newId)).UnitOfMeasureId.Should().Be(seedUnitId);
-    }
-
-    [Fact]
-    public async Task Instantiating_the_same_template_twice_creates_one_unit_not_two()
-    {
-        // The second instantiation resolves the code the first one created — otherwise every launch
-        // of the same custom template would litter the catalogue with tazze, tazze-2, tazze-3…
-        await using var fx = new DbFixture();
-        var tmplId = Guid.NewGuid();
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            db.HabitTemplates.Add(new HabitTemplate
-            {
-                Id = tmplId, Name = "Tè", IsOfficial = false,
-                PayloadJson = """
-                    {"node":{"name":"Tè","node_type":"Habit","habit_type":"Counter","color":"#123456"},
-                     "metrics":[{"name":"Tazze","type":"Decimal","unit":"tazze"}],
-                     "units":[{"code":"tazze","name":"Tazze"}]}
-                    """,
-            });
-            await db.SaveChangesAsync();
-        }
-        var svc = CreateSut(fx);
-
-        var first = await svc.InstantiateAsync(tmplId, parentId: null);
-        var second = await svc.InstantiateAsync(tmplId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        (await db2.UnitsOfMeasure.CountAsync(u => u.Code == "tazze")).Should().Be(1);
-        var unitId = (await db2.UnitsOfMeasure.SingleAsync(u => u.Code == "tazze")).Id;
-        (await db2.Elements.SingleAsync(m => m.HabitNodeId == first)).UnitOfMeasureId.Should().Be(unitId);
-        (await db2.Elements.SingleAsync(m => m.HabitNodeId == second)).UnitOfMeasureId.Should().Be(unitId);
-    }
-
-    private static HabitTemplateService CreateSut(DbFixture fx) => new(
-        fx.Factory, fx.Clock, fx.PluginContext,
-        new HabitNodeService(fx.Factory, fx.Clock, fx.PluginContext, NullLogger<HabitNodeService>.Instance, new RecordingEventBus()),
-        new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new Recordum.Data.Tests.Fixtures.RecordingEventBus()),
-        new HabitUiPrefsService(fx.Factory),
-        NullLogger<HabitTemplateService>.Instance);
-
-    [Fact]
-    public async Task InstantiateAsync_two_embedded_scales_sharing_a_label_share_one_tag()
-    {
-        await using var fx = new DbFixture();
-        var tmplId = Guid.NewGuid();
-        await using (var db = await fx.Factory.CreateDbContextAsync())
-        {
-            db.HabitTemplates.Add(new HabitTemplate
-            {
-                Id = tmplId, Name = "Due", IsOfficial = false,
-                PayloadJson = """
-                    {"node":{"name":"Due","node_type":"Habit","habit_type":"State","color":"#123456"},
-                     "config":{"schedule_type":"Daily","streak_mode":"Daily","streak_recovery":"GraceDay"},
-                     "metrics":[{"name":"X","type":"Decimal","scale_code":"s1"}],"segments":[],
-                     "scales":[{"code":"s1","name":"S1","min_value":1,"max_value":3,"anchors":[{"value":1,"label":"Bene"}]},
-                               {"code":"s2","name":"S2","min_value":1,"max_value":3,"anchors":[{"value":1,"label":"Bene"}]}]}
-                    """,
-            });
-            await db.SaveChangesAsync();
-        }
-
-        await CreateSut(fx).InstantiateAsync(tmplId, parentId: null);
-
-        await using var db2 = await fx.Factory.CreateDbContextAsync();
-        (await db2.Tags.CountAsync(t => t.Name == "bene")).Should().Be(1);
+        foreach (var t in (await _sut.ListAsync()).Where(t => t.IsOfficial)) TemplatePayloadJson.Write(TemplatePayloadJson.Read(t.PayloadJson)).Should().Be(t.PayloadJson);
     }
 }

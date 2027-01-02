@@ -52,8 +52,8 @@ public sealed partial class HabitConfigService(
         var old = Compose(cfg, content.View, habitNodeId)!;
         var (repeatable, shown) = (cfg.Repeatable, old.Repeatable);
         mutate(old);
-        ValidateCrossFields(old);
         old.CopyTo(cfg);
+        ScheduleCheck.Settle(cfg);
         if (old.Repeatable == shown) cfg.Repeatable = repeatable;   // detto da un blocco che si ripete, non dall'abitudine
         content.Timer = (old.HasIntegratedTimer, old.TimerMode);
         await content.SettleAsync(ct);
@@ -114,21 +114,5 @@ public sealed partial class HabitConfigService(
         var old = row?.ToOld() ?? new Old.HabitConfig { HabitNodeId = habitNodeId };
         (old.HasIntegratedTimer, old.TimerMode, old.Repeatable) = (view.HasTimer, view.Mode, old.Repeatable || view.Repeatable);
         return old;
-    }
-
-    private static void ValidateCrossFields(Old.HabitConfig c)
-    {
-        if (c.ScheduleType == ScheduleType.Free)
-        {
-            // Solo storico: nessun campo di frequenza ha senso, e uno rimasto da prima mentirebbe nei dati.
-            c.ScheduleDaysJson = null;
-            c.ScheduleWeeklyTarget = null;
-            c.ScheduleEveryXDays = null;
-            c.ScheduleMonthlyDaysJson = null;
-        }
-        if (c.ScheduleType == ScheduleType.WeeklyX && (c.ScheduleWeeklyTarget is null or <= 0))
-            throw new InvalidOperationException("ScheduleWeeklyTarget must be > 0 when ScheduleType is WeeklyX.");
-        if (c.ScheduleType == ScheduleType.EveryXDays && (c.ScheduleEveryXDays is null or <= 0))
-            throw new InvalidOperationException("ScheduleEveryXDays must be > 0 when ScheduleType is EveryXDays.");
     }
 }

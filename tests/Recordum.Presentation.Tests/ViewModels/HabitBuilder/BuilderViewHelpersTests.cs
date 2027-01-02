@@ -72,11 +72,6 @@ public class BuilderViewHelpersTests
         sut.LaunchBlockedReason.Should().Be(Strings.HabitBuilder_Blocked_Tolerance);
         sut.Schedule.StreakToleranceMinutes = 1440;
 
-        sut.SessionBrick.HasSession = true;
-        sut.SessionBrick.RestTimerSeconds = 0;
-        sut.LaunchBlockedReason.Should().Be(Strings.HabitBuilder_Blocked_Rest);
-        sut.SessionBrick.RestTimerSeconds = 60;
-
         sut.Schedule.ScheduleType = ScheduleType.SpecificDays;
         sut.LaunchBlockedReason.Should().Be(Strings.HabitBuilder_Blocked_Schedule);
         sut.Schedule.Days[0].IsSelected = true;
@@ -105,13 +100,12 @@ public class BuilderViewHelpersTests
     {
         var sut = NewSut();
         sut.Name = "Corsa";
-        sut.SetInputRejected(BuilderNumberInput.Rest, true);         // nessuna sessione: la casella del riposo non c'e'
-        sut.SetInputRejected(BuilderNumberInput.RollingDays, true);  // nessun obiettivo: neanche la finestra
+        sut.SetInputRejected(BuilderNumberInput.RollingDays, true);  // nessun obiettivo: la finestra non c'e'
         sut.CanLaunch.Should().BeTrue();
 
         sut.AddFieldCommand.Execute(FieldNature.Quantity);
-        sut.SessionBrick.HasSession = true;
-        sut.CanLaunch.Should().BeFalse("con la sessione accesa il riposo rifiutato torna a contare");
+        (sut.GoalBrick.HasGoal, sut.GoalBrick.Target, sut.GoalBrick.Period) = (true, 3m, GoalPeriodChoice.LastDays);
+        sut.CanLaunch.Should().BeFalse("con l'obiettivo sugli ultimi giorni la casella rifiutata torna a contare");
     }
 
     [Fact]
@@ -184,7 +178,7 @@ public class BuilderViewHelpersTests
         [
             Strings.HabitBuilder_Blocked_Name, Strings.HabitBuilder_Blocked_Scale, Strings.HabitBuilder_Blocked_TimeUnit,
             Strings.HabitBuilder_Blocked_GoalTarget, Strings.HabitBuilder_Blocked_RollingDays, Strings.HabitBuilder_Blocked_Tolerance,
-            Strings.HabitBuilder_Blocked_Rest, Strings.HabitBuilder_Blocked_Schedule, Strings.HabitBuilder_Blocked_NotANumber,
+            Strings.HabitBuilder_Blocked_Schedule, Strings.HabitBuilder_Blocked_NotANumber,
         ];
         reasons.Should().OnlyContain(r => !string.IsNullOrWhiteSpace(r)).And.OnlyHaveUniqueItems();
         if (culture == "it-IT") Strings.HabitBuilder_Blocked_Name.Should().Be("Dai un nome all'abitudine.");

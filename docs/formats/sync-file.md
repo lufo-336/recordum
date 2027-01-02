@@ -547,7 +547,7 @@ Table: `habit_templates` · Key: `id`.
 | `name` | `string` | Plain | Template display name. |
 | `category` | `string?` | Plain | Optional category label. |
 | `description` | `string?` | Plain | Optional description. |
-| `payload_json` | `string` | Plain | Serialized template composition JSON. |
+| `payload_json` | `string` | Plain | Template composition JSON, `"version": 3` (see `Recordum.Core.Templates`). Ids inside it are those of the library blocks. |
 | `is_official` | `boolean` | Plain | `true` for built-in templates, `false` for user-saved templates. |
 | `created_by_plugin_id` | `string?` | Plain | Provenance plugin ID if created by a plugin. |
 | `created_at` | `string` | Plain | UTC creation timestamp. |

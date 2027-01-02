@@ -94,7 +94,7 @@ public static class OldComposition
         };
         if (SessionOf(type, content) is { } session) return seen with { HasTimer = true, Mode = TimerMode.Stopwatch, SessionElementId = session.Id };
         if (RoundsOf(content) is { } rounds) return seen with { HasTimer = true, Mode = TimerMode.Session, Segments = ToSegments(habitNodeId, rounds) };
-        return seen.Metrics.Count == 0 && content.Loose is [{ IsCounted: true } counted] ? seen with { CountedElementId = counted.Id } : seen;
+        return seen.Metrics.Count == 0 && content.Loose is [{ } counted] && IsTally(counted) ? seen with { CountedElementId = counted.Id } : seen;
     }
 
     /// <summary>Gli elementi che le schermate di oggi mostrano come campi, nell'ordine della pagina: quelli sciolti e quelli del blocco delle serie. Non lo sono
@@ -103,11 +103,15 @@ public static class OldComposition
     {
         ArgumentNullException.ThrowIfNull(content);
         if (type is not (HabitType.Counter or HabitType.State)) return [];
-        if (content is { Blocks.Count: 0, Loose: [{ IsCounted: true }] }) return [];
+        if (content is { Blocks.Count: 0, Loose: [{ } only] } && IsTally(only)) return [];
         var session = SessionOf(type, content);
         var shown = content.Loose.Concat(SetsOf(content)?.Elements ?? []).Where(e => e != session && e.Kind != ElementKind.Elapsed).Select(e => e.Id).ToHashSet();
         return [.. content.InOrder().Where(e => shown.Contains(e.Id))];
     }
+
+    /// <summary>«+1»: si conta e basta. Con un nome o un'unità è un campo, perché di un tocco le schermate di oggi contano le volte: «Acqua» a un quarto di litro
+    /// per tocco direbbe 4 su un obiettivo di 2 litri dopo averne bevuto uno.</summary>
+    public static bool IsTally(ElementSpec element) => element is { IsCounted: true, Name: null, UnitId: null };
 
     private static ElementSpec? SessionOf(HabitType type, HabitContent content) => type != HabitType.Counter ? null
         : content.Loose.OrderBy(e => e.SortOrder).FirstOrDefault(e => e is { Kind: ElementKind.Time, UnitId: null });
@@ -124,8 +128,10 @@ public static class OldComposition
         return block.Elements.Count > 0 && block.Elements.All(e => e.Kind == ElementKind.Time);
     }
 
-    private static HabitType TypeOf(HabitContent content)
+    /// <summary>Il tipo che le schermate di oggi darebbero a questo contenuto.</summary>
+    public static HabitType TypeOf(HabitContent content)
     {
+        ArgumentNullException.ThrowIfNull(content);
         if (content.Loose.Any(e => e.Kind == ElementKind.Elapsed)) return HabitType.Resistance;
         if (content.Blocks.Count > 0) return HabitType.Counter;
         if (content.Loose.Count == 0) return HabitType.Action;

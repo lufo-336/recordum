@@ -17,13 +17,7 @@ namespace Recordum.Data.Tests.Integration;
 /// figlia per figlia, e niente di ciò che si è registrato.</summary>
 public class GroupTemplateTests
 {
-    private static HabitTemplateService Sut(DbFixture fx, IHabitNodeService? nodes = null) => new(
-        fx.Factory, fx.Clock, fx.PluginContext, nodes ?? Nodes(fx),
-        new HabitConfigService(fx.Factory, fx.Clock, NullLogger<HabitConfigService>.Instance, new RecordingEventBus()),
-        new HabitUiPrefsService(fx.Factory), NullLogger<HabitTemplateService>.Instance);
-
-    private static HabitNodeService Nodes(DbFixture fx) =>
-        new(fx.Factory, fx.Clock, fx.PluginContext, NullLogger<HabitNodeService>.Instance, new RecordingEventBus());
+    private static HabitTemplateService Sut(DbFixture fx) => new(fx.Factory, new RecordingEventBus());
 
     private static HabitNode Habit(Guid parent, string name, HabitType type, int order) => new()
     {
@@ -253,40 +247,10 @@ public class GroupTemplateTests
     }
 
     [Fact]
-    public async Task A_failure_halfway_leaves_no_half_group_in_sight()
-    {
-        await using var fx = new DbFixture();
-        var gym = await SeedGymAsync(fx);
-        var template = await Sut(fx).CreateFromNodeAsync(gym.Id);
-
-        var act = async () => await Sut(fx, new FailsAt(Nodes(fx), 3)).InstantiateAsync(template, parentId: null);
-
-        await act.Should().ThrowAsync<IOException>();
-        await using var db = await fx.Factory.CreateDbContextAsync();
-        (await db.HabitNodes.AsNoTracking().Where(n => n.ParentId == null).Select(n => n.Id).ToListAsync()).Should().Equal(gym.Id);
-    }
-
-    [Fact]
     public async Task An_unknown_node_is_an_error()
     {
         await using var fx = new DbFixture();
         var act = async () => await Sut(fx).CreateFromNodeAsync(Guid.NewGuid());
         await act.Should().ThrowAsync<HabitNodeNotFoundException>();
-    }
-
-    /// <summary>Il servizio vero, che si guasta alla n-esima creazione.</summary>
-    private sealed class FailsAt(IHabitNodeService inner, int nth) : IHabitNodeService
-    {
-        private int _calls;
-        public ValueTask<Guid> CreateAsync(Old.HabitNode draft, CancellationToken ct = default) =>
-            ++_calls == nth ? throw new IOException("disco pieno") : inner.CreateAsync(draft, ct);
-        public ValueTask SoftDeleteAsync(Guid id, CancellationToken ct = default) => inner.SoftDeleteAsync(id, ct);
-        public ValueTask UpdateAsync(Guid id, Action<Old.HabitNode> mutate, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask MoveAsync(Guid id, Guid? newParentId, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask MoveAndReorderAsync(Guid id, Guid? newParentId, Guid? anchorSiblingId, bool placeAfter, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask RestoreAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask<Old.HabitNode?> GetAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask SetPinScopeAsync(Guid id, PinScope scope, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask SetArchivedAsync(Guid id, bool archived, CancellationToken ct = default) => throw new NotSupportedException();
     }
 }

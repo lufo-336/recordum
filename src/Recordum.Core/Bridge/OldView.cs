@@ -8,7 +8,7 @@ namespace Recordum.Core.Bridge;
 /// <param name="Metrics">Gli elementi sciolti che le schermate di oggi sanno mostrare. L'id è quello dell'elemento.</param>
 /// <param name="Segments">I tempi del blocco dei giri, se il cronometro è a intervalli.</param>
 /// <param name="SessionElementId">Il tempo della sessione, che oggi non è un campo.</param>
-/// <param name="CountedElementId">La quantità che «+1» fa crescere, quando è sola.</param>
+/// <param name="CountedElementId">La quantità che «+1» fa crescere, quando è sola e non ha né nome né unità.</param>
 public sealed record OldView(
     HabitType Type,
     bool HasTimer,

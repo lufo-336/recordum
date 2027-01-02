@@ -506,15 +506,11 @@
           <TextBlock x:Name="BroughtByTemplate" Classes="caption" Text="{CompiledBinding BroughtByTemplate}"
                      IsVisible="{CompiledBinding BroughtByTemplate, Converter={x:Static ObjectConverters.IsNotNull}}"/>
 
-          <!-- GIO-21: tolleranza, timer di riposo e richiesta automatica si salvano ma nessun calcolo li legge: nascosti finché non
-               funzionano. Restano qui perché un modello che li porta non li perda e un valore rifiutato si dica. -->
+          <!-- GIO-21: la tolleranza si salva ma nessun calcolo la legge: nascosta finché non funziona. Resta qui perché un modello che la
+               porta non la perda e un valore rifiutato si dica. -->
           <StackPanel x:Name="WithoutEffectYet" IsVisible="False">
             <TextBox x:Name="ToleranceBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_ToleranceMinutes}"
                      Text="{CompiledBinding Schedule.StreakToleranceMinutes, Mode=TwoWay, Converter={x:Static conv:OptionalIntConverter.Instance}}"/>
-            <TextBox x:Name="RestBox" AutomationProperties.Name="{x:Static res:Strings.Editor_Field_RestTimerSeconds}"
-                     Text="{CompiledBinding SessionBrick.RestTimerSeconds, Mode=TwoWay, Converter={x:Static conv:OptionalIntConverter.Instance}}"/>
-            <CheckBox x:Name="AutoPromptBox" Content="{x:Static res:Strings.Editor_Field_AutoPrompt}"
-                      IsChecked="{CompiledBinding SessionBrick.TimerAutoPrompt, Mode=TwoWay}"/>
           </StackPanel>
 
         </StackPanel>

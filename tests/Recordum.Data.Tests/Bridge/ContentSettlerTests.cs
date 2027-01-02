@@ -372,6 +372,32 @@ public class ContentSettlerTests
     }
 
     /// <summary>Il tipo e il cronometro salvati sono quelli che si ricavano dal contenuto.</summary>
+    /// <summary>«Acqua», che si conta a mezzi litri: per le schermate di oggi è un campo, e cambiarle le regole o il nome non le toglie il passo. Tolta, non deve
+    /// rinascere al posto del «+1».</summary>
+    [Fact]
+    public async Task A_counted_quantity_with_a_name_is_treated_as_a_field()
+    {
+        await using var fx = new DbFixture();
+        SeededHabit water;
+        await using (var db = await fx.Factory.CreateDbContextAsync())
+        {
+            water = HabitRecipe.Measures("Acqua", Field.Number("Acqua", Km, decimals: true)).AddTo(db);
+            var element = db.Elements.Local.Single(e => e.Id == water.Fields[0]);
+            (element.IsCounted, element.Step) = (true, 2);
+            db.AddRecord(water.Id, fx.Clock.UtcNow, (water.Fields[0], 2));
+            await db.SaveChangesAsync();
+        }
+
+        await Configs(fx).UpsertAsync(water.Id, c => c.Repeatable = true);
+        await Fields(fx).UpdateAsync(water.Fields[0], f => f.Name = "Acqua bevuta");
+        (await Content(fx).GetAsync(water.Id)).Loose.Should().ContainSingle().Which.Should().Match<ElementSpec>(e => e.Id == water.Fields[0] && e.Name == "Acqua bevuta" && e.IsCounted && e.Step == 2);
+        await AssertTwoRailsAsync(fx, water.Id);
+
+        await Fields(fx).DeleteAsync(water.Fields[0]);
+        (await Content(fx).GetAsync(water.Id)).Loose.Should().ContainSingle().Which.Should().Match<ElementSpec>(e => e.Id != water.Fields[0] && e.Name == null && e.Step == 1);
+        (await ElementAsync(fx, water.Fields[0]))!.RemovedAt.Should().NotBeNull("ha un valore registrato");
+    }
+
     private static async Task AssertTwoRailsAsync(DbFixture fx, Guid id)
     {
         var view = OldComposition.ToOld(id, await Content(fx).GetAsync(id), repeatable: false);

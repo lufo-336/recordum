@@ -38,4 +38,7 @@ public sealed record HabitContent(IReadOnlyList<ElementSpec> Loose, IReadOnlyLis
         .Concat(Blocks.Select(block => (block.SortOrder, Elements: (IEnumerable<ElementSpec>)block.Elements.OrderBy(e => e.SortOrder))))
         .OrderBy(place => place.SortOrder)
         .SelectMany(place => place.Elements);
+
+    /// <summary>Ciò che un obiettivo conta c'è ancora? «Quante volte» (nessuno dei due) c'è sempre.</summary>
+    public bool Has(Guid? elementId, Guid? blockId) => (elementId is null || InOrder().Any(e => e.Id == elementId)) && (blockId is null || Blocks.Any(b => b.Id == blockId));
 }

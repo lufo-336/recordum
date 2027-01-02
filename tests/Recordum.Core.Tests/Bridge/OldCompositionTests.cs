@@ -198,13 +198,27 @@ public sealed class OldCompositionTests
     [Fact]
     public void Counting_is_the_tap_counter_only_when_it_is_alone()
     {
-        var water = Element(ElementKind.Quantity, 0, "Acqua") with { IsCounted = true, Step = 0.25m, HasDecimals = true };
+        var tap = Element(ElementKind.Quantity) with { Name = null, IsCounted = true, Step = 5 };
 
-        var alone = ToOld(new HabitContent([water], []));
-        (alone.CountedElementId, alone.Metrics.Count).Should().Be((water.Id, 0));
+        var alone = ToOld(new HabitContent([tap], []));
+        (alone.CountedElementId, alone.Metrics.Count).Should().Be((tap.Id, 0));
 
-        var withOthers = ToOld(new HabitContent([water, Element(ElementKind.Rating, 1)], []));
+        var withOthers = ToOld(new HabitContent([tap, Element(ElementKind.Rating, 1)], []));
         (withOthers.CountedElementId, withOthers.Metrics.Count).Should().Be((null, 2));
+    }
+
+    /// <summary>Di un tocco le schermate di oggi contano le volte: con «Acqua» direbbero 4 su un obiettivo di 2 litri dopo averne bevuto uno.</summary>
+    [Fact]
+    public void A_counted_quantity_with_a_name_or_a_unit_is_a_field()
+    {
+        var tap = Element(ElementKind.Quantity) with { Name = null, IsCounted = true, Step = 0.25m, HasDecimals = true };
+
+        foreach (var water in new[] { tap with { Name = "Acqua" }, tap with { UnitId = Kg.Id } })
+        {
+            var seen = ToOld(new HabitContent([water], []));
+            (seen.Type, seen.CountedElementId).Should().Be((HabitType.Counter, null));
+            seen.Metrics.Single().Should().Match<MetricDefinition>(m => m.Id == water.Id && m.Type == MetricType.Decimal && m.UnitOfMeasureId == water.UnitId);
+        }
     }
 
     [Fact]
@@ -238,9 +252,17 @@ public sealed class OldCompositionTests
         }
     }
 
+    /// <summary>Le regole con cui il creatore decideva il tipo fino ai dati nuovi, riscritte qui per confronto.</summary>
+    private static HabitType TypeBefore(HabitComposition c) =>
+        c.Fields.Contains(FieldNature.Text) ? HabitType.Journal
+        : c.Abstinence ? HabitType.Resistance
+        : c.CountsOccurrences || c.Sessions || c.Fields.Any(f => f is FieldNature.Quantity or FieldNature.Time) ? HabitType.Counter
+        : c.Fields.Count > 0 ? HabitType.State
+        : HabitType.Action;
+
     private static IEnumerable<Built> Variants(HabitComposition c)
     {
-        var type = HabitCompositionRules.ResolveType(c);
+        var type = TypeBefore(c);
         var intervals = type == HabitType.Counter && !c.CountsOccurrences && !c.Sessions;   // SessionBrick.IsAvailable
         foreach (var repeatable in new[] { false, true })
             foreach (var withIntervals in intervals ? new[] { false, true } : [false])

@@ -87,12 +87,10 @@ public partial class HabitBuilderView : UserControl
         RejectedTextGuard.Watch<HabitBuilderViewModel>(GoalTargetBox, this, vm => vm.GoalBrick.Target = null);
         RejectedTextGuard.Watch<HabitBuilderViewModel>(ToleranceBox, this, vm => vm.Schedule.StreakToleranceMinutes = null);
         RejectedTextGuard.Watch<HabitBuilderViewModel>(RollingDaysBox, this, vm => vm.GoalBrick.Days = null);
-        RejectedTextGuard.Watch<HabitBuilderViewModel>(RestBox, this, vm => vm.SessionBrick.RestTimerSeconds = null);
         // Per queste tre il valore vuoto e' un "nessuno" valido: svuotarlo non basta, il testo rifiutato deve fermare la
         // creazione finche' la casella e' rossa (il ViewModel lo sa da qui).
         ReportRejected(ToleranceBox, BuilderNumberInput.Tolerance);
         ReportRejected(RollingDaysBox, BuilderNumberInput.RollingDays);
-        ReportRejected(RestBox, BuilderNumberInput.Rest);
     }
 
     private void ReportRejected(TextBox box, BuilderNumberInput input) =>

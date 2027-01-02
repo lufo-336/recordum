@@ -1,7 +1,5 @@
 using System.Globalization;
 using FluentAssertions;
-using Recordum.Core.Enums;
-using Recordum.Core.Models;
 using Recordum.Presentation.Resources;
 using Recordum.Presentation.ViewModels.HabitBuilder;
 using Xunit;
@@ -28,30 +26,12 @@ public class SessionBrickViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Enabling_session_seeds_work_rest_and_flags_config()
+    public void Enabling_session_seeds_work_and_rest()
     {
         var vm = new SessionBrickViewModel();
         vm.HasSession = true;
         vm.Segments.Select(s => (s.Name, s.IsRest)).Should()
             .Equal(("Work", false), ("Rest", true));
-        var cfg = new HabitConfig();
-        vm.ApplyTo(cfg);
-        cfg.HasIntegratedTimer.Should().BeTrue();
-        cfg.TimerMode.Should().Be(TimerMode.Session);
-        cfg.SessionBaseTimer.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Disabling_session_leaves_config_at_defaults()
-    {
-        var vm = new SessionBrickViewModel { HasSession = true };
-        vm.HasSession = false;
-
-        var cfg = new HabitConfig();
-        vm.ApplyTo(cfg);
-        cfg.HasIntegratedTimer.Should().BeFalse();
-        cfg.TimerMode.Should().BeNull();
-        cfg.SessionBaseTimer.Should().BeFalse();
     }
 
     [Fact]
@@ -63,30 +43,6 @@ public class SessionBrickViewModelTests : IDisposable
         vm.HasSession = false;
 
         vm.Segments.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void BuildSegments_orders_by_list_position()
-    {
-        var vm = new SessionBrickViewModel { HasSession = true };
-        vm.Segments.Add(new SegmentRowViewModel { Name = "Cooldown", IsRest = true });
-        var nodeId = Guid.NewGuid();
-        var segs = vm.BuildSegments(nodeId);
-        segs.Select(s => s.SortOrder).Should().Equal(0, 1, 2);
-        segs.All(s => s.HabitNodeId == nodeId).Should().BeTrue();
-    }
-
-    [Fact]
-    public void BuildSegments_discards_unnamed_rows()
-    {
-        var vm = new SessionBrickViewModel { HasSession = true };
-        vm.Segments.Add(new SegmentRowViewModel { Name = "", IsRest = false });
-        var nodeId = Guid.NewGuid();
-
-        var segs = vm.BuildSegments(nodeId);
-
-        segs.Should().HaveCount(2); // the blank row is dropped, seeded Work/Rest remain
-        segs.Select(s => s.Name).Should().Equal("Work", "Rest");
     }
 
     [Fact]
@@ -136,29 +92,13 @@ public class SessionBrickViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Rest_and_auto_prompt_reach_the_config_only_with_a_session()
+    public void A_session_without_a_named_interval_is_incomplete()
     {
-        var vm = new SessionBrickViewModel { RestTimerSeconds = 45, TimerAutoPrompt = true };
-        var off = new HabitConfig();
-        vm.ApplyTo(off);
-        off.RestTimerSeconds.Should().BeNull();
-        off.TimerAutoPrompt.Should().BeFalse();
+        var vm = new SessionBrickViewModel { HasSession = true };
+        vm.IsComplete.Should().BeTrue();
 
-        vm.HasSession = true;
-        var on = new HabitConfig();
-        vm.ApplyTo(on);
-        on.RestTimerSeconds.Should().Be(45);
-        on.TimerAutoPrompt.Should().BeTrue();
-    }
+        foreach (var row in vm.Segments) row.Name = " ";
 
-    [Fact]
-    public void A_rest_that_is_not_positive_is_incomplete()
-    {
-        var vm = new SessionBrickViewModel { HasSession = true, RestTimerSeconds = 0 };
         vm.IsComplete.Should().BeFalse();
-        vm.RestTimerSeconds = 45;
-        vm.IsComplete.Should().BeTrue();
-        vm.RestTimerSeconds = null;
-        vm.IsComplete.Should().BeTrue();
     }
 }

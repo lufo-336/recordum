@@ -13,14 +13,6 @@ public class HabitCompositionRulesTests
     private static HabitComposition S(bool counts = true, params FieldNature[] fields) =>
         new(fields, counts, Abstinence: false, Sessions: true);
 
-    [Fact] public void Text_wins() => Assert.Equal(HabitType.Journal, HabitCompositionRules.ResolveType(C(fields: [FieldNature.Text, FieldNature.Time])));
-    [Fact] public void Abstinence_resolves_resistance() => Assert.Equal(HabitType.Resistance, HabitCompositionRules.ResolveType(C(abst: true, fields: [FieldNature.Quantity, FieldNature.Scale])));
-    [Fact] public void Scale_only_is_state() => Assert.Equal(HabitType.State, HabitCompositionRules.ResolveType(C(fields: [FieldNature.Scale])));
-    [Fact] public void Counts_occurrences_is_counter() => Assert.Equal(HabitType.Counter, HabitCompositionRules.ResolveType(C(counts: true)));
-    [Fact] public void Measured_field_is_counter() => Assert.Equal(HabitType.Counter, HabitCompositionRules.ResolveType(C(fields: [FieldNature.Time])));
-    [Fact] public void Scale_plus_measured_is_counter() => Assert.Equal(HabitType.Counter, HabitCompositionRules.ResolveType(C(fields: [FieldNature.Scale, FieldNature.Quantity])));
-    [Fact] public void Empty_is_action() => Assert.Equal(HabitType.Action, HabitCompositionRules.ResolveType(C()));
-
     [Fact] public void Count_nature_no_longer_addable() => Assert.False(HabitCompositionRules.CanAddField(C(), FieldNature.Count));
     [Fact] public void Fields_blocked_when_counting() => Assert.All(
         new[] { FieldNature.Quantity, FieldNature.Time, FieldNature.Scale, FieldNature.Text },
@@ -46,14 +38,6 @@ public class HabitCompositionRulesTests
     {
         typeof(HabitComposition).GetProperty("Mode").Should().BeNull(
             "il modo di registrazione è uscito dalla grammatica (Onda 2.5, decisione 4: il mattone Sessione lo sostituisce)");
-    }
-
-    [Fact]
-    public void Sessions_implies_counter_even_without_counts_flag_or_with_scale_field()
-    {
-        Assert.Equal(HabitType.Counter, HabitCompositionRules.ResolveType(S(counts: false)));
-        Assert.Equal(HabitType.Counter, HabitCompositionRules.ResolveType(S(counts: false, FieldNature.Scale)));
-        Assert.Equal(HabitType.Counter, HabitCompositionRules.ResolveType(S(counts: true, FieldNature.Quantity)));
     }
 
     [Fact]

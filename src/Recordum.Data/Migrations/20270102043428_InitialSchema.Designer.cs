@@ -11,7 +11,7 @@ using Recordum.Data;
 namespace Recordum.Data.Migrations
 {
     [DbContext(typeof(RecordumDbContext))]
-    [Migration("20270102040443_InitialSchema")]
+    [Migration("20270102043428_InitialSchema")]
     partial class InitialSchema
     {
         /// <inheritdoc />
@@ -1461,24 +1461,24 @@ namespace Recordum.Data.Migrations
                             Id = new Guid("00000003-0000-0000-0000-000000000001"),
                             Category = "Daily routines",
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "A daily action habit to anchor your morning routine.",
+                            Description = "One tap a day to anchor your morning routine.",
                             IsOfficial = true,
                             Name = "Morning routine",
-                            PayloadJson = "{\"node\":{\"name\":\"Morning routine\",\"node_type\":\"Habit\",\"habit_type\":\"Action\",\"color\":\"#f5a623\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[],\"segments\":[]}",
-                            UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 1778716800000L
+                            PayloadJson = "{\"version\":3,\"node\":{\"name\":\"Morning routine\",\"color\":\"#f5a623\",\"elements\":[],\"blocks\":[],\"rules\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"}},\"blocks\":[],\"units\":[],\"scales\":[]}",
+                            UpdatedAt = new DateTime(2027, 1, 2, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedAtMs = 1798848000000L
                         },
                         new
                         {
                             Id = new Guid("00000003-0000-0000-0000-000000000002"),
                             Category = "Fitness",
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Session-mode habit for logging gym workouts with Work/Rest segments.",
+                            Description = "Timed work and rest rounds, then sets with reps and weight.",
                             IsOfficial = true,
                             Name = "Workout log",
-                            PayloadJson = "{\"node\":{\"name\":\"Workout log\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#e85d4a\"},\"config\":{\"schedule_type\":\"WeeklyX\",\"schedule_weekly_target\":3,\"streak_mode\":\"Weekly\",\"streak_recovery\":\"None\",\"has_integrated_timer\":true,\"timer_mode\":\"Session\"},\"metrics\":[{\"name\":\"Duration\",\"type\":\"Seconds\",\"unit\":\"minutes\"},{\"name\":\"Reps\",\"type\":\"Integer\"},{\"name\":\"Weight\",\"type\":\"Decimal\"}],\"segments\":[{\"name\":\"Work\",\"is_rest\":false,\"sort_order\":0},{\"name\":\"Rest\",\"is_rest\":true,\"sort_order\":1}]}",
-                            UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 1778716800000L
+                            PayloadJson = "{\"version\":3,\"node\":{\"name\":\"Workout log\",\"color\":\"#e85d4a\",\"elements\":[],\"blocks\":[{\"id\":\"00000005-0000-0000-0000-000000000001\",\"sort_order\":0},{\"id\":\"00000005-0000-0000-0000-000000000002\",\"sort_order\":1}],\"rules\":{\"schedule_type\":\"WeeklyX\",\"schedule_weekly_target\":3,\"streak_mode\":\"Weekly\",\"streak_recovery\":\"None\"}},\"blocks\":[{\"id\":\"00000005-0000-0000-0000-000000000001\",\"name\":\"Round\",\"repeat\":\"Free\",\"elements\":[{\"id\":\"00000006-0000-0000-0000-000000000001\",\"kind\":\"Time\",\"sort_order\":0,\"name\":\"Work\",\"unit\":\"minutes\"},{\"id\":\"00000006-0000-0000-0000-000000000002\",\"kind\":\"Time\",\"sort_order\":1,\"name\":\"Rest\",\"unit\":\"minutes\"}]},{\"id\":\"00000005-0000-0000-0000-000000000002\",\"name\":\"Sets\",\"repeat\":\"Free\",\"elements\":[{\"id\":\"00000006-0000-0000-0000-000000000003\",\"kind\":\"Quantity\",\"sort_order\":0,\"name\":\"Reps\"},{\"id\":\"00000006-0000-0000-0000-000000000004\",\"kind\":\"Quantity\",\"sort_order\":1,\"name\":\"Weight\",\"unit\":\"kg\",\"has_decimals\":true}]}],\"units\":[],\"scales\":[]}",
+                            UpdatedAt = new DateTime(2027, 1, 2, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedAtMs = 1798848000000L
                         },
                         new
                         {
@@ -1488,9 +1488,9 @@ namespace Recordum.Data.Migrations
                             Description = "A free-form Markdown journal entry, one per day.",
                             IsOfficial = true,
                             Name = "Daily journal",
-                            PayloadJson = "{\"node\":{\"name\":\"Daily journal\",\"node_type\":\"Habit\",\"habit_type\":\"Journal\",\"color\":\"#4a90e2\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"ui_prefs\":{\"journal_gesture\":\"Diary\"},\"metrics\":[],\"segments\":[]}",
-                            UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 1778716800000L
+                            PayloadJson = "{\"version\":3,\"node\":{\"name\":\"Daily journal\",\"color\":\"#4a90e2\",\"elements\":[{\"id\":\"00000006-0000-0000-0000-000000000005\",\"kind\":\"Text\",\"sort_order\":0,\"name\":\"Entry\"}],\"blocks\":[],\"rules\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"prefs\":{\"journal_gesture\":\"Diary\"}},\"blocks\":[],\"units\":[],\"scales\":[]}",
+                            UpdatedAt = new DateTime(2027, 1, 2, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedAtMs = 1798848000000L
                         },
                         new
                         {
@@ -1500,9 +1500,9 @@ namespace Recordum.Data.Migrations
                             Description = "Track daily water consumption in litres with a 2L goal.",
                             IsOfficial = true,
                             Name = "Water intake",
-                            PayloadJson = "{\"node\":{\"name\":\"Water intake\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#5bc8f5\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Amount\",\"type\":\"Decimal\",\"unit\":\"l\"}],\"segments\":[],\"goal\":{\"target\":2,\"unit\":\"l\",\"period_type\":\"Rolling\",\"rolling_days\":1}}",
-                            UpdatedAt = new DateTime(2026, 12, 22, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 1797897600000L
+                            PayloadJson = "{\"version\":3,\"node\":{\"name\":\"Water intake\",\"color\":\"#5bc8f5\",\"elements\":[{\"id\":\"00000006-0000-0000-0000-000000000006\",\"kind\":\"Quantity\",\"sort_order\":0,\"name\":\"Water\",\"unit\":\"l\",\"is_counted\":true,\"step\":0.25,\"has_decimals\":true}],\"blocks\":[],\"rules\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"goal\":{\"target\":2,\"period\":\"Rolling\",\"rolling_days\":1,\"element_id\":\"00000006-0000-0000-0000-000000000006\"}},\"blocks\":[],\"units\":[],\"scales\":[]}",
+                            UpdatedAt = new DateTime(2027, 1, 2, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedAtMs = 1798848000000L
                         },
                         new
                         {
@@ -1512,21 +1512,21 @@ namespace Recordum.Data.Migrations
                             Description = "Log hours slept and subjective sleep quality each morning.",
                             IsOfficial = true,
                             Name = "Sleep tracker",
-                            PayloadJson = "{\"node\":{\"name\":\"Sleep tracker\",\"node_type\":\"Habit\",\"habit_type\":\"Counter\",\"color\":\"#7b68ee\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\",\"repeatable\":true,\"series_labels\":[\"Night\",\"Nap\"]},\"metrics\":[{\"name\":\"Hours slept\",\"type\":\"Decimal\",\"unit\":\"hours\"},{\"name\":\"Sleep quality\",\"type\":\"Integer\",\"scale_code\":\"sleep-quality\"}],\"segments\":[]}",
-                            UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 1778716800000L
+                            PayloadJson = "{\"version\":3,\"node\":{\"name\":\"Sleep tracker\",\"color\":\"#7b68ee\",\"elements\":[{\"id\":\"00000006-0000-0000-0000-000000000007\",\"kind\":\"Quantity\",\"sort_order\":0,\"name\":\"Hours slept\",\"unit\":\"hours\",\"has_decimals\":true},{\"id\":\"00000006-0000-0000-0000-000000000008\",\"kind\":\"Rating\",\"sort_order\":1,\"name\":\"Sleep quality\",\"scale\":\"sleep-quality\"}],\"blocks\":[],\"rules\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\",\"repeatable\":true,\"series_labels\":[\"Night\",\"Nap\"]}},\"blocks\":[],\"units\":[],\"scales\":[]}",
+                            UpdatedAt = new DateTime(2027, 1, 2, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedAtMs = 1798848000000L
                         },
                         new
                         {
                             Id = new Guid("00000003-0000-0000-0000-000000000006"),
                             Category = "Health",
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Resistance habit that tracks abstinence time since last cigarette.",
+                            Description = "Tracks the time since your last cigarette.",
                             IsOfficial = true,
                             Name = "Stop smoking",
-                            PayloadJson = "{\"node\":{\"name\":\"Stop smoking\",\"node_type\":\"Habit\",\"habit_type\":\"Resistance\",\"color\":\"#27ae60\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"None\"},\"metrics\":[],\"segments\":[]}",
-                            UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 1778716800000L
+                            PayloadJson = "{\"version\":3,\"node\":{\"name\":\"Stop smoking\",\"color\":\"#27ae60\",\"elements\":[{\"id\":\"00000006-0000-0000-0000-000000000009\",\"kind\":\"Elapsed\",\"sort_order\":0}],\"blocks\":[],\"rules\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"None\"}},\"blocks\":[],\"units\":[],\"scales\":[]}",
+                            UpdatedAt = new DateTime(2027, 1, 2, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedAtMs = 1798848000000L
                         },
                         new
                         {
@@ -1536,9 +1536,9 @@ namespace Recordum.Data.Migrations
                             Description = "Daily mood state on a 1–5 labelled scale.",
                             IsOfficial = true,
                             Name = "Mood tracker",
-                            PayloadJson = "{\"node\":{\"name\":\"Mood tracker\",\"node_type\":\"Habit\",\"habit_type\":\"State\",\"color\":\"#f39c12\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"metrics\":[{\"name\":\"Mood\",\"type\":\"Integer\",\"scale_code\":\"mood-5\"}],\"segments\":[]}",
-                            UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 1778716800000L
+                            PayloadJson = "{\"version\":3,\"node\":{\"name\":\"Mood tracker\",\"color\":\"#f39c12\",\"elements\":[{\"id\":\"00000006-0000-0000-0000-000000000010\",\"kind\":\"Rating\",\"sort_order\":0,\"name\":\"Mood\",\"scale\":\"mood-5\"}],\"blocks\":[],\"rules\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"}},\"blocks\":[],\"units\":[],\"scales\":[]}",
+                            UpdatedAt = new DateTime(2027, 1, 2, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedAtMs = 1798848000000L
                         },
                         new
                         {
@@ -1548,9 +1548,9 @@ namespace Recordum.Data.Migrations
                             Description = "Log each meal in seconds: a short note and a photo, as many times a day as you eat.",
                             IsOfficial = true,
                             Name = "Food diary",
-                            PayloadJson = "{\"node\":{\"name\":\"Food diary\",\"node_type\":\"Habit\",\"habit_type\":\"Journal\",\"color\":\"#e67e22\"},\"config\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\"},\"ui_prefs\":{\"journal_gesture\":\"QuickNote\"},\"metrics\":[],\"segments\":[]}",
-                            UpdatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
-                            UpdatedAtMs = 1778716800000L
+                            PayloadJson = "{\"version\":3,\"node\":{\"name\":\"Food diary\",\"color\":\"#e67e22\",\"elements\":[{\"id\":\"00000006-0000-0000-0000-000000000011\",\"kind\":\"Text\",\"sort_order\":0,\"name\":\"Meal\"}],\"blocks\":[],\"rules\":{\"schedule_type\":\"Daily\",\"streak_mode\":\"Daily\",\"streak_recovery\":\"GraceDay\",\"repeatable\":true},\"prefs\":{\"journal_gesture\":\"QuickNote\"}},\"blocks\":[],\"units\":[],\"scales\":[]}",
+                            UpdatedAt = new DateTime(2027, 1, 2, 0, 0, 0, 0, DateTimeKind.Utc),
+                            UpdatedAtMs = 1798848000000L
                         });
                 });
 

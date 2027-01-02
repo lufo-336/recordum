@@ -840,10 +840,8 @@ public static class Strings
     public static string Template_Text_StopSmoking => Get("Template.Text.StopSmoking");
     public static string Template_Text_MoodTracker => Get("Template.Text.MoodTracker");
     public static string Template_Text_FoodDiary => Get("Template.Text.FoodDiary");
-    public static string Template_Text_Duration => Get("Template.Text.Duration");
     public static string Template_Text_Reps => Get("Template.Text.Reps");
     public static string Template_Text_Weight => Get("Template.Text.Weight");
-    public static string Template_Text_Amount => Get("Template.Text.Amount");
     public static string Template_Text_HoursSlept => Get("Template.Text.HoursSlept");
     public static string Template_Text_SleepQuality => Get("Template.Text.SleepQuality");
     public static string Template_Text_Mood => Get("Template.Text.Mood");
@@ -921,7 +919,6 @@ public static class Strings
     public static string HabitBuilder_Blocked_GoalTarget => Get("HabitBuilder.Blocked.GoalTarget");
     public static string HabitBuilder_Blocked_RollingDays => Get("HabitBuilder.Blocked.RollingDays");
     public static string HabitBuilder_Blocked_Tolerance => Get("HabitBuilder.Blocked.Tolerance");
-    public static string HabitBuilder_Blocked_Rest => Get("HabitBuilder.Blocked.Rest");
     public static string HabitBuilder_Blocked_Schedule => Get("HabitBuilder.Blocked.Schedule");
     public static string HabitBuilder_Blocked_NotANumber => Get("HabitBuilder.Blocked.NotANumber");
     public static string HabitBuilder_Tiles_Hint => Get("HabitBuilder.Tiles.Hint");
@@ -1589,6 +1586,11 @@ public static class Strings
     public static string Startup_Trial_Failed => Get("Startup.Trial.Failed");
     public static string Restore_Errors_TrialSchema => Get("Restore.Errors.TrialSchema");
     public static string Sync_Status_Problem_OlderFormat => Get("Sync.Status.Problem.OlderFormat");
+    public static string Template_Text_Round => Get("Template.Text.Round");
+    public static string Template_Text_Sets => Get("Template.Text.Sets");
+    public static string Template_Text_Water => Get("Template.Text.Water");
+    public static string Template_Text_Entry => Get("Template.Text.Entry");
+    public static string Template_Text_Meal => Get("Template.Text.Meal");
     private static string Get(string name) =>
         Manager.GetString(name, Culture) ?? throw new MissingManifestResourceException($"Resource '{name}' not found.");
 }

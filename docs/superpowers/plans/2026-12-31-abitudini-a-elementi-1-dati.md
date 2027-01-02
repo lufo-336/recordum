@@ -486,6 +486,8 @@ le usano i passi 3 e 5.
 
 ### Task 17. I modelli: formato 3 (Claude il formato, Antigravity il codice)
 
+- [x] Fatto 2027-01-02 (Claude, agy senza quota): `Core/Templates/*`, `NewContent`, `NewFromTemplate`, `HabitTemplateService*`, `ComposedHabitService`, `HabitBuilderViewModel.Content`, `TemplateOutline`, selettore, otto ufficiali, guardia `TemplateFormatGuardTests` — verifica: tutte le suite verdi tranne i rossi noti di macOS, PNG confrontati, guasti provati.
+
 **File.** Nuovi: `Core/Templates/TemplatePayload.cs`, `TemplatePayloadJson.cs`. Modificati: `HabitTemplateService` e `.FromNode`,
 `HabitBuilderViewModel` (via `BuildTemplatePayloadJson` e le classi private 1185–1395), `DescribeTemplate`, `HabitTemplateSeed`,
 `BuilderTemplateParityTests`.
@@ -494,11 +496,11 @@ le usano i passi 3 e 5.
 `NotSupportedException`. Il payload è un albero di nodi (gruppi compresi) con contenuto, regole e obiettivo; i blocchi stanno una volta sola, con il
 loro `id`.
 
-- [ ] Prove rosse: scrivi e rileggi = uguale, per ogni ricetta e per un gruppo con sottogruppi; un blocco che c'è già si usa **com'è adesso**, uno
+- [x] Prove rosse: scrivi e rileggi = uguale, per ogni ricetta e per un gruppo con sottogruppi; un blocco che c'è già si usa **com'è adesso**, uno
   tolto dalla libreria torna, uno sconosciuto si crea; lo stesso modello usato due volte non raddoppia i blocchi.
-- [ ] Prove rosse sugli otto ufficiali, contro la tabella qui sotto; `BuilderTemplateParityTests` verde coi payload nuovi.
-- [ ] Prova: in `src` una sola classe legge e una sola scrive `payload_json`.
-- [ ] Implementa, `suite.py`, commit.
+- [x] Prove rosse sugli otto ufficiali, contro la tabella qui sotto; `BuilderTemplateParityTests` verde coi payload nuovi.
+- [x] Prova: in `src` una sola classe legge e una sola scrive `payload_json`.
+- [x] Implementa, `suite.py`, commit.
 
 | Modello | Contenuto (da `prova.html`) |
 |---|---|
@@ -572,7 +574,7 @@ della sua registrazione non è un orfano.
 | Un campo Tempo lasciato senza unità si legge in minuti («12 min» invece di «12:00») | 9 | non serve: un tempo senza unità è quello della sessione |
 | Un contatore a cui restano solo voti si comporta da Stato, e uno a cui resta solo un testo da Diario; uno Stato a cui togli la scala diventa «Fatto»; un contatore con solo un tempo senza unità è una sessione | 14 | non serve più col passo 3 |
 | Nei grafici, la media di un'unità inventata da te | 15 | passo 4 |
-| «Registro allenamento» e gli altri modelli a blocchi: nelle schermate di oggi si vede e si registra solo una parte; «Acqua» aggiunge 0,25 l ma il pulsante dice ancora «+1» | 17 | passo 2 |
+| «Registro allenamento» e gli altri modelli a blocchi: nelle schermate di oggi si vede e si registra solo una parte. «Acqua» si registra scrivendo i litri, come oggi: il tocco da 0,25 l c'è nei dati ma nessuna schermata lo offre ancora | 17 | passo 2 |
 | Priorità, abitudine bloccata e completamento rapido spariscono dal database: nessuna schermata li mostrava | 14 | mai (§12.9) |
 
 Se una di queste righe non va bene, si dice **prima** del task indicato.

@@ -1,146 +1,117 @@
-using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Recordum.Core.Enums;
 using Recordum.Core.Errors;
 using Recordum.Core.Models;
 using Recordum.Core.Services;
-using Recordum.Data.Bridge;
+using Recordum.Core.Templates;
 
 namespace Recordum.Data.Services;
 
-// La strada inversa di InstantiateAsync: da ciò che esiste al payload. Stessa classe, stesse forme: una chiave scritta qui è
-// una chiave che lì si legge.
+// La strada inversa di InstantiateAsync: da ciò che esiste al modello.
 public sealed partial class HabitTemplateService
 {
-    private const string ResetTimeFormat = "HH:mm";
-
-    private static readonly JsonSerializerOptions s_writeOptions = new(s_jsonOptions)
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    };
-
     public async ValueTask<Guid> CreateFromNodeAsync(Guid nodeId, CancellationToken ct = default)
     {
         HabitNode root;
         TemplatePayload payload;
         await using (var db = await dbFactory.CreateDbContextAsync(ct))
         {
-            root = await db.HabitNodes.AsNoTracking().FirstOrDefaultAsync(n => n.Id == nodeId, ct)
-                ?? throw new HabitNodeNotFoundException(nodeId);
-            var children = (await db.HabitNodes.AsNoTracking().Where(n => n.ParentId != null && !n.IsArchived)
-                .OrderBy(n => n.SortOrder).ThenBy(n => n.Name).ToListAsync(ct)).ToLookup(n => n.ParentId!.Value);
-            payload = await DescribeAsync(db, root, children, ct);
+            root = await db.HabitNodes.AsNoTracking().FirstOrDefaultAsync(n => n.Id == nodeId, ct) ?? throw new HabitNodeNotFoundException(nodeId);
+            payload = await (await Composition.LoadAsync(db, root, ct)).DescribeAsync(ct);
         }
-        return await CreateAsync(new HabitTemplate
-        {
-            Name = root.Name,
-            Description = root.Description,
-            PayloadJson = JsonSerializer.Serialize(payload, s_writeOptions),
-        }, ct);
+        return await CreateAsync(new HabitTemplate { Name = root.Name, Description = root.Description, PayloadJson = TemplatePayloadJson.Write(payload) }, ct);
     }
 
-    private static async Task<TemplatePayload> DescribeAsync(
-        RecordumDbContext db, HabitNode node, ILookup<Guid, HabitNode> childrenOf, CancellationToken ct)
+    /// <summary>Un nodo con tutto quello che ha sotto, letto in poche domande al database.</summary>
+    private sealed class Composition
     {
-        var prefs = HabitUiPrefsJson.Deserialize(node.UiPrefsJson);
-        var payload = new TemplatePayload
+        private readonly RecordumDbContext _db;
+        private readonly HabitNode _root;
+        private readonly ILookup<Guid, HabitNode> _children;
+        private readonly Dictionary<Guid, TemplateBlock> _blocks = [];
+        private readonly HashSet<Guid> _usedUnits = [], _usedScales = [];
+        private ContentRows _rows = null!;
+        private Dictionary<Guid, HabitConfig> _configs = null!;
+        private ILookup<Guid, Goal> _goals = null!;
+        private Dictionary<Guid, UnitOfMeasure> _units = null!;
+        private Dictionary<Guid, ScaleTemplate> _scales = null!;
+
+        private Composition(RecordumDbContext db, HabitNode root, ILookup<Guid, HabitNode> children) => (_db, _root, _children) = (db, root, children);
+
+        public static async Task<Composition> LoadAsync(RecordumDbContext db, HabitNode root, CancellationToken ct)
         {
-            Node = new NodePayload
+            var children = (await db.HabitNodes.AsNoTracking().Where(n => n.ParentId != null && !n.IsArchived).OrderBy(n => n.SortOrder).ThenBy(n => n.Name).ToListAsync(ct)).ToLookup(n => n.ParentId!.Value);
+            return new Composition(db, root, children);
+        }
+
+        public async Task<TemplatePayload> DescribeAsync(CancellationToken ct)
+        {
+            List<Guid> ids = [.. Tree(_root).Select(n => n.Id)];
+            _rows = await ContentRows.LoadAsync(_db, ids, ct);
+            _configs = await _db.HabitConfigs.AsNoTracking().Where(c => ids.Contains(c.HabitNodeId)).ToDictionaryAsync(c => c.HabitNodeId, ct);
+            _goals = (await _db.Goals.AsNoTracking().Where(g => ids.Contains(g.HabitNodeId) && !g.IsClosed && g.PeriodType != GoalPeriodType.Fixed).OrderBy(g => g.CreatedAt).ToListAsync(ct)).ToLookup(g => g.HabitNodeId);
+            _units = await _db.UnitsOfMeasure.AsNoTracking().ToDictionaryAsync(u => u.Id, ct);
+            _scales = await _db.ScaleTemplates.AsNoTracking().Include(s => s.Anchors).ToDictionaryAsync(s => s.Id, ct);
+
+            var node = Describe(_root);
+            return new TemplatePayload
+            {
+                Node = node,
+                Blocks = [.. _blocks.Values],
+                Units = [.. _usedUnits.Select(id => _units[id]).Where(u => !u.IsOfficial).Select(u => new TemplateUnit(u.Code, u.Name, u.Symbol, u.Nature))],
+                Scales = [.. _usedScales.Select(id => _scales[id]).Where(s => !s.IsOfficial).Select(s =>
+                    new TemplateScale(s.Code, s.Name, s.MinValue, s.MaxValue, s.Precision, [.. s.Anchors.OrderBy(a => a.Value).Select(a => new TemplateAnchor(a.Value, a.Label))]))],
+            };
+        }
+
+        private IEnumerable<HabitNode> Tree(HabitNode node) => _children[node.Id].SelectMany(Tree).Prepend(node);
+
+        private TemplateNode Describe(HabitNode node)
+        {
+            var group = node.NodeType == NodeType.Group;
+            var content = _rows.Now(node.Id);
+            foreach (var block in content.Blocks) _blocks.TryAdd(block.Id, TemplateBlock.Of(block, UnitCode, ScaleCode));
+            var prefs = HabitUiPrefsJson.Deserialize(node.UiPrefsJson) with { OpenColumns = null };
+            return new TemplateNode
             {
                 Name = node.Name,
-                Description = node.Description,
-                NodeType = node.NodeType.ToString(),
-                HabitType = node.HabitType?.ToString(),
+                Description = node == _root ? null : node.Description,
                 Color = node.Color,
                 Icon = node.Icon,
-                ResetTime = node.ResetTime?.ToString(ResetTimeFormat, CultureInfo.InvariantCulture),
-            },
-            // Le colonne aperte non sono composizione: sono come si è lasciata la schermata.
-            UiPrefs = prefs is { JournalGesture: null, KeyFigure: null, Strip: null }
-                ? null
-                : new UiPrefsPayload
-                {
-                    JournalGesture = prefs.JournalGesture?.ToString(),
-                    KeyFigure = prefs.KeyFigure,
-                    Strip = prefs.Strip?.ToString(),
-                },
+                ResetTime = node.ResetTime,
+                Elements = [.. content.Loose.Select(e => TemplateElement.Of(e, UnitCode, ScaleCode))],
+                Blocks = [.. content.Blocks.Select(b => new TemplateBlockUse(b.Id, b.SortOrder))],
+                Rules = !group && _configs.TryGetValue(node.Id, out var config) ? TemplateRules.Of(config) : null,
+                Prefs = prefs == new HabitUiPrefs() ? null : prefs,
+                Goal = _goals[node.Id].FirstOrDefault(g => content.Has(g.ElementId, g.BlockId)) is { } goal ? Describe(node, goal) : null,
+                Children = group ? [.. _children[node.Id].Select(Describe)] : null,
+            };
+        }
+
+        private TemplateGoal Describe(HabitNode node, Goal goal) => new()
+        {
+            Name = goal.Name == node.Name ? null : goal.Name,
+            Target = goal.TargetValue,
+            Period = goal.PeriodType,
+            RollingDays = goal.RollingDays,
+            ElementId = goal.ElementId,
+            BlockId = goal.BlockId,
+            Required = goal.RequiredCount,
+            Habits = GroupGoalRule.ReadHabits(goal.CountedHabitsJson) is { } chosen
+                ? [.. Tree(node).Where(n => n.NodeType == NodeType.Habit).Index().Where(x => chosen.Contains(x.Item.Id)).Select(x => x.Index)]
+                : null,
         };
 
-        var views = await OldViews.LoadAsync(db, [node.Id], ct);
-        var (view, metrics) = (views.Of(node.Id), views.Fields(node.Id).ToList());
-        if (metrics.Count > 0)
+        private string UnitCode(Guid id)
         {
-            var scaleIds = metrics.Select(m => m.ScaleTemplateId).OfType<Guid>().ToList();
-            var scales = await db.ScaleTemplates.AsNoTracking().Include(s => s.Anchors).Where(s => scaleIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
-            ScaleTemplate? ScaleOf(Guid? id) => id is { } found ? scales.GetValueOrDefault(found) : null;
-            payload.Metrics = [.. metrics.Select(m => new MetricPayload
-            {
-                Name = m.Name, Type = m.Type.ToString(), Unit = m.UnitOfMeasure?.Code, ScaleCode = ScaleOf(m.ScaleTemplateId)?.Code,
-            })];
-            // Unità e scale di Recordum ci sono in ogni archivio; quelle dell'utente viaggiano col modello.
-            payload.Units = [.. metrics.Select(m => m.UnitOfMeasure).OfType<UnitOfMeasure>().Where(u => !u.IsOfficial).DistinctBy(u => u.Id)
-                .Select(u => new UnitDefPayload { Code = u.Code, Name = u.Name, Symbol = u.Symbol })];
-            payload.Scales = [.. metrics.Select(m => ScaleOf(m.ScaleTemplateId)).OfType<ScaleTemplate>().Where(s => !s.IsOfficial).DistinctBy(s => s.Id)
-                .Select(s => new ScaleDefPayload
-                {
-                    Code = s.Code, Name = s.Name, MinValue = s.MinValue, MaxValue = s.MaxValue, Precision = s.Precision.ToString(),
-                    Anchors = [.. s.Anchors.OrderBy(a => a.Value).Select(a => new AnchorPayload { Value = a.Value, Label = a.Label })],
-                })];
+            _usedUnits.Add(id);
+            return _units[id].Code;
         }
 
-        if (view is { HasTimer: true, Mode: TimerMode.Session })
-            payload.Segments = [.. view.Segments.Select(s => new SegmentPayload { Name = s.Name, SortOrder = s.SortOrder })];
-
-        var goal = await db.Goals.AsNoTracking()
-            .Where(g => g.HabitNodeId == node.Id && !g.IsClosed && g.PeriodType != GoalPeriodType.Fixed)
-            .OrderBy(g => g.CreatedAt).FirstOrDefaultAsync(ct);
-        if (goal is not null)
-            payload.Goal = new GoalPayload
-            {
-                Name = goal.Name == node.Name ? null : goal.Name,
-                Target = goal.TargetValue,
-                PeriodType = goal.PeriodType.ToString(),
-                RollingDays = goal.RollingDays,
-                Metric = goal.ElementId is { } id ? metrics.FindIndex(m => m.Id == id) : GoalPayload.NoMetric,
-                Required = goal.RequiredCount,
-                Habits = GroupGoalRule.ReadHabits(goal.CountedHabitsJson) is { } chosen
-                    ? [.. HabitsUnder(node.Id, childrenOf).Select((habit, place) => (habit, place)).Where(x => chosen.Contains(x.habit)).Select(x => x.place)]
-                    : null,
-            };
-
-        if (node.NodeType == NodeType.Group)
+        private string ScaleCode(Guid id)
         {
-            payload.Children = [];
-            foreach (var child in childrenOf[node.Id]) payload.Children.Add(await DescribeAsync(db, child, childrenOf, ct));
+            _usedScales.Add(id);
+            return _scales[id].Code;
         }
-        else if (HabitConfigService.Compose(await db.HabitConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.HabitNodeId == node.Id, ct), view, node.Id) is { } config)
-        {
-            payload.Config = Describe(config);
-        }
-        return payload;
     }
-
-    /// <summary>Le abitudini nell'ordine in cui il modello le farà nascere.</summary>
-    private static IEnumerable<Guid> HabitsUnder(Guid groupId, ILookup<Guid, HabitNode> childrenOf)
-        => childrenOf[groupId].SelectMany(c => c.NodeType == NodeType.Group ? HabitsUnder(c.Id, childrenOf) : [c.Id]);
-
-    private static ConfigPayload Describe(Recordum.Core.Bridge.HabitConfig c) => new()
-    {
-        ScheduleType = c.ScheduleType.ToString(),
-        ScheduleDaysJson = c.ScheduleDaysJson,
-        ScheduleWeeklyTarget = c.ScheduleWeeklyTarget,
-        ScheduleEveryXDays = c.ScheduleEveryXDays,
-        ScheduleMonthlyDaysJson = c.ScheduleMonthlyDaysJson,
-        StreakMode = c.StreakMode.ToString(),
-        StreakRecovery = c.StreakRecovery.ToString(),
-        StreakToleranceMinutes = c.StreakToleranceMinutes,
-        HasIntegratedTimer = c.HasIntegratedTimer ? true : null,
-        TimerMode = c.HasIntegratedTimer ? c.TimerMode?.ToString() : null,
-        NoteMarkerColor = c.NoteMarkerColor,
-        QuickComplete = c.QuickComplete ? true : null,
-        Repeatable = c.Repeatable ? true : null,
-        SeriesLabels = string.IsNullOrWhiteSpace(c.SeriesLabelsJson) ? null : JsonSerializer.Deserialize<List<string>>(c.SeriesLabelsJson),
-    };
 }

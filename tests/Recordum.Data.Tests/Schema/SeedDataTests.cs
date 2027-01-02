@@ -150,47 +150,6 @@ public sealed class SeedDataTests : IClassFixture<SchemaFixture>
         Assert.Equal(7, ctx.ScaleAnchors.Select(a => a.ScaleTemplateId).Distinct().Count());
     }
 
-    /// <summary>«2 litri» senza un periodo: raggiunto il primo giorno e poi per sempre.</summary>
-    [Fact]
-    public void The_water_template_asks_for_two_litres_a_day()
-    {
-        using var ctx = _fixture.CreateContext();
-        using var payload = System.Text.Json.JsonDocument.Parse(ctx.HabitTemplates.Single(t => t.Name == "Water intake").PayloadJson!);
-        var goal = payload.RootElement.GetProperty("goal");
-
-        Assert.Equal(("Rolling", 1, 2m), (goal.GetProperty("period_type").GetString(), goal.GetProperty("rolling_days").GetInt32(), goal.GetProperty("target").GetDecimal()));
-    }
-
-    [Fact]
-    public void No_official_journal_template_declares_metrics()
-    {
-        // Un habit Journal si registra scrivendo: non ha nessun modulo metriche. Un template
-        // journal che dichiara metriche promette un inserimento che il tipo non sa offrire
-        // (principio 8). Gemello del guard sulle durate senza unita' introdotto con R7.
-        using var ctx = _fixture.CreateContext();
-        foreach (var t in ctx.HabitTemplates.Where(t => t.IsOfficial).ToList())
-        {
-            using var doc = System.Text.Json.JsonDocument.Parse(t.PayloadJson);
-            var root = doc.RootElement;
-            if (!root.TryGetProperty("node", out var node)) continue;
-            if (!node.TryGetProperty("habit_type", out var ht) || ht.GetString() != "Journal") continue;
-            var hasMetrics = root.TryGetProperty("metrics", out var metrics)
-                && metrics.ValueKind == System.Text.Json.JsonValueKind.Array
-                && metrics.GetArrayLength() > 0;
-            Assert.False(hasMetrics, $"Template '{t.Name}' e' un Journal ma dichiara metriche.");
-        }
-    }
-
-    [Fact]
-    public void Food_diary_template_ships_the_quick_note_gesture()
-    {
-        using var ctx = _fixture.CreateContext();
-        var t = ctx.HabitTemplates.Single(x => x.Name == "Food diary");
-        using var doc = System.Text.Json.JsonDocument.Parse(t.PayloadJson);
-        var gesture = doc.RootElement.GetProperty("ui_prefs").GetProperty("journal_gesture").GetString();
-        Assert.Equal("QuickNote", gesture);
-    }
-
     [Fact]
     public void AppSetting_all_required_keys_exist()
     {

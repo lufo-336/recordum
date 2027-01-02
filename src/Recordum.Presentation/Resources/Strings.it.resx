@@ -2121,17 +2121,11 @@ Dettagli: {0}</value>
   <data name="Template.Text.FoodDiary" xml:space="preserve">
     <value>Diario del cibo</value>
   </data>
-  <data name="Template.Text.Duration" xml:space="preserve">
-    <value>Durata</value>
-  </data>
   <data name="Template.Text.Reps" xml:space="preserve">
     <value>Ripetizioni</value>
   </data>
   <data name="Template.Text.Weight" xml:space="preserve">
     <value>Peso</value>
-  </data>
-  <data name="Template.Text.Amount" xml:space="preserve">
-    <value>Quantità</value>
   </data>
   <data name="Template.Text.HoursSlept" xml:space="preserve">
     <value>Ore dormite</value>
@@ -2318,9 +2312,6 @@ Dettagli: {0}</value>
   </data>
   <data name="HabitBuilder.Blocked.Tolerance" xml:space="preserve">
     <value>La tolleranza dei giorni di fila va da 1 a 1440 minuti.</value>
-  </data>
-  <data name="HabitBuilder.Blocked.Rest" xml:space="preserve">
-    <value>Il riposo deve durare più di zero secondi.</value>
   </data>
   <data name="HabitBuilder.Blocked.Schedule" xml:space="preserve">
     <value>Completa il programma: i giorni, o quante volte.</value>
@@ -4631,5 +4622,20 @@ Dettagli: {0}</value>
   </data>
   <data name="Sync.Status.Problem.OlderFormat" xml:space="preserve">
     <value>Il file di {0} è di una versione di prova: aggiorna Recordum su quel dispositivo.</value>
+  </data>
+  <data name="Template.Text.Round" xml:space="preserve">
+    <value>Giro</value>
+  </data>
+  <data name="Template.Text.Sets" xml:space="preserve">
+    <value>Serie</value>
+  </data>
+  <data name="Template.Text.Water" xml:space="preserve">
+    <value>Acqua</value>
+  </data>
+  <data name="Template.Text.Entry" xml:space="preserve">
+    <value>Voce di oggi</value>
+  </data>
+  <data name="Template.Text.Meal" xml:space="preserve">
+    <value>Pasto</value>
   </data>
 </root>

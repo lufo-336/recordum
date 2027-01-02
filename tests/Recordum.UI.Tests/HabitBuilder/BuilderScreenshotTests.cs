@@ -237,6 +237,26 @@ public class BuilderScreenshotTests(ITestOutputHelper output)
 
     // ---- Onda 3a Task 7: il creatore caricato da un modello ufficiale, in italiano --------------------------------
 
+    /// <summary>Il blocco «Serie» qui non ha un posto: lo dicono l'anteprima, che ne chiede i campi, e la riga «Dal modello arrivano anche».</summary>
+    [AvaloniaFact]
+    public async Task A_template_with_two_blocks_shows_what_it_brings()
+    {
+        using var culture = TestCulture.Pin();
+        var (scope, vm, view, w) = await OpenFramedAsync("Light", 1100, 1100);
+        try
+        {
+            await vm.LoadTemplateAsync(Guid.Parse("00000003-0000-0000-0000-000000000002"));   // Workout log
+            Settle();
+            output.WriteLine(ScreenshotProbeTests.Capture(w, "builder-from-blocks-template-light"));
+
+            var line = BuilderBlocksTests.Named<TextBlock>(view, "BroughtByTemplate");
+            (line.IsEffectivelyVisible, line.Text).Should().Be((true, "Dal modello arrivano anche: Serie. Si cambiano in Configura."));
+            view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).Should().Contain("Ripetizioni", "l'anteprima chiede anche i campi del blocco");
+            vm.SessionBrick.Segments.Select(s => s.Name).Should().Equal("Lavoro", "Riposo");
+        }
+        finally { w.Close(); scope.Dispose(); }
+    }
+
     [AvaloniaFact]
     public async Task The_creator_loaded_from_the_sleep_template_speaks_italian()
     {

@@ -2,22 +2,9 @@ using Recordum.Core.Enums;
 
 namespace Recordum.Core.Composition;
 
-/// <summary>Grammatica pura mattoni→tipo + guardrail (spec §3). Zero dipendenze UI/EF.</summary>
+/// <summary>Che cosa si può aggiungere a una composizione del creatore di oggi. Il tipo che ne esce lo dice il contenuto (<see cref="Bridge.OldComposition.TypeOf"/>).</summary>
 public static class HabitCompositionRules
 {
-    public static HabitType ResolveType(HabitComposition c)
-    {
-        ArgumentNullException.ThrowIfNull(c);
-        if (c.Fields.Contains(FieldNature.Text)) return HabitType.Journal;            // #1
-        if (c.Abstinence) return HabitType.Resistance;                                 // #2
-        bool hasMeasured = c.Fields.Any(f => f is FieldNature.Quantity or FieldNature.Time);
-        bool hasScale = c.Fields.Contains(FieldNature.Scale);
-        bool counts = c.CountsOccurrences || c.Sessions;
-        if (hasScale && !hasMeasured && !counts) return HabitType.State;               // #3
-        if (counts || hasMeasured) return HabitType.Counter;                           // #4
-        return HabitType.Action;                                                       // #5
-    }
-
     public static bool CanAddField(HabitComposition c, FieldNature nature)
     {
         ArgumentNullException.ThrowIfNull(c);

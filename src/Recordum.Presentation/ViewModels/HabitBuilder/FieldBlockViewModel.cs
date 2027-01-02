@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Recordum.Core.Content;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
 
@@ -8,7 +9,7 @@ namespace Recordum.Presentation.ViewModels.HabitBuilder;
 /// (unità per Quantity, scala per Scale). Possiede un Id client-side per il MetricDefinition futuro.</summary>
 public sealed partial class FieldBlockViewModel : ObservableObject
 {
-    public Guid Id { get; } = Guid.NewGuid();
+    public Guid Id { get; }
     public FieldNature Nature { get; }
 
     /// <summary>Le unità fra cui questo campo sceglie: tutte, o solo i tempi. Una lista per campo e una casella sola: con due
@@ -34,17 +35,25 @@ public sealed partial class FieldBlockViewModel : ObservableObject
     // «Nessuna unità», la prima voce dell'elenco: non è un'unità.
     partial void OnUnitOfMeasureIdChanged(Guid? value) { if (value == Guid.Empty) UnitOfMeasureId = null; }
 
-    public FieldBlockViewModel(FieldNature nature, string name)
+    /// <summary>Com'era nel modello: porta ciò che qui non si vede (se si conta, di quanto, l'aspetto di un voto) e il suo posto.</summary>
+    public ElementSpec? Brought { get; }
+
+    public FieldBlockViewModel(FieldNature nature, string name, ElementSpec? brought = null)
     {
-        Nature = nature;
-        _name = name;
+        (Nature, _name, Brought, Id) = (nature, name, brought, brought?.Id ?? Guid.NewGuid());
+        if (brought is null) return;
+        (_unitOfMeasureId, _scaleTemplateId, _allowsDecimals) = (brought.UnitId, brought.ScaleId, brought.HasDecimals && brought.UnitId is null);
     }
+
+    /// <summary>Con un'unità i decimali ci sono sempre (2,5 l), tranne in un campo di un modello che non li aveva.</summary>
+    public bool HasDecimals => Nature == FieldNature.Quantity
+        && (UnitOfMeasureId is null ? AllowsDecimals : Brought is null || Brought.UnitId != UnitOfMeasureId || Brought.HasDecimals);
 
     /// <summary>Mappa la nature al MetricType del dominio. Per Quantity: Decimal se c'è un'unità o se
     /// l'utente ha chiesto i decimali, altrimenti Integer.</summary>
     public MetricType MetricType => Nature switch
     {
-        FieldNature.Quantity => UnitOfMeasureId is null && !AllowsDecimals ? MetricType.Integer : MetricType.Decimal,
+        FieldNature.Quantity => HasDecimals ? MetricType.Decimal : MetricType.Integer,
         FieldNature.Time => MetricType.Seconds,
         FieldNature.Scale => MetricType.Integer,
         FieldNature.Text => MetricType.Text,

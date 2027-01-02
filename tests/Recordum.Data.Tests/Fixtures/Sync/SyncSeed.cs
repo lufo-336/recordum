@@ -430,7 +430,7 @@ public static class SyncSeed
             Name = "Custom Erg Template",
             Category = "Endurance",
             Description = "Interval rowing template",
-            PayloadJson = "{\"node\":{\"name\":\"Rowing\"}}",
+            PayloadJson = """{"version":3,"node":{"name":"Rowing","elements":[],"blocks":[]},"blocks":[],"units":[],"scales":[]}""",
             IsOfficial = true,
             CreatedByPluginId = "recordum.plugin.syncseed",
             CreatedAt = t0,

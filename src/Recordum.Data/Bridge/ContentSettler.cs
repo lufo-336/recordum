@@ -128,7 +128,12 @@ internal sealed class ContentSettler
     }
 
     private static bool IsLike(Element element, ElementSpec spec) =>
-        element.Kind == spec.Kind && element.IsCounted == spec.IsCounted && (element.Kind != ElementKind.Time || element.UnitOfMeasureId is null);
+        element.Kind == spec.Kind && element.Kind switch
+        {
+            ElementKind.Time => element.UnitOfMeasureId is null,
+            ElementKind.Quantity => OldComposition.IsTally(element.ToSpec()),   // «Acqua» tolta non torna al posto di «+1»
+            _ => true,
+        };
 
     private HabitNode? Node => _db.HabitNodes.Local.FirstOrDefault(n => n.Id == _habitNodeId);
 
