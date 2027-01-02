@@ -101,7 +101,8 @@ public sealed class HabitTreeQueryService(
         var fieldsByHabit = views.Habits.Select(id => (Key: id, Value: views.Fields(id))).Where(f => f.Value.Count > 0).ToList();
         var primaryMetricByHabit = fieldsByHabit.ToDictionary(f => f.Key, f => f.Value[0]);
         var sessionTimes = views.Habits.SelectMany(views.SessionTimes).ToHashSet();
-        var readIds = primaryMetricByHabit.Values.Select(m => m.Id).Concat(sessionTimes).ToHashSet();
+        var lineage = await ElementLineage.ResolveAsync(db, [.. primaryMetricByHabit.Values.Select(m => m.Id)], ct);
+        var readIds = lineage.Values.SelectMany(ids => ids).Concat(sessionTimes).ToHashSet();
         // Le scale degli Stati (con gli scaglioni): la lettura del nome la fa Presentation (GIO-23).
         var stateScaleIds = primaryMetricByHabit.Values.Where(m => m.ScaleTemplateId != null)
             .Select(m => m.ScaleTemplateId!.Value).Distinct().ToList();
@@ -131,8 +132,8 @@ public sealed class HabitTreeQueryService(
                 cv.ValueSeconds,
             })
             .ToListAsync(ct);
-        // Il tempo di una sessione non è il valore di un campo: fa la durata di oggi.
-        var windowValueRows = readRows.Where(r => !sessionTimes.Contains(r.ElementId)).ToList();
+        // Il tempo di una sessione non è il valore di un campo: fa la durata di oggi. E un blocco può stare in più abitudini: il primo campo di una non è quello dell'altra.
+        var windowValueRows = readRows.Where(r => !sessionTimes.Contains(r.ElementId) && primaryMetricByHabit.TryGetValue(r.HabitNodeId, out var primary) && lineage[primary.Id].Contains(r.ElementId)).ToList();
         var todaySessionSeconds = readRows.Where(r => sessionTimes.Contains(r.ElementId) && IndexOf(r.HabitNodeId, r.CompletedAtMs) == 13)
             .GroupBy(r => r.HabitNodeId).ToDictionary(g => g.Key, g => g.Sum(r => (long)(r.ValueSeconds ?? 0)));
         var todayValueRows = windowValueRows.Where(r => IndexOf(r.HabitNodeId, r.CompletedAtMs) == 13).ToList();

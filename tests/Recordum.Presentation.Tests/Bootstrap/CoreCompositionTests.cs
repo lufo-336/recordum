@@ -66,6 +66,7 @@ public sealed class CoreCompositionTests(ITestOutputHelper output) : IDisposable
     /// <summary>Le schermate nuove le chiederanno direttamente: finché nessuno le usa, una registrazione dimenticata non si vedrebbe.</summary>
     [Theory]
     [InlineData(typeof(IHabitContentService))]
+    [InlineData(typeof(IBlockService))]
     [InlineData(typeof(Recordum.Core.Recordings.IRecordingService))]
     public void The_services_without_a_type_resolve_from_core(Type service)
     {

@@ -12,6 +12,9 @@ public sealed class Block
     /// <summary>Quanti giri di solito; solo con <see cref="BlockRepeat.Usual"/>.</summary>
     public int? RepeatCount { get; set; }
 
+    /// <summary>Il blocco da cui è stato staccato: dentro l'abitudine i loro giri sono una storia sola.</summary>
+    public Guid? OriginBlockId { get; set; }
+
     /// <summary>Quando è stato tolto da «I miei blocchi»: non si aggiunge più, ma le sue registrazioni restano nei totali.</summary>
     public DateTime? RemovedAt { get; set; }
 

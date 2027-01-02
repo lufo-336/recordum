@@ -55,6 +55,7 @@ namespace Recordum.Data.Migrations
                     name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
                     repeat_kind = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
                     repeat_count = table.Column<int>(type: "INTEGER", nullable: true),
+                    origin_block_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     removed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
                     updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
                 },
@@ -62,6 +63,12 @@ namespace Recordum.Data.Migrations
                 {
                     table.PrimaryKey("pk_blocks", x => x.id);
                     table.CheckConstraint("ck_block_repeat", "(repeat_kind = 'Usual' AND repeat_count IS NOT NULL AND repeat_count >= 1) OR (repeat_kind IN ('Once','Free') AND repeat_count IS NULL)");
+                    table.ForeignKey(
+                        name: "fk_blocks_blocks_origin_block_id",
+                        column: x => x.origin_block_id,
+                        principalTable: "blocks",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.SetNull);
                 });
 
             migrationBuilder.CreateTable(
@@ -1127,6 +1134,11 @@ namespace Recordum.Data.Migrations
                 table: "backup_log",
                 column: "created_at",
                 descending: new bool[0]);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_blocks_origin_block_id",
+                table: "blocks",
+                column: "origin_block_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_chart_series_block_id",

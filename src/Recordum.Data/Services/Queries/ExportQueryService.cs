@@ -115,6 +115,10 @@ public sealed class ExportQueryService(
         // Un campo tolto resta nelle registrazioni che aveva: il file lo dice, la scheda dell'abitudine no.
         var everField = (await metrics.ListByHabitAsync(node.Id, includeRemoved: true, ct).ConfigureAwait(false)).ToList();
         var records = isAbstinence ? [] : await RecordsAsync(node.Id, day, from, request.To, ct).ConfigureAwait(false);
+        // Un campo di un blocco staccato e quello da cui viene sono una misura sola: ciò che si era registrato prima va sotto quello di oggi.
+        var lineage = await LineageAsync([.. fields.Select(f => f.Id)], ct).ConfigureAwait(false);
+        foreach (var value in records.SelectMany(r => r.Values).Where(v => !lineage.ContainsKey(v.MetricDefinitionId)))
+            if (fields.Find(f => lineage[f.Id].Contains(value.MetricDefinitionId)) is { } now) value.MetricDefinitionId = now.Id;
         var rows = Rows(records, everField, SeriesNames(config), shared.Units, day, request.Layout.Notes);
         var periods = isAbstinence ? await PeriodsAsync(node.Id, request, ct).ConfigureAwait(false) : [];
         var done = isAbstinence ? FreeDays.Between(periods, day, from, Min(request.To, today)) : rows.Select(r => r.Day).ToHashSet();
@@ -139,6 +143,12 @@ public sealed class ExportQueryService(
                 .Select(f => Measure(f, rows, shared.Units)).ToList(),
             Periods = periods.Select(Row).ToList(),
         };
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, HashSet<Guid>>> LineageAsync(List<Guid> ids, CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        return await ElementLineage.ResolveAsync(db, ids, ct).ConfigureAwait(false);
     }
 
     private async Task<List<Old.Completion>> RecordsAsync(Guid habitId, DayBoundary day, DateOnly from, DateOnly to, CancellationToken ct)

@@ -277,6 +277,7 @@ public static class SyncCatalog
                 Plain("name"),
                 Plain("repeat_kind"),
                 Plain("repeat_count"),
+                Plain("origin_block_id"),
                 Plain("removed_at"),
                 Plain("updated_at_ms"),
             ],

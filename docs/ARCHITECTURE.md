@@ -139,6 +139,11 @@ row, the calendar, and the Cronologia "records" list all read from these periods
 
 **What a goal or a chart line is about** is one thing: an element (its values), a block (how many rounds) or how many times it was done, each set
 being one as in the calendar (`ck_goal_target`, `ck_chart_series_target`). A chart line without a habit adds up every habit that recorded that element or block.
+
+**A block is one for every habit that uses it** (`IBlockService`): changing it in one changes it in all. Detaching gives this habit a copy whose block and
+elements remember where they come from (`origin_block_id`, `origin_element_id`); `ElementLineage` is the only place that follows those links, so inside the
+habit the old and the new values read as one measure, while the totals of the old block stay as they were. Goals, chart lines and a running timer of that habit
+move to the copy. A block leaves the library only when no habit has it; if something was recorded with it, the row stays.
 `HabitSeriesQueryService` reads both, so a goal, the export and a chart never disagree. Whether the values of an element add up or are
 read one by one comes from its unit (`units_of_measure.nature`).
 

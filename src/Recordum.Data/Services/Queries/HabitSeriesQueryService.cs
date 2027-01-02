@@ -35,7 +35,7 @@ public sealed class HabitSeriesQueryService(
         var values = what switch
         {
             SeriesWhat.Measure or SeriesWhat.Rounds =>
-                (await ReadAsync(records, what, measureId!.Value, ct).ConfigureAwait(false)).Select(v => (v.At, v.Value)),
+                (await ReadAsync(records, what, await LineageAsync(db, what, measureId!.Value, ct).ConfigureAwait(false), ct).ConfigureAwait(false)).Select(v => (v.At, v.Value)),
             // Una sessione segnata senza durata è avvenuta, ma non è durata zero.
             SeriesWhat.Duration => (await DurationsAsync(db, habit, records, ct).ConfigureAwait(false)).OrderBy(c => c.At),
             _ => await TimesAsync(db, habit, records, ct).ConfigureAwait(false),
@@ -54,9 +54,13 @@ public sealed class HabitSeriesQueryService(
         var days = await resetTimes.GetDayBoundariesAsync(habits, ct).ConfigureAwait(false);
         var ranges = days.Values.Select(d => d.RangeOf(first, last)).ToList();
         long startMs = ranges.Min(r => r.From).ToUnixTimeMilliseconds(), endMs = ranges.Max(r => r.ToExclusive).ToUnixTimeMilliseconds();
-        var values = await ReadAsync(records.Where(c => c.CompletedAtMs >= startMs && c.CompletedAtMs < endMs), what, measureId, ct).ConfigureAwait(false);
+        var values = await ReadAsync(records.Where(c => c.CompletedAtMs >= startMs && c.CompletedAtMs < endMs), what, [measureId], ct).ConfigureAwait(false);
         return ByDay(values.Select(v => (Day: days[v.Habit].DayOf(v.At), v.Value)).Where(v => v.Day >= first && v.Day <= last), sums: true);
     }
+
+    /// <summary>Dentro un'abitudine un blocco staccato continua la storia di quello di prima.</summary>
+    private static async Task<HashSet<Guid>> LineageAsync(RecordumDbContext db, SeriesWhat what, Guid id, CancellationToken ct) => (what == SeriesWhat.Rounds
+        ? await ElementLineage.ResolveBlocksAsync(db, [id], ct).ConfigureAwait(false) : await ElementLineage.ResolveAsync(db, [id], ct).ConfigureAwait(false))[id];
 
     private static List<SeriesDay> ByDay(IEnumerable<(DateOnly Day, decimal Value)> values, bool sums) => values.GroupBy(v => v.Day).OrderBy(g => g.Key).Select(g =>
     {
@@ -64,14 +68,14 @@ public sealed class HabitSeriesQueryService(
         return sums ? new SeriesDay(g.Key, list.Count, list.Sum(), list.Max(), list[^1]) : new SeriesDay(g.Key, list.Count, 1, 1, 1);
     }).ToList();
 
-    /// <summary>I valori di un elemento, o uno per ogni giro di un blocco, nell'ordine in cui sono successi.</summary>
-    private static async Task<IEnumerable<(Guid Habit, long At, decimal Value)>> ReadAsync(IQueryable<Completion> records, SeriesWhat what, Guid measureId, CancellationToken ct)
+    /// <summary>I valori di questi elementi, o uno per ogni giro di questi blocchi, nell'ordine in cui sono successi.</summary>
+    private static async Task<IEnumerable<(Guid Habit, long At, decimal Value)>> ReadAsync(IQueryable<Completion> records, SeriesWhat what, HashSet<Guid> measures, CancellationToken ct)
     {
         if (what == SeriesWhat.Rounds)
-            return (await records.SelectMany(c => c.Rounds, (c, r) => new { c.HabitNodeId, c.CompletedAtMs, r.BlockId }).Where(r => r.BlockId == measureId).ToListAsync(ct).ConfigureAwait(false))
+            return (await records.SelectMany(c => c.Rounds, (c, r) => new { c.HabitNodeId, c.CompletedAtMs, r.BlockId }).Where(r => measures.Contains(r.BlockId)).ToListAsync(ct).ConfigureAwait(false))
                 .OrderBy(r => r.CompletedAtMs).Select(r => (r.HabitNodeId, r.CompletedAtMs, 1m));
         return (await records.SelectMany(c => c.Values, (c, v) => new { c.HabitNodeId, c.CompletedAtMs, v.ElementId, Round = (int?)v.CompletionRound!.RoundIndex, v.CompletionRoundId, v.ValueDecimal, v.ValueSeconds })
-                .Where(v => v.ElementId == measureId).ToListAsync(ct).ConfigureAwait(false))
+                .Where(v => measures.Contains(v.ElementId)).ToListAsync(ct).ConfigureAwait(false))
             .OrderBy(v => v.CompletedAtMs).ThenBy(v => v.Round).ThenBy(v => v.CompletionRoundId)
             .Select(v => (v.HabitNodeId, v.CompletedAtMs, Value: v.ValueDecimal ?? (decimal?)v.ValueSeconds))
             .Where(v => v.Value is not null).Select(v => (v.HabitNodeId, v.CompletedAtMs, v.Value!.Value));

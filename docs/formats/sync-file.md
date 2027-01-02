@@ -308,6 +308,7 @@ Elements recorded together and repeated as one: the sets of an exercise, the rou
 | `name` | `string` | Plain | What one repetition is called (e.g. `"Set"`, `"Round"`). |
 | `repeat_kind` | `string` | Plain | `"Once"`, `"Usual"` (a usual number of times) or `"Free"` (as many as it takes). |
 | `repeat_count` | `integer?` | Plain | The usual number of times, at least 1; set only for `Usual`. |
+| `origin_block_id` | `string?` | Plain | The `block` this one was split from: in the habit their rounds read as one history. |
 | `removed_at` | `string?` | Plain | UTC time it was taken out of the library. Its recorded values stay. |
 | `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update. |
 

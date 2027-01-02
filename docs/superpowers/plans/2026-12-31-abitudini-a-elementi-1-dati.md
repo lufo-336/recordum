@@ -464,6 +464,10 @@ quando** il tipo si ricava sempre e i limiti di tempo della Home reggono.
 
 ### Task 16. Le operazioni sui blocchi (prove di Claude, codice di Antigravity)
 
+- [x] Fatto 2027-01-02 (Claude; agy era senza quota): `IBlockService`, `BlockService`, `ElementLineage`, colonna `blocks.origin_block_id` (senza, i giri di un
+  blocco senza elementi perderebbero la storia) — verifica: 38 rotture su 39 viste dalle prove (l'altra non cambia niente), suite intera (restano i 5 rossi che
+  il Mac aveva già). Corretto un difetto: con un blocco in due abitudini, Home sommava i valori di una nell'altra.
+
 **File.** Nuovi: `Core/Abstractions/Services/IBlockService.cs`, `Data/Services/BlockService.cs`, `Data/Services/ElementLineage.cs`. Nessuna schermata:
 le usano i passi 3 e 5.
 
@@ -471,12 +475,12 @@ le usano i passi 3 e 5.
 `ListLibraryAsync → IReadOnlyList<LibraryBlock(BlockSpec, int Habits, bool HasRecords)>`, `RemoveFromLibraryAsync`. `ElementLineage.ResolveAsync(ids)
 → origine per ogni elemento`: l'unico punto che segue `origin_element_id`.
 
-- [ ] Prove rosse: cambiare in uno cambia in tutti; staccare crea blocco ed elementi nuovi, la storia dell'abitudine resta una misura sola (grafico,
+- [x] Prove rosse: cambiare in uno cambia in tutti; staccare crea blocco ed elementi nuovi, la storia dell'abitudine resta una misura sola (grafico,
   obiettivo, Home) e il totale del blocco vecchio resta quello di prima; staccare due volte di fila segue la catena; una catena ad anello (arrivata da
   «Unisci») non gira all'infinito.
-- [ ] Prove rosse: dalla libreria si toglie solo un blocco che non è in nessuna abitudine; con registrazioni resta nei totali e non si può più
+- [x] Prove rosse: dalla libreria si toglie solo un blocco che non è in nessuna abitudine; con registrazioni resta nei totali e non si può più
   aggiungere.
-- [ ] Brief, lettura del diff, `suite.py data`, commit.
+- [x] Brief, lettura del diff, `suite.py data`, commit.
 
 **Finito quando** le regole 2, 3 e 4 del §4.2 hanno ognuna la sua prova.
 

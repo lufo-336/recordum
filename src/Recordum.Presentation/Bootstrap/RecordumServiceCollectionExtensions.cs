@@ -110,6 +110,7 @@ public static class RecordumServiceCollectionExtensions
         services.AddScoped<IGoalService, GoalService>();
         services.AddScoped<IMetricDefinitionService, MetricDefinitionService>();
         services.AddScoped<IHabitContentService, HabitContentService>();
+        services.AddScoped<IBlockService, BlockService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IChartService, ChartService>();
         services.AddScoped<IExportTemplateService, ExportTemplateService>();

@@ -340,8 +340,9 @@ public sealed partial class CompletionService(
         var fromMs = from.ToUnixTimeMilliseconds();
         var toMs = toExclusive.ToUnixTimeMilliseconds();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var measure = (await ElementLineage.ResolveAsync(db, [metricDefinitionId], ct))[metricDefinitionId];
         var rows = await db.CompletionValues.AsNoTracking()
-            .Where(v => v.ElementId == metricDefinitionId
+            .Where(v => measure.Contains(v.ElementId)
                 && v.Completion.HabitNodeId == habitNodeId
                 && v.Completion.CompletedAtMs >= fromMs
                 && v.Completion.CompletedAtMs < toMs)
@@ -376,7 +377,7 @@ public sealed partial class CompletionService(
         if (node is null) return [];
 
         var views = await OldViews.LoadAsync(db, [habitNodeId], ct);
-        var primaryMetricId = views.Fields(habitNodeId) is [var primary, ..] ? primary.Id : (Guid?)null;
+        var primaryMetric = views.Fields(habitNodeId) is [var primary, ..] ? (await ElementLineage.ResolveAsync(db, [primary.Id], ct))[primary.Id] : null;
         var (times, sets) = (views.SessionTimes(habitNodeId), views.SetBlocks(habitNodeId));
 
         var comps = await db.Completions.AsNoTracking()
@@ -404,7 +405,7 @@ public sealed partial class CompletionService(
                 HabitType.Resistance or HabitType.Counter => g.Sum(c => Math.Max(1, c.Rounds)),
                 HabitType.State => g.OrderByDescending(c => c.CompletedAtMs)
                     .SelectMany(c => c.Values)
-                    .Where(v => primaryMetricId == null || v.ElementId == primaryMetricId.Value)
+                    .Where(v => primaryMetric == null || primaryMetric.Contains(v.ElementId))
                     .Select(v => v.Numeric)
                     .DefaultIfEmpty(0m)
                     .First(),

@@ -388,6 +388,10 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("name");
 
+                    b.Property<Guid?>("OriginBlockId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("origin_block_id");
+
                     b.Property<DateTime?>("RemovedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("removed_at");
@@ -408,6 +412,9 @@ namespace Recordum.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_blocks");
+
+                    b.HasIndex("OriginBlockId")
+                        .HasDatabaseName("ix_blocks_origin_block_id");
 
                     b.ToTable("blocks", null, t =>
                         {
@@ -2872,6 +2879,15 @@ namespace Recordum.Data.Migrations
                     b.Navigation("Element");
 
                     b.Navigation("HabitNode");
+                });
+
+            modelBuilder.Entity("Recordum.Core.Models.Block", b =>
+                {
+                    b.HasOne("Recordum.Core.Models.Block", null)
+                        .WithMany()
+                        .HasForeignKey("OriginBlockId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_blocks_blocks_origin_block_id");
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.ChartSeries", b =>

@@ -60,6 +60,13 @@ internal static class ElementRemoval
         db.Blocks.Remove(link.Block);
     }
 
+    /// <summary>Qualcosa parla del blocco o di un suo elemento, o un altro dispositivo potrebbe averlo usato: cancellarlo romperebbe un totale.</summary>
+    public static async Task<bool> IsMentionedAsync(RecordumDbContext db, Guid blockId, CancellationToken ct) =>
+        await db.CompletionRounds.AnyAsync(r => r.BlockId == blockId, ct)
+        || await db.Goals.AnyAsync(g => g.BlockId == blockId || g.Element!.BlockId == blockId, ct)
+        || await db.ChartSeries.AnyAsync(s => s.BlockId == blockId || s.Element!.BlockId == blockId, ct)
+        || await JoinedAsync(db, ct);
+
     private static void Close(IEnumerable<Goal> goals, IClock clock)
     {
         foreach (var goal in goals.Where(g => !g.IsClosed)) (goal.IsClosed, goal.ClosedAt) = (true, clock.UtcNow.UtcDateTime);

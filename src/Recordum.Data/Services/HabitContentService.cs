@@ -86,8 +86,9 @@ public sealed class HabitContentService(IDbContextFactory<RecordumDbContext> dbF
         if (element.ScaleTemplateId is not { } scaleId || scaleId == scaleBefore) return;
         var scale = await db.ScaleTemplates.AsNoTracking().FirstOrDefaultAsync(s => s.Id == scaleId, ct)
             ?? throw new InvalidOperationException("scale-missing");
+        var (measure, habits) = ((await ElementLineage.ResolveAsync(db, [element.Id], ct))[element.Id], db.HabitsOf(db.Elements.Where(e => e.Id == element.Id)));
         var values = await db.CompletionValues
-            .Where(v => v.ElementId == element.Id && v.ValueDecimal != null)
+            .Where(v => (v.ElementId == element.Id || (measure.Contains(v.ElementId) && habits.Contains(v.Completion.HabitNodeId))) && v.ValueDecimal != null)
             .Select(v => v.ValueDecimal!.Value).ToListAsync(ct);
         if (ScaleTemplateService.Recorded(values) is { } r)
             ScaleTemplateService.ThrowIfRecordedOutside(scale.MinValue, scale.MaxValue, scale.Precision, r.Min, r.Max, r.HasDecimals);

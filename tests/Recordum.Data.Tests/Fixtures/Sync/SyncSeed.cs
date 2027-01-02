@@ -24,6 +24,7 @@ public static class SyncSeed
     public static readonly Guid ElementId = new("ABCDEF01-0000-0000-0000-000000000008");
     public static readonly Guid QuantityElementId = new("ABCDEF01-0000-0000-0000-000000000108");
     public static readonly Guid BlockId = new("ABCDEF01-0000-0000-0000-000000000009");
+    public static readonly Guid FirstBlockId = new("ABCDEF01-0000-0000-0000-000000000209");
     public static readonly Guid TimeElementId = new("ABCDEF01-0000-0000-0000-000000000109");
     public static readonly Guid GoalId = new("ABCDEF01-0000-0000-0000-000000000010");
     public static readonly Guid BlockGoalId = new("ABCDEF01-0000-0000-0000-000000000110");
@@ -251,12 +252,14 @@ public static class SyncSeed
         });
 
         // 10. block e habit_block, con un intervallo dentro
+        db.Blocks.Add(new Block { Id = FirstBlockId, Name = "First Sprint", RepeatKind = BlockRepeat.Free, UpdatedAtMs = t1Ms });
         db.Blocks.Add(new Block
         {
             Id = BlockId,
             Name = "Sprint",
             RepeatKind = BlockRepeat.Usual,
             RepeatCount = 4,
+            OriginBlockId = FirstBlockId,
             RemovedAt = t1,
             UpdatedAtMs = t1Ms,
         });
