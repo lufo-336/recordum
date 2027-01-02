@@ -1,5 +1,6 @@
 using Recordum.Core.Abstractions.Services;
 using Recordum.Core.Models;
+using Recordum.Core.Time;
 
 namespace Recordum.Presentation.Tests.Fixtures;
 
@@ -7,6 +8,20 @@ public sealed class FakeGoalService : IGoalService
 {
     public Dictionary<Guid, Goal> Store { get; } = new();
     public Exception? NextException { get; set; }
+
+    /// <summary>Da dove si conta quanto si è fatto; senza, sempre zero.</summary>
+    public FakeCompletionService? Records { get; set; }
+    public DayBoundary Day { get; set; } = DayBoundary.Utc;
+
+    /// <summary>Come il servizio vero, che però i giri di un blocco li conta nel database (<c>GoalsAndLinesTests</c>).</summary>
+    public async ValueTask<decimal> ProgressAsync(Goal goal, DateOnly first, DateOnly last, CancellationToken ct = default)
+    {
+        if (Records is null) return 0m;
+        var (from, toExclusive) = Day.RangeOf(first, last);
+        var list = await Records.ListByHabitAsync(goal.HabitNodeId, from, toExclusive.AddMilliseconds(-1), take: null, ct);
+        return goal.ElementId is not { } element ? list.Count
+            : list.SelectMany(c => c.Values).Where(v => v.MetricDefinitionId == element).Sum(v => v.ValueDecimal ?? (decimal?)v.ValueInteger ?? (decimal?)v.ValueSeconds ?? 0m);
+    }
 
     /// <summary>Le scritture dell'obiettivo aspettano qui: per provare che cosa succede fra un gesto e il suo salvataggio.</summary>
     public Task Gate { get; set; } = Task.CompletedTask;

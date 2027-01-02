@@ -74,7 +74,7 @@ public sealed class ChartMeasuresTests : IDisposable
     [Fact]
     public void Each_one_has_a_key_that_survives_a_rename()
     {
-        Of(HabitType.Counter, null, Field("Spesa", MetricType.Decimal, "euro")).Select(m => m.Key).Should().Equal("sum", "mean", "times");
+        Of(HabitType.Counter, null, Field("Spesa", MetricType.Decimal, "euro")).Select(m => m.Key).Should().Equal("sum", "times");
         Of(HabitType.Counter, Timed).Select(m => m.Key).Should().Equal("duration", "times");
         Of(HabitType.Action, null).Select(m => m.Key).Should().Equal("days");
     }
@@ -87,8 +87,7 @@ public sealed class ChartMeasuresTests : IDisposable
         One("Corsa", "km").Yardstick.Should().NotBe(One("Peso", "kg").Yardstick);
         One("Sonno", "minutes").Yardstick.Should().Be(Of(HabitType.Counter, Timed)[0].Yardstick, "un tempo è un tempo");
         One("Sonno", "minutes").Axis(SeriesSpan.Day).Label.Should().Be("tempo al giorno");
-        var spend = Of(HabitType.Counter, null, Field("Spesa", MetricType.Decimal, "euro"));
-        spend[0].Yardstick.Should().NotBe(spend[1].Yardstick, "quanto in un giorno e quanto per volta non si confrontano");
+        One("Corsa", "km").Yardstick.Should().NotBe(Of(HabitType.State, null, Field("Da casa", MetricType.Decimal, "km"))[0].Yardstick, "quanto in un giorno e quanto per volta non si confrontano");
     }
 
     [Fact]

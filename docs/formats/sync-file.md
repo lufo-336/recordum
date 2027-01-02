@@ -173,6 +173,7 @@ Table: `units_of_measure` · Key: `id` · Natural key: `code`.
 | `code` | `string` | Plain | Unique machine-readable unit code (natural key). |
 | `name` | `string` | Plain | Display name of the unit. |
 | `symbol` | `string?` | Plain | Short unit symbol (e.g. `"km"`, `"kg"`). |
+| `nature` | `string` | Plain | What its values say together (`"Adds"`, `"Reads"`): added up, or read one by one. |
 | `is_official` | `boolean` | Plain | `true` for built-in units, `false` for user-created units. |
 | `created_at` | `string` | Plain | UTC creation timestamp. |
 | `updated_at_ms` | `integer` | Plain | Unix epoch milliseconds of last update. |
@@ -356,7 +357,8 @@ Table: `goals` · Key: `id`.
 |---|---|---|---|
 | `id` | `string` | Plain | GUID primary key. |
 | `habit_node_id` | `string` | Plain | Foreign key to `habit_node.id`. |
-| `element_id` | `string?` | Plain | Optional foreign key to `element.id`. |
+| `element_id` | `string?` | Plain | Foreign key to `element.id`: its values are added up. |
+| `block_id` | `string?` | Plain | Foreign key to `block.id`: its rounds are counted. Never together with `element_id`; with neither, the goal is about how many times the habit was done. |
 | `name` | `string` | Plain | Goal title. |
 | `target_value` | `string` | Plain | Exact decimal target value serialized as string. |
 | `period_type` | `string` | Plain | Period enum (`"Fixed"`, `"Rolling"`, `"Open"`). |
@@ -591,8 +593,9 @@ Table: `chart_series` · Key: `id`.
 |---|---|---|---|
 | `id` | `string` | Plain | GUID primary key. |
 | `chart_id` | `string` | Plain | Foreign key to `chart.id`. |
-| `habit_node_id` | `string` | Plain | Foreign key to `habit_node.id`. |
-| `element_id` | `string?` | Plain | Optional foreign key to `element.id`. |
+| `habit_node_id` | `string?` | Plain | Foreign key to `habit_node.id`. Null = every habit where the element or the block was recorded, added up. |
+| `element_id` | `string?` | Plain | Foreign key to `element.id`. |
+| `block_id` | `string?` | Plain | Foreign key to `block.id`: its rounds are counted. Never together with `element_id`; with neither, `habit_node_id` is required and the line is about the habit itself (days, times or duration). |
 | `label` | `string?` | Plain | Optional series legend label. |
 | `color` | `string?` | Plain | Optional series hex color (`#RRGGBB`). |
 | `sort_order` | `integer` | Plain | Display order within the chart. |

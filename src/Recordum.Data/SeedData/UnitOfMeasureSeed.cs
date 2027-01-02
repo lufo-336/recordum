@@ -1,4 +1,5 @@
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 
 namespace Recordum.Data.SeedData;
 
@@ -39,6 +40,7 @@ public static class UnitOfMeasureSeed
             Code = "kg",
             Name = "Kilogram",
             Symbol = "kg",
+            Nature = MeasureNature.Reads,
             IsOfficial = true,
             CreatedAt = SeedDate,
             UpdatedAtMs = SeedDateMs,

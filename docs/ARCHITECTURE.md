@@ -137,6 +137,11 @@ The current state is *derived*: an open period ⇒ *Abstaining*; the most recent
 *Relapsed*; none ⇒ *NotStarted*. The streak engine, the quick-add (with its live stopwatch), the Home
 row, the calendar, and the Cronologia "records" list all read from these periods.
 
+**What a goal or a chart line is about** is one thing: an element (its values), a block (how many rounds) or how many times it was done, each set
+being one as in the calendar (`ck_goal_target`, `ck_chart_series_target`). A chart line without a habit adds up every habit that recorded that element or block.
+`HabitSeriesQueryService` reads both, so a goal, the export and a chart never disagree. Whether the values of an element add up or are
+read one by one comes from its unit (`units_of_measure.nature`).
+
 Other domain concepts to know: **config versioning** (every `HabitConfig` change snapshots into
 `HabitConfigHistory`), the **`reset_time` cascade** (a habit's streak day-boundary falls back through
 ancestor groups to a global default), and **scales** (`scale_anchors` is the only source of the names on a

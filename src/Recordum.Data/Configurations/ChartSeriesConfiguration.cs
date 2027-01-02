@@ -27,6 +27,18 @@ public sealed class ChartSeriesConfiguration : IEntityTypeConfiguration<ChartSer
             .HasForeignKey(s => s.ElementId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(s => s.Block)
+            .WithMany()
+            .HasForeignKey(s => s.BlockId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(s => new { s.ChartId, s.SortOrder });
+
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_chart_series_target", "element_id IS NULL OR block_id IS NULL");
+            // In tutte le abitudini ci può stare un elemento o un blocco, non «le registrazioni».
+            t.HasCheckConstraint("ck_chart_series_everywhere", "habit_node_id IS NOT NULL OR element_id IS NOT NULL OR block_id IS NOT NULL");
+        });
     }
 }

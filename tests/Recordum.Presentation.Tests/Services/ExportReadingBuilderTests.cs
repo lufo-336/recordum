@@ -215,15 +215,14 @@ public sealed class ExportReadingBuilderTests : IDisposable
     }
 
     [Fact]
-    public void A_unit_of_the_user_tells_both_the_total_and_the_range()
+    public void A_unit_of_the_user_adds_up()
     {
-        // Di «€» conta la somma, di «battiti» la media: l'app non lo sa, e non sceglie per lui.
         var euros = Measure("Spesa", MetricType.Decimal, null, 5, 40) with { UnitId = s_euro.Id, Unit = "euro" };
         var spent = Habit("Spese", HabitType.Counter, new ExportSummary(0, 0, 2, null, null) { DaysDone = 2 }) with
         {
             Measures = [euros], Completions = [Row(At(12, 20), Value(euros, 5)), Row(At(12, 21), Value(euros, 40))],
         };
-        Facts(Read(spent).Habits[0]).Should().Be("In tutto: 45 € | Media al giorno: 1,5 € | Media: 22,5 € | Minimo e massimo: da 5 € a 40 € | Giorni fatti: 2");
+        Facts(Read(spent).Habits[0]).Should().Be("In tutto: 45 € | Media al giorno: 1,5 € | Giorni fatti: 2");
     }
 
     [Fact]

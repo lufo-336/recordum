@@ -11,7 +11,7 @@ using Recordum.Data;
 namespace Recordum.Data.Migrations
 {
     [DbContext(typeof(RecordumDbContext))]
-    [Migration("20270102030428_InitialSchema")]
+    [Migration("20270102032912_InitialSchema")]
     partial class InitialSchema
     {
         /// <inheritdoc />
@@ -480,6 +480,10 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("BlockId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("block_id");
+
                     b.Property<Guid>("ChartId")
                         .HasColumnType("TEXT")
                         .HasColumnName("chart_id");
@@ -493,7 +497,7 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("element_id");
 
-                    b.Property<Guid>("HabitNodeId")
+                    b.Property<Guid?>("HabitNodeId")
                         .HasColumnType("TEXT")
                         .HasColumnName("habit_node_id");
 
@@ -513,6 +517,9 @@ namespace Recordum.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_chart_series");
 
+                    b.HasIndex("BlockId")
+                        .HasDatabaseName("ix_chart_series_block_id");
+
                     b.HasIndex("ElementId")
                         .HasDatabaseName("ix_chart_series_element_id");
 
@@ -522,7 +529,12 @@ namespace Recordum.Data.Migrations
                     b.HasIndex("ChartId", "SortOrder")
                         .HasDatabaseName("ix_chart_series_chart_id_sort_order");
 
-                    b.ToTable("chart_series", (string)null);
+                    b.ToTable("chart_series", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_chart_series_everywhere", "habit_node_id IS NOT NULL OR element_id IS NOT NULL OR block_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_chart_series_target", "element_id IS NULL OR block_id IS NULL");
+                        });
                 });
 
             modelBuilder.Entity("Recordum.Core.Models.Completion", b =>
@@ -915,6 +927,10 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("BlockId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("block_id");
+
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("closed_at");
@@ -979,6 +995,9 @@ namespace Recordum.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_goals");
 
+                    b.HasIndex("BlockId")
+                        .HasDatabaseName("ix_goals_block_id");
+
                     b.HasIndex("ElementId")
                         .HasDatabaseName("ix_goals_element_id");
 
@@ -990,6 +1009,8 @@ namespace Recordum.Data.Migrations
                             t.HasCheckConstraint("ck_goal_period_consistency", "(period_type = 'Fixed' AND period_start IS NOT NULL AND period_end IS NOT NULL) OR (period_type = 'Rolling' AND rolling_days IS NOT NULL) OR (period_type = 'Open')");
 
                             t.HasCheckConstraint("ck_goal_period_type", "period_type IN ('Fixed','Rolling','Open')");
+
+                            t.HasCheckConstraint("ck_goal_target", "element_id IS NULL OR block_id IS NULL");
                         });
                 });
 
@@ -2483,6 +2504,12 @@ namespace Recordum.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("name");
 
+                    b.Property<string>("Nature")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("nature");
+
                     b.Property<string>("Symbol")
                         .HasMaxLength(16)
                         .HasColumnType("TEXT")
@@ -2499,7 +2526,10 @@ namespace Recordum.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_units_of_measure_code");
 
-                    b.ToTable("units_of_measure", (string)null);
+                    b.ToTable("units_of_measure", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_unit_nature", "nature IN ('Adds','Reads')");
+                        });
 
                     b.HasData(
                         new
@@ -2509,6 +2539,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Kilometre",
+                            Nature = "Adds",
                             Symbol = "km",
                             UpdatedAtMs = 1778716800000L
                         },
@@ -2519,6 +2550,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Metre",
+                            Nature = "Adds",
                             Symbol = "m",
                             UpdatedAtMs = 1778716800000L
                         },
@@ -2529,6 +2561,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Kilogram",
+                            Nature = "Reads",
                             Symbol = "kg",
                             UpdatedAtMs = 1778716800000L
                         },
@@ -2539,6 +2572,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Gram",
+                            Nature = "Adds",
                             Symbol = "g",
                             UpdatedAtMs = 1778716800000L
                         },
@@ -2549,6 +2583,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Millilitre",
+                            Nature = "Adds",
                             Symbol = "ml",
                             UpdatedAtMs = 1778716800000L
                         },
@@ -2559,6 +2594,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Litre",
+                            Nature = "Adds",
                             Symbol = "l",
                             UpdatedAtMs = 1778716800000L
                         },
@@ -2569,6 +2605,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Kilocalorie",
+                            Nature = "Adds",
                             Symbol = "kcal",
                             UpdatedAtMs = 1778716800000L
                         },
@@ -2579,6 +2616,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Steps",
+                            Nature = "Adds",
                             UpdatedAtMs = 1778716800000L
                         },
                         new
@@ -2588,6 +2626,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Hours",
+                            Nature = "Adds",
                             Symbol = "h",
                             UpdatedAtMs = 1778716800000L
                         },
@@ -2598,6 +2637,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Minutes",
+                            Nature = "Adds",
                             Symbol = "min",
                             UpdatedAtMs = 1778716800000L
                         },
@@ -2608,6 +2648,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Seconds",
+                            Nature = "Adds",
                             Symbol = "s",
                             UpdatedAtMs = 1778716800000L
                         },
@@ -2618,6 +2659,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Pages",
+                            Nature = "Adds",
                             UpdatedAtMs = 1778716800000L
                         },
                         new
@@ -2627,6 +2669,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Repetitions",
+                            Nature = "Adds",
                             UpdatedAtMs = 1778716800000L
                         },
                         new
@@ -2636,6 +2679,7 @@ namespace Recordum.Data.Migrations
                             CreatedAt = new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsOfficial = true,
                             Name = "Sets",
+                            Nature = "Adds",
                             UpdatedAtMs = 1778716800000L
                         });
                 });
@@ -2835,6 +2879,12 @@ namespace Recordum.Data.Migrations
 
             modelBuilder.Entity("Recordum.Core.Models.ChartSeries", b =>
                 {
+                    b.HasOne("Recordum.Core.Models.Block", "Block")
+                        .WithMany()
+                        .HasForeignKey("BlockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_chart_series_blocks_block_id");
+
                     b.HasOne("Recordum.Core.Models.Chart", "Chart")
                         .WithMany("Series")
                         .HasForeignKey("ChartId")
@@ -2852,8 +2902,9 @@ namespace Recordum.Data.Migrations
                         .WithMany()
                         .HasForeignKey("HabitNodeId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_chart_series_habit_nodes_habit_node_id");
+
+                    b.Navigation("Block");
 
                     b.Navigation("Chart");
 
@@ -2978,6 +3029,12 @@ namespace Recordum.Data.Migrations
 
             modelBuilder.Entity("Recordum.Core.Models.Goal", b =>
                 {
+                    b.HasOne("Recordum.Core.Models.Block", "Block")
+                        .WithMany()
+                        .HasForeignKey("BlockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_goals_blocks_block_id");
+
                     b.HasOne("Recordum.Core.Models.Element", "Element")
                         .WithMany()
                         .HasForeignKey("ElementId")
@@ -2990,6 +3047,8 @@ namespace Recordum.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_goals_habit_nodes_habit_node_id");
+
+                    b.Navigation("Block");
 
                     b.Navigation("Element");
 

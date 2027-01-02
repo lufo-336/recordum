@@ -82,7 +82,8 @@ public sealed class ChartComposer(
         var alive = new HabitNode?[rows.Count];
         for (var i = 0; i < rows.Count; i++)
         {
-            alive[i] = await nodes.GetAsync(rows[i].HabitNodeId, ct).ConfigureAwait(false);
+            // I giri di un blocco e le linee «in tutte le abitudini» li disegneranno le schermate nuove: qui nessuno li sa scrivere.
+            if (rows[i] is { HabitNodeId: { } habit, BlockId: null }) alive[i] = await nodes.GetAsync(habit, ct).ConfigureAwait(false);
             if (alive[i] is { } n && !born.ContainsKey(n.Id)) born[n.Id] = await starts.GetStartDayAsync(n.Id, ct).ConfigureAwait(false);
         }
         // Il periodo è del grafico intero, che può avere abitudini con giornate che cominciano a ore diverse: vale quella dell'app.

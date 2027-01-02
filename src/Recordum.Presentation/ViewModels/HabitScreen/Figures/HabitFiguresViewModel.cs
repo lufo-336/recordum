@@ -260,7 +260,7 @@ public sealed partial class HabitFiguresViewModel : ObservableObject, IDisposabl
                     .. tail];
         }
 
-        var goal = new Detail.GoalProgressCardViewModel(_goals, _completions, _metrics, _refData, _clock);
+        var goal = new Detail.GoalProgressCardViewModel(_goals, _metrics, _refData, _clock);
         await goal.LoadAsync(c.Node, c.Day, c.Created, ct).ConfigureAwait(true);
         if (!goal.IsEmpty)
         {

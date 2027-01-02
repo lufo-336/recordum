@@ -82,7 +82,7 @@ public static class HabitScreenViewModelFactory
         var metrics = new FakeMetricDefinitionService();
         var configService = new FakeHabitConfigService();
         var noteService = new FakeNoteService();
-        var goals = new FakeGoalService();
+        var goals = new FakeGoalService { Records = completions, Day = boundary ?? DayBoundary.Utc };
         var abstinence = new FakeAbstinenceService();
         var clock = new FakeClock(now, boundary?.TimeZone);
         var bus = new FakeEventBus();

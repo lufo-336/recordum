@@ -47,7 +47,7 @@ funzioni e senza perdere i legami fra valore, unità e abitudine, che servono a 
 - «+1» crea una registrazione senza valore: niente numero né unità (`CounterQuickActionHandler`).
 - Il tempo sta in due posti: `Completion.DurationSeconds` (sessioni) e `CompletionValue.ValueSeconds` (campo Tempo).
 - Il testo sta in tre posti: `Note.BodyMd`, `CompletionValue.ValueText`, `Completion.Notes`.
-- Di un'unità inventata non si sa se i valori si sommano o si leggono (`MeasureNature.Both`): va chiesto quando la si crea.
+- I valori di un'unità inventata si sommano (`unit_of_measure.nature`): «battiti», che si leggono, va chiesto quando la si crea.
 - I blocchi non ci sono: solo `SeriesIndex`.
 
 **Tutti i modi di segnare** (chiesto dall'autore, 2026-12-30): `docs/design/2026-12-30-creatore-mockups/modi.html`, coi comandi che funzionano, mostra per ogni

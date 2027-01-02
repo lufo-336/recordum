@@ -23,10 +23,14 @@ public sealed class DetailViewModelTests
     private readonly FakeCompletionService _completions = new();
     private readonly DetailViewModel _vm;
 
-    public DetailViewModelTests() => _vm = new DetailViewModel(
-        _goals, _streaks, _series, _hourly, _completions, new FakeMetricDefinitionService(), new FakeReferenceData(),
-        _configs, new FakeAbstinenceService(), new FakeClock(new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero)), _bus,
-        starts: new FakeHabitStartQueryService { Start = new DateOnly(2026, 1, 1) });
+    public DetailViewModelTests()
+    {
+        _goals.Records = _completions;
+        _vm = new DetailViewModel(
+            _goals, _streaks, _series, _hourly, _completions, new FakeMetricDefinitionService(), new FakeReferenceData(),
+            _configs, new FakeAbstinenceService(), new FakeClock(new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero)), _bus,
+            starts: new FakeHabitStartQueryService { Start = new DateOnly(2026, 1, 1) });
+    }
 
     private static HabitNode Habit(HabitType type = HabitType.Action) => new()
     {

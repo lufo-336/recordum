@@ -13,8 +13,11 @@ public sealed class UnitOfMeasureConfiguration : IEntityTypeConfiguration<UnitOf
         builder.Property(u => u.Code).IsRequired().HasMaxLength(32);
         builder.Property(u => u.Name).IsRequired().HasMaxLength(100);
         builder.Property(u => u.Symbol).HasMaxLength(16);
+        builder.Property(u => u.Nature).HasConversion<string>().HasMaxLength(8);
 
         builder.HasIndex(u => u.Code).IsUnique();
+
+        builder.ToTable(t => t.HasCheckConstraint("ck_unit_nature", "nature IN ('Adds','Reads')"));
 
         builder.HasData(UnitOfMeasureSeed.All);
     }

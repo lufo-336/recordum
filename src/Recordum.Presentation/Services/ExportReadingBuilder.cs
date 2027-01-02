@@ -164,12 +164,11 @@ public static class ExportReadingBuilder
     private static void One(ExportMeasure m, bool isState, int days, ExportWords words, Action<string, string> add)
     {
         var scale = words.Scale(m.ScaleId);
-        var together = isState ? MeasureNature.Reads : words.Nature(m);
-        if (together != MeasureNature.Reads)
+        if (!isState && words.Nature(m) == MeasureNature.Adds)
         {
             add(Strings.ExportDoc_Fact_Total, words.Amount(m, m.Total!.Value));
             add(Strings.ExportDoc_Fact_PerDay, words.Amount(m, m.Total.Value / days));
-            if (together == MeasureNature.Adds) return;
+            return;
         }
         add(Strings.ExportDoc_Fact_Average, words.Amount(m, m.Average!.Value));
         if (m.Minimum != m.Maximum) add(Strings.ExportDoc_Fact_Range, Range(m, words));
@@ -183,7 +182,7 @@ public static class ExportReadingBuilder
     private static string Several(ExportMeasure m, ExportWords words)
     {
         var average = words.Amount(m, m.Average!.Value);
-        if (words.Nature(m) != MeasureNature.Reads) return Fmt(Strings.ExportDoc_Fact_SeveralTotal, words.Amount(m, m.Total!.Value), average);
+        if (words.Nature(m) == MeasureNature.Adds) return Fmt(Strings.ExportDoc_Fact_SeveralTotal, words.Amount(m, m.Total!.Value), average);
         return m.Minimum == m.Maximum ? Fmt(Strings.ExportDoc_Fact_AverageOnly, average) : Fmt(Strings.ExportDoc_Fact_Several, average, Range(m, words));
     }
 

@@ -26,6 +26,7 @@ public static class SyncSeed
     public static readonly Guid BlockId = new("ABCDEF01-0000-0000-0000-000000000009");
     public static readonly Guid TimeElementId = new("ABCDEF01-0000-0000-0000-000000000109");
     public static readonly Guid GoalId = new("ABCDEF01-0000-0000-0000-000000000010");
+    public static readonly Guid BlockGoalId = new("ABCDEF01-0000-0000-0000-000000000110");
     public static readonly Guid NotificationId = new("ABCDEF01-0000-0000-0000-000000000011");
     public static readonly Guid StreakPauseId = new("ABCDEF01-0000-0000-0000-000000000012");
     public static readonly Guid AbstinencePeriodId = new("ABCDEF01-0000-0000-0000-000000000013");
@@ -40,6 +41,7 @@ public static class SyncSeed
     public static readonly Guid ExportTemplateId = new("ABCDEF01-0000-0000-0000-000000000021");
     public static readonly Guid ChartId = new("ABCDEF01-0000-0000-0000-000000000022");
     public static readonly Guid ChartSeriesId = new("ABCDEF01-0000-0000-0000-000000000023");
+    public static readonly Guid BlockSeriesId = new("ABCDEF01-0000-0000-0000-000000000123");
 
     /// <summary>Forma salvata da EF/SQLite per un GUID: "D" maiuscolo (misurata).</summary>
     public static string Stored(Guid g) => g.ToString("D").ToUpperInvariant();
@@ -108,6 +110,7 @@ public static class SyncSeed
             Code = "custom-bars",
             Name = "Custom Bars",
             Symbol = "bar",
+            Nature = Recordum.Core.Services.MeasureNature.Reads,
             IsOfficial = true,
             CreatedAt = t0,
             UpdatedAtMs = t1Ms,
@@ -260,7 +263,8 @@ public static class SyncSeed
         db.HabitBlocks.Add(new HabitBlock { HabitNodeId = HabitNodeId, BlockId = BlockId, SortOrder = 3, RemovedAt = t1, UpdatedAtMs = t1Ms });
         db.Elements.Add(new Element { Id = TimeElementId, BlockId = BlockId, Name = "Sprint Interval", Kind = ElementKind.Time, SortOrder = 1, UpdatedAtMs = t1Ms });
 
-        // 11. goal
+        // 11. goal: uno su un elemento, uno sui giri di un blocco (mai tutti e due insieme)
+        db.Goals.Add(new Goal { Id = BlockGoalId, HabitNodeId = HabitNodeId, BlockId = BlockId, Name = "Forty Sprints", TargetValue = 40, PeriodType = GoalPeriodType.Open, UpdatedAtMs = t1Ms });
         db.Goals.Add(new Goal
         {
             Id = GoalId,
@@ -460,6 +464,7 @@ public static class SyncSeed
         });
 
         // 26. chart_series
+        db.ChartSeries.Add(new ChartSeries { Id = BlockSeriesId, ChartId = ChartId, BlockId = BlockId, SortOrder = 3, UpdatedAtMs = t1Ms });
         db.ChartSeries.Add(new ChartSeries
         {
             Id = ChartSeriesId,

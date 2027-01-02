@@ -95,7 +95,8 @@ public sealed partial class ChartSeriesRowViewModel : ObservableObject
     /// <summary>Rimette la riga com'era salvata.</summary>
     internal Task RestoreAsync(string? key)
     {
-        if (_saved is null || AvailableHabits.FirstOrDefault(h => h.HabitNodeId == _saved.HabitNodeId) is not { } habit) return Task.CompletedTask;
+        // I giri di un blocco qui non si scelgono ancora: la riga resta com'è salvata.
+        if (_saved is null or { BlockId: not null } || AvailableHabits.FirstOrDefault(h => h.HabitNodeId == _saved.HabitNodeId) is not { } habit) return Task.CompletedTask;
 #pragma warning disable MVVMTK0034 // il campo: la scelta di una misura la fa la riga salvata, non il cambio d'abitudine
         _selectedHabit = habit;
 #pragma warning restore MVVMTK0034
@@ -127,7 +128,7 @@ public sealed partial class ChartSeriesRowViewModel : ObservableObject
         }
         : _saved is null ? null : new ChartSeries
         {
-            Id = Guid.NewGuid(), HabitNodeId = _saved.HabitNodeId, ElementId = _saved.ElementId,
+            Id = Guid.NewGuid(), HabitNodeId = _saved.HabitNodeId, ElementId = _saved.ElementId, BlockId = _saved.BlockId,
             Label = string.IsNullOrWhiteSpace(Label) ? null : Label.Trim(), Color = _color, SortOrder = sortOrder,
         };
 }

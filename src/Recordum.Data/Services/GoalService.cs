@@ -12,7 +12,8 @@ public sealed class GoalService(
     IDbContextFactory<RecordumDbContext> dbFactory,
     IClock clock,
     ILogger<GoalService> logger,
-    IEventBus eventBus) : IGoalService
+    IEventBus eventBus,
+    IHabitSeriesQueryService series) : IGoalService
 {
     public async ValueTask<Guid> CreateAsync(Goal draft, CancellationToken ct = default)
     {
@@ -58,6 +59,13 @@ public sealed class GoalService(
             .Where(g => g.HabitNodeId == habitNodeId)
             .OrderByDescending(g => g.CreatedAt)
             .ToListAsync(ct);
+    }
+
+    public async ValueTask<decimal> ProgressAsync(Goal goal, DateOnly first, DateOnly last, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(goal);
+        var what = goal.ElementId is not null ? SeriesWhat.Measure : goal.BlockId is not null ? SeriesWhat.Rounds : SeriesWhat.Times;
+        return (await series.GetAsync(goal.HabitNodeId, what, goal.ElementId ?? goal.BlockId, first, last, ct)).Sum(d => d.Sum);
     }
 
     public async ValueTask<Goal?> GetActiveAsync(Guid habitNodeId, CancellationToken ct = default)

@@ -222,6 +222,7 @@ public sealed partial class GoalSectionViewModel : SectionViewModelBase
         _ = WriteAsync(hasGoal: true, id => _goals.UpsertActiveAsync(id, g =>
         {
             (g.Name, g.TargetValue, g.ElementId) = (name, target, metric);
+            if (metric is not null) g.BlockId = null;   // si conta una cosa sola (ck_goal_target)
             (g.PeriodType, g.PeriodStart, g.PeriodEnd, g.RollingDays) = (type, start, end, days);
             (g.CountedHabitsJson, g.RequiredCount) = (counted, required);
         }));

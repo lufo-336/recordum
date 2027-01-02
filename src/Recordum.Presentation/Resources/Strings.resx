@@ -3704,9 +3704,6 @@ Details: {0}</value>
   <data name="Count.FreeDays.One" xml:space="preserve">
     <value>1 free day</value>
   </data>
-  <data name="Chart.Measure.Average" xml:space="preserve">
-    <value>{0}, average</value>
-  </data>
   <data name="Chart.Goal" xml:space="preserve">
     <value>Goal: {0}</value>
   </data>

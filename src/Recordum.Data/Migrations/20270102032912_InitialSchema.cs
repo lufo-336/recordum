@@ -265,6 +265,7 @@ namespace Recordum.Data.Migrations
                     code = table.Column<string>(type: "TEXT", maxLength: 32, nullable: false),
                     name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
                     symbol = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    nature = table.Column<string>(type: "TEXT", maxLength: 8, nullable: false),
                     is_official = table.Column<bool>(type: "INTEGER", nullable: false),
                     created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                     updated_at_ms = table.Column<long>(type: "INTEGER", nullable: false)
@@ -272,6 +273,7 @@ namespace Recordum.Data.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_units_of_measure", x => x.id);
+                    table.CheckConstraint("ck_unit_nature", "nature IN ('Adds','Reads')");
                 });
 
             migrationBuilder.CreateTable(
@@ -707,8 +709,9 @@ namespace Recordum.Data.Migrations
                 {
                     id = table.Column<Guid>(type: "TEXT", nullable: false),
                     chart_id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    habit_node_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     element_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    block_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     label = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
                     color = table.Column<string>(type: "TEXT", maxLength: 7, nullable: true),
                     sort_order = table.Column<int>(type: "INTEGER", nullable: false),
@@ -717,6 +720,14 @@ namespace Recordum.Data.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_chart_series", x => x.id);
+                    table.CheckConstraint("ck_chart_series_everywhere", "habit_node_id IS NOT NULL OR element_id IS NOT NULL OR block_id IS NOT NULL");
+                    table.CheckConstraint("ck_chart_series_target", "element_id IS NULL OR block_id IS NULL");
+                    table.ForeignKey(
+                        name: "fk_chart_series_blocks_block_id",
+                        column: x => x.block_id,
+                        principalTable: "blocks",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_chart_series_charts_chart_id",
                         column: x => x.chart_id,
@@ -745,6 +756,7 @@ namespace Recordum.Data.Migrations
                     habit_node_id = table.Column<Guid>(type: "TEXT", nullable: false),
                     name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
                     element_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    block_id = table.Column<Guid>(type: "TEXT", nullable: true),
                     target_value = table.Column<decimal>(type: "TEXT", precision: 18, scale: 6, nullable: false),
                     period_type = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
                     period_start = table.Column<DateOnly>(type: "TEXT", nullable: true),
@@ -762,6 +774,13 @@ namespace Recordum.Data.Migrations
                     table.PrimaryKey("pk_goals", x => x.id);
                     table.CheckConstraint("ck_goal_period_consistency", "(period_type = 'Fixed' AND period_start IS NOT NULL AND period_end IS NOT NULL) OR (period_type = 'Rolling' AND rolling_days IS NOT NULL) OR (period_type = 'Open')");
                     table.CheckConstraint("ck_goal_period_type", "period_type IN ('Fixed','Rolling','Open')");
+                    table.CheckConstraint("ck_goal_target", "element_id IS NULL OR block_id IS NULL");
+                    table.ForeignKey(
+                        name: "fk_goals_blocks_block_id",
+                        column: x => x.block_id,
+                        principalTable: "blocks",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_goals_elements_element_id",
                         column: x => x.element_id,
@@ -1004,23 +1023,23 @@ namespace Recordum.Data.Migrations
 
             migrationBuilder.InsertData(
                 table: "units_of_measure",
-                columns: new[] { "id", "code", "created_at", "is_official", "name", "symbol", "updated_at_ms" },
+                columns: new[] { "id", "code", "created_at", "is_official", "name", "nature", "symbol", "updated_at_ms" },
                 values: new object[,]
                 {
-                    { new Guid("00000001-0000-0000-0000-000000000001"), "km", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilometre", "km", 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000002"), "m", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Metre", "m", 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000003"), "kg", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilogram", "kg", 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000004"), "g", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Gram", "g", 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000005"), "ml", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Millilitre", "ml", 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000006"), "l", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Litre", "l", 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000007"), "kcal", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilocalorie", "kcal", 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000008"), "steps", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Steps", null, 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000009"), "hours", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Hours", "h", 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000010"), "minutes", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Minutes", "min", 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000011"), "seconds", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Seconds", "s", 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000012"), "pages", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Pages", null, 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000013"), "reps", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Repetitions", null, 1778716800000L },
-                    { new Guid("00000001-0000-0000-0000-000000000014"), "sets", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Sets", null, 1778716800000L }
+                    { new Guid("00000001-0000-0000-0000-000000000001"), "km", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilometre", "Adds", "km", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000002"), "m", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Metre", "Adds", "m", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000003"), "kg", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilogram", "Reads", "kg", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000004"), "g", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Gram", "Adds", "g", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000005"), "ml", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Millilitre", "Adds", "ml", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000006"), "l", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Litre", "Adds", "l", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000007"), "kcal", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Kilocalorie", "Adds", "kcal", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000008"), "steps", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Steps", "Adds", null, 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000009"), "hours", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Hours", "Adds", "h", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000010"), "minutes", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Minutes", "Adds", "min", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000011"), "seconds", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Seconds", "Adds", "s", 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000012"), "pages", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Pages", "Adds", null, 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000013"), "reps", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Repetitions", "Adds", null, 1778716800000L },
+                    { new Guid("00000001-0000-0000-0000-000000000014"), "sets", new DateTime(2026, 5, 14, 0, 0, 0, 0, DateTimeKind.Utc), true, "Sets", "Adds", null, 1778716800000L }
                 });
 
             migrationBuilder.InsertData(
@@ -1108,6 +1127,11 @@ namespace Recordum.Data.Migrations
                 table: "backup_log",
                 column: "created_at",
                 descending: new bool[0]);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_chart_series_block_id",
+                table: "chart_series",
+                column: "block_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_chart_series_chart_id_sort_order",
@@ -1204,6 +1228,11 @@ namespace Recordum.Data.Migrations
                 name: "ix_export_templates_created_by_plugin_id",
                 table: "export_templates",
                 column: "created_by_plugin_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_goals_block_id",
+                table: "goals",
+                column: "block_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_goals_element_id",

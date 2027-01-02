@@ -23,12 +23,18 @@ public sealed class GoalConfiguration : IEntityTypeConfiguration<Goal>
             .HasForeignKey(g => g.ElementId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(g => g.Block)
+            .WithMany()
+            .HasForeignKey(g => g.BlockId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(g => g.HabitNodeId);
 
         builder.ToTable(t =>
         {
             t.HasCheckConstraint("ck_goal_period_type",
                 "period_type IN ('Fixed','Rolling','Open')");
+            t.HasCheckConstraint("ck_goal_target", "element_id IS NULL OR block_id IS NULL");
             t.HasCheckConstraint("ck_goal_period_consistency",
                 "(period_type = 'Fixed' AND period_start IS NOT NULL AND period_end IS NOT NULL) OR (period_type = 'Rolling' AND rolling_days IS NOT NULL) OR (period_type = 'Open')");
         });

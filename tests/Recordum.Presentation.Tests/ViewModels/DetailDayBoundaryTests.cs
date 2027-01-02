@@ -82,7 +82,7 @@ public class DetailDayBoundaryTests
     {
         var clock = new FakeClock(LateOn18, Plus2);
         var completions = new FakeCompletionService();
-        var goals = new FakeGoalService();
+        var goals = new FakeGoalService { Records = completions, Day = Boundary };
         var node = Habit(HabitType.Action);
         // 23:00Z del 18 = 01:00 del 19 in locale: appartiene al 19, il giorno che il confine chiama "oggi".
         SeedCompletion(completions, node.Id, new DateTimeOffset(2026, 8, 18, 23, 0, 0, TimeSpan.Zero));
@@ -93,7 +93,7 @@ public class DetailDayBoundaryTests
         };
         goals.Store[goal.Id] = goal;
         var sut = new GoalProgressCardViewModel(
-            goals, completions, new FakeMetricDefinitionService(), new FakeReferenceData(), clock);
+            goals, new FakeMetricDefinitionService(), new FakeReferenceData(), clock);
 
         await sut.LoadAsync(node, Boundary);
 

@@ -8,13 +8,13 @@ namespace Recordum.Core.Tests.Services;
 /// <summary>I passi si sommano, il peso si legge.</summary>
 public sealed class MeasureRulesTests
 {
-    private static UnitOfMeasure Unit(string code, bool official = true) => new() { Id = Guid.NewGuid(), Code = code, IsOfficial = official };
+    private static UnitOfMeasure Unit(string code, MeasureNature nature = MeasureNature.Adds) => new() { Id = Guid.NewGuid(), Code = code, Nature = nature };
 
     [Fact]
     public void A_scale_is_read() => MeasureRules.Of(MetricType.Integer, hasScale: true, null).Should().Be(MeasureNature.Reads);
 
     [Fact]
-    public void Kilos_are_read_even_if_they_are_a_quantity() => MeasureRules.Of(MetricType.Decimal, false, Unit("kg")).Should().Be(MeasureNature.Reads);
+    public void A_unit_says_it_for_its_numbers() => MeasureRules.Of(MetricType.Decimal, false, Unit("battiti", MeasureNature.Reads)).Should().Be(MeasureNature.Reads);
 
     [Theory]
     [InlineData("km")]
@@ -24,11 +24,12 @@ public sealed class MeasureRulesTests
     public void What_accumulates_adds_up(string code) => MeasureRules.Of(MetricType.Decimal, false, Unit(code)).Should().Be(MeasureNature.Adds);
 
     [Fact]
-    public void Time_adds_up_whatever_its_unit() => MeasureRules.Of(MetricType.Seconds, false, Unit("minutes")).Should().Be(MeasureNature.Adds);
+    public void Time_adds_up_whatever_its_unit() => MeasureRules.Of(MetricType.Seconds, false, Unit("minutes", MeasureNature.Reads)).Should().Be(MeasureNature.Adds);
 
     [Fact]
     public void A_bare_number_adds_up() => MeasureRules.Of(MetricType.Integer, false, null).Should().Be(MeasureNature.Adds);
 
+    /// <summary>Chi inventa un'unità non risponde a nessuna domanda: si somma, come un numero nudo.</summary>
     [Fact]
-    public void Of_a_made_up_unit_nobody_knows() => MeasureRules.Of(MetricType.Decimal, false, Unit("kg", official: false)).Should().Be(MeasureNature.Both);
+    public void A_made_up_unit_adds_up() => MeasureRules.Of(MetricType.Decimal, false, new UnitOfMeasure { Code = "kg" }).Should().Be(MeasureNature.Adds);
 }

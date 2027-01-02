@@ -14,38 +14,67 @@ public sealed class HabitSeriesQueryService(
     IDbContextFactory<RecordumDbContext> dbFactory, IResetTimeResolver resetTimes, IClock clock) : IHabitSeriesQueryService
 {
     public async ValueTask<IReadOnlyList<SeriesDay>> GetAsync(
-        Guid habitNodeId, SeriesWhat what, Guid? measureId, DateOnly first, DateOnly last, CancellationToken ct = default)
+        Guid? habitNodeId, SeriesWhat what, Guid? measureId, DateOnly first, DateOnly last, CancellationToken ct = default)
     {
-        if (first > last || (what == SeriesWhat.Measure && measureId is null)) return [];
-        var day = await resetTimes.GetDayBoundaryAsync(habitNodeId, ct).ConfigureAwait(false);
+        if (first > last || (what is SeriesWhat.Measure or SeriesWhat.Rounds && measureId is null)) return [];
         await using var db = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        if (habitNodeId is null && what is not (SeriesWhat.Measure or SeriesWhat.Rounds)) throw new ArgumentException($"{what}: in tutte le abitudini si sommano un elemento o un blocco.", nameof(what));
+        if (habitNodeId is not { } habit) return await EverywhereAsync(db, what, measureId!.Value, first, last, ct).ConfigureAwait(false);
+        var day = await resetTimes.GetDayBoundaryAsync(habit, ct).ConfigureAwait(false);
 
-        if (what == SeriesWhat.Days && await db.HabitNodes.AsNoTracking().AnyAsync(n => n.Id == habitNodeId && n.HabitType == HabitType.Resistance, ct).ConfigureAwait(false))
+        if (what == SeriesWhat.Days && await db.HabitNodes.AsNoTracking().AnyAsync(n => n.Id == habit && n.HabitType == HabitType.Resistance, ct).ConfigureAwait(false))
         {
-            var periods = await db.AbstinencePeriods.AsNoTracking().Where(p => p.HabitNodeId == habitNodeId).ToListAsync(ct).ConfigureAwait(false);
+            var periods = await db.AbstinencePeriods.AsNoTracking().Where(p => p.HabitNodeId == habit).ToListAsync(ct).ConfigureAwait(false);
             var today = day.Today(clock);
             return FreeDays.Between(periods, day, first, last < today ? last : today).Order().Select(d => new SeriesDay(d, 1, 1, 1, 1)).ToList();
         }
 
         var (start, end) = day.RangeOf(first, last);
         long startMs = start.ToUnixTimeMilliseconds(), endMs = end.ToUnixTimeMilliseconds();
-        var records = db.Completions.AsNoTracking().Where(c => c.HabitNodeId == habitNodeId && c.CompletedAtMs >= startMs && c.CompletedAtMs < endMs);
+        var records = db.Completions.AsNoTracking().Where(c => c.HabitNodeId == habit && c.CompletedAtMs >= startMs && c.CompletedAtMs < endMs);
         var values = what switch
         {
-            SeriesWhat.Measure => (await records.SelectMany(c => c.Values, (c, v) => new { c.CompletedAtMs, v.ElementId, Round = (int?)v.CompletionRound!.RoundIndex, v.CompletionRoundId, v.ValueDecimal, v.ValueSeconds })
-                    .Where(v => v.ElementId == measureId).ToListAsync(ct).ConfigureAwait(false))
-                .OrderBy(v => v.CompletedAtMs).ThenBy(v => v.Round).ThenBy(v => v.CompletionRoundId)
-                .Select(v => (At: v.CompletedAtMs, Value: v.ValueDecimal ?? (decimal?)v.ValueSeconds))
-                .Where(v => v.Value is not null).Select(v => (v.At, Value: v.Value!.Value)),
+            SeriesWhat.Measure or SeriesWhat.Rounds =>
+                (await ReadAsync(records, what, measureId!.Value, ct).ConfigureAwait(false)).Select(v => (v.At, v.Value)),
             // Una sessione segnata senza durata è avvenuta, ma non è durata zero.
-            SeriesWhat.Duration => (await DurationsAsync(db, habitNodeId, records, ct).ConfigureAwait(false)).OrderBy(c => c.At),
-            _ => await TimesAsync(db, habitNodeId, records, ct).ConfigureAwait(false),
+            SeriesWhat.Duration => (await DurationsAsync(db, habit, records, ct).ConfigureAwait(false)).OrderBy(c => c.At),
+            _ => await TimesAsync(db, habit, records, ct).ConfigureAwait(false),
         };
-        return values.GroupBy(v => day.DayOf(v.At)).OrderBy(g => g.Key).Select(g =>
-        {
-            var list = g.Select(v => v.Value).ToList();
-            return what == SeriesWhat.Days ? new SeriesDay(g.Key, list.Count, 1, 1, 1) : new SeriesDay(g.Key, list.Count, list.Sum(), list.Max(), list[^1]);
-        }).ToList();
+        return ByDay(values.Select(v => (day.DayOf(v.At), what == SeriesWhat.Days ? 1 : v.Value)), sums: what != SeriesWhat.Days);
+    }
+
+    /// <summary>Ogni registrazione nel giorno della sua abitudine: due abitudini possono cominciare la giornata a ore diverse.</summary>
+    private async Task<IReadOnlyList<SeriesDay>> EverywhereAsync(RecordumDbContext db, SeriesWhat what, Guid measureId, DateOnly first, DateOnly last, CancellationToken ct)
+    {
+        // Il filtro di HabitNodes lascia fuori quelle nel cestino.
+        var records = db.Completions.AsNoTracking().Where(c => db.HabitNodes.Any(n => n.Id == c.HabitNodeId)
+            && (what == SeriesWhat.Rounds ? c.Rounds.Any(r => r.BlockId == measureId) : c.Values.Any(v => v.ElementId == measureId)));
+        var habits = await records.Select(c => c.HabitNodeId).Distinct().ToListAsync(ct).ConfigureAwait(false);
+        if (habits.Count == 0) return [];
+        var days = await resetTimes.GetDayBoundariesAsync(habits, ct).ConfigureAwait(false);
+        var ranges = days.Values.Select(d => d.RangeOf(first, last)).ToList();
+        long startMs = ranges.Min(r => r.From).ToUnixTimeMilliseconds(), endMs = ranges.Max(r => r.ToExclusive).ToUnixTimeMilliseconds();
+        var values = await ReadAsync(records.Where(c => c.CompletedAtMs >= startMs && c.CompletedAtMs < endMs), what, measureId, ct).ConfigureAwait(false);
+        return ByDay(values.Select(v => (Day: days[v.Habit].DayOf(v.At), v.Value)).Where(v => v.Day >= first && v.Day <= last), sums: true);
+    }
+
+    private static List<SeriesDay> ByDay(IEnumerable<(DateOnly Day, decimal Value)> values, bool sums) => values.GroupBy(v => v.Day).OrderBy(g => g.Key).Select(g =>
+    {
+        var list = g.Select(v => v.Value).ToList();
+        return sums ? new SeriesDay(g.Key, list.Count, list.Sum(), list.Max(), list[^1]) : new SeriesDay(g.Key, list.Count, 1, 1, 1);
+    }).ToList();
+
+    /// <summary>I valori di un elemento, o uno per ogni giro di un blocco, nell'ordine in cui sono successi.</summary>
+    private static async Task<IEnumerable<(Guid Habit, long At, decimal Value)>> ReadAsync(IQueryable<Completion> records, SeriesWhat what, Guid measureId, CancellationToken ct)
+    {
+        if (what == SeriesWhat.Rounds)
+            return (await records.SelectMany(c => c.Rounds, (c, r) => new { c.HabitNodeId, c.CompletedAtMs, r.BlockId }).Where(r => r.BlockId == measureId).ToListAsync(ct).ConfigureAwait(false))
+                .OrderBy(r => r.CompletedAtMs).Select(r => (r.HabitNodeId, r.CompletedAtMs, 1m));
+        return (await records.SelectMany(c => c.Values, (c, v) => new { c.HabitNodeId, c.CompletedAtMs, v.ElementId, Round = (int?)v.CompletionRound!.RoundIndex, v.CompletionRoundId, v.ValueDecimal, v.ValueSeconds })
+                .Where(v => v.ElementId == measureId).ToListAsync(ct).ConfigureAwait(false))
+            .OrderBy(v => v.CompletedAtMs).ThenBy(v => v.Round).ThenBy(v => v.CompletionRoundId)
+            .Select(v => (v.HabitNodeId, v.CompletedAtMs, Value: v.ValueDecimal ?? (decimal?)v.ValueSeconds))
+            .Where(v => v.Value is not null).Select(v => (v.HabitNodeId, v.CompletedAtMs, v.Value!.Value));
     }
 
     /// <summary>Le serie di un allenamento possono stare tutte in una registrazione, una per giro: ognuna è una volta (come nel calendario).</summary>

@@ -11,8 +11,6 @@ public enum MeasureNature
     Adds,
     /// <summary>Si leggono: il peso, un livello su una scala. Sommarli non dice niente.</summary>
     Reads,
-    /// <summary>Un'unità inventata dall'utente: non si sa, valgono la somma e la media.</summary>
-    Both,
 }
 
 /// <summary>Una regola sola per i documenti esportati e per i grafici.</summary>
@@ -32,10 +30,5 @@ public static class MeasureRules
         _ => OfUnit(unit),
     };
 
-    private static MeasureNature OfUnit(UnitOfMeasure? unit)
-    {
-        if (unit is null) return MeasureNature.Adds;
-        if (!unit.IsOfficial) return MeasureNature.Both;
-        return unit.Code == "kg" ? MeasureNature.Reads : MeasureNature.Adds;
-    }
+    private static MeasureNature OfUnit(UnitOfMeasure? unit) => unit?.Nature ?? MeasureNature.Adds;
 }

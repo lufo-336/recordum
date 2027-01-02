@@ -25,7 +25,7 @@ internal static class ElementRemoval
         }
 
         var goals = await db.Goals.Where(g => g.ElementId == element.Id).ToListAsync(ct);
-        foreach (var goal in goals.Where(g => !g.IsClosed)) (goal.IsClosed, goal.ClosedAt) = (true, clock.UtcNow.UtcDateTime);
+        Close(goals, clock);
 
         var keep = goals.Count > 0
             || await db.CompletionValues.AnyAsync(v => v.ElementId == element.Id, ct)
@@ -37,13 +37,20 @@ internal static class ElementRemoval
         else db.Elements.Remove(element);
     }
 
-    /// <summary>Un blocco esce da un'abitudine. Resta la sua definizione, e il legame che dice che c'era stato; vuoto e mai registrato, se ne va tutto.</summary>
+    /// <summary>Un blocco esce da un'abitudine, e gli obiettivi che qui lo contavano si chiudono. Resta la sua definizione, e il legame che dice che c'era stato;
+    /// vuoto e mai usato, se ne va tutto.</summary>
     /// <param name="link">Col suo blocco e i suoi elementi caricati.</param>
     public static async Task RemoveAsync(RecordumDbContext db, IClock clock, HabitBlock link, CancellationToken ct)
     {
         var elements = db.Elements.Local.Where(e => e.BlockId == link.BlockId).ToList();
         var justBorn = db.Entry(link.Block).State == EntityState.Added;
-        if (!justBorn && (elements.Count > 0 || await db.CompletionRounds.AnyAsync(r => r.BlockId == link.BlockId, ct) || await db.HabitBlocks.AnyAsync(l => l.BlockId == link.BlockId && l.HabitNodeId != link.HabitNodeId, ct) || await JoinedAsync(db, ct)))
+        var goals = await db.Goals.Where(g => g.BlockId == link.BlockId || g.Element!.BlockId == link.BlockId).ToListAsync(ct);
+        Close(goals.Where(g => g.HabitNodeId == link.HabitNodeId), clock);
+        if (!justBorn && (elements.Count > 0 || goals.Count > 0
+            || await db.CompletionRounds.AnyAsync(r => r.BlockId == link.BlockId, ct)
+            || await db.HabitBlocks.AnyAsync(l => l.BlockId == link.BlockId && l.HabitNodeId != link.HabitNodeId, ct)
+            || await db.ChartSeries.IgnoreQueryFilters().AnyAsync(s => s.BlockId == link.BlockId, ct)
+            || await JoinedAsync(db, ct)))
         {
             link.RemovedAt = clock.UtcNow.UtcDateTime;
             return;
@@ -51,6 +58,11 @@ internal static class ElementRemoval
         db.Elements.RemoveRange(elements);
         db.HabitBlocks.Remove(link);
         db.Blocks.Remove(link.Block);
+    }
+
+    private static void Close(IEnumerable<Goal> goals, IClock clock)
+    {
+        foreach (var goal in goals.Where(g => !g.IsClosed)) (goal.IsClosed, goal.ClosedAt) = (true, clock.UtcNow.UtcDateTime);
     }
 
     private static IQueryable<Note> TextsOf(RecordumDbContext db, Guid id) => db.Notes.Where(n => n.ElementId == id && n.CompletionId != null);

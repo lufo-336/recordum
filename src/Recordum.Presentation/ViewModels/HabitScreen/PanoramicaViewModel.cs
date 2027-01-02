@@ -102,7 +102,7 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
         _tree = tree;
         _clock = clock;
         _clockTicker = new HomeClockTicker(null);
-        Goal = new GoalProgressCardViewModel(goals, completions, metrics, refData, clock);
+        Goal = new GoalProgressCardViewModel(goals, metrics, refData, clock);
         Together = new TogetherViewModel(null);
         Map = new HistoryMapViewModel(LoadGroupMarkersAsync);
     }
@@ -135,7 +135,7 @@ public sealed partial class PanoramicaViewModel : ObservableObject, IDisposable
         _quickActions = quickActions;
         _resetTimes = resetTimes;
         _clockTicker = new HomeClockTicker(ticks);
-        Goal = new GoalProgressCardViewModel(goals, completions, metrics, refData, clock);
+        Goal = new GoalProgressCardViewModel(goals, metrics, refData, clock);
         Together = new TogetherViewModel(history);
         Map = new HistoryMapViewModel(LoadGroupMarkersAsync);
         if (events is not null)

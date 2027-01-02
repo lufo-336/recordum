@@ -13,7 +13,6 @@ namespace Recordum.Presentation.ViewModels.HabitScreen.Detail;
 
 public sealed partial class GoalProgressCardViewModel(
     IGoalService goals,
-    ICompletionService completions,
     IMetricDefinitionService metrics,
     IReferenceDataQueryService refData,
     IClock clock) : ObservableObject
@@ -76,19 +75,11 @@ public sealed partial class GoalProgressCardViewModel(
         var (from, to) = GoalWindow.Of(goal, start ?? day.DayOf(node.CreatedAt), day.Today(clock));
         DaysLeft = ResolveDaysLeft(goal, day, clock);
         PeriodLabel = ResolveLabel(goal);
-
-        // B11: la finestra deve pescare esattamente cio' che il confine poi bucketizza in [from, to].
-        // RangeOf e' semiaperta, il filtro del servizio e' inclusivo al millisecondo.
-        var (fromUtc, toExclusive) = day.RangeOf(from, to);
-        var toUtc = toExclusive == DateTimeOffset.MaxValue ? toExclusive : toExclusive.AddMilliseconds(-1);
-        var list = await completions.ListByHabitAsync(node.Id, fromUtc, toUtc, take: null, ct).ConfigureAwait(true);
+        var raw = await goals.ProgressAsync(goal, from, to, ct).ConfigureAwait(true);
 
         string done, target;
         if (goal.ElementId is { } metricId)
         {
-            var raw = list.SelectMany(c => c.Values)
-                          .Where(v => v.MetricDefinitionId == metricId)
-                          .Sum(v => v.ValueDecimal ?? (decimal?)v.ValueInteger ?? (decimal?)v.ValueSeconds ?? 0m);
             // A duration metric stores value_seconds, but the target was typed in the metric's unit —
             // compare like with like, or a 2-minute actual reads as 120 against a target of 4.
             var metric = (await metrics.ListByHabitAsync(node.Id, ct: ct).ConfigureAwait(true)).FirstOrDefault(m => m.Id == metricId);
@@ -103,8 +94,8 @@ public sealed partial class GoalProgressCardViewModel(
         }
         else
         {
-            Actual = list.Count;
-            (Raw, IsTime) = (list.Count, false);
+            Actual = raw;
+            (Raw, IsTime) = (raw, false);
             (done, target) = (AmountText.Number(Actual), Target == 1 ? Strings.Count_Times_One : Format(Strings.Count_Times_Many, AmountText.Number(Target)));
         }
 

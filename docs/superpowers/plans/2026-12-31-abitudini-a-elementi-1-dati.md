@@ -447,14 +447,18 @@ quando** il tipo si ricava sempre e i limiti di tempo della Home reggono.
 
 ### Task 15. Obiettivi, grafici e unità (Claude lo schema, Antigravity le schermate)
 
+- [x] Fatto 2027-01-02 (Claude; agy era senza quota): `Goal.BlockId`, `ChartSeries.BlockId` con abitudine facoltativa, `UnitOfMeasure.Nature`; quanto si è fatto
+  di un obiettivo lo dice solo `IGoalService.ProgressAsync`. Le schermate di oggi non sanno scrivere linee sui giri o «in tutte le abitudini»: le lasciano com'erano.
+  Verifica: `GoalsAndLinesTests` (17), 27 righe rotte apposta su 27 viste, `parti.sh` e `suite.py ui` coi soli rossi noti del Mac.
+
 **File.** `Goal`, `ChartSeries` (`block_id`; `habit_node_id` facoltativo nella serie), `UnitOfMeasure.Nature`, `MeasureRules`, `ChartMeasures`,
 `ChartComposer`, `ChartSeriesRowViewModel`, `GoalSectionViewModel`, `GoalBrickViewModel`, semi delle unità; il giro del §4.
 
-- [ ] Prove rosse: obiettivo su un elemento, su un blocco (conta i giri), sulle volte; serie senza abitudine = somma su tutte le abitudini che usano
+- [x] Prove rosse: obiettivo su un elemento, su un blocco (conta i giri), sulle volte; serie senza abitudine = somma su tutte le abitudini che usano
   l'elemento; `chart_series` con blocco ed elemento insieme è rifiutata.
-- [ ] Prove rosse: delle unità ufficiali solo `kg` si legge; una inventata si somma; `MeasureNature.Both` non esiste più e un grafico salvato con la
+- [x] Prove rosse: delle unità ufficiali solo `kg` si legge; una inventata si somma; `MeasureNature.Both` non esiste più e un grafico salvato con la
   media su un'unità inventata si apre sulla somma.
-- [ ] Implementa, `suite.py`, confronto dei PNG dei grafici, commit.
+- [x] Implementa, `suite.py`, confronto dei PNG dei grafici, commit.
 
 **Finito quando** obiettivi e grafici parlano solo di elementi e blocchi, e `Both` non c'è più.
 

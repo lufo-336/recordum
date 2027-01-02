@@ -37,5 +37,5 @@ public sealed class FakeUnitOfMeasureService(FakeReferenceData refData) : IUnitO
     }
 
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
-    private static UnitOfMeasure Copy(UnitOfMeasure u) => new() { Id = u.Id, Code = u.Code, Name = u.Name, Symbol = u.Symbol, IsOfficial = u.IsOfficial };
+    private static UnitOfMeasure Copy(UnitOfMeasure u) => new() { Id = u.Id, Code = u.Code, Name = u.Name, Symbol = u.Symbol, IsOfficial = u.IsOfficial, Nature = u.Nature };
 }

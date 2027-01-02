@@ -154,10 +154,10 @@ public static class RecordSeed
         return goal.Id;
     }
 
-    /// <summary>Una linea di un grafico; senza campo conta le volte.</summary>
-    public static Guid AddChartLine(this RecordumDbContext db, Guid chartId, Guid habitId, Guid? fieldId = null)
+    /// <summary>Una linea di un grafico; senza campo né blocco conta le volte, senza abitudine le somma tutte.</summary>
+    public static Guid AddChartLine(this RecordumDbContext db, Guid chartId, Guid? habitId, Guid? fieldId = null, Guid? blockId = null)
     {
-        var line = new ChartSeries { Id = Guid.NewGuid(), ChartId = chartId, HabitNodeId = habitId, ElementId = fieldId };
+        var line = new ChartSeries { Id = Guid.NewGuid(), ChartId = chartId, HabitNodeId = habitId, ElementId = fieldId, BlockId = blockId };
         db.ChartSeries.Add(line);
         return line.Id;
     }

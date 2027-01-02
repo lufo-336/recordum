@@ -27,7 +27,7 @@ internal static class ExportServices
             new NoteService(factory, NullLogger<NoteService>.Instance, bus, resetTimes),
             new DiaryService(factory, clock, NullLogger<DiaryService>.Instance, bus, resetTimes),
             new MetricDefinitionService(factory, clock, bus),
-            new GoalService(factory, clock, NullLogger<GoalService>.Instance, bus),
+            new GoalService(factory, clock, NullLogger<GoalService>.Instance, bus, new HabitSeriesQueryService(factory, resetTimes, clock)),
             new HabitConfigService(factory, clock, NullLogger<HabitConfigService>.Instance, bus),
             streaks ?? new NoStreaks(),
             new AbstinenceService(factory, clock, bus, resetTimes), attachments,

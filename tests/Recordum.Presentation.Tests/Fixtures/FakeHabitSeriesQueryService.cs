@@ -22,11 +22,12 @@ public sealed class FakeHabitSeriesQueryService : IHabitSeriesQueryService
     }
 
     public async ValueTask<IReadOnlyList<SeriesDay>> GetAsync(
-        Guid habitNodeId, SeriesWhat what, Guid? measureId, DateOnly first, DateOnly last, CancellationToken ct = default)
+        Guid? habitNodeId, SeriesWhat what, Guid? measureId, DateOnly first, DateOnly last, CancellationToken ct = default)
     {
-        Asked.Add((habitNodeId, what, measureId, first, last));
+        var habit = habitNodeId ?? Guid.Empty;
+        Asked.Add((habit, what, measureId, first, last));
         if (Gate is { } gate) await gate().ConfigureAwait(true);
-        return _days.TryGetValue((habitNodeId, what, measureId), out var list)
+        return _days.TryGetValue((habit, what, measureId), out var list)
             ? list.Where(d => d.Day >= first && d.Day <= last).OrderBy(d => d.Day).ToList() : [];
     }
 }

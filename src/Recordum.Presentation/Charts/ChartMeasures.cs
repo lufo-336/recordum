@@ -37,7 +37,7 @@ public static class ChartMeasures
             HabitCase.Series when config?.Repeatable == true => (n, scaled) => n == MeasureNature.Reads && !scaled ? SeriesRule.Highest : MeanOrSum(n, scaled),
             _ => MeanOrSum,
         };
-        IEnumerable<ChartMeasure> Fields(IEnumerable<MetricDefinition> some) => some.SelectMany(f => Field(f, reading, units, scales));
+        IEnumerable<ChartMeasure> Fields(IEnumerable<MetricDefinition> some) => some.Select(f => Field(f, reading, units, scales));
         var list = which switch
         {
             HabitCase.Abstinence => [FreeDays()],
@@ -77,7 +77,7 @@ public static class ChartMeasures
     private static MeasureNature NatureOf(MetricDefinition f, IReadOnlyList<UnitOfMeasure> units, IReadOnlyList<ScaleTemplate> scales)
         => MeasureRules.Of(f.Type, f.ScaleTemplateId is { } s && scales.Any(x => x.Id == s), units.FirstOrDefault(x => x.Id == f.UnitOfMeasureId));
 
-    private static IEnumerable<ChartMeasure> Field(
+    private static ChartMeasure Field(
         MetricDefinition f, Func<MeasureNature, bool, SeriesRule> ruleOf, IReadOnlyList<UnitOfMeasure> units, IReadOnlyList<ScaleTemplate> scales)
     {
         var scale = f.ScaleTemplateId is { } s ? scales.FirstOrDefault(x => x.Id == s) : null;
@@ -85,14 +85,9 @@ public static class ChartMeasures
         var isTime = f.Type == MetricType.Seconds;
         var label = unit is null || isTime ? null : UnitLabel.For(unit);
         Func<decimal, string> write = scale is not null ? v => ScaleText.Short(scale, v) : isTime ? Span : v => UnitLabel.WithValue(AmountText.Number(v, 2), label);
-        var nature = NatureOf(f, units, scales);
-        ChartMeasure Of(string name, SeriesRule rule) => new(name, SeriesWhat.Measure, rule, label ?? Lower(isTime ? Strings.Chart_Measure_Time : f.Name), write, f.Id, scale, isTime,
+        var rule = ruleOf(NatureOf(f, units, scales), scale is not null);
+        return new(rule == SeriesRule.Highest ? Fmt(Strings.Chart_Measure_Highest, f.Name) : f.Name, SeriesWhat.Measure, rule, label ?? Lower(isTime ? Strings.Chart_Measure_Time : f.Name), write, f.Id, scale, isTime,
             isTime ? 1 / (SecondsDisplay.ConvertToUnit(1, unit?.Code) ?? 1) : 1);
-
-        var rule = ruleOf(nature, scale is not null);
-        yield return Of(rule == SeriesRule.Highest ? Fmt(Strings.Chart_Measure_Highest, f.Name) : f.Name, rule);
-        // Di un'unità inventata non si sa se i valori si sommano (euro) o si leggono (mmHg): si danno tutti e due i modi.
-        if (nature == MeasureNature.Both && rule == SeriesRule.Sum) yield return Of(Fmt(Strings.Chart_Measure_Average, f.Name), SeriesRule.Mean);
     }
 
     private static string Span(decimal seconds) => AmountText.Span((long)Math.Round(seconds, MidpointRounding.AwayFromZero));

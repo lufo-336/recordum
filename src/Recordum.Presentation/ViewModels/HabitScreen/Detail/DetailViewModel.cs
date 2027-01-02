@@ -65,7 +65,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(goals);
         ArgumentNullException.ThrowIfNull(bus);
         (_goals, _configs, _metrics, _refData, _starts, _clock) = (goals, configs, metrics, refData, starts, clock);
-        Goal = new GoalProgressCardViewModel(goals, completions, metrics, refData, clock);
+        Goal = new GoalProgressCardViewModel(goals, metrics, refData, clock);
         Trend = new DetailTrendViewModel(series);
         Runs = new DetailRunsViewModel(streaks, abstinence, clock, ticks);
         Hours = new DetailHoursViewModel(hourly);

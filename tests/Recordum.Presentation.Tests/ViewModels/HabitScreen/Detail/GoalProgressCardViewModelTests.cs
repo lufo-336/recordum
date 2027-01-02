@@ -45,7 +45,6 @@ public sealed class GoalProgressCardViewModelTests
     {
         var vm = new GoalProgressCardViewModel(
             new FakeGoalService(),
-            new FakeCompletionService(),
             new FakeMetricDefinitionService(),
             new FakeReferenceData(),
             new FakeClock(new DateTimeOffset(2026, 5, 22, 0, 0, 0, TimeSpan.Zero)));
@@ -70,12 +69,13 @@ public sealed class GoalProgressCardViewModelTests
             Name = "G",
         });
         var completions = new FakeCompletionService();
+        goals.Records = completions;
         for (int i = 0; i < 4; i++)
         {
             SeedCompletion(completions, habit.Id, clock.UtcNow.AddDays(-i));
         }
 
-        var vm = new GoalProgressCardViewModel(goals, completions, new FakeMetricDefinitionService(), new FakeReferenceData(), clock);
+        var vm = new GoalProgressCardViewModel(goals, new FakeMetricDefinitionService(), new FakeReferenceData(), clock);
         await vm.LoadAsync(habit, DayBoundary.Utc);
 
         Assert.False(vm.IsEmpty);
@@ -94,10 +94,11 @@ public sealed class GoalProgressCardViewModelTests
         var goals = new FakeGoalService();
         SeedActiveGoal(goals, habit.Id, new Goal { TargetValue = 12m, PeriodType = GoalPeriodType.Open, Name = "G" });
         var completions = new FakeCompletionService();
+        goals.Records = completions;
         SeedCompletion(completions, habit.Id, new DateTimeOffset(2025, 11, 3, 12, 0, 0, TimeSpan.Zero));
         SeedCompletion(completions, habit.Id, new DateTimeOffset(2026, 2, 3, 12, 0, 0, TimeSpan.Zero));
 
-        var vm = new GoalProgressCardViewModel(goals, completions, new FakeMetricDefinitionService(), new FakeReferenceData(), clock);
+        var vm = new GoalProgressCardViewModel(goals, new FakeMetricDefinitionService(), new FakeReferenceData(), clock);
         await vm.LoadAsync(habit, DayBoundary.Utc, new DateOnly(2025, 11, 3));
 
         Assert.Equal(2m, vm.Actual);
@@ -118,7 +119,7 @@ public sealed class GoalProgressCardViewModelTests
             Name = "G",
         });
 
-        var vm = new GoalProgressCardViewModel(goals, new FakeCompletionService(), new FakeMetricDefinitionService(), new FakeReferenceData(), clock);
+        var vm = new GoalProgressCardViewModel(goals, new FakeMetricDefinitionService(), new FakeReferenceData(), clock);
         await vm.LoadAsync(habit, DayBoundary.Utc);
 
         Assert.Equal(9, vm.DaysLeft);
@@ -162,6 +163,7 @@ public sealed class GoalProgressCardViewModelTests
                 Values = [new CompletionValue { MetricDefinitionId = metric.Id, ValueSeconds = secs }],
             };
         }
+        goals.Records = completions;
         return (goals, completions, metrics);
     }
 
@@ -173,9 +175,9 @@ public sealed class GoalProgressCardViewModelTests
         var habit = Habit();
         var refData = new FakeReferenceData();
         var minutes = refData.Units.Single(u => u.Code == "minutes").Id;
-        var (goals, completions, metrics) = SeedDurationGoal(habit, clock.UtcNow, target: 4m, minutes, 90, 30);
+        var (goals, _, metrics) = SeedDurationGoal(habit, clock.UtcNow, target: 4m, minutes, 90, 30);
 
-        var vm = new GoalProgressCardViewModel(goals, completions, metrics, refData, clock);
+        var vm = new GoalProgressCardViewModel(goals, metrics, refData, clock);
         await vm.LoadAsync(habit, DayBoundary.Utc);
 
         Assert.Equal(2m, vm.Actual);
@@ -189,9 +191,9 @@ public sealed class GoalProgressCardViewModelTests
         // A "+ Tempo" field ships with no unit: the target was typed in seconds, so the actual stays seconds.
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 22, 0, 0, 0, TimeSpan.Zero));
         var habit = Habit();
-        var (goals, completions, metrics) = SeedDurationGoal(habit, clock.UtcNow, target: 300m, unitId: null, 90, 30);
+        var (goals, _, metrics) = SeedDurationGoal(habit, clock.UtcNow, target: 300m, unitId: null, 90, 30);
 
-        var vm = new GoalProgressCardViewModel(goals, completions, metrics, new FakeReferenceData(), clock);
+        var vm = new GoalProgressCardViewModel(goals, metrics, new FakeReferenceData(), clock);
         await vm.LoadAsync(habit, DayBoundary.Utc);
 
         Assert.Equal(120m, vm.Actual);
@@ -223,6 +225,7 @@ public sealed class GoalProgressCardViewModelTests
             Name = "G",
         });
         var completions = new FakeCompletionService();
+        goals.Records = completions;
         var id = Guid.NewGuid();
         completions.Store[id] = new Completion
         {
@@ -233,7 +236,7 @@ public sealed class GoalProgressCardViewModelTests
             Values = [new CompletionValue { MetricDefinitionId = metric.Id, ValueDecimal = 120m }],
         };
 
-        var vm = new GoalProgressCardViewModel(goals, completions, metrics, refData, clock);
+        var vm = new GoalProgressCardViewModel(goals, metrics, refData, clock);
         await vm.LoadAsync(habit, DayBoundary.Utc);
 
         Assert.Equal(120m, vm.Actual);
@@ -247,9 +250,10 @@ public sealed class GoalProgressCardViewModelTests
         var goals = new FakeGoalService();
         SeedActiveGoal(goals, habit.Id, new Goal { TargetValue = 1m, PeriodType = GoalPeriodType.Open, Name = "G" });
         var completions = new FakeCompletionService();
+        goals.Records = completions;
         SeedCompletion(completions, habit.Id, clock.UtcNow);
 
-        var vm = new GoalProgressCardViewModel(goals, completions, new FakeMetricDefinitionService(), new FakeReferenceData(), clock);
+        var vm = new GoalProgressCardViewModel(goals, new FakeMetricDefinitionService(), new FakeReferenceData(), clock);
         await vm.LoadAsync(habit, DayBoundary.Utc);
 
         Assert.True(vm.IsDone);
@@ -271,12 +275,13 @@ public sealed class GoalProgressCardViewModelTests
             foreach (var v in values) v.MetricDefinitionId = metric.Id;
         }
         SeedActiveGoal(goals, habit.Id, goal);
+        goals.Records = completions;
         foreach (var v in values)
         {
             SeedCompletion(completions, habit.Id, clock.UtcNow);
             completions.Store.Values.Last().Values = [v];
         }
-        var vm = new GoalProgressCardViewModel(goals, completions, metrics, refData, clock);
+        var vm = new GoalProgressCardViewModel(goals, metrics, refData, clock);
         await vm.LoadAsync(habit, DayBoundary.Utc);
         return vm;
     }

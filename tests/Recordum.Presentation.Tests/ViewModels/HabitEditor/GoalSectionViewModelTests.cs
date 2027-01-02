@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Recordum.Core.Enums;
 using Recordum.Core.Models;
+using Recordum.Core.Services;
 using Recordum.Presentation.Tests.Fixtures;
 using Recordum.Presentation.ViewModels.Goals;
 using Recordum.Presentation.ViewModels.HabitEditor;
@@ -42,7 +43,7 @@ public class GoalSectionViewModelTests
 
     private UnitOfMeasure Unit(string code, string? symbol, string name)
     {
-        var unit = new UnitOfMeasure { Id = Guid.NewGuid(), Code = code, Symbol = symbol, Name = name, IsOfficial = true };
+        var unit = new UnitOfMeasure { Id = Guid.NewGuid(), Code = code, Symbol = symbol, Name = name, IsOfficial = true, Nature = code == "kg" ? MeasureNature.Reads : MeasureNature.Adds };
         _refData.Units.Add(unit);
         return unit;
     }
@@ -215,6 +216,24 @@ public class GoalSectionViewModelTests
 
         sut.Measure = sut.Measures[^1];
         (await SavedAsync())!.ElementId.Should().BeNull();
+    }
+
+    /// <summary>L'obiettivo conta una cosa sola, e il database lo pretende: chi sceglie un campo lascia i giri del blocco. Chi cambia solo il numero, no.</summary>
+    [Fact]
+    public async Task Choosing_a_field_leaves_the_rounds_of_a_block()
+    {
+        var km = await FieldAsync("Distanza", MetricType.Decimal, Unit("km", "km", "Kilometers"));
+        var block = Guid.NewGuid();
+        await _goals.CreateAsync(new Goal { HabitNodeId = _node.Id, Name = "Giri", TargetValue = 10, PeriodType = GoalPeriodType.Open, BlockId = block });
+        var sut = CreateSut();
+
+        sut.TargetValue = 12m;
+        var saved = (await SavedAsync())!;
+        (saved.TargetValue, saved.ElementId, saved.BlockId).Should().Be((12m, null, block));
+
+        sut.Measure = sut.Measures.Single(m => m.MetricId == km.Id);
+        saved = (await SavedAsync())!;
+        (saved.ElementId, saved.BlockId).Should().Be((km.Id, null));
     }
 
     [Fact]

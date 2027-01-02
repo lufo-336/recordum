@@ -157,7 +157,7 @@ public sealed class HabitRecipeTests
 
         var open = await new AbstinenceService(fx.Factory, fx.Clock, new RecordingEventBus(), fx.ResetTimes).GetStateAsync(smoke.Id);
         var running = await fx.Timers(Records(fx), new RecordingEventBus()).GetActiveAsync(run.Id);
-        var target = await new GoalService(fx.Factory, fx.Clock, NullLogger<GoalService>.Instance, new RecordingEventBus()).GetActiveAsync(run.Id);
+        var target = await fx.Goals().GetActiveAsync(run.Id);
 
         (open.Status, open.CurrentStartedAtMs).Should().Be((AbstinenceStatus.Abstaining, Noon.AddDays(-4).ToUnixTimeMilliseconds()));
         period.Should().NotBeEmpty();

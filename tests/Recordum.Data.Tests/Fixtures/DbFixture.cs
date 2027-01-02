@@ -8,6 +8,7 @@ using Recordum.Core.Abstractions.Services;
 using Recordum.Data;
 using Recordum.Data.Interceptors;
 using Recordum.Data.Services;
+using Recordum.Data.Services.Queries;
 using Recordum.Data.Sync;
 
 namespace Recordum.Data.Tests.Fixtures;
@@ -32,14 +33,17 @@ public sealed class DbFixture : IAsyncDisposable
     /// <summary>Il resolver reale sul DB della fixture: i servizi che risolvono il confine di giornata
     /// lo prendono da qui. Con FakeClock a fuso UTC e nessun reset configurato, il confine è l'identità
     /// (mezzanotte UTC) — ed è perché i test scritti prima di R9 restano veri.</summary>
-    public ActiveTimerService Timers(ICompletionService completions, Recordum.Plugins.Contracts.Hosting.IEventBus bus) =>
-        new(Factory, new RunningTimerService(Factory, Clock, bus, ResetTimes), completions);
-
     public IResetTimeResolver ResetTimes => _resetTimes ??= new ResetTimeResolver(
         Factory,
         new AppSettingService(Factory, Clock, NullLogger<AppSettingService>.Instance),
         Clock,
         NullLogger<ResetTimeResolver>.Instance);
+
+    public ActiveTimerService Timers(ICompletionService completions, Recordum.Plugins.Contracts.Hosting.IEventBus bus) =>
+        new(Factory, new RunningTimerService(Factory, Clock, bus, ResetTimes), completions);
+
+    public GoalService Goals(Recordum.Plugins.Contracts.Hosting.IEventBus? bus = null) =>
+        new(Factory, Clock, NullLogger<GoalService>.Instance, bus ?? new RecordingEventBus(), new HabitSeriesQueryService(Factory, ResetTimes, Clock));
 
     public DbFixture(
         FakeClock? clock = null,

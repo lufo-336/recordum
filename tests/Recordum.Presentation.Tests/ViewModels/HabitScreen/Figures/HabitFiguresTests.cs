@@ -34,6 +34,7 @@ public sealed class HabitFiguresTests : IDisposable
     public HabitFiguresTests()
     {
         CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo("it-IT");
+        _goals.Records = _completions;
     }
 
     public void Dispose()

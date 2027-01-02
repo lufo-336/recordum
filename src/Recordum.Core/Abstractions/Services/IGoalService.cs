@@ -10,6 +10,9 @@ public interface IGoalService
     ValueTask DeleteAsync(Guid id, CancellationToken ct = default);
     ValueTask<IReadOnlyList<Goal>> ListByHabitAsync(Guid habitNodeId, CancellationToken ct = default);
 
+    /// <summary>Quanto si è fatto fra due giorni compresi: la somma dell'elemento (di un tempo, in secondi), i giri del blocco, o quante volte (ogni serie è una).</summary>
+    ValueTask<decimal> ProgressAsync(Goal goal, DateOnly first, DateOnly last, CancellationToken ct = default);
+
     /// <summary>
     /// Returns the most recently created non-closed Goal for the habit, or null when none.
     /// </summary>

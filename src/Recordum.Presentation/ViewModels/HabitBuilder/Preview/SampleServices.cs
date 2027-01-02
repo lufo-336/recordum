@@ -56,6 +56,7 @@ internal static class SampleServices
 
     internal sealed class NoGoals : IGoalService
     {
+        public ValueTask<decimal> ProgressAsync(Goal goal, DateOnly first, DateOnly last, CancellationToken ct = default) => new(0m);
         public ValueTask<Guid> CreateAsync(Goal draft, CancellationToken ct = default) => new(Guid.Empty);
         public ValueTask UpdateAsync(Guid id, Action<Goal> mutate, CancellationToken ct = default) => default;
         public ValueTask CloseAsync(Guid id, CancellationToken ct = default) => default;

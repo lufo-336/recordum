@@ -299,23 +299,17 @@ public sealed class ExportQueryService(
         if (node.HabitType == HabitType.Resistance || await goals.GetActiveAsync(node.Id, ct).ConfigureAwait(false) is not { } goal) return summary;
         // L'obiettivo si misura sul suo periodo, qualunque sia quello esportato.
         var (goalFrom, goalTo) = GoalWindow.Of(goal, start, today);
-        decimal actual;
+        var actual = await goals.ProgressAsync(goal, goalFrom, goalTo, ct).ConfigureAwait(false);
         string? unit = null;
         if (goal.ElementId is { } metricId)
         {
-            var sum = (await completions.GetDailySumAsync(node.Id, metricId, goalFrom, goalTo, ct).ConfigureAwait(false)).Sum(r => r.Sum);
             // A duration metric sums value_seconds, but the target was typed in the metric's unit —
             // report both in the same unit, or a 7.5-hour night reads as 27000 against a target of 10.
             var field = fields.FirstOrDefault(m => m.Id == metricId);
             var isDuration = field?.Type == MetricType.Seconds;
             var declared = field is null ? null : UnitCode(field, shared.Units);
-            actual = SecondsDisplay.ConvertTotal(sum, isDuration, declared);
+            actual = SecondsDisplay.ConvertTotal(actual, isDuration, declared);
             unit = isDuration ? DurationUnit(declared) : declared;
-        }
-        else
-        {
-            // A goal with no metric counts completions: nothing to name.
-            actual = (await RecordsAsync(node.Id, day, goalFrom, goalTo, ct).ConfigureAwait(false)).Count;
         }
         return summary with
         {

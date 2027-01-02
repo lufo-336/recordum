@@ -51,7 +51,7 @@ public sealed partial class CounterTodayContent : ObservableObject, ITodayConten
         _refData = refData;
         _clock = clock;
         _configs = configs;
-        _goalCard = new GoalProgressCardViewModel(goals, completions, metrics, refData, clock);
+        _goalCard = new GoalProgressCardViewModel(goals, metrics, refData, clock);
     }
 
     public async Task LoadAsync(HabitNode node, DayBoundary day, CancellationToken ct = default)

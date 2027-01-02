@@ -14,7 +14,7 @@ public sealed class OldCompositionTests
 {
     private static readonly Guid Habit = Guid.NewGuid();
     private static readonly Guid Scale = Guid.NewGuid();
-    private static readonly UnitOfMeasure Kg = new() { Id = Guid.NewGuid(), Code = "kg", IsOfficial = true };
+    private static readonly UnitOfMeasure Kg = new() { Id = Guid.NewGuid(), Code = "kg", IsOfficial = true, Nature = MeasureNature.Reads };
     private static readonly UnitOfMeasure Km = new() { Id = Guid.NewGuid(), Code = "km", IsOfficial = true };
 
     private static HabitConfig Timer(TimerMode mode) => new() { HasIntegratedTimer = true, TimerMode = mode };

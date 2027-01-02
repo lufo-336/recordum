@@ -57,7 +57,7 @@ public sealed class GroupFiguresTests : IDisposable
         (draft.HabitNodeId, draft.Name) = (_group.Id, draft.Name.Length == 0 ? "G" : draft.Name);
         var goals = new FakeGoalService();
         await goals.CreateAsync(draft);
-        var goal = new GoalProgressCardViewModel(goals, new FakeCompletionService(), new FakeMetricDefinitionService(), new FakeReferenceData(), _clock);
+        var goal = new GoalProgressCardViewModel(goals, new FakeMetricDefinitionService(), new FakeReferenceData(), _clock);
         await goal.LoadAsync(_group, Boundary);
         return await LoadAsync(goal);
     }
@@ -81,7 +81,7 @@ public sealed class GroupFiguresTests : IDisposable
     {
         var vm = new GroupFiguresViewModel(_history, _clock);
         await vm.LoadAsync(_group, Boundary, goal ?? new GoalProgressCardViewModel(
-            new FakeGoalService(), new FakeCompletionService(), new FakeMetricDefinitionService(), new FakeReferenceData(), _clock) { IsEmpty = true });
+            new FakeGoalService(), new FakeMetricDefinitionService(), new FakeReferenceData(), _clock) { IsEmpty = true });
         return vm;
     }
 
@@ -201,7 +201,7 @@ public sealed class GroupFiguresTests : IDisposable
 
         var goals = new FakeGoalService();
         await goals.CreateAsync(new Goal { HabitNodeId = _group.Id, Name = "Allenamenti", TargetValue = 5, PeriodType = GoalPeriodType.Open });
-        var goal = new GoalProgressCardViewModel(goals, new FakeCompletionService(), new FakeMetricDefinitionService(), new FakeReferenceData(), _clock);
+        var goal = new GoalProgressCardViewModel(goals, new FakeMetricDefinitionService(), new FakeReferenceData(), _clock);
         await goal.LoadAsync(_group, Boundary);
         var with = await LoadAsync(goal);
 
@@ -225,7 +225,7 @@ public sealed class GroupFiguresTests : IDisposable
             HabitNodeId = _group.Id, Name = "G", TargetValue = 5, PeriodType = period, RollingDays = period == GoalPeriodType.Rolling ? 7 : null,
             PeriodStart = period == GoalPeriodType.Fixed ? D(19) : null, PeriodEnd = period == GoalPeriodType.Fixed ? D(22) : null,
         });
-        var goal = new GoalProgressCardViewModel(goals, new FakeCompletionService(), new FakeMetricDefinitionService(), new FakeReferenceData(), _clock);
+        var goal = new GoalProgressCardViewModel(goals, new FakeMetricDefinitionService(), new FakeReferenceData(), _clock);
         await goal.LoadAsync(_group, Boundary);
 
         var vm = await LoadAsync(goal);

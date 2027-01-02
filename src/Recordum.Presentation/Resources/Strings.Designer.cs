@@ -1275,7 +1275,6 @@ public static class Strings
     public static string Count_Sets_One => Get("Count.Sets.One");
     public static string Count_Sets_Many => Get("Count.Sets.Many");
     public static string Count_FreeDays_One => Get("Count.FreeDays.One");
-    public static string Chart_Measure_Average => Get("Chart.Measure.Average");
     public static string Chart_Goal => Get("Chart.Goal");
     public static string Detail_Trend_Title => Get("Detail.Trend.Title");
     public static string Detail_Trend_Measure => Get("Detail.Trend.Measure");

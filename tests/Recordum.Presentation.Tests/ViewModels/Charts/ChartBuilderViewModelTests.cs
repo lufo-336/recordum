@@ -307,6 +307,22 @@ public sealed class ChartBuilderViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_line_this_form_cannot_write_is_saved_as_it_was()
+    {
+        var run = _rig.Habit("Corsa");
+        var id = _rig.Saved("Sport", run, run, run);
+        var (rounds, everywhere, lines) = (Guid.NewGuid(), Guid.NewGuid(), _rig.Charts.Store[id].Series.OrderBy(s => s.SortOrder).ToList());
+        lines[1].BlockId = rounds;
+        (lines[2].HabitNodeId, lines[2].ElementId) = (null, everywhere);
+
+        await Vm.LoadAsync(id);
+        await Vm.SaveCommand.ExecuteAsync(null);
+
+        _rig.Charts.Store[id].Series.OrderBy(s => s.SortOrder).Select(s => (s.HabitNodeId, s.ElementId, s.BlockId)).Should()
+            .Equal((run.HabitNodeId, null, null), (run.HabitNodeId, null, rounds), (null, everywhere, null));
+    }
+
+    [Fact]
     public async Task A_chart_that_lost_a_line_opens_with_the_others_as_they_were()
     {
         var (run, study) = (_rig.Habit("Corsa"), _rig.Habit("Studio", HabitType.Counter));

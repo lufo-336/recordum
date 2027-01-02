@@ -10,7 +10,7 @@ namespace Recordum.Data.Tests.Architecture;
 /// </summary>
 public sealed class BridgeUsageGuardTests
 {
-    private const int LinesOnTheBridge = 822;
+    private const int LinesOnTheBridge = 821;
 
     private static readonly string[] Names = [.. typeof(Old.HabitNode).Assembly.GetTypes().Where(t => t.IsPublic && t.Namespace == "Recordum.Core.Bridge").Select(t => t.Name)];
 

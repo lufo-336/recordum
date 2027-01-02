@@ -19,7 +19,7 @@ public class CounterTodayContentTests
         var completions = new FakeCompletionService();
         var metrics = new FakeMetricDefinitionService();
         var refData = new FakeReferenceData();
-        var goals = new FakeGoalService();
+        var goals = new FakeGoalService { Records = completions };
         var clock = new FakeClock(Now);
         var node = new HabitNode
         {

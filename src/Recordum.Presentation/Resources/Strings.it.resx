@@ -3690,9 +3690,6 @@ Dettagli: {0}</value>
   <data name="Count.FreeDays.One" xml:space="preserve">
     <value>1 giorno libero</value>
   </data>
-  <data name="Chart.Measure.Average" xml:space="preserve">
-    <value>{0}, media</value>
-  </data>
   <data name="Chart.Goal" xml:space="preserve">
     <value>Obiettivo: {0}</value>
   </data>

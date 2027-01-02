@@ -150,8 +150,9 @@ public sealed class ChartComposerTests : IDisposable
         picture.Panels.Should().OnlyContain(p => p.Kind == ChartKind.Line && !p.ShowLegend);
     }
 
+    /// <summary>Di un'unità inventata si dava anche la media: un grafico salvato così si apre sulla somma.</summary>
     [Fact]
-    public async Task A_spend_and_its_average_are_two_things()
+    public async Task A_saved_average_of_a_made_up_unit_opens_on_the_sum()
     {
         var euro = new UnitOfMeasure { Id = Guid.NewGuid(), Code = "euro", Name = "Euro", Symbol = "€" };
         _refData.Units.Add(euro);
@@ -159,9 +160,9 @@ public sealed class ChartComposerTests : IDisposable
         var field = Field(shop, "Importo");
         field.UnitOfMeasureId = euro.Id;
         _series.Add(shop.Id, SeriesWhat.Measure, field.Id, Today, 10m, 20m);
-        var picture = await ComposeAsync(ChartKind.Line, Weekly with { Measures = [null, "mean"] }, Line(shop, field), Line(shop, field));
-        picture.Panels.Select(p => (p.YAxis.Label, p.Series.Single().Points.Single().Y)).Should().Equal(("€ a settimana", 30d), ("€", 15d));
-        picture.Lines.Select(l => l.Name).Should().Equal("Spesa · Importo", "Spesa · Importo, media");
+        var picture = await ComposeAsync(ChartKind.Line, Weekly with { Measures = ["mean"] }, Line(shop, field));
+        picture.Panels.Select(p => (p.YAxis.Label, p.Series.Single().Points.Single().Y)).Should().Equal(("€ a settimana", 30d));
+        picture.Lines.Select(l => l.Name).Should().Equal("Spesa · Importo");
     }
 
     [Fact]
@@ -271,6 +272,18 @@ public sealed class ChartComposerTests : IDisposable
         var picture = await ComposeAsync(ChartKind.Line, Weekly, line, new ChartSeries { HabitNodeId = Guid.NewGuid() });
         picture.Panels.Should().BeEmpty();
         picture.Lines.Select(l => (l.Name, l.Text)).Should().Equal(("La mia corsa", "la sua abitudine è nel cestino"), ("—", "la sua abitudine è nel cestino"));
+    }
+
+    /// <summary>I giri di un blocco e «in tutte le abitudini» arrivano con le schermate nuove: qui non si disegna un'altra cosa al loro posto.</summary>
+    [Fact]
+    public async Task A_line_that_these_screens_cannot_write_is_not_drawn_as_something_else()
+    {
+        var habit = Measured("Corsa");
+        _series.Add(habit.Id, SeriesWhat.Times, Today, 1m);
+
+        var picture = await ComposeAsync(ChartKind.Line, Weekly, new ChartSeries { HabitNodeId = habit.Id, BlockId = Guid.NewGuid() }, new ChartSeries { ElementId = Guid.NewGuid() }, Line(habit));
+
+        picture.Lines.Select(l => l.IsDrawn).Should().Equal(false, false, true);
     }
 
     // ---- nomi e colori ----
